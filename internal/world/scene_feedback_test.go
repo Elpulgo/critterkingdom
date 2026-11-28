@@ -2,12 +2,16 @@ package world
 
 import (
 	"fmt"
+	"math"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
+	"github.com/Elpulgo/critterkingdom/internal/entity"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
 
@@ -270,5 +274,160 @@ func TestScene_ChangingMapLeavesNoPopOrPoofBehind(t *testing.T) {
 
 	if got := burstsUnderWay(s); len(got) != 0 {
 		t.Errorf("bursts on the meadow = %+v; want none", got)
+	}
+}
+
+// worldState is what a hitstop holds still: the game clock, the critter's
+// feet and swing, and where each enemy stands.
+type worldState struct {
+	clock    time.Duration
+	feet     geom.Vec
+	swinging bool
+	progress float64
+	enemies  []geom.Vec
+}
+
+// stateOf returns the world state of s, with the enemies of enemies, which
+// may have left s.
+func stateOf(s *Scene, enemies []*entity.Enemy) worldState {
+	st := worldState{
+		clock:    s.now(),
+		feet:     s.player.Pos,
+		swinging: s.player.Swinging(),
+		progress: s.player.SwingProgress(),
+	}
+	for _, e := range enemies {
+		st.enemies = append(st.enemies, e.Pos)
+	}
+	return st
+}
+
+func TestScene_ALandedSwingHoldsTheWorldForThreeTicksWhileThePopKeepsAgeing(t *testing.T) {
+	// One swing down from the spawn at (24,40) hits both the one-HP slime at
+	// (24,56), which is defeated and runs off, and the two-HP beast at
+	// (34,52), which sleeps on with 1 HP.
+	a := &recordingAudio{}
+	s := newFeedbackScene(t, `,`+enemyObject(2, 24, 56, "sulky_slime")+`,`+enemyObject(3, 34, 52, "thistle_beast"), true, a)
+	enemies := slices.Clone(s.enemies)
+
+	if err := s.Update(pawFrame); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if len(s.fx.bursts) == 0 {
+		t.Fatal("no pop after the swing; want the swing to land")
+	}
+	landed := stateOf(s, enemies)
+	ticksBefore := len(a.ticks)
+
+	for tick := 2; tick <= 4; tick++ {
+		if err := s.Update(standFrame); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+		if got := stateOf(s, enemies); !reflect.DeepEqual(got, landed) {
+			t.Errorf("tick %d, in the hitstop: world %+v; want it held at %+v", tick, got, landed)
+		}
+		wantAge := float64(tick-1) / 60
+		if got := s.fx.bursts[0].age; math.Abs(got-wantAge) > 1e-9 {
+			t.Errorf("tick %d, in the hitstop: pop age %v; want %v", tick, got, wantAge)
+		}
+	}
+	if got, want := a.ticks[ticksBefore:], []audioTick{{1.0 / 60, false}, {1.0 / 60, false}, {1.0 / 60, false}}; !slices.Equal(got, want) {
+		t.Errorf("audio ticks in the hitstop = %v; want %v", got, want)
+	}
+
+	if err := s.Update(standFrame); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	moved := stateOf(s, enemies)
+	if moved.clock <= landed.clock {
+		t.Errorf("tick 5, after the hitstop: clock %v; want past %v", moved.clock, landed.clock)
+	}
+	if moved.progress <= landed.progress {
+		t.Errorf("tick 5, after the hitstop: swing progress %v; want past %v", moved.progress, landed.progress)
+	}
+	if moved.enemies[0] == landed.enemies[0] {
+		t.Errorf("tick 5, after the hitstop: the defeated slime still at %v; want it running off", moved.enemies[0])
+	}
+
+	// The swing lasts its 15 ticks of game time: started on tick 1, it is
+	// still under way on tick 17 and over on tick 18.
+	update(t, s, standFrame, 12)
+	if !s.player.Swinging() {
+		t.Fatal("tick 17: swing over; want it under way for 15 ticks besides the hitstop")
+	}
+	update(t, s, standFrame, 1)
+	if s.player.Swinging() {
+		t.Error("tick 18: swing still under way; want it over after 15 ticks besides the hitstop")
+	}
+}
+
+func TestScene_AMissedSwingAndAHitOnTheCritterDoNotHoldTheWorld(t *testing.T) {
+	tests := []struct {
+		name    string
+		objects string
+		// until updates the scene up to and including the tick of the swing
+		// or hit.
+		until func(t *testing.T, s *Scene)
+	}{
+		{
+			name: "a swing at nothing",
+			until: func(t *testing.T, s *Scene) {
+				update(t, s, pawFrame, 1)
+				if !s.player.Swinging() {
+					t.Fatal("no swing started")
+				}
+			},
+		},
+		{
+			// The slime at (33,40) hops onto the critter on the spawn at
+			// (24,40) and takes a petal.
+			name:    "a hazard taking a petal",
+			objects: `,` + enemyObject(2, 33, 40, "sulky_slime"),
+			until: func(t *testing.T, s *Scene) {
+				petals := s.health.Petals()
+				for tick := 1; s.health.Petals() == petals; tick++ {
+					if tick > 100 {
+						t.Fatal("no petal taken in 100 ticks")
+					}
+					update(t, s, standFrame, 1)
+				}
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newFeedbackScene(t, tt.objects, false, nil)
+			tt.until(t, s)
+
+			for tick := 1; tick <= 3; tick++ {
+				before := s.now()
+				update(t, s, standFrame, 1)
+				if got := s.now(); got <= before {
+					t.Errorf("tick %d after: clock %v; want past %v", tick, got, before)
+				}
+			}
+		})
+	}
+}
+
+func TestScene_APawPressedDuringTheHitstopIsActedOnInTheFirstTickAfterIt(t *testing.T) {
+	// Grandma stands 20 px in front of the critter, at (24,60). Tapping the
+	// slime at (34,52), at (38,44) beside grandma's tap box, swings at it
+	// and hits it on that tick; the paw pressed on the next tick, in the
+	// hitstop, talks to grandma once the hitstop is over.
+	s := newFeedbackScene(t, `,`+pointNPC(2, "grandma_hedgehog", 192, 480)+`,`+enemyObject(3, 34, 52, "sulky_slime"), true, nil)
+	update(t, s, standFrame, 1)
+	slime := s.enemies[0]
+
+	run(t, s, pointFrame(true, geom.Vec{X: 38, Y: 44}.Sub(s.camera)))
+	if !slime.Defeated() {
+		t.Fatal("the tapped slime was not hit")
+	}
+
+	if got := run(t, s, pawFrame, standFrame, standFrame); got != 0 {
+		t.Errorf("interactions in the hitstop = %d; want none", got)
+	}
+	if got := run(t, s, standFrame); got != 1 {
+		t.Errorf("interactions on the first tick after the hitstop = %d; want the paw's one", got)
 	}
 }

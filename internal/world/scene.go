@@ -54,6 +54,9 @@ const (
 	// napTime is how long the critter sleeps where it lost its last petal
 	// before it wakes at a checkpoint or the map's entrance, in game time.
 	napTime = 1500 * time.Millisecond
+	// hitstopTime is how long the world holds still after a swing lands, in
+	// real tick time: three 1/60 s ticks.
+	hitstopTime = 50 * time.Millisecond
 	// bedProp is the type of the props the critter sleeps in.
 	bedProp = "bed"
 )
@@ -171,6 +174,11 @@ type Scene struct {
 	// swingHit holds the enemies the swing under way has already hit, so
 	// each takes at most one hit per swing.
 	swingHit []*entity.Enemy
+	// hitstop is how much of the hitstop started by a landed swing is left;
+	// while it is above zero Update skips the world step. pawHeld remembers a
+	// paw press made during the hitstop for the first tick after it.
+	hitstop time.Duration
+	pawHeld bool
 	// audio hears each map's music track and every tick's walking; nil
 	// without WithAudio.
 	audio Audio
@@ -553,12 +561,23 @@ func (s *Scene) followWarp() error {
 // hazard taking a petal (see startSwing, updateEnemies and hurtCritter),
 // each at most once per tick. Each enemy a swing hits and the critter, when a
 // hazard takes a petal, get a pop of particles, and each defeated enemy a
-// poof of flowers and hearts; they age by f.DT every tick. It returns an
+// poof of flowers and hearts; they age by f.DT every tick. On the tick a swing
+// hits at least one enemy a hitstop of hitstopTime starts: for the ticks it
+// lasts the world step is skipped, so the game clock, the critter, its swing,
+// the enemies, bosses, villagers and wild critters hold still, while the pops
+// and poofs keep ageing, the audio hears a tick without walking and the camera
+// follows the view size. A paw press during the hitstop is acted on in the
+// first tick after it, and the pointer's press state is left as it was, so a
+// press made during the hitstop still counts as one afterwards. It returns an
 // error when that warp's target map or spawn does not exist, or the map has
 // an enemy without a definition or an unknown boss.
 func (s *Scene) Update(f engine.Frame) error {
-	s.elapsed += f.DT
 	s.fx.update(f.DT)
+	if s.hitstop > 0 {
+		s.holdStill(f)
+		return nil
+	}
+	s.elapsed += f.DT
 	in := f.Input
 	pressed := in.Pointing && !s.wasPointing
 	s.wasPointing = in.Pointing
@@ -573,10 +592,11 @@ func (s *Scene) Update(f engine.Frame) error {
 		move = geom.Vec{}
 	} else {
 		chasing = s.steer(in, pressed)
-		if in.Paw {
+		if in.Paw || s.pawHeld {
 			s.paw()
 		}
 	}
+	s.pawHeld = false
 	// The swing box is live on every tick a swing is under way at the start
 	// of, the tick it starts and the tick it ends included, unless the
 	// critter is napping.
@@ -629,10 +649,31 @@ func (s *Scene) Update(f engine.Frame) error {
 	s.action, s.actionTime = s.pickAction()
 	s.animator.SetAction(s.action, s.actionTime)
 
-	s.viewSize = geom.Vec{X: float64(f.View.W), Y: float64(f.View.H)}
-	focus := s.player.Pos.Sub(geom.Vec{Y: focusLift})
-	s.camera = engine.SmoothCameraFor(focus, f.View.W, f.View.H, s.bounds, f.View.Scale)
+	s.follow(f.View)
 	return nil
+}
+
+// holdStill is a tick of the hitstop: it counts the hitstop down by f.DT,
+// remembers a paw press for after it, tells the audio of a tick without
+// walking and keeps the camera on the critter for the view's size. Nothing
+// else in the world moves, the game clock included.
+func (s *Scene) holdStill(f engine.Frame) {
+	s.hitstop -= time.Duration(math.Round(f.DT * float64(time.Second)))
+	if f.Input.Paw {
+		s.pawHeld = true
+	}
+	if s.audio != nil {
+		s.audio.Tick(f.DT, false)
+	}
+	s.follow(f.View)
+}
+
+// follow sets the view size to view's and moves the camera toward the
+// critter's body.
+func (s *Scene) follow(view engine.View) {
+	s.viewSize = geom.Vec{X: float64(view.W), Y: float64(view.H)}
+	focus := s.player.Pos.Sub(geom.Vec{Y: focusLift})
+	s.camera = engine.SmoothCameraFor(focus, view.W, view.H, s.bounds, view.Scale)
 }
 
 // pickAction returns the action the animator shows on top of idle and walk,
@@ -989,7 +1030,7 @@ func (s *Scene) TakeInteraction() (Interaction, bool) {
 // hurt-box hit it for the enemy's damage (see hurtCritter), and drops the
 // enemies that have run off after their defeat. On a tick the swing hits at
 // least one enemy it plays hitSound once, and poofSound once as well when at
-// least one of them is defeated.
+// least one of them is defeated, and starts a hitstop of hitstopTime.
 func (s *Scene) updateEnemies(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
@@ -1021,6 +1062,7 @@ func (s *Scene) updateEnemies(swinging bool) {
 	s.enemies = kept
 	if hit {
 		s.playSound(hitSound)
+		s.hitstop = hitstopTime
 	}
 	if defeated {
 		s.playSound(poofSound)
