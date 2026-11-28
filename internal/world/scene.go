@@ -678,8 +678,9 @@ func (s *Scene) Lights() []Light {
 }
 
 // DrawWorld draws the ground and decor layers, then the props, the critter,
-// the villagers, the wild critters and the enemies back to front by the Y of
-// their feet (see drawOrder), then the enemies' spores and the above layer,
+// the villagers, the wild critters, the enemies and the bosses back to front
+// by the Y of their feet (see drawOrder), then the enemies' spores and the
+// bosses' glow-blobs and the above layer,
 // and on a dark map covers them with darkness except where the lights from
 // Lights shine.
 func (s *Scene) DrawWorld(c engine.Canvas) {
@@ -705,9 +706,12 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 			s.drawWild(s.wild[a.i])
 		case actorEnemy:
 			drawEnemy(&s.pen, s.enemies[a.i], s.elapsed)
+		case actorBoss:
+			drawGrub(&s.pen, s.bosses[a.i].grub, s.elapsed)
 		}
 	}
 	s.drawSpores(view)
+	s.drawGlowBlobs(view)
 	drawTileLayer(&s.pen, s.m, s.m.TileLayer("above"), c0, r0, c1, r1, elapsed)
 	if s.m.Dark {
 		s.mask.draw(c, s.camera, s.viewSize, s.Lights())
@@ -723,20 +727,22 @@ const (
 	actorEnemy
 	actorPlayer
 	actorProp
+	actorBoss
 )
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
-// s.wild, s.enemies or the objects of the props layer, and the Y of its feet.
+// s.wild, s.enemies, s.bosses or the objects of the props layer, and the Y of
+// its feet.
 type actor struct {
 	kind actorKind
 	i    int
 	y    float64
 }
 
-// drawOrder returns the props, villagers, wild critters and enemies near view
-// and the critter, from the back of the view to the front by the Y of their
-// feet, so whatever stands lower in the view overlaps whatever stands behind
-// it. A prop's feet are the bottom edge of its rectangle, and a flat prop
+// drawOrder returns the props, villagers, wild critters, enemies and bosses
+// near view and the critter, from the back of the view to the front by the Y
+// of their feet, so whatever stands lower in the view overlaps whatever
+// stands behind it. A prop's feet are the bottom edge of its rectangle, and a flat prop
 // such as a rug goes behind everything else. At the same Y a
 // character is drawn over a prop, and the critter over the other characters.
 // The returned slice is reused by the next call.
@@ -773,6 +779,12 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 			s.actors = append(s.actors, actor{kind: actorEnemy, i: i, y: e.Pos.Y})
 		}
 	}
+	nearBoss := view.Inset(-grubReach)
+	for i, b := range s.bosses {
+		if rectsOverlap(b.grub.Box(), nearBoss) {
+			s.actors = append(s.actors, actor{kind: actorBoss, i: i, y: b.grub.Pos.Y})
+		}
+	}
 	s.actors = append(s.actors, actor{kind: actorPlayer, y: s.player.Pos.Y})
 	slices.SortStableFunc(s.actors, func(a, b actor) int {
 		return cmp.Compare(a.y, b.y)
@@ -790,6 +802,22 @@ func (s *Scene) drawSpores(view geom.Rect) {
 		for _, h := range e.Hazards() {
 			if rectsOverlap(h, nearEnemy) {
 				drawSpore(&s.pen, h)
+			}
+		}
+	}
+}
+
+// drawGlowBlobs draws the glow-blobs the bosses near view have spat, over
+// everyone.
+func (s *Scene) drawGlowBlobs(view geom.Rect) {
+	near := view.Inset(-combat.GrubBlobSize)
+	for _, b := range s.bosses {
+		if b.grub.Stage() != combat.GrubSpit {
+			continue // only the spit's hazards are blobs; the roll's is the body
+		}
+		for _, h := range b.grub.Hazards() {
+			if rectsOverlap(h, near) {
+				drawGlowBlob(&s.pen, h)
 			}
 		}
 	}
@@ -821,12 +849,16 @@ func (s *Scene) drawWild(w *wildCritter) {
 	}
 }
 
-// DrawUI draws the title, the "…" bubble over the villager the paw would
-// pick and the greeting bubble at full screen resolution, in the current
-// language of i18n.
+// DrawUI draws the title, the boss's row of stars while a boss is fighting
+// (see BossStars), the "…" bubble over the villager the paw would pick and
+// the greeting bubble at full screen resolution, in the current language of
+// i18n.
 func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if s.titleAlpha > 0 {
 		s.drawTitle(screen, ui)
+	}
+	if left, total, ok := s.BossStars(); ok {
+		drawBossStars(screen, ui, left, total)
 	}
 	if i, ok := s.pickVillager(); ok {
 		s.drawTalkBubble(screen, ui, s.npcs[i])

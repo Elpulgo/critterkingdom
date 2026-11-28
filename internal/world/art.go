@@ -10,6 +10,7 @@ import (
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
+	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/entity"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
@@ -102,6 +103,19 @@ const (
 	// shakes from side to side, and shakeWidth how far, in world pixels.
 	shakeRate  = 12
 	shakeWidth = 1.0
+	// grubReach is how far the Grub's drawing, with its shake and the ring
+	// of flowers around a friend, can extend beyond its sprite box, in world
+	// pixels.
+	grubReach = 6
+	// grubShakeWidth is how far the Grub shakes from side to side while it
+	// winds up its roll, in world pixels; it shakes at shakeRate.
+	grubShakeWidth = 1.5
+	// starSize is the width and height of each star in the boss's star row,
+	// starGap the space between two stars and starTop the space above the
+	// row, all in view pixels.
+	starSize = 14.0
+	starGap  = 4.0
+	starTop  = 4.0
 )
 
 // drawTileArt draws the art for a tile or prop of the given type filling the
@@ -653,6 +667,154 @@ func drawSpore(p *pen, r geom.Rect) {
 	p.circle(c.X+w*0.4, c.Y+w*0.15, w*0.6, soft)
 	p.circle(c.X, c.Y-w*0.2, w*0.7, soft)
 	p.circle(c.X-w*0.15, c.Y-w*0.35, w*0.35, fade(white, 0.9))
+}
+
+// drawGrub draws the placeholder art of the Grumbling Grub g, with its feet
+// at g.Pos: a fat cream grub with glowing spots and a grumpy face while it
+// fights, shaking while it winds up its roll, curled into a ball while it
+// rolls, with puffed cheeks while it winds up its spit and an open mouth
+// while it spits, slumped with a sweat drop and a sleep mark while it sulks,
+// and smiling once hungry or a friend, a friend among flowers. elapsed is
+// the scene's game time in seconds, which drives the shake.
+func drawGrub(p *pen, g *entity.Grub, elapsed float64) {
+	x, y := g.Pos.X, g.Pos.Y
+	happy := g.Hungry() || g.Friend()
+	stage := g.Stage()
+	if happy {
+		stage = combat.GrubIdle
+	}
+	p.ellipse(x, y, 14, 3, shadow)
+
+	rx, ry := 15.0, 11.0
+	switch stage {
+	case combat.GrubRollWindUp:
+		x += grubShakeWidth * math.Sin(2*math.Pi*shakeRate*elapsed)
+	case combat.GrubRoll:
+		rx, ry = 12, 12
+	case combat.GrubSulk:
+		rx, ry = 16, 8
+	}
+	cy := y - ry
+	p.ellipse(x, cy, rx+1, ry+1, taupe)
+	p.ellipse(x, cy, rx, ry, cream)
+	// Segment bands across the body, and glowing spots along its back.
+	for _, k := range []float64{-0.55, 0.55} {
+		p.ellipse(x+k*rx, cy, 0.7, ry*0.85, fade(taupe, 0.7))
+	}
+	for _, k := range []float64{-0.6, 0, 0.6} {
+		p.circle(x+k*rx, cy-ry*0.6, 1.6, sparkle)
+	}
+	if stage != combat.GrubRoll {
+		// Two little feelers on top, drooping while it sulks.
+		lean := 2.5
+		if stage == combat.GrubSulk {
+			lean = 4
+		}
+		for _, side := range []float64{-1, 1} {
+			tx, ty := x+side*(3+lean), cy-ry-3+lean*0.5
+			p.polygon(taupe, x+side*2.5, cy-ry+1, x+side*3.5, cy-ry+1, tx+side*0.5, ty, tx-side*0.5, ty)
+			p.circle(tx, ty, 1.3, sparkle)
+		}
+	}
+
+	fy := cy + ry*0.2 // centre of the face
+	switch stage {
+	case combat.GrubSpitWindUp:
+		p.circle(x-5, fy+1.5, 3, petalPink)
+		p.circle(x+5, fy+1.5, 3, petalPink)
+	case combat.GrubSulk:
+		drawSweatDrop(p, x-rx*0.55, cy-ry*0.4)
+		drawSleepMark(p, x+rx*0.5, cy-ry-1)
+	}
+	drawFace(p, x, fy, happy)
+	if stage == combat.GrubSpit {
+		p.ellipse(x, fy+2.2, 1.3, 1.6, ink)
+	}
+	if g.Friend() {
+		drawPoofFlowers(p, x, cy)
+	}
+}
+
+// drawSweatDrop draws a drop of sweat, a waterdrop pointing up, centred on
+// x, y.
+func drawSweatDrop(p *pen, x, y float64) {
+	p.polygon(waterDeep, x-1.4, y, x, y-3, x+1.4, y)
+	p.circle(x, y+0.3, 1.5, waterDeep)
+	p.circle(x-0.4, y, 0.5, white)
+}
+
+// drawGlowBlob draws a glow-blob the Grub spat, filling the box r: a soft
+// glowing disc with a halo and a bright heart.
+func drawGlowBlob(p *pen, r geom.Rect) {
+	c := r.Min.Add(r.Max).Scale(0.5)
+	w := (r.Max.X - r.Min.X) / 2
+	p.circle(c.X, c.Y, w*1.3, fade(sparkle, 0.25))
+	p.circle(c.X, c.Y, w, fade(sparkle, 0.85))
+	p.circle(c.X, c.Y, w*0.6, fade(white, 0.7))
+	p.circle(c.X-w*0.3, c.Y-w*0.3, w*0.2, white)
+}
+
+// bossStarRow lays out the boss's row of total stars at the top of a view
+// viewW view pixels wide: equal starSize squares starGap apart, starTop
+// below the top edge, centred across the view. The boxes are in view pixels,
+// left to right.
+func bossStarRow(viewW float64, total int) []geom.Rect {
+	if total <= 0 {
+		return nil
+	}
+	width := float64(total)*starSize + float64(total-1)*starGap
+	left := (viewW - width) / 2
+	row := make([]geom.Rect, total)
+	for i := range row {
+		x := left + float64(i)*(starSize+starGap)
+		row[i] = geom.Rect{
+			Min: geom.Vec{X: x, Y: starTop},
+			Max: geom.Vec{X: x + starSize, Y: starTop + starSize},
+		}
+	}
+	return row
+}
+
+// drawBossStars draws the boss's row of total big five-point stars centred
+// at the top of the screen, the first left of them full and gold and the
+// rest empty, at full screen resolution.
+func drawBossStars(screen *ebiten.Image, ui engine.UI, left, total int) {
+	s := float64(ui.View.Scale)
+	for i, r := range bossStarRow(float64(ui.View.W), total) {
+		cx, cy := ui.View.ViewToScreen(r.Min.Add(r.Max).Scale(0.5))
+		outer := (r.Max.X - r.Min.X) / 2 * s
+		fillStar(screen, cx, cy, outer, cocoa)
+		if i < left {
+			fillStar(screen, cx, cy, outer-1.2*s, flowerHeart)
+			fillStar(screen, cx-0.15*outer, cy-0.2*outer, 0.3*outer, fade(white, 0.6))
+		} else {
+			fillStar(screen, cx, cy, outer-1.2*s, fade(stoneLight, 0.45))
+		}
+	}
+}
+
+// fillStar fills a five-point star centred on x, y on dst, with its points
+// outer screen pixels from its centre and pointing up.
+func fillStar(dst *ebiten.Image, x, y, outer float64, clr color.Color) {
+	inner := outer * 0.45
+	var path vector.Path
+	for i := range 10 {
+		r := outer
+		if i%2 == 1 {
+			r = inner
+		}
+		sin, cos := math.Sincos(math.Pi * float64(i) / 5)
+		px, py := float32(x+r*sin), float32(y-r*cos)
+		if i == 0 {
+			path.MoveTo(px, py)
+		} else {
+			path.LineTo(px, py)
+		}
+	}
+	path.Close()
+	op := &vector.DrawPathOptions{AntiAlias: true}
+	op.ColorScale.ScaleWithColor(clr)
+	vector.FillPath(dst, &path, nil, op)
 }
 
 // fillBubble fills a speech bubble with rounded corners of radius r. The
