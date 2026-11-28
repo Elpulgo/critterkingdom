@@ -105,6 +105,8 @@ type Scene struct {
 	// rooms is the state of each of the map's rooms on this visit, in the
 	// order of Map.Rooms.
 	rooms []roomState
+	// onRoomCleared, when set, is told of each room as it is cleared.
+	onRoomCleared func(RoomCleared)
 	// audio hears each map's music track and every tick's walking; nil
 	// without WithAudio.
 	audio Audio

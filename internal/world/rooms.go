@@ -39,6 +39,13 @@ type Room struct {
 	Doors []geom.Rect
 }
 
+// RoomCleared reports that every enemy the scene spawned in a room has been
+// defeated. It is sent once per room per map visit.
+type RoomCleared struct {
+	// Room is the cleared room's ID.
+	Room string
+}
+
 // Rooms returns every room object of the objects layer, in layer order, each
 // with the doors that name it. The slice and each room's Doors are copies;
 // changing them does not change the map.
@@ -186,7 +193,7 @@ func holds(r geom.Rect, pos geom.Vec) bool {
 }
 
 // updateRooms clears each room whose enemies have all been defeated, opening
-// its doors if they were locked, and locks the doors of each room the critter
+// its doors if they were locked and telling the RoomCleared sink, and locks the doors of each room the critter
 // has walked into (see shouldLock) by blocking them in the map's collision
 // grid. A cleared room stays cleared for the rest of the visit.
 func (s *Scene) updateRooms() {
@@ -201,6 +208,9 @@ func (s *Scene) updateRooms() {
 			if r.locked {
 				r.locked = false
 				s.setDoorsBlocked(r.room, false)
+			}
+			if s.onRoomCleared != nil {
+				s.onRoomCleared(RoomCleared{Room: r.room.ID})
 			}
 			continue
 		}

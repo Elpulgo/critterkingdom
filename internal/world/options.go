@@ -26,6 +26,16 @@ func WithEnemyDefeated(sink func(combat.EnemyDefeated)) Option {
 	}
 }
 
+// WithRoomCleared gives the scene a sink that is called once for each room
+// of the current map visit, on the tick the last of the enemies spawned in it
+// is defeated, whether or not the room locks its doors. A room in which no
+// enemy was spawned is never cleared.
+func WithRoomCleared(sink func(RoomCleared)) Option {
+	return func(s *Scene) {
+		s.onRoomCleared = sink
+	}
+}
+
 // Audio is what the scene needs from the game's sound: the music track of
 // each map it enters, and once per tick whether the critter walked.
 type Audio interface {
