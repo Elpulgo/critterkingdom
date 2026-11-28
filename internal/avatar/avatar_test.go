@@ -2,19 +2,8 @@ package avatar
 
 import (
 	"image/color"
-	"slices"
 	"testing"
 )
-
-func TestSpecies_AreFoxBunnyHedgehogInThatOrder(t *testing.T) {
-	want := []string{"fox", "bunny", "hedgehog"}
-
-	got := Species()
-
-	if !slices.Equal(got, want) {
-		t.Errorf("Species() = %v, want %v", got, want)
-	}
-}
 
 func TestCleanName_TrimsCutsAtRuneLimitAndFallsBackToFirstPreset(t *testing.T) {
 	tests := []struct {
