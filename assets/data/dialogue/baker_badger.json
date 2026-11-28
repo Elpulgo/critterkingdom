@@ -1,6 +1,35 @@
 {
   "npc": "baker_badger",
   "nodes": {
+    "pie_offer": {
+      "if": [{"quest": "berry_pie", "is": "available"}],
+      "lines": [
+        {"text": "baker.pie.offer.1", "face": "sad"},
+        {"text": "baker.pie.offer.2", "face": "neutral"}
+      ],
+      "choices": [
+        {"text": "ui.yes",   "icon": "check", "do": [{"startQuest": "berry_pie"}], "goto": "pie_accepted"},
+        {"text": "ui.later", "icon": "cross", "goto": "end"}
+      ]
+    },
+    "pie_accepted": {
+      "lines": [
+        {"text": "baker.pie.accepted", "face": "happy"}
+      ]
+    },
+    "pie_found": {
+      "if": [{"quest": "berry_pie", "is": "active", "step": 1}],
+      "lines": [
+        {"text": "baker.pie.found.1", "face": "happy"},
+        {"text": "baker.pie.found.2", "face": "happy"}
+      ]
+    },
+    "pie_looking": {
+      "if": [{"quest": "berry_pie", "is": "active"}],
+      "lines": [
+        {"text": "baker.pie.looking", "face": "neutral"}
+      ]
+    },
     "start": {
       "if": [],
       "lines": [
