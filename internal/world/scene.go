@@ -37,6 +37,8 @@ const (
 	// lanternRadius is how far the lantern the critter carries on dark maps
 	// reaches, in world pixels.
 	lanternRadius = 56
+	// bedProp is the type of the props the critter sleeps in.
+	bedProp = "bed"
 )
 
 const (
@@ -69,8 +71,9 @@ type Interaction struct {
 }
 
 // Scene is the world scene: a Tiled map where the critter walks around,
-// collides with solid scenery, talks to the villager in front of it or hops
-// and says hello when the paw button is pressed, moves to another map when it
+// collides with solid scenery, talks to the villager in front of it, sleeps
+// in the bed in front of it or hops and says hello when the paw button is
+// pressed, moves to another map when it
 // walks into a warp, and meets the map's enemies. When enemy hazards take its
 // last petal it naps: it wakes at the spot it entered the map at with full
 // petals, and the enemies reset.
@@ -451,15 +454,55 @@ func (s *Scene) reachTapTarget() bool {
 }
 
 // paw starts an interaction with the villager the critter would pick, or
-// hops and greets when there is none.
+// sleeps when there is none and a bed is in front of it, or hops and greets
+// when there is neither.
 func (s *Scene) paw() {
 	if i, ok := s.pickVillager(); ok {
 		s.interact(s.npcs[i])
 		return
 	}
+	if s.bedInReach() {
+		s.sleep()
+		return
+	}
 	if s.player.Hop() {
 		s.greet = greetTime
 	}
+}
+
+// bedInReach reports whether the paw would reach a bed: a prop of type bed
+// whose rectangle's point nearest the critter's feet the critter would pick
+// to interact with. Aiming at the nearest point rather than the middle lets
+// the paw reach a solid bed of any size from any side.
+func (s *Scene) bedInReach() bool {
+	props := s.m.ObjectLayer("props")
+	if props == nil {
+		return false
+	}
+	elapsed := s.gameTime()
+	var points []geom.Vec
+	for _, obj := range props.Objects {
+		if propKind(s.m, obj, elapsed) == bedProp {
+			points = append(points, obj.Rect().Clamp(s.player.Pos))
+		}
+	}
+	_, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, points)
+	return ok
+}
+
+// sleep turns day into night and night into day, at once.
+func (s *Scene) sleep() {
+	if s.timeOfDay == critter.Night {
+		s.timeOfDay = critter.Day
+	} else {
+		s.timeOfDay = critter.Night
+	}
+}
+
+// TimeOfDay returns the scene's time of day: day when the scene starts, and
+// changed only by sleeping in a bed.
+func (s *Scene) TimeOfDay() critter.TimeOfDay {
+	return s.timeOfDay
 }
 
 // pickVillager returns the index in s.npcs of the villager the paw would
