@@ -1,13 +1,17 @@
 package world
 
-import "github.com/Elpulgo/critterkingdom/internal/entity"
+import (
+	"github.com/Elpulgo/critterkingdom/internal/entity"
+	"github.com/Elpulgo/critterkingdom/internal/puzzle"
+)
 
 // BoardStart is what a Board starts from besides the map's own layout: what
 // the playthrough remembers about the map.
 type BoardStart struct {
 	// Solved lists the puzzle ids already solved. Such a puzzle starts
-	// solved, its doors open and the blocks carrying its id on its switches,
-	// and it is not reported through TakeSolved.
+	// solved, its doors open, the blocks carrying its id on its switches,
+	// its mushrooms lit and its step tiles pressed, and it is not reported
+	// through TakeSolved.
 	Solved []string
 }
 
@@ -18,7 +22,7 @@ type BoardStart struct {
 type Board struct {
 	// base is the map's own collision grid; it is never changed.
 	base *Grid
-	// walls is base plus every block and closed door.
+	// walls is base plus every block, mushroom and closed door.
 	walls      *Grid
 	cols, rows int
 
@@ -28,6 +32,9 @@ type Board struct {
 	switches      map[string][]Cell
 	switchPuzzles []string
 	doors         []door
+	// ordered lists the mushrooms and step tiles in layer order, each with
+	// the solve order of its puzzle.
+	ordered []orderedPiece
 
 	solved map[string]bool
 	// announce holds puzzle ids solved since the last TakeSolved, in the
@@ -39,6 +46,12 @@ type Board struct {
 type block struct {
 	piece PuzzlePiece
 	at    Cell
+}
+
+// orderedPiece is a mushroom or step tile and the sequence it presses.
+type orderedPiece struct {
+	piece PuzzlePiece
+	seq   *puzzle.Sequence
 }
 
 // door is a door and whether it is open.
@@ -61,6 +74,7 @@ func NewBoard(m *Map, start BoardStart) *Board {
 		solved:   make(map[string]bool),
 	}
 	puzzles := make(map[string]bool)
+	counts := make(map[string]int)
 	for _, p := range m.Puzzles() {
 		switch p.Kind {
 		case PushBlock:
@@ -71,6 +85,12 @@ func NewBoard(m *Map, start BoardStart) *Board {
 				b.switchPuzzles = append(b.switchPuzzles, p.Puzzle)
 			}
 			b.switches[p.Puzzle] = append(b.switches[p.Puzzle], p.Min)
+		case Mushroom, StepTile:
+			b.ordered = append(b.ordered, orderedPiece{piece: p})
+			counts[p.Puzzle]++
+			if p.Kind == Mushroom {
+				b.walls.SetSolid(p.Min.Col, p.Min.Row, true)
+			}
 		case Door:
 			b.doors = append(b.doors, door{piece: p})
 			b.setDoorCells(p, true)
@@ -80,12 +100,29 @@ func NewBoard(m *Map, start BoardStart) *Board {
 		}
 	}
 
+	// The loader has checked that the orders of a puzzle run 1..n.
+	sequences := make(map[string]*puzzle.Sequence)
+	for i := range b.ordered {
+		op := &b.ordered[i]
+		s := sequences[op.piece.Puzzle]
+		if s == nil {
+			s = puzzle.NewSequence(counts[op.piece.Puzzle])
+			sequences[op.piece.Puzzle] = s
+		}
+		op.seq = s
+	}
+
 	for _, id := range start.Solved {
 		if !puzzles[id] || b.solved[id] {
 			continue
 		}
 		b.solved[id] = true
 		b.placeBlocksOnSwitches(id)
+		if s := sequences[id]; s != nil {
+			for i := 0; i < counts[id]; i++ {
+				s.Press(i)
+			}
+		}
 	}
 	b.checkSwitches()
 	b.openSolvedDoors()
@@ -126,8 +163,9 @@ func (b *Board) onSwitch(c Cell, id string) bool {
 }
 
 // Walls returns the board's collision grid: the map's own grid with every
-// block and every closed door solid. It changes as blocks move and doors
-// open; the map's grid is never changed.
+// block, every mushroom and every closed door solid; switches and step tiles
+// are not solid. It changes as blocks move and doors open; the map's grid is
+// never changed.
 func (b *Board) Walls() *Grid {
 	return b.walls
 }
@@ -146,9 +184,9 @@ func (b *Board) BlockCell(objectID int) (Cell, bool) {
 // Push moves the block standing on from one cell the way dir points and
 // reports whether it moved. Nothing moves when from holds no block, or the
 // cell behind the block is outside the map, solid in the map's own grid, or
-// holds another block or a closed door. A block may come to rest on a switch;
-// a switch puzzle whose switches all carry a block is then solved and its
-// doors open.
+// holds another block, a mushroom or a closed door. A block may come to rest
+// on a switch or a step tile; a switch puzzle whose switches all carry a
+// block is then solved and its doors open.
 func (b *Board) Push(from Cell, dir entity.Facing) bool {
 	i := b.blockAt(from)
 	if i < 0 {
@@ -163,6 +201,77 @@ func (b *Board) Push(from Cell, dir entity.Facing) bool {
 	b.checkSwitches()
 	b.openSolvedDoors()
 	return true
+}
+
+// Light lights the mushroom with Tiled object id objectID and reports
+// whether there is such a mushroom. Lit in its puzzle's order it stays lit,
+// and the last one solves the puzzle and opens its doors; out of order it
+// puts out every mushroom of the puzzle, except that it stays lit itself
+// when it is the first of the order. Once the puzzle is solved lighting
+// changes nothing.
+func (b *Board) Light(objectID int) bool {
+	for _, op := range b.ordered {
+		if op.piece.Kind == Mushroom && op.piece.ObjectID == objectID {
+			b.press(op)
+			return true
+		}
+	}
+	return false
+}
+
+// Step presses every step tile on cell c, in layer order, and reports
+// whether c holds one. A tile pressed in its puzzle's order stays pressed,
+// and the last one solves the puzzle and opens its doors; out of order it
+// releases every tile of the puzzle, except that it stays pressed itself
+// when it is the first of the order. Once the puzzle is solved stepping
+// changes nothing; a cell without a tile changes nothing either.
+func (b *Board) Step(c Cell) bool {
+	found := false
+	for _, op := range b.ordered {
+		if op.piece.Kind == StepTile && op.piece.Min == c {
+			b.press(op)
+			found = true
+		}
+	}
+	return found
+}
+
+// Lit reports whether the mushroom with Tiled object id objectID is lit. It
+// is false for an id that is no mushroom.
+func (b *Board) Lit(objectID int) bool {
+	return b.isOn(Mushroom, objectID)
+}
+
+// Pressed reports whether the step tile with Tiled object id objectID is
+// pressed. It is false for an id that is no step tile.
+func (b *Board) Pressed(objectID int) bool {
+	return b.isOn(StepTile, objectID)
+}
+
+// isOn reports whether the ordered piece of kind k with id objectID is lit
+// or pressed: its place in the order is within its puzzle's progress.
+func (b *Board) isOn(k PieceKind, objectID int) bool {
+	for _, op := range b.ordered {
+		if op.piece.Kind == k && op.piece.ObjectID == objectID {
+			return op.piece.Order <= op.seq.Progress()
+		}
+	}
+	return false
+}
+
+// press presses ordered piece op in its puzzle's sequence; the press that
+// solves it marks the puzzle solved, queues it for TakeSolved and opens its
+// doors.
+func (b *Board) press(op orderedPiece) {
+	id := op.piece.Puzzle
+	if b.solved[id] {
+		return
+	}
+	if op.seq.Press(op.piece.Order-1) == puzzle.Solved {
+		b.solved[id] = true
+		b.announce = append(b.announce, id)
+		b.openSolvedDoors()
+	}
 }
 
 // Solved reports whether the puzzle with id puzzleID is solved. A solved

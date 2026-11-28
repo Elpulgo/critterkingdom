@@ -74,9 +74,11 @@ func checkBlock(t *testing.T, b *Board, objectID int, want Cell) {
 	}
 }
 
-func TestBoard_ABlockCannotBePushedIntoAWallOffTheMapIntoAnotherBlockOrIntoAClosedDoor(t *testing.T) {
-	// Blocks 1 (1,0), 2 (1,1), 3 (2,1), 4 (3,2) and 7 (5,0); the door 5 on
-	// (4,2) stays closed because its switch 6 on (5,3) carries no block.
+func TestBoard_ABlockCannotBePushedIntoAWallOffTheMapIntoAnotherBlockAMushroomOrAClosedDoor(t *testing.T) {
+	// Blocks 1 (1,0), 2 (1,1), 3 (2,1), 4 (3,2), 7 (5,0) and 8 (1,3); the
+	// door 5 on (4,2) stays closed because its switch 6 on (5,3) carries no
+	// block. The mushroom 9 on (0,3) is solid; the step tile 10 on (2,3) and
+	// the switch are not.
 	m := boardMap(t, []string{
 		"#.....",
 		"......",
@@ -90,8 +92,11 @@ func TestBoard_ABlockCannotBePushedIntoAWallOffTheMapIntoAnotherBlockOrIntoAClos
 		cellObject(5, "door", 4, 2, strProp("puzzle", "gate")),
 		cellObject(6, "flower_switch", 5, 3, strProp("puzzle", "gate")),
 		cellObject(7, "push_block", 5, 0),
+		cellObject(8, "push_block", 1, 3),
+		cellObject(9, "mushroom", 0, 3, strProp("puzzle", "shrooms"), numProp("order", 1), strProp("colour", "red")),
+		cellObject(10, "step_tile", 2, 3, strProp("puzzle", "steps"), numProp("order", 1)),
 	)
-	startCells := map[int]Cell{1: {1, 0}, 2: {1, 1}, 3: {2, 1}, 4: {3, 2}, 7: {5, 0}}
+	startCells := map[int]Cell{1: {1, 0}, 2: {1, 1}, 3: {2, 1}, 4: {3, 2}, 7: {5, 0}, 8: {1, 3}}
 
 	tests := []struct {
 		name string
@@ -103,6 +108,7 @@ func TestBoard_ABlockCannotBePushedIntoAWallOffTheMapIntoAnotherBlockOrIntoAClos
 		{"off the right of the map", Cell{5, 0}, entity.FacingRight},
 		{"into another block", Cell{1, 1}, entity.FacingRight},
 		{"into a closed door", Cell{3, 2}, entity.FacingRight},
+		{"into a mushroom", Cell{1, 3}, entity.FacingLeft},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -117,7 +123,7 @@ func TestBoard_ABlockCannotBePushedIntoAWallOffTheMapIntoAnotherBlockOrIntoAClos
 				"##...#",
 				".##...",
 				"...##.",
-				"......",
+				"##....",
 			)
 		})
 	}
@@ -228,5 +234,194 @@ func TestBoard_APuzzleRememberedAsSolvedStartsWithItsDoorOpenAndItsBlocksOnItsSw
 	)
 	if got := b.TakeSolved(); len(got) != 0 {
 		t.Errorf("TakeSolved() = %v; want none for a remembered puzzle", got)
+	}
+}
+
+// mushroomRoom is a room with the painting 4 and three mushrooms of puzzle
+// "shrooms" whose order is not their layer order: 1 blue (order 2) on (1,1),
+// 2 red (order 1) on (3,1) and 3 yellow (order 3) on (5,1). The door 5 on
+// (3,3) opens when the puzzle is solved.
+func mushroomRoom(t *testing.T) *Map {
+	t.Helper()
+	return boardMap(t, []string{
+		"......",
+		"......",
+		"......",
+		"......",
+	},
+		cellObject(1, "mushroom", 1, 1, strProp("puzzle", "shrooms"), numProp("order", 2), strProp("colour", "blue")),
+		cellObject(2, "mushroom", 3, 1, strProp("puzzle", "shrooms"), numProp("order", 1), strProp("colour", "red")),
+		cellObject(3, "mushroom", 5, 1, strProp("puzzle", "shrooms"), numProp("order", 3), strProp("colour", "yellow")),
+		cellObject(4, "painting", 0, 0, strProp("puzzle", "shrooms")),
+		cellObject(5, "door", 3, 3, strProp("puzzle", "shrooms")),
+	)
+}
+
+// checkLit fails t when the mushrooms 1, 2 and 3 are not lit as want says.
+func checkLit(t *testing.T, b *Board, want [3]bool) {
+	t.Helper()
+	got := [3]bool{b.Lit(1), b.Lit(2), b.Lit(3)}
+	if got != want {
+		t.Errorf("Lit(1), Lit(2), Lit(3) = %v; want %v", got, want)
+	}
+}
+
+func TestBoard_ThreeMushroomsLitInThePaintingsOrderSolveTheRoomAndOpenItsDoor(t *testing.T) {
+	b := NewBoard(mushroomRoom(t), BoardStart{})
+
+	for _, id := range []int{2, 1} {
+		if !b.Light(id) {
+			t.Fatalf("Light(%d) = false; want true", id)
+		}
+	}
+	checkLit(t, b, [3]bool{true, true, false})
+	if b.Solved("shrooms") || b.DoorOpen(5) {
+		t.Errorf("with two of three lit: Solved = %v, DoorOpen = %v; want false, false", b.Solved("shrooms"), b.DoorOpen(5))
+	}
+
+	b.Light(3)
+	checkLit(t, b, [3]bool{true, true, true})
+	if !b.Solved("shrooms") || !b.DoorOpen(5) {
+		t.Errorf("with all lit in order: Solved = %v, DoorOpen = %v; want true, true", b.Solved("shrooms"), b.DoorOpen(5))
+	}
+	if got := b.TakeSolved(); !slices.Equal(got, []string{"shrooms"}) {
+		t.Errorf("TakeSolved() = %v; want [shrooms]", got)
+	}
+	checkWalls(t, b.Walls(),
+		"......",
+		".#.#.#",
+		"......",
+		"......",
+	)
+}
+
+func TestBoard_AMushroomLitOutOfOrderLeavesNoneLitAndTheDoorClosed(t *testing.T) {
+	b := NewBoard(mushroomRoom(t), BoardStart{})
+
+	b.Light(2)
+	b.Light(3)
+	checkLit(t, b, [3]bool{false, false, false})
+	if b.Solved("shrooms") || b.DoorOpen(5) {
+		t.Errorf("after a wrong mushroom: Solved = %v, DoorOpen = %v; want false, false", b.Solved("shrooms"), b.DoorOpen(5))
+	}
+	if got := b.TakeSolved(); len(got) != 0 {
+		t.Errorf("TakeSolved() = %v after a wrong mushroom; want none", got)
+	}
+	checkWalls(t, b.Walls(),
+		"......",
+		".#.#.#",
+		"......",
+		"...#..",
+	)
+}
+
+// tileRoom is a room with the step tiles 1 (order 1) on (0,1), 2 (order 3)
+// on (1,1) and 3 (order 2) on (2,1) of puzzle "steps"; the door 4 on (4,1)
+// opens when the puzzle is solved.
+func tileRoom(t *testing.T) *Map {
+	t.Helper()
+	return boardMap(t, []string{
+		"......",
+		"......",
+		"......",
+	},
+		cellObject(1, "step_tile", 0, 1, strProp("puzzle", "steps"), numProp("order", 1)),
+		cellObject(2, "step_tile", 1, 1, strProp("puzzle", "steps"), numProp("order", 3)),
+		cellObject(3, "step_tile", 2, 1, strProp("puzzle", "steps"), numProp("order", 2)),
+		cellObject(4, "door", 4, 1, strProp("puzzle", "steps")),
+	)
+}
+
+// checkPressed fails t when the tiles 1, 2 and 3 are not pressed as want says.
+func checkPressed(t *testing.T, b *Board, want [3]bool) {
+	t.Helper()
+	got := [3]bool{b.Pressed(1), b.Pressed(2), b.Pressed(3)}
+	if got != want {
+		t.Errorf("Pressed(1), Pressed(2), Pressed(3) = %v; want %v", got, want)
+	}
+}
+
+func TestBoard_StepTilesSteppedOnInOrderSolveTheRoomAndOpenItsDoor(t *testing.T) {
+	b := NewBoard(tileRoom(t), BoardStart{})
+
+	for _, c := range []Cell{{0, 1}, {2, 1}} {
+		if !b.Step(c) {
+			t.Fatalf("Step(%v) = false; want true", c)
+		}
+	}
+	checkPressed(t, b, [3]bool{true, false, true})
+	if b.Solved("steps") || b.DoorOpen(4) {
+		t.Errorf("with two of three pressed: Solved = %v, DoorOpen = %v; want false, false", b.Solved("steps"), b.DoorOpen(4))
+	}
+
+	b.Step(Cell{1, 1})
+	checkPressed(t, b, [3]bool{true, true, true})
+	if !b.Solved("steps") || !b.DoorOpen(4) {
+		t.Errorf("with all pressed in order: Solved = %v, DoorOpen = %v; want true, true", b.Solved("steps"), b.DoorOpen(4))
+	}
+	if got := b.TakeSolved(); !slices.Equal(got, []string{"steps"}) {
+		t.Errorf("TakeSolved() = %v; want [steps]", got)
+	}
+	checkWalls(t, b.Walls(),
+		"......",
+		"......",
+		"......",
+	)
+}
+
+func TestBoard_AWrongStepTileReleasesThePressedOnesAndACellWithoutATileChangesNothing(t *testing.T) {
+	b := NewBoard(tileRoom(t), BoardStart{})
+
+	b.Step(Cell{0, 1})
+	b.Step(Cell{2, 1})
+	if b.Step(Cell{3, 1}) {
+		t.Error("Step((3,1)) = true on a cell without a tile; want false")
+	}
+	checkPressed(t, b, [3]bool{true, false, true})
+
+	b.Step(Cell{0, 1})
+	// The wrong tile is the first of the order, so it counts as a fresh start.
+	checkPressed(t, b, [3]bool{true, false, false})
+
+	b.Step(Cell{1, 1})
+	checkPressed(t, b, [3]bool{false, false, false})
+	if b.Solved("steps") || b.DoorOpen(4) {
+		t.Errorf("after a wrong tile: Solved = %v, DoorOpen = %v; want false, false", b.Solved("steps"), b.DoorOpen(4))
+	}
+	if got := b.TakeSolved(); len(got) != 0 {
+		t.Errorf("TakeSolved() = %v after a wrong tile; want none", got)
+	}
+}
+
+func TestBoard_AMushroomOrTilePuzzleRememberedAsSolvedStartsAllLitOrPressedWithItsDoorOpen(t *testing.T) {
+	// Mushrooms 1 and 2 with the door 3 (puzzle "shrooms"); tiles 4 and 5
+	// with the door 6 (puzzle "steps").
+	m := boardMap(t, []string{
+		"......",
+		"......",
+		"......",
+	},
+		cellObject(1, "mushroom", 0, 0, strProp("puzzle", "shrooms"), numProp("order", 2), strProp("colour", "red")),
+		cellObject(2, "mushroom", 1, 0, strProp("puzzle", "shrooms"), numProp("order", 1), strProp("colour", "blue")),
+		cellObject(3, "door", 5, 0, strProp("puzzle", "shrooms")),
+		cellObject(4, "step_tile", 0, 2, strProp("puzzle", "steps"), numProp("order", 1)),
+		cellObject(5, "step_tile", 1, 2, strProp("puzzle", "steps"), numProp("order", 2)),
+		cellObject(6, "door", 5, 2, strProp("puzzle", "steps")),
+	)
+	b := NewBoard(m, BoardStart{Solved: []string{"shrooms", "steps"}})
+
+	if !b.Lit(1) || !b.Lit(2) || !b.DoorOpen(3) {
+		t.Errorf("mushrooms: Lit(1) = %v, Lit(2) = %v, DoorOpen(3) = %v; want all true", b.Lit(1), b.Lit(2), b.DoorOpen(3))
+	}
+	if !b.Pressed(4) || !b.Pressed(5) || !b.DoorOpen(6) {
+		t.Errorf("tiles: Pressed(4) = %v, Pressed(5) = %v, DoorOpen(6) = %v; want all true", b.Pressed(4), b.Pressed(5), b.DoorOpen(6))
+	}
+	checkWalls(t, b.Walls(),
+		"##....",
+		"......",
+		"......",
+	)
+	if got := b.TakeSolved(); len(got) != 0 {
+		t.Errorf("TakeSolved() = %v; want none for remembered puzzles", got)
 	}
 }
