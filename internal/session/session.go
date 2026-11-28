@@ -21,8 +21,8 @@ var ErrAlreadyPicked = errors.New("item already picked up")
 // ItemKey names one item object on one map: the map's name and the object's
 // id in that map's objects layer.
 type ItemKey struct {
-	Map      string
-	ObjectID int
+	Map      string `json:"map"`
+	ObjectID int    `json:"object"`
 }
 
 // Session is one playthrough. It is not safe for concurrent use: the game
@@ -40,15 +40,24 @@ type Session struct {
 // item catalog: every quest not started, an empty inventory, nothing picked
 // up, and the quest log listening on the session's bus.
 func New(defs []quest.Definition, catalog *inventory.Catalog) *Session {
+	return newSession(defs, quest.NewLog(defs), inventory.New(catalog), nil)
+}
+
+// newSession returns a session over the quest definitions defs holding log,
+// inv and the picked map items, with the quest log listening on a new bus.
+func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventory, picked []ItemKey) *Session {
 	s := &Session{
-		log:    quest.NewLog(defs),
+		log:    log,
 		quests: make(map[string]bool, len(defs)),
-		inv:    inventory.New(catalog),
+		inv:    inv,
 		bus:    quest.NewBus(),
-		picked: make(map[ItemKey]bool),
+		picked: make(map[ItemKey]bool, len(picked)),
 	}
 	for _, d := range defs {
 		s.quests[d.ID] = true
+	}
+	for _, k := range picked {
+		s.picked[k] = true
 	}
 	s.log.Listen(s.bus, func(c quest.Change) {
 		for _, fn := range s.onChanges {
