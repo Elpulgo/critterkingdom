@@ -16,10 +16,12 @@ type audioTick struct {
 }
 
 // recordingAudio stands in for the game's sound manager, which ends at the
-// audio device: it records every track asked for and every tick.
+// audio device: it records every track asked for, every tick and every sound
+// effect played.
 type recordingAudio struct {
 	tracks []string
 	ticks  []audioTick
+	sounds []string
 }
 
 func (a *recordingAudio) SetMusic(track string) { a.tracks = append(a.tracks, track) }
@@ -27,6 +29,8 @@ func (a *recordingAudio) SetMusic(track string) { a.tracks = append(a.tracks, tr
 func (a *recordingAudio) Tick(dt float64, walking bool) {
 	a.ticks = append(a.ticks, audioTick{dt, walking})
 }
+
+func (a *recordingAudio) PlaySound(name string) { a.sounds = append(a.sounds, name) }
 
 // musicRoomMap returns a cols by rows Tiled map like roomMap whose music
 // property is music.

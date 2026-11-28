@@ -17,12 +17,12 @@ var neighbours = [8]Cell{
 	{1, -1}, {1, 1}, {-1, 1}, {-1, -1},
 }
 
-// open reports whether c is inside the grid and not solid. Cells outside the
-// grid are not open, although Solid reports them as not solid: the critter
-// can never stand there.
+// open reports whether c is inside the grid and not solid (in the collision
+// layer or the SetBlocked overlay). Cells outside the grid are not open,
+// although Solid reports them as not solid: the critter can never stand there.
 func (g *Grid) open(c Cell) bool {
 	return g != nil && c.Col >= 0 && c.Col < g.Cols && c.Row >= 0 && c.Row < g.Rows &&
-		!g.solid[c.Row*g.Cols+c.Col]
+		!g.solidAt(c.Row*g.Cols+c.Col)
 }
 
 // canStep reports whether a step from open cell c by d (one of neighbours)

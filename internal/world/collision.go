@@ -7,11 +7,18 @@ import (
 )
 
 // Grid is a tile-aligned grid of solid and open cells in world pixels.
+//
+// A cell is solid when the map's collision layer makes it solid or when it is
+// blocked in the overlay set with SetBlocked (a locked door, say). The overlay
+// never changes the collision layer, so unblocking a cell leaves a wall solid.
 type Grid struct {
 	Cols     int
 	Rows     int
 	TileSize float64
 	solid    []bool
+	// blocked is the run-time overlay of cells SetBlocked has blocked; nil
+	// until the first SetBlocked call.
+	blocked []bool
 }
 
 // buildCollisionGrid creates a Grid from the map's "collision" layer, which
@@ -60,7 +67,37 @@ func (g *Grid) Solid(col, row int) bool {
 	if g == nil || col < 0 || col >= g.Cols || row < 0 || row >= g.Rows {
 		return false
 	}
-	return g.solid[row*g.Cols+col]
+	return g.solidAt(row*g.Cols + col)
+}
+
+// solidAt reports whether the in-grid cell at index i is solid in the
+// collision layer or blocked in the overlay. Every read of a cell's solidity
+// goes through it so the overlay cannot be bypassed.
+func (g *Grid) solidAt(i int) bool {
+	return g.solid[i] || (g.blocked != nil && g.blocked[i])
+}
+
+// SetBlocked blocks (on) or unblocks (!on) every cell rect overlaps with
+// positive area, clipped to the grid. Blocked cells are Solid to Slide,
+// FindPath and NearestReachable until unblocked; unblocking only clears the
+// overlay, so cells solid in the collision layer stay solid. A rect with no
+// positive area changes nothing.
+func (g *Grid) SetBlocked(rect geom.Rect, on bool) {
+	if g == nil || g.TileSize <= 0 || rect.Max.X <= rect.Min.X || rect.Max.Y <= rect.Min.Y {
+		return
+	}
+	if g.blocked == nil {
+		if !on {
+			return
+		}
+		g.blocked = make([]bool, g.Cols*g.Rows)
+	}
+	c0, r0, c1, r1 := g.cellRange(rect)
+	for row := max(r0, 0); row <= min(r1, g.Rows-1); row++ {
+		for col := max(c0, 0); col <= min(c1, g.Cols-1); col++ {
+			g.blocked[row*g.Cols+col] = on
+		}
+	}
 }
 
 // Slide moves box by delta one axis at a time (X then Y), shortening each

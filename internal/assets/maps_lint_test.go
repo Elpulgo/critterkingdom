@@ -640,6 +640,7 @@ type recordingAudio struct {
 
 func (a *recordingAudio) SetMusic(track string) { a.tracks = append(a.tracks, track) }
 func (a *recordingAudio) Tick(float64, bool)    {}
+func (a *recordingAudio) PlaySound(string)      {}
 
 // solidCellUnder returns a solid cell of m under box, and false when box
 // covers only open cells.

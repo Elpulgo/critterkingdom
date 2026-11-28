@@ -53,6 +53,42 @@ func propKind(m *Map, obj Object, elapsed time.Duration) string {
 	return obj.Type
 }
 
+// drawRoomDoors draws every door near view of each of rooms, shut and
+// locked while its room is locked and standing open otherwise.
+func drawRoomDoors(p *pen, rooms []roomState, view geom.Rect) {
+	near := view.Inset(-reach)
+	for _, r := range rooms {
+		kind := "room_door_open"
+		if r.locked {
+			kind = "room_door_locked"
+		}
+		for _, d := range r.room.Doors {
+			if rectsOverlap(d, near) {
+				drawTileArt(p, kind, d.Min.X, d.Min.Y, d.Max.X-d.Min.X, d.Max.Y-d.Min.Y, 0, 0)
+			}
+		}
+	}
+}
+
+// sunflowerBox returns the rectangle the sunflower of the checkpoint area
+// fills on a map with tiles ts world pixels wide: one tile wide and two
+// tiles tall, standing on the middle of the area's bottom edge, which is its
+// feet in the draw order.
+func sunflowerBox(area geom.Rect, ts float64) geom.Rect {
+	foot := geom.Vec{X: (area.Min.X + area.Max.X) / 2, Y: area.Max.Y}
+	return geom.Rect{
+		Min: geom.Vec{X: foot.X - ts/2, Y: foot.Y - 2*ts},
+		Max: geom.Vec{X: foot.X + ts/2, Y: foot.Y},
+	}
+}
+
+// drawSunflowerAt draws the sunflower of the checkpoint area on a map with
+// tiles ts world pixels wide (see sunflowerBox).
+func drawSunflowerAt(p *pen, area geom.Rect, ts float64) {
+	b := sunflowerBox(area, ts)
+	drawTileArt(p, "sunflower_checkpoint", b.Min.X, b.Min.Y, b.Max.X-b.Min.X, b.Max.Y-b.Min.Y, 0, 0)
+}
+
 // flatProp reports whether a prop of the given type lies flat on the floor,
 // like a rug, so everything standing on it is drawn over it.
 func flatProp(kind string) bool {

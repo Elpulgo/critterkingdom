@@ -145,7 +145,50 @@ custom properties:
 
 An enemy object without `enemy` stops the map from loading. On Explorer
 every enemy object appears; on Little Explorer those with `explorer_only`
-set to true are left out, at the start, after a warp and after a nap.
+set to true are left out, at the start, after a warp and after a nap. After
+a nap the enemies of a cleared room (see below) do not come back either.
+
+A room is a rectangle of type `room` in the `objects` layer. Its name is the
+room's id, which is required and may not be used by another room on the same
+map. One custom property:
+
+| Property | Type | Needed | Meaning |
+|---|---|---|---|
+| `locks_doors` | bool | no, false | Lock the room's doors while any of its enemies is undefeated |
+
+The enemies of a room are those standing on `enemy` objects inside its
+rectangle; an enemy inside two rooms belongs to the first in the layer. A
+room is cleared when every one of its enemies is defeated. A room with
+`locks_doors` locks its doors, with the `room_lock` chime, as soon as the
+critter is wholly inside it and clear of its doors, and opens them, with the
+`room_unlock` chime, once the last of its enemies is defeated. A room with
+no enemies never locks, for example on Little Explorer when all its enemies
+are `explorer_only`, and in Peaceful mode no room locks at all. A cleared
+room stays open, and stays cleared through a nap, so its enemies do not come
+back. A nap in a locked room opens its doors without a chime and brings its
+enemies back, and the room locks again when the critter walks back in.
+Leaving the map and coming back resets every room: its enemies are back and
+it locks again.
+
+A door is a rectangle of type `room_door` in the `objects` layer, with a
+string property `room` naming a room of the same map that has `locks_doors`.
+A room may have several doors, and a door may come before its room in the
+layer. While the room is locked, every tile the door covers is solid to the
+critter, to enemies and to tap-to-walk. The game draws it as a locked or
+open door filling its rectangle.
+
+A checkpoint is a rectangle of type `checkpoint` in the `objects` layer,
+drawn as a sunflower one tile wide and two tiles tall standing on the middle
+of its bottom edge. When the critter's feet step inside it, the critter
+wakes from a nap at its centre instead of at the spot where it came onto the
+map. A newer checkpoint replaces the older one, and leaving the map forgets
+it, so a nap wakes at the entrance until the critter touches a checkpoint on
+the current map.
+
+A room without a name, with a name already used, or without area; a door
+without area or without `room`, or naming a room that does not exist or has
+no `locks_doors`; and a checkpoint without area all stop the map from
+loading.
 
 In a debug build (`make run TAGS=debug`) the overlay outlines every spawn
 zone of the current map in red, next to the outline of where you may walk,
