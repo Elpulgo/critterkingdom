@@ -117,7 +117,7 @@ Example quests for the vertical slice:
 
 | Quest | Giver | Teaches |
 |---|---|---|
-| The Missing Hat | Grandma Hedgehog | walk, talk, pick up, return (the hat is on the scarecrow) |
+| The Missing Hat | Grandma Hedgehog | walk, talk, pick up, return (the hat is on the scarecrow; *now* it lies in the meadow until a scarecrow prop exists) |
 | Berry Pie | Baker Badger | collect five berries, counter UI |
 | Slimes in the Berry Patch | Baker Badger | first fights: defeat three slimes at the meadow's edge |
 | Scared Little Mouse | Pip the mouse | befriend the firefly at night, companion ability (light) |
@@ -291,6 +291,8 @@ critterkingdom/
                        enemy behaviour state machines, boss scripts                 [pure Go]
     dialogue/          data model + runner (conditions, choices, actions)   [pure Go]
     quest/             definitions, runtime state, event bus, step types    [pure Go]
+    session/           one playthrough: quest log, inventory, picked-up map items, event bus;
+                       answers dialogue conditions and runs dialogue actions  [pure Go]
     critter/           species data, spawn zones, befriend rules            [pure Go]
     inventory/         items, stickers, companion, weapons                  [pure Go]
     save/              SaveGame struct, versioning, Store interface (localStorage on js, file on desktop)
@@ -315,6 +317,10 @@ combat (swings, hurt-boxes, enemy behaviours), animation, simple AI (idle,
 wander, follow), triggers (warps, area enter, room doors) and the spawner.
 Systems emit events (`ItemCollected`, `TalkedTo`, `EnteredArea`,
 `Befriended`, `EnemyDefeated`, `RoomCleared`) and the quest system listens.
+*Now:* the World scene reports map arrivals and item pickups through `Option`
+sinks and the talker reports each talk; `internal/session` publishes them as
+`EnteredArea`, `ItemCollected` and `TalkedTo` on a synchronous `quest.Bus`,
+which the quest log listens on. The other events come with their systems.
 
 ### 4.3 Key technical decisions
 
@@ -391,7 +397,15 @@ for rendering or wiring.
 - **Content lint test**: loads every real data file and asserts that every
   referenced NPC, item, critter, enemy, map, sprite and string key exists in
   both languages, every map has a spawn point, and every warp resolves. This
-  test is what catches a typo in a quest file.
+  test is what catches a typo in a quest file. The lint lives in the test-only
+  package `internal/content`: it checks the quest, critter, enemy and villager
+  references, loads every rig with its sprite sheet, and fails when an embedded
+  `*.json` or `*.tmj` file is one it does not read, so a new data format needs
+  a rule before it lands. The map rules (spawns, warps, map enemies, music)
+  stay in `internal/assets/maps_lint_test.go`, and dialogue text keys are
+  checked in `internal/assets/dialogues_test.go` and `strings_test.go`.
+  Critter and enemy `sprite` fields are not checked until code loads those
+  sprites from files.
 - Determinism: inject a clock and a seeded `rand.Rand`; no sleeps.
 
 ## 5. Roadmap: the steps
@@ -436,8 +450,8 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 
 ### M3 Quests: "Can you help me?" (2 to 3 weeks)
 
-- [ ] Quest definitions, runtime state, event bus, tests for every step type
-- [ ] World items (berries, hat), pickup, inventory with icons
+- [x] Quest definitions, runtime state, event bus, tests for every step type
+- [ ] World items (berries, hat), pickup, inventory with icons. *Now:* Grandma's hat and five berries lie in the meadow, and walking over or pawing one picks it up into the inventory; showing the inventory with icons in the backpack is left
 - [ ] HUD tracker with icon and counter; helper arrow; quest page in the backpack
 - [ ] Rewards and completion fanfare
 - [ ] Save and load with three slots, autosave, localStorage and file stores
@@ -451,7 +465,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] Snack Time mini-game
 - [ ] Sticker Book UI; companion follows (trail) and can be petted
 - [ ] Five critters with their parts and stickers; the "Scared Little Mouse" quest
-- [ ] Sleep in bed to change time of day; night tint
+- [x] Sleep in bed to change time of day; night tint
 
 **Done when** all five critters can be befriended, show up in the book, and one follows you.
 
@@ -653,10 +667,14 @@ only face down). Small critters: 5 to 10. Enemies: about 12. The boss: about
    rectangles), `objects` (`player_spawn`, `npc` rectangles with `id`,
    where the rectangle is the area the villager wanders in, `warp` with
    `target_map` and `target_spawn`, `spawn_zone` with `habitat`, `enemy` with
-   `id`, `room` rectangles with `locks_doors`, `item` with `item_id`,
-   `trigger` with `event`, puzzle objects). Map properties: `music`, `biome`,
-   `dark`. *Now:* a dark map is covered by a light mask with a lantern light
-   on the critter; the firefly light and the lantern item come later. The
+   `id`, `room` rectangles with `locks_doors`, `item` (a point or rectangle)
+   with `item_id` and optional `quest`, `trigger` with `event`, puzzle
+   objects). An `item` with `quest` is only shown while that quest is active,
+   and a picked item stays gone for the rest of the playthrough. Map
+   properties: `music`, `biome`, `dark`. *Now:* a dark map is covered by a
+   light mask with a lantern light on the critter; the firefly light and the
+   lantern item come later. `EnteredArea` uses the map name, sent when the
+   critter arrives on a map, until `trigger` objects exist. The
    loader divides Tiled's positions by 8, so the game works in world pixels.
 8. Turn on "Repeat last export on save" in Tiled so the `.tmj` in
    `assets/maps/` is always current. Test with `go run ./cmd/game -map meadow`.
@@ -722,7 +740,7 @@ text in `CREDITS.md`).
 ```
 assets-src/   Inkscape .svg, .tmx/.tsx, BeepBox .json   (sources of truth; the audio's source of truth is the Go code in tools/audio/synth/)
 assets/       exported and embedded
-  sprites/    critters/fox/*.png + fox.json (where parts sit and turn), npcs/, enemies/, props/, effects/, ui/, emotes/
+  sprites/    critters/fox/*.png + fox.json (where parts sit and turn), npcs/, enemies/, props/, decor/, effects/, ui/, emotes/, stickers/, portraits/
   tiles/      tileset_outdoor.png ...
   maps/       village.tmj, meadow.tmj, ...
   audio/      music/*.ogg, sfx/*.ogg, voices/high/*.ogg, voices/low/*.ogg   (written by make audio)
@@ -740,12 +758,14 @@ assets/       exported and embedded
   `<view>_<part>` object plus `fox.json` in `assets/sprites/critters/fox/`;
   the JSON gives each part's box and pivot in world pixels from the
   `<view>_feet` marker, read from `--query-all`, and PNGs of parts no longer
-  in the drawing are deleted. Every other drawing (props, effects, ui,
-  emotes, tiles) becomes one PNG of its page at the mirrored path, for
-  example `assets/tiles/tileset_outdoor.png`. Everything is exported at
-  8 px per world pixel. Only whole parts get a `<view>_` id: a named object
+  in the drawing are deleted. Every other drawing (props, decor, effects,
+  ui, emotes, stickers, portraits, tiles) becomes one PNG of its page at the
+  mirrored path, for example `assets/tiles/tileset_outdoor.png` or
+  `assets/sprites/portraits/mayor_owl_happy.png`. Everything is exported at
+  1 drawing px per PNG px: 8 px per world pixel for world art, 2 px per CSS
+  pixel for UI art, stickers and portraits. Only whole parts get a `<view>_` id: a named object
   inside a part, such as `down_head_shine`, is exported as a part of its own.
-  Until the first drawing lands the placeholder art is drawn in code. The
+  Until the exported PNGs are loaded the placeholder art is drawn in code. The
   exporter's tests use a fake Inkscape; `go test -tags inkscape ./tools/art/...`
   runs the real one on a machine that has it.
 - `make audio` runs `go run ./tools/audio`, a Go command (logic in
@@ -867,6 +887,7 @@ a legitimate shortcut.
 | 2026-11-27 | Smooth art drawn at full screen resolution, replacing pixel art drawn small and scaled up; sizes stay in world pixels at a whole-number scale | Pixel art; finer pixel art at a higher logical resolution | Pixel art and smooth art were compared with the same placeholder art, and the smooth version looked better. Finer pixels would still look pixelated, with more pixels to draw. Keeping world pixels and the whole-number scale left maps, collision, the camera and their tests as they were, and tiles still meet on whole screen pixels |
 | 2026-11-27 | Art drawn in Inkscape and exported by `make art` to PNG at 8 px per world pixel; characters are parts animated in code | Aseprite frames; SVG drawn at run time (for example with oksvg); Spine | Free, with a command line for the export, and 1:1 at scale 8. Parts and code motions avoid drawing every frame, the slow part of smooth art. SVG drawn at run time would be sharp at every scale, but Go's SVG renderers support only part of SVG, and drawing it costs load time in the browser |
 | 2026-11-27 | Endesga 32 palette for all game art (`assets-src/palettes/endesga_32.gpl`) | Resurrect 64; custom palette | Bright and warm for a cute storybook look, small enough to keep fills and darker outlines consistent across drawings, and already used by the M0 placeholder art |
+| 2026-11-28 | Quest-bound map items: an `item` object with `quest` is only shown while that quest is active, and a picked item stays gone for the playthrough | Items always shown; items back on every visit | A collect step only counts pickups made while it is the current step, so a hat picked up before the quest would leave the quest unfinishable; items coming back would make berries endless |
 
 ## Appendix A: data format sketches
 
@@ -921,6 +942,10 @@ A quest:
 }
 ```
 
+An optional `"main": true` marks a main quest; without it a quest is a side
+quest. At most one main and two side quests are active at once, and starting
+one more of a full kind is refused.
+
 A fight step inside a quest: `{"type": "defeat", "enemy": "sulky_slime", "count": 3, "icon": "stick"}`
 
 A dialogue file:
@@ -930,7 +955,7 @@ A dialogue file:
   "npc": "grandma_hedgehog",
   "nodes": {
     "start": {
-      "if": [{"quest": "missing_hat", "is": "not_started"}],
+      "if": [{"quest": "missing_hat", "is": "available"}],
       "lines": [
         {"text": "grandma.hat.1", "face": "sad"},
         {"text": "grandma.hat.2", "face": "neutral"}
@@ -967,6 +992,25 @@ Rules of a dialogue file (`internal/dialogue`):
 - `text` values are string-table keys. Conditions and actions are passed to
   the game unchanged, so the dialogue package knows nothing about quests or
   flags.
+- The game answers a `{"time": "day"}` or `{"time": "night"}` condition: it
+  holds when it names the current time of day, and any other `time` value is
+  an error, so a typo fails loudly instead of never matching. Other conditions, such as quest
+  conditions, do not hold until their system is wired in.
+  flags; `internal/session` interprets them.
+
+Conditions and actions (`internal/session`):
+
+- The condition `{"quest": id, "is": s}` holds when quest `id` is:
+  `not_started`, not started yet; `available`, not started and the quest log
+  has room to start it (offer nodes use this, so a full log falls through to
+  the chatter node); `active`, being worked on; `done`, finished.
+- `"step": n` may only go with `"is": "active"`, and then the condition holds
+  only while the quest is on step `n`, counted from 0. Grandma Hedgehog's
+  hand-in node uses `{"quest": "missing_hat", "is": "active", "step": 2}`.
+- The action `{"startQuest": id}` starts the quest. Starting a quest that is
+  unknown, active, done or whose kind is full is an error.
+- An unknown key, an unknown `is` value, a quest id that has no quest file,
+  or `step` with anything but `active` is an error naming the JSON.
 
 A string table (`strings/sv.json`):
 

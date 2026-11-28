@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="128" viewBox="0 0 384 128">
+  <!-- Bird, a wild critter of Sunny Meadow: a bluebird in pond blue #0099db with a #124e89 outline,
+       cream breast and a marigold beak. Parts per view: body, eyes (not from behind), wing and tail.
+       Three 16 by 16 world px views (128 by 128 px at 8 px per world pixel)
+       side by side, left to right: down, up, side (facing right; the engine
+       mirrors it for left). Every <view>_<part> object is one part make art
+       exports; <view>_<part>_pivot circles mark the point a part turns or
+       squashes about and <view>_feet marks the ground point under the critter.
+       Parts are listed back to front. -->
+
+  <!-- Down view (facing the camera): x 0 to 128 -->
+  <g id="view_down">
+    <!-- Tail feathers peeking out below, behind the body; flicks about its base -->
+    <g id="down_tail">
+      <path d="M 52 96 L 44 120 Q 64 128 84 120 L 76 96 Z" fill="#124e89" stroke="#262b44" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Round body with a cream breast, beak, rosy cheeks and little legs; hops and squashes about the bottom centre -->
+    <g id="down_body">
+      <path d="M 54 108 L 54 118 M 48 118 L 60 118" fill="none" stroke="#d77643" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 74 108 L 74 118 M 68 118 L 80 118" fill="none" stroke="#d77643" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="64" cy="70" rx="38" ry="40" fill="#0099db"/>
+      <ellipse cx="46" cy="46" rx="14" ry="7" transform="rotate(-30 46 46)" fill="#2ce8f5"/>
+      <ellipse cx="64" cy="88" rx="24" ry="20" fill="#ead4aa"/>
+      <ellipse cx="38" cy="78" rx="7" ry="4" fill="#f6757a"/>
+      <ellipse cx="90" cy="78" rx="7" ry="4" fill="#f6757a"/>
+      <ellipse cx="64" cy="70" rx="38" ry="40" fill="none" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 56 70 Q 64 66 72 70 Q 66 82 64 82 Q 62 82 56 70 Z" fill="#feae34" stroke="#d77643" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Both folded wings at the sides; flap by squashing about the shoulders -->
+    <g id="down_wing">
+      <ellipse cx="26" cy="80" rx="11" ry="20" transform="rotate(16 26 80)" fill="#124e89" stroke="#262b44" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="102" cy="80" rx="11" ry="20" transform="rotate(-16 102 80)" fill="#124e89" stroke="#262b44" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlights -->
+    <g id="down_eyes">
+      <ellipse cx="50" cy="62" rx="7" ry="9" fill="#181425"/>
+      <circle cx="47.2" cy="57.5" r="3" fill="#ffffff"/>
+      <ellipse cx="78" cy="62" rx="7" ry="9" fill="#181425"/>
+      <circle cx="75.2" cy="57.5" r="3" fill="#ffffff"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="down_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="64" cy="118" r="2" fill="#e43b44"/>
+    <circle id="down_wing_pivot" cx="64" cy="66" r="2" fill="#e43b44"/>
+    <circle id="down_tail_pivot" cx="64" cy="98" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Up view (seen from behind): x 128 to 256 -->
+  <g id="view_up" transform="translate(128, 0)">
+    <!-- Body from behind: blue back, top-left highlight, legs -->
+    <g id="up_body">
+      <path d="M 54 108 L 54 118 M 48 118 L 60 118" fill="none" stroke="#d77643" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 74 108 L 74 118 M 68 118 L 80 118" fill="none" stroke="#d77643" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="64" cy="70" rx="38" ry="40" fill="#0099db"/>
+      <ellipse cx="46" cy="46" rx="14" ry="7" transform="rotate(-30 46 46)" fill="#2ce8f5"/>
+      <ellipse cx="64" cy="70" rx="38" ry="40" fill="none" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Both folded wings on the back -->
+    <g id="up_wing">
+      <ellipse cx="44" cy="80" rx="14" ry="22" transform="rotate(14 44 80)" fill="#124e89" stroke="#262b44" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="84" cy="80" rx="14" ry="22" transform="rotate(-14 84 80)" fill="#124e89" stroke="#262b44" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Tail feathers fanned over the lower back, in front of the body -->
+    <g id="up_tail">
+      <path d="M 50 92 L 42 120 Q 64 128 86 120 L 78 92 Z" fill="#124e89" stroke="#262b44" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 64 100 L 64 118" fill="none" stroke="#262b44" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Markers -->
+    <circle id="up_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="up_body_pivot" cx="64" cy="118" r="2" fill="#e43b44"/>
+    <circle id="up_wing_pivot" cx="64" cy="66" r="2" fill="#e43b44"/>
+    <circle id="up_tail_pivot" cx="64" cy="94" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Side view (facing right): x 256 to 384 -->
+  <g id="view_side" transform="translate(256, 0)">
+    <!-- Tail feathers sticking out up and back to the left, behind the body -->
+    <g id="side_tail">
+      <path d="M 40 80 L 10 66 Q 8 80 16 90 L 42 94 Z" fill="#124e89" stroke="#262b44" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Round body in profile with a cream breast, beak pointing right, rosy cheek and legs -->
+    <g id="side_body">
+      <path d="M 58 104 L 58 118 M 52 118 L 66 118" fill="none" stroke="#d77643" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 72 104 L 72 118 M 66 118 L 80 118" fill="none" stroke="#d77643" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="64" cy="72" rx="38" ry="36" fill="#0099db"/>
+      <ellipse cx="50" cy="48" rx="14" ry="7" transform="rotate(-25 50 48)" fill="#2ce8f5"/>
+      <ellipse cx="80" cy="88" rx="18" ry="16" fill="#ead4aa"/>
+      <ellipse cx="86" cy="76" rx="6" ry="4" fill="#f6757a"/>
+      <ellipse cx="64" cy="72" rx="38" ry="36" fill="none" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 98 60 Q 114 64 116 68 Q 112 74 98 74 Z" fill="#feae34" stroke="#d77643" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Near wing folded along the side; flaps about the shoulder -->
+    <g id="side_wing">
+      <ellipse cx="56" cy="80" rx="24" ry="14" transform="rotate(-18 56 80)" fill="#124e89" stroke="#262b44" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Eye looking right -->
+    <g id="side_eyes">
+      <ellipse cx="86" cy="60" rx="7" ry="9" fill="#181425"/>
+      <circle cx="83.2" cy="55.5" r="3" fill="#ffffff"/>
+    </g>
+    <!-- Markers -->
+    <circle id="side_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="side_body_pivot" cx="64" cy="118" r="2" fill="#e43b44"/>
+    <circle id="side_wing_pivot" cx="72" cy="72" r="2" fill="#e43b44"/>
+    <circle id="side_tail_pivot" cx="42" cy="88" r="2" fill="#e43b44"/>
+  </g>
+</svg>

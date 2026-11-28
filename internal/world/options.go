@@ -97,3 +97,27 @@ func WithPeaceful() Option {
 		s.peaceful = true
 	}
 }
+
+// WithItems lets the scene show the item objects of its maps and pick them
+// up. shown is asked, every tick, whether the item it, on the map mapName,
+// lies there now; an item it says no to is neither drawn nor picked up.
+// picked is called once when the critter picks up a shown item, by walking
+// over it or by paw; the scene then leaves the item alone until the critter
+// next enters the map. Without WithItems, or with either sink nil, a map's
+// items are neither shown nor picked up.
+func WithItems(shown func(mapName string, it ItemSpawn) bool, picked func(mapName string, it ItemSpawn)) Option {
+	return func(s *Scene) {
+		s.itemShown = shown
+		s.itemPicked = picked
+	}
+}
+
+// WithAreaEntered gives the scene a sink that is called with the map's name
+// each time the critter arrives on a map: once for the start map in NewScene
+// and once for the target map after each warp, but not when it wakes from a
+// nap.
+func WithAreaEntered(sink func(mapName string)) Option {
+	return func(s *Scene) {
+		s.onAreaEntered = sink
+	}
+}

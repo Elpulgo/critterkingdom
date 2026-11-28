@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="128" viewBox="0 0 384 128">
+  <!-- Frog, a wild critter of the Lily Pond: meadow green #63c74d with a #265c42 outline, cream belly.
+       Parts per view: legs, body and eyes (the eye domes show from behind too).
+       Three 16 by 16 world px views (128 by 128 px at 8 px per world pixel)
+       side by side, left to right: down, up, side (facing right; the engine
+       mirrors it for left). Every <view>_<part> object is one part make art
+       exports; <view>_<part>_pivot circles mark the point a part turns or
+       squashes about and <view>_feet marks the ground point under the critter.
+       Parts are listed back to front. -->
+
+  <!-- Down view (facing the camera): x 0 to 128 -->
+  <g id="view_down">
+    <!-- Hind legs splayed out at the sides behind the body; kick out on a hop -->
+    <g id="down_legs">
+      <ellipse cx="30" cy="100" rx="20" ry="12" transform="rotate(-20 30 100)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="98" cy="100" rx="20" ry="12" transform="rotate(20 98 100)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="18" cy="112" rx="12" ry="6" fill="#3e8948" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="110" cy="112" rx="12" ry="6" fill="#3e8948" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Squat round body with a cream belly, rosy cheeks, smile and front feet; squashes about the bottom centre -->
+    <g id="down_body">
+      <ellipse cx="64" cy="80" rx="42" ry="32" fill="#63c74d"/>
+      <path d="M 30 98 C 48 114 84 116 100 98 C 104 92 106 84 106 78 C 108 96 92 112 64 112 C 48 112 36 106 30 98 Z" fill="#3e8948"/>
+      <ellipse cx="64" cy="94" rx="24" ry="14" fill="#ead4aa"/>
+      <ellipse cx="34" cy="84" rx="8" ry="5" fill="#f6757a"/>
+      <ellipse cx="94" cy="84" rx="8" ry="5" fill="#f6757a"/>
+      <ellipse cx="64" cy="80" rx="42" ry="32" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 50 80 Q 64 92 78 80" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="46" cy="112" rx="10" ry="6" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="82" cy="112" rx="10" ry="6" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Two big eye domes on top of the head with dark pupils and top-left highlights -->
+    <g id="down_eyes">
+      <circle cx="42" cy="52" r="16" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="86" cy="52" r="16" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="42" cy="53" rx="7" ry="9" fill="#181425"/>
+      <circle cx="39.2" cy="48.5" r="3" fill="#ffffff"/>
+      <ellipse cx="86" cy="53" rx="7" ry="9" fill="#181425"/>
+      <circle cx="83.2" cy="48.5" r="3" fill="#ffffff"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="down_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="64" cy="112" r="2" fill="#e43b44"/>
+    <circle id="down_legs_pivot" cx="64" cy="100" r="2" fill="#e43b44"/>
+    <circle id="down_eyes_pivot" cx="64" cy="60" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Up view (seen from behind): x 128 to 256 -->
+  <g id="view_up" transform="translate(128, 0)">
+    <!-- Hind legs splayed out at the sides -->
+    <g id="up_legs">
+      <ellipse cx="30" cy="100" rx="20" ry="12" transform="rotate(-20 30 100)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="98" cy="100" rx="20" ry="12" transform="rotate(20 98 100)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="18" cy="112" rx="12" ry="6" fill="#3e8948" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="110" cy="112" rx="12" ry="6" fill="#3e8948" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Body from behind: no belly, darker spots, top-left highlight -->
+    <g id="up_body">
+      <ellipse cx="64" cy="80" rx="42" ry="32" fill="#63c74d"/>
+      <ellipse cx="44" cy="64" rx="14" ry="6" transform="rotate(-20 44 64)" fill="#fee761"/>
+      <path d="M 30 98 C 48 114 84 116 100 98 C 104 92 106 84 106 78 C 108 96 92 112 64 112 C 48 112 36 106 30 98 Z" fill="#3e8948"/>
+      <circle cx="54" cy="84" r="7" fill="#3e8948"/>
+      <circle cx="78" cy="76" r="6" fill="#3e8948"/>
+      <circle cx="70" cy="96" r="5" fill="#3e8948"/>
+      <ellipse cx="64" cy="80" rx="42" ry="32" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Backs of the eye domes, which still show above the head from behind -->
+    <g id="up_eyes">
+      <circle cx="42" cy="52" r="16" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="86" cy="52" r="16" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="38" cy="46" rx="6" ry="4" fill="#fee761"/>
+      <ellipse cx="82" cy="46" rx="6" ry="4" fill="#fee761"/>
+    </g>
+    <!-- Markers -->
+    <circle id="up_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="up_body_pivot" cx="64" cy="112" r="2" fill="#e43b44"/>
+    <circle id="up_legs_pivot" cx="64" cy="100" r="2" fill="#e43b44"/>
+    <circle id="up_eyes_pivot" cx="64" cy="60" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Side view (facing right): x 256 to 384 -->
+  <g id="view_side" transform="translate(256, 0)">
+    <!-- Body in profile facing right: cream belly, rosy cheek, wide smile and a front foot -->
+    <g id="side_body">
+      <ellipse cx="62" cy="84" rx="44" ry="28" fill="#63c74d"/>
+      <path d="M 26 100 C 44 114 84 116 100 100 C 104 94 106 88 106 82 C 108 98 90 112 62 112 C 44 112 32 108 26 100 Z" fill="#3e8948"/>
+      <ellipse cx="78" cy="98" rx="24" ry="10" fill="#ead4aa"/>
+      <ellipse cx="94" cy="90" rx="7" ry="4" fill="#f6757a"/>
+      <ellipse cx="62" cy="84" rx="44" ry="28" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 82 86 Q 94 92 104 82" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="90" cy="112" rx="11" ry="6" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Near hind leg folded at the back, ready to hop; kicks back about the hip -->
+    <g id="side_legs">
+      <ellipse cx="38" cy="98" rx="22" ry="14" transform="rotate(-10 38 98)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="50" cy="113" rx="16" ry="6" fill="#3e8948" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Far eye dome peeking behind the near one, near eye looking right -->
+    <g id="side_eyes">
+      <circle cx="66" cy="56" r="12" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="84" cy="58" r="16" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="88" cy="59" rx="7" ry="9" fill="#181425"/>
+      <circle cx="85.2" cy="54.5" r="3" fill="#ffffff"/>
+    </g>
+    <!-- Markers -->
+    <circle id="side_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="side_body_pivot" cx="64" cy="112" r="2" fill="#e43b44"/>
+    <circle id="side_legs_pivot" cx="40" cy="96" r="2" fill="#e43b44"/>
+    <circle id="side_eyes_pivot" cx="76" cy="66" r="2" fill="#e43b44"/>
+  </g>
+</svg>

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Bird sticker for the Sticker Book, 192 by 192 px (96 by 96 CSS px at
+       2 px per CSS px). The bird's down view from sprites/critters/bird.svg, scaled
+       by 1.2 and centred, on a rounded square in meadow green #63c74d for Sunny Meadow,
+       inside a 12 px white #ffffff sticker border with a pale #c0cbdc edge.
+       Drawn back to front. -->
+
+  <!-- Pale edge just outside the white border, so the sticker stands out on a white page -->
+  <rect id="sticker_edge" x="6" y="6" width="180" height="180" rx="50" fill="#c0cbdc" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- White sticker border around the coloured background -->
+  <rect id="sticker_border" x="14" y="14" width="164" height="164" rx="44" fill="#63c74d" stroke="#ffffff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- The bird facing the camera, its parts back to front -->
+  <g id="bird" transform="translate(19.8 6.6) scale(1.2)">
+    <!-- Tail feathers peeking out below, behind the body; flicks about its base -->
+    <g id="bird_tail">
+      <path d="M 52 96 L 44 120 Q 64 128 84 120 L 76 96 Z" fill="#124e89" stroke="#262b44" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Round body with a cream breast, beak, rosy cheeks and little legs; hops and squashes about the bottom centre -->
+    <g id="bird_body">
+      <path d="M 54 108 L 54 118 M 48 118 L 60 118" fill="none" stroke="#d77643" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 74 108 L 74 118 M 68 118 L 80 118" fill="none" stroke="#d77643" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="64" cy="70" rx="38" ry="40" fill="#0099db"/>
+      <ellipse cx="46" cy="46" rx="14" ry="7" transform="rotate(-30 46 46)" fill="#2ce8f5"/>
+      <ellipse cx="64" cy="88" rx="24" ry="20" fill="#ead4aa"/>
+      <ellipse cx="38" cy="78" rx="7" ry="4" fill="#f6757a"/>
+      <ellipse cx="90" cy="78" rx="7" ry="4" fill="#f6757a"/>
+      <ellipse cx="64" cy="70" rx="38" ry="40" fill="none" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 56 70 Q 64 66 72 70 Q 66 82 64 82 Q 62 82 56 70 Z" fill="#feae34" stroke="#d77643" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Both folded wings at the sides; flap by squashing about the shoulders -->
+    <g id="bird_wing">
+      <ellipse cx="26" cy="80" rx="11" ry="20" transform="rotate(16 26 80)" fill="#124e89" stroke="#262b44" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="102" cy="80" rx="11" ry="20" transform="rotate(-16 102 80)" fill="#124e89" stroke="#262b44" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlights -->
+    <g id="bird_eyes">
+      <ellipse cx="50" cy="62" rx="7" ry="9" fill="#181425"/>
+      <circle cx="47.2" cy="57.5" r="3" fill="#ffffff"/>
+      <ellipse cx="78" cy="62" rx="7" ry="9" fill="#181425"/>
+      <circle cx="75.2" cy="57.5" r="3" fill="#ffffff"/>
+    </g>
+  </g>
+</svg>

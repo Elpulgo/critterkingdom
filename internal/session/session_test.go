@@ -1,0 +1,171 @@
+package session_test
+
+import (
+	"errors"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
+	"github.com/Elpulgo/critterkingdom/internal/quest"
+	"github.com/Elpulgo/critterkingdom/internal/session"
+)
+
+const catalogJSON = `[
+	{"id": "berry", "name": {"en": "Berry", "sv": "Bär"}, "icon": "berry"},
+	{"id": "cookie", "name": {"en": "Cookie", "sv": "Kaka"}, "icon": "cookie"},
+	{"id": "grandmas_hat", "name": {"en": "Grandma's Hat", "sv": "Mormors hatt"}, "icon": "hat", "key": true}
+]`
+
+const berryPieJSON = `{
+	"id": "berry_pie",
+	"giver": "baker_badger",
+	"title": {"en": "Berry Pie", "sv": "Bärpaj"},
+	"steps": [
+		{"type": "collect", "item": "berry", "count": 5, "icon": "berry"},
+		{"type": "talk", "npc": "baker_badger", "icon": "speech"}
+	],
+	"reward": {"sticker": "pie_helper", "item": "cookie"}
+}`
+
+const missingHatJSON = `{
+	"id": "missing_hat",
+	"giver": "grandma_hedgehog",
+	"title": {"en": "The Missing Hat", "sv": "Den försvunna hatten"},
+	"steps": [
+		{"type": "goto", "target": "meadow", "icon": "footsteps"},
+		{"type": "collect", "item": "grandmas_hat", "count": 1, "icon": "hat"},
+		{"type": "talk", "npc": "grandma_hedgehog", "icon": "speech"}
+	],
+	"reward": {"sticker": "hat_hero", "item": "cookie"}
+}`
+
+// newSession returns a session over the given quest files and catalogJSON.
+func newSession(t *testing.T, questFiles ...string) *session.Session {
+	t.Helper()
+	catalog, err := inventory.ParseCatalog([]byte(catalogJSON))
+	if err != nil {
+		t.Fatalf("ParseCatalog: %v", err)
+	}
+	var defs []quest.Definition
+	for _, f := range questFiles {
+		d, err := quest.Parse([]byte(f))
+		if err != nil {
+			t.Fatalf("quest.Parse: %v", err)
+		}
+		defs = append(defs, d)
+	}
+	return session.New(defs, catalog)
+}
+
+func TestSession_EachBerryObjectCountsOnceTowardsTheCollectStep(t *testing.T) {
+	s := newSession(t, berryPieJSON)
+	if err := s.Log().Start("berry_pie"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+
+	// Picked out of map and id order, so Picked has to sort them.
+	keys := []session.ItemKey{{"meadow", 12}, {"meadow", 3}, {"forest", 7}, {"meadow", 5}, {"forest", 2}}
+	wants := []quest.Change{
+		{Quest: "berry_pie", Kind: quest.Progressed, Step: 0, Count: 1, Of: 5},
+		{Quest: "berry_pie", Kind: quest.Progressed, Step: 0, Count: 2, Of: 5},
+		{Quest: "berry_pie", Kind: quest.Progressed, Step: 0, Count: 3, Of: 5},
+		{Quest: "berry_pie", Kind: quest.Progressed, Step: 0, Count: 4, Of: 5},
+		// The fifth berry finishes the step: the quest moves to talking to
+		// the baker.
+		{Quest: "berry_pie", Kind: quest.StepAdvanced, Step: 1, Count: 0, Of: 1},
+	}
+	for i, k := range keys {
+		changes = nil
+		if err := s.Collect(k, "berry"); err != nil {
+			t.Fatalf("Collect(%v): %v", k, err)
+		}
+		if want := []quest.Change{wants[i]}; !reflect.DeepEqual(changes, want) {
+			t.Fatalf("Collect berry %d (%v): changes = %+v, want %+v", i+1, k, changes, want)
+		}
+	}
+	if got := s.Inventory().Count("berry"); got != 5 {
+		t.Errorf("berries held = %d, want 5", got)
+	}
+	wantPicked := []session.ItemKey{{"forest", 2}, {"forest", 7}, {"meadow", 3}, {"meadow", 5}, {"meadow", 12}}
+	if got := s.Picked(); !slices.Equal(got, wantPicked) {
+		t.Errorf("Picked() = %v, want %v", got, wantPicked)
+	}
+}
+
+func TestSession_CollectingTheSameObjectTwiceOrAnUnknownItem_ChangesNothing(t *testing.T) {
+	s := newSession(t, berryPieJSON)
+	if err := s.Log().Start("berry_pie"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+	berry := session.ItemKey{Map: "meadow", ObjectID: 3}
+	if err := s.Collect(berry, "berry"); err != nil {
+		t.Fatalf("first Collect: %v", err)
+	}
+	changes = nil
+
+	if err := s.Collect(berry, "berry"); !errors.Is(err, session.ErrAlreadyPicked) {
+		t.Errorf("second Collect of the same object = %v, want ErrAlreadyPicked", err)
+	}
+	unknown := session.ItemKey{Map: "meadow", ObjectID: 4}
+	if err := s.Collect(unknown, "acorn"); !errors.Is(err, inventory.ErrUnknownItem) {
+		t.Errorf("Collect of an item not in the catalog = %v, want ErrUnknownItem", err)
+	}
+
+	if len(changes) != 0 {
+		t.Errorf("changes = %+v, want none", changes)
+	}
+	if got := s.Inventory().Count("berry"); got != 1 {
+		t.Errorf("berries held = %d, want 1", got)
+	}
+	if step, count, of, _ := s.Log().Progress("berry_pie"); step != 0 || count != 1 || of != 5 {
+		t.Errorf("Progress = step %d, %d/%d; want step 0, 1/5", step, count, of)
+	}
+	if got, want := s.Picked(), []session.ItemKey{berry}; !slices.Equal(got, want) {
+		t.Errorf("Picked() = %v, want %v (the unknown item is not picked)", got, want)
+	}
+}
+
+func TestSession_QuestItemIsShownOnlyWhileItsQuestIsActiveAndUntilPicked(t *testing.T) {
+	s := newSession(t, missingHatJSON)
+	hat := session.ItemKey{Map: "meadow", ObjectID: 9}
+	// A second object bound to the same quest that is never picked: only the
+	// quest being done can hide it.
+	spare := session.ItemKey{Map: "meadow", ObjectID: 10}
+	free := session.ItemKey{Map: "meadow", ObjectID: 11}
+
+	type shown struct{ hat, spare, free bool }
+	check := func(when string, want shown) {
+		t.Helper()
+		got := shown{
+			s.ItemShown(hat, "missing_hat"),
+			s.ItemShown(spare, "missing_hat"),
+			s.ItemShown(free, ""),
+		}
+		if got != want {
+			t.Errorf("%s: shown (hat, spare, free) = %+v, want %+v", when, got, want)
+		}
+	}
+
+	check("before the quest starts", shown{false, false, true})
+	if err := s.Log().Start("missing_hat"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	check("quest active", shown{true, true, true})
+
+	s.EnterArea("meadow")
+	if err := s.Collect(hat, "grandmas_hat"); err != nil {
+		t.Fatalf("Collect hat: %v", err)
+	}
+	check("hat picked", shown{false, true, true})
+
+	s.TalkTo("grandma_hedgehog")
+	if got := s.Log().Status("missing_hat"); got != quest.Done {
+		t.Fatalf("Status after meadow, hat, grandma = %v, want Done", got)
+	}
+	check("quest done", shown{false, false, true})
+}

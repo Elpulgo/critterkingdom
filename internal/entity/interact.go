@@ -6,6 +6,10 @@ import "github.com/Elpulgo/critterkingdom/internal/geom"
 // for the critter to interact with it: 1.5 tiles.
 const InteractReach = 24.0
 
+// PickupReach is how close, in world pixels, the critter's feet must come to
+// an item lying on the map to pick it up by walking over it: half a tile.
+const PickupReach = 8.0
+
 // interactCone is the smallest share of a candidate's distance that must lie
 // along the critter's facing: 0.5 is cos 60°, so the cone in front of the
 // critter is 120 degrees wide.
