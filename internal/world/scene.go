@@ -167,6 +167,11 @@ type Scene struct {
 	pushTime   float64
 	pushCell   Cell
 	pushFacing entity.Facing
+	// carrying is whether the critter carries a pot over its head, and
+	// thrown is the pot in flight, or nil. Both belong to the board: a new
+	// board drops them, and its pots stand again.
+	carrying bool
+	thrown   *thrownPot
 
 	walked     float64 // seconds the critter has spent walking
 	greet      float64 // seconds left of the greeting
@@ -323,9 +328,10 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 
 // buildBoard builds the puzzle board of the current map, starting with the
 // puzzles the solved sink of WithPuzzles reports for it already solved, makes
-// the board's grid the scene's walls, forgets a push under way and hands any
-// puzzle solved by the map's own layout to the onSolved sink. Whoever calls it
-// gives the new walls to everything that walks.
+// the board's grid the scene's walls, forgets a push under way, drops a
+// carried or flying pot and hands any puzzle solved by the map's own layout to
+// the onSolved sink. Whoever calls it gives the new walls to everything that
+// walks.
 func (s *Scene) buildBoard() {
 	var start BoardStart
 	if s.puzzleSolved != nil {
@@ -343,6 +349,8 @@ func (s *Scene) buildBoard() {
 	s.board = NewBoard(s.m, start)
 	s.walls = s.board.Walls()
 	s.pushTime = 0
+	s.carrying = false
+	s.thrown = nil
 	s.planned = false
 	s.reportSolved()
 }
@@ -382,9 +390,9 @@ func (s *Scene) followWarp() error {
 
 // Update moves the critter, the villagers, the enemies and the camera by one
 // tick, starts an interaction when the critter reaches a villager it was
-// tapped towards, pushes a block the critter has been steered against for
-// pushHold seconds, presses the step tile its feet moved onto, tells the
-// onSolved sink of each puzzle solved, moves the critter to another map when
+// tapped towards, moves a thrown pot on, pushes a block the critter has been
+// steered against for pushHold seconds unless it carries a pot, presses the
+// step tile its feet moved onto, tells the onSolved sink of each puzzle solved, moves the critter to another map when
 // its feet end the tick inside a warp, and picks
 // up every shown item its feet are then within entity.PickupReach of. Enemy hazards touching the critter take its petals, and
 // the tick they take the last one the critter naps. The scene's audio, if
@@ -405,6 +413,7 @@ func (s *Scene) Update(f engine.Frame) error {
 		s.paw()
 	}
 	s.player.Update(f.DT, in.Move, s.walkable)
+	s.flyThrown(f.DT)
 	s.pushByWalking(in, f.DT)
 	s.stepFrom(from, onGrid)
 	s.reportSolved()
@@ -453,10 +462,11 @@ func (s *Scene) Update(f engine.Frame) error {
 // steering), did not move, and the block is what stops it the way the
 // steering faces it (see blockStopping). Each push starts the time over, so
 // the critter has to catch up with the block and be stopped by it for
-// pushHold seconds again before it moves on. Anything else is a break.
+// pushHold seconds again before it moves on. Anything else is a break, and
+// a critter carrying a pot never pushes.
 func (s *Scene) pushByWalking(in engine.Input, dt float64) {
 	dir, byPointer := s.steering(in)
-	if dir.IsZero() || s.player.Moved() || s.walls == nil || s.walls.TileSize <= 0 {
+	if s.carrying || dir.IsZero() || s.player.Moved() || s.walls == nil || s.walls.TileSize <= 0 {
 		s.pushTime = 0
 		return
 	}
@@ -579,7 +589,7 @@ func (s *Scene) push(c Cell, f entity.Facing) bool {
 }
 
 // pawPiece is a puzzle piece the paw can act on: a push block on the cell it
-// stands on now, or a mushroom.
+// stands on now, a mushroom or a standing pot.
 type pawPiece struct {
 	kind     PieceKind
 	objectID int
@@ -600,6 +610,11 @@ func (s *Scene) pieceInFront() (pawPiece, bool) {
 	for _, op := range s.board.ordered {
 		if op.piece.Kind == Mushroom {
 			pieces = append(pieces, pawPiece{kind: Mushroom, objectID: op.piece.ObjectID, at: op.piece.Min})
+		}
+	}
+	for _, p := range s.board.pots {
+		if !p.lifted {
+			pieces = append(pieces, pawPiece{kind: Pot, objectID: p.piece.ObjectID, at: p.piece.Min})
 		}
 	}
 	if len(pieces) == 0 {
@@ -734,14 +749,19 @@ func (s *Scene) reachTapTarget() bool {
 	return true
 }
 
-// paw starts an interaction with the villager the critter would pick or
-// picks up the item it would pick; when there is neither it acts on the
-// puzzle piece in front of it (see pieceInFront): it pushes a block one cell
-// the way it faces or lights a mushroom. With no piece in front it sleeps
-// when a bed is in front of it, or else hops and greets. A block that cannot
-// move, or a mushroom of a solved puzzle, is still what the paw acts on:
-// nothing happens, and the critter does not hop.
+// paw throws the pot the critter carries, whatever is in front of it.
+// Otherwise it starts an interaction with the villager the critter would
+// pick or picks up the item it would pick; when there is neither it acts on
+// the puzzle piece in front of it (see pieceInFront): it pushes a block one
+// cell the way it faces, lights a mushroom or lifts a pot. With no piece in
+// front it sleeps when a bed is in front of it, or else hops and greets. A
+// block that cannot move, or a mushroom of a solved puzzle, is still what the
+// paw acts on: nothing happens, and the critter does not hop.
 func (s *Scene) paw() {
+	if s.carrying {
+		s.throw()
+		return
+	}
 	if i, isItem, ok := s.pawTarget(); ok {
 		if isItem {
 			s.pickUp(s.m.items[i])
@@ -756,6 +776,8 @@ func (s *Scene) paw() {
 			s.push(p.at, s.player.Facing)
 		case Mushroom:
 			s.board.Light(p.objectID)
+		case Pot:
+			s.lift(p.objectID)
 		}
 		return
 	}
@@ -766,6 +788,40 @@ func (s *Scene) paw() {
 	if s.player.Hop() {
 		s.greet = greetTime
 	}
+}
+
+// lift lifts the standing pot with object id objectID: its cell opens and
+// the critter carries it.
+func (s *Scene) lift(objectID int) {
+	if _, ok := s.board.Lift(objectID); ok {
+		s.carrying = true
+		s.planned = false
+	}
+}
+
+// throw throws the carried pot from the critter's feet the way it faces; the
+// critter carries nothing from now on. A pot still in flight from an earlier
+// throw is replaced.
+func (s *Scene) throw() {
+	s.carrying = false
+	s.thrown = throwPot(s.player.Pos, s.player.Facing)
+}
+
+// flyThrown moves the thrown pot on by dt seconds and drops it once it has
+// broken.
+func (s *Scene) flyThrown(dt float64) {
+	if s.thrown == nil {
+		return
+	}
+	s.thrown.fly(dt, s.walls, s.bounds)
+	if s.thrown.broken {
+		s.thrown = nil
+	}
+}
+
+// Carrying reports whether the critter carries a pot over its head.
+func (s *Scene) Carrying() bool {
+	return s.carrying
 }
 
 // bedInReach reports whether the paw would reach a bed: a prop of type bed
