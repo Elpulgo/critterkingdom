@@ -3,6 +3,7 @@ package world
 import (
 	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
+	"github.com/Elpulgo/critterkingdom/internal/critter"
 )
 
 // Option changes how NewScene sets up a scene.
@@ -106,5 +107,23 @@ func WithItems(shown func(mapName string, it ItemSpawn) bool, picked func(mapNam
 func WithAreaEntered(sink func(mapName string)) Option {
 	return func(s *Scene) {
 		s.onAreaEntered = sink
+	}
+}
+
+// WildEncounter is a wild critter the critter pawed. ID is the critter's
+// critter.Spawned ID, which Scene.RemoveWildCritter takes, and Species its
+// species.
+type WildEncounter struct {
+	ID      int
+	Species *critter.Species
+}
+
+// WithWildEncounter makes wild critters paw targets: a paw press with a wild
+// critter in front of the critter, and nothing nearer to act on, calls sink
+// once with that critter instead of hopping. Without it, or with a nil sink,
+// the paw passes wild critters by.
+func WithWildEncounter(sink func(WildEncounter)) Option {
+	return func(s *Scene) {
+		s.onWildEncounter = sink
 	}
 }

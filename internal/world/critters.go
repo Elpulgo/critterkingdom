@@ -131,3 +131,15 @@ func (g *Grid) boxOpen(box geom.Rect) bool {
 	}
 	return true
 }
+
+// RemoveWildCritter takes the wild critter whose critter.Spawned ID is id
+// off the current map, for example when it hops off after Snack Time. It is
+// gone after the next Update, and its zone fills its place again only once
+// the zone's respawn_s of game time has passed. An unknown id, or a scene
+// without wild critters, is ignored.
+func (s *Scene) RemoveWildCritter(id int) {
+	if s.spawner == nil {
+		return
+	}
+	s.spawner.Remove(id)
+}
