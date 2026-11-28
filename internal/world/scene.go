@@ -40,6 +40,10 @@ const (
 	// swingDamage is how many hit points a swing of the stick takes off each
 	// enemy it hits.
 	swingDamage = 1
+	// napTime is how long the critter sleeps where it lost its last petal
+	// before it wakes at the map's entrance, in game time. A starting value
+	// to tune in playtests.
+	napTime = 1500 * time.Millisecond
 )
 
 const (
@@ -69,8 +73,8 @@ type Interaction struct {
 // collides with solid scenery, talks to the villager in front of it or
 // swings its stick at the map's enemies when the paw button is pressed, moves
 // to another map when it walks into a warp, and meets the map's enemies. When enemy hazards take its
-// last petal it naps: it wakes at the spot it entered the map at with full
-// petals, and the enemies reset.
+// last petal it naps: it sleeps on the spot for napTime, then wakes at the
+// spot it entered the map at with full petals, and the enemies reset.
 type Scene struct {
 	load     MapLoader
 	mapName  string // the name m was loaded under
@@ -89,8 +93,8 @@ type Scene struct {
 	loadCharacter CharacterLoader
 	animator      *anim.Animator
 	// action is the animation the animator shows on top of idle and walk
-	// this tick (anim.AnimSwing, anim.AnimHurt or "" for none), actionTime
-	// how many seconds into it.
+	// this tick (anim.AnimNap, anim.AnimSwing, anim.AnimHurt or "" for none),
+	// actionTime how many seconds into it.
 	action     string
 	actionTime float64
 	// hurt is true once a hazard has taken a petal, and hurtAt is the game
@@ -98,6 +102,9 @@ type Scene struct {
 	// combat.InvulnerableFor.
 	hurt   bool
 	hurtAt time.Duration
+	// napAt is the game time the hit that took the last petal landed, when
+	// the current or latest nap began.
+	napAt time.Duration
 
 	// clock returns elapsed as game time; health and every enemy read it.
 	clock     combat.Clock
@@ -315,8 +322,10 @@ func (s *Scene) followWarp() error {
 // once per swing, and the critter's animator shows the swing until it ends.
 // Enemy hazards touching the critter take its petals, after which the
 // animator shows the hurt action for the invulnerability second (a swing
-// takes its place while under way), and the tick they take the last one the
-// critter naps. The scene's audio, if any, hears whether
+// takes its place while under way). From the tick they take the last one the
+// critter naps where it is for napTime, showing the nap action, with move,
+// pointer and paw input ignored and no swing hitting; then it wakes at the
+// map's entrance. The scene's audio, if any, hears whether
 // the critter walked this tick. It returns an error when
 // that warp's target map or spawn does not exist, or the map has an enemy
 // without a definition.
@@ -328,14 +337,22 @@ func (s *Scene) Update(f engine.Frame) error {
 	if !in.Pointing {
 		s.awaitRelease = false
 	}
-	s.steer(in, pressed)
-	if in.Paw {
-		s.paw()
+	napping := s.health.Napping()
+	move := in.Move
+	if napping {
+		// A napping critter hears no input.
+		move = geom.Vec{}
+	} else {
+		s.steer(in, pressed)
+		if in.Paw {
+			s.paw()
+		}
 	}
 	// The swing box is live on every tick a swing is under way at the start
-	// of, the tick it starts and the tick it ends included.
-	swinging := s.player.Swinging()
-	s.player.Update(f.DT, in.Move, s.walkable)
+	// of, the tick it starts and the tick it ends included, unless the
+	// critter is napping.
+	swinging := s.player.Swinging() && !napping
+	s.player.Update(f.DT, move, s.walkable)
 	if err := s.followWarp(); err != nil {
 		return err
 	}
@@ -376,10 +393,14 @@ func (s *Scene) Update(f engine.Frame) error {
 }
 
 // pickAction returns the action the animator shows on top of idle and walk,
-// and how many seconds into it: the swing while one is under way, otherwise
-// the hurt action until combat.InvulnerableFor has passed since a hazard last
-// took a petal, otherwise none.
+// and how many seconds into it: the nap while napping, otherwise the swing
+// while one is under way, otherwise the hurt action until
+// combat.InvulnerableFor has passed since a hazard last took a petal,
+// otherwise none.
 func (s *Scene) pickAction() (string, float64) {
+	if s.health.Napping() {
+		return anim.AnimNap, (s.now() - s.napAt).Seconds()
+	}
 	if s.player.Swinging() {
 		return anim.AnimSwing, s.player.SwingProgress() * entity.SwingTime
 	}
@@ -543,8 +564,8 @@ func (s *Scene) TakeInteraction() (Interaction, bool) {
 // hurt-box the swing box touches for 1 damage when swinging is true and the
 // swing has not hit it yet, lets each hazard that touches the critter's
 // hurt-box hit it for the enemy's damage, recording the time of a hit that
-// takes petals for the hurt action, and drops the enemies that have run
-// off after their defeat.
+// takes petals for the hurt action, and of one that takes the last petal for
+// the nap, and drops the enemies that have run off after their defeat.
 func (s *Scene) updateEnemies(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
@@ -559,6 +580,9 @@ func (s *Scene) updateEnemies(swinging bool) {
 		for _, h := range e.Hazards() {
 			if combat.Overlap(h, hurt) && s.health.Hit(e.Def().Damage) {
 				s.hurt, s.hurtAt = true, s.now()
+				if s.health.Napping() {
+					s.napAt = s.now()
+				}
 			}
 		}
 		if !e.Gone() {
@@ -569,17 +593,22 @@ func (s *Scene) updateEnemies(swinging bool) {
 	s.enemies = kept
 }
 
-// nap wakes the critter at the spot it entered the map at, with full petals,
-// and rebuilds every enemy of the map at its start. Pointer walking waits for
-// a release, as after a warp.
+// nap keeps the napping critter asleep where it is until napTime has passed
+// since its last petal was lost: a walk under way stops and a tapped villager
+// is no longer walked to. Then it wakes the critter at the spot it entered
+// the map at, with full petals, and rebuilds every enemy of the map at its
+// start. Pointer walking waits for a release, as after a warp.
 func (s *Scene) nap() error {
+	if s.now()-s.napAt < napTime {
+		s.player.Place(s.player.Pos)
+		s.tapTarget = nil
+		return nil
+	}
 	enemies, err := s.spawnEnemies(s.m)
 	if err != nil {
 		return fmt.Errorf("map %q: %w", s.mapName, err)
 	}
 	s.player.Place(s.entrance)
-	// A tapped villager is no longer walked to after a nap.
-	s.tapTarget = nil
 	s.enemies = enemies
 	s.health.Wake()
 	s.awaitRelease = true
@@ -717,7 +746,7 @@ func (s *Scene) drawSpores(view geom.Rect) {
 // drawPlayer draws the critter from the parts of the view it faces, posed by
 // its animator and mirrored for the side view facing left, and during a swing
 // the stick and swoosh: behind the critter for a swing up, in front of it
-// otherwise.
+// otherwise. A napping critter shows no swing and has a sleep mark above it.
 func (s *Scene) drawPlayer() {
 	view, mirrored := s.player.Facing.View()
 	poses := s.animator.Pose(view)
@@ -725,7 +754,8 @@ func (s *Scene) drawPlayer() {
 		poses[i].Mirrored = mirrored
 	}
 	p := s.player
-	swinging := p.Swinging()
+	napping := s.health.Napping()
+	swinging := p.Swinging() && !napping
 	behind := swinging && p.Facing == entity.FacingUp
 	if behind {
 		drawSwing(&s.pen, p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
@@ -733,6 +763,9 @@ func (s *Scene) drawPlayer() {
 	drawCritter(&s.pen, p.Pos, poses)
 	if swinging && !behind {
 		drawSwing(&s.pen, p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
+	}
+	if napping {
+		drawSleepMark(&s.pen, p.Pos.X+5, p.Pos.Y-critterHeight-1)
 	}
 }
 
@@ -751,11 +784,15 @@ func (s *Scene) drawWild(w *wildCritter) {
 	}
 }
 
-// DrawUI draws the title and the "…" bubble over the villager the paw would
-// pick at full screen resolution, in the current language of i18n.
+// DrawUI draws the title and, unless the critter is napping, the "…" bubble
+// over the villager the paw would pick at full screen resolution, in the
+// current language of i18n.
 func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if s.titleAlpha > 0 {
 		s.drawTitle(screen, ui)
+	}
+	if s.health.Napping() {
+		return
 	}
 	if i, ok := s.pickVillager(); ok {
 		s.drawTalkBubble(screen, ui, s.npcs[i])
