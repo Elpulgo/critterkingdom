@@ -68,9 +68,11 @@ Every reload rebuilds the game, so edit, save and reload the tablet.
 | Gamepad | Left stick or d-pad | A, the bottom face button |
 | Mouse | Click where to walk, or hold and lead, the same as touch | |
 
-Paw talks to the villager in front of the critter. With no villager in
-front it swings the stick down, up or to the side, turning toward the
-nearest enemy a little ahead of it. A swing never hits a villager.
+Paw talks to the villager in front of the critter, picks up the item in
+front of it, or sleeps in the bed in front of it, which turns day into night
+and back. With none of these in front it swings the stick down, up or to the
+side, turning toward the nearest enemy a little ahead of it. A swing never
+hits a villager.
 
 Esc, Tab, Start and Y are the menu buttons. Nothing opens yet. In a debug
 build, F3 shows and hides the overlay.
@@ -137,17 +139,23 @@ since its last export:
   inside a part, such as `down_head_shine`, is exported as a part of its own.
   Draw the `side` view facing right; the game mirrors it about the feet for
   a character facing left.
-- Every other drawing under `assets-src/sprites/` (props, effects, ui,
-  emotes) and `assets-src/tiles/` is exported whole, as one PNG of its page at
-  the same path under `assets/`.
+- Every other drawing under `assets-src/sprites/` (props, decor, effects, ui,
+  emotes, stickers, portraits) and `assets-src/tiles/` is exported whole, as
+  one PNG of its page at the same path under `assets/`.
+
+The exported PNGs are not committed yet; the only part sheet in the repo is
+the fox's hand-written one below. The Art Bible's
+[Characters, stickers and portraits](docs/ART-BIBLE.md#characters-stickers-and-portraits)
+section lists every character drawing and what a human checks after
+exporting.
 
 Characters are built from parts that the game moves in code, not from drawn
 frames. The player critter is the fox: its part sheet
 `assets/sprites/critters/fox/fox.json` is hand-written in the format `make art`
-writes, with placeholder boxes and pivots, until `fox.svg` is drawn and
-exported over it. The game reads where each part sits and turns from that
-file but still draws every part as a shape in code; the exported part PNGs are
-not loaded yet.
+writes, with placeholder boxes and pivots, until a human exports
+`assets-src/sprites/critters/fox.svg` over it. The game reads where each part
+sits and turns from that file but still draws every part as a shape in code;
+the exported part PNGs are not loaded yet.
 
 A character's own data file, `assets/data/rigs/<id>.json`, picks its motions,
 sizes and speeds, so a new critter is two data files and no code. Its

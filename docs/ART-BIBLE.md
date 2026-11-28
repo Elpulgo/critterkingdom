@@ -273,10 +273,11 @@ and emotes at 8 px per world pixel, with a transparent background.
 
 ### Pieces
 
-Paths are under `assets-src/sprites/`. This table lists the same rows, in the
-same order, as the `uiArt` manifest in
-[`assets-src/sprites/ui_art_test.go`](../assets-src/sprites/ui_art_test.go);
-change both together.
+Paths are under `assets-src/sprites/`. This table lists the UI, effect and
+emote rows of the `uiArt` manifest in
+[`assets-src/sprites/ui_art_test.go`](../assets-src/sprites/ui_art_test.go), in
+the same order; change both together. The manifest's sticker and portrait rows
+are listed under [Stickers](#stickers) and [Portraits](#portraits).
 
 | Drawing | Drawing size | CSS or world size | Notes |
 |---|---|---|---|
@@ -376,7 +377,8 @@ manifest with `tools/art/artlint`. A test fails when:
 - it has a `linearGradient`, `radialGradient`, `filter`, `image`, `text` or
   `pattern` element;
 - a `stroke-width` is thinner than 4 px;
-- an `.svg` under `ui/`, `effects/` or `emotes/` is not in the manifest.
+- an `.svg` under `ui/`, `effects/`, `emotes/`, `stickers/` or `portraits/`
+  is not in the manifest.
 
 So when you add or resize a piece, add or change its manifest row and its row
 in the table above. The lint can't judge how a drawing looks; the checklist
@@ -401,6 +403,7 @@ below is for that.
 - [ ] Show the icons, petals, stars, pad, logo, effects and emotes on the
       tablet to the kids and ask what each one means. Redraw any they can't
       name, keeping `go test ./assets-src/...` green.
+
 ## World art set
 
 The terrain tiles, ground decorations, props and interior pieces of PLAN §6.4
@@ -520,3 +523,276 @@ game, a human checks:
       right at the sizes in the tables above.
 - [ ] Fix anything that looks wrong in the SVG sources, keeping
       `go test ./assets-src/...` green, and run `make art` again.
+
+## Characters, stickers and portraits
+
+The characters of the vertical slice (PLAN §6.3 and §6.7) are hand-written SVG
+sources under `assets-src/sprites/`, built from the style sheet's fox and
+slime and following every rule above. There are three playable critters, five
+villagers, five wild critters, three enemies and the boss. With them come the
+wild critters' five Sticker Book stickers and the dialogue portraits of the six
+characters who speak. `make art` exports a character part by part (see
+[Animation](#animation)) and a sticker or portrait whole, like UI art.
+
+### One page, views side by side
+
+Each character is one SVG in `critters/`, `npcs/` or `enemies/`. Its views sit
+side by side on one page, each in a square box the size of the character, left
+to right: `down`, `up`, `side`. So a three-view page is three boxes wide:
+
+| Box | Page in world px | Page in drawing px |
+|---|---|---|
+| 32 by 32 (player, villagers) | 96 by 32 | 768 by 256 px |
+| 24 by 24 (larger wild critters) | 72 by 24 | 576 by 192 px |
+| 16 by 16 (small wild critters) | 48 by 16 | 384 by 128 px |
+
+Enemies and the boss only face down (an enemy in the game has no facing), so
+their page is one box: 192 by 192 px for a 24 world px enemy, 384 by 384 px
+for the 48 world px boss. The side view faces right; the engine mirrors it for
+left. The exporter finds parts by id, so where a view sits on the page only
+matters for reviewing in Inkscape. Each view's parts sit in a plain group
+`view_down`, `view_up` or `view_side`, listed back to front.
+
+### Markers
+
+The `<view>_feet` and `<view>_<part>_pivot` markers are plain `<circle>`
+elements with `r="2"`, no stroke and a palette fill. The drawings use
+`#262b44` for feet and `#e43b44` for pivots. Each marker is a direct child of
+its view's group, never inside a part.
+
+- `<view>_feet` marks the ground point under the character, at the bottom
+  centre of its box. The part JSON measures every part from it. Critters
+  that hover, like the firefly, mark the ground under them.
+- `<view>_<part>_pivot` marks the point a part turns, squashes, wiggles or
+  puffs up about, such as the base of an ear or tail, or the slime's feet.
+
+`make art` exports each part with `--export-id-only`, so the markers never
+show in the part PNGs.
+
+### Spare parts
+
+Spare expression parts are `eyes_closed` and `eyes_happy` on the playable
+critters and villagers, `mouth_happy` on enemies, and `eyes_closed` and
+`mouth_happy` on the boss. Each one is a normal visible object in the drawing,
+stacked just behind the part it replaces (the open `eyes` or the pouting
+`mouth`), so the page shows the default face. They are exported like every
+other part, and the game keeps a spare part hidden unless a rig shows it: the
+closed eyes for a blink (or the boss's sulk), the happy eyes for joy, and for
+a defeated enemy the happy mouth in place of the pout with the `brows` hidden.
+No rig shows them yet: the only rig, `assets/data/rigs/fox.json`, blinks by
+squashing the open `eyes` in code.
+
+### Playable critters
+
+In `assets-src/sprites/critters/`, a 32 world px box, three views. The bunny
+and the hedgehog are recoloured copies of the fox with their own ears and tail
+(and spines).
+
+| Drawing | Page | Coat (fill / outline) | Parts in every view | Extra parts | Pivots |
+|---|---|---|---|---|---|
+| `fox.svg` | 768 by 256 px | `#f77622` / `#be4a2f`, cream belly and muzzle | `tail`, `body`, `foot_left`, `foot_right`, `ear_left`, `ear_right`, `head` | `muzzle`, `nose`, `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` | `body`, `head`, `ear_left`, `ear_right`, `tail`; `muzzle` and `nose` in `down` and `side` |
+| `bunny.svg` | 768 by 256 px | `#ead4aa` / `#c28569`, long ears, puff tail | as the fox | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` (the muzzle and nose are drawn inside `head`) | `body`, `head`, `ear_left`, `ear_right`, `tail` |
+| `hedgehog.svg` | 768 by 256 px | `#b86f50` / `#733e39`, cream face | as the fox, plus `spines` | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` (the muzzle and nose are drawn inside `head`) | `body`, `head`, `ear_left`, `ear_right`, `tail`, `spines` |
+
+The fox's muzzle and nose are their own parts because its rig,
+`assets/data/rigs/fox.json`, bobs them on its walk. A rig may only name parts
+its drawing has (see [Lint](#lint-1)), so split them out of the bunny's or
+hedgehog's `head` the same way before giving either one a rig that names them.
+
+### Villagers
+
+In `assets-src/sprites/npcs/`, a 32 world px box, three views. Each villager
+has the playable critters' part names (`tail`, `body`, `foot_left`,
+`foot_right`, `ear_left`, `ear_right`, `head` in every view; `eyes`,
+`eyes_closed`, `eyes_happy` in `down` and `side`) with pivots on `body`,
+`head`, the ears and `tail`, plus parts of its own:
+
+| Drawing | Page | Coat (fill / outline) | Own parts (each with a pivot) |
+|---|---|---|---|
+| `grandma_hedgehog.svg` | 768 by 256 px | `#e8b796` / `#c28569`, silver spines | `spines`, `shawl` |
+| `baker_badger.svg` | 768 by 256 px | `#5a6988` / `#3a4466`, white face stripe | `apron`, `hat` (chef's hat) |
+| `mayor_owl.svg` | 768 by 256 px | `#c28569` / `#733e39`, ear tufts | `sash` in every view; `glasses` in `down` and `side` |
+| `pip_mouse.svg` | 768 by 256 px | `#c0cbdc` / `#8b9bb4`, big round ears | `scarf` |
+| `beaver_woodcutter.svg` | 768 by 256 px | `#733e39` / `#3e2731`, paddle tail | `vest`, `hat` (woolly hat) |
+
+### Wild critters
+
+In `assets-src/sprites/critters/`, three views. `eyes` is in `down` and
+`side`, and in `up` too where the eyes show from behind.
+
+| Drawing | Box | Page | Parts per view | Pivots |
+|---|---|---|---|---|
+| `firefly.svg` | 16 | 384 by 128 px | `body`, `wing`, `glow`; `eyes` in `down` and `side` | `body`, `wing`, `glow` |
+| `frog.svg` | 16 | 384 by 128 px | `body`, `legs`, `eyes` | `body`, `legs`, `eyes` |
+| `snail.svg` | 16 | 384 by 128 px | `body`, `shell`, `eyes` (on stalks) | `body`, `shell`, `eyes` |
+| `bird.svg` | 16 | 384 by 128 px | `body`, `wing`, `tail`; `eyes` in `down` and `side` | `body`, `wing`, `tail` |
+| `squirrel.svg` | 24 | 576 by 192 px | `body`, `tail`; `eyes` in `down` and `side` | `body`, `tail` |
+
+### Enemies and the boss
+
+In `assets-src/sprites/enemies/`, `down` view only. Grumpy, never scary:
+furrowed `brows` and a pouting `mouth`, a spare `mouth_happy` for when they are
+defeated, and no fangs, claws or red eyes. The telegraph is a motion in code
+(squash, shake, puff up), so the art's job is to keep the moving bits as
+separate parts with pivots.
+
+| Drawing | Box | Page | Parts | Pivots | Telegraph |
+|---|---|---|---|---|---|
+| `sulky_slime.svg` | 24 | 192 by 192 px | `body`, `shine`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body` (at its feet), `shine`, `brows` | the body squashes and stretches, the shine flashes |
+| `thistle_beast.svg` | 24 | 192 by 192 px | `spikes`, `leaf_left`, `leaf_right`, `body`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body`, `spikes`, `leaf_left`, `leaf_right`, `brows` | the spikes bristle and the leaves flap |
+| `grumpy_mushroom.svg` | 24 | 192 by 192 px | `stem`, `body`, `cap`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body`, `stem`, `cap`, `brows` | the cap puffs up, the stem stretches |
+| `grumbling_grub.svg` (boss) | 48 | 384 by 384 px | 19: `segment_1`, `segment_2`, `segment_3`, `body`, `foot_left`, `foot_right`, `foot_mid_left`, `foot_mid_right`, `foot_back_left`, `foot_back_right`, `feeler_left`, `feeler_right`, `head`, `cheeks`, `eyes`, `eyes_closed`, `brows`, `mouth`, `mouth_happy` | `body`, `segment_1`, `segment_2`, `segment_3`, `head`, `feeler_left`, `feeler_right`, `brows` | the segments wiggle before it rolls, the head rears back before it spits, the feelers droop when it sulks |
+
+The Grumpy Mushroom's red is only on its cap, never in its eyes.
+
+### Stickers
+
+One sticker per wild critter species, named after its id in
+`assets/critters.json`, at `assets-src/sprites/stickers/<id>.svg`. Each is
+192 by 192 px (96 by 96 CSS px): the critter's down view, scaled up and
+centred, on a rounded square in its home's colour, inside a white `#ffffff`
+sticker border at least 8 px wide (the drawings use 12 px) with a pale
+`#c0cbdc` edge.
+
+| Drawing | Page | Background |
+|---|---|---|
+| `stickers/bird.svg` | 192 by 192 px | `#63c74d`, Sunny Meadow |
+| `stickers/firefly.svg` | 192 by 192 px | `#124e89`, the Lily Pond at night |
+| `stickers/frog.svg` | 192 by 192 px | `#2ce8f5`, the Lily Pond |
+| `stickers/snail.svg` | 192 by 192 px | `#63c74d`, Sunny Meadow |
+| `stickers/squirrel.svg` | 192 by 192 px | `#63c74d`, Sunny Meadow |
+
+### Portraits
+
+Three faces for each character who speaks: the five villagers and the
+Grumbling Grub. A portrait is `assets-src/sprites/portraits/<id>_<face>.svg`,
+320 by 320 px (160 by 160 CSS px), with the face `neutral`, `happy` or `sad`
+(the dialogue format's `face` values). It shows the head and shoulders on the
+style sheet's portrait card (peach `#e8b796` with a cream `#ead4aa` inner
+card), in the same colours and clothing as the character's down view.
+
+The parts that change between faces sit in two groups, `<g id="eyes">` and
+`<g id="mouth">`. Everything outside them is the same in a character's three
+files, so the faces stay one character. To make a new face, copy a file and
+change only what is inside those two groups.
+
+| Character | Drawings (320 by 320 px each) | Notes |
+|---|---|---|
+| `grandma_hedgehog` | `portraits/grandma_hedgehog_neutral.svg`, `portraits/grandma_hedgehog_happy.svg`, `portraits/grandma_hedgehog_sad.svg` | |
+| `baker_badger` | `portraits/baker_badger_neutral.svg`, `portraits/baker_badger_happy.svg`, `portraits/baker_badger_sad.svg` | Chef's hat sits a little higher than in the world drawing, clear of the sad brows |
+| `mayor_owl` | `portraits/mayor_owl_neutral.svg`, `portraits/mayor_owl_happy.svg`, `portraits/mayor_owl_sad.svg` | The mouth group is the beak; the glasses come after the eyes group so they draw over the eyes |
+| `pip_mouse` | `portraits/pip_mouse_neutral.svg`, `portraits/pip_mouse_happy.svg`, `portraits/pip_mouse_sad.svg` | |
+| `beaver_woodcutter` | `portraits/beaver_woodcutter_neutral.svg`, `portraits/beaver_woodcutter_happy.svg`, `portraits/beaver_woodcutter_sad.svg` | Front teeth are drawn in each mouth; woolly hat sits a little higher, clear of the sad brows |
+| `grumbling_grub` | `portraits/grumbling_grub_neutral.svg`, `portraits/grumbling_grub_happy.svg`, `portraits/grumbling_grub_sad.svg` | The boss scaled to 0.8 in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
+
+The villagers' faces: neutral has open eyes and a gentle smile; happy has
+eyes squeezed into arcs and an open smile; sad has smaller, lowered eyes,
+worried brows and a tear, and a little frown.
+
+### Export
+
+- A character becomes one PNG per `<view>_<part>` object plus a JSON file
+  that gives each part's box and pivot from the `<view>_feet` marker, in
+  `assets/sprites/<folder>/<name>/` (for example
+  `assets/sprites/critters/fox/` with `fox.json`).
+- A sticker or portrait becomes one PNG of its page at the mirrored path,
+  `assets/sprites/stickers/<id>.png` or
+  `assets/sprites/portraits/<id>_<face>.png`.
+- **The PNGs and part JSON are not committed.** Only the SVG sources are in
+  the repo. A human with Inkscape 1.x runs `make art` (see the checklist
+  below).
+- **The game still draws placeholders.** The player critter is built from
+  parts placed by the hand-written part sheet
+  `assets/sprites/critters/fox/fox.json`, but every part, like the villagers,
+  wild critters and enemies, is still a shape drawn in code in
+  `internal/world/art.go`. The dialogue box draws a placeholder head in code
+  instead of the portraits, and nothing in the game shows a sticker yet.
+  Follow-up work loads the exported art after a human has exported it.
+- **Exporting `fox.svg` replaces the hand-written `fox.json`.** The drawing
+  has every part the hand-written sheet and the rig `assets/data/rigs/fox.json`
+  name, so the rig works unchanged with the exported sheet.
+
+### Lint
+
+`go test ./assets-src/...` (part of `make test`) checks what a machine can.
+
+For every character drawing (`sprites/critters/`, `sprites/npcs/`,
+`sprites/enemies/`):
+
+- it has a row in the manifest in `assets-src/art_test.go` with its page size
+  in world px, and every `.svg` in those folders has a row;
+- the palette, gradient, filter, `<image>`, `<text>` and 4 px minimum
+  thickness rules, as for every drawing;
+- the props' outline rule: at least one shape has an 8 px outline, every
+  stroke has round joins and caps, and no stroke is ink `#181425` or black;
+- the page is as wide as its views side by side: three boxes for `critters/`
+  and `npcs/`, one for `enemies/`;
+- every view the folder needs is there; every view has at least one part and
+  a `<view>_feet` marker;
+- every `<view>_<part>_pivot` has its part `<view>_<part>`;
+- no `<view>_` id sits inside another `<view>_` object (`make art` would
+  export it as its own part);
+- no id is used twice;
+- every drawing has its folder's required parts: in `critters/`, `body` and
+  `eyes` in `down` and `side` and `body` in `up`; in `npcs/`, the playable
+  critters' part names (with the spare eyes); in `enemies/`, `body`, `eyes`,
+  `brows`, `mouth` and `mouth_happy`;
+- nothing inside an enemy's `eyes` is filled or stroked in a red
+  (`#e43b44`, `#a22633`, `#ff0044`);
+- every species in `assets/critters.json` and every enemy in
+  `assets/data/enemies.json` has a drawing at
+  `assets-src/sprites/<sprite>.svg`;
+- every rig in `assets/data/rigs/` has a drawing at
+  `assets-src/sprites/<sprite>.svg`, and every part its animations name is a
+  `<view>_<part>` in that drawing (the game refuses a rig that names a part
+  no view has).
+
+For stickers and portraits:
+
+- they are rows in the `uiArt` manifest in
+  [`assets-src/sprites/ui_art_test.go`](../assets-src/sprites/ui_art_test.go)
+  with their page size in drawing px, and pass its lint (see
+  [Lint](#lint) under UI, effects and emotes), which also rejects an
+  unlisted `.svg` in `stickers/` or `portraits/`;
+- every sticker has a `#ffffff` stroke at least 8 px wide, and every species
+  in `assets/critters.json` has a sticker named after its id;
+- every portrait is named `<id>_<face>.svg` with the face `neutral`, `happy`
+  or `sad`; each character has all three faces; each face has a
+  `<g id="eyes">` and a `<g id="mouth">` group; and a character's three faces
+  draw the same thing outside those groups (comments, whitespace and the
+  order of attributes don't count).
+
+So when you add a character, sticker or portrait, add its manifest row and its
+row in the tables above. The lint can't judge whether a drawing is cute or
+grumpy-not-scary; the checklist below is for that.
+
+### Human sign-off checklist for characters, stickers and portraits
+
+- [ ] Install Inkscape 1.x and run `make art ART_ARGS=-force` (add
+      `INKSCAPE=/path/to/inkscape` when it is not on `PATH`).
+- [ ] Run the game and check that the fox stands, blinks and walks with its
+      exported parts.
+- [ ] Check the part PNGs and JSON in `assets/sprites/critters/<name>/`,
+      `assets/sprites/npcs/<name>/` and `assets/sprites/enemies/<name>/`: one
+      PNG for every part in the tables above, spare parts included, nothing
+      cut off, no marker circles showing; and a `<name>.json` whose parts
+      sit where the drawing has them and turn about their pivots.
+- [ ] Check the PNGs in `assets/sprites/stickers/` and
+      `assets/sprites/portraits/`: one for every row above, at 192 by 192 px
+      and 320 by 320 px.
+- [ ] View the characters, stickers and portraits on the tablet: serve the
+      repository root as in
+      [Viewing the style sheet on the tablet](#viewing-the-style-sheet-on-the-tablet)
+      and open `http://<computer-ip>:8080/assets-src/sprites/<folder>/<name>.svg`,
+      or put the exported PNGs on a throwaway page in the ignored `build/`
+      folder. Check that every character reads at arm's length and looks
+      cute, and that a portrait's three faces read as neutral, happy and sad.
+- [ ] Confirm the enemies and the boss read as grumpy, never scary: furrowed
+      brows and a pout, no fangs, claws or red eyes. Confirm their happy face
+      reads as happy: in Inkscape, hide `down_brows` and `down_mouth` to see
+      the `down_mouth_happy` underneath.
+- [ ] Show the characters, stickers and portraits to the kids and ask who
+      each one is and how it feels.
+- [ ] Fix anything that looks wrong in the SVG sources, keeping
+      `go test ./assets-src/...` green, update the tables above, and run
+      `make art` again.

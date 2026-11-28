@@ -11,9 +11,10 @@ import (
 	"github.com/Elpulgo/critterkingdom/tools/art/artlint"
 )
 
-// uiArt is the manifest of every UI, effect and emote drawing: its path under
-// assets-src/sprites and its exact page size in drawing px. UI art is drawn at
-// 2 px per CSS px, effects and emotes at 8 px per world px.
+// uiArt is the manifest of every UI, sticker, portrait, effect and emote
+// drawing: its path under assets-src/sprites and its exact page size in drawing
+// px. UI art, stickers and portraits are drawn at 2 px per CSS px, effects and
+// emotes at 8 px per world px.
 var uiArt = []struct {
 	path          string
 	width, height int
@@ -93,10 +94,38 @@ var uiArt = []struct {
 	{"emotes/zzz.svg", 128, 128},
 	{"emotes/sweat.svg", 128, 128},
 	{"emotes/music_note.svg", 128, 128},
+	// Sticker Book stickers, 96 CSS px, one per wild critter species, named
+	// after its id in assets/critters.json.
+	{"stickers/bird.svg", 192, 192},
+	{"stickers/firefly.svg", 192, 192},
+	{"stickers/frog.svg", 192, 192},
+	{"stickers/snail.svg", 192, 192},
+	{"stickers/squirrel.svg", 192, 192},
+	// Dialogue portraits, 160 CSS px, three faces per speaking character (the
+	// five villagers and the Grumbling Grub), named <id>_<face> after the
+	// dialogue format's face values.
+	{"portraits/baker_badger_neutral.svg", 320, 320},
+	{"portraits/baker_badger_happy.svg", 320, 320},
+	{"portraits/baker_badger_sad.svg", 320, 320},
+	{"portraits/beaver_woodcutter_neutral.svg", 320, 320},
+	{"portraits/beaver_woodcutter_happy.svg", 320, 320},
+	{"portraits/beaver_woodcutter_sad.svg", 320, 320},
+	{"portraits/grandma_hedgehog_neutral.svg", 320, 320},
+	{"portraits/grandma_hedgehog_happy.svg", 320, 320},
+	{"portraits/grandma_hedgehog_sad.svg", 320, 320},
+	{"portraits/grumbling_grub_neutral.svg", 320, 320},
+	{"portraits/grumbling_grub_happy.svg", 320, 320},
+	{"portraits/grumbling_grub_sad.svg", 320, 320},
+	{"portraits/mayor_owl_neutral.svg", 320, 320},
+	{"portraits/mayor_owl_happy.svg", 320, 320},
+	{"portraits/mayor_owl_sad.svg", 320, 320},
+	{"portraits/pip_mouse_neutral.svg", 320, 320},
+	{"portraits/pip_mouse_happy.svg", 320, 320},
+	{"portraits/pip_mouse_sad.svg", 320, 320},
 }
 
 // uiArtFolders are the folders whose every .svg must be a manifest row.
-var uiArtFolders = []string{"ui", "effects", "emotes"}
+var uiArtFolders = []string{"ui", "effects", "emotes", "stickers", "portraits"}
 
 func TestUIArt_EveryListedDrawingExistsAtItsSizeAndFollowsTheArtBible(t *testing.T) {
 	palette, err := artlint.LoadPalette("../palettes/endesga_32.gpl")

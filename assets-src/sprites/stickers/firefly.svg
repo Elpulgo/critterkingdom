@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Firefly sticker for the Sticker Book, 192 by 192 px (96 by 96 CSS px at
+       2 px per CSS px). The firefly's down view from sprites/critters/firefly.svg, scaled
+       by 1.25 and centred, on a rounded square in deep night blue #124e89 for the Lily Pond at night,
+       inside a 12 px white #ffffff sticker border with a pale #c0cbdc edge.
+       Drawn back to front. -->
+
+  <!-- Pale edge just outside the white border, so the sticker stands out on a white page -->
+  <rect id="sticker_edge" x="6" y="6" width="180" height="180" rx="50" fill="#c0cbdc" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- White sticker border around the coloured background -->
+  <rect id="sticker_border" x="14" y="14" width="164" height="164" rx="44" fill="#124e89" stroke="#ffffff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- The firefly facing the camera, its parts back to front -->
+  <g id="firefly" transform="translate(16.6 17.9) scale(1.25)">
+    <!-- Both see-through-pale wings raised behind the body; buzz about the shoulders -->
+    <g id="firefly_wing">
+      <ellipse cx="32" cy="50" rx="22" ry="13" transform="rotate(-30 32 50)" fill="#c0cbdc" stroke="#5a6988" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="96" cy="50" rx="22" ry="13" transform="rotate(30 96 50)" fill="#c0cbdc" stroke="#5a6988" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="28" cy="46" rx="9" ry="4" transform="rotate(-30 28 46)" fill="#ffffff"/>
+      <ellipse cx="92" cy="46" rx="9" ry="4" transform="rotate(30 92 46)" fill="#ffffff"/>
+    </g>
+    <!-- Glowing round tail hanging below the body; pulses about its centre -->
+    <g id="firefly_glow">
+      <circle cx="64" cy="94" r="22" fill="#fee761" stroke="#feae34" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="56" cy="88" rx="8" ry="5" transform="rotate(-30 56 88)" fill="#ffffff"/>
+    </g>
+    <!-- Round head and body with antennae, rosy cheeks and a smile; bobs in the air -->
+    <g id="firefly_body">
+      <path d="M 54 40 Q 48 24 40 18" fill="none" stroke="#3a4466" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 74 40 Q 80 24 88 18" fill="none" stroke="#3a4466" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="40" cy="18" r="6" fill="#5a6988" stroke="#3a4466" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="88" cy="18" r="6" fill="#5a6988" stroke="#3a4466" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="64" r="28" fill="#5a6988"/>
+      <ellipse cx="50" cy="48" rx="10" ry="5" transform="rotate(-30 50 48)" fill="#8b9bb4"/>
+      <ellipse cx="44" cy="76" rx="6" ry="4" fill="#f6757a"/>
+      <ellipse cx="84" cy="76" rx="6" ry="4" fill="#f6757a"/>
+      <circle cx="64" cy="64" r="28" fill="none" stroke="#3a4466" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 58 78 Q 64 84 70 78" fill="none" stroke="#262b44" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big eyes: white whites so they read on the dark body, dark pupils and highlights -->
+    <g id="firefly_eyes">
+      <ellipse cx="53" cy="64" rx="9" ry="11" fill="#ffffff"/>
+      <ellipse cx="75" cy="64" rx="9" ry="11" fill="#ffffff"/>
+      <ellipse cx="54" cy="65" rx="6" ry="8" fill="#181425"/>
+      <circle cx="51.6" cy="61" r="2.5" fill="#ffffff"/>
+      <ellipse cx="74" cy="65" rx="6" ry="8" fill="#181425"/>
+      <circle cx="71.6" cy="61" r="2.5" fill="#ffffff"/>
+    </g>
+  </g>
+</svg>

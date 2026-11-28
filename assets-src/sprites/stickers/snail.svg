@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Snail sticker for the Sticker Book, 192 by 192 px (96 by 96 CSS px at
+       2 px per CSS px). The snail's down view from sprites/critters/snail.svg, scaled
+       by 1.25 and centred, on a rounded square in meadow green #63c74d for Sunny Meadow,
+       inside a 12 px white #ffffff sticker border with a pale #c0cbdc edge.
+       Drawn back to front. -->
+
+  <!-- Pale edge just outside the white border, so the sticker stands out on a white page -->
+  <rect id="sticker_edge" x="6" y="6" width="180" height="180" rx="50" fill="#c0cbdc" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- White sticker border around the coloured background -->
+  <rect id="sticker_border" x="14" y="14" width="164" height="164" rx="44" fill="#63c74d" stroke="#ffffff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- The snail facing the camera, its parts back to front -->
+  <g id="snail" transform="translate(16.6 10.4) scale(1.25)">
+    <!-- Round spiral shell on the back, seen over the head; bobs about its base -->
+    <g id="snail_shell">
+      <circle cx="64" cy="62" r="38" fill="#b86f50"/>
+      <path d="M 36 44 A 34 34 0 0 1 72 28" fill="none" stroke="#e4a672" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="62" r="38" fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 64 62 m -4 0 a 6 6 0 1 1 10 4 a 14 14 0 1 1 -22 -12 a 22 22 0 1 1 30 26" fill="none" stroke="#733e39" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Soft head and foot in front of the shell, with rosy cheeks and a smile; squashes about the bottom centre -->
+    <g id="snail_body">
+      <ellipse cx="64" cy="106" rx="40" ry="12" fill="#e8b796"/>
+      <ellipse cx="64" cy="90" rx="28" ry="24" fill="#e8b796"/>
+      <ellipse cx="54" cy="78" rx="10" ry="5" transform="rotate(-20 54 78)" fill="#ffffff"/>
+      <path d="M 22 108 C 40 120 88 120 106 108 C 92 114 40 114 22 108 Z" fill="#c28569"/>
+      <path d="M 64 66 C 49 66 36 78 36 92 C 36 96 37 99 39 100 C 30 101 24 103 24 106 C 24 113 42 118 64 118 C 86 118 104 113 104 106 C 104 103 98 101 89 100 C 91 99 92 96 92 92 C 92 78 79 66 64 66 Z" fill="none" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="44" cy="96" rx="6" ry="4" fill="#f6757a"/>
+      <ellipse cx="84" cy="96" rx="6" ry="4" fill="#f6757a"/>
+      <path d="M 56 98 Q 64 106 72 98" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Eyes on stalks rising from the head; the stalks wiggle about the top of the head -->
+    <g id="snail_eyes">
+      <path d="M 54 74 L 44 42" fill="none" stroke="#c28569" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 54 74 L 44 42" fill="none" stroke="#e8b796" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 74 74 L 84 42" fill="none" stroke="#c28569" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 74 74 L 84 42" fill="none" stroke="#e8b796" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="44" cy="40" r="10" fill="#e8b796" stroke="#c28569" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="84" cy="40" r="10" fill="#e8b796" stroke="#c28569" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="44" cy="41" rx="5" ry="6" fill="#181425"/>
+      <circle cx="42" cy="38" r="2" fill="#ffffff"/>
+      <ellipse cx="84" cy="41" rx="5" ry="6" fill="#181425"/>
+      <circle cx="82" cy="38" r="2" fill="#ffffff"/>
+    </g>
+  </g>
+</svg>
