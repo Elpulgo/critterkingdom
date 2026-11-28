@@ -342,8 +342,9 @@ sinks and the talker reports each talk; `internal/session` publishes them as
 which the quest log listens on. A paw at a wild critter goes to the
 `WithWildEncounter` sink, where `cmd/game` pushes the Snack Time overlay from
 `internal/minigame`; the right snack calls `Session.Befriend`, which unlocks
-the species' sticker and publishes `Befriended`. Nothing publishes
-`EnemyDefeated` or `RoomCleared` yet.
+the species' sticker and publishes `Befriended`. The World scene also has
+`WithEnemyDefeated` and `WithRoomCleared` sinks, but nothing publishes
+`EnemyDefeated` or `RoomCleared` on the bus yet.
 
 ### 4.3 Key technical decisions
 
