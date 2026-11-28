@@ -177,7 +177,7 @@ func TestScene_TheGrubIsBeatenByOneHitInEachOfFiveSulksAndBefriendedByAPaw(t *te
 	}
 }
 
-func TestScene_PawBesideAGrubThatStillHasStarsHopsAndDoesNotFeedIt(t *testing.T) {
+func TestScene_PawBesideAGrubThatStillHasStarsSwingsAndDoesNotFeedIt(t *testing.T) {
 	s, befriended := newGrubRoomScene(t)
 
 	pawBesideTheGrub(t, s)
@@ -188,8 +188,39 @@ func TestScene_PawBesideAGrubThatStillHasStarsHopsAndDoesNotFeedIt(t *testing.T)
 	if g := s.Boss(); g.Friend() || g.Hungry() || g.Stars() != 5 {
 		t.Errorf("Grub after the paw: friend %v, hungry %v, %d stars; want neither, with 5", g.Friend(), g.Hungry(), g.Stars())
 	}
-	if s.greet <= 0 {
-		t.Error("the critter did not hop and greet; want the paw to hop as without a Grub")
+	if !s.player.Swinging() {
+		t.Error("the critter did not swing; want the paw to swing as without a Grub")
+	}
+}
+
+func TestScene_AStickSwingTakesAStarFromASulkingGrubAndNoneOnceTheSulkIsOver(t *testing.T) {
+	s, _ := newGrubRoomScene(t)
+	walkEastTo(t, s, 200)
+	for tick := 0; s.Boss().Stage() != combat.GrubSulk; tick++ {
+		if tick == 1000 {
+			t.Fatalf("no sulk in 1000 ticks; the Grub is in %v", s.Boss().Stage())
+		}
+		if err := s.Update(standFrame); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+	}
+	// The critter turns up with its feet 14 px below the Grub's. A swing up
+	// starts 8 px above its feet and hits the box 12 px above to 10 px below
+	// the Grub's feet, which overlaps the Grub's hurt-box, from 25.6 px to
+	// 6.4 px above its feet.
+	s.player.Place(s.Boss().Pos.Add(geom.Vec{Y: 15.2}))
+	if err := s.Update(walkFrame(geom.Vec{Y: -1})); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	swingOnce(t, s)
+	if got, stage := s.Boss().Stars(), s.Boss().Stage(); got != 4 || stage != combat.GrubRollWindUp {
+		t.Fatalf("after a swing in the sulk: %d stars, %v; want 4, the sulk ended by a roll wind-up", got, stage)
+	}
+
+	// The next swing, 21 ticks later, falls in the 1 s roll wind-up.
+	swingOnce(t, s)
+	if got := s.Boss().Stars(); got != 4 {
+		t.Errorf("after a swing in the roll wind-up: %d stars; want 4, no hit outside the sulk", got)
 	}
 }
 

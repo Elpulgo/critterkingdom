@@ -1,0 +1,217 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="256" viewBox="0 0 768 256">
+  <!-- Fox, a playable critter: fox orange #f77622 with a #be4a2f outline, cream #ead4aa belly and muzzle.
+       Three 32 by 32 world px views (256 by 256 px at 8 px per world pixel)
+       side by side, left to right: down, up, side (facing right; the engine
+       mirrors it for left). Every <view>_<part> object is one part make art
+       exports; <view>_<part>_pivot circles mark the point a part turns
+       about and <view>_feet marks the ground point under the feet. Parts are
+       listed back to front. The muzzle and nose in the down and side views
+       are their own parts, as in the rig assets/data/rigs/fox.json. The
+       spare eyes (eyes_closed, eyes_happy) sit under the open eyes; the rig
+       shows them in place of the eyes. -->
+
+  <!-- Down view (facing the camera): x 0 to 256 -->
+  <g id="view_down">
+    <!-- Bushy tail curling out to the right behind the body; wags about its base -->
+    <g id="down_tail">
+      <ellipse cx="186" cy="200" rx="40" ry="22" transform="rotate(-18 186 200)" fill="#f77622"/>
+      <ellipse cx="176" cy="210" rx="28" ry="12" transform="rotate(-18 176 210)" fill="#d77643"/>
+      <circle cx="212" cy="190" r="16" fill="#ead4aa"/>
+      <ellipse cx="186" cy="200" rx="40" ry="22" transform="rotate(-18 186 200)" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Compact round body with the belly patch; turns and squashes about the bottom centre -->
+    <g id="down_body">
+      <ellipse cx="128" cy="196" rx="44" ry="38" fill="#f77622"/>
+      <path d="M 96 220 C 116 234 152 232 164 208 C 168 200 170 190 168 182 C 170 204 156 230 128 232 C 110 232 98 228 96 220 Z" fill="#d77643"/>
+      <ellipse cx="128" cy="200" rx="26" ry="24" fill="#ead4aa"/>
+      <ellipse cx="128" cy="196" rx="44" ry="38" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Feet at the bottom centre (viewer's left, then right) -->
+    <g id="down_foot_left">
+      <ellipse cx="104" cy="232" rx="18" ry="11" fill="#d77643" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="down_foot_right">
+      <ellipse cx="152" cy="232" rx="18" ry="11" fill="#d77643" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Pointed rounded ear (viewer's left); turns about its base -->
+    <g id="down_ear_left">
+      <path d="M 60 88 C 52 44 64 24 80 24 C 94 24 108 46 112 76 Z" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 70 78 C 66 52 72 38 80 38 C 88 38 96 52 98 72 Z" fill="#f6757a"/>
+    </g>
+    <!-- Pointed rounded ear (viewer's right) -->
+    <g id="down_ear_right">
+      <path d="M 196 88 C 204 44 192 24 176 24 C 162 24 148 46 144 76 Z" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 186 78 C 190 52 184 38 176 38 C 168 38 160 52 158 72 Z" fill="#f6757a"/>
+    </g>
+    <!-- Big round head (muzzle, nose and eyes are their own parts); turns about the neck -->
+    <g id="down_head">
+      <ellipse cx="128" cy="112" rx="68" ry="56" fill="#f77622"/>
+      <ellipse cx="102" cy="76" rx="30" ry="14" transform="rotate(-14 102 76)" fill="#e4a672"/>
+      <path d="M 78 148 C 104 170 162 170 186 138 C 194 126 196 112 194 100 C 198 134 172 168 128 168 C 104 168 88 160 78 148 Z" fill="#d77643"/>
+      <ellipse cx="128" cy="112" rx="68" ry="56" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Cream muzzle with rosy cheeks and the smile, in front of the head -->
+    <g id="down_muzzle">
+      <ellipse cx="98" cy="132" rx="30" ry="22" fill="#ead4aa"/>
+      <ellipse cx="158" cy="132" rx="30" ry="22" fill="#ead4aa"/>
+      <ellipse cx="128" cy="136" rx="38" ry="26" fill="#ead4aa"/>
+      <ellipse cx="78" cy="132" rx="10" ry="6" fill="#f6757a"/>
+      <ellipse cx="178" cy="132" rx="10" ry="6" fill="#f6757a"/>
+      <path d="M 116 138 Q 128 147 140 138" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little cocoa nose on the muzzle -->
+    <g id="down_nose">
+      <ellipse cx="128" cy="126" rx="9" ry="6" fill="#3e2731"/>
+    </g>
+    <!-- Spare closed eyes for the blink; sits under the open eyes so only the open eyes show here -->
+    <g id="down_eyes_closed">
+      <path d="M 90 114 Q 98 120 106 114" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 150 114 Q 158 120 166 114" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy eyes; sits under the open eyes as well -->
+    <g id="down_eyes_happy">
+      <path d="M 90 116 Q 98 104 106 116" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 150 116 Q 158 104 166 116" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlight dots -->
+    <g id="down_eyes">
+      <ellipse cx="98" cy="112" rx="11" ry="14" fill="#181425"/>
+      <circle cx="94" cy="105" r="4.5" fill="#ffffff"/>
+      <ellipse cx="158" cy="112" rx="11" ry="14" fill="#181425"/>
+      <circle cx="154" cy="105" r="4.5" fill="#ffffff"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="down_feet" cx="128" cy="240" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="128" cy="232" r="2" fill="#e43b44"/>
+    <circle id="down_head_pivot" cx="128" cy="164" r="2" fill="#e43b44"/>
+    <circle id="down_muzzle_pivot" cx="128" cy="136" r="2" fill="#e43b44"/>
+    <circle id="down_nose_pivot" cx="128" cy="126" r="2" fill="#e43b44"/>
+    <circle id="down_ear_left_pivot" cx="86" cy="82" r="2" fill="#e43b44"/>
+    <circle id="down_ear_right_pivot" cx="170" cy="82" r="2" fill="#e43b44"/>
+    <circle id="down_tail_pivot" cx="160" cy="208" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Up view (seen from behind): x 256 to 512 -->
+  <g id="view_up" transform="translate(256, 0)">
+    <!-- Heels behind the body (viewer's left, then right) -->
+    <g id="up_foot_left">
+      <ellipse cx="104" cy="230" rx="18" ry="11" fill="#d77643" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="up_foot_right">
+      <ellipse cx="152" cy="230" rx="18" ry="11" fill="#d77643" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Body from behind: no belly, top-left highlight and lower-right shade -->
+    <g id="up_body">
+      <ellipse cx="128" cy="196" rx="44" ry="38" fill="#f77622"/>
+      <ellipse cx="110" cy="176" rx="18" ry="10" transform="rotate(-20 110 176)" fill="#e4a672"/>
+      <path d="M 96 220 C 116 234 152 232 164 208 C 168 200 170 190 168 182 C 170 204 156 230 128 232 C 110 232 98 228 96 220 Z" fill="#d77643"/>
+      <ellipse cx="128" cy="196" rx="44" ry="38" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Pointed rounded ear (viewer's left); turns about its base -->
+    <g id="up_ear_left">
+      <path d="M 60 88 C 52 44 64 24 80 24 C 94 24 108 46 112 76 Z" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 70 78 C 66 52 72 38 80 38 C 88 38 96 52 98 72 Z" fill="#d77643"/>
+    </g>
+    <!-- Pointed rounded ear (viewer's right) -->
+    <g id="up_ear_right">
+      <path d="M 196 88 C 204 44 192 24 176 24 C 162 24 148 46 144 76 Z" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 186 78 C 190 52 184 38 176 38 C 168 38 160 52 158 72 Z" fill="#d77643"/>
+    </g>
+    <!-- Back of the head: no face -->
+    <g id="up_head">
+      <ellipse cx="128" cy="112" rx="68" ry="56" fill="#f77622"/>
+      <ellipse cx="102" cy="76" rx="30" ry="14" transform="rotate(-14 102 76)" fill="#e4a672"/>
+      <path d="M 78 148 C 104 170 162 170 186 138 C 194 126 196 112 194 100 C 198 134 172 168 128 168 C 104 168 88 160 78 148 Z" fill="#d77643"/>
+      <ellipse cx="128" cy="112" rx="68" ry="56" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Bushy tail hanging down the back, in front of the body; wags about its top -->
+    <g id="up_tail">
+      <ellipse cx="128" cy="204" rx="24" ry="32" fill="#f77622"/>
+      <ellipse cx="138" cy="208" rx="10" ry="20" fill="#d77643"/>
+      <ellipse cx="128" cy="226" rx="15" ry="9" fill="#ead4aa"/>
+      <ellipse cx="128" cy="204" rx="24" ry="32" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="up_feet" cx="128" cy="240" r="2" fill="#262b44"/>
+    <circle id="up_body_pivot" cx="128" cy="232" r="2" fill="#e43b44"/>
+    <circle id="up_head_pivot" cx="128" cy="164" r="2" fill="#e43b44"/>
+    <circle id="up_ear_left_pivot" cx="86" cy="82" r="2" fill="#e43b44"/>
+    <circle id="up_ear_right_pivot" cx="170" cy="82" r="2" fill="#e43b44"/>
+    <circle id="up_tail_pivot" cx="128" cy="178" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Side view (facing right): x 512 to 768 -->
+  <g id="view_side" transform="translate(512, 0)">
+    <!-- Bushy tail out behind (left), tip up; wags about its base -->
+    <g id="side_tail">
+      <ellipse cx="66" cy="186" rx="42" ry="22" transform="rotate(28 66 186)" fill="#f77622"/>
+      <ellipse cx="74" cy="198" rx="28" ry="10" transform="rotate(28 74 198)" fill="#d77643"/>
+      <circle cx="38" cy="170" r="14" fill="#ead4aa"/>
+      <ellipse cx="66" cy="186" rx="42" ry="22" transform="rotate(28 66 186)" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Back foot, behind the body -->
+    <g id="side_foot_left">
+      <ellipse cx="110" cy="232" rx="18" ry="11" fill="#d77643" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Body in profile, belly patch to the front (right) -->
+    <g id="side_body">
+      <ellipse cx="124" cy="198" rx="42" ry="36" fill="#f77622"/>
+      <path d="M 94 222 C 114 236 148 234 160 212 C 164 204 166 194 164 186 C 168 208 152 234 124 234 C 110 234 100 230 94 222 Z" fill="#d77643"/>
+      <ellipse cx="146" cy="204" rx="18" ry="22" fill="#ead4aa"/>
+      <ellipse cx="124" cy="198" rx="42" ry="36" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Front foot, in front of the body -->
+    <g id="side_foot_right">
+      <ellipse cx="146" cy="234" rx="18" ry="11" fill="#d77643" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Far ear, behind the head, in the shade colour -->
+    <g id="side_ear_left">
+      <path d="M 106 84 C 100 48 112 26 126 26 C 140 26 150 48 150 76 Z" fill="#d77643" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Head in profile facing right, with the snout to the right (muzzle, nose and eye are their own parts) -->
+    <g id="side_head">
+      <path d="M 92 112 C 92 76 118 56 150 56 C 178 56 196 70 204 92 C 222 98 238 110 238 124 C 238 140 222 150 204 152 C 192 162 172 168 150 168 C 118 168 92 148 92 112 Z" fill="#f77622"/>
+      <ellipse cx="132" cy="80" rx="20" ry="9" transform="rotate(-14 132 80)" fill="#e4a672"/>
+      <path d="M 112 156 C 136 172 180 168 204 152 C 190 166 172 168 150 168 C 132 168 120 164 112 156 Z" fill="#d77643"/>
+      <path d="M 92 112 C 92 76 118 56 150 56 C 178 56 196 70 204 92 C 222 98 238 110 238 124 C 238 140 222 150 204 152 C 192 162 172 168 150 168 C 118 168 92 148 92 112 Z" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Near ear, in front of the head -->
+    <g id="side_ear_right">
+      <path d="M 136 76 C 132 44 142 22 158 22 C 172 22 182 46 180 72 C 168 80 148 82 136 76 Z" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 146 68 C 144 48 150 36 158 36 C 166 36 170 50 170 66 C 162 70 152 70 146 68 Z" fill="#f6757a"/>
+    </g>
+    <!-- Cream cheek and snout with the rosy cheek and the smile, in front of the head -->
+    <g id="side_muzzle">
+      <ellipse cx="160" cy="140" rx="26" ry="18" fill="#ead4aa"/>
+      <ellipse cx="200" cy="134" rx="30" ry="14" fill="#ead4aa"/>
+      <ellipse cx="160" cy="136" rx="10" ry="6" fill="#f6757a"/>
+      <path d="M 210 144 Q 218 150 226 144" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little cocoa nose on the tip of the snout -->
+    <g id="side_nose">
+      <ellipse cx="232" cy="120" rx="8" ry="6" fill="#3e2731"/>
+    </g>
+    <!-- Spare closed eye, under the open eye -->
+    <g id="side_eyes_closed">
+      <path d="M 174 110 Q 182 116 190 110" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy eye, under the open eye -->
+    <g id="side_eyes_happy">
+      <path d="M 174 112 Q 182 100 190 112" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- One big eye on the right half, facing right -->
+    <g id="side_eyes">
+      <ellipse cx="182" cy="108" rx="10" ry="13" fill="#181425"/>
+      <circle cx="178" cy="102" r="4" fill="#ffffff"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="side_feet" cx="128" cy="240" r="2" fill="#262b44"/>
+    <circle id="side_body_pivot" cx="124" cy="232" r="2" fill="#e43b44"/>
+    <circle id="side_head_pivot" cx="150" cy="164" r="2" fill="#e43b44"/>
+    <circle id="side_muzzle_pivot" cx="184" cy="136" r="2" fill="#e43b44"/>
+    <circle id="side_nose_pivot" cx="232" cy="120" r="2" fill="#e43b44"/>
+    <circle id="side_ear_left_pivot" cx="128" cy="78" r="2" fill="#e43b44"/>
+    <circle id="side_ear_right_pivot" cx="158" cy="74" r="2" fill="#e43b44"/>
+    <circle id="side_tail_pivot" cx="100" cy="204" r="2" fill="#e43b44"/>
+  </g>
+</svg>

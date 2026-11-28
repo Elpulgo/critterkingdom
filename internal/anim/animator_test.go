@@ -142,3 +142,70 @@ func TestAnimator_TheSameFrameTimesAlwaysGiveTheSamePose(t *testing.T) {
 		}
 	}
 }
+
+// newSwingingAnimator returns an animator for a one-part critter that breathes
+// its body when idle (size 0.1 over 1 s) and has a swing animation leaning the
+// body by up to 12 degrees over 0.25 s, but no hurt or nap animation.
+func newSwingingAnimator(t *testing.T) *anim.Animator {
+	t.Helper()
+	layout, err := anim.ParseLayout([]byte(`{"pxPerWorldPixel": 8, "views": {"down": {"parts": [
+		{"name": "body", "image": "down_body.png", "x": -6, "y": -10, "w": 12, "h": 10, "pivotX": 0, "pivotY": -5}
+	]}}}`))
+	if err != nil {
+		t.Fatalf("ParseLayout: %v", err)
+	}
+	c, err := anim.ParseCharacter(layout, []byte(`{"sprite": "test/critter", "animations": {
+		"idle": [{"motion": "breathe", "parts": ["body"], "size": 0.1, "period": 1}],
+		"walk": [{"motion": "bob", "size": 1, "period": 0.5}],
+		"swing": [{"motion": "lean", "parts": ["body"], "size": 12, "period": 0.25}]
+	}}`))
+	if err != nil {
+		t.Fatalf("ParseCharacter: %v", err)
+	}
+	return anim.NewAnimator(c)
+}
+
+// At 0.125 s of idle, breathing is 0.1 * sin(pi/4) = 0.0707106781... taller
+// and as much narrower.
+const (
+	idleBodyScaleXAtEighth = 0.9292893218813452
+	idleBodyScaleYAtEighth = 1.0707106781186548
+)
+
+func TestAnimator_ACritterMidSwingLeansOnTopOfItsIdleAndStopsLeaningOnceTheActionIsCleared(t *testing.T) {
+	a := newSwingingAnimator(t)
+	a.Update(0.125, false)
+
+	// Half way through the 0.25 s swing the lean is at its full 12 degrees,
+	// pi/15 radians, while idle breathing still plays underneath.
+	a.SetAction(anim.AnimSwing, 0.125)
+	body := byName(a.Pose(anim.ViewDown))["body"]
+	if !near(body.Turn, 0.20943951023931953) {
+		t.Errorf("mid-swing body turn %v, want 0.20943951023931953 (12 degrees)", body.Turn)
+	}
+	if !near(body.ScaleX, idleBodyScaleXAtEighth) || !near(body.ScaleY, idleBodyScaleYAtEighth) {
+		t.Errorf("mid-swing body scale %v x %v, want idle breathing %v x %v", body.ScaleX, body.ScaleY, idleBodyScaleXAtEighth, idleBodyScaleYAtEighth)
+	}
+
+	a.SetAction("", 0)
+	body = byName(a.Pose(anim.ViewDown))["body"]
+	if body.Turn != 0 || !near(body.ScaleX, idleBodyScaleXAtEighth) || !near(body.ScaleY, idleBodyScaleYAtEighth) {
+		t.Errorf("after clearing the action body turn %v scale %v x %v, want turn 0 and idle breathing %v x %v",
+			body.Turn, body.ScaleX, body.ScaleY, idleBodyScaleXAtEighth, idleBodyScaleYAtEighth)
+	}
+}
+
+func TestAnimator_AnActionTheCritterHasNoAnimationForLeavesItsIdlePoseAlone(t *testing.T) {
+	for _, action := range []string{anim.AnimHurt, anim.AnimNap} {
+		t.Run(action, func(t *testing.T) {
+			a := newSwingingAnimator(t)
+			a.Update(0.125, false)
+			a.SetAction(action, 0.125)
+			body := byName(a.Pose(anim.ViewDown))["body"]
+			if body.Turn != 0 || body.Offset.X != 0 || body.Offset.Y != 0 || body.Flash != 0 ||
+				!near(body.ScaleX, idleBodyScaleXAtEighth) || !near(body.ScaleY, idleBodyScaleYAtEighth) {
+				t.Errorf("body %+v, want only idle breathing %v x %v", body, idleBodyScaleXAtEighth, idleBodyScaleYAtEighth)
+			}
+		})
+	}
+}

@@ -13,6 +13,9 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
+	"github.com/Elpulgo/critterkingdom/internal/quest"
+	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
@@ -67,6 +70,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	quests, err := assets.LoadQuests()
+	if err != nil {
+		log.Fatal(err)
+	}
+	items, err := assets.LoadItems()
+	if err != nil {
+		log.Fatal(err)
+	}
+	play := newSession(quests, items)
 	preset := combat.PresetExplorer
 	if opts.preset != "" {
 		if preset, err = combat.ParsePreset(opts.preset); err != nil {
@@ -78,11 +90,22 @@ func main() {
 	sound := audio.NewManager(audio.NewEbitenBackend(assets.LoadMusic, assets.LoadSound))
 	// The talker needs the stack, which needs the scene, which needs the
 	// talker's sink: the stack is filled in once the scene exists.
-	talk := &talker{font: font, dialogues: dialogues}
+	talk := &talker{font: font, dialogues: dialogues, session: play}
 	sceneOpts := []world.Option{
 		world.WithEnemies(enemies),
 		world.WithPreset(preset),
 		world.WithInteraction(talk.interact),
+		world.WithItems(
+			func(mapName string, it world.ItemSpawn) bool {
+				return play.ItemShown(itemKey(mapName, it), it.Quest)
+			},
+			func(mapName string, it world.ItemSpawn) {
+				if err := play.Collect(itemKey(mapName, it), it.ItemID); err != nil {
+					log.Printf("pick up %q (object %d on %s): %v", it.ItemID, it.ObjectID, mapName, err)
+				}
+			},
+		),
+		world.WithAreaEntered(play.EnterArea),
 		world.WithCharacters(assets.LoadCharacter),
 		world.WithAudio(sound),
 		// The sticker is only reported until an inventory exists at run
@@ -102,6 +125,7 @@ func main() {
 	// every wild critter for the whole run.
 	scene.AddWildCritters(species, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
 	talk.stack = engine.NewStack(scene)
+	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
 	game := engine.NewGame(talk.stack, engine.Options{
 		Font:     font,
 		TouchPad: opts.touchPad,
@@ -113,4 +137,28 @@ func main() {
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// newSession starts the playthrough over the quest definitions and the item
+// catalog, logging every way a quest moves until the quest HUD shows it.
+func newSession(quests []quest.Definition, items *inventory.Catalog) *session.Session {
+	play := session.New(quests, items)
+	play.OnChange(func(c quest.Change) {
+		switch c.Kind {
+		case quest.Progressed:
+			log.Printf("quest %s: step %d at %d/%d", c.Quest, c.Step, c.Count, c.Of)
+		case quest.StepAdvanced:
+			log.Printf("quest %s: on step %d", c.Quest, c.Step)
+		case quest.Completed:
+			log.Printf("quest %s: completed, reward sticker %q item %q", c.Quest, c.Reward.Sticker, c.Reward.Item)
+		default:
+			log.Printf("quest %s: change %+v", c.Quest, c)
+		}
+	})
+	return play
+}
+
+// itemKey names the item object it on the map mapName for the session.
+func itemKey(mapName string, it world.ItemSpawn) session.ItemKey {
+	return session.ItemKey{Map: mapName, ObjectID: it.ObjectID}
 }

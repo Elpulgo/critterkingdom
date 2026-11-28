@@ -7,7 +7,8 @@ a desktop game. The plan, the roadmap and the reasons behind them are in
 
 Status: milestone M1, "A place to walk", in progress. A placeholder critter,
 built from parts animated in code, starts in a small village, walks into a
-house and out to the meadow, hops and says hello.
+house and out to the meadow, talks to the villagers and swings its stick at
+grumpy enemies.
 
 ## Getting started
 
@@ -26,6 +27,7 @@ make run ARGS='-map testroom'  # start in the test room with one of each enemy
 make run ARGS='-map grubroom'  # the Grumbling Grub's boss room, to boss music; it cannot be hit by playing until the stick swing (#40) lands
 make run ARGS='-preset little-explorer'  # gentler, fewer enemies (default explorer)
 make run ARGS=-peaceful  # every enemy sleeps and never attacks
+make run ARGS='-map testroom -peaceful'  # swing at sleeping enemies as test dummies
 make serve            # play in a browser at http://localhost:8080/web/
 make test             # run the tests
 make check            # what CI runs: gofmt, go mod tidy, vet and tests
@@ -60,12 +62,18 @@ Every reload rebuilds the game, so edit, save and reload the tablet.
 
 ## Controls
 
-| Input | Move | Paw, say hello |
+| Input | Move | Paw: talk or swing |
 |---|---|---|
-| Touch | Tap where to walk, or hold and lead the critter. It walks around anything in the way, and if you tap something solid or out of reach it walks as near as it can get. With `?pad=1`, drag on the left half. | The paw button at the bottom right, shown after the first touch |
+| Touch | Tap where to walk, or hold and lead the critter. It walks around anything in the way, and if you tap something solid or out of reach it walks as near as it can get. Tap a villager to walk up and talk, or tap an enemy to walk straight up to it and swing until it is defeated. With `?pad=1`, drag on the left half. | The paw button at the bottom right, shown after the first touch |
 | Keyboard | Arrows or WASD | Space, Enter or E |
 | Gamepad | Left stick or d-pad | A, the bottom face button |
 | Mouse | Click where to walk, or hold and lead, the same as touch | |
+
+Paw talks to the villager in front of the critter, picks up the item in
+front of it, or sleeps in the bed in front of it, which turns day into night
+and back. With none of these in front it swings the stick down, up or to the
+side, turning toward the nearest enemy a little ahead of it. A swing never
+hits a villager.
 
 Esc, Tab, Start and Y are the menu buttons. Nothing opens yet. In a debug
 build, F3 shows and hides the overlay.
@@ -132,17 +140,23 @@ since its last export:
   inside a part, such as `down_head_shine`, is exported as a part of its own.
   Draw the `side` view facing right; the game mirrors it about the feet for
   a character facing left.
-- Every other drawing under `assets-src/sprites/` (props, effects, ui,
-  emotes) and `assets-src/tiles/` is exported whole, as one PNG of its page at
-  the same path under `assets/`.
+- Every other drawing under `assets-src/sprites/` (props, decor, effects, ui,
+  emotes, stickers, portraits) and `assets-src/tiles/` is exported whole, as
+  one PNG of its page at the same path under `assets/`.
+
+The exported PNGs are not committed yet; the only part sheet in the repo is
+the fox's hand-written one below. The Art Bible's
+[Characters, stickers and portraits](docs/ART-BIBLE.md#characters-stickers-and-portraits)
+section lists every character drawing and what a human checks after
+exporting.
 
 Characters are built from parts that the game moves in code, not from drawn
 frames. The player critter is the fox: its part sheet
 `assets/sprites/critters/fox/fox.json` is hand-written in the format `make art`
-writes, with placeholder boxes and pivots, until `fox.svg` is drawn and
-exported over it. The game reads where each part sits and turns from that
-file but still draws every part as a shape in code; the exported part PNGs are
-not loaded yet.
+writes, with placeholder boxes and pivots, until a human exports
+`assets-src/sprites/critters/fox.svg` over it. The game reads where each part
+sits and turns from that file but still draws every part as a shape in code;
+the exported part PNGs are not loaded yet.
 
 A character's own data file, `assets/data/rigs/<id>.json`, picks its motions,
 sizes and speeds, so a new critter is two data files and no code. Its

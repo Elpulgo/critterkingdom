@@ -45,6 +45,9 @@ var (
 	missingTile = color.NRGBA{0xff, 0x00, 0xff, 0xff}
 	zoneDebug   = color.NRGBA{0xff, 0x00, 0x44, 0xff}
 	sparkle     = color.NRGBA{0xfe, 0xe7, 0x61, 0xff}
+	// nightTint is the art bible's night tint, deep water blue at 40%
+	// opacity, laid over the world at night.
+	nightTint = color.NRGBA{0x12, 0x4e, 0x89, 0x66}
 )
 
 // wildBodies are the body colours of placeholder wild critters, one picked
@@ -99,6 +102,9 @@ const (
 	// enemyReach is how far an enemy's drawing, with its flowers and shake,
 	// can extend beyond its sprite box, in world pixels.
 	enemyReach = 6
+	// itemReach is how far an item's drawing can extend from its position,
+	// in world pixels.
+	itemReach = 8
 	// shakeRate is how many times a second a telegraphing Thistle Beast
 	// shakes from side to side, and shakeWidth how far, in world pixels.
 	shakeRate  = 12
@@ -341,16 +347,13 @@ func drawRug(p *pen, x, y, w, h float64) {
 }
 
 // drawCritter draws the placeholder critter from its posed parts, in their
-// drawing order, with its feet at the world point feet and lifted lift world
-// pixels off the ground. Each part is a shape drawn in code, picked by the
+// drawing order, with its feet at the world point feet. Each part is a shape drawn in code, picked by the
 // part's name, filling the part's box; the exported part drawings replace
 // these shapes later.
-func drawCritter(p *pen, feet geom.Vec, lift float64, poses []anim.PartPose) {
-	// The shadow stays on the ground while the critter hops.
+func drawCritter(p *pen, feet geom.Vec, poses []anim.PartPose) {
 	p.ellipse(feet.X, feet.Y, 5, 2, shadow)
-	origin := feet.Sub(geom.Vec{Y: lift})
 	for _, pp := range poses {
-		drawPart(p, origin, pp)
+		drawPart(p, feet, pp)
 	}
 }
 
@@ -358,8 +361,10 @@ func drawCritter(p *pen, feet geom.Vec, lift float64, poses []anim.PartPose) {
 // the world point origin: ears are fur triangles standing on the bottom of
 // their box, eyes are dark ovals, the muzzle is a cream oval, feet and the
 // nose are cocoa ovals, and the body, head, tail and any part without a shape
-// of its own are fur ovals.
+// of its own are fur ovals. Every colour is blended toward white by the
+// part's Flash.
 func drawPart(p *pen, origin geom.Vec, pp anim.PartPose) {
+	fur, cream, ink, cocoa := whiten(fur, pp.Flash), whiten(cream, pp.Flash), whiten(ink, pp.Flash), whiten(cocoa, pp.Flash)
 	b := pp.Box
 	c := b.Min.Add(b.Max).Scale(0.5)
 	w, h := b.Max.X-b.Min.X, b.Max.Y-b.Min.Y
@@ -384,6 +389,70 @@ func drawPart(p *pen, origin geom.Vec, pp anim.PartPose) {
 	default:
 		p.posedEllipse(origin, pp, c.X, c.Y, w/2, h/2, fur)
 	}
+}
+
+// The stick and swoosh of a swing, in world pixels from the swing's origin.
+const (
+	// stickArc is how far the stick sweeps over one swing, in radians: from
+	// 60 degrees to one side of the swing's direction to 60 to the other.
+	stickArc = 2 * math.Pi / 3
+	// stickFrom and stickTo are where the stick starts and ends along its
+	// direction, and stickWidth how thick it is.
+	stickFrom  = 3
+	stickTo    = 12
+	stickWidth = 1.4
+	// swooshInner and swooshOuter are the radii of the swoosh band, and
+	// swooshSteps how many pieces its arc is drawn in.
+	swooshInner = 7
+	swooshOuter = 14
+	swooshSteps = 8
+	// swooshAlpha is the swoosh's opacity at the start of a swing; it fades
+	// to nothing by the end.
+	swooshAlpha = 0.7
+)
+
+// stickDir returns the unit vector the stick points along at progress, from
+// 0 to 1, of a swing along dir: 60 degrees to one side of dir at 0, along dir
+// at 0.5 and 60 degrees to the other side at 1. A swing to the right goes
+// from above to below, a swing down from right to left and a swing up from
+// left to right; a swing with any part to the left is the mirror image, in
+// X, of the swing to the right. A zero dir gives the zero vector.
+func stickDir(dir geom.Vec, progress float64) geom.Vec {
+	d := dir.Normalized()
+	mirrored := d.X < 0
+	if mirrored {
+		d.X = -d.X
+	}
+	sin, cos := math.Sincos((progress - 0.5) * stickArc)
+	v := geom.Vec{X: d.X*cos - d.Y*sin, Y: d.X*sin + d.Y*cos}
+	if mirrored {
+		v.X = -v.X
+	}
+	return v
+}
+
+// drawSwing draws a swing along dir at progress, from 0 to 1, from the world
+// point origin: a fading swoosh band over the arc the stick has swept so
+// far, and the stick on top of it where stickDir says it points now.
+func drawSwing(p *pen, origin, dir geom.Vec, progress float64) {
+	if progress > 0 {
+		xy := make([]float64, 0, 4*(swooshSteps+1))
+		for i := 0; i <= swooshSteps; i++ {
+			v := stickDir(dir, progress*float64(i)/swooshSteps)
+			xy = append(xy, origin.X+swooshOuter*v.X, origin.Y+swooshOuter*v.Y)
+		}
+		for i := swooshSteps; i >= 0; i-- {
+			v := stickDir(dir, progress*float64(i)/swooshSteps)
+			xy = append(xy, origin.X+swooshInner*v.X, origin.Y+swooshInner*v.Y)
+		}
+		p.polygon(fade(white, swooshAlpha*(1-progress)), xy...)
+	}
+	v := stickDir(dir, progress)
+	n := geom.Vec{X: -v.Y, Y: v.X}.Scale(stickWidth / 2)
+	from, to := origin.Add(v.Scale(stickFrom)), origin.Add(v.Scale(stickTo))
+	p.polygon(barkBrown,
+		from.X+n.X, from.Y+n.Y, to.X+n.X, to.Y+n.Y,
+		to.X-n.X, to.Y-n.Y, from.X-n.X, from.Y-n.Y)
 }
 
 // speciesColor returns the body colour of a placeholder critter of the
@@ -433,6 +502,35 @@ func drawSparkle(p *pen, x, y, t, phase float64) {
 			continue // this star is between twinkles
 		}
 		drawStar(p, sx, sy, 2.2*size, sparkle)
+	}
+}
+
+// drawItem draws an item lying on the map at the world point x, y: a bunch
+// of berries for "berry", a hat for "grandmas_hat" and a twinkling star for
+// any other item id. t, in seconds, drives the twinkle.
+func drawItem(p *pen, x, y float64, itemID string, t float64) {
+	p.ellipse(x, y+1, 4, 1.5, shadow)
+	switch itemID {
+	case "berry":
+		// Three berries in a heap, a shine on each and a leaf on top.
+		p.circle(x-2, y-1.5, 2, berryRed)
+		p.circle(x+2, y-1.5, 2, berryRed)
+		p.circle(x, y-4.5, 2, berryRed)
+		for _, b := range [][2]float64{{-2, -1.5}, {2, -1.5}, {0, -4.5}} {
+			p.circle(x+b[0]-0.7, y+b[1]-0.7, 0.5, fade(white, 0.8))
+		}
+		p.ellipse(x+1.5, y-7, 1.6, 0.8, grassDark)
+	case "grandmas_hat":
+		// A wide brim, a round crown with a band and a flower on the band.
+		p.ellipse(x, y-1, 6, 2, plum)
+		p.ellipse(x, y-3.5, 3.5, 3.5, plum)
+		p.rect(x-3.5, y-3, 7, 1.2, orchid)
+		p.circle(x+2.2, y-2.4, 1.2, petalPink)
+		p.circle(x+2.2, y-2.4, 0.5, flowerHeart)
+	default:
+		// The star grows and shrinks between half and full size.
+		size := 0.75 + 0.25*math.Sin(sparklePace*t)
+		drawStar(p, x, y-3, 4*size, sparkle)
 	}
 }
 
@@ -840,6 +938,14 @@ func fillBubble(dst *ebiten.Image, x, bottom, w, h, r, tailX, tail float32, clr 
 	op := &vector.DrawPathOptions{AntiAlias: true}
 	op.ColorScale.ScaleWithColor(clr)
 	vector.FillPath(dst, &p, nil, op)
+}
+
+// whiten returns c blended toward white by k, from 0 (c itself) to 1 (white),
+// keeping its opacity.
+func whiten(c color.NRGBA, k float64) color.NRGBA {
+	k = math.Max(0, math.Min(1, k))
+	mix := func(v uint8) uint8 { return uint8(math.Round(float64(v) + (255-float64(v))*k)) }
+	return color.NRGBA{R: mix(c.R), G: mix(c.G), B: mix(c.B), A: c.A}
 }
 
 // fade returns c with its opacity multiplied by a, from 0 to 1.

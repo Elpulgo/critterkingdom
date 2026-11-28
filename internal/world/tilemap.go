@@ -49,6 +49,7 @@ type Map struct {
 	npcs         []NPCSpawn
 	enemies      []EnemyMarker
 	bosses       []BossMarker
+	items        []ItemSpawn
 }
 
 // Size returns the map's dimensions in world pixels.

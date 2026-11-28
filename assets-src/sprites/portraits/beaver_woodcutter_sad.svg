@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <!-- Portrait of Beaver Woodcutter, sad face: droopy eyes under worried brows with a tear, and a little frown.
+       160 by 160 CSS px (320 by 320 px at 2 px per CSS px), head and shoulders on the
+       style sheet's portrait card, shown beside the dialogue panel. The three faces
+       (neutral, happy, sad) are copies that differ only inside the "eyes" and "mouth"
+       groups; everything else stays identical so the faces remain one character. -->
+
+  <!-- The style sheet's portrait card: peach #e8b796 with a cream #ead4aa inner card -->
+  <rect x="0" y="0" width="320" height="320" rx="36" fill="#e8b796"/>
+  <rect x="16" y="16" width="288" height="288" rx="24" fill="#ead4aa"/>
+
+  <!-- Chestnut #733e39 shoulders (#3e2731 outline), a #b86f50 chest and his open green #3e8948 vest -->
+  <g id="shoulders">
+    <path d="M 72 308 C 76 252 112 232 160 232 C 208 232 244 252 248 308 Z" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="160" cy="284" rx="44" ry="26" fill="#b86f50"/>
+    <path d="M 80 306 C 82 272 102 252 130 246 L 136 306 Z" fill="#3e8948" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 240 306 C 238 272 218 252 190 246 L 184 306 Z" fill="#3e8948" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Small round ears -->
+  <g id="ears">
+    <circle cx="65.5" cy="151.8" r="17.6" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="65.5" cy="151.8" r="8.1" fill="#b86f50"/>
+    <circle cx="254.5" cy="151.8" r="17.6" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="254.5" cy="151.8" r="8.1" fill="#b86f50"/>
+  </g>
+
+  <!-- Big round head with a #e4a672 muzzle, rosy cheeks and nose (the big front teeth belong to the mouth) -->
+  <g id="head">
+    <ellipse cx="160" cy="168" rx="91.8" ry="75.6" fill="#733e39"/>
+    <ellipse cx="124.9" cy="119.4" rx="40.5" ry="18.9" transform="rotate(-14 124.9 119.4)" fill="#b86f50"/>
+    <path d="M 92.5 216.6 C 127.6 246.3 205.9 246.3 238.3 203.1 C 249.1 186.9 251.8 168 249.1 151.8 C 254.5 197.7 219.4 243.6 160 243.6 C 127.6 243.6 106 232.8 92.5 216.6 Z" fill="#3e2731"/>
+    <ellipse cx="119.5" cy="195" rx="40.5" ry="29.7" fill="#e4a672"/>
+    <ellipse cx="200.5" cy="195" rx="40.5" ry="29.7" fill="#e4a672"/>
+    <ellipse cx="160" cy="200.4" rx="51.3" ry="35.1" fill="#e4a672"/>
+    <ellipse cx="92.5" cy="195" rx="13.5" ry="8.1" fill="#f6757a"/>
+    <ellipse cx="227.5" cy="195" rx="13.5" ry="8.1" fill="#f6757a"/>
+    <ellipse cx="160" cy="168" rx="91.8" ry="75.6" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="160" cy="186.9" rx="12.2" ry="8.1" fill="#3e2731"/>
+  </g>
+  <!-- His red #e43b44 woolly hat with a white bobble, sitting a little high so the brows stay clear -->
+  <g id="hat">
+    <path d="M 79 119.4 C 79 68.1 116.8 46.5 160 46.5 C 203.2 46.5 241 68.1 241 119.4 Z" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="160" cy="119.4" rx="86.4" ry="12.2" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="160" cy="41.1" r="18.9" fill="#ffffff" stroke="#c0cbdc" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+
+
+  <!-- Eyes: swapped per face -->
+  <g id="eyes">
+    <ellipse cx="119.5" cy="172" rx="13" ry="16" fill="#181425"/>
+    <circle cx="115" cy="166" r="5" fill="#ffffff"/>
+    <ellipse cx="200.5" cy="172" rx="13" ry="16" fill="#181425"/>
+    <circle cx="196" cy="166" r="5" fill="#ffffff"/>
+    <path d="M 100 150 L 134 142" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 220 150 L 186 142" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 210 192 C 216 202 218 208 210 211 C 202 208 204 202 210 192 Z" fill="#2ce8f5" stroke="#0099db" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Mouth: swapped per face -->
+  <g id="mouth">
+    <path d="M 144 212 Q 160 200 176 212" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 151 207 L 169 207 L 169 218 C 169 222 151 222 151 218 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+  <!-- Card frame 8 px outline (#c28569) -->
+  <rect x="0" y="0" width="320" height="320" rx="36" fill="none" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
