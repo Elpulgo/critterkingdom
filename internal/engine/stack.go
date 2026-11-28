@@ -27,8 +27,21 @@ type Stack struct {
 	overlays []Overlay
 	// awaitRelease hides Pointing from the top scene until the pointer has
 	// been let go, after an overlay closed, so a press that closed it does
-	// not carry on into the scene underneath.
+	// not carry on into the scene underneath, or after the base was
+	// swapped, so the press that swapped it does not carry on into the new
+	// base.
 	awaitRelease bool
+	// swaps counts the calls to SetBase, so Update can tell that the scene
+	// it just updated swapped the base and the overlays it held are gone.
+	swaps int
+}
+
+// modalScene is implemented by base scenes, such as the title, that take all
+// the input like an overlay does, so the touch controls stay away while they
+// are up.
+type modalScene interface {
+	// Modal reports whether the scene is modal right now.
+	Modal() bool
 }
 
 // A Stack is itself a Scene, so the Game runs it like any other.
@@ -45,10 +58,26 @@ func (s *Stack) Push(o Overlay) {
 	s.overlays = append(s.overlays, o)
 }
 
-// Overlaid reports whether an overlay is on the stack. The Game asks for it
-// to take the touch controls away while an overlay is up.
+// SetBase replaces the base scene with base and drops every overlay. It may
+// be called from inside Update, for example by a title scene that starts the
+// world. The new base sees no pointer until the pointer has been released,
+// so the press that caused the swap does not carry on into it.
+func (s *Stack) SetBase(base Scene) {
+	s.base = base
+	s.overlays = nil
+	s.awaitRelease = true
+	s.swaps++
+}
+
+// Overlaid reports whether an overlay is on the stack, or the base scene
+// implements Modal and reports true. The Game asks for it to take the touch
+// controls away while an overlay or a modal base is up.
 func (s *Stack) Overlaid() bool {
-	return len(s.overlays) > 0
+	if len(s.overlays) > 0 {
+		return true
+	}
+	m, ok := s.base.(modalScene)
+	return ok && m.Modal()
 }
 
 // Update updates the top scene only. When the top is an overlay that reports
@@ -68,8 +97,13 @@ func (s *Stack) Update(f Frame) error {
 		return s.base.Update(f)
 	}
 	top := s.overlays[n-1]
+	swaps := s.swaps
 	if err := top.Update(f); err != nil {
 		return err
+	}
+	if s.swaps != swaps {
+		// The overlay set a new base, which dropped it with the rest.
+		return nil
 	}
 	if top.Done() {
 		// The overlay may have pushed another on top of itself; remove only
