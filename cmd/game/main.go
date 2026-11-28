@@ -74,7 +74,8 @@ func main() {
 	// ready: at once on the desktop, after the first tap in the browser.
 	sound := audio.NewManager(audio.NewEbitenBackend(assets.LoadMusic, assets.LoadSound))
 	// The talker needs the stack, which needs the scene, which needs the
-	// talker's sink: the stack is filled in once the scene exists.
+	// talker's sink: the stack, and the conditions that read the scene's
+	// time of day, are filled in once the scene exists.
 	talk := &talker{font: font, dialogues: dialogues}
 	sceneOpts := []world.Option{
 		world.WithEnemies(enemies),
@@ -94,6 +95,7 @@ func main() {
 	// every wild critter for the whole run.
 	scene.AddWildCritters(species, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
 	talk.stack = engine.NewStack(scene)
+	talk.conditions = conditions{timeOfDay: scene.TimeOfDay}
 	game := engine.NewGame(talk.stack, engine.Options{
 		Font:     font,
 		TouchPad: opts.touchPad,
