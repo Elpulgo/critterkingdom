@@ -196,15 +196,22 @@ const meadowObjects = `
 		{"id": 1, "name": "start", "type": "player_spawn", "x": 448, "y": 352, "point": true},
 		{"id": 2, "name": "meadow", "type": "room", "x": 640, "y": 0, "width": 896, "height": 512}`
 
-func TestScene_ClearingARoomReportsItOnceOnTheTickItsLastEnemyIsDefeated(t *testing.T) {
+// TestScene_ClearingARoomReportsItOnceAndChimesOnlyIfItLocked checks that a
+// room reports RoomCleared once, on the tick its last enemy is defeated, and
+// that only a room which locked plays room_lock, on the tick it locks, and
+// room_unlock, on the tick it is cleared.
+func TestScene_ClearingARoomReportsItOnceAndChimesOnlyIfItLocked(t *testing.T) {
 	tests := []struct {
 		name string
 		want string
+		// locks reports whether the room locks as the critter walks in, and
+		// so chimes.
+		locks bool
 		// start builds the scene with opts and walks the critter where the
 		// case needs it.
 		start func(t *testing.T, opts []Option) *Scene
 	}{
-		{name: "a locking room the critter is locked in", want: "den", start: func(t *testing.T, opts []Option) *Scene {
+		{name: "a locking room the critter is locked in", want: "den", locks: true, start: func(t *testing.T, opts []Option) *Scene {
 			s := newDenScene(t, opts, denSlimes...)
 			walkIntoDen(t, s)
 			return s
@@ -231,12 +238,22 @@ func TestScene_ClearingARoomReportsItOnceOnTheTickItsLastEnemyIsDefeated(t *test
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var got []RoomCleared
+			a := &recordingAudio{}
 			s := tc.start(t, []Option{
 				WithEnemies([]combat.EnemyDef{slimeDef}),
 				WithRoomCleared(func(c RoomCleared) { got = append(got, c) }),
+				WithAudio(a),
 			})
 			if len(s.enemies) != 2 {
 				t.Fatalf("%d enemies in the room; want 2", len(s.enemies))
+			}
+			var lockChime, bothChimes []string
+			if tc.locks {
+				lockChime = []string{"room_lock"}
+				bothChimes = []string{"room_lock", "room_unlock"}
+			}
+			if !slices.Equal(a.sounds, lockChime) {
+				t.Fatalf("after the critter is in place: sounds played = %q; want %q", a.sounds, lockChime)
 			}
 			first, second := s.enemies[0], s.enemies[1]
 			update(t, s, standFrame, 10)
@@ -247,6 +264,9 @@ func TestScene_ClearingARoomReportsItOnceOnTheTickItsLastEnemyIsDefeated(t *test
 			if len(got) != 0 {
 				t.Fatalf("after the first of two slimes is defeated: reported %v; want nothing", got)
 			}
+			if !slices.Equal(a.sounds, lockChime) {
+				t.Fatalf("after the first of two slimes is defeated: sounds played = %q; want %q", a.sounds, lockChime)
+			}
 			if !second.Hit(1) || !second.Defeated() {
 				t.Fatal("the second slime was not defeated by a hit of 1")
 			}
@@ -255,9 +275,15 @@ func TestScene_ClearingARoomReportsItOnceOnTheTickItsLastEnemyIsDefeated(t *test
 			if !slices.Equal(got, want) {
 				t.Fatalf("on the tick after the last slime is defeated: reported %v; want %v", got, want)
 			}
+			if !slices.Equal(a.sounds, bothChimes) {
+				t.Fatalf("on the tick after the last slime is defeated: sounds played = %q; want %q", a.sounds, bothChimes)
+			}
 			update(t, s, standFrame, 120)
 			if !slices.Equal(got, want) {
 				t.Errorf("120 ticks later: reported %v; want only %v", got, want)
+			}
+			if !slices.Equal(a.sounds, bothChimes) {
+				t.Errorf("120 ticks later: sounds played = %q; want only %q", a.sounds, bothChimes)
 			}
 		})
 	}
