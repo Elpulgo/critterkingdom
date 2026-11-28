@@ -1,0 +1,219 @@
+package title_test
+
+import (
+	"testing"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/Elpulgo/critterkingdom/internal/assets"
+	"github.com/Elpulgo/critterkingdom/internal/engine"
+	"github.com/Elpulgo/critterkingdom/internal/i18n"
+	"github.com/Elpulgo/critterkingdom/internal/save"
+	"github.com/Elpulgo/critterkingdom/internal/title"
+)
+
+// The screen is a 1024x768 tablet at unit 1.
+const screenW, screenH, unit = 1024, 768, 1
+
+var (
+	pip  = save.Critter{Name: "Pip", Species: "fox", Colour: "orange"}
+	nova = save.Critter{Name: "Nova", Species: "hedgehog", Colour: "grey"}
+)
+
+// started records the calls to the scene's start callback.
+type started struct {
+	calls   int
+	slot    int
+	critter save.Critter
+}
+
+func (s *started) start(slot int, c save.Critter) {
+	s.calls++
+	s.slot, s.critter = slot, c
+}
+
+// newScene opens the title on store, showing every text through lookup.
+func newScene(t *testing.T, store save.Store, lookup func(string) string) (*title.Scene, *started) {
+	t.Helper()
+	font, err := assets.LoadFont()
+	if err != nil {
+		t.Fatalf("LoadFont: %v", err)
+	}
+	got := &started{}
+	s, err := title.NewScene(font, store, lookup, nil, got.start)
+	if err != nil {
+		t.Fatalf("NewScene: %v", err)
+	}
+	return s, got
+}
+
+// useStrings installs the game's string tables, starting in Swedish, for
+// the length of the test.
+func useStrings(t *testing.T) {
+	t.Helper()
+	cat, err := assets.LoadStrings()
+	if err != nil {
+		t.Fatalf("LoadStrings: %v", err)
+	}
+	i18n.Use(cat)
+	t.Cleanup(func() { i18n.Use(nil) })
+}
+
+func fill(t *testing.T, store save.Store, n int, c save.Critter) {
+	t.Helper()
+	key, err := save.SlotKey(n)
+	if err != nil {
+		t.Fatalf("SlotKey(%d): %v", n, err)
+	}
+	if err := save.Write(store, key, save.SaveGame{Critter: c}); err != nil {
+		t.Fatalf("write slot %d: %v", n, err)
+	}
+}
+
+func setLastSlot(t *testing.T, store save.Store, n int) {
+	t.Helper()
+	if err := save.WriteSettings(store, save.Settings{LastSlot: n}); err != nil {
+		t.Fatalf("WriteSettings: %v", err)
+	}
+}
+
+// step runs one tick with the input in.
+func step(t *testing.T, s *title.Scene, in engine.Input) {
+	t.Helper()
+	f := engine.Frame{Input: in, DT: 1.0 / 60, ScreenW: screenW, ScreenH: screenH, Unit: unit}
+	if err := s.Update(f); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+}
+
+// tap is a tap on the centre of the button of kind and index on screen.
+func tap(t *testing.T, screen title.Screen, kind title.Kind, index int) engine.Input {
+	t.Helper()
+	for _, b := range title.Layout(screenW, screenH, unit, screen, counts()).Buttons {
+		if b.Kind == kind && b.Index == index {
+			return engine.Input{Tap: true, TapAt: b.Rect.Min.Add(b.Rect.Max).Scale(0.5)}
+		}
+	}
+	t.Fatalf("screen %d has no button of kind %d with index %d", screen, kind, index)
+	return engine.Input{}
+}
+
+func TestScene_OneTapOrPawOnHomeStartsTheLastPlayedSlotsCritter(t *testing.T) {
+	cases := []struct {
+		name string
+		in   func(t *testing.T) engine.Input
+	}{
+		{"tap on Continue", func(t *testing.T) engine.Input { return tap(t, title.Home, title.ButtonContinue, 0) }},
+		{"paw", func(*testing.T) engine.Input { return engine.Input{Paw: true} }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store := save.FileStore{Dir: t.TempDir()}
+			fill(t, store, 1, pip)
+			fill(t, store, 3, nova)
+			setLastSlot(t, store, 3)
+			s, got := newScene(t, store, i18n.T)
+
+			step(t, s, tc.in(t))
+
+			if got.calls != 1 || got.slot != 3 || got.critter != nova {
+				t.Fatalf("start called %d times, last with slot %d and %+v; want once with slot 3 and %+v",
+					got.calls, got.slot, got.critter, nova)
+			}
+		})
+	}
+}
+
+func TestScene_TappingThroughANewGameOnAnEmptySlotStartsWithThoseChoicesAndFillsTheSlot(t *testing.T) {
+	store := save.FileStore{Dir: t.TempDir()}
+	s, got := newScene(t, store, i18n.T)
+
+	step(t, s, tap(t, title.Slots, title.ButtonSlot, 1))      // slot 2
+	step(t, s, tap(t, title.Species, title.ButtonSpecies, 1)) // bunny
+	step(t, s, tap(t, title.Colour, title.ButtonCoat, 2))     // pink
+	if got.calls != 0 {
+		t.Fatalf("start called before the name was picked")
+	}
+	step(t, s, tap(t, title.Name, title.ButtonName, 5)) // Luna
+
+	want := save.Critter{Name: "Luna", Species: "bunny", Colour: "pink"}
+	if got.calls != 1 || got.slot != 2 || got.critter != want {
+		t.Fatalf("start called %d times, last with slot %d and %+v; want once with slot 2 and %+v",
+			got.calls, got.slot, got.critter, want)
+	}
+	slot := save.ReadSlots(store)[1]
+	if slot.State != save.SlotFilled || slot.Critter != want {
+		t.Fatalf("slot 2 in the store is %+v, want filled with %+v", slot, want)
+	}
+}
+
+func TestScene_TappingTheEnglishFlagSwitchesTheLanguageAndStoresIt(t *testing.T) {
+	useStrings(t)
+	store := save.FileStore{Dir: t.TempDir()}
+	s, got := newScene(t, store, i18n.T)
+
+	step(t, s, tap(t, title.Slots, title.ButtonFlag, 1))
+
+	if lang := i18n.Language(); lang != i18n.English {
+		t.Errorf("language is %q after tapping the English flag, want %q", lang, i18n.English)
+	}
+	st, err := save.ReadSettings(store)
+	if err != nil {
+		t.Fatalf("ReadSettings: %v", err)
+	}
+	if st.Lang != "en" {
+		t.Errorf("settings hold language %q, want %q", st.Lang, "en")
+	}
+	if got.calls != 0 {
+		t.Errorf("tapping a flag started a game")
+	}
+}
+
+func TestScene_EveryTextItShowsIsInBothStringTables(t *testing.T) {
+	tables, err := assets.LoadStringTables()
+	if err != nil {
+		t.Fatalf("LoadStringTables: %v", err)
+	}
+	used := map[string]bool{}
+	record := func(key string) string {
+		used[key] = true
+		return key
+	}
+	img := ebiten.NewImage(screenW, screenH)
+	draw := func(s *title.Scene) { s.DrawUI(img, engine.UI{Unit: unit}) }
+
+	// Slots: no slot can be continued.
+	empty, _ := newScene(t, save.FileStore{Dir: t.TempDir()}, record)
+	draw(empty)
+
+	// Home, then every new critter step on the empty slot 2, typing a
+	// name included, then back to Species to see a second species' coats.
+	store := save.FileStore{Dir: t.TempDir()}
+	fill(t, store, 1, pip)
+	s, _ := newScene(t, store, record)
+	draw(s)
+	for _, in := range []engine.Input{
+		tap(t, title.Home, title.ButtonSlot, 1),
+		tap(t, title.Species, title.ButtonSpecies, 2),
+		tap(t, title.Colour, title.ButtonCoat, 0),
+		tap(t, title.Name, title.ButtonTypeName, 0),
+	} {
+		step(t, s, in)
+		draw(s)
+	}
+
+	for _, key := range []string{"ui.title", "ui.title.continue", "ui.title.pick_species",
+		"ui.title.pick_colour", "ui.title.pick_name", "ui.title.type_name",
+		"ui.title.species.fox", "ui.title.species.bunny", "ui.title.species.hedgehog"} {
+		if !used[key] {
+			t.Errorf("drawing every screen never showed %q", key)
+		}
+	}
+	for key := range used {
+		for _, lang := range []i18n.Lang{i18n.Swedish, i18n.English} {
+			if tables[lang][key] == "" {
+				t.Errorf("the title shows %q, which has no text in %s.json", key, lang)
+			}
+		}
+	}
+}
