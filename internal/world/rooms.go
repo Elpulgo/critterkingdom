@@ -3,6 +3,7 @@ package world
 import (
 	"fmt"
 
+	"github.com/Elpulgo/critterkingdom/internal/entity"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
 
@@ -133,4 +134,118 @@ func (m *Map) roomIndex(id string) int {
 		}
 	}
 	return -1
+}
+
+// roomState is a room of the scene's map on the current visit: the enemies
+// the scene spawned inside it, whether its doors are locked and whether every
+// one of those enemies has been defeated.
+type roomState struct {
+	room    Room
+	enemies []*entity.Enemy
+	locked  bool
+	cleared bool
+}
+
+// resetRooms opens the locked doors of the current map, if any, so a map the
+// loader hands out again is not left with blocked cells, and makes the rooms
+// of m, with enemies as the enemies just spawned on it, the scene's rooms:
+// every one open and not cleared.
+func (s *Scene) resetRooms(m *Map, enemies []*entity.Enemy) {
+	for _, r := range s.rooms {
+		if r.locked {
+			s.setDoorsBlocked(r.room, false)
+		}
+	}
+	s.rooms = newRoomStates(m.Rooms(), enemies)
+}
+
+// newRoomStates returns the state of each of rooms on a fresh visit, open and
+// not cleared, in the order of rooms. An enemy belongs to the first room whose
+// area holds its position, which must still be its start; one outside every
+// room belongs to none.
+func newRoomStates(rooms []Room, enemies []*entity.Enemy) []roomState {
+	states := make([]roomState, len(rooms))
+	for i, r := range rooms {
+		states[i].room = r
+	}
+	for _, e := range enemies {
+		for i := range states {
+			if holds(states[i].room.Rect, e.Pos) {
+				states[i].enemies = append(states[i].enemies, e)
+				break
+			}
+		}
+	}
+	return states
+}
+
+// holds reports whether pos lies inside r: the min edges are inside, the max
+// edges are not, as for a warp.
+func holds(r geom.Rect, pos geom.Vec) bool {
+	return pos.X >= r.Min.X && pos.X < r.Max.X && pos.Y >= r.Min.Y && pos.Y < r.Max.Y
+}
+
+// updateRooms clears each room whose enemies have all been defeated, opening
+// its doors if they were locked, and locks the doors of each room the critter
+// has walked into (see shouldLock) by blocking them in the map's collision
+// grid. A cleared room stays cleared for the rest of the visit.
+func (s *Scene) updateRooms() {
+	box := s.player.Box()
+	for i := range s.rooms {
+		r := &s.rooms[i]
+		if r.cleared {
+			continue
+		}
+		if len(r.enemies) > 0 && allDefeated(r.enemies) {
+			r.cleared = true
+			if r.locked {
+				r.locked = false
+				s.setDoorsBlocked(r.room, false)
+			}
+			continue
+		}
+		if !r.locked && s.shouldLock(r, box) {
+			r.locked = true
+			s.setDoorsBlocked(r.room, true)
+		}
+	}
+}
+
+// shouldLock reports whether the room r locks with the critter's feet box at
+// box: outside Peaceful mode, when r locks its doors, has an undefeated
+// enemy, and box lies wholly inside r's area clear of every door, so the
+// critter is never shut in a doorway or outside the room.
+func (s *Scene) shouldLock(r *roomState, box geom.Rect) bool {
+	if s.peaceful || !r.room.LocksDoors || allDefeated(r.enemies) {
+		return false
+	}
+	area := r.room.Rect
+	if box.Min.X < area.Min.X || box.Min.Y < area.Min.Y || box.Max.X > area.Max.X || box.Max.Y > area.Max.Y {
+		return false
+	}
+	for _, d := range r.room.Doors {
+		if rectsOverlap(box, d) {
+			return false
+		}
+	}
+	return true
+}
+
+// setDoorsBlocked blocks or opens every door of room in the map's collision
+// grid.
+func (s *Scene) setDoorsBlocked(room Room, on bool) {
+	for _, d := range room.Doors {
+		s.m.Collision.SetBlocked(d, on)
+	}
+}
+
+// allDefeated reports whether every one of enemies is defeated; true when
+// there are none.
+func allDefeated(enemies []*entity.Enemy) bool {
+	for _, e := range enemies {
+		if !e.Defeated() {
+			return false
+		}
+	}
+	return true
 }

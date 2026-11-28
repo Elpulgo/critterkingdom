@@ -102,6 +102,9 @@ type Scene struct {
 	peaceful bool
 	onDefeat func(combat.EnemyDefeated)
 	enemies  []*entity.Enemy
+	// rooms is the state of each of the map's rooms on this visit, in the
+	// order of Map.Rooms.
+	rooms []roomState
 	// audio hears each map's music track and every tick's walking; nil
 	// without WithAudio.
 	audio Audio
@@ -245,11 +248,12 @@ func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 // setMap makes m, loaded as name, the scene's map, with the critter entering
 // it at entrance and enemies as its enemies: its size bounds the critter, the
 // enemies and the camera, its collision grid stops them and the villagers, and
-// its npc objects replace the villagers of the map before, and its music
-// track is asked for.
+// its npc objects replace the villagers of the map before, its rooms start
+// open and not cleared, and its music track is asked for.
 func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy) {
 	size := m.Size()
 	s.mapName = name
+	s.resetRooms(m, enemies) // before s.m changes: it opens the old map's doors
 	s.m = m
 	if s.audio != nil {
 		s.audio.SetMusic(m.Music)
@@ -337,6 +341,7 @@ func (s *Scene) Update(f engine.Frame) error {
 		n.Update(f.DT, s.player.Pos)
 	}
 	s.updateEnemies()
+	s.updateRooms()
 	if s.health.Napping() {
 		if err := s.nap(); err != nil {
 			return err
