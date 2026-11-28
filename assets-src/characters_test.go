@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 )
 
@@ -21,7 +22,13 @@ import (
 type characterRules struct {
 	views []string
 	parts map[string][]string // required part names by view
+	// redFree names the parts (without the view) that must hold no red
+	// fill or stroke, such as an enemy's eyes: grumpy, never scary.
+	redFree []string
 }
+
+// redColours are the palette's reds, which never colour an enemy's eyes.
+var redColours = map[string]bool{"#e43b44": true, "#a22633": true, "#ff0044": true}
 
 // playableParts are the part names of the playable critters' rig, which the
 // villagers share; the up view shows no eyes.
@@ -44,8 +51,9 @@ var characterFolders = map[string]characterRules{
 		parts: map[string][]string{"down": playableFront, "up": playableBack, "side": playableFront},
 	},
 	"sprites/enemies/": {
-		views: []string{"down"},
-		parts: map[string][]string{"down": {"body", "eyes", "brows", "mouth", "mouth_happy"}},
+		views:   []string{"down"},
+		parts:   map[string][]string{"down": {"body", "eyes", "brows", "mouth", "mouth_happy"}},
+		redFree: []string{"eyes"},
 	},
 }
 
@@ -115,6 +123,20 @@ func checkCharacter(path string, size worldSize, rules characterRules) []string 
 		for _, a := range start.Attr {
 			if a.Name.Space == "" && a.Name.Local == "id" {
 				id = a.Value
+			}
+		}
+		// own is the innermost <view>_ id at or above this element.
+		own := owner
+		if partID.MatchString(id) {
+			own = id
+		}
+		if _, part, ok := strings.Cut(own, "_"); ok && slices.Contains(rules.redFree, part) {
+			for _, p := range properties(start) {
+				if (p.name == "fill" || p.name == "stroke") && redColours[strings.ToLower(p.value)] {
+					problems = append(problems, fmt.Sprintf(
+						"<%s> %s=%q inside %q: no red eyes, enemies look grumpy, never scary",
+						start.Name.Local, p.name, p.value, own))
+				}
 			}
 		}
 		if id == "" {
@@ -254,6 +276,26 @@ func TestCharacters_LintRejectsDrawingsThatBreakMakeArtOrTheRig(t *testing.T) {
 			want:     `no part "down_mouth_happy"`,
 		},
 		{
+			name:     "an enemy with red eyes is rejected",
+			manifest: enemyOnly,
+			files: map[string]string{enemy: page(192, 192, charView("down", "body", "brows", "mouth", "mouth_happy")+
+				`<g id="down_eyes"><ellipse cx="70" cy="112" rx="10" ry="12" fill="#e43b44"/></g>`)},
+			want: `<ellipse> fill="#e43b44" inside "down_eyes": no red eyes`,
+		},
+		{
+			name:     "an enemy whose eyes part is coloured red in Inkscape's style attribute is rejected",
+			manifest: enemyOnly,
+			files: map[string]string{enemy: page(192, 192, charView("down", "body", "brows", "mouth", "mouth_happy")+
+				`<ellipse id="down_eyes" cx="70" cy="112" rx="10" ry="12" style="fill:#FF0044"/>`)},
+			want: `<ellipse> fill="#FF0044" inside "down_eyes": no red eyes`,
+		},
+		{
+			name:     "an enemy with red outside its eyes passes",
+			manifest: enemyOnly,
+			files: map[string]string{enemy: page(192, 192, charView("down", "body", "eyes", "brows", "mouth", "mouth_happy")+
+				`<circle id="down_body_pivot" cx="96" cy="176" r="2" fill="#e43b44"/>`)},
+		},
+		{
 			name:     "a three-view character missing its up view is rejected",
 			manifest: critterOnly,
 			files:    map[string]string{critter: critterPage(charView("down", "body", "eyes") + charView("side", "body", "eyes"))},
@@ -337,15 +379,36 @@ func charView(view string, parts ...string) string {
 	return fmt.Sprintf(`<g id="view_%s">%s</g>`, view, body)
 }
 
+// missingDrawing returns a problem naming the kind ("species", "enemy") and
+// id when there is no drawing at root/sprites/<sprite>.svg, the source `make
+// art` exports to the sprite the game loads for it, or "" when there is.
+func missingDrawing(root, kind, id, sprite string) string {
+	rel := "sprites/" + sprite + ".svg"
+	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
+		return fmt.Sprintf("%s %q (sprite %q) has no drawing at %s", kind, id, sprite, rel)
+	}
+	return ""
+}
+
 // speciesWithoutDrawings returns a problem naming each species in species
-// that has no character drawing at root/sprites/<sprite>.svg, the source
-// `make art` exports to the sprite the game loads for it.
+// that has no character drawing.
 func speciesWithoutDrawings(root string, species []critter.Species) []string {
 	var problems []string
 	for _, sp := range species {
-		rel := "sprites/" + sp.Sprite + ".svg"
-		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
-			problems = append(problems, fmt.Sprintf("species %q (sprite %q) has no drawing at %s", sp.ID, sp.Sprite, rel))
+		if p := missingDrawing(root, "species", sp.ID, sp.Sprite); p != "" {
+			problems = append(problems, p)
+		}
+	}
+	return problems
+}
+
+// enemiesWithoutDrawings returns a problem naming each enemy in defs that has
+// no character drawing.
+func enemiesWithoutDrawings(root string, defs []combat.EnemyDef) []string {
+	var problems []string
+	for _, d := range defs {
+		if p := missingDrawing(root, "enemy", d.ID, d.Sprite); p != "" {
+			problems = append(problems, p)
 		}
 	}
 	return problems
@@ -382,6 +445,42 @@ func TestCharacters_ASpeciesWithoutADrawingIsReportedByID(t *testing.T) {
 	problems := speciesWithoutDrawings(root, species)
 
 	want := `species "newt" (sprite "critters/newt") has no drawing at sprites/critters/newt.svg`
+	if len(problems) != 1 || problems[0] != want {
+		t.Fatalf("problems = %q, want only %q", problems, want)
+	}
+}
+
+func TestCharacters_EveryEnemyHasADrawing(t *testing.T) {
+	data, err := os.ReadFile("../assets/data/enemies.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defs, err := combat.ParseEnemies(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range enemiesWithoutDrawings(".", defs) {
+		t.Error(p)
+	}
+}
+
+func TestCharacters_AnEnemyWithoutADrawingIsReportedByID(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "sprites", "enemies")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "sulky_slime.svg"), []byte(page(192, 192, "")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	defs := []combat.EnemyDef{
+		{ID: "sulky_slime", Sprite: "enemies/sulky_slime"},
+		{ID: "buzzy_bee", Sprite: "enemies/buzzy_bee"},
+	}
+
+	problems := enemiesWithoutDrawings(root, defs)
+
+	want := `enemy "buzzy_bee" (sprite "enemies/buzzy_bee") has no drawing at sprites/enemies/buzzy_bee.svg`
 	if len(problems) != 1 || problems[0] != want {
 		t.Fatalf("problems = %q, want only %q", problems, want)
 	}
