@@ -28,6 +28,9 @@ type worldSize struct{ w, h int }
 // pixels. A drawing missing from the folders, or a drawing in the folders but
 // not listed here, fails TestArt_EveryDrawingFollowsTheArtBible.
 var manifest = map[string]worldSize{
+	"sprites/critters/bunny.svg":             {96, 32},
+	"sprites/critters/fox.svg":               {96, 32},
+	"sprites/critters/hedgehog.svg":          {96, 32},
 	"sprites/decor/clover.svg":               {16, 16},
 	"sprites/decor/flower_pink.svg":          {16, 16},
 	"sprites/decor/flower_red.svg":           {16, 16},
