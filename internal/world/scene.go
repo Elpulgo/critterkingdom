@@ -85,9 +85,19 @@ type Scene struct {
 	elapsed  float64 // total elapsed seconds, for tile animations and the clock
 
 	// loadCharacter loads the critter's character in NewScene, and animator
-	// plays its idle and walk, with its swing on top during a swing.
+	// plays its idle and walk, with the action chosen each tick on top.
 	loadCharacter CharacterLoader
 	animator      *anim.Animator
+	// action is the animation the animator shows on top of idle and walk
+	// this tick (anim.AnimSwing, anim.AnimHurt or "" for none), actionTime
+	// how many seconds into it.
+	action     string
+	actionTime float64
+	// hurt is true once a hazard has taken a petal, and hurtAt is the game
+	// time of the latest such hit: the hurt action plays from it for
+	// combat.InvulnerableFor.
+	hurt   bool
+	hurtAt time.Duration
 
 	// clock returns elapsed as game time; health and every enemy read it.
 	clock     combat.Clock
@@ -303,8 +313,10 @@ func (s *Scene) followWarp() error {
 // tapped towards, and moves the critter to another map when its feet end the
 // tick inside a warp. A swing under way hits every enemy its box touches,
 // once per swing, and the critter's animator shows the swing until it ends.
-// Enemy hazards touching the critter take its petals, and the tick they take
-// the last one the critter naps. The scene's audio, if any, hears whether
+// Enemy hazards touching the critter take its petals, after which the
+// animator shows the hurt action for the invulnerability second (a swing
+// takes its place while under way), and the tick they take the last one the
+// critter naps. The scene's audio, if any, hears whether
 // the critter walked this tick. It returns an error when
 // that warp's target map or spawn does not exist, or the map has an enemy
 // without a definition.
@@ -354,16 +366,29 @@ func (s *Scene) Update(f engine.Frame) error {
 		s.titleAlpha = math.Max(0, s.titleAlpha-f.DT/titleFade)
 	}
 	s.animator.Update(f.DT, s.player.Moved())
-	if s.player.Swinging() {
-		s.animator.SetAction(anim.AnimSwing, s.player.SwingProgress()*entity.SwingTime)
-	} else {
-		s.animator.SetAction("", 0)
-	}
+	s.action, s.actionTime = s.pickAction()
+	s.animator.SetAction(s.action, s.actionTime)
 
 	s.viewSize = geom.Vec{X: float64(f.View.W), Y: float64(f.View.H)}
 	focus := s.player.Pos.Sub(geom.Vec{Y: focusLift})
 	s.camera = engine.SmoothCameraFor(focus, f.View.W, f.View.H, s.bounds, f.View.Scale)
 	return nil
+}
+
+// pickAction returns the action the animator shows on top of idle and walk,
+// and how many seconds into it: the swing while one is under way, otherwise
+// the hurt action until combat.InvulnerableFor has passed since a hazard last
+// took a petal, otherwise none.
+func (s *Scene) pickAction() (string, float64) {
+	if s.player.Swinging() {
+		return anim.AnimSwing, s.player.SwingProgress() * entity.SwingTime
+	}
+	if s.hurt {
+		if since := s.now() - s.hurtAt; since < combat.InvulnerableFor {
+			return anim.AnimHurt, since.Seconds()
+		}
+	}
+	return "", 0
 }
 
 // walkToPointer walks the critter to p, the pointer's world position, around
@@ -517,7 +542,8 @@ func (s *Scene) TakeInteraction() (Interaction, bool) {
 // updateEnemies steps every enemy toward the critter, hits each enemy whose
 // hurt-box the swing box touches for 1 damage when swinging is true and the
 // swing has not hit it yet, lets each hazard that touches the critter's
-// hurt-box hit it for the enemy's damage, and drops the enemies that have run
+// hurt-box hit it for the enemy's damage, recording the time of a hit that
+// takes petals for the hurt action, and drops the enemies that have run
 // off after their defeat.
 func (s *Scene) updateEnemies(swinging bool) {
 	hurt := s.player.HurtBox()
@@ -531,8 +557,8 @@ func (s *Scene) updateEnemies(swinging bool) {
 			}
 		}
 		for _, h := range e.Hazards() {
-			if combat.Overlap(h, hurt) {
-				s.health.Hit(e.Def().Damage)
+			if combat.Overlap(h, hurt) && s.health.Hit(e.Def().Damage) {
+				s.hurt, s.hurtAt = true, s.now()
 			}
 		}
 		if !e.Gone() {
