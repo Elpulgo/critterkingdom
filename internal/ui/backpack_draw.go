@@ -104,3 +104,24 @@ func (b *Backpack) drawRow(screen *ebiten.Image, r geom.Rect, row QuestPageRow, 
 	top := cy - engine.LineHeight(b.rowFace)/2
 	engine.DrawText(screen, row.Title, b.rowFace, left, top, text.AlignStart, cocoa)
 }
+
+// backpackButtonIcon is the diameter of the backpack on the HUD's button,
+// in CSS pixels.
+const backpackButtonIcon = 48
+
+// DrawBackpackButton draws the HUD's backpack button where
+// LayoutBackpackButton puts it: a cream disc with the backpack icon.
+func DrawBackpackButton(screen *ebiten.Image, ui engine.UI) {
+	u := ui.Unit
+	if u <= 0 {
+		u = 1
+	}
+	sb := screen.Bounds()
+	r := LayoutBackpackButton(float64(sb.Dx()), float64(sb.Dy()), u)
+	radius := backpackButton * u / 2
+	fillRoundRect(screen, offset(r, shadowDrop*u), radius, dropShadow)
+	fillRoundRect(screen, r, radius, panelCream)
+	strokeRoundRect(screen, r, radius, cardOutline*u, warmTaupe)
+	c := r.Min.Add(r.Max).Scale(0.5)
+	DrawIcon(screen, "backpack", c.X, c.Y, backpackButtonIcon*u/2, u)
+}

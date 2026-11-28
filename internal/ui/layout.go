@@ -165,3 +165,29 @@ func LayoutBackpack(screenW, screenH, unit float64, rows int) BackpackLayout {
 	}
 	return l
 }
+
+// Backpack button sizes, in CSS pixels. They are multiplied by the unit.
+const (
+	// backpackButton is the side of the HUD's backpack button, the smallest
+	// touch target small fingers hit reliably.
+	backpackButton = 64
+	// backpackButtonMargin is the gap between the button and the screen's
+	// top and right edges, the same as the tracker's on the left.
+	backpackButtonMargin = trackerMargin
+)
+
+// LayoutBackpackButton places the HUD's backpack button in the top-right
+// corner of a screen screenW by screenH screen pixels, with unit screen
+// pixels per CSS pixel. A tap inside it opens the backpack.
+func LayoutBackpackButton(screenW, screenH, unit float64) geom.Rect {
+	u := unit
+	if u <= 0 {
+		u = 1
+	}
+	right := screenW - backpackButtonMargin*u
+	top := backpackButtonMargin * u
+	return geom.Rect{
+		Min: geom.Vec{X: right - backpackButton*u, Y: top},
+		Max: geom.Vec{X: right, Y: top + backpackButton*u},
+	}
+}
