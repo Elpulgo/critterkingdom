@@ -324,3 +324,34 @@ func TestScene_InPeacefulModeTheGrubStartsHungryHarmlessAndOnePawBefriendsIt(t *
 		t.Error("the Grub is not a friend after the paw")
 	}
 }
+
+func TestScene_TheStarRowStaysHiddenWhileTheTitleShowsAndIsFullOnceTheTitleHasFaded(t *testing.T) {
+	// The star row sits where the title does, at the top of the screen. The
+	// title shows until the critter has walked 0.6 s, then fades over 1 s.
+	s, _ := newGrubRoomScene(t)
+	if _, _, ok := s.BossStars(); !ok {
+		t.Fatal("BossStars on a fresh Grub room: ok = false; want a fighting Grub")
+	}
+	if got := s.bossStarsAlpha(); got != 0 {
+		t.Errorf("star row strength with the title on screen = %v; want 0, the row would cover the title", got)
+	}
+
+	// 40 ticks walking east is 2/3 s, past the 0.6 s that starts the fade;
+	// 60 more ticks standing finish its 1 s.
+	for range 40 {
+		if err := s.Update(walkFrame(geom.Vec{X: 1})); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+	}
+	for range 60 {
+		if err := s.Update(standFrame); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+	}
+	if _, _, ok := s.BossStars(); !ok {
+		t.Fatal("BossStars after the title faded: ok = false; want the Grub still fighting")
+	}
+	if got := s.bossStarsAlpha(); got != 1 {
+		t.Errorf("star row strength once the title has faded = %v; want 1", got)
+	}
+}

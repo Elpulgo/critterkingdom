@@ -777,18 +777,18 @@ func bossStarRow(viewW float64, total int) []geom.Rect {
 
 // drawBossStars draws the boss's row of total big five-point stars centred
 // at the top of the screen, the first left of them full and gold and the
-// rest empty, at full screen resolution.
-func drawBossStars(screen *ebiten.Image, ui engine.UI, left, total int) {
+// rest empty, at full screen resolution and at strength alpha (0 to 1).
+func drawBossStars(screen *ebiten.Image, ui engine.UI, left, total int, alpha float64) {
 	s := float64(ui.View.Scale)
 	for i, r := range bossStarRow(float64(ui.View.W), total) {
 		cx, cy := ui.View.ViewToScreen(r.Min.Add(r.Max).Scale(0.5))
 		outer := (r.Max.X - r.Min.X) / 2 * s
-		fillStar(screen, cx, cy, outer, cocoa)
+		fillStar(screen, cx, cy, outer, fade(cocoa, alpha))
 		if i < left {
-			fillStar(screen, cx, cy, outer-1.2*s, flowerHeart)
-			fillStar(screen, cx-0.15*outer, cy-0.2*outer, 0.3*outer, fade(white, 0.6))
+			fillStar(screen, cx, cy, outer-1.2*s, fade(flowerHeart, alpha))
+			fillStar(screen, cx-0.15*outer, cy-0.2*outer, 0.3*outer, fade(white, 0.6*alpha))
 		} else {
-			fillStar(screen, cx, cy, outer-1.2*s, fade(stoneLight, 0.45))
+			fillStar(screen, cx, cy, outer-1.2*s, fade(stoneLight, 0.45*alpha))
 		}
 	}
 }

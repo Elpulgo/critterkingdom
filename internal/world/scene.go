@@ -850,15 +850,16 @@ func (s *Scene) drawWild(w *wildCritter) {
 }
 
 // DrawUI draws the title, the boss's row of stars while a boss is fighting
-// (see BossStars), the "…" bubble over the villager the paw would pick and
-// the greeting bubble at full screen resolution, in the current language of
-// i18n.
+// (see BossStars and bossStarsAlpha), the "…" bubble over the villager the
+// paw would pick and the greeting bubble at full screen resolution, in the
+// current language of i18n.
 func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if s.titleAlpha > 0 {
 		s.drawTitle(screen, ui)
 	}
-	if left, total, ok := s.BossStars(); ok {
-		drawBossStars(screen, ui, left, total)
+	if alpha := s.bossStarsAlpha(); alpha > 0 {
+		left, total, _ := s.BossStars()
+		drawBossStars(screen, ui, left, total, alpha)
 	}
 	if i, ok := s.pickVillager(); ok {
 		s.drawTalkBubble(screen, ui, s.npcs[i])
@@ -866,6 +867,18 @@ func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if s.greet > 0 {
 		s.drawGreeting(screen, ui)
 	}
+}
+
+// bossStarsAlpha returns how strongly DrawUI draws the boss's row of stars,
+// from 0 (not at all) to 1: 0 while BossStars is not ok, and otherwise
+// 1 - titleAlpha. The row sits at the top of the screen where the title
+// does, so it stays hidden while the title shows and fades in as the title
+// fades out.
+func (s *Scene) bossStarsAlpha() float64 {
+	if _, _, ok := s.BossStars(); !ok {
+		return 0
+	}
+	return 1 - s.titleAlpha
 }
 
 func (s *Scene) drawTitle(screen *ebiten.Image, ui engine.UI) {
