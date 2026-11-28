@@ -397,7 +397,15 @@ for rendering or wiring.
 - **Content lint test**: loads every real data file and asserts that every
   referenced NPC, item, critter, enemy, map, sprite and string key exists in
   both languages, every map has a spawn point, and every warp resolves. This
-  test is what catches a typo in a quest file.
+  test is what catches a typo in a quest file. The lint lives in the test-only
+  package `internal/content`: it checks the quest, critter, enemy and villager
+  references, loads every rig with its sprite sheet, and fails when an embedded
+  `*.json` or `*.tmj` file is one it does not read, so a new data format needs
+  a rule before it lands. The map rules (spawns, warps, map enemies, music)
+  stay in `internal/assets/maps_lint_test.go`, and dialogue text keys are
+  checked in `internal/assets/dialogues_test.go` and `strings_test.go`.
+  Critter and enemy `sprite` fields are not checked until code loads those
+  sprites from files.
 - Determinism: inject a clock and a seeded `rand.Rand`; no sleeps.
 
 ## 5. Roadmap: the steps
