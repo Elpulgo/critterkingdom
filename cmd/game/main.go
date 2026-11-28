@@ -108,8 +108,8 @@ func main() {
 		world.WithAreaEntered(play.EnterArea),
 		world.WithCharacters(assets.LoadCharacter),
 		world.WithAudio(sound),
-		// The sticker is only reported until an inventory exists at run
-		// time (#49, #80); for now befriending a boss plays its sound.
+		// Befriending a boss plays its sound; unlocking its sticker in the
+		// session's inventory is a follow-up (#49).
 		world.WithBossBefriended(func(world.BossBefriended) {
 			sound.PlaySound(befriendSound)
 		}),

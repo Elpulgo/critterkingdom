@@ -24,7 +24,7 @@ make run ARGS=-lang=en # in English instead of Swedish
 make run ARGS='-map meadow'  # start on another map from assets/maps
 make run ARGS='-map dark_test'  # start on the dark test map, lit by the lantern
 make run ARGS='-map testroom'  # start in the test room with one of each enemy
-make run ARGS='-map grubroom'  # the Grumbling Grub's boss room, to boss music; it cannot be hit by playing until the stick swing (#40) lands
+make run ARGS='-map grubroom'  # the Grumbling Grub's boss room, to boss music; swing at it while it sulks
 make run ARGS='-preset little-explorer'  # gentler, fewer enemies (default explorer)
 make run ARGS=-peaceful  # every enemy sleeps and never attacks
 make run ARGS='-map testroom -peaceful'  # swing at sleeping enemies as test dummies

@@ -204,15 +204,14 @@ friend and a sticker. *Now:* the Grub is built and stands in the boss test
 room `grubroom` (`make run ARGS='-map grubroom'`), to the bouncy `boss` music
 loop. Each hit while it sulks takes exactly one star, whatever the weapon, and
 ends the sulk, so the next roll winds up and the fight takes five sulks; hits
-outside the sulk do nothing. At zero stars it sits hungry, and a paw press next
-to it befriends it. Feeding does not take a berry out of the backpack yet,
-because nothing holds an inventory while the game runs (a follow-up on #80 and
-#49). Until the stick swing (#40) lands, the Grub can only be hit through
-`Scene.Boss().Hit`, so it is beaten in the scene tests, not by playing. The
-sticker is reported as a befriended event to the `world.WithBossBefriended`
-sink, where `cmd/game` plays the befriend sound, until the inventory is wired
-in at run time. The Grub is remembered as a friend only while the game runs
-(saving is #46).
+outside the sulk do nothing. The stick's swing hits it through
+`entity.Grub.Hit` when the swing box touches its hurt-box, but aim assist and
+tapping to fight do not target it yet. At zero stars it sits hungry, and a
+paw press next to it befriends it. The sticker is reported as a befriended
+event to the `world.WithBossBefriended` sink, where `cmd/game` plays the
+befriend sound. Feeding does not take a berry out of the session's inventory
+yet, and the sink does not unlock the sticker in it yet (follow-ups on #49).
+The Grub is remembered as a friend only while the game runs (saving is #46).
 
 **Weapons**: the Stick (start), then the Sturdy Stick (Glow Cave reward, two
 damage), then the Sparkle Wand (M8, shoots a slow sparkle for enemies that are
