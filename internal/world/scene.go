@@ -63,6 +63,10 @@ const (
 	tapBelow     = 2
 )
 
+// enemyTapMargin is how far a press may land outside a live enemy's sprite
+// box, on each side, and still tap the enemy: generous for small fingers.
+const enemyTapMargin = 4
+
 // Interaction is an interaction the critter started with a villager. NPC is
 // the villager's id.
 type Interaction struct {
@@ -142,6 +146,9 @@ type Scene struct {
 	// tapTarget is the villager the critter walks to because it was tapped,
 	// or nil. Reaching it starts an interaction.
 	tapTarget *entity.NPC
+	// tapEnemy is the enemy the critter walks to and swings at because it
+	// was tapped, or nil. It is dropped once the enemy is defeated.
+	tapEnemy *entity.Enemy
 
 	// pending is the interaction started and not yet taken with
 	// TakeInteraction, or nil. lastNPC is the id of the villager last
@@ -278,8 +285,9 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	s.entrance = entrance
 	s.enemies = enemies
 	s.resetWildCritters()
-	// A tapped villager belongs to the map before.
+	// A tapped villager or enemy belongs to the map before.
 	s.tapTarget = nil
+	s.tapEnemy = nil
 	spawns := m.NPCs()
 	s.npcs = make([]*entity.NPC, 0, len(spawns))
 	for _, sp := range spawns {
@@ -317,7 +325,8 @@ func (s *Scene) followWarp() error {
 
 // Update moves the critter, the villagers, the enemies and the camera by one
 // tick, starts an interaction when the critter reaches a villager it was
-// tapped towards, and moves the critter to another map when its feet end the
+// tapped towards, swings at an enemy it was tapped towards once in reach until
+// the enemy is defeated, and moves the critter to another map when its feet end the
 // tick inside a warp. A swing under way hits every enemy its box touches,
 // once per swing, and the critter's animator shows the swing until it ends.
 // Enemy hazards touching the critter take its petals, after which the
@@ -339,11 +348,12 @@ func (s *Scene) Update(f engine.Frame) error {
 	}
 	napping := s.health.Napping()
 	move := in.Move
+	chasing := false
 	if napping {
 		// A napping critter hears no input.
 		move = geom.Vec{}
 	} else {
-		s.steer(in, pressed)
+		chasing = s.steer(in, pressed)
 		if in.Paw {
 			s.paw()
 		}
@@ -362,6 +372,12 @@ func (s *Scene) Update(f engine.Frame) error {
 			// The walk ended before getting there: a wall stopped it, or the
 			// stick or a warp ended it.
 			s.tapTarget = nil
+		}
+	}
+	if chasing && s.tapEnemy != nil {
+		if _, walking := s.player.Target(); !walking && !s.inSwingReach(s.tapEnemy) {
+			// A wall stopped this tick's walk to the tapped enemy.
+			s.tapEnemy = nil
 		}
 	}
 	for _, n := range s.npcs {
@@ -441,20 +457,29 @@ func (s *Scene) walkToPointer(p geom.Vec) {
 }
 
 // steer turns this tick's movement input into where the critter goes. The
-// stick or keys win and drop a tapped villager. A press on a villager makes
-// it the tap target, which the critter walks to until it is in reach; a
-// press anywhere else drops the target and, like a held pointer, walks the
-// critter to the point.
-func (s *Scene) steer(in engine.Input, pressed bool) {
+// stick or keys win and drop a tapped villager or enemy. A press on a
+// villager makes it the tap target, which the critter walks to until it is in
+// reach; otherwise a press on a live enemy makes it the tapped enemy, which
+// the critter walks to and swings at until it is defeated (see
+// chaseTapEnemy); a press anywhere else drops both and, like a held pointer,
+// walks the critter to the point. It returns true when it walked the critter
+// toward the tapped enemy this tick.
+func (s *Scene) steer(in engine.Input, pressed bool) bool {
 	if !in.Move.IsZero() {
 		s.tapTarget = nil
-		return
+		s.tapEnemy = nil
+		return false
 	}
 	if pressed && !s.awaitRelease {
 		point := s.camera.Add(in.Point)
 		s.tapTarget = s.villagerAt(point)
-		if s.tapTarget != nil {
-			// The rest of this press walks to the villager, not the point.
+		s.tapEnemy = nil
+		if s.tapTarget == nil {
+			s.tapEnemy = s.enemyAt(point)
+		}
+		if s.tapTarget != nil || s.tapEnemy != nil {
+			// The rest of this press walks to the villager or the enemy,
+			// not the point.
 			s.awaitRelease = true
 		}
 	}
@@ -462,11 +487,68 @@ func (s *Scene) steer(in engine.Input, pressed bool) {
 		if !s.reachTapTarget() {
 			s.player.WalkTo(s.tapTarget.Pos)
 		}
-		return
+		return false
+	}
+	if s.tapEnemy != nil {
+		return s.chaseTapEnemy()
 	}
 	if in.Pointing && !s.awaitRelease {
 		s.walkToPointer(s.camera.Add(in.Point))
 	}
+	return false
+}
+
+// enemyAt returns the live enemy whose sprite box, grown by enemyTapMargin on
+// each side, holds the world point p, the one standing lowest in the view
+// when boxes overlap, as it is drawn on top, or nil when there is none.
+func (s *Scene) enemyAt(p geom.Vec) *entity.Enemy {
+	var hit *entity.Enemy
+	for _, e := range s.enemies {
+		if e.Defeated() || !e.Box().Inset(-enemyTapMargin).Contains(p) {
+			continue
+		}
+		if hit == nil || e.Pos.Y >= hit.Pos.Y {
+			hit = e
+		}
+	}
+	return hit
+}
+
+// chaseTapEnemy moves the critter on against the tapped enemy, dropping it
+// once it is defeated. In swing reach of the enemy the critter stops and,
+// when no swing is under way, swings straight at it. Out of reach it walks
+// toward the enemy in a straight line, and chaseTapEnemy returns true.
+func (s *Scene) chaseTapEnemy() bool {
+	e := s.tapEnemy
+	if e.Defeated() {
+		s.tapEnemy = nil
+		return false
+	}
+	if !s.inSwingReach(e) {
+		s.player.WalkTo(e.Pos)
+		// This walk is no pointer route for walkToPointer to retarget.
+		s.planned = false
+		return true
+	}
+	s.player.Place(s.player.Pos)
+	if !s.player.Swinging() {
+		s.startSwing(s.aimAt(e))
+	}
+	return false
+}
+
+// aimAt returns the direction from the swing's origin to the centre of e's
+// hurt-box.
+func (s *Scene) aimAt(e *entity.Enemy) geom.Vec {
+	hb := e.HurtBox()
+	return hb.Min.Add(hb.Max).Scale(0.5).Sub(s.player.SwingOrigin())
+}
+
+// inSwingReach reports whether a swing aimed from the critter straight at e
+// would hit it: the swing box along aimAt overlaps e's hurt-box.
+func (s *Scene) inSwingReach(e *entity.Enemy) bool {
+	box := combat.SwingBox(s.player.SwingOrigin(), s.aimAt(e), entity.StickLength)
+	return combat.Overlap(box, e.HurtBox())
 }
 
 // villagerAt returns the villager whose tap box holds the world point p, the
@@ -520,7 +602,12 @@ func (s *Scene) paw() {
 			targets = append(targets, hb.Min.Add(hb.Max).Scale(0.5))
 		}
 	}
-	dir := combat.Aim(s.player.SwingOrigin(), s.player.Facing.Dir(), targets)
+	s.startSwing(combat.Aim(s.player.SwingOrigin(), s.player.Facing.Dir(), targets))
+}
+
+// startSwing swings the stick along dir, with no enemy hit by it yet, unless
+// a swing is under way.
+func (s *Scene) startSwing(dir geom.Vec) {
 	if s.player.Swing(dir) {
 		s.swingHit = s.swingHit[:0]
 	}
@@ -595,13 +682,14 @@ func (s *Scene) updateEnemies(swinging bool) {
 
 // nap keeps the napping critter asleep where it is until napTime has passed
 // since its last petal was lost: a walk under way stops and a tapped villager
-// is no longer walked to. Then it wakes the critter at the spot it entered
+// or enemy is no longer walked to. Then it wakes the critter at the spot it entered
 // the map at, with full petals, and rebuilds every enemy of the map at its
 // start. Pointer walking waits for a release, as after a warp.
 func (s *Scene) nap() error {
 	if s.now()-s.napAt < napTime {
 		s.player.Place(s.player.Pos)
 		s.tapTarget = nil
+		s.tapEnemy = nil
 		return nil
 	}
 	enemies, err := s.spawnEnemies(s.m)

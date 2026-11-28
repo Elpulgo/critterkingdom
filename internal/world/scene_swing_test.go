@@ -150,3 +150,82 @@ func TestScene_ASwingTurnsTowardALiveEnemyInsideTheAimConeAndOtherwiseGoesStraig
 		})
 	}
 }
+
+// swingsIn updates s with each of frames in turn and returns how many swings
+// and how many interactions started during them.
+func swingsIn(t *testing.T, s *Scene, frames ...engine.Frame) (swings, started int) {
+	t.Helper()
+	for _, f := range frames {
+		was := s.player.Swinging()
+		started += run(t, s, f)
+		if s.player.Swinging() && !was {
+			swings++
+		}
+	}
+	return swings, started
+}
+
+func TestScene_TappingAnEnemyWalksTheCritterToItAndSwingsUntilItIsDefeated(t *testing.T) {
+	// The beast sleeps at (80,40) across the arena from the critter at
+	// (24,40); the pointer is held on it at (80,32) from the first tick, when
+	// the camera is still at 0,0. Its hurt-box (75.2,27.2)-(84.8,36.8) is in
+	// reach of a swing to the right once that swing's box, from x-4 to x+18,
+	// gets there: from x 57.2, reached after 28 ticks of 1.2 px at x 57.6.
+	s := newDummyScene(t, `,`+enemyObject(2, 80, 40, "thistle_beast"))
+	beast := s.enemies[0]
+
+	swings, _ := swingsIn(t, s, repeat(150, pointFrame(true, geom.Vec{X: 80, Y: 32}))...)
+
+	if !beast.Defeated() || swings != 2 {
+		t.Errorf("beast defeated %v after %d swings; want defeated by exactly 2", beast.Defeated(), swings)
+	}
+	if x := s.player.Pos.X; x < 57.2 || x > 58.4 {
+		t.Errorf("critter at %v; want it stopped where the beast came in reach, x 57.6, not walked on to the pointer", s.player.Pos)
+	}
+}
+
+func TestScene_SteeringAwayAfterTappingAnEnemyStopsTheWalkAndStartsNoSwing(t *testing.T) {
+	// The beast sleeps at (80,40), tapped at (80,32); the critter at (24,40)
+	// would have it in swing reach from x 57.2. (24,72) is far from the
+	// beast's tap box (68,20)-(92,44).
+	release := pointFrame(false, geom.Vec{})
+	tests := []struct {
+		name string
+		then []engine.Frame
+	}{
+		{"stick", slices.Concat(repeat(10, walkFrame(geom.Vec{X: -1})), repeat(120, standFrame))},
+		{"press elsewhere", repeat(120, pointFrame(true, geom.Vec{X: 24, Y: 72}))},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newDummyScene(t, `,`+enemyObject(2, 80, 40, "thistle_beast"))
+			beast := s.enemies[0]
+
+			swings, _ := swingsIn(t, s, slices.Concat([]engine.Frame{pointFrame(true, geom.Vec{X: 80, Y: 32}), release}, tc.then)...)
+
+			if swings != 0 || beast.HP() != 2 {
+				t.Errorf("%d swings, beast has %d HP; want no swing and 2 HP", swings, beast.HP())
+			}
+			if x := s.player.Pos.X; x >= 57.2 {
+				t.Errorf("critter at %v; want it never walked on into reach of the beast", s.player.Pos)
+			}
+		})
+	}
+}
+
+func TestScene_APressOnAVillagerOverlappingAnEnemyTalksToTheVillagerAndLeavesTheEnemy(t *testing.T) {
+	// Grandma stands at world (80,40), her tap box (70,16)-(90,42). The beast
+	// sleeps at (80,44), its sprite box grown by 4 px (68,24)-(92,48). The
+	// press at (80,36) is inside both.
+	s := newDummyScene(t, `,`+pointNPC(2, "grandma_hedgehog", 640, 320)+`,`+enemyObject(3, 80, 44, "thistle_beast"))
+	beast := s.enemies[0]
+
+	swings, started := swingsIn(t, s, repeat(120, pointFrame(true, geom.Vec{X: 80, Y: 36}))...)
+
+	if started != 1 {
+		t.Errorf("%d interactions started; want exactly one, with grandma", started)
+	}
+	if swings != 0 || beast.HP() != 2 {
+		t.Errorf("%d swings, beast has %d HP; want no swing and 2 HP", swings, beast.HP())
+	}
+}
