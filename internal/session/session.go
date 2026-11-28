@@ -1,0 +1,118 @@
+// Package session holds one playthrough: the quest log, the inventory, the
+// map items already picked up, and the event bus that carries what happens in
+// the world to the quest log. It is pure Go, with no Ebitengine import, so a
+// whole playthrough can be tested without a window.
+package session
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
+	"github.com/Elpulgo/critterkingdom/internal/quest"
+)
+
+// ErrAlreadyPicked is wrapped by the error Collect returns for a map item
+// that was already picked up this playthrough.
+var ErrAlreadyPicked = errors.New("item already picked up")
+
+// ItemKey names one item object on one map: the map's name and the object's
+// id in that map's objects layer.
+type ItemKey struct {
+	Map      string
+	ObjectID int
+}
+
+// Session is one playthrough. It is not safe for concurrent use: the game
+// updates it from one goroutine, one tick at a time.
+type Session struct {
+	log       *quest.Log
+	inv       *inventory.Inventory
+	bus       *quest.Bus
+	picked    map[ItemKey]bool
+	onChanges []func(quest.Change)
+}
+
+// New returns a fresh playthrough over the quest definitions defs and the
+// item catalog: every quest not started, an empty inventory, nothing picked
+// up, and the quest log listening on the session's bus.
+func New(defs []quest.Definition, catalog *inventory.Catalog) *Session {
+	s := &Session{
+		log:    quest.NewLog(defs),
+		inv:    inventory.New(catalog),
+		bus:    quest.NewBus(),
+		picked: make(map[ItemKey]bool),
+	}
+	s.log.Listen(s.bus, func(c quest.Change) {
+		for _, fn := range s.onChanges {
+			fn(c)
+		}
+	})
+	return s
+}
+
+// Log returns the playthrough's quest log.
+func (s *Session) Log() *quest.Log { return s.log }
+
+// Inventory returns what the player carries.
+func (s *Session) Inventory() *inventory.Inventory { return s.inv }
+
+// Bus returns the bus the quest log listens on.
+func (s *Session) Bus() *quest.Bus { return s.bus }
+
+// OnChange adds fn to the functions told about every quest.Change the log
+// reports from now on, after the ones added before it.
+func (s *Session) OnChange(fn func(quest.Change)) {
+	s.onChanges = append(s.onChanges, fn)
+}
+
+// Collect picks up the map item key, an itemID: it adds 1 of the item to the
+// inventory, remembers key as picked, and publishes ItemCollected. A key
+// already picked (wrapping ErrAlreadyPicked) or an item id not in the catalog
+// (wrapping inventory.ErrUnknownItem) is an error and changes nothing.
+func (s *Session) Collect(key ItemKey, itemID string) error {
+	if s.picked[key] {
+		return fmt.Errorf("collect %q from map %q object %d: %w", itemID, key.Map, key.ObjectID, ErrAlreadyPicked)
+	}
+	if err := s.inv.Add(itemID, 1); err != nil {
+		return fmt.Errorf("collect from map %q object %d: %w", key.Map, key.ObjectID, err)
+	}
+	s.picked[key] = true
+	s.bus.Publish(quest.Event{Kind: quest.ItemCollected, ID: itemID, N: 1})
+	return nil
+}
+
+// ItemShown reports whether the map item key belongs in the world: not when
+// it was picked up, and not when questID is set and that quest is not
+// active, since a collect step only counts pickups made while it is current.
+func (s *Session) ItemShown(key ItemKey, questID string) bool {
+	if s.picked[key] {
+		return false
+	}
+	return questID == "" || s.log.Status(questID) == quest.Active
+}
+
+// EnterArea publishes that the player arrived in area id.
+func (s *Session) EnterArea(id string) {
+	s.bus.Publish(quest.Event{Kind: quest.EnteredArea, ID: id})
+}
+
+// TalkTo publishes that the player talked to the NPC npc.
+func (s *Session) TalkTo(npc string) {
+	s.bus.Publish(quest.Event{Kind: quest.TalkedTo, ID: npc})
+}
+
+// Picked returns the keys of the map items picked up this playthrough,
+// sorted by map name and then object id.
+func (s *Session) Picked() []ItemKey {
+	keys := make([]ItemKey, 0, len(s.picked))
+	for k := range s.picked {
+		keys = append(keys, k)
+	}
+	slices.SortFunc(keys, func(a, b ItemKey) int {
+		return cmp.Or(cmp.Compare(a.Map, b.Map), cmp.Compare(a.ObjectID, b.ObjectID))
+	})
+	return keys
+}
