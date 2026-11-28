@@ -161,6 +161,10 @@ type Scene struct {
 	// nil.
 	puzzleSolved func(mapName, puzzleID string) bool
 	onSolved     func(mapName, puzzleID string)
+	// doorOpened and doorUnlock are the sinks of WithDoors; either may be
+	// nil.
+	doorOpened func(mapName string, objectID int) bool
+	doorUnlock func(mapName string, objectID int) bool
 
 	// pushTime is how long the critter has been steered, without a break,
 	// against the block on pushCell while facing pushFacing.
@@ -172,6 +176,10 @@ type Scene struct {
 	// board drops them, and its pots stand again.
 	carrying bool
 	thrown   *thrownPot
+	// revealed holds what the pots lifted on the current board left on their
+	// cells, in the order they were lifted. It belongs to the board too: a
+	// new board forgets it, as its pots stand again.
+	revealed []potContent
 
 	walked     float64 // seconds the critter has spent walking
 	greet      float64 // seconds left of the greeting
@@ -327,13 +335,21 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 }
 
 // buildBoard builds the puzzle board of the current map, starting with the
-// puzzles the solved sink of WithPuzzles reports for it already solved, makes
-// the board's grid the scene's walls, forgets a push under way, drops a
-// carried or flying pot and hands any puzzle solved by the map's own layout to
+// puzzles the solved sink of WithPuzzles reports for it already solved and
+// the key doors the opened sink of WithDoors reports open, makes the board's
+// grid the scene's walls, forgets a push under way, drops a carried or flying
+// pot, forgets what lifted pots left behind and hands any puzzle solved by the map's own layout to
 // the onSolved sink. Whoever calls it gives the new walls to everything that
 // walks.
 func (s *Scene) buildBoard() {
 	var start BoardStart
+	if s.doorOpened != nil {
+		for _, p := range s.m.Puzzles() {
+			if p.Kind == Door && p.Key && s.doorOpened(s.mapName, p.ObjectID) {
+				start.OpenDoors = append(start.OpenDoors, p.ObjectID)
+			}
+		}
+	}
 	if s.puzzleSolved != nil {
 		seen := make(map[string]bool)
 		for _, p := range s.m.Puzzles() {
@@ -351,6 +367,7 @@ func (s *Scene) buildBoard() {
 	s.pushTime = 0
 	s.carrying = false
 	s.thrown = nil
+	s.revealed = s.revealed[:0]
 	s.planned = false
 	s.reportSolved()
 }
@@ -392,9 +409,11 @@ func (s *Scene) followWarp() error {
 // tick, starts an interaction when the critter reaches a villager it was
 // tapped towards, moves a thrown pot on, pushes a block the critter has been
 // steered against for pushHold seconds unless it carries a pot, presses the
-// step tile its feet moved onto, tells the onSolved sink of each puzzle solved, moves the critter to another map when
-// its feet end the tick inside a warp, and picks
-// up every shown item its feet are then within entity.PickupReach of. Enemy hazards touching the critter take its petals, and
+// step tile its feet moved onto, tells the onSolved sink of each puzzle
+// solved, moves the critter to another map when its feet end the tick inside
+// a warp, and picks up every shown item, and every shown heart or item a
+// lifted pot left behind, its feet are then within entity.PickupReach of.
+// Enemy hazards touching the critter take its petals, and
 // the tick they take the last one the critter naps. The scene's audio, if
 // any, hears whether the critter walked this tick. It returns an error when
 // that warp's target map or spawn does not exist, or the map has an enemy
@@ -421,6 +440,7 @@ func (s *Scene) Update(f engine.Frame) error {
 		return err
 	}
 	s.pickUpUnderfoot()
+	s.pickUpRevealed()
 	s.updateWildCritters(f.DT)
 	if s.tapTarget != nil && !s.reachTapTarget() {
 		if _, walking := s.player.Target(); !walking {
@@ -589,15 +609,17 @@ func (s *Scene) push(c Cell, f entity.Facing) bool {
 }
 
 // pawPiece is a puzzle piece the paw can act on: a push block on the cell it
-// stands on now, a mushroom or a standing pot.
+// stands on now, a mushroom, a standing pot or a closed key door. It covers
+// the cells from at to last, both inclusive; only a door covers more than
+// one.
 type pawPiece struct {
 	kind     PieceKind
 	objectID int
-	at       Cell
+	at, last Cell
 }
 
 // pieceInFront returns the puzzle piece the paw would act on, picked with
-// entity.PickInteractable on the point of each piece's cell nearest the
+// entity.PickInteractable on the point of each piece's cells nearest the
 // critter's feet, as for the bed, and false when there is none.
 func (s *Scene) pieceInFront() (pawPiece, bool) {
 	if s.walls == nil || s.walls.TileSize <= 0 {
@@ -605,16 +627,21 @@ func (s *Scene) pieceInFront() (pawPiece, bool) {
 	}
 	var pieces []pawPiece
 	for _, bl := range s.board.blocks {
-		pieces = append(pieces, pawPiece{kind: PushBlock, objectID: bl.piece.ObjectID, at: bl.at})
+		pieces = append(pieces, pawPiece{kind: PushBlock, objectID: bl.piece.ObjectID, at: bl.at, last: bl.at})
 	}
 	for _, op := range s.board.ordered {
 		if op.piece.Kind == Mushroom {
-			pieces = append(pieces, pawPiece{kind: Mushroom, objectID: op.piece.ObjectID, at: op.piece.Min})
+			pieces = append(pieces, pawPiece{kind: Mushroom, objectID: op.piece.ObjectID, at: op.piece.Min, last: op.piece.Min})
 		}
 	}
 	for _, p := range s.board.pots {
 		if !p.lifted {
-			pieces = append(pieces, pawPiece{kind: Pot, objectID: p.piece.ObjectID, at: p.piece.Min})
+			pieces = append(pieces, pawPiece{kind: Pot, objectID: p.piece.ObjectID, at: p.piece.Min, last: p.piece.Min})
+		}
+	}
+	for _, d := range s.board.doors {
+		if d.piece.Key && !d.open {
+			pieces = append(pieces, pawPiece{kind: Door, objectID: d.piece.ObjectID, at: d.piece.Min, last: d.piece.Max})
 		}
 	}
 	if len(pieces) == 0 {
@@ -623,11 +650,11 @@ func (s *Scene) pieceInFront() (pawPiece, bool) {
 	t := s.walls.TileSize
 	points := make([]geom.Vec, len(pieces))
 	for i, p := range pieces {
-		cell := geom.Rect{
+		cells := geom.Rect{
 			Min: geom.Vec{X: float64(p.at.Col) * t, Y: float64(p.at.Row) * t},
-			Max: geom.Vec{X: float64(p.at.Col+1) * t, Y: float64(p.at.Row+1) * t},
+			Max: geom.Vec{X: float64(p.last.Col+1) * t, Y: float64(p.last.Row+1) * t},
 		}
-		points[i] = cell.Clamp(s.player.Pos)
+		points[i] = cells.Clamp(s.player.Pos)
 	}
 	i, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, points)
 	if !ok {
@@ -753,10 +780,11 @@ func (s *Scene) reachTapTarget() bool {
 // Otherwise it starts an interaction with the villager the critter would
 // pick or picks up the item it would pick; when there is neither it acts on
 // the puzzle piece in front of it (see pieceInFront): it pushes a block one
-// cell the way it faces, lights a mushroom or lifts a pot. With no piece in
-// front it sleeps when a bed is in front of it, or else hops and greets. A
-// block that cannot move, or a mushroom of a solved puzzle, is still what the
-// paw acts on: nothing happens, and the critter does not hop.
+// cell the way it faces, lights a mushroom, lifts a pot or asks to unlock a
+// key door. With no piece in front it sleeps when a bed is in front of it, or
+// else hops and greets. A block that cannot move, a mushroom of a solved
+// puzzle, or a key door that stays locked, is still what the paw acts on:
+// nothing happens, and the critter does not hop.
 func (s *Scene) paw() {
 	if s.carrying {
 		s.throw()
@@ -777,7 +805,9 @@ func (s *Scene) paw() {
 		case Mushroom:
 			s.board.Light(p.objectID)
 		case Pot:
-			s.lift(p.objectID)
+			s.lift(p.objectID, p.at)
+		case Door:
+			s.unlock(p.objectID)
 		}
 		return
 	}
@@ -790,11 +820,75 @@ func (s *Scene) paw() {
 	}
 }
 
-// lift lifts the standing pot with object id objectID: its cell opens and
-// the critter carries it.
-func (s *Scene) lift(objectID int) {
-	if _, ok := s.board.Lift(objectID); ok {
-		s.carrying = true
+// lift lifts the standing pot with object id objectID, on cell c: the cell
+// opens, the critter carries the pot, and what it hid, if anything, is left
+// on the cell.
+func (s *Scene) lift(objectID int, c Cell) {
+	holds, ok := s.board.Lift(objectID)
+	if !ok {
+		return
+	}
+	s.carrying = true
+	s.planned = false
+	if holds == "" {
+		return
+	}
+	t := s.walls.TileSize
+	s.revealed = append(s.revealed, potContent{
+		item:  ItemSpawn{ObjectID: objectID, ItemID: holds, Pos: geom.Vec{X: (float64(c.Col) + 0.5) * t, Y: (float64(c.Row) + 0.5) * t}},
+		heart: holds == heartHolds,
+	})
+}
+
+// heartHolds is what a pot's holds property says when the pot hides a heart.
+const heartHolds = "heart"
+
+// potContent is what a lifted pot left on its cell: a heart, or a catalog
+// item as an ItemSpawn with the pot's object id and the middle of its cell.
+// gone is set once the critter has picked it up.
+type potContent struct {
+	item  ItemSpawn
+	heart bool
+	gone  bool
+}
+
+// revealedShown reports whether r lies on its cell now: a heart until it is
+// picked up, an item only while itemAvailable says so for its ItemSpawn.
+func (s *Scene) revealedShown(r potContent) bool {
+	if r.gone {
+		return false
+	}
+	return r.heart || s.itemAvailable(r.item)
+}
+
+// pickUpRevealed picks up every shown heart or item a lifted pot left behind
+// that the critter's feet are within entity.PickupReach of, in the order
+// the pots were lifted. A heart restores one petal, never above the maximum,
+// and is used up even at full petals; an item goes to the picked sink as
+// pickUp hands it.
+func (s *Scene) pickUpRevealed() {
+	for i := range s.revealed {
+		r := &s.revealed[i]
+		if r.item.Pos.Sub(s.player.Pos).Len() > entity.PickupReach || !s.revealedShown(*r) {
+			continue
+		}
+		r.gone = true
+		if r.heart {
+			s.health.Heal(1)
+		} else {
+			s.pickUp(r.item)
+		}
+	}
+}
+
+// unlock asks the unlock sink of WithDoors to unlock the closed key door with
+// object id objectID, and opens it on the board only when the sink says yes.
+// Without the sink the door stays closed.
+func (s *Scene) unlock(objectID int) {
+	if s.doorUnlock == nil || !s.doorUnlock(s.mapName, objectID) {
+		return
+	}
+	if s.board.Unlock(objectID) {
 		s.planned = false
 	}
 }

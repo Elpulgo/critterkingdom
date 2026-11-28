@@ -122,3 +122,17 @@ func WithPuzzles(solved func(mapName, puzzleID string) bool, onSolved func(mapNa
 		s.onSolved = onSolved
 	}
 }
+
+// WithDoors lets key doors open. opened is asked, each time the critter
+// enters a map or wakes from a nap, whether the key door with Tiled object id
+// objectID on the map mapName is already open; such a door starts open.
+// unlock is called when the critter paws a closed key door in front of it:
+// the door opens only when unlock returns true, which the game does when it
+// has taken a key for the door. Without WithDoors, or with unlock nil, key
+// doors never open; with opened nil every key door starts closed.
+func WithDoors(opened func(mapName string, objectID int) bool, unlock func(mapName string, objectID int) bool) Option {
+	return func(s *Scene) {
+		s.doorOpened = opened
+		s.doorUnlock = unlock
+	}
+}

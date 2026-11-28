@@ -2,6 +2,7 @@ package world
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/geom"
@@ -220,5 +221,205 @@ func TestScene_ANapDropsTheCarriedOrFlyingPotAndThePotStandsAgain(t *testing.T) 
 				t.Errorf("pot not standing after the nap; want it back on its cell")
 			}
 		})
+	}
+}
+
+// potRoom is a corridor open from (1,1) to (6,1) with the pot 2 on (3,1)
+// holding holds, and a warp on (6,1) to the village, whose warp leads back to
+// the start. The critter starts with its feet at (40,30), 2 px west of the
+// pot; the middle of the pot's cell, (56,24), is on its way east.
+func potRoom(holds string) MapLoader {
+	return mapLoader(map[string][]byte{
+		"room": pictureMap([]string{
+			"########",
+			"#......#",
+			"########",
+		},
+			spawnAt(40, 30),
+			cellObject(2, "pot", 3, 1, strProp("holds", holds)),
+			warpObject(3, 6, 1, "village", "start"),
+		),
+		"village": roomMap(6, 4, "village", villageStart+`,`+warpObject(2, 4, 2, "room", "start"), ``),
+	})
+}
+
+// reenterRoom walks the critter east through the room's warp to the village
+// and on through the village's warp back to the room's start.
+func reenterRoom(t *testing.T, s *Scene) {
+	t.Helper()
+	updateUntilMap(t, s, "village", walkFrame(geom.Vec{X: 1}))
+	updateUntilMap(t, s, "room", walkFrame(geom.Vec{X: 1}))
+}
+
+func TestScene_TheKeyUnderALiftedPotIsHandedToThePickedSinkOnceAndIsNotThereOnceNoLongerShown(t *testing.T) {
+	var rec pickupRecorder
+	s, err := NewScene(nil, potRoom("key"), "room", WithItems(rec.shown, rec.picked))
+	if err != nil {
+		t.Fatalf("NewScene: %v", err)
+	}
+
+	liftPot(t, s, geom.Vec{X: 1})
+	nothingYet := slices.Clone(rec.got)
+	walkEastTo(t, s, 80)
+	walkWestTo(t, s, 44)
+	afterWalkingOver := slices.Clone(rec.got)
+	reenterRoom(t, s)
+	liftPot(t, s, geom.Vec{X: 1})
+	walkEastTo(t, s, 70)
+
+	want := []pickup{{"room", ItemSpawn{ObjectID: 2, ItemID: "key", Pos: geom.Vec{X: 56, Y: 24}}}}
+	if len(nothingYet) != 0 {
+		t.Errorf("pickups on lifting the pot = %+v; want none before the critter walks onto the key", nothingYet)
+	}
+	if !slices.Equal(afterWalkingOver, want) {
+		t.Errorf("pickups after walking over the key and back = %+v; want %+v", afterWalkingOver, want)
+	}
+	if !slices.Equal(rec.got, want) {
+		t.Errorf("pickups after lifting the pot again once its key is no longer shown = %+v; want only %+v", rec.got, want)
+	}
+}
+
+func TestScene_AHeartUnderAPotRestoresOneLostPetalNeverAboveTheMaximumAndIsBackAfterReentering(t *testing.T) {
+	// The critter starts with 3 of 3 petals.
+	tests := []struct {
+		name string
+		lost int
+		// first is the petals after walking onto the heart, and second after
+		// walking onto it again under the same pot on the next visit.
+		first, second int
+	}{
+		{"two petals lost", 2, 2, 3},
+		{"full petals", 0, 3, 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, err := NewScene(nil, potRoom("heart"), "room")
+			if err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+			s.health.Hit(tt.lost)
+
+			liftPot(t, s, geom.Vec{X: 1})
+			walkEastTo(t, s, 80)
+			walkWestTo(t, s, 44)
+			first := s.health.Petals()
+			reenterRoom(t, s)
+			liftPot(t, s, geom.Vec{X: 1})
+			walkEastTo(t, s, 70)
+
+			if first != tt.first {
+				t.Errorf("%d petals after walking over the heart and back; want %d", first, tt.first)
+			}
+			if got := s.health.Petals(); got != tt.second {
+				t.Errorf("%d petals after the heart under the pot on the next visit; want %d", got, tt.second)
+			}
+		})
+	}
+}
+
+// doorKey names one key door on one map.
+type doorKey struct {
+	Map      string
+	ObjectID int
+}
+
+// keyHolder is the session side of WithDoors as the game wires it: unlocking
+// a closed door spends one of keys and remembers the door open; an open door
+// unlocks again without spending.
+type keyHolder struct {
+	keys int
+	open map[doorKey]bool
+}
+
+func (k *keyHolder) opened(mapName string, objectID int) bool {
+	return k.open[doorKey{mapName, objectID}]
+}
+
+func (k *keyHolder) unlock(mapName string, objectID int) bool {
+	d := doorKey{mapName, objectID}
+	if k.open[d] {
+		return true
+	}
+	if k.keys == 0 {
+		return false
+	}
+	k.keys--
+	if k.open == nil {
+		k.open = make(map[doorKey]bool)
+	}
+	k.open[d] = true
+	return true
+}
+
+// keyDoorRoom is a corridor open from (1,1) to (7,1) with the key door 2 on
+// (4,1), and a warp on (7,1) to the village, whose warp leads back to the
+// start. The critter starts with its feet at (56,30), 2 px west of the door.
+func keyDoorRoom() MapLoader {
+	return mapLoader(map[string][]byte{
+		"room": pictureMap([]string{
+			"#########",
+			"#.......#",
+			"#########",
+		},
+			spawnAt(56, 30),
+			cellObject(2, "door", 4, 1, boolProp("key", true)),
+			warpObject(3, 7, 1, "village", "start"),
+		),
+		"village": roomMap(6, 4, "village", villageStart+`,`+warpObject(2, 4, 2, "room", "start"), ``),
+	})
+}
+
+func TestScene_PawingAKeyDoorWithoutAKeyLeavesItClosed(t *testing.T) {
+	tests := []struct {
+		name string
+		opts []Option
+	}{
+		{"without WithDoors", nil},
+		{"with a key holder that has no key", []Option{WithDoors((&keyHolder{}).opened, (&keyHolder{}).unlock)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, err := NewScene(nil, keyDoorRoom(), "room", tt.opts...)
+			if err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+
+			run(t, s, walkFrame(geom.Vec{X: 1}))
+			pressPaw(t, s)
+
+			if s.board.DoorOpen(2) || !s.walls.Solid(4, 1) {
+				t.Errorf("door open %v, its cell solid %v after the paw; want closed and solid", s.board.DoorOpen(2), s.walls.Solid(4, 1))
+			}
+		})
+	}
+}
+
+func TestScene_PawingAKeyDoorWithAKeyOpensItToWalkThroughAndItStaysOpenAfterReentering(t *testing.T) {
+	k := &keyHolder{}
+	s, err := NewScene(nil, keyDoorRoom(), "room", WithDoors(k.opened, k.unlock))
+	if err != nil {
+		t.Fatalf("NewScene: %v", err)
+	}
+	run(t, s, walkFrame(geom.Vec{X: 1}))
+	pressPaw(t, s)
+	if s.board.DoorOpen(2) {
+		t.Fatalf("door open after pawing it without a key; want closed")
+	}
+
+	k.keys = 1
+	pressPaw(t, s)
+	openedWithKey := s.board.DoorOpen(2)
+	walkEastTo(t, s, 88) // through the door's cell, (64,16)-(80,32)
+	reenterRoom(t, s)
+
+	if !openedWithKey {
+		t.Errorf("door closed after pawing it with a key; want open")
+	}
+	if k.keys != 0 {
+		t.Errorf("%d keys left; want the one key spent", k.keys)
+	}
+	if !s.board.DoorOpen(2) || s.walls.Solid(4, 1) {
+		t.Errorf("door open %v, its cell solid %v after re-entering the map; want open and walkable",
+			s.board.DoorOpen(2), s.walls.Solid(4, 1))
 	}
 }
