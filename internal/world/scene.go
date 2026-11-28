@@ -41,8 +41,7 @@ const (
 	// enemy it hits.
 	swingDamage = 1
 	// napTime is how long the critter sleeps where it lost its last petal
-	// before it wakes at the map's entrance, in game time. A starting value
-	// to tune in playtests.
+	// before it wakes at a checkpoint or the map's entrance, in game time.
 	napTime = 1500 * time.Millisecond
 	// bedProp is the type of the props the critter sleeps in.
 	bedProp = "bed"
@@ -106,8 +105,10 @@ type Scene struct {
 
 	// loadCharacter loads the critter's character in NewScene, and animator
 	// plays its idle and walk, with the action chosen each tick on top.
-	loadCharacter CharacterLoader
-	animator      *anim.Animator
+	loadCharacter       CharacterLoader
+	animator            *anim.Animator
+	loadCharacterImages CharacterImageLoader
+	characterImages     map[string]*ebiten.Image
 	// action is the animation the animator shows on top of idle and walk
 	// this tick (anim.AnimNap, anim.AnimSwing, anim.AnimHurt or "" for none),
 	// actionTime how many seconds into it.
@@ -226,9 +227,9 @@ type Scene struct {
 // the given position when the critter fits there. Warps load their target
 // maps with load too. opts add enemy definitions, a defeat sink, the loader
 // of the critter's character and audio. It returns an error when the
-// critter's character cannot be loaded, when startMap cannot be loaded, has
-// no player_spawn object, has an enemy object naming an enemy without a
-// definition, or has a boss object naming an unknown boss.
+// critter's character or its images cannot be loaded, when startMap cannot
+// be loaded, has no player_spawn object, has an enemy object naming an enemy
+// without a definition, or has a boss object naming an unknown boss.
 func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts ...Option) (*Scene, error) {
 	if load == nil {
 		return nil, fmt.Errorf("map loader is nil")
@@ -262,6 +263,27 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 	if s.loadCharacter != nil {
 		if character, err = s.loadCharacter(playerCharacter); err != nil {
 			return nil, fmt.Errorf("critter character %q: %w", playerCharacter, err)
+		}
+	}
+	if s.loadCharacterImages != nil {
+		if s.loadCharacter == nil {
+			return nil, fmt.Errorf("critter character images require a character loader")
+		}
+		images, err := s.loadCharacterImages(character)
+		if err != nil {
+			return nil, fmt.Errorf("critter character %q images: %w", playerCharacter, err)
+		}
+		s.characterImages = make(map[string]*ebiten.Image, len(images))
+		for _, view := range []string{anim.ViewDown, anim.ViewUp, anim.ViewSide} {
+			for _, part := range character.Layout.View(view).Parts {
+				img, ok := images[part.Image]
+				if !ok || img == nil || img.Bounds().Empty() {
+					return nil, fmt.Errorf("critter character %q: missing image %q", playerCharacter, part.Image)
+				}
+				if _, exists := s.characterImages[part.Image]; !exists {
+					s.characterImages[part.Image] = ebiten.NewImageFromImage(img)
+				}
+			}
 		}
 	}
 	s.animator = anim.NewAnimator(character)
@@ -1215,12 +1237,20 @@ func (s *Scene) drawPlayer() {
 	if behind {
 		drawSwing(&s.pen, p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
 	}
-	drawCritter(&s.pen, p.Pos, poses)
+	if s.characterImages == nil {
+		drawCritter(&s.pen, p.Pos, poses)
+	} else {
+		drawCharacterImages(&s.pen, p.Pos, poses, s.characterImages)
+	}
 	if swinging && !behind {
 		drawSwing(&s.pen, p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
 	}
 	if napping {
-		drawSleepMark(&s.pen, p.Pos.X+5, p.Pos.Y-critterHeight-1)
+		top := -float64(critterHeight)
+		if s.characterImages != nil && len(poses) > 0 {
+			top = posedCharacterTop(poses)
+		}
+		drawSleepMark(&s.pen, p.Pos.X+5, p.Pos.Y+top-1)
 	}
 }
 

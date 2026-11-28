@@ -639,10 +639,9 @@ licence terms need checking.
 7. Animate in code with a few motions every character shares: breathe, blink,
    bob, patter, wiggle, lean, squash and flash. A character's data,
    `assets/data/rigs/<id>.json`, picks the motions and their sizes and
-   speeds, so a new critter needs no new code. *Now:* breathe, blink, bob,
-   patter and wiggle exist (lean, squash and flash come with fights), and the
-   fox's part sheet is a hand-written placeholder until `fox.svg` is
-   exported over it; the README's Art section lists the fields.
+   speeds. *Now:* the player fox uses its exported parts and the existing
+   motions, including lean, squash and flash. Selecting another player
+   character still needs game work; the README's Art section lists the fields.
 8. Portrait: the same parts approach at 2 px per CSS pixel, with `neutral`,
    `happy` and `sad` made by swapping eyes and mouth.
 9. Cheap variants: recolour a copy (Edit, Select Same, Fill Color), or share
@@ -784,7 +783,7 @@ assets/       exported and embedded
   1 drawing px per PNG px: 8 px per world pixel for world art, 2 px per CSS
   pixel for UI art, stickers and portraits. Only whole parts get a `<view>_` id: a named object
   inside a part, such as `down_head_shine`, is exported as a part of its own.
-  Until the exported PNGs are loaded the placeholder art is drawn in code. The
+  The player fox's PNGs are loaded; other art is still drawn as placeholders. The
   exporter's tests use a fake Inkscape; `go test -tags inkscape ./tools/art/...`
   runs the real one on a machine that has it.
 - `make audio` runs `go run ./tools/audio`, a Go command (logic in

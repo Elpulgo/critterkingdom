@@ -10,8 +10,8 @@ import "embed"
 // lists, the item catalog data/items.json, the enemy definitions
 // data/enemies.json, the string tables data/strings/sv.json and
 // data/strings/en.json, critters.json, the fox's character data
-// data/rigs/fox.json with its placeholder part sheet
-// sprites/critters/fox/fox.json, which internal/assets.LoadCharacter joins, the
+// data/rigs/fox.json with its exported part sheet and PNGs in
+// sprites/critters/fox/, which internal/assets.LoadCharacter joins, the
 // music loops audio/music/*.ogg (internal/assets.LoadMusic) and the sound
 // effects audio/sfx/*.ogg (internal/assets.LoadSound). The critter voices in
 // audio/voices are not embedded.

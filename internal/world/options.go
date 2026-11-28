@@ -1,6 +1,8 @@
 package world
 
 import (
+	"image"
+
 	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
@@ -69,6 +71,17 @@ type CharacterLoader func(id string) (anim.Character, error)
 func WithCharacters(load CharacterLoader) Option {
 	return func(s *Scene) {
 		s.loadCharacter = load
+	}
+}
+
+// CharacterImageLoader loads the images referenced by a character's layout.
+type CharacterImageLoader func(anim.Character) (map[string]image.Image, error)
+
+// WithCharacterImages draws the player's animated parts using their images.
+// Without it, character parts are drawn as placeholder shapes.
+func WithCharacterImages(load CharacterImageLoader) Option {
+	return func(s *Scene) {
+		s.loadCharacterImages = load
 	}
 }
 

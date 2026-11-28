@@ -1,0 +1,66 @@
+package world
+
+import (
+	"math"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/colorm"
+
+	"github.com/Elpulgo/critterkingdom/internal/anim"
+	"github.com/Elpulgo/critterkingdom/internal/geom"
+)
+
+func posedCharacterTop(poses []anim.PartPose) float64 {
+	top := -float64(critterHeight)
+	for _, pp := range poses {
+		if pp.Name == "eyes_closed" || pp.Name == "eyes_happy" {
+			continue
+		}
+		for _, x := range []float64{pp.Box.Min.X, pp.Box.Max.X} {
+			for _, y := range []float64{pp.Box.Min.Y, pp.Box.Max.Y} {
+				top = math.Min(top, pp.Apply(geom.Vec{X: x, Y: y}).Y)
+			}
+		}
+	}
+	return top
+}
+
+// partImageTransform maps image pixels through the same pose as placeholder
+// parts, then from world coordinates onto the canvas.
+func partImageTransform(p *pen, feet geom.Vec, pp anim.PartPose, width, height int) ebiten.GeoM {
+	var g ebiten.GeoM
+	g.Scale((pp.Box.Max.X-pp.Box.Min.X)/float64(width), (pp.Box.Max.Y-pp.Box.Min.Y)/float64(height))
+	g.Translate(pp.Box.Min.X-pp.Pivot.X, pp.Box.Min.Y-pp.Pivot.Y)
+	g.Scale(pp.ScaleX, pp.ScaleY)
+	g.Rotate(pp.Turn)
+	g.Translate(pp.Pivot.X+pp.Offset.X, pp.Pivot.Y+pp.Offset.Y)
+	if pp.Mirrored {
+		g.Scale(-1, 1)
+	}
+	g.Translate(feet.X-p.camera.X, feet.Y-p.camera.Y)
+	g.Scale(p.c.Scale, p.c.Scale)
+	g.Translate(p.c.OffX, p.c.OffY)
+	return g
+}
+
+func drawCharacterImages(p *pen, feet geom.Vec, poses []anim.PartPose, images map[string]*ebiten.Image) {
+	p.ellipse(feet.X, feet.Y, 5, 2, shadow)
+	for _, pp := range poses {
+		// These are alternative expressions, not layers of the default face.
+		if pp.Name == "eyes_closed" || pp.Name == "eyes_happy" {
+			continue
+		}
+		img := images[pp.Image]
+		bounds := img.Bounds()
+		g := partImageTransform(p, feet, pp, bounds.Dx(), bounds.Dy())
+		flash := math.Max(0, math.Min(1, pp.Flash))
+		if flash == 0 {
+			p.c.Image.DrawImage(img, &ebiten.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
+			continue
+		}
+		var color colorm.ColorM
+		color.Scale(1-flash, 1-flash, 1-flash, 1)
+		color.Translate(flash, flash, flash, 0)
+		colorm.DrawImage(p.c.Image, img, color, &colorm.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
+	}
+}

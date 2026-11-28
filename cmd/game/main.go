@@ -137,6 +137,7 @@ func main() {
 			markSavePoint()
 		}),
 		world.WithCharacters(assets.LoadCharacter),
+		world.WithCharacterImages(assets.LoadCharacterImages),
 		world.WithAudio(sound),
 		// Befriending a boss plays its sound; unlocking its sticker in the
 		// session's inventory is a follow-up (#49).
