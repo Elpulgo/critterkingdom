@@ -29,6 +29,7 @@ type ItemKey struct {
 // updates it from one goroutine, one tick at a time.
 type Session struct {
 	log       *quest.Log
+	quests    map[string]bool // ids of the quest definitions
 	inv       *inventory.Inventory
 	bus       *quest.Bus
 	picked    map[ItemKey]bool
@@ -41,9 +42,13 @@ type Session struct {
 func New(defs []quest.Definition, catalog *inventory.Catalog) *Session {
 	s := &Session{
 		log:    quest.NewLog(defs),
+		quests: make(map[string]bool, len(defs)),
 		inv:    inventory.New(catalog),
 		bus:    quest.NewBus(),
 		picked: make(map[ItemKey]bool),
+	}
+	for _, d := range defs {
+		s.quests[d.ID] = true
 	}
 	s.log.Listen(s.bus, func(c quest.Change) {
 		for _, fn := range s.onChanges {
