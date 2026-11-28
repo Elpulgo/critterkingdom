@@ -76,7 +76,11 @@ type Reward struct {
 type Definition struct {
 	ID string `json:"id"`
 	// Giver is the NPC id who hands out the quest.
-	Giver  string `json:"giver"`
+	Giver string `json:"giver"`
+	// Main marks a main quest; without "main": true in the file a quest is a
+	// side quest. At most MaxActiveMain main and MaxActiveSide side quests
+	// are active at once.
+	Main   bool   `json:"main,omitempty"`
 	Title  Text   `json:"title"`
 	Steps  []Step `json:"steps"`
 	Reward Reward `json:"reward"`

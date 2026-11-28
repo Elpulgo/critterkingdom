@@ -98,6 +98,9 @@ const (
 	// enemyReach is how far an enemy's drawing, with its flowers and shake,
 	// can extend beyond its sprite box, in world pixels.
 	enemyReach = 6
+	// itemReach is how far an item's drawing can extend from its position,
+	// in world pixels.
+	itemReach = 8
 	// shakeRate is how many times a second a telegraphing Thistle Beast
 	// shakes from side to side, and shakeWidth how far, in world pixels.
 	shakeRate  = 12
@@ -419,6 +422,35 @@ func drawSparkle(p *pen, x, y, t, phase float64) {
 			continue // this star is between twinkles
 		}
 		drawStar(p, sx, sy, 2.2*size, sparkle)
+	}
+}
+
+// drawItem draws an item lying on the map at the world point x, y: a bunch
+// of berries for "berry", a hat for "grandmas_hat" and a twinkling star for
+// any other item id. t, in seconds, drives the twinkle.
+func drawItem(p *pen, x, y float64, itemID string, t float64) {
+	p.ellipse(x, y+1, 4, 1.5, shadow)
+	switch itemID {
+	case "berry":
+		// Three berries in a heap, a shine on each and a leaf on top.
+		p.circle(x-2, y-1.5, 2, berryRed)
+		p.circle(x+2, y-1.5, 2, berryRed)
+		p.circle(x, y-4.5, 2, berryRed)
+		for _, b := range [][2]float64{{-2, -1.5}, {2, -1.5}, {0, -4.5}} {
+			p.circle(x+b[0]-0.7, y+b[1]-0.7, 0.5, fade(white, 0.8))
+		}
+		p.ellipse(x+1.5, y-7, 1.6, 0.8, grassDark)
+	case "grandmas_hat":
+		// A wide brim, a round crown with a band and a flower on the band.
+		p.ellipse(x, y-1, 6, 2, plum)
+		p.ellipse(x, y-3.5, 3.5, 3.5, plum)
+		p.rect(x-3.5, y-3, 7, 1.2, orchid)
+		p.circle(x+2.2, y-2.4, 1.2, petalPink)
+		p.circle(x+2.2, y-2.4, 0.5, flowerHeart)
+	default:
+		// The star grows and shrinks between half and full size.
+		size := 0.75 + 0.25*math.Sin(sparklePace*t)
+		drawStar(p, x, y-3, 4*size, sparkle)
 	}
 }
 

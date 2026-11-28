@@ -43,6 +43,29 @@ func TestParse_AppendixAMissingHatQuest(t *testing.T) {
 	}
 }
 
+func TestParse_MainKeyMarksAMainQuestAndItsAbsenceASideQuest(t *testing.T) {
+	tests := []struct {
+		name string
+		data string
+		want bool
+	}{
+		{"main true", `{"id": "tree", "main": true, "steps": [{"type": "talk", "npc": "owl"}]}`, true},
+		{"main false", `{"id": "tree", "main": false, "steps": [{"type": "talk", "npc": "owl"}]}`, false},
+		{"no main key", `{"id": "tree", "steps": [{"type": "talk", "npc": "owl"}]}`, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			def, err := quest.Parse([]byte(tc.data))
+			if err != nil {
+				t.Fatalf("Parse: %v", err)
+			}
+			if def.Main != tc.want {
+				t.Errorf("Main = %v, want %v", def.Main, tc.want)
+			}
+		})
+	}
+}
+
 func TestParse_AllNineStepTypes_OmittedCountMeansOne(t *testing.T) {
 	data := `{
 	  "id": "grand_tour",

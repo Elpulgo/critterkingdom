@@ -15,6 +15,15 @@ func TestLoadQuests_LoadsTheMissingHatQuestFromTheEmbeddedFiles(t *testing.T) {
 	}
 
 	want := []quest.Definition{{
+		ID:    "berry_pie",
+		Giver: "baker_badger",
+		Title: quest.Text{"en": "Berry Pie", "sv": "Bärpaj"},
+		Steps: []quest.Step{
+			{Type: quest.Collect, Item: "berry", Count: 5, Icon: "berry"},
+			{Type: quest.Talk, NPC: "baker_badger", Icon: "speech"},
+		},
+		Reward: quest.Reward{Sticker: "pie_helper", Item: "cookie"},
+	}, {
 		ID:    "missing_hat",
 		Giver: "grandma_hedgehog",
 		Title: quest.Text{"en": "The Missing Hat", "sv": "Den försvunna hatten"},

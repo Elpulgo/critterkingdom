@@ -1,0 +1,10 @@
+{
+  "id": "berry_pie",
+  "giver": "baker_badger",
+  "title": {"en": "Berry Pie", "sv": "Bärpaj"},
+  "steps": [
+    {"type": "collect", "item": "berry", "count": 5, "icon": "berry"},
+    {"type": "talk",    "npc": "baker_badger",       "icon": "speech"}
+  ],
+  "reward": {"sticker": "pie_helper", "item": "cookie"}
+}
