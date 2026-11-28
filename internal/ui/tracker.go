@@ -77,9 +77,38 @@ func NewTrackerFace(font *text.GoTextFaceSource) *text.GoTextFace {
 	return engine.NewFace(font, trackerTextSize, trackerTextWeight)
 }
 
+// AppendTrackerLayout appends to dst the rectangle DrawTracker draws each
+// of rows in, in order, on a screen whose top-left corner is origin, and
+// returns the extended slice. face, from NewTrackerFace, is resized to the
+// unit, as DrawTracker does.
+func AppendTrackerLayout(dst []geom.Rect, origin geom.Vec, unit float64, face *text.GoTextFace, rows []TrackerRow) []geom.Rect {
+	u := unit
+	if u <= 0 {
+		u = 1
+	}
+	face.Size = trackerTextSize * u
+	for i, row := range rows {
+		dst = append(dst, trackerRowRect(origin, u, face, i, row))
+	}
+	return dst
+}
+
+// trackerRowRect returns the rectangle of row, the i-th row of the tracker,
+// on a screen whose top-left corner is origin. face is already sized for u.
+func trackerRowRect(origin geom.Vec, u float64, face *text.GoTextFace, i int, row TrackerRow) geom.Rect {
+	left := origin.X + trackerMargin*u
+	top := origin.Y + trackerMargin*u + float64(i)*(trackerHeight+trackerGap)*u
+	w := (trackerPadding*2 + trackerIcon) * u
+	if row.Counter != "" {
+		w += trackerPadding*u + text.Advance(row.Counter, face)
+	}
+	return geom.Rect{Min: geom.Vec{X: left, Y: top}, Max: geom.Vec{X: left + w, Y: top + trackerHeight*u}}
+}
+
 // DrawTracker draws rows down the top-left corner of the screen, the first
-// at the top: each a cream pill with the step's icon and, when it has one,
-// the counter beside it. face, from NewTrackerFace, is resized to the unit.
+// at the top, in the rectangles AppendTrackerLayout gives: each a cream pill
+// with the step's icon and, when it has one, the counter beside it. face,
+// from NewTrackerFace, is resized to the unit.
 func DrawTracker(screen *ebiten.Image, ui engine.UI, face *text.GoTextFace, rows []TrackerRow) {
 	u := ui.Unit
 	if u <= 0 {
@@ -87,14 +116,10 @@ func DrawTracker(screen *ebiten.Image, ui engine.UI, face *text.GoTextFace, rows
 	}
 	face.Size = trackerTextSize * u
 	b := screen.Bounds()
-	left := float64(b.Min.X) + trackerMargin*u
-	top := float64(b.Min.Y) + trackerMargin*u
-	for _, row := range rows {
-		w := (trackerPadding*2 + trackerIcon) * u
-		if row.Counter != "" {
-			w += trackerPadding*u + text.Advance(row.Counter, face)
-		}
-		r := geom.Rect{Min: geom.Vec{X: left, Y: top}, Max: geom.Vec{X: left + w, Y: top + trackerHeight*u}}
+	origin := geom.Vec{X: float64(b.Min.X), Y: float64(b.Min.Y)}
+	for i, row := range rows {
+		r := trackerRowRect(origin, u, face, i, row)
+		left, top := r.Min.X, r.Min.Y
 		fillRoundRect(screen, offset(r, shadowDrop*u), trackerRadius*u, dropShadow)
 		fillRoundRect(screen, r, trackerRadius*u, panelCream)
 		strokeRoundRect(screen, r, trackerRadius*u, cardOutline*u, warmTaupe)
@@ -106,6 +131,5 @@ func DrawTracker(screen *ebiten.Image, ui engine.UI, face *text.GoTextFace, rows
 			x := left + (trackerPadding*2+trackerIcon)*u
 			engine.DrawText(screen, row.Counter, face, x, cy-engine.LineHeight(face)/2, text.AlignStart, cocoa)
 		}
-		top += (trackerHeight + trackerGap) * u
 	}
 }

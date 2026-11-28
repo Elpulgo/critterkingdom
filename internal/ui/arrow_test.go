@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
 
@@ -52,4 +53,53 @@ func TestPlaceArrow_SitsOnTheInsetEdgeTowardsAnOffScreenTarget_AndHoversOverOneI
 
 func near(a, b float64) bool {
 	return math.Abs(a-b) < 1e-9
+}
+
+func TestAvoidRects_KeepsTheArrowClearOfTheTrackerAndTheBackpackButton(t *testing.T) {
+	font, err := assets.LoadFont()
+	if err != nil {
+		t.Fatalf("LoadFont: %v", err)
+	}
+	// The smallest supported screen at unit 1, with the most rows the
+	// tracker can show: a main quest on a counted step and two side quests.
+	const w, h, unit = 568, 320, 1
+	view := geom.Rect{Max: geom.Vec{X: w, Y: h}}
+	rows := []TrackerRow{{Icon: "berry", Counter: "2/5"}, {Icon: "speech"}, {Icon: "hat"}}
+	hud := AppendTrackerLayout(nil, geom.Vec{}, unit, NewTrackerFace(font), rows)
+	hud = append(hud, LayoutBackpackButton(w, h, unit))
+	inset := view.Inset(ArrowMargin)
+
+	tests := []struct {
+		name   string
+		target geom.Vec
+	}{
+		// The line from the centre reaches the inset top-left corner, 48,48,
+		// inside the first tracker row.
+		{"off-screen up and left", geom.Vec{X: -188, Y: -64}},
+		// The line from the centre crosses the inset top edge at about x 506,
+		// under the backpack button.
+		{"off-screen up and right", geom.Vec{X: 900, Y: -150}},
+		{"in view near the top-left corner", geom.Vec{X: 30, Y: 30}},
+		{"in view near the top-right corner", geom.Vec{X: 550, Y: 30}},
+		{"in view under the tracker", geom.Vec{X: 30, Y: 150}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			a := AvoidRects(PlaceArrow(view, tc.target, ArrowMargin), view, tc.target, ArrowMargin, ArrowRadius, hud)
+			for _, r := range hud {
+				// The distance from the arrow's centre to the rectangle.
+				d := a.Pos.Sub(r.Clamp(a.Pos)).Len()
+				if d < ArrowRadius-1e-9 {
+					t.Errorf("arrow at %v is %.1f from HUD rectangle %v; want at least %d", a.Pos, d, r, ArrowRadius)
+				}
+			}
+			if !inset.Contains(a.Pos) {
+				t.Errorf("arrow at %v is outside the inset view %v", a.Pos, inset)
+			}
+			d := tc.target.Sub(a.Pos)
+			if want := math.Atan2(d.Y, d.X); !near(a.Angle, want) {
+				t.Errorf("arrow at %v points at %.3f rad; want %.3f, at the target %v", a.Pos, a.Angle, want, tc.target)
+			}
+		})
+	}
 }

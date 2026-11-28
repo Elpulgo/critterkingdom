@@ -39,13 +39,7 @@ type Arrow struct {
 // On an axis where view is no larger than twice margin, the arrow sits at
 // the view's centre.
 func PlaceArrow(view geom.Rect, target geom.Vec, margin float64) Arrow {
-	centre := view.Min.Add(view.Max).Scale(0.5)
-	// half is half the size of the inset view, never below zero.
-	half := geom.Vec{
-		X: math.Max(0, (view.Max.X-view.Min.X)/2-margin),
-		Y: math.Max(0, (view.Max.Y-view.Min.Y)/2-margin),
-	}
-	inset := geom.Rect{Min: centre.Sub(half), Max: centre.Add(half)}
+	centre, half, inset := insetView(view, margin)
 
 	d := target.Sub(centre)
 	hover := target.Sub(geom.Vec{Y: margin})
@@ -66,8 +60,83 @@ func PlaceArrow(view geom.Rect, target geom.Vec, margin float64) Arrow {
 	return Arrow{Pos: centre.Add(d.Scale(t)), Angle: math.Atan2(d.Y, d.X)}
 }
 
+// insetView returns the centre of view, half the size of view inset by
+// margin on every side (never below zero), and that inset view.
+func insetView(view geom.Rect, margin float64) (centre, half geom.Vec, inset geom.Rect) {
+	centre = view.Min.Add(view.Max).Scale(0.5)
+	half = geom.Vec{
+		X: math.Max(0, (view.Max.X-view.Min.X)/2-margin),
+		Y: math.Max(0, (view.Max.Y-view.Min.Y)/2-margin),
+	}
+	return centre, half, geom.Rect{Min: centre.Sub(half), Max: centre.Add(half)}
+}
+
+// AvoidRects moves the arrow a, placed by PlaceArrow for target in view with
+// margin, out of the rectangles in keepOut, such as the HUD's rows and
+// buttons, so they do not hide it. radius is how far the arrow reaches from
+// its centre, such as ArrowRadius times the unit; all in the units of view.
+//
+// While the arrow's centre is less than radius from a rectangle, it moves
+// the shortest way out, first trying down, then right, left and up, but
+// never out of view inset by margin. A moved arrow points from where it now
+// is straight at target and no longer hovers. An arrow clear of every
+// rectangle, or one with no way out inside the inset view, is returned as
+// it is.
+func AvoidRects(a Arrow, view geom.Rect, target geom.Vec, margin, radius float64, keepOut []geom.Rect) Arrow {
+	_, _, inset := insetView(view, margin)
+	pos := a.Pos
+	moved := false
+	// Each step leaves one grown rectangle; this many steps is enough to
+	// walk out of a stack of them without looping forever.
+	for range 4*len(keepOut) + 1 {
+		grown, ok := firstContaining(keepOut, radius, pos)
+		if !ok {
+			break
+		}
+		exits := [...]geom.Vec{
+			{X: pos.X, Y: grown.Max.Y},
+			{X: grown.Max.X, Y: pos.Y},
+			{X: grown.Min.X, Y: pos.Y},
+			{X: pos.X, Y: grown.Min.Y},
+		}
+		best, bestDist := pos, math.Inf(1)
+		for _, e := range exits {
+			if d := e.Sub(pos).Len(); inset.Contains(e) && d < bestDist {
+				best, bestDist = e, d
+			}
+		}
+		if bestDist == math.Inf(1) {
+			break
+		}
+		pos, moved = best, true
+	}
+	if !moved {
+		return a
+	}
+	a.Pos, a.Over = pos, false
+	if d := target.Sub(pos); !d.IsZero() {
+		a.Angle = math.Atan2(d.Y, d.X)
+	}
+	return a
+}
+
+// firstContaining returns the first rectangle of rects, grown by radius on
+// every side, that has p strictly inside it, and false when there is none.
+func firstContaining(rects []geom.Rect, radius float64, p geom.Vec) (geom.Rect, bool) {
+	for _, r := range rects {
+		g := r.Inset(-radius)
+		if p.X > g.Min.X && p.X < g.Max.X && p.Y > g.Min.Y && p.Y < g.Max.Y {
+			return g, true
+		}
+	}
+	return geom.Rect{}, false
+}
+
 // Helper arrow sizes, in CSS pixels; they are multiplied by the unit.
 const (
+	// ArrowRadius is how far the drawn arrow, its outline and its shadow
+	// reach from its centre, at most: the reach AvoidRects keeps clear.
+	ArrowRadius = 30
 	// ArrowMargin is the gap PlaceArrow is given: from the screen's edge to
 	// the arrow's centre, and from the target up to the arrow's centre when
 	// it hovers over it.

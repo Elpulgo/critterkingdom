@@ -41,7 +41,8 @@ In the browser, add `?preset=little-explorer`, `?peaceful=1` or
 `-peaceful` and `-arrow=on`.
 
 The helper arrow points from the edge of the screen towards the next goal,
-and bobs over the goal once it is in view. It is on for Little Explorer and
+and bobs over the goal once it is in view. It moves out from under the
+tracker and the backpack button, still pointing at the goal. It is on for Little Explorer and
 off for Explorer; `-arrow=on` or `-arrow=off` (`?arrow=1` or `?arrow=0`)
 turns it on or off whatever the preset. It shows for the top step of the
 tracker when that step is to talk to someone, bring them something, go

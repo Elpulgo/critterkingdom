@@ -45,6 +45,9 @@ type hudScene struct {
 	// backpack button until the pointer is released, so the press does not
 	// walk the critter.
 	holdPointer bool
+	// keepOut holds the screen rectangles of the tracker rows and the
+	// backpack button the arrow keeps out of, reused on every draw.
+	keepOut []geom.Rect
 	// clock is the time the hud has run, in seconds, for the arrow's bob.
 	clock float64
 	// finished holds the ids of the quests completed and not celebrated
@@ -239,7 +242,14 @@ func (h *hudScene) drawArrow(screen *ebiten.Image, u engine.UI, entries []quest.
 		Max: geom.Vec{X: min(x1, float64(b.Max.X)), Y: min(y1, float64(b.Max.Y))},
 	}
 	tx, ty := u.View.ViewToScreen(target.Sub(view.Min))
-	a := ui.PlaceArrow(onScreen, geom.Vec{X: tx, Y: ty}, ui.ArrowMargin*u.Unit)
+	at := geom.Vec{X: tx, Y: ty}
+	margin := ui.ArrowMargin * u.Unit
+	a := ui.PlaceArrow(onScreen, at, margin)
+	// Keep the arrow out from under the tracker rows and the backpack
+	// button, which are drawn over it.
+	h.keepOut = ui.AppendTrackerLayout(h.keepOut[:0], geom.Vec{X: float64(b.Min.X), Y: float64(b.Min.Y)}, u.Unit, h.face, rows)
+	h.keepOut = append(h.keepOut, ui.LayoutBackpackButton(float64(b.Dx()), float64(b.Dy()), u.Unit))
+	a = ui.AvoidRects(a, onScreen, at, margin, ui.ArrowRadius*u.Unit, h.keepOut)
 	ui.DrawArrow(screen, a, h.clock, u.Unit)
 }
 
