@@ -369,6 +369,70 @@ func drawPart(p *pen, origin geom.Vec, pp anim.PartPose) {
 	}
 }
 
+// The stick and swoosh of a swing, in world pixels from the swing's origin.
+const (
+	// stickArc is how far the stick sweeps over one swing, in radians: from
+	// 60 degrees to one side of the swing's direction to 60 to the other.
+	stickArc = 2 * math.Pi / 3
+	// stickFrom and stickTo are where the stick starts and ends along its
+	// direction, and stickWidth how thick it is.
+	stickFrom  = 3
+	stickTo    = 12
+	stickWidth = 1.4
+	// swooshInner and swooshOuter are the radii of the swoosh band, and
+	// swooshSteps how many pieces its arc is drawn in.
+	swooshInner = 7
+	swooshOuter = 14
+	swooshSteps = 8
+	// swooshAlpha is the swoosh's opacity at the start of a swing; it fades
+	// to nothing by the end.
+	swooshAlpha = 0.7
+)
+
+// stickDir returns the unit vector the stick points along at progress, from
+// 0 to 1, of a swing along dir: 60 degrees to one side of dir at 0, along dir
+// at 0.5 and 60 degrees to the other side at 1. A swing to the right goes
+// from above to below, a swing down from right to left and a swing up from
+// left to right; a swing with any part to the left is the mirror image, in
+// X, of the swing to the right. A zero dir gives the zero vector.
+func stickDir(dir geom.Vec, progress float64) geom.Vec {
+	d := dir.Normalized()
+	mirrored := d.X < 0
+	if mirrored {
+		d.X = -d.X
+	}
+	sin, cos := math.Sincos((progress - 0.5) * stickArc)
+	v := geom.Vec{X: d.X*cos - d.Y*sin, Y: d.X*sin + d.Y*cos}
+	if mirrored {
+		v.X = -v.X
+	}
+	return v
+}
+
+// drawSwing draws a swing along dir at progress, from 0 to 1, from the world
+// point origin: a fading swoosh band over the arc the stick has swept so
+// far, and the stick on top of it where stickDir says it points now.
+func drawSwing(p *pen, origin, dir geom.Vec, progress float64) {
+	if progress > 0 {
+		xy := make([]float64, 0, 4*(swooshSteps+1))
+		for i := 0; i <= swooshSteps; i++ {
+			v := stickDir(dir, progress*float64(i)/swooshSteps)
+			xy = append(xy, origin.X+swooshOuter*v.X, origin.Y+swooshOuter*v.Y)
+		}
+		for i := swooshSteps; i >= 0; i-- {
+			v := stickDir(dir, progress*float64(i)/swooshSteps)
+			xy = append(xy, origin.X+swooshInner*v.X, origin.Y+swooshInner*v.Y)
+		}
+		p.polygon(fade(white, swooshAlpha*(1-progress)), xy...)
+	}
+	v := stickDir(dir, progress)
+	n := geom.Vec{X: -v.Y, Y: v.X}.Scale(stickWidth / 2)
+	from, to := origin.Add(v.Scale(stickFrom)), origin.Add(v.Scale(stickTo))
+	p.polygon(barkBrown,
+		from.X+n.X, from.Y+n.Y, to.X+n.X, to.Y+n.Y,
+		to.X-n.X, to.Y-n.Y, from.X-n.X, from.Y-n.Y)
+}
+
 // speciesColor returns the body colour of a placeholder critter of the
 // species with the given id. The same id always gets the same colour.
 func speciesColor(id string) color.NRGBA {

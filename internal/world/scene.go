@@ -85,7 +85,7 @@ type Scene struct {
 	elapsed  float64 // total elapsed seconds, for tile animations and the clock
 
 	// loadCharacter loads the critter's character in NewScene, and animator
-	// plays its idle and walk.
+	// plays its idle and walk, with its swing on top during a swing.
 	loadCharacter CharacterLoader
 	animator      *anim.Animator
 
@@ -302,9 +302,10 @@ func (s *Scene) followWarp() error {
 // tick, starts an interaction when the critter reaches a villager it was
 // tapped towards, and moves the critter to another map when its feet end the
 // tick inside a warp. A swing under way hits every enemy its box touches,
-// once per swing. Enemy hazards touching the critter take its petals, and
-// the tick they take the last one the critter naps. The scene's audio, if
-// any, hears whether the critter walked this tick. It returns an error when
+// once per swing, and the critter's animator shows the swing until it ends.
+// Enemy hazards touching the critter take its petals, and the tick they take
+// the last one the critter naps. The scene's audio, if any, hears whether
+// the critter walked this tick. It returns an error when
 // that warp's target map or spawn does not exist, or the map has an enemy
 // without a definition.
 func (s *Scene) Update(f engine.Frame) error {
@@ -353,6 +354,11 @@ func (s *Scene) Update(f engine.Frame) error {
 		s.titleAlpha = math.Max(0, s.titleAlpha-f.DT/titleFade)
 	}
 	s.animator.Update(f.DT, s.player.Moved())
+	if s.player.Swinging() {
+		s.animator.SetAction(anim.AnimSwing, s.player.SwingProgress()*entity.SwingTime)
+	} else {
+		s.animator.SetAction("", 0)
+	}
 
 	s.viewSize = geom.Vec{X: float64(f.View.W), Y: float64(f.View.H)}
 	focus := s.player.Pos.Sub(geom.Vec{Y: focusLift})
@@ -683,14 +689,25 @@ func (s *Scene) drawSpores(view geom.Rect) {
 }
 
 // drawPlayer draws the critter from the parts of the view it faces, posed by
-// its animator and mirrored for the side view facing left.
+// its animator and mirrored for the side view facing left, and during a swing
+// the stick and swoosh: behind the critter for a swing up, in front of it
+// otherwise.
 func (s *Scene) drawPlayer() {
 	view, mirrored := s.player.Facing.View()
 	poses := s.animator.Pose(view)
 	for i := range poses {
 		poses[i].Mirrored = mirrored
 	}
-	drawCritter(&s.pen, s.player.Pos, poses)
+	p := s.player
+	swinging := p.Swinging()
+	behind := swinging && p.Facing == entity.FacingUp
+	if behind {
+		drawSwing(&s.pen, p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
+	}
+	drawCritter(&s.pen, p.Pos, poses)
+	if swinging && !behind {
+		drawSwing(&s.pen, p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
+	}
 }
 
 // drawWild draws one wild critter, with twinkling stars around it if it is
