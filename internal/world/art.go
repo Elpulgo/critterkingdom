@@ -9,6 +9,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
+	"github.com/Elpulgo/critterkingdom/internal/avatar"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/entity"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
@@ -28,7 +29,6 @@ var (
 	flowerHeart = color.NRGBA{0xfe, 0xae, 0x34, 0xff}
 	petalWhite  = color.NRGBA{0xff, 0xff, 0xff, 0xff}
 	petalPink   = color.NRGBA{0xf6, 0x75, 0x7a, 0xff}
-	fur         = color.NRGBA{0xf7, 0x76, 0x22, 0xff}
 	cream       = color.NRGBA{0xea, 0xd4, 0xaa, 0xff}
 	ink         = color.NRGBA{0x18, 0x14, 0x25, 0xff}
 	cocoa       = color.NRGBA{0x3e, 0x27, 0x31, 0xff}
@@ -79,6 +79,13 @@ const (
 	// villagerHeight is how far the tips of a villager's ears are above its
 	// feet, in world pixels.
 	villagerHeight = 20
+	// critterOutline is how thick the outline around the critter's fur
+	// shapes is, in world pixels.
+	critterOutline = 0.5
+	// spineCount is how many spikes a hedgehog's spines have, and spineDip
+	// how far in, as a share of the radius, the dips between them lie.
+	spineCount = 14
+	spineDip   = 0.2
 	// eyeRadius is how wide each of the critter's eyes is from its middle
 	// to its side, in world pixels.
 	eyeRadius = 0.6
@@ -332,34 +339,65 @@ func drawRug(p *pen, x, y, w, h float64) {
 	drawFlower(p, cx, cy, white)
 }
 
+// critterLook is how the player's critter looks: its species, such as
+// avatar.Bunny, which picks the shape of its ears and tail, and its coat,
+// whose fur and outline colours it is drawn in.
+type critterLook struct {
+	species string
+	coat    avatar.Swatch
+}
+
 // drawCritter draws the placeholder critter from its posed parts, in their
 // drawing order, with its feet at the world point feet and lifted lift world
-// pixels off the ground. Each part is a shape drawn in code, picked by the
-// part's name, filling the part's box; the exported part drawings replace
-// these shapes later.
-func drawCritter(p *pen, feet geom.Vec, lift float64, poses []anim.PartPose) {
+// pixels off the ground, in look's species and coat. Each part is a shape
+// drawn in code, picked by the part's name, filling the part's box; the
+// exported part drawings replace these shapes later.
+func drawCritter(p *pen, feet geom.Vec, lift float64, poses []anim.PartPose, look critterLook) {
 	// The shadow stays on the ground while the critter hops.
 	p.ellipse(feet.X, feet.Y, 5, 2, shadow)
 	origin := feet.Sub(geom.Vec{Y: lift})
 	for _, pp := range poses {
-		drawPart(p, origin, pp)
+		drawPart(p, origin, pp, look)
 	}
 }
 
 // drawPart draws the placeholder shape of one posed part, its feet drawn at
-// the world point origin: ears are fur triangles standing on the bottom of
-// their box, eyes are dark ovals, the muzzle is a cream oval, feet and the
-// nose are cocoa ovals, and the body, head, tail and any part without a shape
-// of its own are fur ovals.
-func drawPart(p *pen, origin geom.Vec, pp anim.PartPose) {
+// the world point origin, in look's coat: fur shapes get a critterOutline
+// thick edge in the coat's outline colour. A fox's ears are fur triangles
+// standing on the bottom of their box, a bunny's are long rounded ears with a
+// pink inside and a hedgehog's are small round ones; eyes are dark ovals, the
+// muzzle is a cream oval, feet and the nose are cocoa ovals, a bunny's tail
+// is a round puff, spines are a spiky oval in the outline colour, and the
+// body, head, other tails and any part without a shape of its own are fur
+// ovals.
+func drawPart(p *pen, origin geom.Vec, pp anim.PartPose, look critterLook) {
 	b := pp.Box
 	c := b.Min.Add(b.Max).Scale(0.5)
 	w, h := b.Max.X-b.Min.X, b.Max.Y-b.Min.Y
-	switch pp.Name {
-	case "ear_left", "ear_right":
-		p.posedPolygon(origin, pp, fur, b.Min.X, b.Max.Y, b.Max.X, b.Max.Y, c.X, b.Min.Y)
-		p.posedPolygon(origin, pp, cream, b.Min.X+0.3*w, b.Max.Y, b.Max.X-0.3*w, b.Max.Y, c.X, b.Min.Y+0.4*h)
-	case "eyes":
+	fur, line := look.coat.Fur, look.coat.Outline
+	const o = critterOutline
+	// oval draws an outlined fur oval centred on x, y with radii rx, ry.
+	oval := func(x, y, rx, ry float64) {
+		p.posedEllipse(origin, pp, x, y, rx+o, ry+o, line)
+		p.posedEllipse(origin, pp, x, y, rx, ry, fur)
+	}
+	switch {
+	case pp.Name == "ear_left" || pp.Name == "ear_right":
+		switch look.species {
+		case avatar.Bunny:
+			oval(c.X, c.Y, w/2, h/2)
+			p.posedEllipse(origin, pp, c.X, c.Y+0.1*h, w/4, 0.3*h, petalPink)
+		case avatar.Hedgehog:
+			r := math.Min(w, h) / 2
+			oval(c.X, b.Max.Y-r, r, r)
+			p.posedEllipse(origin, pp, c.X, b.Max.Y-r, r/2, r/2, cream)
+		default:
+			// The tip of a pointed ear sticks out further than its sides.
+			p.posedPolygon(origin, pp, line, b.Min.X-o, b.Max.Y+o, b.Max.X+o, b.Max.Y+o, c.X, b.Min.Y-2*o)
+			p.posedPolygon(origin, pp, fur, b.Min.X, b.Max.Y, b.Max.X, b.Max.Y, c.X, b.Min.Y)
+			p.posedPolygon(origin, pp, cream, b.Min.X+0.3*w, b.Max.Y, b.Max.X-0.3*w, b.Max.Y, c.X, b.Min.Y+0.4*h)
+		}
+	case pp.Name == "eyes":
 		// A box wide enough holds a pair of eyes at its ends, as seen from
 		// the front; a narrow one holds the single eye of the side view.
 		rx := math.Min(eyeRadius, w/2)
@@ -369,13 +407,36 @@ func drawPart(p *pen, origin geom.Vec, pp anim.PartPose) {
 		} else {
 			p.posedEllipse(origin, pp, c.X, c.Y, rx, h/2, ink)
 		}
-	case "muzzle":
+	case pp.Name == "muzzle":
 		p.posedEllipse(origin, pp, c.X, c.Y, w/2, h/2, cream)
-	case "foot_left", "foot_right", "nose":
+	case pp.Name == "foot_left" || pp.Name == "foot_right" || pp.Name == "nose":
 		p.posedEllipse(origin, pp, c.X, c.Y, w/2, h/2, cocoa)
+	case pp.Name == "spines":
+		p.posedPolygon(origin, pp, cocoa, spikyOval(c, w/2+o, h/2+o)...)
+		p.posedPolygon(origin, pp, line, spikyOval(c, w/2, h/2)...)
+	case pp.Name == "tail" && look.species == avatar.Bunny:
+		r := math.Min(w, h) / 2
+		oval(c.X, c.Y, r, r)
+		p.posedEllipse(origin, pp, c.X-0.25*r, c.Y-0.25*r, 0.5*r, 0.5*r, fade(white, 0.6))
 	default:
-		p.posedEllipse(origin, pp, c.X, c.Y, w/2, h/2, fur)
+		oval(c.X, c.Y, w/2, h/2)
 	}
+}
+
+// spikyOval returns the points of a ring of spineCount spikes around c, as
+// x, y pairs: the tips touch the ellipse with radii rx and ry and the dips
+// between them lie spineDip of the way in.
+func spikyOval(c geom.Vec, rx, ry float64) []float64 {
+	xy := make([]float64, 0, 4*spineCount)
+	for i := range 2 * spineCount {
+		k := 1.0
+		if i%2 != 0 {
+			k = 1 - spineDip
+		}
+		sin, cos := math.Sincos(math.Pi * float64(i) / spineCount)
+		xy = append(xy, c.X+k*rx*cos, c.Y+k*ry*sin)
+	}
+	return xy
 }
 
 // speciesColor returns the body colour of a placeholder critter of the

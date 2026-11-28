@@ -1,7 +1,10 @@
 package world
 
 import (
+	"slices"
+
 	"github.com/Elpulgo/critterkingdom/internal/anim"
+	"github.com/Elpulgo/critterkingdom/internal/avatar"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 )
 
@@ -55,6 +58,21 @@ type CharacterLoader func(id string) (anim.Character, error)
 func WithCharacters(load CharacterLoader) Option {
 	return func(s *Scene) {
 		s.loadCharacter = load
+	}
+}
+
+// WithCritter makes the critter the playable species with the id species,
+// such as avatar.Bunny, in its coat with the id coat, as stored in
+// save.Critter: NewScene loads that species' character and the critter is
+// drawn in the coat's fur and outline colours. An unknown species gives the
+// fox, and an unknown coat the species' first coat, as avatar.Coat does.
+// Without WithCritter the critter is the fox in its first coat.
+func WithCritter(species, coat string) Option {
+	return func(s *Scene) {
+		if !slices.Contains(avatar.Species(), species) {
+			species = avatar.Fox
+		}
+		s.look = critterLook{species: species, coat: avatar.Coat(species, coat)}
 	}
 }
 

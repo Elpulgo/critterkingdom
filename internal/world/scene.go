@@ -15,6 +15,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
+	"github.com/Elpulgo/critterkingdom/internal/avatar"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
@@ -31,9 +32,10 @@ const (
 	// focusLift raises the camera's focus from the critter's feet to the
 	// middle of its body.
 	focusLift = 8
-	// playerCharacter is the id of the critter's character data, loaded
-	// with the scene's CharacterLoader.
-	playerCharacter = "fox"
+	// playerCharacter is the species the critter is when NewScene gets no
+	// WithCritter option, in that species' first coat. It is also the id of
+	// the character data loaded with the scene's CharacterLoader.
+	playerCharacter = avatar.Fox
 	// lanternRadius is how far the lantern the critter carries on dark maps
 	// reaches, in world pixels.
 	lanternRadius = 56
@@ -90,10 +92,12 @@ type Scene struct {
 	pen      pen
 	elapsed  float64 // total elapsed seconds, for tile animations and the clock
 
-	// loadCharacter loads the critter's character in NewScene, and animator
-	// plays its idle and walk.
+	// loadCharacter loads the character of look's species in NewScene, and
+	// animator plays its idle and walk. look is the critter's species and
+	// coat, set by WithCritter.
 	loadCharacter CharacterLoader
 	animator      *anim.Animator
+	look          critterLook
 
 	// clock returns elapsed as game time; health and every enemy read it.
 	clock     combat.Clock
@@ -198,6 +202,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		player:     entity.NewPlayer(spawn),
 		enemyDefs:  make(map[string]combat.EnemyDef),
 		titleAlpha: 1,
+		look:       critterLook{species: playerCharacter, coat: avatar.Coat(playerCharacter, "")},
 		timeOfDay:  critter.Day,
 		titleFace:  engine.NewFace(font, titleTextSize, titleWeight),
 		bubbleFace: engine.NewFace(font, bubbleTextSize, bubbleWeight),
@@ -209,8 +214,8 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 	}
 	var character anim.Character
 	if s.loadCharacter != nil {
-		if character, err = s.loadCharacter(playerCharacter); err != nil {
-			return nil, fmt.Errorf("critter character %q: %w", playerCharacter, err)
+		if character, err = s.loadCharacter(s.look.species); err != nil {
+			return nil, fmt.Errorf("critter character %q: %w", s.look.species, err)
 		}
 	}
 	s.animator = anim.NewAnimator(character)
@@ -817,7 +822,7 @@ func (s *Scene) drawPlayer() {
 	for i := range poses {
 		poses[i].Mirrored = mirrored
 	}
-	drawCritter(&s.pen, s.player.Pos, s.player.HopHeight(), poses)
+	drawCritter(&s.pen, s.player.Pos, s.player.HopHeight(), poses, s.look)
 }
 
 // drawWild draws one wild critter, with twinkling stars around it if it is

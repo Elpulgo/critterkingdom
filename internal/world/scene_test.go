@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
@@ -454,4 +455,35 @@ func TestScene_WarpingIntoADarkMapLightsTheLanternAndWarpingOutPutsItOut(t *test
 
 	updateUntilMap(t, s, "village", walkFrame(east))
 	lights(t, s, 0)
+}
+
+func TestScene_LoadsTheChosenSpeciesCharacterAndTheFoxWhenNoneOrAnUnknownOneIsChosen(t *testing.T) {
+	tests := []struct {
+		name string
+		opts []Option
+		want string
+	}{
+		{"no critter chosen", nil, "fox"},
+		{"bunny", []Option{WithCritter("bunny", "pink")}, "bunny"},
+		{"hedgehog with an unknown coat", []Option{WithCritter("hedgehog", "striped")}, "hedgehog"},
+		{"unknown species from a newer save", []Option{WithCritter("dragon", "orange")}, "fox"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var asked []string
+			// The real loader, assets.LoadCharacter, imports world, so this
+			// in-memory one stands in for the embedded character data.
+			load := func(id string) (anim.Character, error) {
+				asked = append(asked, id)
+				return anim.Character{}, nil
+			}
+			opts := append([]Option{WithCharacters(load)}, tt.opts...)
+			if _, err := NewScene(nil, sceneLoader("house", "from_village"), "village", opts...); err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+			if len(asked) != 1 || asked[0] != tt.want {
+				t.Errorf("CharacterLoader asked for %q; want [%q]", asked, tt.want)
+			}
+		})
+	}
 }
