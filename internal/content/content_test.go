@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	embedded "github.com/Elpulgo/critterkingdom/assets"
+	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
@@ -106,6 +107,30 @@ func TestShippedRigs_EachLoadsWithTheSpriteSheetItNames(t *testing.T) {
 	}
 }
 
+// Exported part sheets without rigs are still checked, including their PNGs.
+func TestShippedPartSheets_EachLoadsWithItsImages(t *testing.T) {
+	sheets, err := fs.Glob(embedded.FS, "sprites/*/*/*.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sheet := range sheets {
+		data, err := fs.ReadFile(embedded.FS, sheet)
+		if err != nil {
+			t.Errorf("%s: %v", sheet, err)
+			continue
+		}
+		layout, err := anim.ParseLayout(data)
+		if err != nil {
+			t.Errorf("%s: %v", sheet, err)
+			continue
+		}
+		sprite := strings.TrimPrefix(path.Dir(sheet), "sprites/")
+		if _, err := assets.LoadCharacterImages(anim.Character{Sprite: sprite, Layout: layout}); err != nil {
+			t.Errorf("%s: %v", sheet, err)
+		}
+	}
+}
+
 // A data format the lint does not read is a format whose typos reach the
 // game unchecked, so every embedded *.json and *.tmj must be one of the files
 // loadContent or the rig test reads. When a new format lands, add its loader
@@ -184,6 +209,13 @@ func lintedFiles(t *testing.T) map[string]bool {
 		if head.Sprite != "" {
 			read["sprites/"+head.Sprite+"/"+path.Base(head.Sprite)+".json"] = true
 		}
+	}
+	sheets, err := fs.Glob(embedded.FS, "sprites/*/*/*.json")
+	if err != nil {
+		t.Fatalf("list part sheets: %v", err)
+	}
+	for _, sheet := range sheets {
+		read[sheet] = true
 	}
 	return read
 }

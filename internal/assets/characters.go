@@ -3,6 +3,8 @@ package assets
 import (
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/png"
 	"io/fs"
 	"path"
 
@@ -21,6 +23,7 @@ func LoadCharacter(id string) (anim.Character, error) {
 	if err != nil {
 		return anim.Character{}, fmt.Errorf("read %s: %w", rigFile, err)
 	}
+
 	var head struct {
 		Sprite string `json:"sprite"`
 	}
@@ -46,4 +49,41 @@ func LoadCharacter(id string) (anim.Character, error) {
 		return anim.Character{}, fmt.Errorf("load %s: %w", rigFile, err)
 	}
 	return c, nil
+}
+
+// LoadCharacterImages loads the PNGs referenced by a character's part sheet.
+func LoadCharacterImages(c anim.Character) (map[string]image.Image, error) {
+	return loadCharacterImages(embedded.FS, c)
+}
+
+func loadCharacterImages(files fs.FS, c anim.Character) (map[string]image.Image, error) {
+	if !fs.ValidPath(c.Sprite) {
+		return nil, fmt.Errorf("invalid character sprite path %q", c.Sprite)
+	}
+	images := make(map[string]image.Image)
+	for _, name := range []string{anim.ViewDown, anim.ViewUp, anim.ViewSide} {
+		for _, part := range c.Layout.View(name).Parts {
+			if part.Image == "" || path.Base(part.Image) != part.Image || !fs.ValidPath(part.Image) {
+				return nil, fmt.Errorf("invalid image name %q for part %q", part.Image, part.Name)
+			}
+			if _, ok := images[part.Image]; ok {
+				continue
+			}
+			filename := path.Join("sprites", c.Sprite, part.Image)
+			f, err := files.Open(filename)
+			if err != nil {
+				return nil, fmt.Errorf("open %s: %w", filename, err)
+			}
+			img, err := png.Decode(f)
+			closeErr := f.Close()
+			if err != nil {
+				return nil, fmt.Errorf("decode %s: %w", filename, err)
+			}
+			if closeErr != nil {
+				return nil, fmt.Errorf("close %s: %w", filename, closeErr)
+			}
+			images[part.Image] = img
+		}
+	}
+	return images, nil
 }

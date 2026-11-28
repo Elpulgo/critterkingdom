@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/Elpulgo/critterkingdom/internal/critter"
@@ -24,6 +25,8 @@ type talker struct {
 	dialogues map[string]*dialogue.Dialogue
 	session   *session.Session
 	stack     *engine.Stack
+	portraits map[string]map[string]*ebiten.Image
+	images    map[string]*ebiten.Image
 	// conditions answers the dialogues' `if` conditions; it is filled in
 	// once the scene exists, like stack.
 	conditions conditions
@@ -51,7 +54,16 @@ func (t *talker) interact(in world.Interaction) {
 		log.Printf("talk to %q: %v", in.NPC, err)
 		return
 	}
-	t.stack.Push(ui.NewDialogue(t.font, r, in.NPC, i18n.T))
+	box := ui.NewDialogue(t.font, r, in.NPC, i18n.T)
+	if err := box.SetPortraits(t.portraits[in.NPC]); err != nil {
+		log.Printf("talk to %q: portraits: %v", in.NPC, err)
+		return
+	}
+	if err := box.SetImages(t.images); err != nil {
+		log.Printf("talk to %q: dialogue art: %v", in.NPC, err)
+		return
+	}
+	t.stack.Push(box)
 }
 
 // conditions answers the dialogues' `if` conditions from the game's state.
@@ -82,4 +94,23 @@ func (cs conditions) Holds(c dialogue.Condition) (bool, error) {
 		return false, fmt.Errorf("time condition: unknown time of day %q; want %q or %q", want, critter.Day, critter.Night)
 	}
 	return cs.timeOfDay() == want, nil
+}
+
+// talkConditions answers a conversation's `if` conditions: a condition with
+// a `time` key from the scene's time of day, every other one, such as a
+// quest condition, from the session.
+type talkConditions struct {
+	time    conditions
+	session *session.Session
+}
+
+// Holds reports whether c holds.
+func (tc talkConditions) Holds(c dialogue.Condition) (bool, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(c, &fields); err == nil {
+		if _, ok := fields["time"]; ok {
+			return tc.time.Holds(c)
+		}
+	}
+	return tc.session.Holds(c)
 }

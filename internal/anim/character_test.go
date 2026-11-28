@@ -98,6 +98,49 @@ func TestParseCharacter_ANewCritterIsOnlyData(t *testing.T) {
 	}
 }
 
+func TestParseCharacter_ACritterWithoutFightAnimationsHasEmptySwingHurtAndNap(t *testing.T) {
+	c := parseTwoView(t, `{"sprite": "test/two", "animations": {
+		"idle": [{"motion": "breathe", "size": 0.1, "period": 2}],
+		"walk": [{"motion": "bob", "size": 1, "period": 0.3}]}}`)
+
+	for name, a := range map[string]anim.Animation{"swing": c.Swing, "hurt": c.Hurt, "nap": c.Nap} {
+		if len(a.Motions) != 0 {
+			t.Errorf("%s has motions %+v, want none", name, a.Motions)
+		}
+		for _, p := range a.Pose(c.Layout.View(anim.ViewDown), 0.1) {
+			if p.Offset != (geom.Vec{}) || p.Turn != 0 || p.ScaleX != 1 || p.ScaleY != 1 || p.Flash != 0 {
+				t.Errorf("%s moves %s to %+v, want it unmoved", name, p.Name, p)
+			}
+		}
+	}
+}
+
+func TestParseCharacter_SwingHurtAndNapAnimationsPoseTheirParts(t *testing.T) {
+	c := parseTwoView(t, `{"sprite": "test/two", "animations": {"idle": [], "walk": [],
+		"swing": [{"motion": "lean", "parts": ["body"], "size": 15, "period": 0.25}],
+		"hurt": [{"motion": "squash", "size": 0.2, "period": 0.2}, {"motion": "flash", "period": 0.2}],
+		"nap": [{"motion": "flatten", "parts": ["body"], "size": 0.4}, {"motion": "flatten", "parts": ["eyes"], "size": 0.9}]}}`)
+	down := c.Layout.View(anim.ViewDown)
+
+	swing := c.Swing.Pose(down, 0.125)
+	if !near(swing[0].Turn, 0.2617993877991494) || swing[1].Turn != 0 {
+		t.Errorf("swing at mid-swing turns body %v eyes %v, want 15 degrees (0.2618) and 0", swing[0].Turn, swing[1].Turn)
+	}
+
+	hurt := c.Hurt.Pose(down, 0.05)
+	for _, p := range hurt {
+		// Squash at a quarter of its period: sin 45° · 0.2.
+		if !near(p.ScaleX, 1.1414213562373095) || !near(p.ScaleY, 0.8585786437626905) || p.Flash != 1 {
+			t.Errorf("hurt at 0.05s poses %s scale %v,%v flash %v; want 1.1414,0.8586 and flash 1", p.Name, p.ScaleX, p.ScaleY, p.Flash)
+		}
+	}
+
+	nap := c.Nap.Pose(down, 3)
+	if !near(nap[0].ScaleY, 0.6) || !near(nap[1].ScaleY, 0.1) {
+		t.Errorf("nap squashes body to %v and eyes to %v, want 0.6 and 0.1", nap[0].ScaleY, nap[1].ScaleY)
+	}
+}
+
 func TestParseCharacter_RejectsDataItCannotAnimate(t *testing.T) {
 	tests := []struct {
 		name    string

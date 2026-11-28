@@ -159,8 +159,8 @@ func TestScene_PawingTheBlockOntoTheSwitchTellsTheSolvedSinkOnceAndOpensTheDoorT
 	run(t, s, walkFrame(geom.Vec{X: 1}))
 	pressPaw(t, s)
 	checkBlock(t, s.board, 2, Cell{3, 1})
-	if h := s.player.HopHeight(); h != 0 || s.greet != 0 {
-		t.Errorf("hop height %v, greeting %v s left after the paw pushed the block; want no hop", h, s.greet)
+	if s.player.Swinging() {
+		t.Error("the critter swings after the paw pushed the block; want no swing")
 	}
 	want := []solve{{"room", "gate"}}
 	if !slices.Equal(rec.got, want) {
@@ -214,12 +214,9 @@ func TestScene_ReenteringTheMapStartsAnUnsolvedRoomOverAndKeepsARememberedRoomSo
 			updateUntilMap(t, s, "puzzles", walkFrame(geom.Vec{X: 1}))
 		}},
 		{"by waking from a nap", func(t *testing.T, s *Scene) {
-			// Losing every petal at once, as an enemy's last hit would.
-			s.health.Hit(s.health.Max())
-			standStill(t, s, 1)
-			if s.health.Petals() != s.health.Max() {
-				t.Fatalf("%d petals after the hit; want a nap that woke with full petals", s.health.Petals())
-			}
+			// Losing every petal, as an enemy's last hit would, and sleeping
+			// the nap out.
+			napNow(t, s)
 		}},
 	}
 	for _, tt := range tests {
@@ -297,8 +294,8 @@ func TestScene_PawingTheMushroomsInOrderOpensTheDoorAndAWrongOnePutsThemOut(t *t
 			for _, dir := range tt.facings {
 				run(t, s, walkFrame(dir))
 				pressPaw(t, s)
-				if h := s.player.HopHeight(); h != 0 || s.greet != 0 {
-					t.Errorf("hop height %v, greeting %v s left after pawing a mushroom; want no hop", h, s.greet)
+				if s.player.Swinging() {
+					t.Error("the critter swings after pawing a mushroom; want no swing")
 				}
 			}
 

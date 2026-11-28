@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/Elpulgo/critterkingdom/internal/dialogue"
@@ -51,6 +53,9 @@ type Dialogue struct {
 	typer *Typewriter
 
 	highlight int
+	portraits map[string]*ebiten.Image
+	images    map[string]*ebiten.Image
+	panels    map[string]panelImage
 }
 
 // A Dialogue is an overlay on the scene stack.
@@ -70,6 +75,34 @@ func NewDialogue(font *text.GoTextFaceSource, runner *dialogue.Runner, npcID str
 		choiceFace: engine.NewFace(font, choiceSize, choiceWeight),
 		highlight:  noHighlight,
 	}
+}
+
+// SetPortraits supplies the current villager's expressions. Unknown faces use neutral.
+func (d *Dialogue) SetPortraits(portraits map[string]*ebiten.Image) error {
+	if err := engine.ValidateImages(portraits, "neutral"); err != nil {
+		return err
+	}
+	d.portraits = portraits
+	return nil
+}
+
+// SetImages supplies artwork for dialogue controls.
+func (d *Dialogue) SetImages(images map[string]*ebiten.Image) error {
+	if err := engine.ValidateImages(images, "panel", "button", "button_pressed", "checkmark", "arrow_next"); err != nil {
+		return err
+	}
+	for _, name := range []string{"panel", "button", "button_pressed"} {
+		bounds := images[name].Bounds()
+		if bounds.Dx() < 4 || bounds.Dy() < 4 {
+			return fmt.Errorf("image %q too small for nine-slicing: %v", name, bounds)
+		}
+	}
+	d.images = images
+	d.panels = make(map[string]panelImage)
+	for _, name := range []string{"panel", "button", "button_pressed"} {
+		d.panels[name] = slicePanelImage(images[name])
+	}
+	return nil
 }
 
 // Name returns the villager's name.

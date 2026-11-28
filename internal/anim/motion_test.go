@@ -87,3 +87,61 @@ func TestMotions_MoveTheirPartsByTheirFormulaAtAGivenTime(t *testing.T) {
 		})
 	}
 }
+
+func TestFightMotions_MoveTheirPartsByTheirFormulaAtAGivenTime(t *testing.T) {
+	// 15 degrees in radians, and half of it (sin 30° = 0.5 at a sixth of the
+	// period for the one-shots).
+	const turn15 = 0.2617993877991494
+	tests := []struct {
+		name   string
+		motion string
+		t      float64
+		turn   float64
+		scaleX float64
+		scaleY float64
+		flash  float64
+	}{
+		{"lean has not turned at the start",
+			`{"motion": "lean", "size": 15, "period": 0.25}`, 0, 0, 1, 1, 0},
+		{"lean at a sixth of its period turns by half its size",
+			`{"motion": "lean", "size": 15, "period": 0.3}`, 0.05, turn15 / 2, 1, 1, 0},
+		{"lean at half its period turns by its size",
+			`{"motion": "lean", "size": 15, "period": 0.25}`, 0.125, turn15, 1, 1, 0},
+		{"lean at a whole period has stopped",
+			`{"motion": "lean", "size": 15, "period": 0.25}`, 0.25, 0, 1, 1, 0},
+		{"lean after its period does not start again",
+			`{"motion": "lean", "size": 15, "period": 0.25}`, 0.375, 0, 1, 1, 0},
+		{"squash has not squashed at the start",
+			`{"motion": "squash", "size": 0.2, "period": 0.2}`, 0, 0, 1, 1, 0},
+		{"squash at half its period is shorter and wider by its size",
+			`{"motion": "squash", "size": 0.2, "period": 0.2}`, 0.1, 0, 1.2, 0.8, 0},
+		{"squash at a whole period is back to its drawn size",
+			`{"motion": "squash", "size": 0.2, "period": 0.2}`, 0.2, 0, 1, 1, 0},
+		{"squash after its period does not start again",
+			`{"motion": "squash", "size": 0.2, "period": 0.2}`, 0.3, 0, 1, 1, 0},
+		{"flash is white at the start",
+			`{"motion": "flash", "period": 0.2}`, 0, 0, 1, 1, 1},
+		{"flash is white late in the first half",
+			`{"motion": "flash", "period": 0.2}`, 0.09, 0, 1, 1, 1},
+		{"flash is not white in the second half",
+			`{"motion": "flash", "period": 0.2}`, 0.15, 0, 1, 1, 0},
+		{"flash is white again in the next period's first half",
+			`{"motion": "flash", "period": 0.2}`, 0.25, 0, 1, 1, 1},
+		{"flash is not white in the next period's second half",
+			`{"motion": "flash", "period": 0.2}`, 0.35, 0, 1, 1, 0},
+		{"flatten squashes to one minus its size at the start",
+			`{"motion": "flatten", "size": 0.4}`, 0, 0, 1, 0.6, 0},
+		{"flatten squashes to one minus its size much later",
+			`{"motion": "flatten", "size": 0.4}`, 7.3, 0, 1, 0.6, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := bodyPoseAt(t, tt.motion, tt.t)
+			if got.Offset != (geom.Vec{}) || !near(got.Turn, tt.turn) || !near(got.ScaleX, tt.scaleX) ||
+				!near(got.ScaleY, tt.scaleY) || got.Flash != tt.flash {
+				t.Errorf("pose at t=%v: offset %v turn %v scale %v,%v flash %v; want no offset, turn %v scale %v,%v flash %v",
+					tt.t, got.Offset, got.Turn, got.ScaleX, got.ScaleY, got.Flash, tt.turn, tt.scaleX, tt.scaleY, tt.flash)
+			}
+		})
+	}
+}

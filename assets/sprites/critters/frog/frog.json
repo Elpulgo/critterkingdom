@@ -1,0 +1,107 @@
+{
+  "pxPerWorldPixel": 8,
+  "views": {
+    "down": {
+      "parts": [
+        {
+          "name": "legs",
+          "image": "down_legs.png",
+          "x": -7.625,
+          "y": -4.75,
+          "w": 15.25,
+          "h": 4.875,
+          "pivotX": 0,
+          "pivotY": -2.5
+        },
+        {
+          "name": "body",
+          "image": "down_body.png",
+          "x": -5.75,
+          "y": -9.5,
+          "w": 11.5,
+          "h": 9.625,
+          "pivotX": 0,
+          "pivotY": -1
+        },
+        {
+          "name": "eyes",
+          "image": "down_eyes.png",
+          "x": -5.25,
+          "y": -11,
+          "w": 10.5,
+          "h": 5,
+          "pivotX": 0,
+          "pivotY": -7.5
+        }
+      ]
+    },
+    "side": {
+      "parts": [
+        {
+          "name": "body",
+          "image": "side_body.png",
+          "x": -6.25,
+          "y": -8.5,
+          "w": 12,
+          "h": 8.625,
+          "pivotX": 0,
+          "pivotY": -1
+        },
+        {
+          "name": "legs",
+          "image": "side_legs.png",
+          "x": -6.5,
+          "y": -5.125,
+          "w": 7.125,
+          "h": 5.375,
+          "pivotX": -3,
+          "pivotY": -3
+        },
+        {
+          "name": "eyes",
+          "image": "side_eyes.png",
+          "x": -1.75,
+          "y": -10.25,
+          "w": 6.75,
+          "h": 5,
+          "pivotX": 1.5,
+          "pivotY": -6.75
+        }
+      ]
+    },
+    "up": {
+      "parts": [
+        {
+          "name": "legs",
+          "image": "up_legs.png",
+          "x": -7.625,
+          "y": -4.75,
+          "w": 15.25,
+          "h": 4.875,
+          "pivotX": 0,
+          "pivotY": -2.5
+        },
+        {
+          "name": "body",
+          "image": "up_body.png",
+          "x": -5.75,
+          "y": -9.5,
+          "w": 11.5,
+          "h": 9,
+          "pivotX": 0,
+          "pivotY": -1
+        },
+        {
+          "name": "eyes",
+          "image": "up_eyes.png",
+          "x": -5.25,
+          "y": -11,
+          "w": 10.5,
+          "h": 5,
+          "pivotX": 0,
+          "pivotY": -7.5
+        }
+      ]
+    }
+  }
+}

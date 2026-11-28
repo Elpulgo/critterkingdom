@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+
+	"github.com/Elpulgo/critterkingdom/internal/session"
 )
 
 // CurrentVersion is the save format version written by Encode.
@@ -25,10 +27,24 @@ type Critter struct {
 	Colour  string `json:"colour"`
 }
 
+// Progress is where a playthrough stands: the map the critter is on, the
+// critter's feet position on it and the session's quests, inventory and
+// picked map items.
+type Progress struct {
+	Map     string        `json:"map"`
+	X       float64       `json:"x"`
+	Y       float64       `json:"y"`
+	Session session.State `json:"session"`
+}
+
 // SaveGame is the persisted state of a playthrough at CurrentVersion.
 type SaveGame struct {
 	Version int     `json:"version"`
 	Critter Critter `json:"critter"`
+	// Progress is nil for a save with no playthrough yet, such as a save
+	// written before progress was saved. It is a pointer so SaveGame stays
+	// comparable with ==.
+	Progress *Progress `json:"progress,omitempty"`
 }
 
 // Encode serialises sg as JSON with Version set to CurrentVersion.

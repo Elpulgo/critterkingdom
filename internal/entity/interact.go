@@ -22,7 +22,7 @@ const interactCone = 0.5
 // picked. On equal distances the lower index wins. ok is false when no
 // candidate qualifies.
 func PickInteractable(pos geom.Vec, facing Facing, candidates []geom.Vec) (index int, ok bool) {
-	ahead := facing.dir()
+	ahead := facing.Dir()
 	best := 0.0
 	for i, c := range candidates {
 		off := c.Sub(pos)

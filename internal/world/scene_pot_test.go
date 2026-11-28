@@ -207,13 +207,9 @@ func TestScene_ANapDropsTheCarriedOrFlyingPotAndThePotStandsAgain(t *testing.T) 
 				throwCarried(t, s)
 			}
 
-			// Losing every petal at once, as an enemy's last hit would.
-			s.health.Hit(s.health.Max())
-			standStill(t, s, 1)
-
-			if s.health.Petals() != s.health.Max() {
-				t.Fatalf("%d petals after the hit; want a nap that woke with full petals", s.health.Petals())
-			}
+			// Losing every petal, as an enemy's last hit would, and sleeping
+			// the nap out.
+			napNow(t, s)
 			if s.Carrying() || s.thrown != nil {
 				t.Errorf("carrying %v, pot in flight %v after the nap; want neither", s.Carrying(), s.thrown != nil)
 			}

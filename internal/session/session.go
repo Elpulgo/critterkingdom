@@ -21,8 +21,8 @@ var ErrAlreadyPicked = errors.New("item already picked up")
 // ItemKey names one item object on one map: the map's name and the object's
 // id in that map's objects layer.
 type ItemKey struct {
-	Map      string
-	ObjectID int
+	Map      string `json:"map"`
+	ObjectID int    `json:"object"`
 }
 
 // PuzzleKey names one puzzle on one map: the map's name and the puzzle id its
@@ -46,6 +46,7 @@ type Session struct {
 	solved    map[PuzzleKey]bool
 	opened    map[ItemKey]bool // key doors, by map and door object id
 	onChanges []func(quest.Change)
+	onSaves   []func()
 }
 
 // New returns a fresh playthrough over the quest definitions defs and the
@@ -53,22 +54,32 @@ type Session struct {
 // up, no puzzle solved, no key door opened, and the quest log listening on
 // the session's bus.
 func New(defs []quest.Definition, catalog *inventory.Catalog) *Session {
+	return newSession(defs, quest.NewLog(defs), inventory.New(catalog), nil)
+}
+
+// newSession returns a session over the quest definitions defs holding log,
+// inv and the picked map items, with the quest log listening on a new bus.
+func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventory, picked []ItemKey) *Session {
 	s := &Session{
-		log:    quest.NewLog(defs),
+		log:    log,
 		quests: make(map[string]bool, len(defs)),
-		inv:    inventory.New(catalog),
+		inv:    inv,
 		bus:    quest.NewBus(),
-		picked: make(map[ItemKey]bool),
+		picked: make(map[ItemKey]bool, len(picked)),
 		solved: make(map[PuzzleKey]bool),
 		opened: make(map[ItemKey]bool),
 	}
 	for _, d := range defs {
 		s.quests[d.ID] = true
 	}
+	for _, k := range picked {
+		s.picked[k] = true
+	}
 	s.log.Listen(s.bus, func(c quest.Change) {
 		for _, fn := range s.onChanges {
 			fn(c)
 		}
+		s.savePoint()
 	})
 	return s
 }
@@ -86,6 +97,33 @@ func (s *Session) Bus() *quest.Bus { return s.bus }
 // reports from now on, after the ones added before it.
 func (s *Session) OnChange(fn func(quest.Change)) {
 	s.onChanges = append(s.onChanges, fn)
+}
+
+// OnSavePoint adds fn to the functions called at every save point from now
+// on, after the ones added before it. A save point is reached once per
+// quest.Change the log reports (after the OnChange functions), once per quest
+// started through Do, and once per sticker UnlockSticker newly unlocks; each
+// time after the change is in place, so a Snapshot taken in fn shows it.
+func (s *Session) OnSavePoint(fn func()) {
+	s.onSaves = append(s.onSaves, fn)
+}
+
+// savePoint calls the OnSavePoint functions in the order they were added.
+func (s *Session) savePoint() {
+	for _, fn := range s.onSaves {
+		fn()
+	}
+}
+
+// UnlockSticker adds the sticker id to the sticker book. It returns true and
+// reaches a save point only when the sticker is new; one already unlocked
+// changes nothing.
+func (s *Session) UnlockSticker(id string) bool {
+	if !s.inv.UnlockSticker(id) {
+		return false
+	}
+	s.savePoint()
+	return true
 }
 
 // Collect picks up the map item key, an itemID: it adds 1 of the item to the

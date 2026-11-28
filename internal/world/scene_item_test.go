@@ -94,7 +94,7 @@ func TestScene_WalkingOntoAnItemPicksItUpOnceAndNotAgainOnceItIsNoLongerShown(t 
 	}
 }
 
-func TestScene_PawPicksUpTheItemInFrontInsteadOfHoppingUnlessAVillagerIsNearer(t *testing.T) {
+func TestScene_PawPicksUpTheItemInFrontInsteadOfSwingingUnlessAVillagerIsNearer(t *testing.T) {
 	// The critter starts at (24,40) facing down. The cookie lies 20 px in
 	// front of it at (24,60).
 	cookie := itemObject(5, 24, 60, "cookie")
@@ -122,11 +122,11 @@ func TestScene_PawPicksUpTheItemInFrontInsteadOfHoppingUnlessAVillagerIsNearer(t
 			}
 
 			started := run(t, s, pawFrame)
+			if s.player.Swinging() {
+				t.Errorf("a swing is under way; want no swing when the paw has something to act on")
+			}
 			started += run(t, s, repeat(30, standFrame)...)
 
-			if h := s.player.HopHeight(); h != 0 || s.greet != 0 {
-				t.Errorf("hop height %v, greeting %v s left; want no hop when the paw has something to act on", h, s.greet)
-			}
 			if tt.wantNPC == "" {
 				want := []pickup{{"village", ItemSpawn{ObjectID: 5, ItemID: "cookie", Pos: geom.Vec{X: 24, Y: 60}}}}
 				if !slices.Equal(rec.got, want) || started != 0 {
@@ -171,8 +171,8 @@ func TestScene_AnItemThatIsNotShownIsNotPickedUpByWalkingOverItOrByPaw(t *testin
 			run(t, pawing, pawFrame)
 			walkEastTo(t, walking, 56)
 
-			if h := pawing.player.HopHeight(); h <= 0 {
-				t.Errorf("hop height %v after paw; want the critter to hop with only a hidden item in front", h)
+			if !pawing.player.Swinging() {
+				t.Errorf("no swing under way after paw; want the critter to swing with only a hidden item in front")
 			}
 			if len(got) != 0 {
 				t.Errorf("pickups = %+v; want none of a hidden item", got)
