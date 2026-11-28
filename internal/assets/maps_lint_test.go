@@ -132,8 +132,9 @@ func TestEmbeddedMaps_EverySpawnZoneHasASpeciesThatComesOutByDay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadCritters: %v", err)
 	}
-	// The world the game hands the spawner until night (#50), quest flags,
-	// companions and the daily visitor exist.
+	// The world the game hands the spawner when a run starts: every new scene
+	// starts by day (time of day is not saved, so every load does too), and
+	// quest flags, companions and the daily visitor are not wired in yet.
 	day := critter.World{TimeOfDay: critter.Day}
 	for name, m := range loadEmbeddedMaps(t) {
 		for _, z := range m.SpawnZones() {
