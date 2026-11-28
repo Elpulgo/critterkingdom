@@ -3,6 +3,7 @@ package world
 import (
 	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
+	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
 
 // Option changes how NewScene sets up a scene.
@@ -102,9 +103,23 @@ func WithItems(shown func(mapName string, it ItemSpawn) bool, picked func(mapNam
 // WithAreaEntered gives the scene a sink that is called with the map's name
 // each time the critter arrives on a map: once for the start map in NewScene
 // and once for the target map after each warp, but not when it wakes from a
-// nap.
+// nap, nor for the start map of a scene resumed with WithStartAt.
 func WithAreaEntered(sink func(mapName string)) Option {
 	return func(s *Scene) {
 		s.onAreaEntered = sink
+	}
+}
+
+// WithStartAt resumes a saved game: NewScene puts the critter's feet at pos on
+// the start map, as Scene.Position reported them, instead of at the map's
+// first player_spawn. When the critter's feet box at pos would stick out of
+// the map or overlap a solid cell, it starts at that spawn after all. Either
+// way the critter resumed rather than arrived, so the WithAreaEntered sink is
+// not told of the start map; warps afterwards are told as usual. The critter
+// also wakes from a nap where it started.
+func WithStartAt(pos geom.Vec) Option {
+	return func(s *Scene) {
+		s.startAt = pos
+		s.resume = true
 	}
 }
