@@ -89,14 +89,15 @@ var skipFolders = map[string]bool{"sprites/ui": true, "sprites/effects": true, "
 const minStrokeWidth = 4
 
 // propsFolder holds the prop drawings, which need an outline of outlineWidth
-// (one world pixel) with round joins and caps, never in ink or black.
+// (one world pixel) with round joins and caps, never in ink or black. The
+// character drawings (characterFolders) follow the same outline rule.
 const (
 	propsFolder  = "sprites/props/"
 	outlineWidth = 1 * drawingPxPerWorldPx
 )
 
-// bannedOutlines are the stroke colours a prop is never outlined in: the
-// palette's ink and black.
+// bannedOutlines are the stroke colours a prop or character is never
+// outlined in: the palette's ink and black.
 var bannedOutlines = map[string]bool{"#181425": true, "#000000": true, "#000": true, "black": true}
 
 var colourProperties = map[string]bool{
@@ -412,7 +413,16 @@ func lintDrawing(path, rel string, size worldSize, palette map[string]bool) []st
 	defer f.Close()
 
 	ground := strings.HasPrefix(rel, "tiles/")
-	prop := strings.HasPrefix(rel, propsFolder)
+	character, isCharacter := characterRulesFor(rel)
+	// outlineKind names the drawings the outline rule applies to, or is ""
+	// when it does not apply.
+	outlineKind := ""
+	switch {
+	case strings.HasPrefix(rel, propsFolder):
+		outlineKind = "props"
+	case isCharacter:
+		outlineKind = "characters"
+	}
 	outlined := false
 	var problems []string
 	dec := xml.NewDecoder(f)
@@ -453,7 +463,7 @@ func lintDrawing(path, rel string, size worldSize, palette map[string]bool) []st
 			problems = append(problems, fmt.Sprintf("<%s>: %s", elem, reason))
 		}
 		for _, p := range props {
-			problems = append(problems, checkProperty(elem, p.name, p.value, ground, prop, palette)...)
+			problems = append(problems, checkProperty(elem, p.name, p.value, ground, outlineKind, palette)...)
 		}
 		// A shape that strokes with no stroke-width on it or any parent gets
 		// SVG's default 1 px hairline. Ground tiles already report the stroke.
@@ -462,7 +472,7 @@ func lintDrawing(path, rel string, size worldSize, palette map[string]bool) []st
 				"<%s> stroke=%q has no stroke-width on it or a parent, so it is SVG's default 1 px, thinner than %d px (half a world pixel)",
 				elem, stroke.stroke, minStrokeWidth))
 		}
-		if prop && shapeElements[elem] && stroke.stroke != "none" {
+		if outlineKind != "" && shapeElements[elem] && stroke.stroke != "none" {
 			if stroke.width == outlineWidth {
 				outlined = true
 			}
@@ -476,10 +486,13 @@ func lintDrawing(path, rel string, size worldSize, palette map[string]bool) []st
 	if !sawRoot {
 		return append(problems, "no <svg> root element")
 	}
-	if prop && !outlined {
+	if outlineKind != "" && !outlined {
 		problems = append(problems, fmt.Sprintf(
-			"no shape has an %d px outline (one world pixel); props need one in the darker palette colour paired with the fill",
-			outlineWidth))
+			"no shape has an %d px outline (one world pixel); %s need one in the darker palette colour paired with the fill",
+			outlineWidth, outlineKind))
+	}
+	if isCharacter {
+		problems = append(problems, checkCharacter(path, size, character)...)
 	}
 	return problems
 }
@@ -601,12 +614,13 @@ func properties(start xml.StartElement) []property {
 }
 
 // checkProperty returns the problems with one presentation property of a
-// drawing; ground and prop say whether it is a ground tileset or a prop.
-func checkProperty(elem, name, value string, ground, prop bool, palette map[string]bool) []string {
+// drawing; ground says whether it is a ground tileset, and outlineKind names
+// the drawings ("props", "characters") when the outline rule applies, or is "".
+func checkProperty(elem, name, value string, ground bool, outlineKind string, palette map[string]bool) []string {
 	var problems []string
 	at := fmt.Sprintf("<%s> %s=%q", elem, name, value)
-	if prop && name == "stroke" && bannedOutlines[strings.ToLower(value)] {
-		return []string{at + ": props are never outlined in ink or black; use the darker palette colour paired with the fill"}
+	if outlineKind != "" && name == "stroke" && bannedOutlines[strings.ToLower(value)] {
+		return []string{at + ": " + outlineKind + " are never outlined in ink or black; use the darker palette colour paired with the fill"}
 	}
 	if colourProperties[name] {
 		if prob := checkColour(value, palette); prob != "" {
