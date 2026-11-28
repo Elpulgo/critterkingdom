@@ -110,13 +110,14 @@ func (m *Map) WarpAt(pos geom.Vec) (Warp, bool) {
 	return Warp{}, false
 }
 
-// loadMarkers reads the player_spawn, warp, spawn_zone, npc, enemy and item
-// objects of the objects layer into m. It returns an error naming the object
-// id for a spawn without a name or with a name already used, for a warp
-// without an area or without a target map or spawn, for a spawn_zone that
-// parseSpawnZone rejects or whose ID another zone already uses, for an npc
-// without an id or with an id already used, for an enemy without an enemy id,
-// and for an item without an item_id.
+// loadMarkers reads the player_spawn, warp, spawn_zone, npc, enemy, item and
+// puzzle objects of the objects layer into m. It returns an error naming the
+// object id for a spawn without a name or with a name already used, for a
+// warp without an area or without a target map or spawn, for a spawn_zone
+// that parseSpawnZone rejects or whose ID another zone already uses, for an
+// npc without an id or with an id already used, for an enemy without an enemy
+// id, for an item without an item_id, and for a puzzle object that readPiece
+// or checkPuzzles rejects.
 func (m *Map) loadMarkers() error {
 	layer := m.ObjectLayer(objectsLayer)
 	if layer == nil {
@@ -183,9 +184,18 @@ func (m *Map) loadMarkers() error {
 				return err
 			}
 			m.items = append(m.items, it)
+
+		default:
+			if k, ok := pieceKind(o.Type); ok {
+				p, err := readPiece(o, k, m.Cols, m.Rows, m.TileSize)
+				if err != nil {
+					return err
+				}
+				m.puzzles = append(m.puzzles, p)
+			}
 		}
 	}
-	return nil
+	return checkPuzzles(m.puzzles)
 }
 
 // parseSpawnZone turns the spawn_zone object o into a SpawnZone. It returns an
