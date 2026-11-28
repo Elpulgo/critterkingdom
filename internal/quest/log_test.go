@@ -1,6 +1,7 @@
 package quest_test
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 
@@ -408,5 +409,68 @@ func TestLog_CountedLastStep_CompletesOnlyWhenTheCounterIsFull(t *testing.T) {
 	}
 	if got := l.Status("berries"); got != quest.Done {
 		t.Errorf("at 3 of 3: Status = %v, want Done", got)
+	}
+}
+
+func TestLog_Start_AllowsAtMostOneMainAndTwoSideQuestsActive(t *testing.T) {
+	quest1 := func(id string, main bool) quest.Definition {
+		return quest.Definition{ID: id, Main: main, Steps: []quest.Step{{Type: quest.Talk, NPC: id + "_npc"}}}
+	}
+	defs := []quest.Definition{
+		quest1("tree", true), quest1("castle", true),
+		quest1("hat", false), quest1("pie", false), quest1("kite", false),
+	}
+	finish := func(id string) quest.Event { return quest.Event{Kind: quest.TalkedTo, ID: id + "_npc"} }
+	tests := []struct {
+		name   string
+		start  []string
+		finish []string
+		try    string
+		// ok: Start succeeds; capped: it fails with ErrTooManyActive.
+		ok, capped bool
+	}{
+		{name: "first side quest", try: "hat", ok: true},
+		{name: "second side quest", start: []string{"hat"}, try: "pie", ok: true},
+		{name: "third side quest is refused", start: []string{"hat", "pie"}, try: "kite", capped: true},
+		{name: "second main quest is refused", start: []string{"tree"}, try: "castle", capped: true},
+		{name: "main quest alongside two side quests", start: []string{"hat", "pie"}, try: "tree", ok: true},
+		{name: "side quest alongside a main quest", start: []string{"tree", "hat"}, try: "pie", ok: true},
+		{name: "a done side quest frees its slot", start: []string{"hat", "pie"}, finish: []string{"hat"}, try: "kite", ok: true},
+		{name: "a done main quest frees its slot", start: []string{"tree"}, finish: []string{"tree"}, try: "castle", ok: true},
+		{name: "unknown quest", try: "no_such_quest"},
+		{name: "active quest", start: []string{"hat"}, try: "hat"},
+		{name: "done quest", start: []string{"hat"}, finish: []string{"hat"}, try: "hat"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			l := startedLog(t, defs, tc.start...)
+			for _, id := range tc.finish {
+				l.Handle(finish(id))
+			}
+			before := l.Status(tc.try)
+
+			if got := l.CanStart(tc.try); got != tc.ok {
+				t.Errorf("CanStart(%q) = %v, want %v", tc.try, got, tc.ok)
+			}
+			err := l.Start(tc.try)
+			if tc.ok {
+				if err != nil {
+					t.Fatalf("Start(%q): %v", tc.try, err)
+				}
+				if got := l.Status(tc.try); got != quest.Active {
+					t.Errorf("Status(%q) = %v, want Active", tc.try, got)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("Start(%q): want an error", tc.try)
+			}
+			if got := errors.Is(err, quest.ErrTooManyActive); got != tc.capped {
+				t.Errorf("Start(%q) = %v; errors.Is(ErrTooManyActive) = %v, want %v", tc.try, err, got, tc.capped)
+			}
+			if got := l.Status(tc.try); got != before {
+				t.Errorf("Status(%q) after a refused Start = %v, want %v", tc.try, got, before)
+			}
+		})
 	}
 }
