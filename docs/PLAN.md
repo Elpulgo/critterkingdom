@@ -454,7 +454,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] World items (berries, hat), pickup, inventory with icons. *Now:* Grandma's hat and five berries lie in the meadow, and walking over or pawing one picks it up into the inventory; showing the inventory with icons in the backpack is left
 - [ ] HUD tracker with icon and counter; helper arrow; quest page in the backpack
 - [ ] Rewards and completion fanfare
-- [ ] Save and load with three slots, autosave, localStorage and file stores
+- [x] Save and load with three slots, autosave, localStorage and file stores. *Now:* the slot is chosen with `-slot` or `?slot=` and loaded at start; the slot picker and the "Continue" button come with the title screen in M7
 
 **Done when** "The Missing Hat" and "Berry Pie" play start to finish and survive a page reload.
 

@@ -25,6 +25,7 @@ make run ARGS='-map dark_test'  # start on the dark test map, lit by the lantern
 make run ARGS='-map testroom'  # start in the test room with one of each enemy
 make run ARGS='-preset little-explorer'  # gentler, fewer enemies (default explorer)
 make run ARGS=-peaceful  # every enemy sleeps and never attacks
+make run ARGS='-slot 2'  # play in save slot 2 (1 to 3, default 1)
 make serve            # play in a browser at http://localhost:8080/web/
 make test             # run the tests
 make check            # what CI runs: gofmt, go mod tidy, vet and tests
@@ -35,8 +36,38 @@ make                  # list every command
 ```
 
 Without make, use `go run ./cmd/game` and `go tool wasmserve ./cmd/game`.
-In the browser, add `?preset=little-explorer` or `?peaceful=1` to the
-address for the same as `-preset little-explorer` and `-peaceful`.
+In the browser, add `?preset=little-explorer`, `?peaceful=1` or `?slot=2`
+to the address for the same as `-preset little-explorer`, `-peaceful` and
+`-slot 2`.
+
+## Saving
+
+The game autosaves into one of three save slots and resumes that slot when
+it starts again, so a reload carries on where you left off. Pick the slot
+with `-slot 1`, `-slot 2` or `-slot 3` on the desktop and `?slot=1` to
+`?slot=3` in the browser; without one, or with anything else, the game uses
+slot 1. There is no slot picker or "Continue" button yet: they come with the
+title screen.
+
+It saves after every quest step, when a quest is accepted, when a new
+sticker is unlocked and when the critter walks onto another map. A save
+holds the map, where the critter stands, the quests, the inventory and the
+items already picked up from the maps. Time of day, petals, enemies and wild
+critters are not saved.
+
+Desktop saves are JSON files in `critterkingdom/saves` under the user
+config directory, one per slot (`slot1.json` to `slot3.json`); on Linux that
+is `~/.config/critterkingdom/saves`, on a Mac
+`~/Library/Application Support/critterkingdom/saves`. The browser keeps
+them in localStorage under `critterkingdom.save.slot1` to
+`critterkingdom.save.slot3`, so clearing the site's data deletes them.
+
+`-map` still starts on the map you name, at its usual spawn point, but keeps
+the slot's quests and inventory. If a slot holds a save the game cannot
+read, it keeps a copy under `slot<N>-broken` (`slot1-broken.json`, or
+`critterkingdom.save.slot1-broken`) and starts a new game in the slot. A
+save from a newer version of the game is left alone, and that run does not
+save at all.
 
 ## Playing on a tablet during development
 
@@ -54,6 +85,8 @@ address for the same as `-preset little-explorer` and `-peaceful`.
    and `?peaceful=1` to put every enemy to sleep, for example
    `?preset=little-explorer&peaceful=1`. An unknown preset name keeps
    Explorer.
+7. Add `?slot=2` or `?slot=3` to play in another save slot; see
+   [Saving](#saving).
 
 Every reload rebuilds the game, so edit, save and reload the tablet.
 
