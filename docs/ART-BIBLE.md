@@ -579,8 +579,9 @@ stacked just behind the part it replaces (the open `eyes` or the pouting
 other part, and the game keeps a spare part hidden unless a rig shows it: the
 closed eyes for a blink (or the boss's sulk), the happy eyes for joy, and for
 a defeated enemy the happy mouth in place of the pout with the `brows` hidden.
-No rig shows them yet: the only rig, `assets/data/rigs/fox.json`, blinks by
-squashing the open `eyes` in code.
+No rig shows them yet: the playable critters' rigs in `assets/data/rigs/`
+(`fox.json`, `bunny.json`, `hedgehog.json`) blink by squashing the open
+`eyes` in code.
 
 ### Playable critters
 
@@ -595,9 +596,11 @@ and the hedgehog are recoloured copies of the fox with their own ears and tail
 | `hedgehog.svg` | 768 by 256 px | `#b86f50` / `#733e39`, cream face | as the fox, plus `spines` | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` (the muzzle and nose are drawn inside `head`) | `body`, `head`, `ear_left`, `ear_right`, `tail`, `spines` |
 
 The fox's muzzle and nose are their own parts because its rig,
-`assets/data/rigs/fox.json`, bobs them on its walk. A rig may only name parts
-its drawing has (see [Lint](#lint-1)), so split them out of the bunny's or
-hedgehog's `head` the same way before giving either one a rig that names them.
+`assets/data/rigs/fox.json`, bobs them on its walk. The bunny's and
+hedgehog's rigs, `assets/data/rigs/bunny.json` and `hedgehog.json`, name no
+`muzzle` or `nose`. A rig may only name parts its drawing has (see
+[Lint](#lint-1)), so split them out of the bunny's or hedgehog's `head` the
+same way before a rig names them.
 
 ### Villagers
 
@@ -702,15 +705,17 @@ worried brows and a tear, and a little frown.
   the repo. A human with Inkscape 1.x runs `make art` (see the checklist
   below).
 - **The game still draws placeholders.** The player critter is built from
-  parts placed by the hand-written part sheet
-  `assets/sprites/critters/fox/fox.json`, but every part, like the villagers,
+  parts placed by its hand-written part sheet
+  `assets/sprites/critters/<id>/<id>.json` (fox, bunny or hedgehog), but
+  every part, like the villagers,
   wild critters and enemies, is still a shape drawn in code in
   `internal/world/art.go`. The dialogue box draws a placeholder head in code
   instead of the portraits, and nothing in the game shows a sticker yet.
   Follow-up work loads the exported art after a human has exported it.
 - **Exporting `fox.svg` replaces the hand-written `fox.json`.** The drawing
   has every part the hand-written sheet and the rig `assets/data/rigs/fox.json`
-  name, so the rig works unchanged with the exported sheet.
+  name, so the rig works unchanged with the exported sheet. The same goes for
+  `bunny.svg` and `hedgehog.svg` and their hand-written sheets and rigs.
 
 ### Lint
 

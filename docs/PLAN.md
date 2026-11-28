@@ -294,10 +294,12 @@ critterkingdom/
     session/           one playthrough: quest log, inventory, picked-up map items, event bus;
                        answers dialogue conditions and runs dialogue actions  [pure Go]
     critter/           species data, spawn zones, befriend rules            [pure Go]
+    avatar/            playable species, coat colours, preset names, name rule  [pure Go]
     inventory/         items, stickers, companion, weapons                  [pure Go]
     save/              SaveGame struct, versioning, Store interface (localStorage on js, file on desktop)
     i18n/              string tables sv/en, T(key)
     tts/               read-aloud: speechSynthesis on js, no-op elsewhere
+    title/             title scene: Continue, three slots, species, coat and name steps, language flags
     ui/                dialogue box, HUD, backpack, sticker book, virtual pad and paw button (from engine/), 9-slice, buttons
     minigame/          snack time, follow the bounce
     audio/             music and sfx manager, volume, unlock
@@ -321,6 +323,11 @@ Systems emit events (`ItemCollected`, `TalkedTo`, `EnteredArea`,
 sinks and the talker reports each talk; `internal/session` publishes them as
 `EnteredArea`, `ItemCollected` and `TalkedTo` on a synchronous `quest.Bus`,
 which the quest log listens on. The other events come with their systems.
+There is no Boot scene yet: the game starts on the Title scene
+(`internal/title`), a modal base scene that keeps the touch controls away,
+and once a critter is chosen `cmd/game` builds the World scene with
+`world.WithCritter` and swaps it in with `engine.Stack.SetBase`;
+`-title=false` (`?title=0` in the browser) starts straight in the World.
 
 ### 4.3 Key technical decisions
 
@@ -495,7 +502,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 
 ### M7 Kid-proofing and polish: "Ready for the sofa" (2 to 3 weeks)
 
-- [ ] Title: three slots, species and colour picker, preset names, language flags
+- [x] Title: three slots, species and colour picker, preset names, language flags. *Now:* the title writes a new critter (species, coat, name) to its slot and the chosen language and last played slot to the settings, and Continue or a filled slot restores only that critter and starts on the start map; restoring the map, position, quests and inventory waits for save slots and autosave (M3, #46)
 - [ ] "Little Explorer" (5 to 6) and "Explorer" (7 to 9) presets: arrows, hints, enemy scaling, pad or tap
 - [ ] Settings: sound, read-aloud, controls, Peaceful mode
 - [ ] Juice: sparkles, hearts, confetti, soft screen transitions; no harsh flashes

@@ -11,9 +11,10 @@ import "embed"
 // data/strings/sv.json and data/strings/en.json, critters.json, the playable
 // critters' character data data/rigs/<id>.json (fox, bunny and hedgehog) with
 // their placeholder part sheets sprites/critters/<id>/<id>.json, which
-// internal/assets.LoadCharacter joins, the music loops audio/music/*.ogg (internal/assets.LoadMusic) and the sound
-// effects audio/sfx/*.ogg (internal/assets.LoadSound). The critter voices in
-// audio/voices are not embedded.
+// internal/assets.LoadCharacter joins, the music loops audio/music/*.ogg
+// (internal/assets.LoadMusic) and the sound effects audio/sfx/*.ogg
+// (internal/assets.LoadSound). The critter voices in audio/voices are not
+// embedded.
 //
 //go:embed fonts maps critters.json
 //go:embed fonts maps data sprites audio/music audio/sfx
