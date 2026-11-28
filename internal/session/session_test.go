@@ -14,7 +14,8 @@ import (
 const catalogJSON = `[
 	{"id": "berry", "name": {"en": "Berry", "sv": "Bär"}, "icon": "berry"},
 	{"id": "cookie", "name": {"en": "Cookie", "sv": "Kaka"}, "icon": "cookie"},
-	{"id": "grandmas_hat", "name": {"en": "Grandma's Hat", "sv": "Mormors hatt"}, "icon": "hat", "key": true}
+	{"id": "grandmas_hat", "name": {"en": "Grandma's Hat", "sv": "Mormors hatt"}, "icon": "hat", "key": true},
+	{"id": "key", "name": {"en": "Key", "sv": "Nyckel"}, "icon": "key", "key": true}
 ]`
 
 const berryPieJSON = `{
@@ -38,6 +39,17 @@ const missingHatJSON = `{
 		{"type": "talk", "npc": "grandma_hedgehog", "icon": "speech"}
 	],
 	"reward": {"sticker": "hat_hero", "item": "cookie"}
+}`
+
+const gardenGateJSON = `{
+	"id": "garden_gate",
+	"giver": "gardener_mole",
+	"title": {"en": "The Garden Gate", "sv": "Trädgårdsgrinden"},
+	"steps": [
+		{"type": "puzzle", "room": "flower_room", "icon": "flower"},
+		{"type": "talk", "npc": "gardener_mole", "icon": "speech"}
+	],
+	"reward": {"sticker": "gate_opener"}
 }`
 
 // newSession returns a session over the given quest files and catalogJSON.
@@ -168,4 +180,80 @@ func TestSession_QuestItemIsShownOnlyWhileItsQuestIsActiveAndUntilPicked(t *test
 		t.Fatalf("Status after meadow, hat, grandma = %v, want Done", got)
 	}
 	check("quest done", shown{false, false, true})
+}
+
+func TestSession_AKeyDoorOpensOnlyBySpendingAKeyAndStaysOpen(t *testing.T) {
+	s := newSession(t)
+	gate := session.ItemKey{Map: "puzzle_test", ObjectID: 40}
+	shed := session.ItemKey{Map: "puzzle_test", ObjectID: 41}
+
+	if s.UnlockDoor(gate) {
+		t.Fatal("UnlockDoor without a key = true, want false")
+	}
+	if s.DoorOpened(gate) {
+		t.Fatal("DoorOpened after a failed unlock = true, want false")
+	}
+
+	if err := s.Inventory().Add(session.KeyItem, 1); err != nil {
+		t.Fatalf("Add key: %v", err)
+	}
+	if !s.UnlockDoor(gate) {
+		t.Fatal("UnlockDoor with one key = false, want true")
+	}
+	if !s.DoorOpened(gate) {
+		t.Error("DoorOpened after unlocking = false, want true")
+	}
+	if got := s.Inventory().Count(session.KeyItem); got != 0 {
+		t.Errorf("keys held after unlocking = %d, want 0", got)
+	}
+	if s.UnlockDoor(shed) || s.DoorOpened(shed) {
+		t.Error("a second door opened with the key already spent")
+	}
+
+	if err := s.Inventory().Add(session.KeyItem, 1); err != nil {
+		t.Fatalf("Add key: %v", err)
+	}
+	if !s.UnlockDoor(gate) {
+		t.Error("UnlockDoor on the open door = false, want true")
+	}
+	if got := s.Inventory().Count(session.KeyItem); got != 1 {
+		t.Errorf("keys held after unlocking the open door again = %d, want 1 (nothing spent)", got)
+	}
+}
+
+func TestSession_SolvingAPuzzleAdvancesItsQuestStepOnceAndIsRemembered(t *testing.T) {
+	s := newSession(t, gardenGateJSON)
+	if err := s.Log().Start("garden_gate"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+	var solvedEvents int
+	s.Bus().Subscribe(func(e quest.Event) {
+		if e.Kind == quest.PuzzleSolved {
+			solvedEvents++
+		}
+	})
+	room := session.PuzzleKey{Map: "puzzle_test", ID: "flower_room"}
+
+	s.SolvePuzzle(room)
+	want := []quest.Change{{Quest: "garden_gate", Kind: quest.StepAdvanced, Step: 1, Count: 0, Of: 1}}
+	if !reflect.DeepEqual(changes, want) {
+		t.Fatalf("first SolvePuzzle: changes = %+v, want %+v", changes, want)
+	}
+	if !s.PuzzleSolved(room) {
+		t.Error("PuzzleSolved after solving = false, want true")
+	}
+	if s.PuzzleSolved(session.PuzzleKey{Map: "meadow", ID: "flower_room"}) {
+		t.Error("the same puzzle id on another map counts as solved")
+	}
+
+	changes = nil
+	s.SolvePuzzle(room)
+	if len(changes) != 0 || solvedEvents != 1 {
+		t.Errorf("second SolvePuzzle: changes = %+v and %d PuzzleSolved events; want none and 1", changes, solvedEvents)
+	}
+	if step, _, _, _ := s.Log().Progress("garden_gate"); step != 1 {
+		t.Errorf("quest step after solving twice = %d, want 1", step)
+	}
 }

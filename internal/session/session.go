@@ -25,6 +25,16 @@ type ItemKey struct {
 	ObjectID int
 }
 
+// PuzzleKey names one puzzle on one map: the map's name and the puzzle id its
+// pieces share in that map's objects layer.
+type PuzzleKey struct {
+	Map string
+	ID  string
+}
+
+// KeyItem is the catalog id of the item UnlockDoor spends on a key door.
+const KeyItem = "key"
+
 // Session is one playthrough. It is not safe for concurrent use: the game
 // updates it from one goroutine, one tick at a time.
 type Session struct {
@@ -33,12 +43,15 @@ type Session struct {
 	inv       *inventory.Inventory
 	bus       *quest.Bus
 	picked    map[ItemKey]bool
+	solved    map[PuzzleKey]bool
+	opened    map[ItemKey]bool // key doors, by map and door object id
 	onChanges []func(quest.Change)
 }
 
 // New returns a fresh playthrough over the quest definitions defs and the
 // item catalog: every quest not started, an empty inventory, nothing picked
-// up, and the quest log listening on the session's bus.
+// up, no puzzle solved, no key door opened, and the quest log listening on
+// the session's bus.
 func New(defs []quest.Definition, catalog *inventory.Catalog) *Session {
 	s := &Session{
 		log:    quest.NewLog(defs),
@@ -46,6 +59,8 @@ func New(defs []quest.Definition, catalog *inventory.Catalog) *Session {
 		inv:    inventory.New(catalog),
 		bus:    quest.NewBus(),
 		picked: make(map[ItemKey]bool),
+		solved: make(map[PuzzleKey]bool),
+		opened: make(map[ItemKey]bool),
 	}
 	for _, d := range defs {
 		s.quests[d.ID] = true
@@ -97,6 +112,43 @@ func (s *Session) ItemShown(key ItemKey, questID string) bool {
 		return false
 	}
 	return questID == "" || s.log.Status(questID) == quest.Active
+}
+
+// SolvePuzzle remembers the puzzle key as solved for the playthrough and, the
+// first time only, publishes PuzzleSolved with the puzzle's id. Solving it
+// again changes nothing.
+func (s *Session) SolvePuzzle(key PuzzleKey) {
+	if s.solved[key] {
+		return
+	}
+	s.solved[key] = true
+	s.bus.Publish(quest.Event{Kind: quest.PuzzleSolved, ID: key.ID})
+}
+
+// PuzzleSolved reports whether the puzzle key was solved this playthrough.
+func (s *Session) PuzzleSolved(key PuzzleKey) bool {
+	return s.solved[key]
+}
+
+// UnlockDoor opens the key door key: it takes one KeyItem out of the
+// inventory, remembers the door as open for the playthrough, and returns
+// true. A door already open returns true without spending a key. Without a
+// key it returns false and changes nothing, so a key is never spent on a door
+// that stays locked.
+func (s *Session) UnlockDoor(key ItemKey) bool {
+	if s.opened[key] {
+		return true
+	}
+	if err := s.inv.Remove(KeyItem, 1); err != nil {
+		return false
+	}
+	s.opened[key] = true
+	return true
+}
+
+// DoorOpened reports whether the key door key was unlocked this playthrough.
+func (s *Session) DoorOpened(key ItemKey) bool {
+	return s.opened[key]
 }
 
 // EnterArea publishes that the player arrived in area id.
