@@ -532,8 +532,14 @@ func (s *Scene) TimeOfDay() critter.TimeOfDay {
 func (s *Scene) pickVillager() (int, bool) {
 	if len(s.npcs) == 0 {
 		return 0, false
-  }
+	}
+	feet := make([]geom.Vec, len(s.npcs))
+	for i, n := range s.npcs {
+		feet[i] = n.Pos
+	}
+	return entity.PickInteractable(s.player.Pos, s.player.Facing, feet)
 }
+
 // pawTarget returns what the paw would act on now, picked with
 // entity.PickInteractable among the villagers and the shown items, a
 // villager winning on equal distance: the index in s.npcs of a villager, or,

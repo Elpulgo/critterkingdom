@@ -117,7 +117,7 @@ func main() {
 	// every wild critter for the whole run.
 	scene.AddWildCritters(species, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
 	talk.stack = engine.NewStack(scene)
-	talk.conditions = conditions{timeOfDay: scene.TimeOfDay}
+	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
 	game := engine.NewGame(talk.stack, engine.Options{
 		Font:     font,
 		TouchPad: opts.touchPad,
