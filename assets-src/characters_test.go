@@ -1,6 +1,7 @@
 package assetssrc_test
 
 import (
+	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -483,5 +484,157 @@ func TestCharacters_AnEnemyWithoutADrawingIsReportedByID(t *testing.T) {
 	want := `enemy "buzzy_bee" (sprite "enemies/buzzy_bee") has no drawing at sprites/enemies/buzzy_bee.svg`
 	if len(problems) != 1 || problems[0] != want {
 		t.Fatalf("problems = %q, want only %q", problems, want)
+	}
+}
+
+// rigProblems checks every rig in rigsDir against the drawing under
+// root/sprites its "sprite" names, and returns a problem for a rig without a
+// drawing and for each part its animations name that no view of the drawing
+// has. The game refuses such a rig once the drawing is exported over the part
+// sheet.
+func rigProblems(root, rigsDir string) []string {
+	paths, err := filepath.Glob(filepath.Join(rigsDir, "*.json"))
+	if err != nil {
+		return []string{err.Error()}
+	}
+	var problems []string
+	for _, path := range paths {
+		id := strings.TrimSuffix(filepath.Base(path), ".json")
+		data, err := os.ReadFile(path)
+		if err != nil {
+			problems = append(problems, err.Error())
+			continue
+		}
+		var rig struct {
+			Sprite     string `json:"sprite"`
+			Animations map[string][]struct {
+				Parts []string `json:"parts"`
+			} `json:"animations"`
+		}
+		if err := json.Unmarshal(data, &rig); err != nil {
+			problems = append(problems, fmt.Sprintf("rig %q: %v", id, err))
+			continue
+		}
+		if p := missingDrawing(root, "rig", id, rig.Sprite); p != "" {
+			problems = append(problems, p)
+			continue
+		}
+		rel := "sprites/" + rig.Sprite + ".svg"
+		have, err := drawingPartNames(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("rig %q: %s: %v", id, rel, err))
+			continue
+		}
+		var missing []string
+		for _, motions := range rig.Animations {
+			for _, m := range motions {
+				for _, part := range m.Parts {
+					if !have[part] && !slices.Contains(missing, part) {
+						missing = append(missing, part)
+					}
+				}
+			}
+		}
+		slices.Sort(missing)
+		for _, part := range missing {
+			problems = append(problems, fmt.Sprintf("rig %q names part %q, which no view of %s has", id, part, rel))
+		}
+	}
+	return problems
+}
+
+// drawingPartNames returns the part names, without their view prefix, of the
+// <view>_<part> objects in the character drawing at path, leaving out the
+// feet and pivot markers.
+func drawingPartNames(path string) (map[string]bool, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	names := make(map[string]bool)
+	dec := xml.NewDecoder(f)
+	for {
+		tok, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			return names, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		start, ok := tok.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		for _, a := range start.Attr {
+			if a.Name.Space != "" || a.Name.Local != "id" || !partID.MatchString(a.Value) {
+				continue
+			}
+			_, name, _ := strings.Cut(a.Value, "_")
+			if name != "feet" && !strings.HasSuffix(name, "_pivot") {
+				names[name] = true
+			}
+		}
+	}
+}
+
+func TestCharacters_EveryPartARigNamesIsInItsDrawing(t *testing.T) {
+	rigs, err := filepath.Glob("../assets/data/rigs/*.json")
+	if err != nil || len(rigs) == 0 {
+		t.Fatalf("no rigs found in ../assets/data/rigs (err %v)", err)
+	}
+	for _, p := range rigProblems(".", "../assets/data/rigs") {
+		t.Error(p)
+	}
+}
+
+func TestCharacters_ARigThatNamesAPartItsDrawingLacksIsReported(t *testing.T) {
+	drawing := page(384, 128, charView("down", "body", "head", "eyes")+charView("side", "body", "head", "muzzle", "eyes"))
+	tests := []struct {
+		name string
+		rig  string
+		want []string
+	}{
+		{
+			name: "a part found in only one view is enough",
+			rig:  `{"sprite": "critters/frog", "animations": {"walk": [{"parts": ["body", "muzzle"]}]}}`,
+		},
+		{
+			name: "a part in no view is reported once, however many motions name it",
+			rig:  `{"sprite": "critters/frog", "animations": {"idle": [{"parts": ["nose"]}], "walk": [{"parts": ["head", "nose"]}, {"parts": ["feet", "nose"]}]}}`,
+			want: []string{
+				`rig "frog" names part "feet", which no view of sprites/critters/frog.svg has`,
+				`rig "frog" names part "nose", which no view of sprites/critters/frog.svg has`,
+			},
+		},
+		{
+			name: "a rig whose sprite has no drawing",
+			rig:  `{"sprite": "critters/newt", "animations": {"walk": [{"parts": ["body"]}]}}`,
+			want: []string{`rig "frog" (sprite "critters/newt") has no drawing at sprites/critters/newt.svg`},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, "sprites", "critters")
+			rigs := filepath.Join(root, "rigs")
+			for _, d := range []string{dir, rigs} {
+				if err := os.MkdirAll(d, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.WriteFile(filepath.Join(dir, "frog.svg"), []byte(drawing), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(rigs, "frog.json"), []byte(tc.rig), 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			problems := rigProblems(root, rigs)
+
+			if !slices.Equal(problems, tc.want) {
+				t.Fatalf("problems = %q, want %q", problems, tc.want)
+			}
+		})
 	}
 }
