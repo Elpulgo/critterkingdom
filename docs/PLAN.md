@@ -457,7 +457,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] Snack Time mini-game
 - [ ] Sticker Book UI; companion follows (trail) and can be petted
 - [ ] Five critters with their parts and stickers; the "Scared Little Mouse" quest
-- [ ] Sleep in bed to change time of day; night tint
+- [x] Sleep in bed to change time of day; night tint
 
 **Done when** all five critters can be befriended, show up in the book, and one follows you.
 
@@ -981,6 +981,11 @@ Rules of a dialogue file (`internal/dialogue`):
   than two choices.
 - `text` values are string-table keys. Conditions and actions are passed to
   the game unchanged, so the dialogue package knows nothing about quests or
+  flags.
+- The game answers a `{"time": "day"}` or `{"time": "night"}` condition: it
+  holds when it names the current time of day, and any other `time` value is
+  an error, so a typo fails loudly instead of never matching. Other conditions, such as quest
+  conditions, do not hold until their system is wired in.
   flags; `internal/session` interprets them.
 
 Conditions and actions (`internal/session`):

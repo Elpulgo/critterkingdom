@@ -44,6 +44,9 @@ var (
 	missingTile = color.NRGBA{0xff, 0x00, 0xff, 0xff}
 	zoneDebug   = color.NRGBA{0xff, 0x00, 0x44, 0xff}
 	sparkle     = color.NRGBA{0xfe, 0xe7, 0x61, 0xff}
+	// nightTint is the art bible's night tint, deep water blue at 40%
+	// opacity, laid over the world at night.
+	nightTint = color.NRGBA{0x12, 0x4e, 0x89, 0x66}
 )
 
 // wildBodies are the body colours of placeholder wild critters, one picked

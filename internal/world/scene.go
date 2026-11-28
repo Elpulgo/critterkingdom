@@ -37,6 +37,8 @@ const (
 	// lanternRadius is how far the lantern the critter carries on dark maps
 	// reaches, in world pixels.
 	lanternRadius = 56
+	// bedProp is the type of the props the critter sleeps in.
+	bedProp = "bed"
 )
 
 const (
@@ -163,8 +165,8 @@ type Scene struct {
 	wild    []*wildCritter
 	// actors is reused by drawOrder for the things DrawWorld draws.
 	actors []actor
-	// timeOfDay decides which species are about; it stays critter.Day until
-	// day and night exist.
+	// timeOfDay decides which species are about and whether the world is
+	// tinted; it starts as critter.Day and flips each time the critter sleeps.
 	timeOfDay critter.TimeOfDay
 	mask      lightMask // darkness drawn over dark maps
 }
@@ -469,8 +471,9 @@ func (s *Scene) reachTapTarget() bool {
 	return true
 }
 
-// paw starts an interaction with the villager or picks up the shown item the
-// critter would pick, or hops and greets when there is neither.
+// paw starts an interaction with the villager the critter would pick, or
+// sleeps when there is none and a bed is in front of it, or hops and greets
+// when there is neither.
 func (s *Scene) paw() {
 	if i, isItem, ok := s.pawTarget(); ok {
 		if isItem {
@@ -480,11 +483,57 @@ func (s *Scene) paw() {
 		}
 		return
 	}
+	if s.bedInReach() {
+		s.sleep()
+		return
+	}
 	if s.player.Hop() {
 		s.greet = greetTime
 	}
 }
 
+// bedInReach reports whether the paw would reach a bed: a prop of type bed
+// whose rectangle's point nearest the critter's feet the critter would pick
+// to interact with. Aiming at the nearest point rather than the middle lets
+// the paw reach a solid bed of any size from any side.
+func (s *Scene) bedInReach() bool {
+	props := s.m.ObjectLayer("props")
+	if props == nil {
+		return false
+	}
+	elapsed := s.gameTime()
+	var points []geom.Vec
+	for _, obj := range props.Objects {
+		if propKind(s.m, obj, elapsed) == bedProp {
+			points = append(points, obj.Rect().Clamp(s.player.Pos))
+		}
+	}
+	_, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, points)
+	return ok
+}
+
+// sleep turns day into night and night into day, at once.
+func (s *Scene) sleep() {
+	if s.timeOfDay == critter.Night {
+		s.timeOfDay = critter.Day
+	} else {
+		s.timeOfDay = critter.Night
+	}
+}
+
+// TimeOfDay returns the scene's time of day: day when the scene starts, and
+// changed only by sleeping in a bed.
+func (s *Scene) TimeOfDay() critter.TimeOfDay {
+	return s.timeOfDay
+}
+
+// pickVillager returns the index in s.npcs of the villager the paw would
+// interact with now, and false when there is none.
+func (s *Scene) pickVillager() (int, bool) {
+	if len(s.npcs) == 0 {
+		return 0, false
+  }
+}
 // pawTarget returns what the paw would act on now, picked with
 // entity.PickInteractable among the villagers and the shown items, a
 // villager winning on equal distance: the index in s.npcs of a villager, or,
@@ -614,12 +663,18 @@ func (s *Scene) Lights() []Light {
 	return []Light{{Pos: s.player.Pos.Sub(geom.Vec{Y: focusLift}), Radius: lanternRadius}}
 }
 
-// DrawWorld draws the ground and decor layers, then the props, the shown
-// items, the critter, the villagers, the wild critters and the enemies back
-// to front by the Y of
-// their feet (see drawOrder), then the enemies' spores and the above layer,
-// and on a dark map covers them with darkness except where the lights from
-// Lights shine.
+// NightTint reports whether the world is drawn tinted blue: at night on any
+// map that is not dark. A dark map keeps only its darkness and lantern.
+func (s *Scene) NightTint() bool {
+	return s.timeOfDay == critter.Night && !s.m.Dark
+}
+
+// DrawWorld draws the ground and decor layers, then the props, the critter,
+// the villagers, the wild critters and the enemies back to front by the Y of
+// their feet (see drawOrder), then the enemies' spores and the above layer.
+// When NightTint is true it covers the view with the night tint; on a dark
+// map it covers the view with darkness except where the lights from Lights
+// shine.
 func (s *Scene) DrawWorld(c engine.Canvas) {
 	c.Image.Fill(ink)
 	s.pen.begin(c, s.camera)
@@ -650,6 +705,9 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 	}
 	s.drawSpores(view)
 	drawTileLayer(&s.pen, s.m, s.m.TileLayer("above"), c0, r0, c1, r1, elapsed)
+	if s.NightTint() {
+		s.pen.rect(view.Min.X, view.Min.Y, s.viewSize.X, s.viewSize.Y, nightTint)
+	}
 	if s.m.Dark {
 		s.mask.draw(c, s.camera, s.viewSize, s.Lights())
 	}

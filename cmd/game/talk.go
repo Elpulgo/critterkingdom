@@ -1,10 +1,14 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
 	"log"
 
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
+	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/dialogue"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
@@ -21,6 +25,9 @@ type talker struct {
 	dialogues map[string]*dialogue.Dialogue
 	session   *session.Session
 	stack     *engine.Stack
+	// conditions answers the dialogues' `if` conditions; it is filled in
+	// once the scene exists, like stack.
+	conditions conditions
 }
 
 // interact is the world's interaction sink: it starts a conversation with
@@ -40,10 +47,53 @@ func (t *talker) interact(in world.Interaction) {
 		log.Printf("talk to %q: no dialogue file", in.NPC)
 		return
 	}
-	r, err := dialogue.Start(d, t.session, t.session)
+	r, err := dialogue.Start(d, t.session, t.conditions, noQuests{})
 	if err != nil {
 		log.Printf("talk to %q: %v", in.NPC, err)
 		return
 	}
 	t.stack.Push(ui.NewDialogue(t.font, r, in.NPC, i18n.T))
+}
+
+// errNoQuests is returned for every dialogue action until quests are wired
+// in.
+var errNoQuests = errors.New("quest actions are not wired in yet")
+
+// noQuests stands in for the quest system as the dialogues' actions until it
+// is wired in: every action fails naming itself, so nothing is pretended to
+// have happened.
+type noQuests struct{}
+
+// Do fails, naming the action.
+func (noQuests) Do(a dialogue.Action) error {
+	return fmt.Errorf("action %s: %w", a, errNoQuests)
+}
+
+// conditions answers the dialogues' `if` conditions from the game's state.
+// A {"time": "day"} or {"time": "night"} condition holds when it names the
+// scene's time of day. Every other condition, such as a quest condition,
+// does not hold until its system is wired in, so the node stays dormant.
+type conditions struct {
+	timeOfDay func() critter.TimeOfDay
+}
+
+// Holds reports whether c holds. A `time` condition naming anything but day
+// or night is an error, so a typo fails loudly instead of never matching.
+func (cs conditions) Holds(c dialogue.Condition) (bool, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(c, &fields); err != nil {
+		return false, nil
+	}
+	raw, ok := fields["time"]
+	if !ok {
+		return false, nil
+	}
+	var want critter.TimeOfDay
+	if err := json.Unmarshal(raw, &want); err != nil {
+		return false, fmt.Errorf("time condition %s: %w", raw, err)
+	}
+	if want != critter.Day && want != critter.Night {
+		return false, fmt.Errorf("time condition: unknown time of day %q; want %q or %q", want, critter.Day, critter.Night)
+	}
+	return cs.timeOfDay() == want, nil
 }
