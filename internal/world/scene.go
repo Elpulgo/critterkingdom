@@ -37,19 +37,20 @@ const (
 	// lanternRadius is how far the lantern the critter carries on dark maps
 	// reaches, in world pixels.
 	lanternRadius = 56
+	// swingDamage is how many hit points a swing of the stick takes off each
+	// enemy it hits.
+	swingDamage = 1
+	// napTime is how long the critter sleeps where it lost its last petal
+	// before it wakes at the map's entrance, in game time. A starting value
+	// to tune in playtests.
+	napTime = 1500 * time.Millisecond
 	// bedProp is the type of the props the critter sleeps in.
 	bedProp = "bed"
 )
 
 const (
-	titleTextSize  = 34 // CSS pixels
-	titleWeight    = 600
-	bubbleTextSize = 26 // CSS pixels
-	bubbleWeight   = 500
-	// greetTime is how long the greeting stays up after a hop, in seconds.
-	greetTime = 1.5
-	// greetFade is how long the greeting takes to fade out, in seconds.
-	greetFade = 0.2
+	titleTextSize = 34 // CSS pixels
+	titleWeight   = 600
 	// titleWalk is how long the critter walks before the title fades, in
 	// seconds, and titleFade is how long the fade takes.
 	titleWalk = 0.6
@@ -64,6 +65,10 @@ const (
 	tapBelow     = 2
 )
 
+// enemyTapMargin is how far a press may land outside a live enemy's sprite
+// box, on each side, and still tap the enemy: generous for small fingers.
+const enemyTapMargin = 4
+
 // Interaction is an interaction the critter started with a villager. NPC is
 // the villager's id.
 type Interaction struct {
@@ -72,11 +77,12 @@ type Interaction struct {
 
 // Scene is the world scene: a Tiled map where the critter walks around,
 // collides with solid scenery, talks to the villager or picks up the item in
-// front of it, or hops and says hello, when the paw button is pressed, picks
-// up the items it walks over, moves to another map when it
-// walks into a warp, and meets the map's enemies. When enemy hazards take its
-// last petal it naps: it wakes at the spot it entered the map at with full
-// petals, and the enemies reset.
+// front of it, sleeps in the bed in front of it, or otherwise swings its
+// stick at the map's enemies when the paw button is pressed, picks up the
+// items it walks over, moves to another map when it walks into a warp, and
+// meets the map's enemies. When enemy hazards take its last petal it naps: it
+// sleeps on the spot for napTime, then wakes at the spot it entered the map
+// at with full petals, and the enemies reset.
 type Scene struct {
 	load     MapLoader
 	mapName  string // the name m was loaded under
@@ -91,9 +97,22 @@ type Scene struct {
 	elapsed  float64 // total elapsed seconds, for tile animations and the clock
 
 	// loadCharacter loads the critter's character in NewScene, and animator
-	// plays its idle and walk.
+	// plays its idle and walk, with the action chosen each tick on top.
 	loadCharacter CharacterLoader
 	animator      *anim.Animator
+	// action is the animation the animator shows on top of idle and walk
+	// this tick (anim.AnimNap, anim.AnimSwing, anim.AnimHurt or "" for none),
+	// actionTime how many seconds into it.
+	action     string
+	actionTime float64
+	// hurt is true once a hazard has taken a petal, and hurtAt is the game
+	// time of the latest such hit: the hurt action plays from it for
+	// combat.InvulnerableFor.
+	hurt   bool
+	hurtAt time.Duration
+	// napAt is the game time the hit that took the last petal landed, when
+	// the current or latest nap began.
+	napAt time.Duration
 
 	// clock returns elapsed as game time; health and every enemy read it.
 	clock     combat.Clock
@@ -105,6 +124,9 @@ type Scene struct {
 	peaceful bool
 	onDefeat func(combat.EnemyDefeated)
 	enemies  []*entity.Enemy
+	// swingHit holds the enemies the swing under way has already hit, so
+	// each takes at most one hit per swing.
+	swingHit []*entity.Enemy
 	// audio hears each map's music track and every tick's walking; nil
 	// without WithAudio.
 	audio Audio
@@ -128,6 +150,9 @@ type Scene struct {
 	// tapTarget is the villager the critter walks to because it was tapped,
 	// or nil. Reaching it starts an interaction.
 	tapTarget *entity.NPC
+	// tapEnemy is the enemy the critter walks to and swings at because it
+	// was tapped, or nil. It is dropped once the enemy is defeated.
+	tapEnemy *entity.Enemy
 
 	// pending is the interaction started and not yet taken with
 	// TakeInteraction, or nil. lastNPC is the id of the villager last
@@ -153,11 +178,9 @@ type Scene struct {
 	resume  bool
 
 	walked     float64 // seconds the critter has spent walking
-	greet      float64 // seconds left of the greeting
 	titleAlpha float64
 
-	titleFace  *text.GoTextFace
-	bubbleFace *text.GoTextFace
+	titleFace *text.GoTextFace
 
 	// species and rng are set by AddWildCritters; with rng nil the scene has
 	// no wild critters.
@@ -205,7 +228,6 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		titleAlpha: 1,
 		timeOfDay:  critter.Day,
 		titleFace:  engine.NewFace(font, titleTextSize, titleWeight),
-		bubbleFace: engine.NewFace(font, bubbleTextSize, bubbleWeight),
 	}
 	s.clock = s.now
 	s.health = combat.NewHealth(s.clock)
@@ -308,8 +330,9 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	s.entrance = entrance
 	s.enemies = enemies
 	s.resetWildCritters()
-	// A tapped villager belongs to the map before.
+	// A tapped villager or enemy belongs to the map before.
 	s.tapTarget = nil
+	s.tapEnemy = nil
 	spawns := m.NPCs()
 	s.npcs = make([]*entity.NPC, 0, len(spawns))
 	for _, sp := range spawns {
@@ -351,11 +374,18 @@ func (s *Scene) followWarp() error {
 
 // Update moves the critter, the villagers, the enemies and the camera by one
 // tick, starts an interaction when the critter reaches a villager it was
-// tapped towards, moves the critter to another map when its feet end the
-// tick inside a warp, and picks up every shown item its feet are then within
-// entity.PickupReach of. Enemy hazards touching the critter take its petals, and
-// the tick they take the last one the critter naps. The scene's audio, if
-// any, hears whether the critter walked this tick. It returns an error when
+// tapped towards, swings at an enemy it was tapped towards once in reach until
+// the enemy is defeated, moves the critter to another map when its feet end
+// the tick inside a warp, and picks up every shown item its feet are then
+// within entity.PickupReach of. A swing under way hits every enemy its box
+// touches, once per swing, and the critter's animator shows the swing until
+// it ends. Enemy hazards touching the critter take its petals, after which
+// the animator shows the hurt action for the invulnerability second (a swing
+// takes its place while under way). From the tick they take the last one the
+// critter naps where it is for napTime, showing the nap action, with move,
+// pointer and paw input ignored and no swing hitting; then it wakes at the
+// map's entrance. The scene's audio, if any, hears whether the critter walked
+// this tick. It returns an error when
 // that warp's target map or spawn does not exist, or the map has an enemy
 // without a definition.
 func (s *Scene) Update(f engine.Frame) error {
@@ -366,11 +396,23 @@ func (s *Scene) Update(f engine.Frame) error {
 	if !in.Pointing {
 		s.awaitRelease = false
 	}
-	s.steer(in, pressed)
-	if in.Paw {
-		s.paw()
+	napping := s.health.Napping()
+	move := in.Move
+	chasing := false
+	if napping {
+		// A napping critter hears no input.
+		move = geom.Vec{}
+	} else {
+		chasing = s.steer(in, pressed)
+		if in.Paw {
+			s.paw()
+		}
 	}
-	s.player.Update(f.DT, in.Move, s.walkable)
+	// The swing box is live on every tick a swing is under way at the start
+	// of, the tick it starts and the tick it ends included, unless the
+	// critter is napping.
+	swinging := s.player.Swinging() && !napping
+	s.player.Update(f.DT, move, s.walkable)
 	if err := s.followWarp(); err != nil {
 		return err
 	}
@@ -383,10 +425,16 @@ func (s *Scene) Update(f engine.Frame) error {
 			s.tapTarget = nil
 		}
 	}
+	if chasing && s.tapEnemy != nil {
+		if _, walking := s.player.Target(); !walking && !s.inSwingReach(s.tapEnemy) {
+			// A wall stopped this tick's walk to the tapped enemy.
+			s.tapEnemy = nil
+		}
+	}
 	for _, n := range s.npcs {
 		n.Update(f.DT, s.player.Pos)
 	}
-	s.updateEnemies()
+	s.updateEnemies(swinging)
 	if s.health.Napping() {
 		if err := s.nap(); err != nil {
 			return err
@@ -398,16 +446,37 @@ func (s *Scene) Update(f engine.Frame) error {
 	if s.audio != nil {
 		s.audio.Tick(f.DT, s.player.Moved())
 	}
-	s.greet = math.Max(0, s.greet-f.DT)
 	if s.walked >= titleWalk {
 		s.titleAlpha = math.Max(0, s.titleAlpha-f.DT/titleFade)
 	}
 	s.animator.Update(f.DT, s.player.Moved())
+	s.action, s.actionTime = s.pickAction()
+	s.animator.SetAction(s.action, s.actionTime)
 
 	s.viewSize = geom.Vec{X: float64(f.View.W), Y: float64(f.View.H)}
 	focus := s.player.Pos.Sub(geom.Vec{Y: focusLift})
 	s.camera = engine.SmoothCameraFor(focus, f.View.W, f.View.H, s.bounds, f.View.Scale)
 	return nil
+}
+
+// pickAction returns the action the animator shows on top of idle and walk,
+// and how many seconds into it: the nap while napping, otherwise the swing
+// while one is under way, otherwise the hurt action until
+// combat.InvulnerableFor has passed since a hazard last took a petal,
+// otherwise none.
+func (s *Scene) pickAction() (string, float64) {
+	if s.health.Napping() {
+		return anim.AnimNap, (s.now() - s.napAt).Seconds()
+	}
+	if s.player.Swinging() {
+		return anim.AnimSwing, s.player.SwingProgress() * entity.SwingTime
+	}
+	if s.hurt {
+		if since := s.now() - s.hurtAt; since < combat.InvulnerableFor {
+			return anim.AnimHurt, since.Seconds()
+		}
+	}
+	return "", 0
 }
 
 // walkToPointer walks the critter to p, the pointer's world position, around
@@ -439,20 +508,29 @@ func (s *Scene) walkToPointer(p geom.Vec) {
 }
 
 // steer turns this tick's movement input into where the critter goes. The
-// stick or keys win and drop a tapped villager. A press on a villager makes
-// it the tap target, which the critter walks to until it is in reach; a
-// press anywhere else drops the target and, like a held pointer, walks the
-// critter to the point.
-func (s *Scene) steer(in engine.Input, pressed bool) {
+// stick or keys win and drop a tapped villager or enemy. A press on a
+// villager makes it the tap target, which the critter walks to until it is in
+// reach; otherwise a press on a live enemy makes it the tapped enemy, which
+// the critter walks to and swings at until it is defeated (see
+// chaseTapEnemy); a press anywhere else drops both and, like a held pointer,
+// walks the critter to the point. It returns true when it walked the critter
+// toward the tapped enemy this tick.
+func (s *Scene) steer(in engine.Input, pressed bool) bool {
 	if !in.Move.IsZero() {
 		s.tapTarget = nil
-		return
+		s.tapEnemy = nil
+		return false
 	}
 	if pressed && !s.awaitRelease {
 		point := s.camera.Add(in.Point)
 		s.tapTarget = s.villagerAt(point)
-		if s.tapTarget != nil {
-			// The rest of this press walks to the villager, not the point.
+		s.tapEnemy = nil
+		if s.tapTarget == nil {
+			s.tapEnemy = s.enemyAt(point)
+		}
+		if s.tapTarget != nil || s.tapEnemy != nil {
+			// The rest of this press walks to the villager or the enemy,
+			// not the point.
 			s.awaitRelease = true
 		}
 	}
@@ -460,11 +538,68 @@ func (s *Scene) steer(in engine.Input, pressed bool) {
 		if !s.reachTapTarget() {
 			s.player.WalkTo(s.tapTarget.Pos)
 		}
-		return
+		return false
+	}
+	if s.tapEnemy != nil {
+		return s.chaseTapEnemy()
 	}
 	if in.Pointing && !s.awaitRelease {
 		s.walkToPointer(s.camera.Add(in.Point))
 	}
+	return false
+}
+
+// enemyAt returns the live enemy whose sprite box, grown by enemyTapMargin on
+// each side, holds the world point p, the one standing lowest in the view
+// when boxes overlap, as it is drawn on top, or nil when there is none.
+func (s *Scene) enemyAt(p geom.Vec) *entity.Enemy {
+	var hit *entity.Enemy
+	for _, e := range s.enemies {
+		if e.Defeated() || !e.Box().Inset(-enemyTapMargin).Contains(p) {
+			continue
+		}
+		if hit == nil || e.Pos.Y >= hit.Pos.Y {
+			hit = e
+		}
+	}
+	return hit
+}
+
+// chaseTapEnemy moves the critter on against the tapped enemy, dropping it
+// once it is defeated. In swing reach of the enemy the critter stops and,
+// when no swing is under way, swings straight at it. Out of reach it walks
+// toward the enemy in a straight line, and chaseTapEnemy returns true.
+func (s *Scene) chaseTapEnemy() bool {
+	e := s.tapEnemy
+	if e.Defeated() {
+		s.tapEnemy = nil
+		return false
+	}
+	if !s.inSwingReach(e) {
+		s.player.WalkTo(e.Pos)
+		// This walk is no pointer route for walkToPointer to retarget.
+		s.planned = false
+		return true
+	}
+	s.player.Place(s.player.Pos)
+	if !s.player.Swinging() {
+		s.startSwing(s.aimAt(e))
+	}
+	return false
+}
+
+// aimAt returns the direction from the swing's origin to the centre of e's
+// hurt-box.
+func (s *Scene) aimAt(e *entity.Enemy) geom.Vec {
+	hb := e.HurtBox()
+	return hb.Min.Add(hb.Max).Scale(0.5).Sub(s.player.SwingOrigin())
+}
+
+// inSwingReach reports whether a swing aimed from the critter straight at e
+// would hit it: the swing box along aimAt overlaps e's hurt-box.
+func (s *Scene) inSwingReach(e *entity.Enemy) bool {
+	box := combat.SwingBox(s.player.SwingOrigin(), s.aimAt(e), entity.StickLength)
+	return combat.Overlap(box, e.HurtBox())
 }
 
 // villagerAt returns the villager whose tap box holds the world point p, the
@@ -501,8 +636,10 @@ func (s *Scene) reachTapTarget() bool {
 }
 
 // paw starts an interaction with the villager the critter would pick, or
-// sleeps when there is none and a bed is in front of it, or hops and greets
-// when there is neither.
+// paw starts an interaction with the villager or picks up the item the
+// critter would pick, sleeps when there is none and a bed is in front of it,
+// or swings the stick when there is neither, aimed by combat.Aim along the
+// facing at the live enemies. A swing is not started while one is under way.
 func (s *Scene) paw() {
 	if i, isItem, ok := s.pawTarget(); ok {
 		if isItem {
@@ -516,8 +653,24 @@ func (s *Scene) paw() {
 		s.sleep()
 		return
 	}
-	if s.player.Hop() {
-		s.greet = greetTime
+	if s.player.Swinging() {
+		return
+	}
+	var targets []geom.Vec
+	for _, e := range s.enemies {
+		if !e.Defeated() {
+			hb := e.HurtBox()
+			targets = append(targets, hb.Min.Add(hb.Max).Scale(0.5))
+		}
+	}
+	s.startSwing(combat.Aim(s.player.SwingOrigin(), s.player.Facing.Dir(), targets))
+}
+
+// startSwing swings the stick along dir, with no enemy hit by it yet, unless
+// a swing is under way.
+func (s *Scene) startSwing(dir geom.Vec) {
+	if s.player.Swing(dir) {
+		s.swingHit = s.swingHit[:0]
 	}
 }
 
@@ -650,17 +803,29 @@ func (s *Scene) TakeInteraction() (Interaction, bool) {
 	return in, true
 }
 
-// updateEnemies steps every enemy toward the critter, lets each hazard that
-// touches the critter's hurt-box hit it for the enemy's damage, and drops the
-// enemies that have run off after their defeat.
-func (s *Scene) updateEnemies() {
+// updateEnemies steps every enemy toward the critter, hits each enemy whose
+// hurt-box the swing box touches for 1 damage when swinging is true and the
+// swing has not hit it yet, lets each hazard that touches the critter's
+// hurt-box hit it for the enemy's damage, recording the time of a hit that
+// takes petals for the hurt action, and of one that takes the last petal for
+// the nap, and drops the enemies that have run off after their defeat.
+func (s *Scene) updateEnemies(swinging bool) {
 	hurt := s.player.HurtBox()
+	swing := s.player.SwingBox()
 	kept := s.enemies[:0]
 	for _, e := range s.enemies {
 		e.Update(s.player.Pos, s.walkable)
+		if swinging && !slices.Contains(s.swingHit, e) && combat.Overlap(e.HurtBox(), swing) {
+			if e.Hit(swingDamage) {
+				s.swingHit = append(s.swingHit, e)
+			}
+		}
 		for _, h := range e.Hazards() {
-			if combat.Overlap(h, hurt) {
-				s.health.Hit(e.Def().Damage)
+			if combat.Overlap(h, hurt) && s.health.Hit(e.Def().Damage) {
+				s.hurt, s.hurtAt = true, s.now()
+				if s.health.Napping() {
+					s.napAt = s.now()
+				}
 			}
 		}
 		if !e.Gone() {
@@ -671,17 +836,23 @@ func (s *Scene) updateEnemies() {
 	s.enemies = kept
 }
 
-// nap wakes the critter at the spot it entered the map at, with full petals,
-// and rebuilds every enemy of the map at its start. Pointer walking waits for
-// a release, as after a warp.
+// nap keeps the napping critter asleep where it is until napTime has passed
+// since its last petal was lost: a walk under way stops and a tapped villager
+// or enemy is no longer walked to. Then it wakes the critter at the spot it entered
+// the map at, with full petals, and rebuilds every enemy of the map at its
+// start. Pointer walking waits for a release, as after a warp.
 func (s *Scene) nap() error {
+	if s.now()-s.napAt < napTime {
+		s.player.Place(s.player.Pos)
+		s.tapTarget = nil
+		s.tapEnemy = nil
+		return nil
+	}
 	enemies, err := s.spawnEnemies(s.m)
 	if err != nil {
 		return fmt.Errorf("map %q: %w", s.mapName, err)
 	}
 	s.player.Place(s.entrance)
-	// A tapped villager is no longer walked to after a nap.
-	s.tapTarget = nil
 	s.enemies = enemies
 	s.health.Wake()
 	s.awaitRelease = true
@@ -689,8 +860,8 @@ func (s *Scene) nap() error {
 }
 
 // Lights returns the light sources of the current map: on a dark map the
-// lantern the critter carries, centred on its body at the camera's focus and
-// unmoved by a hop; on any other map none.
+// lantern the critter carries, centred on its body at the camera's focus; on
+// any other map none.
 func (s *Scene) Lights() []Light {
 	if !s.m.Dark {
 		return nil
@@ -839,14 +1010,29 @@ func (s *Scene) drawSpores(view geom.Rect) {
 }
 
 // drawPlayer draws the critter from the parts of the view it faces, posed by
-// its animator, mirrored for the side view facing left, and lifted by its hop.
+// its animator and mirrored for the side view facing left, and during a swing
+// the stick and swoosh: behind the critter for a swing up, in front of it
+// otherwise. A napping critter shows no swing and has a sleep mark above it.
 func (s *Scene) drawPlayer() {
 	view, mirrored := s.player.Facing.View()
 	poses := s.animator.Pose(view)
 	for i := range poses {
 		poses[i].Mirrored = mirrored
 	}
-	drawCritter(&s.pen, s.player.Pos, s.player.HopHeight(), poses)
+	p := s.player
+	napping := s.health.Napping()
+	swinging := p.Swinging() && !napping
+	behind := swinging && p.Facing == entity.FacingUp
+	if behind {
+		drawSwing(&s.pen, p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
+	}
+	drawCritter(&s.pen, p.Pos, poses)
+	if swinging && !behind {
+		drawSwing(&s.pen, p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
+	}
+	if napping {
+		drawSleepMark(&s.pen, p.Pos.X+5, p.Pos.Y-critterHeight-1)
+	}
 }
 
 // drawWild draws one wild critter, with twinkling stars around it if it is
@@ -864,18 +1050,18 @@ func (s *Scene) drawWild(w *wildCritter) {
 	}
 }
 
-// DrawUI draws the title, the "…" bubble over the villager the paw would
-// talk to and the greeting bubble at full screen resolution, in the current
-// language of i18n.
+// DrawUI draws the title and, unless the critter is napping, the "…" bubble
+// over the villager the paw would talk to at full screen resolution, in the
+// current language of i18n.
 func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if s.titleAlpha > 0 {
 		s.drawTitle(screen, ui)
 	}
+	if s.health.Napping() {
+		return
+	}
 	if i, isItem, ok := s.pawTarget(); ok && !isItem {
 		s.drawTalkBubble(screen, ui, s.npcs[i])
-	}
-	if s.greet > 0 {
-		s.drawGreeting(screen, ui)
 	}
 }
 
@@ -886,27 +1072,6 @@ func (s *Scene) drawTitle(screen *ebiten.Image, ui engine.UI) {
 	x, y := float64(screen.Bounds().Dx())/2, 24*u
 	engine.DrawText(screen, title, s.titleFace, x+3*u, y+3*u, text.AlignCenter, fade(cocoa, 0.6*s.titleAlpha))
 	engine.DrawText(screen, title, s.titleFace, x, y, text.AlignCenter, fade(white, s.titleAlpha))
-}
-
-// drawGreeting draws a speech bubble above the critter's head, kept on the
-// screen when the critter is near an edge.
-func (s *Scene) drawGreeting(screen *ebiten.Image, ui engine.UI) {
-	u := ui.Unit
-	greeting := i18n.T("ui.greeting")
-	s.bubbleFace.Size = bubbleTextSize * u
-	padX, padY, tail, margin := 14*u, 6*u, 10*u, 8*u
-	w := text.Advance(greeting, s.bubbleFace) + 2*padX
-	h := engine.LineHeight(s.bubbleFace) + 2*padY
-
-	head := s.feetInView().Sub(geom.Vec{Y: critterHeight + s.player.HopHeight() + 1})
-	hx, hy := ui.View.ViewToScreen(head)
-	sw := float64(screen.Bounds().Dx())
-	x := math.Max(w/2+margin, math.Min(hx, sw-w/2-margin))
-	bottom := math.Max(hy-tail, h+margin)
-
-	alpha := s.greet / greetFade
-	fillBubble(screen, float32(x), float32(bottom), float32(w), float32(h), float32(12*u), float32(hx), float32(tail), fade(white, alpha))
-	engine.DrawText(screen, greeting, s.bubbleFace, x, bottom-h+padY, text.AlignCenter, fade(cocoa, alpha))
 }
 
 // drawTalkBubble draws a small bubble with three dots above n's head, kept
