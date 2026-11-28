@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <!-- Portrait of Baker Badger, neutral face: calm open eyes and a gentle smile.
+       160 by 160 CSS px (320 by 320 px at 2 px per CSS px), head and shoulders on the
+       style sheet's portrait card, shown beside the dialogue panel. The three faces
+       (neutral, happy, sad) are copies that differ only inside the "eyes" and "mouth"
+       groups; everything else stays identical so the faces remain one character. -->
+
+  <!-- The style sheet's portrait card: peach #e8b796 with a cream #ead4aa inner card -->
+  <rect x="0" y="0" width="320" height="320" rx="36" fill="#e8b796"/>
+  <rect x="16" y="16" width="288" height="288" rx="24" fill="#ead4aa"/>
+
+  <!-- Slate #5a6988 shoulders (#3a4466 outline) in his white baker's apron with a pocket -->
+  <g id="shoulders">
+    <path d="M 72 308 C 76 252 112 232 160 232 C 208 232 244 252 248 308 Z" fill="#5a6988" stroke="#3a4466" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="160" cy="284" rx="44" ry="26" fill="#c0cbdc"/>
+    <path d="M 124 250 L 196 250 L 198 306 L 122 306 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 144 276 L 176 276 L 174 292 C 166 298 154 298 146 292 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Small round ears with white tips -->
+  <g id="ears">
+    <circle cx="87.1" cy="122.1" r="18.9" fill="#5a6988" stroke="#3a4466" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="87.1" cy="122.1" r="9.5" fill="#ffffff"/>
+    <circle cx="232.9" cy="122.1" r="18.9" fill="#5a6988" stroke="#3a4466" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="232.9" cy="122.1" r="9.5" fill="#ffffff"/>
+  </g>
+
+  <!-- Big round head with the white badger stripe, white muzzle, rosy cheeks and nose -->
+  <g id="head">
+    <ellipse cx="160" cy="168" rx="91.8" ry="75.6" fill="#5a6988"/>
+    <ellipse cx="124.9" cy="119.4" rx="40.5" ry="18.9" transform="rotate(-14 124.9 119.4)" fill="#8b9bb4"/>
+    <path d="M 92.5 216.6 C 127.6 246.3 205.9 246.3 238.3 203.1 C 249.1 186.9 251.8 168 249.1 151.8 C 254.5 197.7 219.4 243.6 160 243.6 C 127.6 243.6 106 232.8 92.5 216.6 Z" fill="#3a4466"/>
+    <ellipse cx="160" cy="132.9" rx="18.9" ry="45.9" fill="#ffffff"/>
+    <ellipse cx="119.5" cy="195" rx="40.5" ry="29.7" fill="#ffffff"/>
+    <ellipse cx="200.5" cy="195" rx="40.5" ry="29.7" fill="#ffffff"/>
+    <ellipse cx="160" cy="200.4" rx="51.3" ry="35.1" fill="#ffffff"/>
+    <ellipse cx="92.5" cy="195" rx="13.5" ry="8.1" fill="#f6757a"/>
+    <ellipse cx="227.5" cy="195" rx="13.5" ry="8.1" fill="#f6757a"/>
+    <ellipse cx="160" cy="168" rx="91.8" ry="75.6" fill="none" stroke="#3a4466" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="160" cy="186.9" rx="12.2" ry="8.1" fill="#3e2731"/>
+  </g>
+  <!-- His puffy white chef's hat (#c0cbdc outline), sitting a little high so the brows stay clear -->
+  <g id="hat">
+    <circle cx="116.8" cy="68.1" r="29.7" fill="#ffffff" stroke="#c0cbdc" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="203.2" cy="68.1" r="29.7" fill="#ffffff" stroke="#c0cbdc" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="160" cy="51.9" r="35.1" fill="#ffffff" stroke="#c0cbdc" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 103.3 95.1 C 135.7 105.9 184.3 105.9 216.7 95.1 L 219.4 122.1 C 184.3 132.9 135.7 132.9 100.6 122.1 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+
+
+  <!-- Eyes: swapped per face -->
+  <g id="eyes">
+    <ellipse cx="119.5" cy="168" rx="15" ry="19" fill="#181425"/>
+    <circle cx="114" cy="159" r="6" fill="#ffffff"/>
+    <ellipse cx="200.5" cy="168" rx="15" ry="19" fill="#181425"/>
+    <circle cx="195" cy="159" r="6" fill="#ffffff"/>
+  </g>
+  <!-- Mouth: swapped per face -->
+  <g id="mouth">
+    <path d="M 144 203 Q 160 215 176 203" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+  <!-- Card frame 8 px outline (#c28569) -->
+  <rect x="0" y="0" width="320" height="320" rx="36" fill="none" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

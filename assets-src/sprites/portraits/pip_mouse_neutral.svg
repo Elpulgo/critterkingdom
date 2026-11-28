@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <!-- Portrait of Pip the mouse, neutral face: calm open eyes and a gentle smile.
+       160 by 160 CSS px (320 by 320 px at 2 px per CSS px), head and shoulders on the
+       style sheet's portrait card, shown beside the dialogue panel. The three faces
+       (neutral, happy, sad) are copies that differ only inside the "eyes" and "mouth"
+       groups; everything else stays identical so the faces remain one character. -->
+
+  <!-- The style sheet's portrait card: peach #e8b796 with a cream #ead4aa inner card -->
+  <rect x="0" y="0" width="320" height="320" rx="36" fill="#e8b796"/>
+  <rect x="16" y="16" width="288" height="288" rx="24" fill="#ead4aa"/>
+
+  <!-- Pale grey #c0cbdc shoulders (#8b9bb4 outline), white chest and her cosy blue #0099db scarf -->
+  <g id="shoulders">
+    <path d="M 72 308 C 76 252 112 232 160 232 C 208 232 244 252 248 308 Z" fill="#c0cbdc" stroke="#8b9bb4" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="160" cy="284" rx="44" ry="26" fill="#ffffff"/>
+    <path d="M 184 252 C 194 270 196 288 192 304 L 172 302 C 174 286 172 270 164 256 Z" fill="#0099db" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="160" cy="246" rx="74" ry="18" fill="#0099db" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Big round mouse ears with pink insides -->
+  <g id="ears">
+    <circle cx="81.7" cy="105.9" r="37.8" fill="#c0cbdc" stroke="#8b9bb4" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="81.7" cy="105.9" r="18.9" fill="#f6757a"/>
+    <circle cx="238.3" cy="105.9" r="37.8" fill="#c0cbdc" stroke="#8b9bb4" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="238.3" cy="105.9" r="18.9" fill="#f6757a"/>
+  </g>
+
+  <!-- Big round head with white muzzle, rosy cheeks and a pink nose -->
+  <g id="head">
+    <ellipse cx="160" cy="168" rx="91.8" ry="75.6" fill="#c0cbdc"/>
+    <ellipse cx="124.9" cy="119.4" rx="40.5" ry="18.9" transform="rotate(-14 124.9 119.4)" fill="#ffffff"/>
+    <path d="M 92.5 216.6 C 127.6 246.3 205.9 246.3 238.3 203.1 C 249.1 186.9 251.8 168 249.1 151.8 C 254.5 197.7 219.4 243.6 160 243.6 C 127.6 243.6 106 232.8 92.5 216.6 Z" fill="#8b9bb4"/>
+    <ellipse cx="119.5" cy="195" rx="40.5" ry="29.7" fill="#ffffff"/>
+    <ellipse cx="200.5" cy="195" rx="40.5" ry="29.7" fill="#ffffff"/>
+    <ellipse cx="160" cy="200.4" rx="51.3" ry="35.1" fill="#ffffff"/>
+    <ellipse cx="92.5" cy="195" rx="13.5" ry="8.1" fill="#f6757a"/>
+    <ellipse cx="227.5" cy="195" rx="13.5" ry="8.1" fill="#f6757a"/>
+    <ellipse cx="160" cy="168" rx="91.8" ry="75.6" fill="none" stroke="#8b9bb4" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="160" cy="186.9" rx="12.2" ry="8.1" fill="#b55088"/>
+  </g>
+
+
+
+  <!-- Eyes: swapped per face -->
+  <g id="eyes">
+    <ellipse cx="119.5" cy="168" rx="15" ry="19" fill="#181425"/>
+    <circle cx="114" cy="159" r="6" fill="#ffffff"/>
+    <ellipse cx="200.5" cy="168" rx="15" ry="19" fill="#181425"/>
+    <circle cx="195" cy="159" r="6" fill="#ffffff"/>
+  </g>
+  <!-- Mouth: swapped per face -->
+  <g id="mouth">
+    <path d="M 144 203 Q 160 215 176 203" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+  <!-- Card frame 8 px outline (#c28569) -->
+  <rect x="0" y="0" width="320" height="320" rx="36" fill="none" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
