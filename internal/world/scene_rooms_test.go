@@ -2,6 +2,7 @@ package world
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -160,11 +161,16 @@ func TestScene_ALockingRoomWithNoSpawnedEnemyNeverLocks(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			s := newDenScene(t, tc.opts, tc.enemies...)
+			var cleared []RoomCleared
+			opts := append(tc.opts, WithRoomCleared(func(c RoomCleared) { cleared = append(cleared, c) }))
+			s := newDenScene(t, opts, tc.enemies...)
 			walkCheckingDoorOpen(t, s, geom.Vec{X: 1}, func(box geom.Rect) bool { return box.Min.X >= denClearOfDoor+16 })
 			update(t, s, standFrame, 10)
 			if denDoorLocked(s) {
 				t.Errorf("critter standing inside at %v: door locked; want open", s.player.Pos)
+			}
+			if len(cleared) != 0 {
+				t.Errorf("reported %v for a room with no spawned enemy; want nothing", cleared)
 			}
 		})
 	}
@@ -181,5 +187,78 @@ func TestScene_InPeacefulModeALockingRoomWithASleepingEnemyNeverLocks(t *testing
 	update(t, s, standFrame, 10)
 	if denDoorLocked(s) {
 		t.Errorf("critter standing inside at %v: door locked; want open", s.player.Pos)
+	}
+}
+
+// meadowObjects are the den map's objects with the room "meadow" in place of
+// the den: the same area, but it does not lock its doors and has none.
+const meadowObjects = `
+		{"id": 1, "name": "start", "type": "player_spawn", "x": 448, "y": 352, "point": true},
+		{"id": 2, "name": "meadow", "type": "room", "x": 640, "y": 0, "width": 896, "height": 512}`
+
+func TestScene_ClearingARoomReportsItOnceOnTheTickItsLastEnemyIsDefeated(t *testing.T) {
+	tests := []struct {
+		name string
+		want string
+		// start builds the scene with opts and walks the critter where the
+		// case needs it.
+		start func(t *testing.T, opts []Option) *Scene
+	}{
+		{name: "a locking room the critter is locked in", want: "den", start: func(t *testing.T, opts []Option) *Scene {
+			s := newDenScene(t, opts, denSlimes...)
+			walkIntoDen(t, s)
+			return s
+		}},
+		{name: "a room that does not lock its doors", want: "meadow", start: func(t *testing.T, opts []Option) *Scene {
+			objects := strings.Join(append([]string{meadowObjects}, denSlimes...), ",")
+			load := mapsLoader(map[string][]byte{"meadow": roomMap(12, 4, "den", objects, denWalls)})
+			s, err := NewScene(nil, load, "meadow", opts...)
+			if err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+			return s
+		}},
+		{name: "a locking room with sleeping enemies, in Peaceful mode", want: "den", start: func(t *testing.T, opts []Option) *Scene {
+			s := newDenScene(t, append(opts, WithPeaceful()), denSlimes...)
+			for _, e := range s.enemies {
+				if !e.Asleep() {
+					t.Fatalf("enemy at %v awake in Peaceful mode; want asleep", e.Pos)
+				}
+			}
+			return s
+		}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var got []RoomCleared
+			s := tc.start(t, []Option{
+				WithEnemies([]combat.EnemyDef{slimeDef}),
+				WithRoomCleared(func(c RoomCleared) { got = append(got, c) }),
+			})
+			if len(s.enemies) != 2 {
+				t.Fatalf("%d enemies in the room; want 2", len(s.enemies))
+			}
+			first, second := s.enemies[0], s.enemies[1]
+			update(t, s, standFrame, 10)
+			if !first.Hit(1) || !first.Defeated() {
+				t.Fatal("the first slime was not defeated by a hit of 1")
+			}
+			update(t, s, standFrame, 10)
+			if len(got) != 0 {
+				t.Fatalf("after the first of two slimes is defeated: reported %v; want nothing", got)
+			}
+			if !second.Hit(1) || !second.Defeated() {
+				t.Fatal("the second slime was not defeated by a hit of 1")
+			}
+			update(t, s, standFrame, 1)
+			want := []RoomCleared{{Room: tc.want}}
+			if !slices.Equal(got, want) {
+				t.Fatalf("on the tick after the last slime is defeated: reported %v; want %v", got, want)
+			}
+			update(t, s, standFrame, 120)
+			if !slices.Equal(got, want) {
+				t.Errorf("120 ticks later: reported %v; want only %v", got, want)
+			}
+		})
 	}
 }
