@@ -44,7 +44,7 @@ func faceFromTheLeft(s *Scene, w *wildCritter) {
 	s.player.Facing = entity.FacingRight
 }
 
-func TestScene_PawInFrontOfAWildCritterReportsItOnceInsteadOfHopping(t *testing.T) {
+func TestScene_PawInFrontOfAWildCritterReportsItOnceInsteadOfSwinging(t *testing.T) {
 	var got []WildEncounter
 	s := newGladeScene(t, ``, WithWildEncounter(func(e WildEncounter) {
 		got = append(got, e)
@@ -56,6 +56,7 @@ func TestScene_PawInFrontOfAWildCritterReportsItOnceInsteadOfHopping(t *testing.
 		t.Fatalf("Update: %v", err)
 	}
 	afterPaw := slices.Clone(got)
+	swung := s.player.Swinging()
 	standStill(t, s, 30)
 
 	if len(afterPaw) != 1 || afterPaw[0].ID != w.id || afterPaw[0].Species == nil || afterPaw[0].Species.ID != "snail" {
@@ -64,12 +65,12 @@ func TestScene_PawInFrontOfAWildCritterReportsItOnceInsteadOfHopping(t *testing.
 	if len(got) != 1 {
 		t.Errorf("sink calls after 30 more idle ticks = %+v; want only the one from the paw", got)
 	}
-	if h := s.player.HopHeight(); h != 0 || s.greet != 0 {
-		t.Errorf("hop height %v, greeting %v s left; want no hop and no greeting when paw meets a wild critter", h, s.greet)
+	if swung {
+		t.Errorf("the critter swung its stick on the paw tick; want no swing when paw meets a wild critter")
 	}
 }
 
-func TestScene_PawInFrontOfAWildCritterWithoutAnEncounterSinkHopsAndGreets(t *testing.T) {
+func TestScene_PawInFrontOfAWildCritterWithoutAnEncounterSinkSwings(t *testing.T) {
 	s := newGladeScene(t, ``)
 	faceFromTheLeft(s, s.wild[0])
 
@@ -77,8 +78,8 @@ func TestScene_PawInFrontOfAWildCritterWithoutAnEncounterSinkHopsAndGreets(t *te
 		t.Fatalf("Update: %v", err)
 	}
 
-	if h := s.player.HopHeight(); h <= 0 || s.greet <= 0 {
-		t.Errorf("hop height %v, greeting %v s left; want the critter to hop and greet", h, s.greet)
+	if !s.player.Swinging() {
+		t.Errorf("the critter did not swing; want the paw to pass the wild critter by and swing")
 	}
 }
 
