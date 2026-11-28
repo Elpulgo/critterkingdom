@@ -22,6 +22,12 @@ const (
 	locksDoorsProperty = "locks_doors"
 	// doorRoomProperty is the string property of a room_door naming its room.
 	doorRoomProperty = "room"
+
+	// roomLockSound is the sound effect played when a room's doors lock.
+	roomLockSound = "room_lock"
+	// roomUnlockSound is the sound effect played when a locked room is
+	// cleared and its doors open.
+	roomUnlockSound = "room_unlock"
 )
 
 // Room is an area of a map whose enemies the critter can clear. A room with
@@ -193,9 +199,10 @@ func holds(r geom.Rect, pos geom.Vec) bool {
 }
 
 // updateRooms clears each room whose enemies have all been defeated, opening
-// its doors if they were locked and telling the RoomCleared sink, and locks the doors of each room the critter
-// has walked into (see shouldLock) by blocking them in the map's collision
-// grid. A cleared room stays cleared for the rest of the visit.
+// its doors with the unlock chime if they were locked and telling the
+// RoomCleared sink, and locks the doors of each room the critter has walked
+// into (see shouldLock) by blocking them in the map's collision grid, with
+// the lock chime. A cleared room stays cleared for the rest of the visit.
 func (s *Scene) updateRooms() {
 	box := s.player.Box()
 	for i := range s.rooms {
@@ -208,6 +215,7 @@ func (s *Scene) updateRooms() {
 			if r.locked {
 				r.locked = false
 				s.setDoorsBlocked(r.room, false)
+				s.playSound(roomUnlockSound)
 			}
 			if s.onRoomCleared != nil {
 				s.onRoomCleared(RoomCleared{Room: r.room.ID})
@@ -217,7 +225,16 @@ func (s *Scene) updateRooms() {
 		if !r.locked && s.shouldLock(r, box) {
 			r.locked = true
 			s.setDoorsBlocked(r.room, true)
+			s.playSound(roomLockSound)
 		}
+	}
+}
+
+// playSound plays the named sound effect through the scene's audio, if it
+// has any.
+func (s *Scene) playSound(name string) {
+	if s.audio != nil {
+		s.audio.PlaySound(name)
 	}
 }
 

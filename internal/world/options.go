@@ -37,7 +37,8 @@ func WithRoomCleared(sink func(RoomCleared)) Option {
 }
 
 // Audio is what the scene needs from the game's sound: the music track of
-// each map it enters, and once per tick whether the critter walked.
+// each map it enters, once per tick whether the critter walked, and the
+// sound effects of its events, such as a room's doors locking.
 type Audio interface {
 	// SetMusic asks for the map's music track, the map's music property;
 	// "" when the map has none.
@@ -45,6 +46,8 @@ type Audio interface {
 	// Tick reports one tick of dt seconds, walking true when the critter
 	// moved during it.
 	Tick(dt float64, walking bool)
+	// PlaySound plays the named sound effect once, such as "room_lock".
+	PlaySound(name string)
 }
 
 // WithAudio gives the scene a to play the music of each map it enters and to
