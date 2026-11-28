@@ -8,14 +8,11 @@
        Its telegraph before a charge is a shake: the spikes bristle about their base and the
        leaves flap about where they join the body. The tufts are rounded, never sharp. When it
        is defeated the rig hides the brows and shows the spare happy mouth in place of the
-       pout; the happy mouth sits behind the body so only the pout shows here. -->
+       pout; the happy mouth sits in front of the body, just behind the pout, so both
+       mouths overlap in Inkscape. -->
 
   <!-- Down view (facing the camera): x 0 to 192 -->
   <g id="view_down">
-    <!-- Spare happy smile for when it is defeated; hidden behind the body -->
-    <g id="down_mouth_happy">
-      <path d="M 82 140 Q 96 154 110 140" fill="none" stroke="#193c3e" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
-    </g>
     <!-- Crown of five soft rounded thistle tufts behind the top of the body; bristles and
          shakes about its base during the telegraph -->
     <g id="down_spikes">
@@ -63,6 +60,11 @@
     <g id="down_brows">
       <path d="M 56 96 L 84 106" fill="none" stroke="#193c3e" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
       <path d="M 136 96 L 108 106" fill="none" stroke="#193c3e" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy smile for when it is defeated; drawn in front of the body
+         so the rig can show it in place of the pout; overlaps the pout here -->
+    <g id="down_mouth_happy">
+      <path d="M 82 140 Q 96 154 110 140" fill="none" stroke="#193c3e" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
     <!-- Little grumpy pout -->
     <g id="down_mouth">

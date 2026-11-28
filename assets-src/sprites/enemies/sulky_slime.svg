@@ -6,15 +6,12 @@
        mark the point a part squashes or turns about and down_feet marks the ground point under
        the slime. Parts are listed back to front. Its telegraph is a squash and stretch of the
        body about its feet with the shine flashing. When it is defeated the rig hides the brows
-       and shows the spare happy mouth in place of the pout; the happy mouth sits behind the
-       body so only the pout shows here. No fangs, claws or red eyes. -->
+       and shows the spare happy mouth in place of the pout; the happy mouth sits in front of
+       the body, just behind the pout, so both mouths overlap in Inkscape. No fangs, claws or
+       red eyes. -->
 
   <!-- Down view (facing the camera): x 0 to 192 -->
   <g id="view_down">
-    <!-- Spare happy smile for when it is defeated; hidden behind the body -->
-    <g id="down_mouth_happy">
-      <path d="M 80 142 Q 96 158 112 142" fill="none" stroke="#68386c" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
-    </g>
     <!-- Squishy rounded slime body with a plum shade at the bottom right and rosy cheeks;
          squashes and stretches about its feet -->
     <g id="down_body">
@@ -40,6 +37,11 @@
     <g id="down_brows">
       <path d="M 52 100 L 84 110" fill="none" stroke="#68386c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
       <path d="M 140 100 L 108 110" fill="none" stroke="#68386c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy smile for when it is defeated; drawn in front of the body
+         so the rig can show it in place of the pout; overlaps the pout here -->
+    <g id="down_mouth_happy">
+      <path d="M 80 142 Q 96 158 112 142" fill="none" stroke="#68386c" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
     <!-- Little grumpy pout -->
     <g id="down_mouth">

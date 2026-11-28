@@ -7,15 +7,11 @@
        under the mushroom. Parts are listed back to front. Its telegraph before a spore puff is
        the cap puffing up about its base while the stem stretches. When it is defeated the rig
        hides the brows and shows the spare happy mouth in place of the pout; the happy mouth
-       sits behind the body so only the pout shows here. The red is only on the cap, never in
-       the eyes. -->
+       sits in front of the body, just behind the pout, so both mouths overlap in Inkscape.
+       The red is only on the cap, never in the eyes. -->
 
   <!-- Down view (facing the camera): x 0 to 192 -->
   <g id="view_down">
-    <!-- Spare happy smile for when it is defeated; hidden behind the body -->
-    <g id="down_mouth_happy">
-      <path d="M 82 152 Q 96 166 110 152" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
-    </g>
     <!-- Short stem neck under the cap with the shadow of the gills; stretches up about its
          bottom during the telegraph -->
     <g id="down_stem">
@@ -57,6 +53,11 @@
     <g id="down_brows">
       <path d="M 62 112 L 88 120" fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
       <path d="M 130 112 L 104 120" fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy smile for when it is defeated; drawn in front of the body
+         so the rig can show it in place of the pout; overlaps the pout here -->
+    <g id="down_mouth_happy">
+      <path d="M 82 152 Q 96 166 110 152" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
     <!-- Little grumpy pout -->
     <g id="down_mouth">
