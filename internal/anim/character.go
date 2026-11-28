@@ -12,6 +12,13 @@ const (
 	AnimWalk = "walk"
 )
 
+// The animation names a character's data may have, for fights and naps.
+const (
+	AnimSwing = "swing"
+	AnimHurt  = "hurt"
+	AnimNap   = "nap"
+)
+
 // Animation is a named list of shared motions that play together.
 type Animation struct {
 	Name    string
@@ -27,6 +34,11 @@ type Character struct {
 	Layout Layout
 	Idle   Animation
 	Walk   Animation
+	// Swing, Hurt and Nap are optional: a character whose data lacks one
+	// has an empty animation there, which moves nothing.
+	Swing Animation
+	Hurt  Animation
+	Nap   Animation
 }
 
 // characterJSON and motionJSON decode a character's data.
@@ -45,11 +57,13 @@ type motionJSON struct {
 }
 
 // ParseCharacter reads a character's data, which picks the motions, sizes and
-// speeds of its idle and walk animations, and joins it with the character's
-// part layout. It returns an error for malformed JSON, a missing idle or walk
+// speeds of its idle and walk animations (and of its swing, hurt and nap
+// animations when it has them), and joins it with the character's part
+// layout. It returns an error for malformed JSON, a missing idle or walk
 // animation, an animation it does not know, an unknown motion, a period that
-// is not positive, a blink whose duration is not positive and shorter than
-// its period, and a part name found in no view of the layout.
+// is not positive (flatten has none), a blink whose duration is not positive
+// and shorter than its period, and a part name found in no view of the
+// layout.
 func ParseCharacter(layout Layout, data []byte) (Character, error) {
 	var c characterJSON
 	if err := json.Unmarshal(data, &c); err != nil {
@@ -64,7 +78,7 @@ func ParseCharacter(layout Layout, data []byte) (Character, error) {
 
 	anims := make(map[string]Animation, len(c.Animations))
 	for _, name := range names {
-		if name != AnimIdle && name != AnimWalk {
+		if !knownAnimation(name) {
 			return Character{}, fmt.Errorf("anim: character data: unknown animation %q", name)
 		}
 		a, err := parseAnimation(layout, name, c.Animations[name])
@@ -83,7 +97,19 @@ func ParseCharacter(layout Layout, data []byte) (Character, error) {
 		Layout: layout,
 		Idle:   anims[AnimIdle],
 		Walk:   anims[AnimWalk],
+		Swing:  anims[AnimSwing],
+		Hurt:   anims[AnimHurt],
+		Nap:    anims[AnimNap],
 	}, nil
+}
+
+// knownAnimation reports whether name is an animation a character can have.
+func knownAnimation(name string) bool {
+	switch name {
+	case AnimIdle, AnimWalk, AnimSwing, AnimHurt, AnimNap:
+		return true
+	}
+	return false
 }
 
 func parseAnimation(layout Layout, name string, motions []motionJSON) (Animation, error) {
@@ -109,7 +135,7 @@ func checkMotion(layout Layout, m Motion) error {
 	if !knownMotion(m.Kind) {
 		return fmt.Errorf("unknown motion %q", m.Kind)
 	}
-	if !(m.Period > 0) {
+	if m.Kind != Flatten && !(m.Period > 0) {
 		return fmt.Errorf("%s period %v is not positive", m.Kind, m.Period)
 	}
 	if m.Kind == Blink && !(m.Duration > 0 && m.Duration < m.Period) {
