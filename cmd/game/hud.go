@@ -8,6 +8,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/guide"
+	"github.com/Elpulgo/critterkingdom/internal/i18n"
 	"github.com/Elpulgo/critterkingdom/internal/quest"
 	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/ui"
@@ -15,12 +16,14 @@ import (
 )
 
 // hudScene is the base of the game's stack: the world scene with the quest
-// HUD drawn over it: the quest tracker and, when the game has one, the
-// helper arrow. Overlays pushed on the stack draw over the HUD too, and pause
-// it with the world.
+// HUD drawn over it: the quest tracker, the backpack button and, when the
+// game has one, the helper arrow. Overlays pushed on the stack draw over the
+// HUD too, and pause it with the world.
 type hudScene struct {
 	world *world.Scene
 	play  *session.Session
+	// font is the game's font, for the backpack overlay.
+	font *text.GoTextFaceSource
 	// face draws the tracker's counters.
 	face *text.GoTextFace
 	// atlas finds the helper arrow's target; nil shows no arrow.
@@ -31,6 +34,13 @@ type hudScene struct {
 	// overlaid reports whether an overlay is up on the stack, which hides
 	// the arrow. Nil counts as no overlay.
 	overlaid func() bool
+	// push puts an overlay, such as the backpack, on the stack. Nil opens
+	// nothing.
+	push func(engine.Overlay)
+	// holdPointer hides Pointing from the world from a press on the
+	// backpack button until the pointer is released, so the press does not
+	// walk the critter.
+	holdPointer bool
 	// clock is the time the hud has run, in seconds, for the arrow's bob.
 	clock float64
 }
@@ -52,6 +62,7 @@ func newHUDScene(font *text.GoTextFaceSource, scene *world.Scene, play *session.
 	return &hudScene{
 		world: scene,
 		play:  play,
+		font:  font,
 		face:  ui.NewTrackerFace(font),
 		atlas: atlas,
 		here:  guide.Here{NPCPos: scene.NPCPos, ItemShown: shownItems(play)},
@@ -71,10 +82,38 @@ func arrowEnabled(preset combat.Preset, option string) bool {
 	return preset == combat.PresetLittleExplorer
 }
 
-// Update updates the world and moves the hud's clock on.
+// Update opens the backpack on Menu or a tap on the backpack button, then
+// updates the world and moves the hud's clock on. From a press on the button
+// until the pointer is released the world sees no Pointing.
 func (h *hudScene) Update(f engine.Frame) error {
 	h.clock += f.DT
+	in := f.Input
+	onButton := in.Tap && ui.LayoutBackpackButton(f.ScreenW, f.ScreenH, f.Unit).Contains(in.TapAt)
+	if onButton {
+		h.holdPointer = true
+	}
+	if h.holdPointer {
+		if in.Pointing {
+			f.Input.Pointing = false
+			f.Input.Point = geom.Vec{}
+		} else {
+			h.holdPointer = false
+		}
+	}
+	if onButton || in.Menu {
+		h.openBackpack()
+	}
 	return h.world.Update(f)
+}
+
+// openBackpack pushes the backpack with the quest page of the quests as they
+// are now; the world is paused while it is open, so the page does not change.
+func (h *hudScene) openBackpack() {
+	if h.push == nil {
+		return
+	}
+	rows := ui.QuestPageRows(h.play.Log().Entries(), i18n.Language())
+	h.push(ui.NewBackpack(h.font, rows, i18n.T))
 }
 
 // DrawWorld draws the world.
@@ -82,15 +121,19 @@ func (h *hudScene) DrawWorld(c engine.Canvas) {
 	h.world.DrawWorld(c)
 }
 
-// DrawUI draws the world's interface, then the helper arrow and the quest
-// tracker over it. The rows are read from the quest log on every draw, since
-// starting a quest is not reported as a quest change.
+// DrawUI draws the world's interface, then the helper arrow, the quest
+// tracker and, while no overlay is up, the backpack button over it. The rows
+// are read from the quest log on every draw, since starting a quest is not
+// reported as a quest change.
 func (h *hudScene) DrawUI(screen *ebiten.Image, u engine.UI) {
 	h.world.DrawUI(screen, u)
 	entries := h.play.Log().Entries()
 	rows := ui.TrackerRows(entries)
 	h.drawArrow(screen, u, entries, rows)
 	ui.DrawTracker(screen, u, h.face, rows)
+	if h.overlaid == nil || !h.overlaid() {
+		ui.DrawBackpackButton(screen, u)
+	}
 }
 
 // drawArrow draws the helper arrow towards the target of the top tracker

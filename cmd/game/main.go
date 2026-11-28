@@ -129,6 +129,7 @@ func main() {
 	hud := newHUDScene(font, scene, play, atlas)
 	talk.stack = engine.NewStack(hud)
 	hud.overlaid = talk.stack.Overlaid
+	hud.push = talk.stack.Push
 	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
 	game := engine.NewGame(talk.stack, engine.Options{
 		Font:     font,
