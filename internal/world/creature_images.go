@@ -49,9 +49,6 @@ func (s *Scene) drawEnemy(e *entity.Enemy) {
 	flashPoses(poses, e.Flash())
 	s.pen.ellipse(e.Pos.X, e.Pos.Y, 6, 2, shadow)
 	drawCharacterParts(&s.pen, feet, poses, art.images, face)
-	if e.Defeated() {
-		s.drawPoofFlowers(e.Pos.X, e.Pos.Y-combat.EnemySize/2)
-	}
 	if e.Asleep() {
 		s.drawSleepMark(e.Pos.X+5, e.Pos.Y+posedPartsTop(poses)-1)
 	}
@@ -115,7 +112,7 @@ func (s *Scene) drawGrub(g *entity.Grub) {
 		s.pen.ellipse(feet.X, feet.Y-8, 1.4, 1.7, ink)
 	}
 	if g.Friend() {
-		s.drawPoofFlowers(feet.X, feet.Y-12)
+		s.drawFriendFlowers(feet.X, feet.Y-12)
 	}
 }
 
@@ -153,13 +150,20 @@ func (s *Scene) drawSleepMark(x, y float64) {
 }
 
 func drawWorldImage(p *pen, img *ebiten.Image, x, y, w, h float64) {
+	drawWorldImageFaded(p, img, x, y, w, h, 1)
+}
+
+// drawWorldImageFaded draws img stretched over the world box at x, y, w
+// wide and h high, with its opacity multiplied by alpha, from 0 to 1.
+func drawWorldImageFaded(p *pen, img *ebiten.Image, x, y, w, h, alpha float64) {
 	b := img.Bounds()
-	var g ebiten.GeoM
-	g.Scale(w/float64(b.Dx()), h/float64(b.Dy()))
-	g.Translate(x-p.camera.X, y-p.camera.Y)
-	g.Scale(p.c.Scale, p.c.Scale)
-	g.Translate(p.c.OffX, p.c.OffY)
-	p.c.Image.DrawImage(img, &ebiten.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
+	op := ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+	op.GeoM.Scale(w/float64(b.Dx()), h/float64(b.Dy()))
+	op.GeoM.Translate(x-p.camera.X, y-p.camera.Y)
+	op.GeoM.Scale(p.c.Scale, p.c.Scale)
+	op.GeoM.Translate(p.c.OffX, p.c.OffY)
+	op.ColorScale.ScaleAlpha(float32(alpha))
+	p.c.Image.DrawImage(img, &op)
 }
 
 func (s *Scene) drawItem(it ItemSpawn) {

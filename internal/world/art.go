@@ -47,8 +47,8 @@ const (
 	sparkleCount = 3
 	// sparklePace is how fast a star twinkles, in radians per second.
 	sparklePace = 2 * math.Pi / 1.2
-	// enemyReach is how far an enemy's drawing, with its flowers and shake,
-	// can extend beyond its sprite box, in world pixels.
+	// enemyReach is how far an enemy's drawing, with its shake, can extend
+	// beyond its sprite box, in world pixels.
 	enemyReach = 12
 	// itemReach is how far an item's drawing can extend from its position,
 	// in world pixels.

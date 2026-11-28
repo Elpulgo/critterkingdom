@@ -1,6 +1,7 @@
 package world
 
 import (
+	"image/color"
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -63,9 +64,55 @@ func (s *Scene) drawSparkle(x, y, t, phase float64) {
 	}
 }
 
-func (s *Scene) drawPoofFlowers(x, y float64) {
+// drawFriendFlowers draws the ring of flowers around a befriended boss,
+// centred on x, y.
+func (s *Scene) drawFriendFlowers(x, y float64) {
 	for i := 0; i < 6; i++ {
 		a := math.Pi * float64(i) / 3
 		s.drawWorldImage("effects/flower", x+9*math.Cos(a)-3, y+7*math.Sin(a)-3, 6, 6)
 	}
+}
+
+// The sizes of the particles of pops and poofs, in world pixels.
+const (
+	// dotRadius is the radius of a pop's white dot.
+	dotRadius = 1.0
+	// fxFlowerSize is the width and height of a poof's flower.
+	fxFlowerSize = 6.0
+	// fxHeartWidth is the width of a poof's heart.
+	fxHeartWidth = 5.0
+	// fxReach is how far a particle's drawing extends from its position.
+	fxReach = fxFlowerSize / 2
+)
+
+// drawEffects draws the particles of the pops and poofs under way that are
+// near view: a pop's dots in white, a poof's flowers with the flower image
+// and its hearts in petalPink, each faded by its particle's alpha.
+func (s *Scene) drawEffects(view geom.Rect) {
+	near := view.Inset(-fxReach)
+	for _, pt := range s.fx.particles() {
+		if !near.Contains(pt.pos) {
+			continue
+		}
+		switch pt.kind {
+		case particleDot:
+			s.pen.circle(pt.pos.X, pt.pos.Y, dotRadius, fade(white, pt.alpha))
+		case particleFlower:
+			img := engine.RequireImage(s.scenery, "effects/flower")
+			h := fxFlowerSize / 2
+			drawWorldImageFaded(&s.pen, img, pt.pos.X-h, pt.pos.Y-h, fxFlowerSize, fxFlowerSize, pt.alpha)
+		case particleHeart:
+			drawHeart(&s.pen, pt.pos, fxHeartWidth, fade(petalPink, pt.alpha))
+		}
+	}
+}
+
+// drawHeart draws a heart w world pixels wide centred on c: two round lobes
+// on top and a point below.
+func drawHeart(p *pen, c geom.Vec, w float64, clr color.Color) {
+	r := w / 4
+	top := c.Y - w/4
+	p.circle(c.X-r, top, r, clr)
+	p.circle(c.X+r, top, r, clr)
+	p.polygon(clr, c.X-2*r, top+r*0.3, c.X+2*r, top+r*0.3, c.X, c.Y+w/2)
 }

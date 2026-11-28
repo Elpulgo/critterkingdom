@@ -8,6 +8,7 @@ import (
 
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
+	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
 
 // newFeedbackScene returns a scene on the 96 by 80 arena of newDummyScene,
@@ -159,5 +160,115 @@ func TestScene_AHazardThatTakesAPetalPlaysTheOofOnceAndNothingWhileTheCritterIsI
 	}
 	if hits != 1 {
 		t.Errorf("the slime took a petal on %d ticks; want exactly one", hits)
+	}
+}
+
+// burstsUnderWay returns the kind and position of each burst under way in s,
+// with their ages left out.
+func burstsUnderWay(s *Scene) []burst {
+	out := make([]burst, 0, len(s.fx.bursts))
+	for _, b := range s.fx.bursts {
+		out = append(out, burst{kind: b.kind, pos: b.pos})
+	}
+	return out
+}
+
+func TestScene_ASwingHitPopsOnTheEnemyAndTheHitThatDefeatsItAlsoPoofsWhereItStood(t *testing.T) {
+	// The enemy sleeps at (24,56), inside the swing down from the spawn. Its
+	// sprite box is (16,40)-(32,56) and its hurt-box (19.2,43.2)-(28.8,52.8),
+	// both centred on (24,48).
+	tests := []struct {
+		name  string
+		enemy string
+		want  []burst
+	}{
+		{
+			name:  "a hit that leaves the two-HP beast standing pops and does not poof",
+			enemy: "thistle_beast",
+			want:  []burst{{kind: burstPop, pos: geom.Vec{X: 24, Y: 48}}},
+		},
+		{
+			name:  "the hit that defeats the one-HP slime pops and poofs",
+			enemy: "sulky_slime",
+			want: []burst{
+				{kind: burstPop, pos: geom.Vec{X: 24, Y: 48}},
+				{kind: burstPoof, pos: geom.Vec{X: 24, Y: 48}},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newFeedbackScene(t, `,`+enemyObject(2, 24, 56, tt.enemy), true, nil)
+
+			if err := s.Update(pawFrame); err != nil {
+				t.Fatalf("Update: %v", err)
+			}
+
+			if got := burstsUnderWay(s); !slices.Equal(got, tt.want) {
+				t.Errorf("bursts after the swing lands = %+v; want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestScene_AHazardThatTakesAPetalPopsOnTheCritter(t *testing.T) {
+	// The critter stands on the spawn at (24,40), its hurt-box
+	// (19.2,27.2)-(28.8,36.8) centred on (24,32); the slime at (33,40) hops
+	// onto it.
+	s := newFeedbackScene(t, `,`+enemyObject(2, 33, 40, "sulky_slime"), false, nil)
+
+	petals := s.health.Petals()
+	for tick := 1; s.health.Petals() == petals; tick++ {
+		if tick > 100 {
+			t.Fatal("no petal taken in 100 ticks")
+		}
+		if got := burstsUnderWay(s); len(got) != 0 {
+			t.Fatalf("tick %d, before any hit: bursts %+v; want none", tick, got)
+		}
+		if err := s.Update(standFrame); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+	}
+
+	want := []burst{{kind: burstPop, pos: geom.Vec{X: 24, Y: 32}}}
+	if got := burstsUnderWay(s); !slices.Equal(got, want) {
+		t.Errorf("bursts on the tick the petal is taken = %+v; want %+v", got, want)
+	}
+}
+
+func TestScene_ChangingMapLeavesNoPopOrPoofBehind(t *testing.T) {
+	// The one-HP slime sleeps at (24,56), inside the swing down from the spawn
+	// at (24,40); a warp covers (32,32)-(48,48) east of the spawn. The poof
+	// lasts 36 ticks, longer than the 15-tick swing and the 7 ticks of
+	// walking into the warp.
+	load := mapsLoader(map[string][]byte{
+		"arena":  roomMap(6, 5, "arena", villageStart+`,`+enemyObject(2, 24, 56, "sulky_slime")+`,`+warpObject(3, 2, 2, "meadow", "from_village"), ``),
+		"meadow": roomMap(6, 4, "meadow", caveObjects, ``),
+	})
+	s, err := NewScene(nil, load, "arena", WithEnemies([]combat.EnemyDef{slimeDef}), WithPeaceful())
+	if err != nil {
+		t.Fatalf("NewScene: %v", err)
+	}
+	for _, f := range swingFrames[:16] {
+		if err := s.Update(f); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+	}
+
+	east := walkFrame(geom.Vec{X: 1})
+	for tick := 1; s.mapName == "arena"; tick++ {
+		if tick > 30 {
+			t.Fatalf("still on the arena at %v after 30 ticks walking east", s.player.Pos)
+		}
+		if len(s.fx.bursts) == 0 {
+			t.Fatalf("walking tick %d, still on the arena: the poof is over; want it under way when the map changes", tick)
+		}
+		if err := s.Update(east); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+	}
+
+	if got := burstsUnderWay(s); len(got) != 0 {
+		t.Errorf("bursts on the meadow = %+v; want none", got)
 	}
 }

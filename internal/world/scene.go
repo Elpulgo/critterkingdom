@@ -165,6 +165,9 @@ type Scene struct {
 	friends map[string]bool
 	// onBefriend, when set, is told of each boss as it is befriended.
 	onBefriend func(BossBefriended)
+	// fx holds the pops and poofs under way; setMap and waking from a nap
+	// clear it.
+	fx effects
 	// swingHit holds the enemies the swing under way has already hit, so
 	// each takes at most one hit per swing.
 	swingHit []*entity.Enemy
@@ -472,6 +475,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	s.entrance = entrance
 	s.enemies = enemies
 	s.bosses = bosses
+	s.fx.reset()
 	s.resetWildCritters()
 	// A tapped villager or enemy belongs to the map before.
 	s.tapTarget = nil
@@ -552,6 +556,7 @@ func (s *Scene) followWarp() error {
 // an enemy without a definition or an unknown boss.
 func (s *Scene) Update(f engine.Frame) error {
 	s.elapsed += f.DT
+	s.fx.update(f.DT)
 	in := f.Input
 	pressed := in.Pointing && !s.wasPointing
 	s.wasPointing = in.Pointing
@@ -994,7 +999,11 @@ func (s *Scene) updateEnemies(swinging bool) {
 			if e.Hit(swingDamage) {
 				s.swingHit = append(s.swingHit, e)
 				hit = true
-				defeated = defeated || e.Defeated()
+				s.fx.add(burstPop, rectCenter(e.HurtBox()))
+				if e.Defeated() {
+					defeated = true
+					s.fx.add(burstPoof, rectCenter(e.Box()))
+				}
 			}
 		}
 		for _, h := range e.Hazards() {
@@ -1026,6 +1035,7 @@ func (s *Scene) hurtCritter(damage int) {
 		return
 	}
 	s.hurt, s.hurtAt = true, s.now()
+	s.fx.add(burstPop, rectCenter(s.player.HurtBox()))
 	if s.health.Napping() {
 		s.napAt = s.now()
 	}
@@ -1126,6 +1136,7 @@ func (s *Scene) nap() error {
 	s.tapTarget = nil
 	s.enemies = s.napRooms(enemies)
 	s.bosses = bosses
+	s.fx.reset()
 	s.health.Wake()
 	s.awaitRelease = true
 	return nil
@@ -1196,6 +1207,7 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 	}
 	s.drawSpores(view)
 	s.drawGlowBlobs(view)
+	s.drawEffects(view)
 	drawTileLayer(&s.pen, s.scenery, s.m, s.m.TileLayer("above"), c0, r0, c1, r1, elapsed)
 	if s.NightTint() {
 		s.pen.rect(view.Min.X, view.Min.Y, s.viewSize.X, s.viewSize.Y, nightTint)
