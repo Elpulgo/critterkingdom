@@ -431,3 +431,66 @@ func TestScene_APawPressedDuringTheHitstopIsActedOnInTheFirstTickAfterIt(t *test
 		t.Errorf("interactions on the first tick after the hitstop = %d; want the paw's one", got)
 	}
 }
+
+func TestScene_NeitherBeingHitNorLandingASwingShakesTheCamera(t *testing.T) {
+	// A 32 by 32 view on the 96 by 80 arena leaves the camera room to move
+	// on both axes: following the critter's body at (24,32), above its feet
+	// on the spawn at (24,40), it sits at (8,16), away from every edge.
+	view := engine.View{Scale: 1, W: 32, H: 32}
+	stand := engine.Frame{View: view, DT: 1.0 / 60}
+	paw := engine.Frame{Input: engine.Input{Paw: true}, View: view, DT: 1.0 / 60}
+	tests := []struct {
+		name     string
+		objects  string
+		peaceful bool
+		frame    engine.Frame
+		// done reports whether the tick just run was the one of the hit.
+		done func(s *Scene, petals int) bool
+	}{
+		{
+			// The slime at (33,40) hops onto the critter standing on the
+			// spawn and takes a petal.
+			name:    "a hazard taking a petal from the critter standing still",
+			objects: `,` + enemyObject(2, 33, 40, "sulky_slime"),
+			frame:   stand,
+			done:    func(s *Scene, petals int) bool { return s.health.Petals() < petals },
+		},
+		{
+			// The beast sleeping at (24,56) is inside the swing down from
+			// the spawn, which lands on the tick of the paw press.
+			name:     "a swing landing on an enemy",
+			objects:  `,` + enemyObject(2, 24, 56, "thistle_beast"),
+			peaceful: true,
+			frame:    paw,
+			done:     func(s *Scene, petals int) bool { return len(s.fx.bursts) > 0 },
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newFeedbackScene(t, tt.objects, tt.peaceful, nil)
+			update(t, s, stand, 1)
+			want := geom.Vec{X: 8, Y: 16}
+			if s.camera != want {
+				t.Fatalf("camera before the hit = %v; want %v", s.camera, want)
+			}
+
+			for tick := 1; ; tick++ {
+				if tick > 100 {
+					t.Fatal("no hit in 100 ticks")
+				}
+				petals := s.health.Petals()
+				update(t, s, tt.frame, 1)
+				if tt.done(s, petals) {
+					break
+				}
+				if s.camera != want {
+					t.Fatalf("tick %d, before the hit: camera %v; want %v", tick, s.camera, want)
+				}
+			}
+
+			if s.camera != want {
+				t.Errorf("camera on the tick of the hit = %v; want it still at %v", s.camera, want)
+			}
+		})
+	}
+}
