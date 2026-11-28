@@ -44,6 +44,9 @@ type options struct {
 // save names another.
 const defaultStartMap = "village"
 
+// befriendSound is the sound effect played when the critter befriends a boss.
+const befriendSound = "befriend"
+
 func main() {
 	opts := parseOptions()
 	font, err := assets.LoadFont()
@@ -135,6 +138,11 @@ func main() {
 		}),
 		world.WithCharacters(assets.LoadCharacter),
 		world.WithAudio(sound),
+		// Befriending a boss plays its sound; unlocking its sticker in the
+		// session's inventory is a follow-up (#49).
+		world.WithBossBefriended(func(world.BossBefriended) {
+			sound.PlaySound(befriendSound)
+		}),
 	}
 	if opts.peaceful {
 		sceneOpts = append(sceneOpts, world.WithPeaceful())

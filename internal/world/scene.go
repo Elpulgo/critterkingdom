@@ -57,6 +57,11 @@ const (
 	titleFade = 1.0
 )
 
+// grumblingGrub is the boss id of the Grumbling Grub, the only boss a boss
+// object can name so far. It is also the id of the sticker befriending it
+// earns.
+const grumblingGrub = "grumbling_grub"
+
 // The tap box of a villager, in world pixels from its feet: a press inside it
 // taps the villager rather than the ground behind it.
 const (
@@ -77,12 +82,15 @@ type Interaction struct {
 
 // Scene is the world scene: a Tiled map where the critter walks around,
 // collides with solid scenery, talks to the villager or picks up the item in
-// front of it, sleeps in the bed in front of it, or otherwise swings its
-// stick at the map's enemies when the paw button is pressed, picks up the
-// items it walks over, moves to another map when it walks into a warp, and
-// meets the map's enemies. When enemy hazards take its last petal it naps: it
-// sleeps on the spot for napTime, then wakes at the spot it entered the map
-// at with full petals, and the enemies reset.
+// front of it, feeds the hungry boss in reach, sleeps in the bed in front of
+// it, or otherwise swings its stick at the map's enemies and its boss when
+// the paw button is pressed, picks up the items it walks over, moves to
+// another map when it walks into a warp, and meets the map's enemies and its
+// boss. When enemy or boss hazards take its last petal it naps: it sleeps on
+// the spot for napTime, then wakes at the spot it entered the map at with
+// full petals, and the enemies and the boss reset. A boss with no stars left
+// waits hungry until the paw feeds it, and then stays a friend for as long as
+// the scene runs.
 type Scene struct {
 	load     MapLoader
 	mapName  string // the name m was loaded under
@@ -124,6 +132,13 @@ type Scene struct {
 	peaceful bool
 	onDefeat func(combat.EnemyDefeated)
 	enemies  []*entity.Enemy
+	// bosses are the bosses of the current map, in the order of m.Bosses().
+	bosses []boss
+	// friends holds the id of every boss befriended in this scene; such a
+	// boss spawns as a friend.
+	friends map[string]bool
+	// onBefriend, when set, is told of each boss as it is befriended.
+	onBefriend func(BossBefriended)
 	// swingHit holds the enemies the swing under way has already hit, so
 	// each takes at most one hit per swing.
 	swingHit []*entity.Enemy
@@ -204,8 +219,8 @@ type Scene struct {
 // maps with load too. opts add enemy definitions, a defeat sink, the loader
 // of the critter's character and audio. It returns an error when the
 // critter's character cannot be loaded, when startMap cannot be loaded, has
-// no player_spawn object, or has an enemy object naming an enemy without a
-// definition.
+// no player_spawn object, has an enemy object naming an enemy without a
+// definition, or has a boss object naming an unknown boss.
 func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts ...Option) (*Scene, error) {
 	if load == nil {
 		return nil, fmt.Errorf("map loader is nil")
@@ -225,6 +240,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		load:       load,
 		player:     entity.NewPlayer(spawn),
 		enemyDefs:  make(map[string]combat.EnemyDef),
+		friends:    make(map[string]bool),
 		titleAlpha: 1,
 		timeOfDay:  critter.Day,
 		titleFace:  engine.NewFace(font, titleTextSize, titleWeight),
@@ -310,13 +326,47 @@ func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 	return enemies, nil
 }
 
+// boss is one boss of the current map: its boss id and the Grub that plays
+// it.
+type boss struct {
+	id   string
+	grub *entity.Grub
+}
+
+// spawnBosses builds the bosses of m's boss objects, each at its marker with
+// the map's walls: a boss already befriended in this scene as a friend, in
+// Peaceful mode one already hungry, and otherwise one with all its stars
+// running its phase script on the scene's clock with the scene's preset. It
+// returns an error naming the object id and the boss id for a boss object
+// naming an unknown boss.
+func (s *Scene) spawnBosses(m *Map) ([]boss, error) {
+	var bosses []boss
+	for _, mk := range m.Bosses() {
+		if mk.BossID != grumblingGrub {
+			return nil, fmt.Errorf("%s object %d: no boss %q", objectsLayer, mk.ObjectID, mk.BossID)
+		}
+		var g *entity.Grub
+		switch {
+		case s.friends[mk.BossID]:
+			g = entity.NewFriendGrub(mk.Pos, s.clock)
+		case s.peaceful:
+			g = entity.NewHungryGrub(mk.Pos, s.clock)
+		default:
+			g = entity.NewGrub(mk.Pos, s.clock, s.preset)
+		}
+		g.Walls = m.Collision
+		bosses = append(bosses, boss{id: mk.BossID, grub: g})
+	}
+	return bosses, nil
+}
+
 // setMap makes m, loaded as name, the scene's map, with the critter entering
-// it at entrance and enemies as its enemies: its size bounds the critter, the
-// enemies and the camera, its collision grid stops them and the villagers, and
-// its npc objects replace the villagers of the map before, and its music
-// track is asked for. When arrived is true it tells the area sink that the
-// critter arrived on name.
-func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy, arrived bool) {
+// it at entrance and enemies and bosses as its enemies and bosses: its size
+// bounds the critter, the enemies, the bosses and the camera, its collision
+// grid stops them and the villagers, and its npc objects replace the
+// villagers of the map before, and its music track is asked for. It tells the
+// area sink that the critter arrived on name.
+func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy, bosses []boss, arrived bool) {
 	size := m.Size()
 	s.mapName = name
 	s.m = m
@@ -329,6 +379,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	s.player.Place(entrance)
 	s.entrance = entrance
 	s.enemies = enemies
+	s.bosses = bosses
 	s.resetWildCritters()
 	// A tapped villager or enemy belongs to the map before.
 	s.tapTarget = nil
@@ -350,9 +401,10 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 }
 
 // followWarp moves the critter to the target spawn of the warp its feet are
-// in, if any, on the warp's target map, with that map's enemies. It returns
-// the error from ResolveWarp when the target map or spawn does not exist, and
-// an error naming the map when one of its enemies has no definition.
+// in, if any, on the warp's target map, with that map's enemies and bosses.
+// It returns the error from ResolveWarp when the target map or spawn does not
+// exist, and an error naming the map when one of its enemies has no
+// definition or one of its bosses is unknown.
 func (s *Scene) followWarp() error {
 	w, ok := s.m.WarpAt(s.player.Pos)
 	if !ok {
@@ -366,28 +418,33 @@ func (s *Scene) followWarp() error {
 	if err != nil {
 		return fmt.Errorf("warp to map %q: %w", w.TargetMap, err)
 	}
-	s.setMap(w.TargetMap, m, pos, enemies, true)
+	bosses, err := s.spawnBosses(m)
+	if err != nil {
+		return fmt.Errorf("warp to map %q: %w", w.TargetMap, err)
+	}
+	s.setMap(w.TargetMap, m, pos, enemies, bosses, true)
 	s.awaitRelease = true
 	s.planned = false
 	return nil
 }
 
-// Update moves the critter, the villagers, the enemies and the camera by one
-// tick, starts an interaction when the critter reaches a villager it was
-// tapped towards, swings at an enemy it was tapped towards once in reach until
-// the enemy is defeated, moves the critter to another map when its feet end
-// the tick inside a warp, and picks up every shown item its feet are then
-// within entity.PickupReach of. A swing under way hits every enemy its box
-// touches, once per swing, and the critter's animator shows the swing until
-// it ends. Enemy hazards touching the critter take its petals, after which
-// the animator shows the hurt action for the invulnerability second (a swing
-// takes its place while under way). From the tick they take the last one the
-// critter naps where it is for napTime, showing the nap action, with move,
-// pointer and paw input ignored and no swing hitting; then it wakes at the
-// map's entrance. The scene's audio, if any, hears whether the critter walked
-// this tick. It returns an error when
+// Update moves the critter, the villagers, the enemies, the bosses and the
+// camera by one tick, starts an interaction when the critter reaches a
+// villager it was tapped towards, swings at an enemy it was tapped towards
+// once in reach until the enemy is defeated, moves the critter to another map
+// when its feet end the tick inside a warp, and picks up every shown item its
+// feet are then within entity.PickupReach of. A swing under way hits every
+// enemy its box touches, once per swing, and a sulking boss it touches (see
+// updateBosses), and the critter's animator
+// shows the swing until it ends. Enemy and boss hazards touching the critter
+// take its petals, after which the animator shows the hurt action for the
+// invulnerability second (a swing takes its place while under way). From the
+// tick they take the last one the critter naps where it is for napTime,
+// showing the nap action, with move, pointer and paw input ignored and no
+// swing hitting; then it wakes at the map's entrance. The scene's audio, if
+// any, hears whether the critter walked this tick. It returns an error when
 // that warp's target map or spawn does not exist, or the map has an enemy
-// without a definition.
+// without a definition or an unknown boss.
 func (s *Scene) Update(f engine.Frame) error {
 	s.elapsed += f.DT
 	in := f.Input
@@ -435,6 +492,7 @@ func (s *Scene) Update(f engine.Frame) error {
 		n.Update(f.DT, s.player.Pos)
 	}
 	s.updateEnemies(swinging)
+	s.updateBosses(swinging)
 	if s.health.Napping() {
 		if err := s.nap(); err != nil {
 			return err
@@ -635,11 +693,11 @@ func (s *Scene) reachTapTarget() bool {
 	return true
 }
 
-// paw starts an interaction with the villager the critter would pick, or
 // paw starts an interaction with the villager or picks up the item the
-// critter would pick, sleeps when there is none and a bed is in front of it,
-// or swings the stick when there is neither, aimed by combat.Aim along the
-// facing at the live enemies. A swing is not started while one is under way.
+// critter would pick, feeds a hungry boss within entity.InteractReach when
+// there is none, sleeps when there is neither and a bed is in front of it, or
+// otherwise swings the stick, aimed by combat.Aim along the facing at the
+// live enemies. A swing is not started while one is under way.
 func (s *Scene) paw() {
 	if i, isItem, ok := s.pawTarget(); ok {
 		if isItem {
@@ -647,6 +705,9 @@ func (s *Scene) paw() {
 		} else {
 			s.interact(s.npcs[i])
 		}
+		return
+	}
+	if s.feedBoss() {
 		return
 	}
 	if s.bedInReach() {
@@ -836,11 +897,87 @@ func (s *Scene) updateEnemies(swinging bool) {
 	s.enemies = kept
 }
 
+// updateBosses steps every boss toward the critter, hits each boss whose
+// hurt-box the swing box touches for swingDamage when swinging is true (a
+// boss takes a hit only while it sulks, and the hit ends the sulk, so a
+// swing lands at most once), and lets each of its hazards that touches the critter's hurt-box
+// hit it for combat.GrubDamage, recording the time of a hit that takes
+// petals for the hurt action, and of one that takes the last petal for the
+// nap.
+func (s *Scene) updateBosses(swinging bool) {
+	hurt := s.player.HurtBox()
+	swing := s.player.SwingBox()
+	for _, b := range s.bosses {
+		b.grub.Update(s.player.Pos, s.walkable)
+		if swinging && combat.Overlap(b.grub.HurtBox(), swing) {
+			b.grub.Hit(swingDamage)
+		}
+		for _, h := range b.grub.Hazards() {
+			if combat.Overlap(h, hurt) && s.health.Hit(combat.GrubDamage) {
+				s.hurt, s.hurtAt = true, s.now()
+				if s.health.Napping() {
+					s.napAt = s.now()
+				}
+			}
+		}
+	}
+}
+
+// feedBoss gives a berry to the nearest hungry boss whose feet are within
+// entity.InteractReach of the critter's, which makes it a friend, remembers
+// it in s.friends and tells the befriend sink once. It needs no berry from
+// any inventory. It returns false when no hungry boss is in reach.
+func (s *Scene) feedBoss() bool {
+	var near *boss
+	best := 0.0
+	for i := range s.bosses {
+		b := &s.bosses[i]
+		dist := b.grub.Pos.Sub(s.player.Pos).Len()
+		if !b.grub.Hungry() || dist > entity.InteractReach {
+			continue
+		}
+		if near == nil || dist < best {
+			near, best = b, dist
+		}
+	}
+	if near == nil || !near.grub.Feed() {
+		return false
+	}
+	s.friends[near.id] = true
+	if s.onBefriend != nil {
+		s.onBefriend(BossBefriended{Boss: near.id, Sticker: near.id})
+	}
+	return true
+}
+
+// Boss returns the first boss of the current map, or nil when the map has
+// none.
+func (s *Scene) Boss() *entity.Grub {
+	if len(s.bosses) == 0 {
+		return nil
+	}
+	return s.bosses[0].grub
+}
+
+// BossStars returns how many stars the first boss of the current map still
+// fighting has left, out of total, for the HUD's star row. ok is false when
+// no boss on the map is fighting: there is none, or each is hungry or a
+// friend, as in Peaceful mode.
+func (s *Scene) BossStars() (left, total int, ok bool) {
+	for _, b := range s.bosses {
+		if !b.grub.Hungry() && !b.grub.Friend() {
+			return b.grub.Stars(), combat.GrubStars, true
+		}
+	}
+	return 0, 0, false
+}
+
 // nap keeps the napping critter asleep where it is until napTime has passed
 // since its last petal was lost: a walk under way stops and a tapped villager
-// or enemy is no longer walked to. Then it wakes the critter at the spot it entered
-// the map at, with full petals, and rebuilds every enemy of the map at its
-// start. Pointer walking waits for a release, as after a warp.
+// or enemy is no longer walked to. Then it wakes the critter at the spot it
+// entered the map at, with full petals, and rebuilds every enemy and boss of
+// the map at its start; a befriended boss comes back a friend. Pointer
+// walking waits for a release, as after a warp.
 func (s *Scene) nap() error {
 	if s.now()-s.napAt < napTime {
 		s.player.Place(s.player.Pos)
@@ -852,8 +989,13 @@ func (s *Scene) nap() error {
 	if err != nil {
 		return fmt.Errorf("map %q: %w", s.mapName, err)
 	}
+	bosses, err := s.spawnBosses(s.m)
+	if err != nil {
+		return fmt.Errorf("map %q: %w", s.mapName, err)
+	}
 	s.player.Place(s.entrance)
 	s.enemies = enemies
+	s.bosses = bosses
 	s.health.Wake()
 	s.awaitRelease = true
 	return nil
@@ -876,11 +1018,11 @@ func (s *Scene) NightTint() bool {
 }
 
 // DrawWorld draws the ground and decor layers, then the props, the critter,
-// the villagers, the wild critters and the enemies back to front by the Y of
-// their feet (see drawOrder), then the enemies' spores and the above layer.
-// When NightTint is true it covers the view with the night tint; on a dark
-// map it covers the view with darkness except where the lights from Lights
-// shine.
+// the villagers, the wild critters, the enemies and the bosses back to front
+// by the Y of their feet (see drawOrder), then the enemies' spores, the
+// bosses' glow-blobs and the above layer. When NightTint is true it covers
+// the view with the night tint; on a dark map it covers the view with
+// darkness except where the lights from Lights shine.
 func (s *Scene) DrawWorld(c engine.Canvas) {
 	c.Image.Fill(ink)
 	s.pen.begin(c, s.camera)
@@ -904,12 +1046,15 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 			s.drawWild(s.wild[a.i])
 		case actorEnemy:
 			drawEnemy(&s.pen, s.enemies[a.i], s.elapsed)
+		case actorBoss:
+			drawGrub(&s.pen, s.bosses[a.i].grub, s.elapsed)
 		case actorItem:
 			it := s.m.items[a.i]
 			drawItem(&s.pen, it.Pos.X, it.Pos.Y, it.ItemID, s.elapsed)
 		}
 	}
 	s.drawSpores(view)
+	s.drawGlowBlobs(view)
 	drawTileLayer(&s.pen, s.m, s.m.TileLayer("above"), c0, r0, c1, r1, elapsed)
 	if s.NightTint() {
 		s.pen.rect(view.Min.X, view.Min.Y, s.viewSize.X, s.viewSize.Y, nightTint)
@@ -928,25 +1073,26 @@ const (
 	actorEnemy
 	actorPlayer
 	actorProp
+	actorBoss
 	actorItem
 )
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
-// s.wild, s.enemies, the objects of the props layer or the map's items, and
-// the Y of its feet.
+// s.wild, s.enemies, s.bosses, the objects of the props layer or the map's
+// items, and the Y of its feet.
 type actor struct {
 	kind actorKind
 	i    int
 	y    float64
 }
 
-// drawOrder returns the props, shown items, villagers, wild critters and
-// enemies near view and the critter, from the back of the view to the front
-// by the Y of their feet, so whatever stands lower in the view overlaps
-// whatever stands behind it. A prop's feet are the bottom edge of its
-// rectangle, and a flat prop such as a rug goes behind everything else; an
-// item's feet are its position. At the same Y an item is drawn over a prop,
-// a character over both, and the critter over the other characters.
+// drawOrder returns the props, shown items, villagers, wild critters,
+// enemies and bosses near view and the critter, from the back of the view to
+// the front by the Y of their feet, so whatever stands lower in the view
+// overlaps whatever stands behind it. A prop's feet are the bottom edge of
+// its rectangle, and a flat prop such as a rug goes behind everything else;
+// an item's feet are its position. At the same Y an item is drawn over a
+// prop, a character over both, and the critter over the other characters.
 // The returned slice is reused by the next call.
 func (s *Scene) drawOrder(view geom.Rect) []actor {
 	s.actors = s.actors[:0]
@@ -987,6 +1133,12 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 			s.actors = append(s.actors, actor{kind: actorEnemy, i: i, y: e.Pos.Y})
 		}
 	}
+	nearBoss := view.Inset(-grubReach)
+	for i, b := range s.bosses {
+		if rectsOverlap(b.grub.Box(), nearBoss) {
+			s.actors = append(s.actors, actor{kind: actorBoss, i: i, y: b.grub.Pos.Y})
+		}
+	}
 	s.actors = append(s.actors, actor{kind: actorPlayer, y: s.player.Pos.Y})
 	slices.SortStableFunc(s.actors, func(a, b actor) int {
 		return cmp.Compare(a.y, b.y)
@@ -1004,6 +1156,22 @@ func (s *Scene) drawSpores(view geom.Rect) {
 		for _, h := range e.Hazards() {
 			if rectsOverlap(h, nearEnemy) {
 				drawSpore(&s.pen, h)
+			}
+		}
+	}
+}
+
+// drawGlowBlobs draws the glow-blobs the bosses near view have spat, over
+// everyone.
+func (s *Scene) drawGlowBlobs(view geom.Rect) {
+	near := view.Inset(-combat.GrubBlobSize)
+	for _, b := range s.bosses {
+		if b.grub.Stage() != combat.GrubSpit {
+			continue // only the spit's hazards are blobs; the roll's is the body
+		}
+		for _, h := range b.grub.Hazards() {
+			if rectsOverlap(h, near) {
+				drawGlowBlob(&s.pen, h)
 			}
 		}
 	}
@@ -1050,12 +1218,18 @@ func (s *Scene) drawWild(w *wildCritter) {
 	}
 }
 
-// DrawUI draws the title and, unless the critter is napping, the "…" bubble
-// over the villager the paw would talk to at full screen resolution, in the
+// DrawUI draws the title, the boss's row of stars while a boss is fighting
+// (see BossStars and bossStarsAlpha) and, unless the critter is napping, the
+// "…" bubble over the villager the paw would talk to at full screen
+// resolution, in the
 // current language of i18n.
 func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if s.titleAlpha > 0 {
 		s.drawTitle(screen, ui)
+	}
+	if alpha := s.bossStarsAlpha(); alpha > 0 {
+		left, total, _ := s.BossStars()
+		drawBossStars(screen, ui, left, total, alpha)
 	}
 	if s.health.Napping() {
 		return
@@ -1063,6 +1237,18 @@ func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if i, isItem, ok := s.pawTarget(); ok && !isItem {
 		s.drawTalkBubble(screen, ui, s.npcs[i])
 	}
+}
+
+// bossStarsAlpha returns how strongly DrawUI draws the boss's row of stars,
+// from 0 (not at all) to 1: 0 while BossStars is not ok, and otherwise
+// 1 - titleAlpha. The row sits at the top of the screen where the title
+// does, so it stays hidden while the title shows and fades in as the title
+// fades out.
+func (s *Scene) bossStarsAlpha() float64 {
+	if _, _, ok := s.BossStars(); !ok {
+		return 0
+	}
+	return 1 - s.titleAlpha
 }
 
 func (s *Scene) drawTitle(screen *ebiten.Image, ui engine.UI) {
