@@ -36,55 +36,77 @@ func (r *solveRecorder) onSolved(mapName, puzzleID string) {
 }
 
 func TestScene_WalkingIntoABlockForThreeTenthsOfASecondPushesItOneCellUnlessAWallIsBehindIt(t *testing.T) {
-	// A corridor of four open cells, (1,1) to (4,1), with a dead end going
-	// south from (2,1); 96x64 world pixels like the view, so the camera
-	// stays at 0,0. Every spawn puts the critter's box flush against the
-	// west side of the block 2, so each tick steered east is a tick stopped
-	// by it. 18 ticks at 60 a second are 0.3 s.
-	corridor := []string{
+	// Two open rows, (1,1) to (4,2), with a dead end going south from
+	// (2,2); 96x64 world pixels like the view, so the camera stays at 0,0.
+	// Every spawn puts the critter's 12x10 feet box flush against a side of
+	// the block 2, so each tick steered into it is a tick stopped by it. 18
+	// ticks at 60 a second are 0.3 s.
+	room := []string{
 		"######",
 		"#....#",
-		"##.###",
+		"#....#",
 		"##.###",
 	}
 	east := walkFrame(geom.Vec{X: 1})
+	south := walkFrame(geom.Vec{Y: 1})
 	steps := func(parts ...[]engine.Frame) []engine.Frame { return slices.Concat(parts...) }
 	tests := []struct {
-		name     string
-		spawnX   float64
-		blockCol int
+		name   string
+		spawn  geom.Vec // the critter's feet
+		block  Cell     // where the block 2 starts
+		frames []engine.Frame
+		want   Cell // where the block 2 ends
 		// below puts the block 3 on (2,2), right under the critter, and the
 		// critter's box flush against it too.
-		below   bool
-		frames  []engine.Frame
-		wantCol int
+		below bool
 	}{
-		{"steered against it for 0.3 s", 42, 3, false, repeat(18, east), 4},
-		{"steered against it for less than 0.3 s", 42, 3, false, repeat(17, east), 3},
-		{"let go for a tick before 0.3 s", 42, 3, false,
-			steps(repeat(10, east), repeat(1, standFrame), repeat(10, east)), 3},
-		{"turned away for a tick before 0.3 s", 42, 3, false,
-			steps(repeat(10, east), repeat(1, walkFrame(geom.Vec{Y: -1})), repeat(10, east)), 3},
+		{"steered against it for 0.3 s", geom.Vec{X: 42, Y: 30}, Cell{3, 1}, repeat(18, east), Cell{4, 1}, false},
+		{"steered against it for less than 0.3 s", geom.Vec{X: 42, Y: 30}, Cell{3, 1}, repeat(17, east), Cell{3, 1}, false},
+		{"let go for a tick before 0.3 s", geom.Vec{X: 42, Y: 30}, Cell{3, 1},
+			steps(repeat(10, east), repeat(1, standFrame), repeat(10, east)), Cell{3, 1}, false},
+		{"turned away for a tick before 0.3 s", geom.Vec{X: 42, Y: 30}, Cell{3, 1},
+			steps(repeat(10, east), repeat(1, walkFrame(geom.Vec{Y: -1})), repeat(10, east)), Cell{3, 1}, false},
 		// Neither block moves: 10 ticks against each is less than 0.3 s.
-		{"turned to the other block it stands against before 0.3 s", 42, 3, true,
-			steps(repeat(10, east), repeat(10, walkFrame(geom.Vec{Y: 1}))), 3},
+		{"turned to the other block it stands against before 0.3 s", geom.Vec{X: 42, Y: 32}, Cell{3, 1},
+			steps(repeat(10, east), repeat(10, south)), Cell{3, 1}, true},
 		// The pointer lies on the block. The critter first walks 2 px back to
 		// the middle of its cell, where the route ends, and then stands
 		// there pointed into the block.
-		{"a held pointer leading into it", 42, 3, false, repeat(30, pointFrame(true, geom.Vec{X: 56, Y: 24})), 4},
+		{"a held pointer leading into it", geom.Vec{X: 42, Y: 30}, Cell{3, 1},
+			repeat(30, pointFrame(true, geom.Vec{X: 56, Y: 24})), Cell{4, 1}, false},
 		// After the first push the critter walks 16 px in 14 ticks to catch
 		// up, and is then stopped by the block for another 18.
-		{"steered on, one tick short of a second 0.3 s against it", 26, 2, false, repeat(49, east), 3},
-		{"steered on for a second 0.3 s against it", 26, 2, false, repeat(50, east), 4},
-		{"standing against a wall, steered against it for 2 s", 58, 4, false, repeat(120, east), 4},
+		{"steered on, one tick short of a second 0.3 s against it", geom.Vec{X: 26, Y: 30}, Cell{2, 1},
+			repeat(49, east), Cell{3, 1}, false},
+		{"steered on for a second 0.3 s against it", geom.Vec{X: 26, Y: 30}, Cell{2, 1},
+			repeat(50, east), Cell{4, 1}, false},
+		{"standing against a wall, steered against it for 2 s", geom.Vec{X: 58, Y: 30}, Cell{4, 1},
+			repeat(120, east), Cell{4, 1}, false},
+		// The box (y 26 to 36) overlaps rows 1 and 2 and its middle is in
+		// row 1: the block in row 2 is what stops it.
+		{"steered against it with the box's middle in the row above it", geom.Vec{X: 42, Y: 36}, Cell{3, 2},
+			repeat(18, east), Cell{4, 2}, false},
+		// The box (y 30 to 40) overlaps rows 1 and 2 and its middle is in
+		// row 2: the block in row 1 is what stops it.
+		{"steered against it with the box's middle in the row below it", geom.Vec{X: 42, Y: 40}, Cell{3, 1},
+			repeat(18, east), Cell{4, 1}, false},
+		// The box (y 44 to 54) overlaps the row of the block and the dead
+		// end below it: the wall on (3,3) stops it too, so a push would not
+		// free its way.
+		{"steered against it while a wall beside it stops the critter too", geom.Vec{X: 42, Y: 54}, Cell{3, 2},
+			repeat(30, east), Cell{3, 2}, false},
+		// The box (x 22 to 34) overlaps columns 1 and 2 and its middle is in
+		// column 1: the block in column 2 is what stops it going south.
+		{"steered down against it with the box's middle in the column beside it", geom.Vec{X: 28, Y: 32}, Cell{2, 2},
+			repeat(18, south), Cell{2, 3}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			objs := []string{spawnAt(tt.spawnX, 30), cellObject(2, "push_block", tt.blockCol, 1)}
+			objs := []string{spawnAt(tt.spawn.X, tt.spawn.Y), cellObject(2, "push_block", tt.block.Col, tt.block.Row)}
 			if tt.below {
-				objs = []string{spawnAt(tt.spawnX, 32), objs[1], cellObject(3, "push_block", 2, 2)}
+				objs = append(objs, cellObject(3, "push_block", 2, 2))
 			}
-			load := mapLoader(map[string][]byte{"room": pictureMap(corridor, objs...)})
+			load := mapLoader(map[string][]byte{"room": pictureMap(room, objs...)})
 			s, err := NewScene(nil, load, "room")
 			if err != nil {
 				t.Fatalf("NewScene: %v", err)
@@ -92,12 +114,18 @@ func TestScene_WalkingIntoABlockForThreeTenthsOfASecondPushesItOneCellUnlessAWal
 
 			run(t, s, tt.frames...)
 
-			checkBlock(t, s.board, 2, Cell{tt.wantCol, 1})
+			checkBlock(t, s.board, 2, tt.want)
 			if tt.below {
 				checkBlock(t, s.board, 3, Cell{2, 2})
 			}
-			if right, blockLeft := s.player.Box().Max.X, float64(tt.wantCol*16); right > blockLeft+1e-9 {
-				t.Errorf("critter's box reaches x %v; want it never into the block's cell, which starts at x %v", right, blockLeft)
+			box := s.player.Box()
+			cell := geom.Rect{
+				Min: geom.Vec{X: float64(tt.want.Col * 16), Y: float64(tt.want.Row * 16)},
+				Max: geom.Vec{X: float64(tt.want.Col*16 + 16), Y: float64(tt.want.Row*16 + 16)},
+			}
+			if box.Max.X > cell.Min.X+1e-9 && box.Min.X < cell.Max.X-1e-9 &&
+				box.Max.Y > cell.Min.Y+1e-9 && box.Min.Y < cell.Max.Y-1e-9 {
+				t.Errorf("critter's box %v reaches into the block's cell %v; want it never there", box, cell)
 			}
 		})
 	}

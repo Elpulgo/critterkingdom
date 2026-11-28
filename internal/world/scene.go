@@ -447,21 +447,19 @@ func (s *Scene) Update(f engine.Frame) error {
 // pushByWalking pushes the block the critter is steered against once it has
 // been steered against it for pushHold seconds of game time without a break.
 // The critter is steered against a block when it is steered this tick (see
-// steering), did not move, and the block stands in the cell next to the one
-// it stands in, the way the steering faces it. Each push starts the time
-// over, so the critter has to catch up with the block and be stopped by it
-// for pushHold seconds again before it moves on. Anything else is a break.
+// steering), did not move, and the block is what stops it the way the
+// steering faces it (see blockStopping). Each push starts the time over, so
+// the critter has to catch up with the block and be stopped by it for
+// pushHold seconds again before it moves on. Anything else is a break.
 func (s *Scene) pushByWalking(in engine.Input, dt float64) {
-	dir := s.steering(in)
+	dir, byPointer := s.steering(in)
 	if dir.IsZero() || s.player.Moved() || s.walls == nil || s.walls.TileSize <= 0 {
 		s.pushTime = 0
 		return
 	}
 	f := s.player.Facing.Toward(dir)
-	at := s.standingCell()
-	d := facingStep(f)
-	ahead := Cell{Col: at.Col + d.Col, Row: at.Row + d.Row}
-	if s.board.blockAt(ahead) < 0 {
+	ahead, ok := s.blockStopping(f, byPointer)
+	if !ok {
 		s.pushTime = 0
 		return
 	}
@@ -480,22 +478,84 @@ func (s *Scene) pushByWalking(in engine.Input, dt float64) {
 	s.push(ahead, f)
 }
 
+// touchSlack is how far, in world pixels, blockStopping looks past the
+// leading edge of the critter's feet box. Grid.Slide leaves the box flush
+// against what stops it, give or take rounding.
+const touchSlack = 0.5
+
+// blockStopping returns the cell of the block that stops the critter going
+// towards f, and false when no block does. It looks at the cells just past
+// the leading edge of the critter's feet box, across every row (or column)
+// the box overlaps, since the box is stopped by any of them: exactly one of
+// them must hold a block and none of the others may be solid, so a block
+// that moves frees the critter's way. The box may overlap two rows (or
+// columns) and its middle need not be in line with the block.
+//
+// A held pointer on a block does not walk the critter up against it: the
+// route ends in the middle of the cell next to it, a few pixels short. So
+// with byPointer the leading edge is first moved up to the side of the cell
+// it is in.
+func (s *Scene) blockStopping(f entity.Facing, byPointer bool) (Cell, bool) {
+	box := s.player.Box()
+	t := s.walls.TileSize
+	lead := func(v float64, up bool) float64 {
+		if !byPointer {
+			return v
+		}
+		if up {
+			return math.Ceil(v/t) * t
+		}
+		return math.Floor(v/t) * t
+	}
+	edge := box
+	switch f {
+	case entity.FacingRight:
+		x := lead(box.Max.X, true)
+		edge.Min.X, edge.Max.X = x, x+touchSlack
+	case entity.FacingLeft:
+		x := lead(box.Min.X, false)
+		edge.Min.X, edge.Max.X = x-touchSlack, x
+	case entity.FacingUp:
+		y := lead(box.Min.Y, false)
+		edge.Min.Y, edge.Max.Y = y-touchSlack, y
+	default:
+		y := lead(box.Max.Y, true)
+		edge.Min.Y, edge.Max.Y = y, y+touchSlack
+	}
+	var found Cell
+	blocks := 0
+	c0, r0, c1, r1 := s.walls.cellRange(edge)
+	for row := r0; row <= r1; row++ {
+		for col := c0; col <= c1; col++ {
+			c := Cell{Col: col, Row: row}
+			switch {
+			case s.board.blockAt(c) >= 0:
+				found = c
+				blocks++
+			case s.walls.Solid(col, row):
+				return Cell{}, false
+			}
+		}
+	}
+	return found, blocks == 1
+}
+
 // steering returns the way the critter is steered this tick: the stick or
 // keys when they are used, or else, while a held pointer walks the critter
 // and points outside the cell it stands in, from its feet towards the
-// pointer. It is zero when the critter is not steered.
-func (s *Scene) steering(in engine.Input) geom.Vec {
+// pointer, with byPointer true. It is zero when the critter is not steered.
+func (s *Scene) steering(in engine.Input) (dir geom.Vec, byPointer bool) {
 	if !in.Move.IsZero() {
-		return in.Move
+		return in.Move, false
 	}
 	if !in.Pointing || s.awaitRelease || s.tapTarget != nil || s.walls == nil || s.walls.TileSize <= 0 {
-		return geom.Vec{}
+		return geom.Vec{}, false
 	}
 	p := s.walkable.Clamp(s.camera.Add(in.Point))
 	if s.walls.cellAt(p) == s.standingCell() {
-		return geom.Vec{}
+		return geom.Vec{}, false
 	}
-	return p.Sub(s.player.Pos)
+	return p.Sub(s.player.Pos), true
 }
 
 // standingCell returns the cell holding the middle of the critter's feet
