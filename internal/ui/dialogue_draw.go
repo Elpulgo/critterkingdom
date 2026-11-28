@@ -81,12 +81,12 @@ func (d *Dialogue) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	choices := d.Choices()
 	l := LayoutDialogue(float64(b.Dx()), float64(b.Dy()), u, len(choices))
 
-	fillRoundRect(screen, offset(l.Box, shadowDrop*u), panelRadius*u, dropShadow)
-	fillRoundRect(screen, l.Box, panelRadius*u, panelCream)
-	strokeRoundRect(screen, l.Box, panelRadius*u, panelOutline*u, warmTaupe)
+	FillRoundRect(screen, offset(l.Box, shadowDrop*u), panelRadius*u, dropShadow)
+	FillRoundRect(screen, l.Box, panelRadius*u, panelCream)
+	StrokeRoundRect(screen, l.Box, panelRadius*u, panelOutline*u, warmTaupe)
 
-	fillRoundRect(screen, l.Portrait, cardRadius*u, portraitPeach)
-	strokeRoundRect(screen, l.Portrait, cardRadius*u, cardOutline*u, warmTaupe)
+	FillRoundRect(screen, l.Portrait, cardRadius*u, portraitPeach)
+	StrokeRoundRect(screen, l.Portrait, cardRadius*u, cardOutline*u, warmTaupe)
 	drawHead(screen, l.Portrait, d.Face())
 
 	d.nameFace.Size = nameSize * u
@@ -116,9 +116,9 @@ func (d *Dialogue) drawChoice(screen *ebiten.Image, r geom.Rect, c Choice, highl
 	if highlighted {
 		fill, edge, width = sunnyYellow, cocoa, highlightOutline*u
 	}
-	fillRoundRect(screen, offset(r, shadowDrop*u), buttonRadius*u, dropShadow)
-	fillRoundRect(screen, r, buttonRadius*u, fill)
-	strokeRoundRect(screen, r, buttonRadius*u, width, edge)
+	FillRoundRect(screen, offset(r, shadowDrop*u), buttonRadius*u, dropShadow)
+	FillRoundRect(screen, r, buttonRadius*u, fill)
+	StrokeRoundRect(screen, r, buttonRadius*u, width, edge)
 
 	left := r.Min.X + buttonInset*u
 	cy := (r.Min.Y + r.Max.Y) / 2
@@ -156,7 +156,7 @@ func drawIcon(screen *ebiten.Image, name string, cx, cy, r, u float64) bool {
 	default:
 		return false
 	}
-	strokePath(screen, &p, 5*u, white)
+	StrokePath(screen, &p, 5*u, white)
 	return true
 }
 
@@ -170,7 +170,7 @@ func drawNextArrow(screen *ebiten.Image, l DialogueLayout, u float64) {
 	p.LineTo(float32(cx+arrowWidth*u/2), float32(top))
 	p.LineTo(float32(cx), float32(top+arrowHeight*u))
 	p.Close()
-	fillPath(screen, &p, cocoa)
+	FillPath(screen, &p, cocoa)
 }
 
 // drawHead draws a placeholder villager head centred on the portrait card
@@ -186,31 +186,31 @@ func drawHead(screen *ebiten.Image, card geom.Rect, face string) {
 
 	for _, s := range []float64{-1, 1} {
 		ex, ey := cx+s*r*0.72, cy-r*0.82
-		fillEllipse(screen, ex, ey, r*0.36+line, r*0.36+line, headOutline)
-		fillEllipse(screen, ex, ey, r*0.36, r*0.36, headGrey)
-		fillEllipse(screen, ex, ey, r*0.18, r*0.18, portraitPeach)
+		FillEllipse(screen, ex, ey, r*0.36+line, r*0.36+line, headOutline)
+		FillEllipse(screen, ex, ey, r*0.36, r*0.36, headGrey)
+		FillEllipse(screen, ex, ey, r*0.18, r*0.18, portraitPeach)
 	}
-	fillEllipse(screen, cx, cy, r+line, r+line, headOutline)
-	fillEllipse(screen, cx, cy, r, r, headGrey)
-	fillEllipse(screen, cx, cy+r*0.32, r*0.62, r*0.5, panelCream)
+	FillEllipse(screen, cx, cy, r+line, r+line, headOutline)
+	FillEllipse(screen, cx, cy, r, r, headGrey)
+	FillEllipse(screen, cx, cy+r*0.32, r*0.62, r*0.5, panelCream)
 
 	eyeY := cy - r*0.18
 	for _, s := range []float64{-1, 1} {
 		ex := cx + s*r*0.38
-		fillEllipse(screen, ex, eyeY, r*0.11, r*0.16, ink)
-		fillEllipse(screen, ex-r*0.03, eyeY-r*0.06, r*0.04, r*0.04, white)
+		FillEllipse(screen, ex, eyeY, r*0.11, r*0.16, ink)
+		FillEllipse(screen, ex-r*0.03, eyeY-r*0.06, r*0.04, r*0.04, white)
 		if face == "happy" {
-			fillEllipse(screen, cx+s*r*0.62, cy+r*0.2, r*0.13, r*0.08, cheekPink)
+			FillEllipse(screen, cx+s*r*0.62, cy+r*0.2, r*0.13, r*0.08, cheekPink)
 		}
 		if face == "sad" {
 			// The inner end of each brow sits higher: worried, not cross.
 			var p vector.Path
 			p.MoveTo(float32(cx+s*r*0.55), float32(eyeY-r*0.22))
 			p.LineTo(float32(cx+s*r*0.22), float32(eyeY-r*0.36))
-			strokePath(screen, &p, line, cocoa)
+			StrokePath(screen, &p, line, cocoa)
 		}
 	}
-	fillEllipse(screen, cx, cy+r*0.12, r*0.12, r*0.08, cocoa)
+	FillEllipse(screen, cx, cy+r*0.12, r*0.12, r*0.08, cocoa)
 
 	mouthY := cy + r*0.42
 	var p vector.Path
@@ -223,7 +223,7 @@ func drawHead(screen *ebiten.Image, card geom.Rect, face string) {
 		p.MoveTo(float32(cx-r*0.16), float32(mouthY))
 		p.LineTo(float32(cx+r*0.16), float32(mouthY))
 	}
-	strokePath(screen, &p, line, cocoa)
+	StrokePath(screen, &p, line, cocoa)
 }
 
 // offset returns r moved down by dy.
@@ -251,18 +251,20 @@ func roundRect(r geom.Rect, radius float64) *vector.Path {
 	return &p
 }
 
-func fillRoundRect(dst *ebiten.Image, r geom.Rect, radius float64, clr color.Color) {
-	fillPath(dst, roundRect(r, radius), clr)
+// FillRoundRect fills r with its corners rounded to radius. It and the other
+// shape helpers here are shared with the title screen.
+func FillRoundRect(dst *ebiten.Image, r geom.Rect, radius float64, clr color.Color) {
+	FillPath(dst, roundRect(r, radius), clr)
 }
 
-// strokeRoundRect outlines r, rounded to radius, with a line width wide
+// StrokeRoundRect outlines r, rounded to radius, with a line width wide
 // that lies inside r, so the outline does not grow the shape.
-func strokeRoundRect(dst *ebiten.Image, r geom.Rect, radius, width float64, clr color.Color) {
-	strokePath(dst, roundRect(r.Inset(width/2), radius-width/2), width, clr)
+func StrokeRoundRect(dst *ebiten.Image, r geom.Rect, radius, width float64, clr color.Color) {
+	StrokePath(dst, roundRect(r.Inset(width/2), radius-width/2), width, clr)
 }
 
-// fillEllipse fills an ellipse centred on cx, cy with radii rx and ry.
-func fillEllipse(dst *ebiten.Image, cx, cy, rx, ry float64, clr color.Color) {
+// FillEllipse fills an ellipse centred on cx, cy with radii rx and ry.
+func FillEllipse(dst *ebiten.Image, cx, cy, rx, ry float64, clr color.Color) {
 	// k puts the control points of a cubic Bézier that follows a quarter
 	// of a circle.
 	const k = 0.5522847
@@ -274,17 +276,18 @@ func fillEllipse(dst *ebiten.Image, cx, cy, rx, ry float64, clr color.Color) {
 	p.CubicTo(x-a, y-k*b, x-k*a, y-b, x, y-b)
 	p.CubicTo(x+k*a, y-b, x+a, y-k*b, x+a, y)
 	p.Close()
-	fillPath(dst, &p, clr)
+	FillPath(dst, &p, clr)
 }
 
-func fillPath(dst *ebiten.Image, p *vector.Path, clr color.Color) {
+// FillPath fills p in clr, anti-aliased.
+func FillPath(dst *ebiten.Image, p *vector.Path, clr color.Color) {
 	op := &vector.DrawPathOptions{AntiAlias: true}
 	op.ColorScale.ScaleWithColor(clr)
 	vector.FillPath(dst, p, nil, op)
 }
 
-// strokePath draws p with a line width wide, with round ends and corners.
-func strokePath(dst *ebiten.Image, p *vector.Path, width float64, clr color.Color) {
+// StrokePath draws p with a line width wide, with round ends and corners.
+func StrokePath(dst *ebiten.Image, p *vector.Path, width float64, clr color.Color) {
 	so := &vector.StrokeOptions{
 		Width:    float32(width),
 		LineCap:  vector.LineCapRound,
