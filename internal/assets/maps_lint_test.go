@@ -9,6 +9,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
+	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
@@ -215,6 +216,7 @@ func TestEmbeddedMaps_VillageJoinsTheHouseAndTheMeadowBothWays(t *testing.T) {
 	}
 	want := map[string][]string{
 		"dark_test": {},
+		"grubroom":  {},
 		"house":     {"village/from_house"},
 		"meadow":    {"village/from_meadow"},
 		"testroom":  {},
@@ -322,6 +324,125 @@ func TestEmbeddedMaps_NoEnemyOnTheMeadowOrInTheTestRoomNoticesACritterOnASpawn(t
 				}
 			}
 		}
+	}
+}
+
+func TestEmbeddedMaps_TheBossRoomHoldsOneGrubOnOpenGroundOutOfNoticeOfTheSpawnAndPlaysTheBossLoop(t *testing.T) {
+	m, err := assets.LoadMap("grubroom")
+	if err != nil {
+		t.Fatalf("LoadMap(grubroom): %v", err)
+	}
+	if n := len(m.Enemies()); n != 0 {
+		t.Errorf("grubroom has %d enemy objects; want none, the Grub fights alone", n)
+	}
+	bosses := m.Bosses()
+	if len(bosses) != 1 || bosses[0].BossID != "grumbling_grub" {
+		t.Fatalf("grubroom bosses = %+v; want exactly one grumbling_grub", bosses)
+	}
+	grub := bosses[0]
+	if col, row := int(grub.Pos.X/m.TileSize), int(grub.Pos.Y/m.TileSize); m.Collision.Solid(col, row) {
+		t.Errorf("the Grub (object %d) stands on solid cell (%d, %d)", grub.ObjectID, col, row)
+	}
+	spawns := spawnsOf(m)
+	if len(spawns) == 0 {
+		t.Fatal("grubroom has no player_spawn")
+	}
+	for _, s := range spawns {
+		if d := grub.Pos.Sub(s.pos).Len(); d <= combat.GrubNoticeRange {
+			t.Errorf("the Grub at %v is %.1f from spawn %q, within its notice range %v, so it starts its script on a critter that has just arrived", grub.Pos, d, s.name, combat.GrubNoticeRange)
+		}
+	}
+
+	// The recording audio stands in for the audio device.
+	music := &recordingAudio{}
+	if _, err := world.NewScene(nil, assets.LoadMap, "grubroom", world.WithAudio(music)); err != nil {
+		t.Fatalf("NewScene(grubroom): %v", err)
+	}
+	if want := []string{"boss"}; !reflect.DeepEqual(music.tracks, want) {
+		t.Errorf("music asked for = %v; want %v, the bouncy boss loop", music.tracks, want)
+	}
+}
+
+func TestEmbeddedMaps_InTheBossRoomTheGrubIsBeatenByOneHitPerSulkAndBefriendedByAPaw(t *testing.T) {
+	var befriended []world.BossBefriended
+	s, err := world.NewScene(nil, assets.LoadMap, "grubroom", world.WithBossBefriended(func(b world.BossBefriended) {
+		befriended = append(befriended, b)
+	}))
+	if err != nil {
+		t.Fatalf("NewScene(grubroom): %v", err)
+	}
+	grub := s.Boss()
+	if grub == nil {
+		t.Fatal("grubroom has no boss in the scene")
+	}
+	// The critter starts at (128,232), 160 px below the Grub at (128,72),
+	// which sits on a row of rocks. It walks 72 px north, into the Grub's
+	// notice range, and straight back while the Grub winds up its first roll
+	// toward it. Every roll then runs into the rocks, and the blobs, which
+	// fly 135 px from the middle of the Grub's body, stop short of it.
+	walk(t, s, 0, -1, 60)
+	walk(t, s, 0, 1, 60)
+
+	hits := 0
+	for tick := 0; tick < 3000 && hits < 5; tick++ {
+		update(t, s, engine.Input{})
+		if s.Boss() != grub {
+			t.Fatalf("the Grub was rebuilt after %d hits; want no nap, the critter stays out of its reach", hits)
+		}
+		if grub.Stage() != combat.GrubSulk {
+			continue
+		}
+		if !grub.Hit(1) {
+			t.Fatalf("hit %d, in a sulk: Hit(1) = false; want it to land", hits+1)
+		}
+		hits++
+	}
+	if hits != 5 || !grub.Hungry() || grub.Stars() != 0 {
+		t.Fatalf("after %d hits: hungry %v with %d stars; want five hits leaving it hungry with 0", hits, grub.Hungry(), grub.Stars())
+	}
+	if _, _, ok := s.BossStars(); ok {
+		t.Error("BossStars ok for the hungry Grub; want the star row gone")
+	}
+
+	// Round the west end of the rocks and up beside the Grub: 48 px west,
+	// 160.8 px north and 36 px east leave the critter at (116,71.2), 14.9 px
+	// from the Grub's feet at (128,80), inside the paw's reach.
+	walk(t, s, -1, 0, 40)
+	walk(t, s, 0, -1, 134)
+	walk(t, s, 1, 0, 30)
+	update(t, s, engine.Input{Paw: true})
+
+	want := []world.BossBefriended{{Boss: "grumbling_grub", Sticker: "grumbling_grub"}}
+	if !reflect.DeepEqual(befriended, want) {
+		t.Errorf("befriended %v after a paw beside the hungry Grub; want %v", befriended, want)
+	}
+	if !grub.Friend() {
+		t.Error("the fed Grub is not a friend")
+	}
+}
+
+// recordingAudio records the music tracks a scene asks for.
+type recordingAudio struct {
+	tracks []string
+}
+
+func (a *recordingAudio) SetMusic(track string) { a.tracks = append(a.tracks, track) }
+func (a *recordingAudio) Tick(float64, bool)    {}
+
+// update runs one 1/60 s tick of s with in.
+func update(t *testing.T, s *world.Scene, in engine.Input) {
+	t.Helper()
+	view := engine.View{Scale: 1, W: 96, H: 64}
+	if err := s.Update(engine.Frame{Input: in, View: view, DT: 1.0 / 60}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+}
+
+// walk runs ticks ticks of s with the critter walking in direction (dx, dy).
+func walk(t *testing.T, s *world.Scene, dx, dy float64, ticks int) {
+	t.Helper()
+	for range ticks {
+		update(t, s, engine.Input{Move: geom.Vec{X: dx, Y: dy}})
 	}
 }
 
