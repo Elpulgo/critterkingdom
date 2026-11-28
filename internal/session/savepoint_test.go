@@ -103,3 +103,23 @@ func TestSession_SavePointAfterEveryQuestStartQuestChangeAndNewSticker(t *testin
 	s.TalkTo("baker_badger")
 	expectSaves("a berry and a chat no quest is waiting for", 0)
 }
+
+func TestSession_BefriendingANewSpeciesReachesASavePointThatKeepsItsSticker(t *testing.T) {
+	s := newSession(t)
+	var saves []session.State
+	s.OnSavePoint(func() { saves = append(saves, s.Snapshot()) })
+
+	s.Befriend("frog")
+	if len(saves) != 1 {
+		t.Fatalf("befriending the frog reached %d save points, want 1", len(saves))
+	}
+	if want := []string{"frog"}; !slices.Equal(saves[0].Inventory.Stickers, want) {
+		t.Errorf("save point after befriending sees stickers %v, want %v", saves[0].Inventory.Stickers, want)
+	}
+
+	saves = nil
+	s.Befriend("frog")
+	if len(saves) != 0 {
+		t.Errorf("befriending the frog again, with no quest waiting, reached %d save points, want 0", len(saves))
+	}
+}

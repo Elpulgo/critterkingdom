@@ -151,9 +151,10 @@ func (s *Session) TalkTo(npc string) {
 // speciesID: it unlocks the species' sticker (the sticker id is the species
 // id) and publishes Befriended. The event goes out on every call, so a
 // befriend step started after the first befriending can still move on; the
-// sticker is unlocked once. It returns true only when the sticker is new.
+// sticker is unlocked once, through UnlockSticker, so a new one reaches a
+// save point. It returns true only when the sticker is new.
 func (s *Session) Befriend(speciesID string) (newSticker bool) {
-	newSticker = s.inv.UnlockSticker(speciesID)
+	newSticker = s.UnlockSticker(speciesID)
 	s.bus.Publish(quest.Event{Kind: quest.Befriended, ID: speciesID})
 	return newSticker
 }
