@@ -197,7 +197,7 @@
     </g>
     <!-- Far ear, behind the head -->
     <g id="side_ear_left">
-      <circle cx="118" cy="62" r="14" fill="#733e39" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="118" cy="62" r="14" fill="#b86f50" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
     <!-- Head in profile facing right: snout, nose and smile to the right -->
     <g id="side_head">
