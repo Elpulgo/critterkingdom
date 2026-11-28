@@ -5,6 +5,7 @@ package main
 import (
 	"log"
 	"math/rand/v2"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -15,7 +16,9 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
 	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/quest"
+	"github.com/Elpulgo/critterkingdom/internal/save"
 	"github.com/Elpulgo/critterkingdom/internal/session"
+	"github.com/Elpulgo/critterkingdom/internal/title"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
@@ -34,6 +37,9 @@ type options struct {
 	preset string
 	// peaceful puts every enemy to sleep.
 	peaceful bool
+	// title starts on the title screen. Without it the game starts straight
+	// in the world, as the fox in its first coat.
+	title bool
 }
 
 // defaultStartMap is the map the game starts on unless -map names another.
@@ -50,10 +56,19 @@ func main() {
 		log.Fatal(err)
 	}
 	i18n.Use(strs)
-	if opts.lang != "" {
-		if err := i18n.SetLanguage(i18n.Lang(opts.lang)); err != nil {
-			log.Printf("lang %q: %v; starting in %s", opts.lang, err, i18n.Language())
-		}
+	store := openStore(save.DefaultStore)
+	settings, err := save.ReadSettings(store)
+	if err != nil {
+		log.Printf("%v; using the default settings", err)
+	}
+	// A -lang or ?lang= start option wins for this run only; it is not
+	// written to the settings.
+	lang, err := startLanguage(opts.lang, settings.Lang)
+	if err != nil {
+		log.Print(err)
+	}
+	if err := i18n.SetLanguage(lang); err != nil {
+		log.Printf("lang %q: %v; starting in %s", lang, err, i18n.Language())
 	}
 	species, err := assets.LoadCritters()
 	if err != nil {
@@ -109,15 +124,30 @@ func main() {
 	if opts.peaceful {
 		sceneOpts = append(sceneOpts, world.WithPeaceful())
 	}
-	scene, err := world.NewScene(font, assets.LoadMap, opts.startMap, sceneOpts...)
-	if err != nil {
-		log.Fatal(err)
-	}
 	// One generator, seeded once from the runtime's random source, drives
 	// every wild critter for the whole run.
-	scene.AddWildCritters(species, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
-	talk.stack = engine.NewStack(scene)
-	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
+	wild := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
+	// newWorld builds the world scene on the start map. Without extra
+	// options the critter is the fox in its first coat.
+	newWorld := func(extra ...world.Option) *world.Scene {
+		scene, err := world.NewScene(font, assets.LoadMap, opts.startMap, append(slices.Clone(sceneOpts), extra...)...)
+		if err != nil {
+			log.Fatal(err)
+		}
+		scene.AddWildCritters(species, wild)
+		talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
+		return scene
+	}
+	if opts.title {
+		// The title's settings error is the one already logged above.
+		titleScene, _ := title.NewScene(font, store, i18n.T, sound, func(slot int, c save.Critter) {
+			log.Printf("slot %d: playing %s %s %q", slot, c.Colour, c.Species, c.Name)
+			talk.stack.SetBase(newWorld(world.WithCritter(c.Species, c.Colour)))
+		})
+		talk.stack = engine.NewStack(titleScene)
+	} else {
+		talk.stack = engine.NewStack(newWorld())
+	}
 	game := engine.NewGame(talk.stack, engine.Options{
 		Font:     font,
 		TouchPad: opts.touchPad,

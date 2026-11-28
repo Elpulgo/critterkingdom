@@ -10,6 +10,7 @@ func parseOptions() options {
 	lang := flag.String("lang", "", "language to start in: sv (Swedish, the default) or en (English)")
 	preset := flag.String("preset", "explorer", "age preset: explorer, or little-explorer for gentler and fewer enemies")
 	peaceful := flag.Bool("peaceful", false, "put every enemy to sleep, so none of them moves or attacks")
+	title := flag.Bool("title", true, "start on the title screen; -title=false starts straight in the world as the fox")
 	flag.Parse()
 	return options{
 		touchPad: *pad,
@@ -17,5 +18,6 @@ func parseOptions() options {
 		lang:     *lang,
 		preset:   *preset,
 		peaceful: *peaceful,
+		title:    *title,
 	}
 }
