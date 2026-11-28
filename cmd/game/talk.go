@@ -47,7 +47,7 @@ func (t *talker) interact(in world.Interaction) {
 		log.Printf("talk to %q: no dialogue file", in.NPC)
 		return
 	}
-	r, err := dialogue.Start(d, t.session, t.conditions, noQuests{})
+	r, err := dialogue.Start(d, talkConditions{time: t.conditions, session: t.session}, t.session)
 	if err != nil {
 		log.Printf("talk to %q: %v", in.NPC, err)
 		return
@@ -96,4 +96,23 @@ func (cs conditions) Holds(c dialogue.Condition) (bool, error) {
 		return false, fmt.Errorf("time condition: unknown time of day %q; want %q or %q", want, critter.Day, critter.Night)
 	}
 	return cs.timeOfDay() == want, nil
+}
+
+// talkConditions answers a conversation's `if` conditions: a condition with
+// a `time` key from the scene's time of day, every other one, such as a
+// quest condition, from the session.
+type talkConditions struct {
+	time    conditions
+	session *session.Session
+}
+
+// Holds reports whether c holds.
+func (tc talkConditions) Holds(c dialogue.Condition) (bool, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(c, &fields); err == nil {
+		if _, ok := fields["time"]; ok {
+			return tc.time.Holds(c)
+		}
+	}
+	return tc.session.Holds(c)
 }
