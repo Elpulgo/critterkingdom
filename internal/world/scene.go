@@ -559,7 +559,8 @@ func (s *Scene) Lights() []Light {
 	return []Light{{Pos: s.player.Pos.Sub(geom.Vec{Y: focusLift}), Radius: lanternRadius}}
 }
 
-// DrawWorld draws the ground and decor layers, then the props, the critter,
+// DrawWorld draws the ground and decor layers and the doors of the rooms,
+// locked or open, then the props, the checkpoint sunflowers, the critter,
 // the villagers, the wild critters and the enemies back to front by the Y of
 // their feet (see drawOrder), then the enemies' spores and the above layer,
 // and on a dark map covers them with darkness except where the lights from
@@ -573,11 +574,14 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 
 	drawTileLayer(&s.pen, s.m, s.m.TileLayer("ground"), c0, r0, c1, r1, elapsed)
 	drawTileLayer(&s.pen, s.m, s.m.TileLayer("decor"), c0, r0, c1, r1, elapsed)
+	drawRoomDoors(&s.pen, s.rooms, view)
 	props := s.m.ObjectLayer("props")
 	for _, a := range s.drawOrder(view) {
 		switch a.kind {
 		case actorProp:
 			drawProp(&s.pen, s.m, props.Objects[a.i], elapsed)
+		case actorCheckpoint:
+			drawSunflowerAt(&s.pen, s.checkpoint.areas[a.i], s.m.TileSize)
 		case actorPlayer:
 			s.drawPlayer()
 		case actorVillager:
@@ -605,21 +609,24 @@ const (
 	actorEnemy
 	actorPlayer
 	actorProp
+	actorCheckpoint
 )
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
-// s.wild, s.enemies or the objects of the props layer, and the Y of its feet.
+// s.wild, s.enemies, the objects of the props layer or the checkpoint areas,
+// and the Y of its feet.
 type actor struct {
 	kind actorKind
 	i    int
 	y    float64
 }
 
-// drawOrder returns the props, villagers, wild critters and enemies near view
-// and the critter, from the back of the view to the front by the Y of their
-// feet, so whatever stands lower in the view overlaps whatever stands behind
-// it. A prop's feet are the bottom edge of its rectangle, and a flat prop
-// such as a rug goes behind everything else. At the same Y a
+// drawOrder returns the props, checkpoint sunflowers, villagers, wild
+// critters and enemies near view and the critter, from the back of the view
+// to the front by the Y of their feet, so whatever stands lower in the view
+// overlaps whatever stands behind it. A prop's feet are the bottom edge of
+// its rectangle, a sunflower's the bottom edge of its checkpoint, and a flat
+// prop such as a rug goes behind everything else. At the same Y a
 // character is drawn over a prop, and the critter over the other characters.
 // The returned slice is reused by the next call.
 func (s *Scene) drawOrder(view geom.Rect) []actor {
@@ -638,6 +645,11 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 				y = math.Inf(-1) // under everything, wherever it stands
 			}
 			s.actors = append(s.actors, actor{kind: actorProp, i: i, y: y})
+		}
+	}
+	for i, a := range s.checkpoint.areas {
+		if rectsOverlap(sunflowerBox(a, s.m.TileSize), view.Inset(-reach)) {
+			s.actors = append(s.actors, actor{kind: actorCheckpoint, i: i, y: a.Max.Y})
 		}
 	}
 	for i, n := range s.npcs {

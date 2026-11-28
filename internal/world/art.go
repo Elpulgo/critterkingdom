@@ -40,6 +40,12 @@ var (
 	poppyRed    = color.NRGBA{0xe4, 0x3b, 0x44, 0xff}
 	berryRed    = color.NRGBA{0xa2, 0x26, 0x33, 0xff}
 	taupe       = color.NRGBA{0xc2, 0x85, 0x69, 0xff}
+	slateBlue   = color.NRGBA{0x5a, 0x69, 0x88, 0xff}
+	midnight    = color.NRGBA{0x26, 0x2b, 0x44, 0xff}
+	duskIndigo  = color.NRGBA{0x3a, 0x44, 0x66, 0xff}
+	woodBrown   = color.NRGBA{0xb8, 0x6f, 0x50, 0xff}
+	lightTan    = color.NRGBA{0xe4, 0xa6, 0x72, 0xff}
+	sunnyYellow = color.NRGBA{0xfe, 0xe7, 0x61, 0xff}
 	debugColor  = color.NRGBA{0xfe, 0xe7, 0x61, 0xff}
 	missingTile = color.NRGBA{0xff, 0x00, 0xff, 0xff}
 	zoneDebug   = color.NRGBA{0xff, 0x00, 0x44, 0xff}
@@ -161,6 +167,12 @@ func drawTileArt(p *pen, kind string, x, y, w, h float64, col, row int) {
 		drawShelf(p, x, y, w, h)
 	case "rug":
 		drawRug(p, x, y, w, h)
+	case "room_door_open":
+		drawRoomDoor(p, x, y, w, h, false)
+	case "room_door_locked":
+		drawRoomDoor(p, x, y, w, h, true)
+	case "sunflower_checkpoint":
+		drawSunflower(p, x, y, w, h)
 	default:
 		p.rect(x, y, w, h, missingTile)
 	}
@@ -324,6 +336,120 @@ func drawRug(p *pen, x, y, w, h float64) {
 		p.ellipse(cx, cy, w/2-inset, h/2-inset, clr)
 	}
 	drawFlower(p, cx, cy, white)
+}
+
+// drawRoomDoor draws a stone archway in a room's wall filling the w by h
+// rectangle at x, y: standing open onto a dark doorway, or, when locked, shut
+// by a wooden door with a padlock on it. A door is part of a wall, so it has
+// no ground shadow.
+func drawRoomDoor(p *pen, x, y, w, h float64, locked bool) {
+	// u and v are a sixteenth of the width and height, a world pixel on a
+	// 16 by 16 door.
+	u, v := w/16, h/16
+	cx := x + w/2
+	ru := math.Min(u, v) // radius unit, so the arch stays round
+
+	// The stone arch: a slate outline, grey stones, a pale highlight on the
+	// upper left and a slate shade on the right.
+	drawArch(p, cx, y+7*v, 6.75*ru, y+15*v, slateBlue)
+	drawArch(p, cx, y+7*v, 6.25*ru, y+14.5*v, stoneGrey)
+	p.rect(x+13*u, y+7*v, 1.25*u, 7.5*v, slateBlue)
+	p.ellipse(x+4.5*u, y+4.5*v, 1.1*ru, 1.6*ru, stoneLight)
+	p.rect(x+1.75*u, y+10.25*v, 2.5*u, 0.75*v, slateBlue)
+	p.rect(x+11.75*u, y+10.25*v, 2.5*u, 0.75*v, slateBlue)
+
+	// The doorway inside the arch.
+	top, bottom := y+7.5*v, y+14.5*v
+	if !locked {
+		drawArch(p, cx, top, 4.25*ru, bottom+0.5*v, slateBlue)
+		drawArch(p, cx, top, 3.75*ru, bottom, midnight)
+		p.rect(x+4.25*u, y+12.25*v, 7.5*u, bottom-(y+12.25*v), duskIndigo)
+		return
+	}
+	drawArch(p, cx, top, 4.25*ru, bottom+0.5*v, barkBrown)
+	drawArch(p, cx, top, 3.75*ru, bottom, woodBrown)
+	p.rect(x+4.25*u, top, 1.5*u, bottom-top, lightTan)
+	p.rect(x+10.25*u, top, 1.5*u, bottom-top, barkBrown)
+	p.rect(x+6.375*u, y+4.25*v, 0.75*u, 9.75*v, barkBrown)
+	p.rect(x+8.875*u, y+4.25*v, 0.75*u, 9.75*v, barkBrown)
+
+	// The padlock: a shackle over a marigold body with a keyhole.
+	p.circle(cx, y+8.5*v, 1.5*ru, dirtPath)
+	p.circle(cx, y+8.5*v, 0.75*ru, woodBrown)
+	p.rect(x+5.5*u, y+8.75*v, 5*u, 4.25*v, dirtPath)
+	p.rect(x+6*u, y+9.25*v, 4*u, 3.25*v, flowerHeart)
+	p.circle(cx, y+10.5*v, 0.5*ru, cocoa)
+	p.rect(cx-0.25*u, y+10.5*v, 0.5*u, 1.25*v, cocoa)
+}
+
+// drawArch draws an arch centred on x: a half circle of radius r on the
+// spring line springY and straight sides from there down to bottom.
+func drawArch(p *pen, x, springY, r, bottom float64, clr color.NRGBA) {
+	p.circle(x, springY, r, clr)
+	p.rect(x-r, springY, 2*r, bottom-springY, clr)
+}
+
+// sunflowerPetals is how many petals ring a sunflower's heart.
+const sunflowerPetals = 12
+
+// drawSunflower draws a tall sunflower marking a checkpoint, filling the w by
+// h rectangle at x, y with the foot of its stem on the bottom edge: a green
+// stem with two leaves, a ring of yellow petals and a brown seed heart.
+func drawSunflower(p *pen, x, y, w, h float64) {
+	// u and v are a sixteenth of the width and a thirty-second of the
+	// height, a world pixel on a 16 by 32 sunflower.
+	u, v := w/16, h/32
+	ru := math.Min(u, v) // radius unit, so the flower stays round
+	cx := x + w/2
+	p.ellipse(x+8.5*u, y+30*v, 3.75*u, 1*v, fade(ink, 0.22))
+
+	// The stem, a pine green edge round a leaf green middle, and its leaves.
+	p.rect(cx-1.5*u, y+12.5*v, 3*u, 17*v, pineGreen)
+	p.rect(cx-0.5*u, y+12.5*v, 1*u, 17*v, grassDark)
+	drawTiltedEllipse(p, x+4.75*u, y+21.25*v, 3.5*ru, 1.9*ru, math.Pi/6, pineGreen)
+	drawTiltedEllipse(p, x+4.75*u, y+21.25*v, 3*ru, 1.4*ru, math.Pi/6, grassDark)
+	drawTiltedEllipse(p, x+11*u, y+25*v, 3.5*ru, 1.9*ru, -math.Pi/6, pineGreen)
+	drawTiltedEllipse(p, x+11*u, y+25*v, 3*ru, 1.4*ru, -math.Pi/6, grassDark)
+
+	// The petals round the heart, long side out, each a marigold outline
+	// round sunny yellow; all outlines go first so they do not cover the
+	// neighbouring petals.
+	hx, hy := cx, y+9.5*v
+	for _, petal := range []struct {
+		grow float64
+		clr  color.NRGBA
+	}{{0.5, flowerHeart}, {0, sunnyYellow}} {
+		for i := range sunflowerPetals {
+			a := 2 * math.Pi * float64(i) / sunflowerPetals
+			px := hx + 4.25*ru*math.Sin(a)
+			py := hy - 4.25*ru*math.Cos(a)
+			drawTiltedEllipse(p, px, py, (2.5+petal.grow)*ru, (1.6+petal.grow)*ru, a-math.Pi/2, petal.clr)
+		}
+	}
+
+	// The heart: a cocoa rim, bark brown seeds with wood brown dots and a
+	// highlight on its upper left.
+	p.circle(hx, hy, 3.75*ru, cocoa)
+	p.circle(hx, hy, 3.25*ru, barkBrown)
+	drawTiltedEllipse(p, hx-1.25*ru, hy-1.25*ru, 1.5*ru, 0.9*ru, -math.Pi*35/180, woodBrown)
+	for _, d := range [][2]float64{{1, -0.75}, {-0.25, 1}, {1.75, 1.25}, {-2, 0.75}, {0.25, 2.5}} {
+		p.circle(hx+d[0]*ru, hy+d[1]*ru, 0.5*ru, woodBrown)
+	}
+}
+
+// drawTiltedEllipse draws an ellipse centred on x, y with radius rx along its
+// own axis, turned by angle radians clockwise from the x axis, and ry across
+// it.
+func drawTiltedEllipse(p *pen, x, y, rx, ry, angle float64, clr color.NRGBA) {
+	const steps = 16
+	sin, cos := math.Sincos(angle)
+	xy := make([]float64, 0, 2*steps)
+	for i := range steps {
+		t := 2 * math.Pi * float64(i) / steps
+		ex, ey := rx*math.Cos(t), ry*math.Sin(t)
+		xy = append(xy, x+ex*cos-ey*sin, y+ex*sin+ey*cos)
+	}
+	p.polygon(clr, xy...)
 }
 
 // drawCritter draws the placeholder critter from its posed parts, in their
