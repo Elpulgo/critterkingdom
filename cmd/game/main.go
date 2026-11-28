@@ -83,6 +83,21 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	worldArt, err := assets.LoadWorldArt()
+	if err != nil {
+		log.Fatal(err)
+	}
+	portraitImages, err := assets.LoadVillagerPortraits()
+	if err != nil {
+		log.Fatal(err)
+	}
+	portraits := make(map[string]map[string]*ebiten.Image, len(portraitImages))
+	for id, faces := range portraitImages {
+		portraits[id] = make(map[string]*ebiten.Image, len(faces))
+		for face, img := range faces {
+			portraits[id][face] = ebiten.NewImageFromImage(img)
+		}
+	}
 	slotKey, err := save.SlotKey(opts.slot)
 	if err != nil {
 		// parseOptions already turned a bad slot into slot 1.
@@ -117,7 +132,7 @@ func main() {
 	sound := audio.NewManager(audio.NewEbitenBackend(assets.LoadMusic, assets.LoadSound))
 	// The talker needs the stack, which needs the scene, which needs the
 	// talker's sink: the stack is filled in once the scene exists.
-	talk := &talker{font: font, dialogues: dialogues, session: play}
+	talk := &talker{font: font, dialogues: dialogues, session: play, portraits: portraits}
 	sceneOpts := []world.Option{
 		world.WithEnemies(enemies),
 		world.WithPreset(preset),
@@ -138,6 +153,7 @@ func main() {
 		}),
 		world.WithCharacters(assets.LoadCharacter),
 		world.WithCharacterImages(assets.LoadCharacterImages),
+		world.WithWorldArt(worldArt),
 		world.WithAudio(sound),
 		// Befriending a boss plays its sound; unlocking its sticker in the
 		// session's inventory is a follow-up (#49).

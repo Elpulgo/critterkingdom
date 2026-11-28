@@ -13,8 +13,7 @@ import (
 )
 
 // Placeholder interface art drawn in code, in the Art Bible's colours from
-// the Endesga 32 palette, until the panel, portrait and icon art is
-// exported.
+// the Endesga 32 palette. Villager portraits use exported art when available.
 var (
 	panelCream    = color.NRGBA{0xea, 0xd4, 0xaa, 0xff}
 	warmTaupe     = color.NRGBA{0xc2, 0x85, 0x69, 0xff}
@@ -87,7 +86,19 @@ func (d *Dialogue) DrawUI(screen *ebiten.Image, ui engine.UI) {
 
 	fillRoundRect(screen, l.Portrait, cardRadius*u, portraitPeach)
 	strokeRoundRect(screen, l.Portrait, cardRadius*u, cardOutline*u, warmTaupe)
-	drawHead(screen, l.Portrait, d.Face())
+	portrait := d.portraits[d.Face()]
+	if portrait == nil {
+		portrait = d.portraits["neutral"]
+	}
+	if portrait == nil {
+		drawHead(screen, l.Portrait, d.Face())
+	} else {
+		b := portrait.Bounds()
+		var g ebiten.GeoM
+		g.Scale((l.Portrait.Max.X-l.Portrait.Min.X)/float64(b.Dx()), (l.Portrait.Max.Y-l.Portrait.Min.Y)/float64(b.Dy()))
+		g.Translate(l.Portrait.Min.X, l.Portrait.Min.Y)
+		screen.DrawImage(portrait, &ebiten.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
+	}
 
 	d.nameFace.Size = nameSize * u
 	nameTop := l.Name.Min.Y + (l.Name.Max.Y-l.Name.Min.Y-engine.LineHeight(d.nameFace))/2

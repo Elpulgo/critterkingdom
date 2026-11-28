@@ -11,11 +11,12 @@ import "embed"
 // data/enemies.json, the string tables data/strings/sv.json and
 // data/strings/en.json, critters.json, the fox's character data
 // data/rigs/fox.json with its exported part sheet and PNGs in
-// sprites/critters/fox/, which internal/assets.LoadCharacter joins, the
+// sprites/critters/fox/, villager parts and portraits in sprites/, scenery
+// in sprites/ and tiles/, the
 // music loops audio/music/*.ogg (internal/assets.LoadMusic) and the sound
 // effects audio/sfx/*.ogg (internal/assets.LoadSound). The critter voices in
 // audio/voices are not embedded.
 //
 //go:embed fonts maps critters.json
-//go:embed fonts maps data sprites audio/music audio/sfx
+//go:embed fonts maps data sprites tiles audio/music audio/sfx
 var FS embed.FS

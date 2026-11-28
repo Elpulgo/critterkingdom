@@ -109,6 +109,10 @@ type Scene struct {
 	animator            *anim.Animator
 	loadCharacterImages CharacterImageLoader
 	characterImages     map[string]*ebiten.Image
+	worldArt            *WorldArt
+	scenery             map[string]*ebiten.Image
+	villagerArt         map[string]villagerArt
+	villagerAnim        []*anim.Animator
 	// action is the animation the animator shows on top of idle and walk
 	// this tick (anim.AnimNap, anim.AnimSwing, anim.AnimHurt or "" for none),
 	// actionTime how many seconds into it.
@@ -287,6 +291,12 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 	}
 	s.animator = anim.NewAnimator(character)
+	if s.worldArt != nil {
+		if err := s.prepareWorldArt(); err != nil {
+			return nil, fmt.Errorf("world art: %w", err)
+		}
+		s.worldArt = nil
+	}
 	enemies, err := s.spawnEnemies(m)
 	if err != nil {
 		return nil, fmt.Errorf("start map %q: %w", startMap, err)
@@ -421,6 +431,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	s.tapEnemy = nil
 	spawns := m.NPCs()
 	s.npcs = make([]*entity.NPC, 0, len(spawns))
+	s.villagerAnim = make([]*anim.Animator, 0, len(spawns))
 	for _, sp := range spawns {
 		// Seeding from the object id gives each villager its own wander that
 		// is the same every time the map is entered.
@@ -428,6 +439,11 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 		n := entity.NewNPC(sp.ID, sp.Pos, sp.Area, rng)
 		n.Walls = m.Collision
 		s.npcs = append(s.npcs, n)
+		if art, ok := s.villagerArt[n.ID]; ok {
+			s.villagerAnim = append(s.villagerAnim, anim.NewAnimator(art.character))
+		} else {
+			s.villagerAnim = append(s.villagerAnim, nil)
+		}
 	}
 	clear(s.taken)
 	if arrived && s.onAreaEntered != nil {
@@ -524,8 +540,12 @@ func (s *Scene) Update(f engine.Frame) error {
 			s.tapEnemy = nil
 		}
 	}
-	for _, n := range s.npcs {
+	for i, n := range s.npcs {
+		before := n.Pos
 		n.Update(f.DT, s.player.Pos)
+		if s.villagerAnim[i] != nil {
+			s.villagerAnim[i].Update(f.DT, n.Pos != before)
+		}
 	}
 	s.updateEnemies(swinging)
 	s.updateBosses(swinging)
@@ -1067,21 +1087,30 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 	c0, r0, c1, r1 := s.m.VisibleCells(view)
 	elapsed := time.Duration(s.elapsed * float64(time.Second))
 
-	drawTileLayer(&s.pen, s.m, s.m.TileLayer("ground"), c0, r0, c1, r1, elapsed)
-	drawTileLayer(&s.pen, s.m, s.m.TileLayer("decor"), c0, r0, c1, r1, elapsed)
-	drawRoomDoors(&s.pen, s.rooms, view)
+	drawTileLayer(&s.pen, s.scenery, s.m, s.m.TileLayer("ground"), c0, r0, c1, r1, elapsed)
+	drawTileLayer(&s.pen, s.scenery, s.m, s.m.TileLayer("decor"), c0, r0, c1, r1, elapsed)
+	drawRoomDoors(&s.pen, s.scenery, s.rooms, view)
 	props := s.m.ObjectLayer("props")
 	for _, a := range s.drawOrder(view) {
 		switch a.kind {
 		case actorProp:
-			drawProp(&s.pen, s.m, props.Objects[a.i], elapsed)
+			drawProp(&s.pen, s.scenery, s.m, props.Objects[a.i], elapsed)
 		case actorCheckpoint:
-			drawSunflowerAt(&s.pen, s.checkpoint.areas[a.i], s.m.TileSize)
+			drawSunflowerAt(&s.pen, s.scenery, s.checkpoint.areas[a.i], s.m.TileSize)
 		case actorPlayer:
 			s.drawPlayer()
 		case actorVillager:
 			n := s.npcs[a.i]
-			drawVillager(&s.pen, n.Pos.X, n.Pos.Y, n.Facing, a.i)
+			if art, ok := s.villagerArt[n.ID]; ok {
+				view, mirrored := n.Facing.View()
+				poses := s.villagerAnim[a.i].Pose(view)
+				for i := range poses {
+					poses[i].Mirrored = mirrored
+				}
+				drawCharacterImages(&s.pen, n.Pos, poses, art.images)
+			} else {
+				drawVillager(&s.pen, n.Pos.X, n.Pos.Y, n.Facing, a.i)
+			}
 		case actorWild:
 			s.drawWild(s.wild[a.i])
 		case actorEnemy:
@@ -1095,7 +1124,7 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 	}
 	s.drawSpores(view)
 	s.drawGlowBlobs(view)
-	drawTileLayer(&s.pen, s.m, s.m.TileLayer("above"), c0, r0, c1, r1, elapsed)
+	drawTileLayer(&s.pen, s.scenery, s.m, s.m.TileLayer("above"), c0, r0, c1, r1, elapsed)
 	if s.NightTint() {
 		s.pen.rect(view.Min.X, view.Min.Y, s.viewSize.X, s.viewSize.Y, nightTint)
 	}
@@ -1286,7 +1315,7 @@ func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 		return
 	}
 	if i, isItem, ok := s.pawTarget(); ok && !isItem {
-		s.drawTalkBubble(screen, ui, s.npcs[i])
+		s.drawTalkBubble(screen, ui, i)
 	}
 }
 
@@ -1314,12 +1343,18 @@ func (s *Scene) drawTitle(screen *ebiten.Image, ui engine.UI) {
 // drawTalkBubble draws a small bubble with three dots above n's head, kept
 // on the screen when n is near an edge. The dots are drawn rather than
 // written, so the bubble needs no glyph or text.
-func (s *Scene) drawTalkBubble(screen *ebiten.Image, ui engine.UI, n *entity.NPC) {
+func (s *Scene) drawTalkBubble(screen *ebiten.Image, ui engine.UI, i int) {
+	n := s.npcs[i]
 	u := ui.Unit
 	w, h, tail, margin := 44*u, 22*u, 7*u, 8*u
 	dot, gap := 3*u, 10*u
 
-	head := n.Pos.Sub(s.camera).Sub(geom.Vec{Y: villagerHeight + 1})
+	top := -float64(villagerHeight)
+	if s.villagerAnim[i] != nil {
+		view, _ := n.Facing.View()
+		top = posedCharacterTop(s.villagerAnim[i].Pose(view))
+	}
+	head := n.Pos.Sub(s.camera).Add(geom.Vec{Y: top - 1})
 	hx, hy := ui.View.ViewToScreen(head)
 	sw := float64(screen.Bounds().Dx())
 	x := math.Max(w/2+margin, math.Min(hx, sw-w/2-margin))

@@ -226,9 +226,10 @@ section lists every character drawing and what a human checks after
 exporting.
 
 Characters are built from parts that the game moves in code, not from drawn
-frames. The player fox uses the exported PNG parts and the part sheet
-`assets/sprites/critters/fox/fox.json`. The other character, prop, tile and UI
-drawings are not yet wired into the game, which still draws their placeholders.
+frames. The fox and villagers use exported parts; villagers also have dialogue
+portraits. The existing maps use exported ground tiles, decor and props where
+matching art exists. Other art, including enemies, wild critters and some
+interface elements, still uses placeholders.
 
 A character's own data file, `assets/data/rigs/<id>.json`, picks its motions,
 sizes and speeds. Making another player selectable still requires game work. Its

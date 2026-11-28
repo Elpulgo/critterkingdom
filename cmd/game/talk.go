@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/Elpulgo/critterkingdom/internal/critter"
@@ -24,6 +25,7 @@ type talker struct {
 	dialogues map[string]*dialogue.Dialogue
 	session   *session.Session
 	stack     *engine.Stack
+	portraits map[string]map[string]*ebiten.Image
 	// conditions answers the dialogues' `if` conditions; it is filled in
 	// once the scene exists, like stack.
 	conditions conditions
@@ -51,7 +53,9 @@ func (t *talker) interact(in world.Interaction) {
 		log.Printf("talk to %q: %v", in.NPC, err)
 		return
 	}
-	t.stack.Push(ui.NewDialogue(t.font, r, in.NPC, i18n.T))
+	box := ui.NewDialogue(t.font, r, in.NPC, i18n.T)
+	box.SetPortraits(t.portraits[in.NPC])
+	t.stack.Push(box)
 }
 
 // conditions answers the dialogues' `if` conditions from the game's state.

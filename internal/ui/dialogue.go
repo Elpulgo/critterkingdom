@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/Elpulgo/critterkingdom/internal/dialogue"
@@ -51,6 +52,7 @@ type Dialogue struct {
 	typer *Typewriter
 
 	highlight int
+	portraits map[string]*ebiten.Image
 }
 
 // A Dialogue is an overlay on the scene stack.
@@ -70,6 +72,12 @@ func NewDialogue(font *text.GoTextFaceSource, runner *dialogue.Runner, npcID str
 		choiceFace: engine.NewFace(font, choiceSize, choiceWeight),
 		highlight:  noHighlight,
 	}
+}
+
+// SetPortraits supplies the current villager's expressions. Unknown faces use
+// neutral; a dialogue without portraits keeps its placeholder.
+func (d *Dialogue) SetPortraits(portraits map[string]*ebiten.Image) {
+	d.portraits = portraits
 }
 
 // Name returns the villager's name.

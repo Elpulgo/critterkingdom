@@ -418,7 +418,7 @@ for rendering or wiring.
   both languages, every map has a spawn point, and every warp resolves. This
   test is what catches a typo in a quest file. The lint lives in the test-only
   package `internal/content`: it checks the quest, critter, enemy and villager
-  references, loads every rig with its sprite sheet, and fails when an embedded
+  references, loads every rig and exported part sheet with its images, and fails when an embedded
   `*.json` or `*.tmj` file is one it does not read, so a new data format needs
   a rule before it lands. The map rules (spawns, warps, map enemies, music)
   stay in `internal/assets/maps_lint_test.go`, and dialogue text keys are
@@ -783,7 +783,8 @@ assets/       exported and embedded
   1 drawing px per PNG px: 8 px per world pixel for world art, 2 px per CSS
   pixel for UI art, stickers and portraits. Only whole parts get a `<view>_` id: a named object
   inside a part, such as `down_head_shine`, is exported as a part of its own.
-  The player fox's PNGs are loaded; other art is still drawn as placeholders. The
+  The player fox, villagers and their portraits, and matching scenery on the
+  existing maps use exported art. Other art still uses placeholders. The
   exporter's tests use a fake Inkscape; `go test -tags inkscape ./tools/art/...`
   runs the real one on a machine that has it.
 - `make audio` runs `go run ./tools/audio`, a Go command (logic in

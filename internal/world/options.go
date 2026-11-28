@@ -85,6 +85,19 @@ func WithCharacterImages(load CharacterImageLoader) Option {
 	}
 }
 
+// WorldArt holds exported scenery and villager artwork, decoded before scene
+// creation. Unknown map types and villagers retain their placeholder art.
+type WorldArt struct {
+	Images    map[string]image.Image
+	Villagers map[string]anim.Character
+	Parts     map[string]map[string]image.Image
+}
+
+// WithWorldArt supplies the exported scenery and villager art.
+func WithWorldArt(art WorldArt) Option {
+	return func(s *Scene) { s.worldArt = &art }
+}
+
 // WithInteraction gives the scene a sink that is called once for each
 // interaction the critter starts with a villager, on the tick it starts:
 // by paw, or when a tapped walk reaches the villager. TakeInteraction still
