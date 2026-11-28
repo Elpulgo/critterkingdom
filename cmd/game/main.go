@@ -12,6 +12,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/audio"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
+	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
 	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/world"
@@ -32,6 +33,9 @@ type options struct {
 	preset string
 	// peaceful puts every enemy to sleep.
 	peaceful bool
+	// arrow forces the helper arrow on with "on" or "1" and off with "off"
+	// or "0". Empty or anything else leaves it to the preset.
+	arrow string
 }
 
 // defaultStartMap is the map the game starts on unless -map names another.
@@ -91,9 +95,7 @@ func main() {
 		world.WithPreset(preset),
 		world.WithInteraction(talk.interact),
 		world.WithItems(
-			func(mapName string, it world.ItemSpawn) bool {
-				return play.ItemShown(itemKey(mapName, it), it.Quest)
-			},
+			shownItems(play),
 			func(mapName string, it world.ItemSpawn) {
 				if err := play.Collect(itemKey(mapName, it), it.ItemID); err != nil {
 					log.Printf("pick up %q (object %d on %s): %v", it.ItemID, it.ObjectID, mapName, err)
@@ -114,7 +116,19 @@ func main() {
 	// One generator, seeded once from the runtime's random source, drives
 	// every wild critter for the whole run.
 	scene.AddWildCritters(species, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
-	talk.stack = engine.NewStack(newHUDScene(font, scene, play))
+	var atlas *guide.Atlas
+	if arrowEnabled(preset, opts.arrow) {
+		names, err := assets.MapNames()
+		if err != nil {
+			log.Fatal(err)
+		}
+		if atlas, err = guide.NewAtlas(assets.LoadMap, names); err != nil {
+			log.Fatal(err)
+		}
+	}
+	hud := newHUDScene(font, scene, play, atlas)
+	talk.stack = engine.NewStack(hud)
+	hud.overlaid = talk.stack.Overlaid
 	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
 	game := engine.NewGame(talk.stack, engine.Options{
 		Font:     font,
@@ -126,6 +140,14 @@ func main() {
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)
+	}
+}
+
+// shownItems returns whether the item it on the map mapName lies there to be
+// picked up now, as play says.
+func shownItems(play *session.Session) func(mapName string, it world.ItemSpawn) bool {
+	return func(mapName string, it world.ItemSpawn) bool {
+		return play.ItemShown(itemKey(mapName, it), it.Quest)
 	}
 }
 
