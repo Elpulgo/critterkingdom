@@ -13,8 +13,6 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
-	"github.com/Elpulgo/critterkingdom/internal/inventory"
-	"github.com/Elpulgo/critterkingdom/internal/quest"
 	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
@@ -75,7 +73,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	play := newSession(quests, items)
+	play := session.New(quests, items)
 	preset := combat.PresetExplorer
 	if opts.preset != "" {
 		if preset, err = combat.ParsePreset(opts.preset); err != nil {
@@ -116,7 +114,7 @@ func main() {
 	// One generator, seeded once from the runtime's random source, drives
 	// every wild critter for the whole run.
 	scene.AddWildCritters(species, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
-	talk.stack = engine.NewStack(scene)
+	talk.stack = engine.NewStack(newHUDScene(font, scene, play))
 	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
 	game := engine.NewGame(talk.stack, engine.Options{
 		Font:     font,
@@ -129,25 +127,6 @@ func main() {
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)
 	}
-}
-
-// newSession starts the playthrough over the quest definitions and the item
-// catalog, logging every way a quest moves until the quest HUD shows it.
-func newSession(quests []quest.Definition, items *inventory.Catalog) *session.Session {
-	play := session.New(quests, items)
-	play.OnChange(func(c quest.Change) {
-		switch c.Kind {
-		case quest.Progressed:
-			log.Printf("quest %s: step %d at %d/%d", c.Quest, c.Step, c.Count, c.Of)
-		case quest.StepAdvanced:
-			log.Printf("quest %s: on step %d", c.Quest, c.Step)
-		case quest.Completed:
-			log.Printf("quest %s: completed, reward sticker %q item %q", c.Quest, c.Reward.Sticker, c.Reward.Item)
-		default:
-			log.Printf("quest %s: change %+v", c.Quest, c)
-		}
-	})
-	return play
 }
 
 // itemKey names the item object it on the map mapName for the session.
