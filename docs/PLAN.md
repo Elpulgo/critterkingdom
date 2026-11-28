@@ -200,7 +200,19 @@ regrow slowly (about one every 20 seconds), so nobody gets stuck weak.
 phases (roll across the room, spit slow glow-blobs, sulk when tired). It only
 takes hits while sulking. Its health is a row of five big stars, not a number.
 When beaten, it turns out it was only hungry: you give it a berry, it becomes a
-friend and a sticker.
+friend and a sticker. *Now:* the Grub is built and stands in the boss test
+room `grubroom` (`make run ARGS='-map grubroom'`), to the bouncy `boss` music
+loop. Each hit while it sulks takes exactly one star, whatever the weapon, and
+ends the sulk, so the next roll winds up and the fight takes five sulks; hits
+outside the sulk do nothing. At zero stars it sits hungry, and a paw press next
+to it befriends it. Feeding does not take a berry out of the backpack yet,
+because nothing holds an inventory while the game runs (a follow-up on #80 and
+#49). Until the stick swing (#40) lands, the Grub can only be hit through
+`Scene.Boss().Hit`, so it is beaten in the scene tests, not by playing. The
+sticker is reported as a befriended event to the `world.WithBossBefriended`
+sink, where `cmd/game` plays the befriend sound, until the inventory is wired
+in at run time. The Grub is remembered as a friend only while the game runs
+(saving is #46).
 
 **Weapons**: the Stick (start), then the Sturdy Stick (Glow Cave reward, two
 damage), then the Sparkle Wand (M8, shoots a slow sparkle for enemies that are
@@ -219,10 +231,18 @@ before the boss.
 **Age presets**: Little Explorer gives enemies one hit point, one petal of
 damage, slower speed and fewer per room. Explorer uses the values above.
 Peaceful mode puts every enemy to sleep for kids who just want to explore.
+*Now:* for the Grub, Little Explorer only slows its roll and its glow-blobs;
+its five stars, its damage and every telegraph and sulk time stay the same. In
+Peaceful mode the Grub starts already hungry, with no star row, and one paw
+press befriends it.
 
 **Data and code**: enemy stats, speed, telegraph time, drops and which
 behaviour they use live in `enemies.json`. The behaviours themselves (hop
 toward, charge, stationary puff, roll, fly in a wave) and each boss are code.
+*Now:* the Grumbling Grub is code, not an `enemies.json` entry: its phase
+script (roll wind-up, roll, spit wind-up, spit, sulk, then round again) is a
+clock-driven state machine in `internal/combat/grub.go`, and maps place it with
+a `boss` object (property `boss`: `grumbling_grub`) in the objects layer.
 
 ### 2.8 Session shape and saving
 
@@ -474,7 +494,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] Puzzle pieces: push block, flower switch, mushrooms in order, key and door, pots
 - [x] Darkness with a light radius (firefly companion or lantern) using a light-mask image
 - [ ] Rooms that lock until cleared; sunflower checkpoint
-- [ ] Boss: the Grumbling Grub with three telegraphed phases, star health bar, berry ending and sticker
+- [x] Boss: the Grumbling Grub with three telegraphed phases, star health bar, berry ending and sticker
 - [ ] Glow Cave map (five rooms), Glow Seed, Sturdy Stick, main quest skeleton; "Fix the Bridge" opens the Woods
 
 **Done when** a 6-year-old finishes the cave with at most one hint from an adult and beats the Grub within three tries.
