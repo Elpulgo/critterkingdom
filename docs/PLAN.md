@@ -472,7 +472,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 ### M5 Fights: "Brave little critter" (2 to 3 weeks)
 
 - [ ] `combat` package with tests: hitboxes, petals, damage, invulnerability, knockback, aim-assist cone
-- [ ] Player swing (three directions, mirrored), hurt and nap animations; paw logic (interact first, swing otherwise); tap-an-enemy on touch
+- [x] Player swing (three directions, mirrored), hurt and nap animations; paw logic (interact first, swing otherwise); tap-an-enemy on touch
 - [ ] Enemy framework: `enemies.json`, behaviour state machines with telegraphs; Sulky Slime, Thistle Beast, Grumpy Mushroom
 - [ ] Drops (hearts, snacks), slow petal regrowth, Big Petal item
 - [ ] Companion assist: nips at enemies, cannot be hurt, cheers

@@ -7,7 +7,8 @@ a desktop game. The plan, the roadmap and the reasons behind them are in
 
 Status: milestone M1, "A place to walk", in progress. A placeholder critter,
 built from parts animated in code, starts in a small village, walks into a
-house and out to the meadow, hops and says hello.
+house and out to the meadow, talks to the villagers and swings its stick at
+grumpy enemies.
 
 ## Getting started
 
@@ -25,6 +26,7 @@ make run ARGS='-map dark_test'  # start on the dark test map, lit by the lantern
 make run ARGS='-map testroom'  # start in the test room with one of each enemy
 make run ARGS='-preset little-explorer'  # gentler, fewer enemies (default explorer)
 make run ARGS=-peaceful  # every enemy sleeps and never attacks
+make run ARGS='-map testroom -peaceful'  # swing at sleeping enemies as test dummies
 make serve            # play in a browser at http://localhost:8080/web/
 make test             # run the tests
 make check            # what CI runs: gofmt, go mod tidy, vet and tests
@@ -59,12 +61,18 @@ Every reload rebuilds the game, so edit, save and reload the tablet.
 
 ## Controls
 
-| Input | Move | Paw, say hello |
+| Input | Move | Paw: talk or swing |
 |---|---|---|
-| Touch | Tap where to walk, or hold and lead the critter. It walks around anything in the way, and if you tap something solid or out of reach it walks as near as it can get. With `?pad=1`, drag on the left half. | The paw button at the bottom right, shown after the first touch |
+| Touch | Tap where to walk, or hold and lead the critter. It walks around anything in the way, and if you tap something solid or out of reach it walks as near as it can get. Tap a villager to walk up and talk, or tap an enemy to walk straight up to it and swing until it is defeated. With `?pad=1`, drag on the left half. | The paw button at the bottom right, shown after the first touch |
 | Keyboard | Arrows or WASD | Space, Enter or E |
 | Gamepad | Left stick or d-pad | A, the bottom face button |
 | Mouse | Click where to walk, or hold and lead, the same as touch | |
+
+Paw talks to the villager in front of the critter, picks up the item in
+front of it, or sleeps in the bed in front of it, which turns day into night
+and back. With none of these in front it swings the stick down, up or to the
+side, turning toward the nearest enemy a little ahead of it. A swing never
+hits a villager.
 
 Esc, Tab, Start and Y are the menu buttons. Nothing opens yet. In a debug
 build, F3 shows and hides the overlay.

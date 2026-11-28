@@ -3,6 +3,7 @@ package assets_test
 import (
 	"errors"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 
@@ -43,6 +44,10 @@ func TestLoadCharacter_TheFoxIsBuiltFromPartsInEveryViewAndUsesAllFiveMotions(t 
 		if !used[kind] {
 			t.Errorf("neither the fox's idle nor its walk uses %s", kind)
 		}
+	}
+
+	if !slices.ContainsFunc(fox.Swing.Motions, func(m anim.Motion) bool { return m.Kind == anim.Lean && m.Period == 0.25 }) {
+		t.Errorf("the fox's swing has no lean with a period of 0.25 s (got %+v)", fox.Swing.Motions)
 	}
 }
 
