@@ -590,9 +590,14 @@ and the hedgehog are recoloured copies of the fox with their own ears and tail
 
 | Drawing | Page | Coat (fill / outline) | Parts in every view | Extra parts | Pivots |
 |---|---|---|---|---|---|
-| `fox.svg` | 768 by 256 px | `#f77622` / `#be4a2f`, cream belly and muzzle | `tail`, `body`, `foot_left`, `foot_right`, `ear_left`, `ear_right`, `head` | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` | `body`, `head`, `ear_left`, `ear_right`, `tail` |
-| `bunny.svg` | 768 by 256 px | `#ead4aa` / `#c28569`, long ears, puff tail | as the fox | as the fox | as the fox |
-| `hedgehog.svg` | 768 by 256 px | `#b86f50` / `#733e39`, cream face | as the fox, plus `spines` | as the fox | as the fox, plus `spines` |
+| `fox.svg` | 768 by 256 px | `#f77622` / `#be4a2f`, cream belly and muzzle | `tail`, `body`, `foot_left`, `foot_right`, `ear_left`, `ear_right`, `head` | `muzzle`, `nose`, `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` | `body`, `head`, `ear_left`, `ear_right`, `tail`; `muzzle` and `nose` in `down` and `side` |
+| `bunny.svg` | 768 by 256 px | `#ead4aa` / `#c28569`, long ears, puff tail | as the fox | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` (the muzzle and nose are drawn inside `head`) | `body`, `head`, `ear_left`, `ear_right`, `tail` |
+| `hedgehog.svg` | 768 by 256 px | `#b86f50` / `#733e39`, cream face | as the fox, plus `spines` | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` (the muzzle and nose are drawn inside `head`) | `body`, `head`, `ear_left`, `ear_right`, `tail`, `spines` |
+
+The fox's muzzle and nose are their own parts because its rig,
+`assets/data/rigs/fox.json`, bobs them on its walk. A rig may only name parts
+its drawing has (see [Lint](#lint-1)), so split them out of the bunny's or
+hedgehog's `head` the same way before giving either one a rig that names them.
 
 ### Villagers
 
@@ -703,12 +708,9 @@ worried brows and a tear, and a little frown.
   `internal/world/art.go`. The dialogue box draws a placeholder head in code
   instead of the portraits, and nothing in the game shows a sticker yet.
   Follow-up work loads the exported art after a human has exported it.
-- **Exporting `fox.svg` replaces the hand-written `fox.json`.** Its walk
-  animation in `assets/data/rigs/fox.json` bobs `muzzle` and `nose` parts,
-  which the hand-written sheet has but `fox.svg` doesn't: there they are
-  drawn inside `head`. The game refuses a rig that names a part no view has,
-  so drop `muzzle` and `nose` from the rig's `bob` entry when the exported
-  sheet goes in.
+- **Exporting `fox.svg` replaces the hand-written `fox.json`.** The drawing
+  has every part the hand-written sheet and the rig `assets/data/rigs/fox.json`
+  name, so the rig works unchanged with the exported sheet.
 
 ### Lint
 
@@ -739,7 +741,11 @@ For every character drawing (`sprites/critters/`, `sprites/npcs/`,
   (`#e43b44`, `#a22633`, `#ff0044`);
 - every species in `assets/critters.json` and every enemy in
   `assets/data/enemies.json` has a drawing at
-  `assets-src/sprites/<sprite>.svg`.
+  `assets-src/sprites/<sprite>.svg`;
+- every rig in `assets/data/rigs/` has a drawing at
+  `assets-src/sprites/<sprite>.svg`, and every part its animations name is a
+  `<view>_<part>` in that drawing (the game refuses a rig that names a part
+  no view has).
 
 For stickers and portraits:
 
@@ -764,9 +770,8 @@ grumpy-not-scary; the checklist below is for that.
 
 - [ ] Install Inkscape 1.x and run `make art ART_ARGS=-force` (add
       `INKSCAPE=/path/to/inkscape` when it is not on `PATH`).
-- [ ] Drop `muzzle` and `nose` from the `bob` entry in
-      `assets/data/rigs/fox.json` (see [Export](#export)), run the game and
-      check that the fox stands, blinks and walks with its exported parts.
+- [ ] Run the game and check that the fox stands, blinks and walks with its
+      exported parts.
 - [ ] Check the part PNGs and JSON in `assets/sprites/critters/<name>/`,
       `assets/sprites/npcs/<name>/` and `assets/sprites/enemies/<name>/`: one
       PNG for every part in the tables above, spare parts included, nothing
