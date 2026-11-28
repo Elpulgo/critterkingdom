@@ -24,8 +24,11 @@ import (
 type options struct {
 	// touchPad turns on the floating touch pad.
 	touchPad bool
-	// startMap names the map the game starts on, such as "village".
+	// startMap names the map the game starts on, such as "village"; "" when
+	// not given, so the saved map or defaultStartMap applies.
 	startMap string
+	// slot is the save slot, 1 to save.SlotCount, the game loads at start.
+	slot int
 	// lang is the language to start in, "sv" or "en". An empty or unknown
 	// value keeps Swedish.
 	lang string
@@ -36,7 +39,8 @@ type options struct {
 	peaceful bool
 }
 
-// defaultStartMap is the map the game starts on unless -map names another.
+// defaultStartMap is the map the game starts on when neither -map nor the
+// save names another.
 const defaultStartMap = "village"
 
 func main() {
@@ -109,7 +113,11 @@ func main() {
 	if opts.peaceful {
 		sceneOpts = append(sceneOpts, world.WithPeaceful())
 	}
-	scene, err := world.NewScene(font, assets.LoadMap, opts.startMap, sceneOpts...)
+	startMap := opts.startMap
+	if startMap == "" {
+		startMap = defaultStartMap
+	}
+	scene, err := world.NewScene(font, assets.LoadMap, startMap, sceneOpts...)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -135,18 +143,7 @@ func main() {
 // catalog, logging every way a quest moves until the quest HUD shows it.
 func newSession(quests []quest.Definition, items *inventory.Catalog) *session.Session {
 	play := session.New(quests, items)
-	play.OnChange(func(c quest.Change) {
-		switch c.Kind {
-		case quest.Progressed:
-			log.Printf("quest %s: step %d at %d/%d", c.Quest, c.Step, c.Count, c.Of)
-		case quest.StepAdvanced:
-			log.Printf("quest %s: on step %d", c.Quest, c.Step)
-		case quest.Completed:
-			log.Printf("quest %s: completed, reward sticker %q item %q", c.Quest, c.Reward.Sticker, c.Reward.Item)
-		default:
-			log.Printf("quest %s: change %+v", c.Quest, c)
-		}
-	})
+	logQuestChanges(play)
 	return play
 }
 
