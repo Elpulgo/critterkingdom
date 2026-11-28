@@ -1,6 +1,7 @@
 package world
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/geom"
@@ -235,5 +236,49 @@ func TestGrid_Slide_SlidesAlongWallOnDiagonalMove(t *testing.T) {
 	boxNearHorizontalWall := geom.Rect{Min: geom.Vec{X: 4, Y: 21}, Max: geom.Vec{X: 16, Y: 31}}
 	if got, want := g.Slide(boxNearHorizontalWall, geom.Vec{X: 3, Y: 4}), (geom.Vec{X: 3, Y: 1}); got != want {
 		t.Errorf("Slide against horizontal wall = %v; want %v", got, want)
+	}
+}
+
+func TestGrid_CellMadeSolidOnAClone_BlocksTheCloneButNotTheOriginal(t *testing.T) {
+	// A corridor of three 16 px cells; the middle one is closed on the clone.
+	original := gridOf(t, "...")
+	clone := original.Clone()
+	clone.SetSolid(1, 0, true)
+
+	from, to := Cell{0, 0}, Cell{2, 0}
+	if path, ok := clone.FindPath(from, to); ok {
+		t.Errorf("clone: FindPath(%v, %v) = %v; want no path through the solid middle cell", from, to, path)
+	}
+	if _, ok := original.FindPath(from, to); !ok {
+		t.Errorf("original: FindPath(%v, %v) found no path; want the corridor still open", from, to)
+	}
+
+	// A box in the first cell, 2 px short of the middle cell, moving right 6 px.
+	box := geom.Rect{Min: geom.Vec{X: 2, Y: 4}, Max: geom.Vec{X: 14, Y: 12}}
+	delta := geom.Vec{X: 6}
+	if got, want := clone.Slide(box, delta), (geom.Vec{X: 2}); got != want {
+		t.Errorf("clone: Slide(%v, %v) = %v; want %v, flush against the middle cell", box, delta, got, want)
+	}
+	if got := original.Slide(box, delta); got != delta {
+		t.Errorf("original: Slide(%v, %v) = %v; want the whole move %v", box, delta, got, delta)
+	}
+}
+
+func TestGrid_SetSolidOutsideTheGrid_ChangesNoCell(t *testing.T) {
+	// Outside cells whose row*Cols+col would wrap onto a real cell of the
+	// 3 by 2 grid if they were not rejected.
+	outside := []Cell{{-1, 0}, {-1, 1}, {3, 0}, {3, 1}, {0, -1}, {2, 2}}
+	for _, c := range outside {
+		t.Run(fmt.Sprintf("col %d row %d", c.Col, c.Row), func(t *testing.T) {
+			g := gridOf(t, "...", "...")
+			g.SetSolid(c.Col, c.Row, true)
+			for row := range g.Rows {
+				for col := range g.Cols {
+					if g.Solid(col, row) {
+						t.Errorf("SetSolid(%d, %d, true) made cell (%d, %d) solid", c.Col, c.Row, col, row)
+					}
+				}
+			}
+		})
 	}
 }
