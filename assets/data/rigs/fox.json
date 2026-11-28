@@ -11,6 +11,9 @@
       {"motion": "patter", "parts": ["foot_right"], "size": 1, "period": 0.3, "phase": 0.5},
       {"motion": "wiggle", "parts": ["ear_left", "ear_right"], "size": 5, "period": 0.6},
       {"motion": "wiggle", "parts": ["tail"], "size": 12, "period": 0.6, "phase": 0.25}
+    ],
+    "swing": [
+      {"motion": "lean", "parts": ["body", "head"], "size": 10, "period": 0.25}
     ]
   }
 }
