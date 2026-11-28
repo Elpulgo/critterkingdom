@@ -261,13 +261,17 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 	if err != nil {
 		return nil, fmt.Errorf("start map %q: %w", startMap, err)
 	}
+	bosses, err := s.spawnBosses(m)
+	if err != nil {
+		return nil, fmt.Errorf("start map %q: %w", startMap, err)
+	}
 	entrance := spawn
 	if s.resume && fits(m, s.startAt) {
 		entrance = s.startAt
 	}
 	// A resumed critter did not arrive on the start map, so the area sink
 	// does not hear it.
-	s.setMap(startMap, m, entrance, enemies, !s.resume)
+	s.setMap(startMap, m, entrance, enemies, bosses, !s.resume)
 	return s, nil
 }
 
