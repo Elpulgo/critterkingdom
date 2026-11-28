@@ -110,12 +110,13 @@ func (m *Map) WarpAt(pos geom.Vec) (Warp, bool) {
 	return Warp{}, false
 }
 
-// loadMarkers reads the player_spawn, warp, spawn_zone, npc and enemy objects
-// of the objects layer into m. It returns an error naming the object id for a
-// spawn without a name or with a name already used, for a warp without an area
-// or without a target map or spawn, for a spawn_zone that parseSpawnZone
-// rejects or whose ID another zone already uses, for an npc without an id or
-// with an id already used, and for an enemy without an enemy id.
+// loadMarkers reads the player_spawn, warp, spawn_zone, npc, enemy and boss
+// objects of the objects layer into m. It returns an error naming the object
+// id for a spawn without a name or with a name already used, for a warp
+// without an area or without a target map or spawn, for a spawn_zone that
+// parseSpawnZone rejects or whose ID another zone already uses, for an npc
+// without an id or with an id already used, for an enemy without an enemy id,
+// and for a boss without a boss id.
 func (m *Map) loadMarkers() error {
 	layer := m.ObjectLayer(objectsLayer)
 	if layer == nil {
@@ -175,6 +176,13 @@ func (m *Map) loadMarkers() error {
 				return err
 			}
 			m.enemies = append(m.enemies, e)
+
+		case bossType:
+			b, err := readBoss(o)
+			if err != nil {
+				return err
+			}
+			m.bosses = append(m.bosses, b)
 		}
 	}
 	return nil
