@@ -88,10 +88,13 @@ func main() {
 	// The talker needs the stack, which needs the scene, which needs the
 	// talker's sink: the stack is filled in once the scene exists.
 	talk := &talker{font: font, dialogues: dialogues, session: play}
+	// The snacker, likewise, gets the stack and the scene once they exist.
+	snack := &snacker{font: font, catalog: items, session: play, sounds: sound}
 	sceneOpts := []world.Option{
 		world.WithEnemies(enemies),
 		world.WithPreset(preset),
 		world.WithInteraction(talk.interact),
+		world.WithWildEncounter(snack.encounter),
 		world.WithItems(
 			func(mapName string, it world.ItemSpawn) bool {
 				return play.ItemShown(itemKey(mapName, it), it.Quest)
@@ -118,6 +121,7 @@ func main() {
 	scene.AddWildCritters(species, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
 	talk.stack = engine.NewStack(scene)
 	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
+	snack.stack, snack.scene = talk.stack, scene
 	game := engine.NewGame(talk.stack, engine.Options{
 		Font:     font,
 		TouchPad: opts.touchPad,
