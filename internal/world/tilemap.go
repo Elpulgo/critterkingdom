@@ -48,6 +48,8 @@ type Map struct {
 	zones        []SpawnZone
 	npcs         []NPCSpawn
 	enemies      []EnemyMarker
+	rooms        []Room
+	checkpoints  []geom.Rect
 }
 
 // Size returns the map's dimensions in world pixels.
