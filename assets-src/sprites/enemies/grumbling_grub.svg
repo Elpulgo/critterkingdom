@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 384 384">
+  <!-- The Grumbling Grub, the Glow Cave boss: grumpy (never scary), only hungry. Glow yellow
+       #fee761 body with a golden #feae34 shade and an 8 px rust #be4a2f outline, white
+       top-left highlights, blossom pink #f6757a cheeks and brown #733e39 brows and mouths.
+       One 48 by 48 world px view (384 by 384 px at 8 px per world pixel): enemies and the boss
+       only face down. It rears up facing the camera: three body segments stack up behind its
+       round head, smallest at the back, on a plump front body with six little feet. Every
+       down_<part> object is one part make art exports; down_<part>_pivot circles mark the
+       point a part wiggles, bobs or turns about and down_feet marks the ground point under
+       the grub. Parts are listed back to front. Its telegraphs are code motions: the segments
+       wiggle and squash about their joints before it rolls, the head rears back about its
+       neck before it spits a glow-blob, and the feelers droop when it sulks. When it sulks
+       the rig can show the spare closed eyes; when it is beaten the rig hides the brows and
+       shows the spare happy mouth in place of the pout. The spare closed eyes sit behind the
+       open eyes; the happy mouth sits in front of the head, just behind the pout, so both
+       mouths overlap in Inkscape. No fangs, claws or red eyes. -->
+
+  <!-- Down view (facing the camera): x 0 to 384 -->
+  <g id="view_down">
+    <!-- Back body segment, the smallest, at the top; wiggles about its joint with segment 2 -->
+    <g id="down_segment_3">
+      <ellipse cx="192" cy="100" rx="72" ry="50" fill="#fee761"/>
+      <path d="M 129.6 125 A 72 50 0 0 0 264 100 Q 213.6 137.5 129.6 125 Z" fill="#feae34"/>
+      <ellipse cx="164" cy="74" rx="14" ry="7" transform="rotate(-20 164 74)" fill="#ffffff"/>
+      <ellipse cx="192" cy="100" rx="72" ry="50" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Middle body segment; wiggles about its joint with segment 1 -->
+    <g id="down_segment_2">
+      <ellipse cx="192" cy="146" rx="100" ry="62" fill="#fee761"/>
+      <path d="M 105.4 177 A 100 62 0 0 0 292 146 Q 222 192.5 105.4 177 Z" fill="#feae34"/>
+      <ellipse cx="152" cy="112" rx="16" ry="8" transform="rotate(-20 152 112)" fill="#ffffff"/>
+      <ellipse cx="192" cy="146" rx="100" ry="62" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Front body segment, just behind the head; wiggles about its joint with the body -->
+    <g id="down_segment_1">
+      <ellipse cx="192" cy="198" rx="126" ry="72" fill="#fee761"/>
+      <path d="M 82.9 234 A 126 72 0 0 0 318 198 Q 229.8 252 82.9 234 Z" fill="#feae34"/>
+      <ellipse cx="140" cy="150" rx="18" ry="9" transform="rotate(-20 140 150)" fill="#ffffff"/>
+      <ellipse cx="192" cy="198" rx="126" ry="72" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little back foot (viewer's left), peeking out under the body -->
+    <g id="down_foot_back_left">
+      <ellipse cx="66" cy="308" rx="18" ry="13" transform="rotate(35 66 308)" fill="#feae34" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little back foot (viewer's right) -->
+    <g id="down_foot_back_right">
+      <ellipse cx="318" cy="308" rx="18" ry="13" transform="rotate(-35 318 308)" fill="#feae34" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little middle foot (viewer's left) -->
+    <g id="down_foot_mid_left">
+      <ellipse cx="100" cy="330" rx="18" ry="13" transform="rotate(18 100 330)" fill="#feae34" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little middle foot (viewer's right) -->
+    <g id="down_foot_mid_right">
+      <ellipse cx="284" cy="330" rx="18" ry="13" transform="rotate(-18 284 330)" fill="#feae34" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little front foot (viewer's left) -->
+    <g id="down_foot_left">
+      <ellipse cx="148" cy="344" rx="18" ry="13" transform="rotate(0 148 344)" fill="#feae34" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little front foot (viewer's right) -->
+    <g id="down_foot_right">
+      <ellipse cx="236" cy="344" rx="18" ry="13" transform="rotate(0 236 344)" fill="#feae34" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Plump front body the head rests on; squashes about its feet -->
+    <g id="down_body">
+      <ellipse cx="192" cy="270" rx="144" ry="76" fill="#fee761"/>
+      <path d="M 67.3 308 A 144 76 0 0 0 336 270 Q 235.2 327 67.3 308 Z" fill="#feae34"/>
+      <ellipse cx="96" cy="236" rx="16" ry="8" transform="rotate(-20 96 236)" fill="#ffffff"/>
+      <ellipse cx="192" cy="270" rx="144" ry="76" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Feeler (viewer's left) with a glowing bobble; turns about its base under the head -->
+    <g id="down_feeler_left">
+      <path d="M 156 164 Q 128 132 112 80" fill="none" stroke="#be4a2f" stroke-width="24" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 156 164 Q 128 132 112 80" fill="none" stroke="#feae34" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="112" cy="80" r="16" fill="#fee761" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="107" cy="75" r="5" fill="#ffffff"/>
+    </g>
+    <!-- Feeler (viewer's right); turns about its base under the head -->
+    <g id="down_feeler_right">
+      <path d="M 228 164 Q 256 132 272 80" fill="none" stroke="#be4a2f" stroke-width="24" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 228 164 Q 256 132 272 80" fill="none" stroke="#feae34" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="272" cy="80" r="16" fill="#fee761" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="267" cy="75" r="5" fill="#ffffff"/>
+    </g>
+    <!-- Big round head; rears back about its neck -->
+    <g id="down_head">
+      <ellipse cx="192" cy="238" rx="104" ry="90" fill="#fee761"/>
+      <path d="M 101.9 283 A 104 90 0 0 0 296 238 Q 223.2 305.5 101.9 283 Z" fill="#feae34"/>
+      <ellipse cx="150" cy="184" rx="22" ry="11" transform="rotate(-20 150 184)" fill="#ffffff"/>
+      <ellipse cx="192" cy="238" rx="104" ry="90" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Rosy cheeks -->
+    <g id="down_cheeks">
+      <ellipse cx="126" cy="272" rx="17" ry="10" fill="#f6757a"/>
+      <ellipse cx="258" cy="272" rx="17" ry="10" fill="#f6757a"/>
+    </g>
+    <!-- Spare closed eyes for when it sulks; hidden behind the open eyes -->
+    <g id="down_eyes_closed">
+      <path d="M 148 241 Q 156 247 164 241" fill="none" stroke="#733e39" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 220 241 Q 228 247 236 241" fill="none" stroke="#733e39" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlight dots -->
+    <g id="down_eyes">
+      <ellipse cx="156" cy="240" rx="13" ry="16" fill="#181425"/>
+      <circle cx="151" cy="233" r="5" fill="#ffffff"/>
+      <ellipse cx="228" cy="240" rx="13" ry="16" fill="#181425"/>
+      <circle cx="223" cy="233" r="5" fill="#ffffff"/>
+    </g>
+    <!-- Furrowed eyebrows tilted inward -->
+    <g id="down_brows">
+      <path d="M 134 202 L 170 214" fill="none" stroke="#733e39" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 250 202 L 214 214" fill="none" stroke="#733e39" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy smile for when it is beaten; drawn in front of the head
+         so the rig can show it in place of the pout; overlaps the pout here -->
+    <g id="down_mouth_happy">
+      <path d="M 170 284 Q 192 306 214 284" fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big grumpy pout -->
+    <g id="down_mouth">
+      <path d="M 172 294 Q 192 278 212 294" fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part wiggles, squashes or
+         turns about; each segment turns about its joint with the part in front of it -->
+    <circle id="down_feet" cx="192" cy="356" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="192" cy="356" r="2" fill="#e43b44"/>
+    <circle id="down_segment_1_pivot" cx="192" cy="260" r="2" fill="#e43b44"/>
+    <circle id="down_segment_2_pivot" cx="192" cy="200" r="2" fill="#e43b44"/>
+    <circle id="down_segment_3_pivot" cx="192" cy="142" r="2" fill="#e43b44"/>
+    <circle id="down_head_pivot" cx="192" cy="316" r="2" fill="#e43b44"/>
+    <circle id="down_feeler_left_pivot" cx="156" cy="164" r="2" fill="#e43b44"/>
+    <circle id="down_feeler_right_pivot" cx="228" cy="164" r="2" fill="#e43b44"/>
+    <circle id="down_brows_pivot" cx="192" cy="208" r="2" fill="#e43b44"/>
+  </g>
+</svg>
