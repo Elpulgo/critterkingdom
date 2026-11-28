@@ -6,8 +6,12 @@
 package content_test
 
 import (
+	"io/fs"
+	"path"
+	"strings"
 	"testing"
 
+	embedded "github.com/Elpulgo/critterkingdom/assets"
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
@@ -80,5 +84,23 @@ func loadContent(t *testing.T) content {
 func TestShippedData_HasNoBrokenReferences(t *testing.T) {
 	for _, p := range lint(loadContent(t)) {
 		t.Error(p)
+	}
+}
+
+// A rig names the sprite sheet its parts come from, and LoadCharacter fails
+// when that sheet is missing or does not have the parts the rig uses.
+func TestShippedRigs_EachLoadsWithTheSpriteSheetItNames(t *testing.T) {
+	rigs, err := fs.Glob(embedded.FS, "data/rigs/*.json")
+	if err != nil {
+		t.Fatalf("list rigs: %v", err)
+	}
+	if len(rigs) == 0 {
+		t.Fatal("no data/rigs/*.json is embedded")
+	}
+	for _, rig := range rigs {
+		id := strings.TrimSuffix(path.Base(rig), ".json")
+		if _, err := assets.LoadCharacter(id); err != nil {
+			t.Errorf("%s: %v", rig, err)
+		}
 	}
 }

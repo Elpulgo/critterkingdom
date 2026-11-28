@@ -39,6 +39,13 @@ func lint(c content) []string {
 	for _, e := range c.enemies {
 		lintEnemy(c, e, report)
 	}
+	for name, spawns := range c.maps {
+		for _, s := range spawns {
+			if !knownNPC(c, s.ID) {
+				report("map %s: npc %q is not a known NPC (needs a dialogue file and %s in sv and en)", name, s.ID, npcNameKey(s.ID))
+			}
+		}
+	}
 	slices.Sort(problems)
 	return problems
 }
@@ -121,16 +128,8 @@ func lintEnemy(c content, e combat.EnemyDef, report func(string, ...any)) {
 // checkNPC reports id when it is not a known villager (a dialogue file and
 // a name in every language) or when no embedded map places it.
 func checkNPC(c content, where, field, id string, report func(string, ...any)) {
-	key := "npc." + id + ".name"
-	_, hasDialogue := c.dialogues[id]
-	named := true
-	for _, lang := range langs {
-		if c.strings[lang][key] == "" {
-			named = false
-		}
-	}
-	if !hasDialogue || !named {
-		report("%s: %s %q is not a known NPC (needs a dialogue file and %s in sv and en)", where, field, id, key)
+	if !knownNPC(c, id) {
+		report("%s: %s %q is not a known NPC (needs a dialogue file and %s in sv and en)", where, field, id, npcNameKey(id))
 		return
 	}
 	for _, spawns := range c.maps {
@@ -140,6 +139,23 @@ func checkNPC(c content, where, field, id string, report func(string, ...any)) {
 	}
 	report("%s: %s %q is not placed on any map", where, field, id)
 }
+
+// knownNPC reports whether id is a villager the game can show talking: it
+// has a dialogue file and a name in every language.
+func knownNPC(c content, id string) bool {
+	if _, ok := c.dialogues[id]; !ok {
+		return false
+	}
+	for _, lang := range langs {
+		if c.strings[lang][npcNameKey(id)] == "" {
+			return false
+		}
+	}
+	return true
+}
+
+// npcNameKey is the string table key of a villager's name.
+func npcNameKey(id string) string { return "npc." + id + ".name" }
 
 // checkItem reports id when the item catalog does not have it.
 func checkItem(c content, where, field, id string, report func(string, ...any)) {
@@ -332,6 +348,40 @@ func TestLint_ACritterOrEnemyNamingSomethingThatDoesNotExistIsReported(t *testin
 
 			if got := lint(c); !slices.Equal(got, tc.want) {
 				t.Errorf("lint() =\n%q\nwant\n%q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLint_AVillagerPlacedOnAMapThatTheGameCannotShowTalkingIsReported(t *testing.T) {
+	const want = `map village: npc "mayor_owl" is not a known NPC (needs a dialogue file and npc.mayor_owl.name in sv and en)`
+	tests := []struct {
+		name     string
+		breakRef func(c *content)
+	}{
+		{
+			name:     "no dialogue file",
+			breakRef: func(c *content) { delete(c.dialogues, "mayor_owl") },
+		},
+		{
+			name:     "no Swedish name",
+			breakRef: func(c *content) { delete(c.strings[i18n.Swedish], "npc.mayor_owl.name") },
+		},
+		{
+			name:     "no English name",
+			breakRef: func(c *content) { c.strings[i18n.English]["npc.mayor_owl.name"] = "" },
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := loadContent(t)
+			if !slices.ContainsFunc(c.maps["village"], func(s world.NPCSpawn) bool { return s.ID == "mayor_owl" }) {
+				t.Fatal("the shipped village does not place mayor_owl to break")
+			}
+			tc.breakRef(&c)
+
+			if got := lint(c); !slices.Equal(got, []string{want}) {
+				t.Errorf("lint() =\n%q\nwant\n%q", got, []string{want})
 			}
 		})
 	}
