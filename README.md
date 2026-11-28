@@ -127,16 +127,16 @@ their custom properties:
 |---|---|---|
 | `push_block` | `puzzle` (string, optional) | A block the critter pushes one cell at a time. It stops at a wall, the map's edge, another block, a mushroom, a standing pot or a closed door, and it may stand on a switch or a step tile. With `puzzle`, it starts on that puzzle's switches when the puzzle is already solved |
 | `flower_switch` | `puzzle` (string) | Pressed while a block stands on it. The puzzle is solved when all its switches are pressed at once, and stays solved |
-| `mushroom` | `puzzle` (string), `order` (int), `colour` (string: `red`, `blue`, `yellow`, `green` or `purple`) | Lit by the paw. Lit in `order` it solves the puzzle; a wrong one puts every mushroom of the puzzle out again |
+| `mushroom` | `puzzle` (string), `order` (int), `colour` (string: `red`, `blue`, `yellow`, `green` or `purple`) | Lit by the paw. Lit in `order` it solves the puzzle. A wrong one puts out every mushroom of the puzzle, unless it is the first in the `order`: then it stays lit as the start of a new try |
 | `painting` | `puzzle` (string) | Shows the colours of its puzzle's mushrooms from left to right in `order` |
-| `step_tile` | `puzzle` (string), `order` (int) | Pressed by walking onto it, drawn with as many dots as its `order`. Pressed in `order` it solves the puzzle; a wrong one lets every tile of the puzzle up again |
+| `step_tile` | `puzzle` (string), `order` (int) | Pressed by walking onto it, drawn with as many dots as its `order`. Pressed in `order` it solves the puzzle. A wrong one lets up every tile of the puzzle, unless it is the first in the `order`: then it stays pressed as the start of a new try |
 | `pot` | `holds` (string, optional: `heart` or an item id) | Lifted by the paw and thrown with the next paw. What it hides is left on its cell; a heart restores one petal |
 | `door` | `key` (bool) or `puzzle` (string) | Closes off the cells it covers. A `key` door opens when the critter paws it with a `key` picked up, and uses the key up; a `puzzle` door opens when its puzzle is solved |
 
 Blocks, mushrooms, standing pots and closed doors are solid; switches, step
-tiles, paintings and open doors are not. A wrong first press counts as the
-first press of a new try. The map stops loading, with an error naming the
-object id, when a piece lies outside the map; a `flower_switch`, `mushroom`,
+tiles, paintings and open doors are not. The map stops loading, with an
+error naming the object id, when a piece lies outside the map; a
+`flower_switch`, `mushroom`,
 `painting` or `step_tile` has no `puzzle`; an `order` is not a whole number of
 at least 1, or the orders of one puzzle repeat or skip a number; a `mushroom`
 has no known `colour` or one already used in its puzzle; one puzzle mixes
