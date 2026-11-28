@@ -27,7 +27,18 @@ func TestPlaceArrow_SitsOnTheInsetEdgeTowardsAnOffScreenTarget_AndHoversOverOneI
 		// at 0.4 of the way.
 		{"diagonal above left", geom.Vec{X: -400, Y: 50}, Arrow{Pos: geom.Vec{X: 140, Y: 230}, Angle: -math.Pi + math.Atan(1.0/3)}},
 		{"inside", geom.Vec{X: 600, Y: 450}, Arrow{Pos: geom.Vec{X: 600, Y: 410}, Angle: math.Pi / 2, Over: true}},
-		{"inside at the top-left corner stays on the screen", geom.Vec{X: 100, Y: 50}, Arrow{Pos: geom.Vec{X: 140, Y: 90}, Angle: math.Pi / 2, Over: true}},
+		// Near the left edge the hovering arrow moves right into the inset
+		// view, still above the target.
+		{"inside near the left edge stays on the screen", geom.Vec{X: 110, Y: 300}, Arrow{Pos: geom.Vec{X: 140, Y: 260}, Angle: math.Pi / 2, Over: true}},
+		// The arrow would hover at y 90, exactly the inset top: it still fits.
+		{"inside just far enough below the top hovers", geom.Vec{X: 500, Y: 130}, Arrow{Pos: geom.Vec{X: 500, Y: 90}, Angle: math.Pi / 2, Over: true}},
+		// Hovering would put the arrow at y 30, above the inset top, so it
+		// sits on the inset top edge below the target, pointing up at it:
+		// 0,-290 from the centre, the top edge 260 up.
+		{"inside just inside the top edge", geom.Vec{X: 500, Y: 60}, Arrow{Pos: geom.Vec{X: 500, Y: 90}, Angle: -math.Pi / 2}},
+		// -400,-300 from the centre: the top edge, 260 up, comes first, at
+		// 13/15 of the way, so 400*13/15 = 346⅔ to the left.
+		{"inside at the top-left corner", geom.Vec{X: 100, Y: 50}, Arrow{Pos: geom.Vec{X: 500 - 400.0*13/15, Y: 90}, Angle: -math.Pi + math.Atan(3.0/4)}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

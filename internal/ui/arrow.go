@@ -17,21 +17,24 @@ type Arrow struct {
 	// Angle is the direction the arrow points, in radians: 0 points right
 	// and math.Pi/2 down, since y grows downwards.
 	Angle float64
-	// Over is true when the target is inside the view and the arrow hovers
-	// over it, pointing down, instead of sitting at the edge.
+	// Over is true when the arrow hovers above a target inside the view,
+	// pointing down, instead of sitting at the edge.
 	Over bool
 }
 
 // PlaceArrow places the helper arrow for target in view, both in the same
 // units, such as screen pixels.
 //
-// When target is outside view, the arrow sits where the line from the
-// view's centre to target crosses the edge of view inset by margin, and
-// points along that line, towards target.
+// When target is inside view, edges included, and at least margin below
+// the top of view inset by margin, the arrow hovers margin above target and
+// points down. It is moved sideways into view inset by margin, so a target
+// near the left or right edge still has its arrow on the screen.
 //
-// When target is inside view, edges included, the arrow hovers margin above
-// target and points down. It is kept inside view inset by margin, so a
-// target near an edge still has its arrow on the screen.
+// Otherwise the arrow sits where the line from the view's centre to target
+// crosses the edge of view inset by margin, and points along that line,
+// towards target. That includes a target inside view but too near its top
+// for the arrow to fit above it: the arrow then sits at the inset top edge,
+// below target, pointing up at it, rather than below target pointing away.
 //
 // On an axis where view is no larger than twice margin, the arrow sits at
 // the view's centre.
@@ -44,14 +47,13 @@ func PlaceArrow(view geom.Rect, target geom.Vec, margin float64) Arrow {
 	}
 	inset := geom.Rect{Min: centre.Sub(half), Max: centre.Add(half)}
 
-	if view.Contains(target) {
-		return Arrow{
-			Pos:   inset.Clamp(target.Sub(geom.Vec{Y: margin})),
-			Angle: math.Pi / 2,
-			Over:  true,
-		}
-	}
 	d := target.Sub(centre)
+	hover := target.Sub(geom.Vec{Y: margin})
+	// A target at the centre has no line to follow to the edge; that only
+	// fails the fit check when view is too short to inset.
+	if view.Contains(target) && (hover.Y >= inset.Min.Y || d == (geom.Vec{})) {
+		return Arrow{Pos: inset.Clamp(hover), Angle: math.Pi / 2, Over: true}
+	}
 	// t is how far along d the inset edge is: the nearer of the side the
 	// line leaves through and the top or bottom.
 	t := math.Inf(1)
