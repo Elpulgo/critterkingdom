@@ -103,6 +103,9 @@ type Scene struct {
 	peaceful bool
 	onDefeat func(combat.EnemyDefeated)
 	enemies  []*entity.Enemy
+	// audio hears each map's music track and every tick's walking; nil
+	// without WithAudio.
+	audio Audio
 	// entrance is where the critter was placed on entering the current map,
 	// where it wakes from a nap.
 	entrance geom.Vec
@@ -168,10 +171,10 @@ type Scene struct {
 
 // NewScene returns a world scene on the map startMap, loaded with load, with
 // the critter placed at the map's first player_spawn. Warps load their target
-// maps with load too. opts add enemy definitions, a defeat sink and the
-// loader of the critter's character. It returns an error when the critter's
-// character cannot be loaded, when startMap cannot be loaded, has no
-// player_spawn object, or has an enemy object naming an enemy without a
+// maps with load too. opts add enemy definitions, a defeat sink, the loader
+// of the critter's character and audio. It returns an error when the
+// critter's character cannot be loaded, when startMap cannot be loaded, has
+// no player_spawn object, or has an enemy object naming an enemy without a
 // definition.
 func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts ...Option) (*Scene, error) {
 	if load == nil {
@@ -254,12 +257,16 @@ func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 // setMap makes m, loaded as name, the scene's map, with the critter entering
 // it at entrance and enemies as its enemies: its size bounds the critter, the
 // enemies and the camera, its collision grid stops them and the villagers, and
-// its npc objects replace the villagers of the map before. It tells the area
-// sink that the critter arrived on name.
+// its npc objects replace the villagers of the map before, and its music
+// track is asked for. It tells the area sink that the critter arrived on
+// name.
 func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy) {
 	size := m.Size()
 	s.mapName = name
 	s.m = m
+	if s.audio != nil {
+		s.audio.SetMusic(m.Music)
+	}
 	s.bounds = geom.Rect{Max: size}
 	s.walkable = geom.Rect{
 		Min: geom.Vec{X: feetMarginX, Y: feetMarginTop},
@@ -316,7 +323,8 @@ func (s *Scene) followWarp() error {
 // tapped towards, moves the critter to another map when its feet end the
 // tick inside a warp, and picks up every shown item its feet are then within
 // entity.PickupReach of. Enemy hazards touching the critter take its petals, and
-// the tick they take the last one the critter naps. It returns an error when
+// the tick they take the last one the critter naps. The scene's audio, if
+// any, hears whether the critter walked this tick. It returns an error when
 // that warp's target map or spawn does not exist, or the map has an enemy
 // without a definition.
 func (s *Scene) Update(f engine.Frame) error {
@@ -355,6 +363,9 @@ func (s *Scene) Update(f engine.Frame) error {
 	}
 	if s.player.Moved() {
 		s.walked += f.DT
+	}
+	if s.audio != nil {
+		s.audio.Tick(f.DT, s.player.Moved())
 	}
 	s.greet = math.Max(0, s.greet-f.DT)
 	if s.walked >= titleWalk {
@@ -669,8 +680,9 @@ type actor struct {
 // enemies near view and the critter, from the back of the view to the front
 // by the Y of their feet, so whatever stands lower in the view overlaps
 // whatever stands behind it. A prop's feet are the bottom edge of its
-// rectangle and an item's its position. At the same Y an item is drawn over
-// a prop, a character over both, and the critter over the other characters.
+// rectangle, and a flat prop such as a rug goes behind everything else; an
+// item's feet are its position. At the same Y an item is drawn over a prop,
+// a character over both, and the critter over the other characters.
 // The returned slice is reused by the next call.
 func (s *Scene) drawOrder(view geom.Rect) []actor {
 	s.actors = s.actors[:0]
@@ -680,9 +692,14 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 		near := view.Inset(-reach)
 		for i, obj := range props.Objects {
 			r := obj.Rect()
-			if rectsOverlap(r, near) {
-				s.actors = append(s.actors, actor{kind: actorProp, i: i, y: r.Max.Y})
+			if !rectsOverlap(r, near) {
+				continue
 			}
+			y := r.Max.Y
+			if flatProp(propKind(s.m, obj, 0)) {
+				y = math.Inf(-1) // under everything, wherever it stands
+			}
+			s.actors = append(s.actors, actor{kind: actorProp, i: i, y: y})
 		}
 	}
 	nearItem := view.Inset(-itemReach)
