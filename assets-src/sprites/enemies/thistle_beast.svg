@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Thistle Beast, a grumpy (never scary) enemy: a round leaf green #3e8948 bush body with a
+       pine #265c42 outline, a crown of soft orchid #b55088 thistle tufts outlined in plum
+       #68386c, and two meadow green #63c74d leaf arms. One 24 by 24 world px view (192 by 192 px
+       at 8 px per world pixel): enemies only face down. Every down_<part> object is one part
+       make art exports; down_<part>_pivot circles mark the point a part turns or puffs about
+       and down_feet marks the ground point under the beast. Parts are listed back to front.
+       Its telegraph before a charge is a shake: the spikes bristle about their base and the
+       leaves flap about where they join the body. The tufts are rounded, never sharp. When it
+       is defeated the rig hides the brows and shows the spare happy mouth in place of the
+       pout; the happy mouth sits behind the body so only the pout shows here. -->
+
+  <!-- Down view (facing the camera): x 0 to 192 -->
+  <g id="view_down">
+    <!-- Spare happy smile for when it is defeated; hidden behind the body -->
+    <g id="down_mouth_happy">
+      <path d="M 82 140 Q 96 154 110 140" fill="none" stroke="#193c3e" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Crown of five soft rounded thistle tufts behind the top of the body; bristles and
+         shakes about its base during the telegraph -->
+    <g id="down_spikes">
+      <ellipse cx="65.4" cy="54.3" rx="11" ry="22" transform="rotate(-50 65.4 54.3)" fill="#b55088" stroke="#68386c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="126.6" cy="54.3" rx="11" ry="22" transform="rotate(50 126.6 54.3)" fill="#b55088" stroke="#68386c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="79.1" cy="43.7" rx="11" ry="22" transform="rotate(-25 79.1 43.7)" fill="#b55088" stroke="#68386c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="112.9" cy="43.7" rx="11" ry="22" transform="rotate(25 112.9 43.7)" fill="#b55088" stroke="#68386c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="96" cy="40" rx="11" ry="22" fill="#b55088" stroke="#68386c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="74" cy="38" rx="4" ry="8" transform="rotate(-25 74 38)" fill="#f6757a"/>
+      <ellipse cx="92" cy="32" rx="4" ry="8" fill="#f6757a"/>
+    </g>
+    <!-- Left leaf arm with its vein; flaps about where it joins the body -->
+    <g id="down_leaf_left">
+      <ellipse cx="34" cy="122" rx="24" ry="12" transform="rotate(20 34 122)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 50 128 L 20 117" fill="none" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Right leaf arm with its vein; flaps about where it joins the body -->
+    <g id="down_leaf_right">
+      <ellipse cx="158" cy="122" rx="24" ry="12" transform="rotate(-20 158 122)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 142 128 L 172 117" fill="none" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Round bushy body with stubby feet, a top-left highlight, fuzzy dots and rosy cheeks;
+         turns and squashes about its feet -->
+    <g id="down_body">
+      <ellipse cx="72" cy="172" rx="16" ry="8" fill="#3e8948" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="120" cy="172" rx="16" ry="8" fill="#3e8948" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="96" cy="118" rx="58" ry="52" fill="#3e8948"/>
+      <path d="M 50 150 C 74 172 130 170 146 142 C 152 132 154 120 152 108 C 160 136 150 160 128 168 C 104 176 66 170 50 150 Z" fill="#265c42"/>
+      <ellipse cx="68" cy="88" rx="18" ry="9" transform="rotate(-30 68 88)" fill="#63c74d"/>
+      <circle cx="110" cy="84" r="3" fill="#63c74d"/>
+      <circle cx="132" cy="100" r="3" fill="#63c74d"/>
+      <circle cx="50" cy="114" r="3" fill="#63c74d"/>
+      <ellipse cx="56" cy="134" rx="10" ry="6" fill="#f6757a"/>
+      <ellipse cx="136" cy="134" rx="10" ry="6" fill="#f6757a"/>
+      <ellipse cx="96" cy="118" rx="58" ry="52" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlight dots -->
+    <g id="down_eyes">
+      <ellipse cx="74" cy="116" rx="10" ry="12" fill="#181425"/>
+      <circle cx="70" cy="110" r="4" fill="#ffffff"/>
+      <ellipse cx="118" cy="116" rx="10" ry="12" fill="#181425"/>
+      <circle cx="114" cy="110" r="4" fill="#ffffff"/>
+    </g>
+    <!-- Furrowed eyebrows tilted inward -->
+    <g id="down_brows">
+      <path d="M 56 96 L 84 106" fill="none" stroke="#193c3e" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 136 96 L 108 106" fill="none" stroke="#193c3e" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little grumpy pout -->
+    <g id="down_mouth">
+      <path d="M 84 146 Q 96 138 108 146" fill="none" stroke="#193c3e" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns or puffs about -->
+    <circle id="down_feet" cx="96" cy="180" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="96" cy="180" r="2" fill="#e43b44"/>
+    <circle id="down_spikes_pivot" cx="96" cy="78" r="2" fill="#e43b44"/>
+    <circle id="down_leaf_left_pivot" cx="48" cy="126" r="2" fill="#e43b44"/>
+    <circle id="down_leaf_right_pivot" cx="144" cy="126" r="2" fill="#e43b44"/>
+    <circle id="down_brows_pivot" cx="96" cy="102" r="2" fill="#e43b44"/>
+  </g>
+</svg>

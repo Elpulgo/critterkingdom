@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Grumpy Mushroom, a grumpy (never scary) enemy: a poppy red #e43b44 cap with cream #ead4aa
+       spots and a berry crimson #a22633 outline on a plump cream body outlined in warm taupe
+       #c28569. One 24 by 24 world px view (192 by 192 px at 8 px per world pixel): enemies only
+       face down. Every down_<part> object is one part make art exports; down_<part>_pivot
+       circles mark the point a part turns or puffs about and down_feet marks the ground point
+       under the mushroom. Parts are listed back to front. Its telegraph before a spore puff is
+       the cap puffing up about its base while the stem stretches. When it is defeated the rig
+       hides the brows and shows the spare happy mouth in place of the pout; the happy mouth
+       sits behind the body so only the pout shows here. The red is only on the cap, never in
+       the eyes. -->
+
+  <!-- Down view (facing the camera): x 0 to 192 -->
+  <g id="view_down">
+    <!-- Spare happy smile for when it is defeated; hidden behind the body -->
+    <g id="down_mouth_happy">
+      <path d="M 82 152 Q 96 166 110 152" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Short stem neck under the cap with the shadow of the gills; stretches up about its
+         bottom during the telegraph -->
+    <g id="down_stem">
+      <rect x="66" y="76" width="60" height="34" rx="14" fill="#ead4aa"/>
+      <rect x="66" y="76" width="60" height="14" rx="7" fill="#e8b796"/>
+      <rect x="66" y="76" width="60" height="34" rx="14" fill="none" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Plump round body with little feet, a peach shade and rosy cheeks; turns and squashes
+         about its feet -->
+    <g id="down_body">
+      <ellipse cx="74" cy="176" rx="14" ry="8" fill="#ead4aa" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="118" cy="176" rx="14" ry="8" fill="#ead4aa" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="96" cy="138" rx="50" ry="38" fill="#ead4aa"/>
+      <path d="M 58 164 C 80 178 124 176 138 154 C 144 144 146 134 144 124 C 152 146 142 168 120 174 C 100 180 72 176 58 164 Z" fill="#e8b796"/>
+      <ellipse cx="62" cy="148" rx="9" ry="5" fill="#f6757a"/>
+      <ellipse cx="130" cy="148" rx="9" ry="5" fill="#f6757a"/>
+      <ellipse cx="96" cy="138" rx="50" ry="38" fill="none" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big round cap with cream spots, a top-left highlight and a crimson shade; puffs up about
+         its base during the telegraph -->
+    <g id="down_cap">
+      <path d="M 20 92 C 16 48 52 20 96 20 C 140 20 176 48 172 92 C 150 102 42 102 20 92 Z" fill="#e43b44"/>
+      <path d="M 120 96 C 146 94 166 88 166 70 C 172 80 174 88 172 92 C 160 96 140 98 120 96 Z" fill="#a22633"/>
+      <ellipse cx="58" cy="46" rx="16" ry="8" transform="rotate(-30 58 46)" fill="#f6757a"/>
+      <circle cx="96" cy="44" r="10" fill="#ead4aa"/>
+      <circle cx="140" cy="60" r="8" fill="#ead4aa"/>
+      <circle cx="48" cy="76" r="7" fill="#ead4aa"/>
+      <circle cx="110" cy="80" r="5" fill="#ead4aa"/>
+      <path d="M 20 92 C 16 48 52 20 96 20 C 140 20 176 48 172 92 C 150 102 42 102 20 92 Z" fill="none" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlight dots -->
+    <g id="down_eyes">
+      <ellipse cx="78" cy="132" rx="9" ry="11" fill="#181425"/>
+      <circle cx="74" cy="127" r="4" fill="#ffffff"/>
+      <ellipse cx="114" cy="132" rx="9" ry="11" fill="#181425"/>
+      <circle cx="110" cy="127" r="4" fill="#ffffff"/>
+    </g>
+    <!-- Furrowed eyebrows tilted inward -->
+    <g id="down_brows">
+      <path d="M 62 112 L 88 120" fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 130 112 L 104 120" fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little grumpy pout -->
+    <g id="down_mouth">
+      <path d="M 84 158 Q 96 150 108 158" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns or puffs about -->
+    <circle id="down_feet" cx="96" cy="184" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="96" cy="184" r="2" fill="#e43b44"/>
+    <circle id="down_stem_pivot" cx="96" cy="108" r="2" fill="#e43b44"/>
+    <circle id="down_cap_pivot" cx="96" cy="96" r="2" fill="#e43b44"/>
+    <circle id="down_brows_pivot" cx="96" cy="116" r="2" fill="#e43b44"/>
+  </g>
+</svg>

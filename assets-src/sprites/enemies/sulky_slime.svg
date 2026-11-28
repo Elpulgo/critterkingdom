@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Sulky Slime, a grumpy (never scary) enemy: orchid purple #b55088 body with a plum #68386c
+       shade and 8 px outline, blossom pink #f6757a shine and cheeks, after the style sheet's slime.
+       One 24 by 24 world px view (192 by 192 px at 8 px per world pixel): enemies only face
+       down. Every down_<part> object is one part make art exports; down_<part>_pivot circles
+       mark the point a part squashes or turns about and down_feet marks the ground point under
+       the slime. Parts are listed back to front. Its telegraph is a squash and stretch of the
+       body about its feet with the shine flashing. When it is defeated the rig hides the brows
+       and shows the spare happy mouth in place of the pout; the happy mouth sits behind the
+       body so only the pout shows here. No fangs, claws or red eyes. -->
+
+  <!-- Down view (facing the camera): x 0 to 192 -->
+  <g id="view_down">
+    <!-- Spare happy smile for when it is defeated; hidden behind the body -->
+    <g id="down_mouth_happy">
+      <path d="M 80 142 Q 96 158 112 142" fill="none" stroke="#68386c" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Squishy rounded slime body with a plum shade at the bottom right and rosy cheeks;
+         squashes and stretches about its feet -->
+    <g id="down_body">
+      <path d="M 28 144 C 28 80 54 44 96 44 C 138 44 164 80 164 144 C 164 166 142 176 96 176 C 50 176 28 166 28 144 Z" fill="#b55088"/>
+      <path d="M 44 160 C 68 172 132 170 150 144 C 158 132 160 112 156 96 C 164 124 164 156 146 168 C 128 178 68 178 44 160 Z" fill="#68386c"/>
+      <ellipse cx="50" cy="140" rx="10" ry="6" fill="#f6757a"/>
+      <ellipse cx="142" cy="140" rx="10" ry="6" fill="#f6757a"/>
+      <path d="M 28 144 C 28 80 54 44 96 44 C 138 44 164 80 164 144 C 164 166 142 176 96 176 C 50 176 28 166 28 144 Z" fill="none" stroke="#68386c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Top-left shine; flashes and wobbles during the telegraph -->
+    <g id="down_shine">
+      <ellipse cx="68" cy="76" rx="24" ry="13" transform="rotate(-24 68 76)" fill="#f6757a"/>
+      <circle cx="48" cy="100" r="7" fill="#f6757a"/>
+    </g>
+    <!-- Big dark eyes with top-left highlight dots -->
+    <g id="down_eyes">
+      <ellipse cx="70" cy="120" rx="10" ry="12" fill="#181425"/>
+      <circle cx="66" cy="114" r="4" fill="#ffffff"/>
+      <ellipse cx="122" cy="120" rx="10" ry="12" fill="#181425"/>
+      <circle cx="118" cy="114" r="4" fill="#ffffff"/>
+    </g>
+    <!-- Furrowed eyebrows tilted inward -->
+    <g id="down_brows">
+      <path d="M 52 100 L 84 110" fill="none" stroke="#68386c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 140 100 L 108 110" fill="none" stroke="#68386c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little grumpy pout -->
+    <g id="down_mouth">
+      <path d="M 82 146 Q 96 136 110 146" fill="none" stroke="#68386c" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part squashes or turns about;
+         the body squashes about its feet -->
+    <circle id="down_feet" cx="96" cy="176" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="96" cy="176" r="2" fill="#e43b44"/>
+    <circle id="down_shine_pivot" cx="62" cy="82" r="2" fill="#e43b44"/>
+    <circle id="down_brows_pivot" cx="96" cy="106" r="2" fill="#e43b44"/>
+  </g>
+</svg>
