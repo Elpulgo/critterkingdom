@@ -6,6 +6,7 @@
 package content_test
 
 import (
+	"encoding/json"
 	"io/fs"
 	"path"
 	"strings"
@@ -103,4 +104,86 @@ func TestShippedRigs_EachLoadsWithTheSpriteSheetItNames(t *testing.T) {
 			t.Errorf("%s: %v", rig, err)
 		}
 	}
+}
+
+// A data format the lint does not read is a format whose typos reach the
+// game unchecked, so every embedded *.json and *.tmj must be one of the files
+// loadContent or the rig test reads. When a new format lands, add its loader
+// to loadContent with lint rules, then add its files here.
+func TestEmbeddedDataFiles_AreEachReadByTheLint(t *testing.T) {
+	read := lintedFiles(t)
+	err := fs.WalkDir(embedded.FS, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if ext := path.Ext(p); ext != ".json" && ext != ".tmj" {
+			return nil
+		}
+		if !read[p] {
+			t.Errorf("%s is embedded but the content lint does not read it", p)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk embedded files: %v", err)
+	}
+}
+
+// lintedFiles is the set of embedded paths read by the loaders loadContent
+// calls and by assets.LoadCharacter in the rig test.
+func lintedFiles(t *testing.T) map[string]bool {
+	t.Helper()
+	read := map[string]bool{
+		"critters.json":        true, // assets.LoadCritters
+		"data/items.json":      true, // assets.LoadItems
+		"data/enemies.json":    true, // assets.LoadEnemies
+		"data/strings/sv.json": true, // assets.LoadStringTables
+		"data/strings/en.json": true,
+	}
+	// assets.LoadQuests and assets.LoadDialogues read every *.json directly
+	// in their folder.
+	for _, pattern := range []string{"data/quests/*.json", "data/dialogue/*.json"} {
+		files, err := fs.Glob(embedded.FS, pattern)
+		if err != nil {
+			t.Fatalf("list %s: %v", pattern, err)
+		}
+		for _, f := range files {
+			read[f] = true
+		}
+	}
+	names, err := assets.MapNames()
+	if err != nil {
+		t.Fatalf("MapNames: %v", err)
+	}
+	for _, name := range names {
+		read["maps/"+name+".tmj"] = true
+	}
+	// The rig test loads every data/rigs/*.json, and assets.LoadCharacter
+	// also reads the part sheet each rig's sprite names,
+	// sprites/<sprite>/<base of sprite>.json. A sheet no rig names is not
+	// read.
+	rigs, err := fs.Glob(embedded.FS, "data/rigs/*.json")
+	if err != nil {
+		t.Fatalf("list rigs: %v", err)
+	}
+	for _, rig := range rigs {
+		read[rig] = true
+		b, err := fs.ReadFile(embedded.FS, rig)
+		if err != nil {
+			t.Fatalf("read %s: %v", rig, err)
+		}
+		var head struct {
+			Sprite string `json:"sprite"`
+		}
+		if err := json.Unmarshal(b, &head); err != nil {
+			t.Fatalf("parse %s: %v", rig, err)
+		}
+		if head.Sprite != "" {
+			read["sprites/"+head.Sprite+"/"+path.Base(head.Sprite)+".json"] = true
+		}
+	}
+	return read
 }
