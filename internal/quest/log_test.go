@@ -474,3 +474,71 @@ func TestLog_Start_AllowsAtMostOneMainAndTwoSideQuestsActive(t *testing.T) {
 		})
 	}
 }
+
+// berryPieJSON is the shipped berry_pie quest: a counted collect step, then
+// a talk step.
+const berryPieJSON = `{
+  "id": "berry_pie",
+  "giver": "baker_badger",
+  "title": {"en": "Berry Pie", "sv": "Bärpaj"},
+  "steps": [
+    {"type": "collect", "item": "berry", "count": 5, "icon": "berry"},
+    {"type": "talk",    "npc": "baker_badger",       "icon": "speech"}
+  ],
+  "reward": {"sticker": "pie_helper", "item": "cookie"}
+}`
+
+func TestLog_Entries_ListEveryQuestInDefinitionOrderWithWhereItStands(t *testing.T) {
+	hat, err := quest.Parse([]byte(missingHatJSON))
+	if err != nil {
+		t.Fatalf("Parse missing_hat: %v", err)
+	}
+	pie, err := quest.Parse([]byte(berryPieJSON))
+	if err != nil {
+		t.Fatalf("Parse berry_pie: %v", err)
+	}
+	tea := quest.Definition{ID: "tea", Steps: []quest.Step{
+		{Type: quest.Collect, Item: "leaf", Count: 3}, afterwards,
+	}}
+	// Definition order differs from status order, so a listing sorted by
+	// status would show.
+	l := startedLog(t, []quest.Definition{hat, tea, pie}, "missing_hat", "berry_pie")
+	for _, e := range []quest.Event{
+		{Kind: quest.EnteredArea, ID: "meadow"},
+		{Kind: quest.ItemCollected, ID: "grandmas_hat"},
+		{Kind: quest.TalkedTo, ID: "grandma_hedgehog"},
+		{Kind: quest.ItemCollected, ID: "berry"},
+		{Kind: quest.ItemCollected, ID: "berry"},
+	} {
+		l.Handle(e)
+	}
+
+	got := l.Entries()
+	want := []quest.Entry{
+		// Done: on its last step with the counter full.
+		{Definition: hat, Status: quest.Done, Step: 2, Count: 1, Of: 1},
+		// Not started: on its first step at zero.
+		{Definition: tea, Status: quest.NotStarted, Step: 0, Count: 0, Of: 3},
+		// Active on the counted berry step at 2 of 5.
+		{Definition: pie, Status: quest.Active, Step: 0, Count: 2, Of: 5},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Entries =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+func TestLog_Definition_ReturnsTheQuestsDefinitionAndFalseForAnUnknownID(t *testing.T) {
+	pie, err := quest.Parse([]byte(berryPieJSON))
+	if err != nil {
+		t.Fatalf("Parse berry_pie: %v", err)
+	}
+	l := quest.NewLog([]quest.Definition{pie})
+
+	got, ok := l.Definition("berry_pie")
+	if !ok || got.ID != "berry_pie" || got.Title["en"] != "Berry Pie" || got.Reward.Item != "cookie" {
+		t.Errorf("Definition(berry_pie) = %+v, %v; want the berry_pie definition, true", got, ok)
+	}
+	if got, ok := l.Definition("no_such_quest"); ok || !reflect.DeepEqual(got, quest.Definition{}) {
+		t.Errorf("Definition(no_such_quest) = %+v, %v; want zero value, false", got, ok)
+	}
+}
