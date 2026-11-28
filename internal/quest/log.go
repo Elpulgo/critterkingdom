@@ -155,3 +155,16 @@ func (l *Log) Active() []string {
 	}
 	return ids
 }
+
+// Listen subscribes the log to bus: every published event goes through
+// Handle, and each Change it reports is passed to onChange in the order
+// Handle returns them. onChange may be nil when nobody needs the changes.
+func (l *Log) Listen(bus *Bus, onChange func(Change)) {
+	bus.Subscribe(func(e Event) {
+		for _, c := range l.Handle(e) {
+			if onChange != nil {
+				onChange(c)
+			}
+		}
+	})
+}
