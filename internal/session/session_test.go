@@ -169,3 +169,61 @@ func TestSession_QuestItemIsShownOnlyWhileItsQuestIsActiveAndUntilPicked(t *test
 	}
 	check("quest done", shown{false, false, true})
 }
+
+const frogFriendJSON = `{
+	"id": "frog_friend",
+	"giver": "grandma_hedgehog",
+	"title": {"en": "A Frog Friend", "sv": "En grodvän"},
+	"steps": [
+		{"type": "befriend", "critter": "frog", "icon": "heart"},
+		{"type": "talk", "npc": "grandma_hedgehog", "icon": "speech"}
+	]
+}`
+
+func TestSession_BefriendingUnlocksTheSpeciesStickerOnceAndReportsWhetherItWasNew(t *testing.T) {
+	s := newSession(t)
+	var events []quest.Event
+	s.Bus().Subscribe(func(e quest.Event) { events = append(events, e) })
+	befriended := quest.Event{Kind: quest.Befriended, ID: "frog"}
+
+	if !s.Befriend("frog") {
+		t.Errorf("first Befriend(frog) = false, want true (a new sticker)")
+	}
+	if !s.Inventory().HasSticker("frog") {
+		t.Errorf("HasSticker(frog) after befriending = false, want true")
+	}
+	if want := []quest.Event{befriended}; !reflect.DeepEqual(events, want) {
+		t.Errorf("events after first Befriend = %+v, want %+v", events, want)
+	}
+
+	if s.Befriend("frog") {
+		t.Errorf("second Befriend(frog) = true, want false (sticker already unlocked)")
+	}
+	if got, want := s.Inventory().Stickers(), []string{"frog"}; !slices.Equal(got, want) {
+		t.Errorf("Stickers() after befriending twice = %v, want %v", got, want)
+	}
+	if want := []quest.Event{befriended, befriended}; !reflect.DeepEqual(events, want) {
+		t.Errorf("events after second Befriend = %+v, want %+v (published again)", events, want)
+	}
+}
+
+func TestSession_BefriendingMovesTheQuestsBefriendStepOnEvenForAnAlreadyBefriendedSpecies(t *testing.T) {
+	s := newSession(t, frogFriendJSON)
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+
+	// Befriended before the quest starts: the step that comes later must
+	// still be able to move on when the frog is befriended again.
+	s.Befriend("frog")
+	if err := s.Log().Start("frog_friend"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	changes = nil
+
+	s.Befriend("frog")
+
+	want := []quest.Change{{Quest: "frog_friend", Kind: quest.StepAdvanced, Step: 1, Count: 0, Of: 1}}
+	if !reflect.DeepEqual(changes, want) {
+		t.Errorf("changes after befriending the frog with the quest active = %+v, want %+v", changes, want)
+	}
+}

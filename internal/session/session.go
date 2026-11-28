@@ -109,6 +109,17 @@ func (s *Session) TalkTo(npc string) {
 	s.bus.Publish(quest.Event{Kind: quest.TalkedTo, ID: npc})
 }
 
+// Befriend records that the player befriended a critter of species
+// speciesID: it unlocks the species' sticker (the sticker id is the species
+// id) and publishes Befriended. The event goes out on every call, so a
+// befriend step started after the first befriending can still move on; the
+// sticker is unlocked once. It returns true only when the sticker is new.
+func (s *Session) Befriend(speciesID string) (newSticker bool) {
+	newSticker = s.inv.UnlockSticker(speciesID)
+	s.bus.Publish(quest.Event{Kind: quest.Befriended, ID: speciesID})
+	return newSticker
+}
+
 // Picked returns the keys of the map items picked up this playthrough,
 // sorted by map name and then object id.
 func (s *Session) Picked() []ItemKey {
