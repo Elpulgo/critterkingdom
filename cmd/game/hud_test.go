@@ -5,9 +5,14 @@ import (
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
+	"github.com/Elpulgo/critterkingdom/internal/audio"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
+	"github.com/Elpulgo/critterkingdom/internal/critter"
+	"github.com/Elpulgo/critterkingdom/internal/dialogue"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
+	"github.com/Elpulgo/critterkingdom/internal/quest"
+	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/ui"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
@@ -108,5 +113,194 @@ func TestHUD_TheBackpackButtonOrMenuOpensTheBackpack_AndThePressOnTheButtonDoesN
 				t.Errorf("critter at %v after the press; want it still at %v", got, start)
 			}
 		})
+	}
+}
+
+// soundDevice stands in for the sound device (a process boundary): it is
+// always ready and records the sound effects it is asked to play.
+type soundDevice struct {
+	sounds []string
+}
+
+func (d *soundDevice) Ready() bool                     { return true }
+func (d *soundDevice) PlayMusic(string, float64) error { return nil }
+func (d *soundDevice) StopMusic()                      {}
+func (d *soundDevice) SetMusicVolume(float64)          {}
+func (d *soundDevice) PlaySound(name string, _ float64) error {
+	d.sounds = append(d.sounds, name)
+	return nil
+}
+
+// game is the game's stack over the hud and the village, wired as main
+// wires it, with the overlays the stack was given and the fake sound device.
+type game struct {
+	stack  *engine.Stack
+	talk   *talker
+	pushed []engine.Overlay
+	device *soundDevice
+}
+
+// newGame builds the game over play in the village, with the shipped font,
+// dialogues and items.
+func newGame(t *testing.T, play *session.Session) *game {
+	t.Helper()
+	font, err := assets.LoadFont()
+	if err != nil {
+		t.Fatalf("LoadFont: %v", err)
+	}
+	dialogues, err := assets.LoadDialogues()
+	if err != nil {
+		t.Fatalf("LoadDialogues: %v", err)
+	}
+	items, err := assets.LoadItems()
+	if err != nil {
+		t.Fatalf("LoadItems: %v", err)
+	}
+	scene, err := world.NewScene(font, assets.LoadMap, "village")
+	if err != nil {
+		t.Fatalf("NewScene(village): %v", err)
+	}
+	g := &game{device: &soundDevice{}}
+	hud := newHUDScene(font, scene, play, nil)
+	g.stack = engine.NewStack(hud)
+	hud.overlaid = g.stack.Overlaid
+	hud.push = func(o engine.Overlay) {
+		g.pushed = append(g.pushed, o)
+		g.stack.Push(o)
+	}
+	hud.items = items
+	hud.sound = audio.NewManager(g.device)
+	g.talk = &talker{font: font, dialogues: dialogues, session: play, stack: g.stack,
+		conditions: conditions{timeOfDay: func() critter.TimeOfDay { return critter.Day }, quests: play}}
+	return g
+}
+
+// tick runs one 1/60 s tick of a 1280x720 screen at unit 1 with input in.
+func (g *game) tick(t *testing.T, in engine.Input) {
+	t.Helper()
+	f := engine.Frame{Input: in, View: engine.View{Scale: 4, W: 320, H: 180}, DT: 1.0 / 60, ScreenW: 1280, ScreenH: 720, Unit: 1}
+	if err := g.stack.Update(f); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+}
+
+// closeTop presses paw once a second until the overlay on top of the stack
+// is done, failing after a minute.
+func (g *game) closeTop(t *testing.T) {
+	t.Helper()
+	top := g.pushed[len(g.pushed)-1]
+	for i := 0; !top.Done(); i++ {
+		if i == 60*60 {
+			t.Fatalf("%T still open after a minute of paw presses", top)
+		}
+		g.tick(t, engine.Input{Paw: i%60 == 59})
+	}
+}
+
+// celebrated returns the givers of the quests celebrated so far.
+func (g *game) celebrated() []string {
+	var givers []string
+	for _, o := range g.pushed {
+		if c, ok := o.(*ui.Celebration); ok {
+			givers = append(givers, c.Giver())
+		}
+	}
+	return givers
+}
+
+func TestHUD_HandingTheHatToGrandmaCelebratesWithTheFanfareOnlyAfterHerDialogueHasClosed(t *testing.T) {
+	defs, err := assets.LoadQuests()
+	if err != nil {
+		t.Fatalf("LoadQuests: %v", err)
+	}
+	items, err := assets.LoadItems()
+	if err != nil {
+		t.Fatalf("LoadItems: %v", err)
+	}
+	meadow, err := assets.LoadMap("meadow")
+	if err != nil {
+		t.Fatalf("LoadMap(meadow): %v", err)
+	}
+	play := session.New(defs, items)
+	g := newGame(t, play)
+	// Grandma's quest, on its last step: the hat is found.
+	if err := play.Do(dialogue.Action(`{"startQuest": "missing_hat"}`)); err != nil {
+		t.Fatalf("start missing_hat: %v", err)
+	}
+	play.EnterArea("meadow")
+	for _, it := range meadow.Items() {
+		if it.ItemID == "grandmas_hat" {
+			if err := play.Collect(itemKey("meadow", it), it.ItemID); err != nil {
+				t.Fatalf("Collect the hat: %v", err)
+			}
+		}
+	}
+
+	g.talk.interact(world.Interaction{NPC: "grandma_hedgehog"})
+	if got := play.Log().Status("missing_hat"); got != quest.Done {
+		t.Fatalf("missing_hat after handing the hat in = %v; want Done", got)
+	}
+	g.tick(t, engine.Input{})
+	if len(g.pushed) != 0 || !g.stack.Overlaid() {
+		t.Fatalf("overlays pushed by the hud = %d, stack overlaid = %v; want only grandma's dialogue on the stack", len(g.pushed), g.stack.Overlaid())
+	}
+	if len(g.device.sounds) != 0 {
+		t.Errorf("sounds while the dialogue is open = %q; want none", g.device.sounds)
+	}
+
+	for g.stack.Overlaid() {
+		g.tick(t, engine.Input{Paw: true})
+		if len(g.pushed) > 0 {
+			t.Fatalf("the hud pushed %T while the dialogue was open", g.pushed[0])
+		}
+	}
+	g.tick(t, engine.Input{})
+
+	if got, want := g.celebrated(), []string{"grandma_hedgehog"}; !slices.Equal(got, want) || len(g.pushed) != 1 {
+		t.Fatalf("pushed %d overlays celebrating %q; want one celebrating %q", len(g.pushed), got, want)
+	}
+	if !g.stack.Overlaid() {
+		t.Errorf("the celebration is not on the stack")
+	}
+	if want := []string{"quest_done"}; !slices.Equal(g.device.sounds, want) {
+		t.Errorf("sounds played = %q; want %q exactly once", g.device.sounds, want)
+	}
+}
+
+func TestHUD_TwoQuestsFinishedByOneTalkAreCelebratedOneAfterTheOther(t *testing.T) {
+	var defs []quest.Definition
+	for _, giver := range []string{"mayor_owl", "baker_badger"} {
+		def, err := quest.Parse([]byte(`{"id": "ask_` + giver + `", "giver": "` + giver + `",
+			"title": {"en": "Ask", "sv": "Fråga"},
+			"steps": [{"type": "talk", "npc": "mayor_owl", "icon": "speech"}],
+			"reward": {"sticker": "` + giver + `"}}`))
+		if err != nil {
+			t.Fatalf("quest.Parse: %v", err)
+		}
+		defs = append(defs, def)
+	}
+	play := session.New(defs, nil)
+	g := newGame(t, play)
+	for _, d := range defs {
+		if err := play.Do(dialogue.Action(`{"startQuest": "` + d.ID + `"}`)); err != nil {
+			t.Fatalf("start %s: %v", d.ID, err)
+		}
+	}
+
+	play.TalkTo("mayor_owl")
+	for range 30 {
+		g.tick(t, engine.Input{})
+	}
+	if got, want := g.celebrated(), []string{"mayor_owl"}; !slices.Equal(got, want) {
+		t.Fatalf("celebrated %q while the first celebration is open; want %q", got, want)
+	}
+	g.closeTop(t)
+	g.tick(t, engine.Input{})
+
+	if got, want := g.celebrated(), []string{"mayor_owl", "baker_badger"}; !slices.Equal(got, want) {
+		t.Errorf("celebrated %q; want %q, one after the other", got, want)
+	}
+	if want := []string{"quest_done", "quest_done"}; !slices.Equal(g.device.sounds, want) {
+		t.Errorf("sounds played = %q; want %q, once per celebration", g.device.sounds, want)
 	}
 }

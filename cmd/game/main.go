@@ -130,6 +130,8 @@ func main() {
 	talk.stack = engine.NewStack(hud)
 	hud.overlaid = talk.stack.Overlaid
 	hud.push = talk.stack.Push
+	hud.items = items
+	hud.sound = sound
 	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
 	game := engine.NewGame(talk.stack, engine.Options{
 		Font:     font,

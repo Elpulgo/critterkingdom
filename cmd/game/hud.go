@@ -1,6 +1,8 @@
 package main
 
 import (
+	"math/rand/v2"
+
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
@@ -9,6 +11,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/quest"
 	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/ui"
@@ -18,7 +21,8 @@ import (
 // hudScene is the base of the game's stack: the world scene with the quest
 // HUD drawn over it: the quest tracker, the backpack button and, when the
 // game has one, the helper arrow. Overlays pushed on the stack draw over the
-// HUD too, and pause it with the world.
+// HUD too, and pause it with the world. It also opens the celebration of each
+// quest the player finishes, once no other overlay is up.
 type hudScene struct {
 	world *world.Scene
 	play  *session.Session
@@ -43,7 +47,25 @@ type hudScene struct {
 	holdPointer bool
 	// clock is the time the hud has run, in seconds, for the arrow's bob.
 	clock float64
+	// finished holds the ids of the quests completed and not celebrated
+	// yet, oldest first.
+	finished []string
+	// items is the item catalog the celebration finds the reward's picture
+	// in; nil shows only the sticker.
+	items *inventory.Catalog
+	// sound plays the fanfare when a celebration opens; nil plays nothing.
+	sound fanfare
+	// confetti drives the celebrations' confetti.
+	confetti *rand.Rand
 }
+
+// fanfare plays a sound effect; *audio.Manager is one.
+type fanfare interface {
+	PlaySound(name string)
+}
+
+// celebrationSound is the sound effect played when a celebration opens.
+const celebrationSound = "quest_done"
 
 // hudScene is the stack's base, and it passes the world scene's debug lines
 // and marks on to the debug overlay.
@@ -58,16 +80,33 @@ var (
 // newHUDScene wraps scene, showing the quests of play, with text in font.
 // With atlas not nil it shows the helper arrow towards the target of the top
 // tracker row's step.
+//
+// Every quest play reports Completed from now on is queued for its
+// celebration.
 func newHUDScene(font *text.GoTextFaceSource, scene *world.Scene, play *session.Session, atlas *guide.Atlas) *hudScene {
-	return &hudScene{
-		world: scene,
-		play:  play,
-		font:  font,
-		face:  ui.NewTrackerFace(font),
-		atlas: atlas,
-		here:  guide.Here{NPCPos: scene.NPCPos, ItemShown: shownItems(play)},
+	h := &hudScene{
+		world:    scene,
+		play:     play,
+		font:     font,
+		face:     ui.NewTrackerFace(font),
+		atlas:    atlas,
+		here:     guide.Here{NPCPos: scene.NPCPos, ItemShown: shownItems(play)},
+		confetti: rand.New(rand.NewPCG(confettiSeed1, confettiSeed2)),
 	}
+	play.OnChange(func(c quest.Change) {
+		if c.Kind == quest.Completed {
+			h.finished = append(h.finished, c.Quest)
+		}
+	})
+	return h
 }
+
+// The confetti's seed. The confetti only looks random, so a fixed seed will
+// do, and each celebration carries on from where the last one stopped.
+const (
+	confettiSeed1 = 0x636f6e66
+	confettiSeed2 = 0x65747469
+)
 
 // arrowEnabled reports whether the helper arrow is shown: forced on by the
 // start option "on" or "1" and off by "off" or "0", and otherwise on for the
@@ -82,11 +121,20 @@ func arrowEnabled(preset combat.Preset, option string) bool {
 	return preset == combat.PresetLittleExplorer
 }
 
-// Update opens the backpack on Menu or a tap on the backpack button, then
-// updates the world and moves the hud's clock on. From a press on the button
-// until the pointer is released the world sees no Pointing.
+// Update opens the celebration of the oldest quest finished and not
+// celebrated yet, if there is one, and does nothing else on that tick.
+// Otherwise it opens the backpack on Menu or a tap on the backpack button,
+// then updates the world. Either way it moves the hud's clock on. From a press
+// on the button until the pointer is released the world sees no Pointing.
+//
+// The hud is the stack's base, so it only updates while no overlay is up:
+// a quest finished while the villager's dialogue is open is celebrated once
+// the dialogue has closed, and a second quest once the first celebration has.
 func (h *hudScene) Update(f engine.Frame) error {
 	h.clock += f.DT
+	if h.celebrate() {
+		return nil
+	}
 	in := f.Input
 	onButton := in.Tap && ui.LayoutBackpackButton(f.ScreenW, f.ScreenH, f.Unit).Contains(in.TapAt)
 	if onButton {
@@ -114,6 +162,29 @@ func (h *hudScene) openBackpack() {
 	}
 	rows := ui.QuestPageRows(h.play.Log().Entries(), i18n.Language())
 	h.push(ui.NewBackpack(h.font, rows, i18n.T))
+}
+
+// celebrate pushes the celebration of the oldest quest in the queue, plays
+// the fanfare for it, and reports whether it did. A quest the log does not
+// know is dropped from the queue.
+func (h *hudScene) celebrate() bool {
+	if h.push == nil {
+		return false
+	}
+	for len(h.finished) > 0 {
+		id := h.finished[0]
+		h.finished = h.finished[1:]
+		def, ok := h.play.Log().Definition(id)
+		if !ok {
+			continue
+		}
+		h.push(ui.NewCelebration(h.font, def, h.items, i18n.Language(), h.confetti, i18n.T))
+		if h.sound != nil {
+			h.sound.PlaySound(celebrationSound)
+		}
+		return true
+	}
+	return false
 }
 
 // DrawWorld draws the world.
