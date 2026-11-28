@@ -94,3 +94,39 @@ func TestTalk_AnUnknownTimeOfDayInAConditionIsAnError(t *testing.T) {
 		t.Errorf("Start error = %q; want it to name \"noon\"", err)
 	}
 }
+
+func TestTalk_AConversationAnswersTimeConditionsFromTheSceneAndQuestConditionsFromTheSession(t *testing.T) {
+	def, err := quest.Parse([]byte(`{
+	"id": "missing_hat",
+	"giver": "mayor_owl",
+	"title": {"en": "The Missing Hat", "sv": "Den borttappade hatten"},
+	"steps": [{"type": "talk", "npc": "mayor_owl", "icon": "speech"}]
+}`))
+	if err != nil {
+		t.Fatalf("quest.Parse: %v", err)
+	}
+	play := session.New([]quest.Definition{def}, nil)
+	d, err := dialogue.Parse([]byte(owlDialogue))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	tests := []struct {
+		name string
+		tod  critter.TimeOfDay
+		want string
+	}{
+		{"at night the night node opens", critter.Night, "owl.night"},
+		{"by day the not-started quest node opens", critter.Day, "owl.quest"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			r, err := dialogue.Start(d, talkConditions{time: at(tc.tod, play), session: play}, play)
+			if err != nil {
+				t.Fatalf("Start: %v", err)
+			}
+			if got := r.Line().Text; got != tc.want {
+				t.Errorf("first line = %q; want %q", got, tc.want)
+			}
+		})
+	}
+}

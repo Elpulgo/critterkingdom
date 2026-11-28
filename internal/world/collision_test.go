@@ -1,6 +1,7 @@
 package world
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/geom"
@@ -235,5 +236,60 @@ func TestGrid_Slide_SlidesAlongWallOnDiagonalMove(t *testing.T) {
 	boxNearHorizontalWall := geom.Rect{Min: geom.Vec{X: 4, Y: 21}, Max: geom.Vec{X: 16, Y: 31}}
 	if got, want := g.Slide(boxNearHorizontalWall, geom.Vec{X: 3, Y: 4}), (geom.Vec{X: 3, Y: 1}); got != want {
 		t.Errorf("Slide against horizontal wall = %v; want %v", got, want)
+	}
+}
+
+func TestGrid_SetBlocked_ALockedDoorClosesTheGapInAWallUntilItIsUnblocked(t *testing.T) {
+	// 16 px cells; the only gap in the wall is cell (3,2), x 48..64, y 32..48.
+	g := gridOf(t,
+		".......",
+		".......",
+		"###.###",
+		".......",
+		".......",
+	)
+	// The door's rectangle reaches 8 px into the wall cells on both sides of
+	// the gap, so unblocking it must not open the wall.
+	door := geom.Rect{Min: geom.Vec{X: 40, Y: 32}, Max: geom.Vec{X: 72, Y: 48}}
+	// A box just above the gap moving 10 px down enters it when it is open
+	// and stops flush at its top edge, y = 32, when it is blocked.
+	box := geom.Rect{Min: geom.Vec{X: 50, Y: 18}, Max: geom.Vec{X: 62, Y: 28}}
+	down := geom.Vec{X: 0, Y: 10}
+	from, to := Cell{0, 1}, Cell{6, 3}
+
+	g.SetBlocked(door, true)
+
+	for col := 2; col <= 4; col++ {
+		if !g.Solid(col, 2) {
+			t.Errorf("blocked: Solid(%d, 2) = false; want true", col)
+		}
+	}
+	if got, want := g.Slide(box, down), (geom.Vec{X: 0, Y: 4}); got != want {
+		t.Errorf("blocked: Slide(%v, %v) = %v; want %v", box, down, got, want)
+	}
+	if path, ok := g.FindPath(from, to); ok {
+		t.Errorf("blocked: FindPath(%v, %v) = %v; want no path", from, to, path)
+	}
+
+	g.SetBlocked(door, false)
+
+	if g.Solid(3, 2) {
+		t.Error("unblocked: Solid(3, 2) = true; want the gap open")
+	}
+	for _, col := range []int{2, 4} {
+		if !g.Solid(col, 2) {
+			t.Errorf("unblocked: Solid(%d, 2) = false; want the wall still solid", col)
+		}
+	}
+	if got := g.Slide(box, down); got != down {
+		t.Errorf("unblocked: Slide(%v, %v) = %v; want %v", box, down, got, down)
+	}
+	path, ok := g.FindPath(from, to)
+	if !ok {
+		t.Fatalf("unblocked: FindPath(%v, %v) found no path", from, to)
+	}
+	want := []Cell{{0, 1}, {1, 1}, {2, 1}, {3, 1}, {3, 2}, {3, 3}, {4, 3}, {5, 3}, {6, 3}}
+	if !slices.Equal(path, want) {
+		t.Errorf("unblocked: FindPath(%v, %v) = %v; want %v", from, to, path, want)
 	}
 }

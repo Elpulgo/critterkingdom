@@ -105,7 +105,7 @@ func TestScene_AVillagerNextToTheCritterTurnsToFaceIt(t *testing.T) {
 // pawFrame is one tick at 60 ticks per second with the paw button pressed.
 var pawFrame = engine.Frame{Input: engine.Input{Paw: true}, View: villageView, DT: 1.0 / 60}
 
-func TestScene_PawInFrontOfAVillagerStartsAnInteractionInsteadOfAHop(t *testing.T) {
+func TestScene_PawInFrontOfAVillagerStartsAnInteractionInsteadOfASwing(t *testing.T) {
 	// The critter starts at (24,40) facing down. Grandma stands 20 px in
 	// front of it at Tiled (192,480), world (24,60); the baker stands nearer,
 	// 16 px behind it, at Tiled (192,192), world (24,24).
@@ -126,8 +126,8 @@ func TestScene_PawInFrontOfAVillagerStartsAnInteractionInsteadOfAHop(t *testing.
 	if got, ok := s.TakeInteraction(); ok {
 		t.Errorf("second TakeInteraction() = %+v, true; want the interaction taken only once", got)
 	}
-	if h := s.player.HopHeight(); h != 0 || s.greet != 0 {
-		t.Errorf("hop height %v, greeting %v s left; want no hop and no greeting when paw talks to a villager", h, s.greet)
+	if s.player.Swinging() {
+		t.Errorf("a swing is under way; want no swing when paw talks to a villager")
 	}
 }
 
@@ -164,7 +164,7 @@ func TestScene_PawInFrontOfAVillagerHandsItsIDToTheInteractionSinkOnce(t *testin
 	}
 }
 
-func TestScene_PawWithNoVillagerInFrontHopsAndStartsNoInteraction(t *testing.T) {
+func TestScene_PawWithNoVillagerInFrontSwingsAndStartsNoInteraction(t *testing.T) {
 	// The critter starts at (24,40) facing down, on a village 80 px high.
 	tests := []struct {
 		name     string
@@ -190,8 +190,8 @@ func TestScene_PawWithNoVillagerInFrontHopsAndStartsNoInteraction(t *testing.T) 
 			if got, ok := s.TakeInteraction(); ok {
 				t.Errorf("TakeInteraction() = %+v, true; want no interaction", got)
 			}
-			if h := s.player.HopHeight(); h <= 0 || s.greet <= 0 {
-				t.Errorf("hop height %v, greeting %v s left; want the critter to hop and greet", h, s.greet)
+			if !s.player.Swinging() {
+				t.Errorf("no swing under way; want the critter to swing its stick")
 			}
 		})
 	}

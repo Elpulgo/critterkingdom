@@ -1,6 +1,7 @@
 package world
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"time"
 
@@ -25,11 +26,20 @@ type wildCritter struct {
 // AddWildCritters makes wild critters of species appear in the spawn zones of
 // the scene's maps from the next Update on, the current map and every map a
 // warp leads to. All their randomness comes from rng. Without this call the
-// scene has no wild critters.
-func (s *Scene) AddWildCritters(species []critter.Species, rng *rand.Rand) {
+// scene has no wild critters. It returns an error if configured world art lacks
+// any species' images.
+func (s *Scene) AddWildCritters(species []critter.Species, rng *rand.Rand) error {
+	if s.scenery != nil {
+		for _, sp := range species {
+			if _, ok := s.creatureArt[sp.Sprite]; !ok {
+				return fmt.Errorf("wild critter %q: missing artwork %q", sp.ID, sp.Sprite)
+			}
+		}
+	}
 	s.species = species
 	s.rng = rng
 	s.resetWildCritters()
+	return nil
 }
 
 // resetWildCritters drops the wild critters and builds a new spawner for the

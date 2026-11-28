@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -11,6 +12,12 @@ import (
 // screen is a 1000 by 600 touch screen at one screen pixel per CSS pixel.
 // Its paw button is centred at 924,524.
 var screen = touchLayout{screenW: 1000, screenH: 600, unit: 1}
+
+func TestGameRejectsMissingTouchArtwork(t *testing.T) {
+	if _, err := NewGame(nil, Options{}); err == nil || !strings.Contains(err.Error(), "paw_button") {
+		t.Fatalf("got %v, want missing paw artwork", err)
+	}
+}
 
 func touchAt(id ebiten.TouchID, x, y float64) touchPoint {
 	return touchPoint{id: id, pos: geom.Vec{X: x, Y: y}}

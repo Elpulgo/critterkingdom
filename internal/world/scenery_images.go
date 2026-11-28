@@ -1,0 +1,161 @@
+package world
+
+import (
+	"fmt"
+	"image"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/Elpulgo/critterkingdom/internal/anim"
+	"github.com/Elpulgo/critterkingdom/internal/engine"
+)
+
+type characterArt struct {
+	character anim.Character
+	images    map[string]*ebiten.Image
+}
+
+// WorldImageNames lists the exported world images required for rendering.
+func WorldImageNames() []string {
+	return []string{
+		"tiles/outdoor", "tiles/indoor", "tiles/cave",
+		"decor/tuft_1", "decor/flower_white", "decor/flower_pink",
+		"props/tree", "props/tree_small", "props/bush", "props/berry_bush_full",
+		"props/berry_bush_empty", "props/rock", "props/rock_small", "props/fence_h",
+		"props/fence_v", "props/fence_post", "props/fence_gate", "props/sign",
+		"props/house", "props/chest_closed", "props/chest_open", "props/pot",
+		"props/push_block", "props/flower_switch_off", "props/flower_switch_on",
+		"props/mushroom_off", "props/mushroom_on", "props/bramble", "props/plank_bridge",
+		"props/bed", "props/table", "props/shelf", "props/rug",
+		"props/room_door_open", "props/room_door_locked", "props/sunflower_checkpoint",
+		"emotes/exclamation", "emotes/zzz", "emotes/sweat",
+		"effects/spore_cloud", "effects/swoosh_arc", "effects/flower_burst", "effects/hit_spark",
+	}
+}
+
+func (s *Scene) prepareWorldArt() error {
+	s.scenery = make(map[string]*ebiten.Image, len(s.worldArt.Images))
+	for name, img := range s.worldArt.Images {
+		if img == nil || img.Bounds().Empty() {
+			return fmt.Errorf("missing image %q", name)
+		}
+		s.scenery[name] = ebiten.NewImageFromImage(img)
+	}
+	var err error
+	s.villagerArt, err = prepareCharacters(s.worldArt.Villagers, s.worldArt.Parts)
+	if err != nil {
+		return err
+	}
+	if err := engine.ValidateImages(s.scenery, WorldImageNames()...); err != nil {
+		return err
+	}
+	s.creatureArt, err = prepareCharacters(s.worldArt.Creatures, s.worldArt.CreatureParts)
+	if err != nil {
+		return err
+	}
+	// Slice sheets once, not once per visible tile.
+	for _, sheet := range []struct {
+		name string
+		min  int
+	}{{"outdoor", 60}, {"indoor", 3}, {"cave", 4}} {
+		img := s.scenery["tiles/"+sheet.name]
+		if img == nil {
+			return fmt.Errorf("missing tiles/%s", sheet.name)
+		}
+		b := img.Bounds()
+		if b.Dx()%128 != 0 || b.Dy()%128 != 0 || (b.Dx()/128)*(b.Dy()/128) < sheet.min {
+			return fmt.Errorf("tiles/%s has invalid dimensions %v", sheet.name, b)
+		}
+		cols := b.Dx() / 128
+		for i := 0; i < cols*(b.Dy()/128); i++ {
+			x, y := (i%cols)*128, (i/cols)*128
+			s.scenery[fmt.Sprintf("tile/%s/%d", sheet.name, i)] = img.SubImage(image.Rect(x, y, x+128, y+128)).(*ebiten.Image)
+		}
+	}
+	if tree := s.scenery["props/tree"]; tree != nil {
+		b := tree.Bounds()
+		if b.Dx() != 256 || b.Dy() != 384 {
+			return fmt.Errorf("props/tree has invalid dimensions %v", b)
+		}
+		s.scenery["tree_bottom"] = tree.SubImage(image.Rect(0, 192, 256, 384)).(*ebiten.Image)
+		s.scenery["tree_top"] = tree.SubImage(image.Rect(0, 0, 256, 192)).(*ebiten.Image)
+	}
+	flower := s.scenery["effects/flower_burst"]
+	if b := flower.Bounds(); b.Dx() != 192 || b.Dy() != 192 {
+		return fmt.Errorf("effects/flower_burst has invalid dimensions %v", b)
+	}
+	s.scenery["effects/flower"] = flower.SubImage(image.Rect(52, 52, 140, 140)).(*ebiten.Image)
+	return nil
+}
+
+func prepareCharacters(characters map[string]anim.Character, allParts map[string]map[string]image.Image) (map[string]characterArt, error) {
+	out := make(map[string]characterArt, len(characters))
+	for id, character := range characters {
+		parts := make(map[string]*ebiten.Image)
+		for _, view := range []string{anim.ViewDown, anim.ViewUp, anim.ViewSide} {
+			for _, part := range character.Layout.View(view).Parts {
+				img := allParts[id][part.Image]
+				if img == nil || img.Bounds().Empty() {
+					return nil, fmt.Errorf("character %q: missing image %q", id, part.Image)
+				}
+				if parts[part.Image] == nil {
+					parts[part.Image] = ebiten.NewImageFromImage(img)
+				}
+			}
+		}
+		out[id] = characterArt{character: character, images: parts}
+	}
+	return out, nil
+}
+
+func sceneryKey(biome, kind string, col, row int) string {
+	switch kind {
+	case "grass":
+		return fmt.Sprintf("tile/outdoor/%d", (col+row*3)%4)
+	case "path":
+		if biome == "cave" {
+			return fmt.Sprintf("tile/cave/%d", (col+row*3)%3)
+		}
+		return "tile/outdoor/4"
+	case "water_1", "water_2", "water_3":
+		return fmt.Sprintf("tile/outdoor/%d", 6+int(kind[len(kind)-1]-'1'))
+	case "floor":
+		return fmt.Sprintf("tile/indoor/%d", (col+row)%2)
+	case "wall":
+		if biome == "cave" || biome == "test" {
+			return "tile/cave/3"
+		}
+		if biome == "house" {
+			return "tile/indoor/2"
+		}
+		return "tile/outdoor/59"
+	case "tree":
+		return "tree_bottom"
+	case "tree_top":
+		return "tree_top"
+	case "tuft":
+		return "decor/tuft_1"
+	case "flower":
+		if (col+row)%2 == 0 {
+			return "decor/flower_white"
+		}
+		return "decor/flower_pink"
+	case "bush", "rock", "tree_small", "berry_bush_full", "berry_bush_empty",
+		"rock_small", "fence_h", "fence_v", "fence_post", "fence_gate", "sign",
+		"house", "chest_closed", "chest_open", "pot", "push_block",
+		"flower_switch_off", "flower_switch_on", "mushroom_off", "mushroom_on",
+		"bramble", "plank_bridge", "bed", "table", "shelf", "rug",
+		"room_door_open", "room_door_locked", "sunflower_checkpoint":
+		return "props/" + kind
+	}
+	return ""
+}
+
+func drawScenery(p *pen, art map[string]*ebiten.Image, biome, kind string, x, y, w, h float64, col, row int) {
+	key := sceneryKey(biome, kind, col, row)
+	if key == "" {
+		drawTileArt(p, kind, x, y, w, h)
+		return
+	}
+	drawWorldImage(p, engine.RequireImage(art, key), x, y, w, h)
+}

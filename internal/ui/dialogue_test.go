@@ -10,6 +10,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/ui"
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // The screen is a 568x320 phone at unit 1, the narrowest the game supports.
@@ -37,6 +38,24 @@ func open(t *testing.T, npc string, lookup func(string) string) *ui.Dialogue {
 		t.Fatalf("LoadDialogues: %v", err)
 	}
 	return start(t, dialogues[npc], lookup)
+}
+
+func TestDialogueRejectsMissingArtwork(t *testing.T) {
+	d := open(t, "mayor_owl", keys)
+	if err := d.SetPortraits(nil); err == nil || !strings.Contains(err.Error(), "neutral") {
+		t.Fatalf("got %v, want missing neutral portrait", err)
+	}
+	if err := d.SetImages(nil); err == nil || !strings.Contains(err.Error(), "panel") {
+		t.Fatalf("got %v, want missing panel", err)
+	}
+	images := make(map[string]*ebiten.Image)
+	for _, name := range []string{"panel", "button", "button_pressed", "checkmark", "arrow_next"} {
+		images[name] = ebiten.NewImage(8, 8)
+	}
+	images["button"] = ebiten.NewImage(2, 2)
+	if err := d.SetImages(images); err == nil || !strings.Contains(err.Error(), "button") {
+		t.Fatalf("got %v, want undersized button error", err)
+	}
 }
 
 func start(t *testing.T, d *dialogue.Dialogue, lookup func(string) string) *ui.Dialogue {
