@@ -103,6 +103,21 @@ func ParseCharacter(layout Layout, data []byte) (Character, error) {
 	}, nil
 }
 
+// action returns the character's optional animation with the given name: its
+// swing, hurt or nap animation, which is empty when its data lacks it. Any
+// other name, "" included, gives an empty animation, which moves nothing.
+func (c Character) action(name string) Animation {
+	switch name {
+	case AnimSwing:
+		return c.Swing
+	case AnimHurt:
+		return c.Hurt
+	case AnimNap:
+		return c.Nap
+	}
+	return Animation{}
+}
+
 // knownAnimation reports whether name is an animation a character can have.
 func knownAnimation(name string) bool {
 	switch name {
