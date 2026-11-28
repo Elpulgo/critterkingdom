@@ -29,8 +29,8 @@ func posedPartsTop(poses []anim.PartPose) float64 {
 	return top
 }
 
-// partImageTransform maps image pixels through the same pose as placeholder
-// parts, then from world coordinates onto the canvas.
+// partImageTransform maps image pixels through the part's pose, then from
+// world coordinates onto the canvas.
 func partImageTransform(p *pen, feet geom.Vec, pp anim.PartPose, width, height int) ebiten.GeoM {
 	var g ebiten.GeoM
 	g.Scale((pp.Box.Max.X-pp.Box.Min.X)/float64(width), (pp.Box.Max.Y-pp.Box.Min.Y)/float64(height))

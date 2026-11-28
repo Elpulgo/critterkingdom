@@ -293,11 +293,23 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 	}
 	s.animator = anim.NewAnimator(character)
-	if s.worldArt != nil {
+	rendering := s.worldArt != nil
+	if rendering {
 		if err := s.prepareWorldArt(); err != nil {
 			return nil, fmt.Errorf("world art: %w", err)
 		}
 		s.worldArt = nil
+		if s.loadCharacter == nil || s.characterImages == nil {
+			return nil, fmt.Errorf("critter character %q: images are required", playerCharacter)
+		}
+	}
+	if rendering || s.uiImages != nil {
+		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/berry_64", "icons/hat_64"); err != nil {
+			return nil, fmt.Errorf("world UI art: %w", err)
+		}
+	}
+	if err := s.validateVillagerArt(m); err != nil {
+		return nil, fmt.Errorf("start map %q: %w", startMap, err)
 	}
 	enemies, err := s.spawnEnemies(m)
 	if err != nil {
@@ -359,6 +371,11 @@ func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 		if mk.ExplorerOnly && s.preset == combat.PresetLittleExplorer {
 			continue
 		}
+		if s.scenery != nil {
+			if _, ok := s.creatureArt[def.Sprite]; !ok {
+				return nil, fmt.Errorf("%s object %d: missing enemy artwork %q", objectsLayer, mk.ObjectID, def.Sprite)
+			}
+		}
 		e, err := entity.NewEnemy(def.ForPreset(s.preset), mk.Pos, s.clock, s.onDefeat)
 		if err != nil {
 			return nil, fmt.Errorf("%s object %d: %w", objectsLayer, mk.ObjectID, err)
@@ -391,6 +408,11 @@ func (s *Scene) spawnBosses(m *Map) ([]boss, error) {
 		if mk.BossID != grumblingGrub {
 			return nil, fmt.Errorf("%s object %d: no boss %q", objectsLayer, mk.ObjectID, mk.BossID)
 		}
+		if s.scenery != nil {
+			if _, ok := s.creatureArt["enemies/grumbling_grub"]; !ok {
+				return nil, fmt.Errorf("%s object %d: missing boss artwork %q", objectsLayer, mk.ObjectID, "enemies/grumbling_grub")
+			}
+		}
 		var g *entity.Grub
 		switch {
 		case s.friends[mk.BossID]:
@@ -404,6 +426,18 @@ func (s *Scene) spawnBosses(m *Map) ([]boss, error) {
 		bosses = append(bosses, boss{id: mk.BossID, grub: g})
 	}
 	return bosses, nil
+}
+
+func (s *Scene) validateVillagerArt(m *Map) error {
+	if s.scenery == nil {
+		return nil
+	}
+	for _, npc := range m.NPCs() {
+		if _, ok := s.villagerArt[npc.ID]; !ok {
+			return fmt.Errorf("missing villager artwork %q", npc.ID)
+		}
+	}
+	return nil
 }
 
 // setMap makes m, loaded as name, the scene's map, with the critter entering
@@ -466,6 +500,9 @@ func (s *Scene) followWarp() error {
 	m, pos, err := ResolveWarp(s.load, w)
 	if err != nil {
 		return err
+	}
+	if err := s.validateVillagerArt(m); err != nil {
+		return fmt.Errorf("warp to map %q: %w", w.TargetMap, err)
 	}
 	enemies, err := s.spawnEnemies(m)
 	if err != nil {
@@ -1111,7 +1148,7 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 				}
 				drawCharacterImages(&s.pen, n.Pos, poses, art.images)
 			} else {
-				drawVillager(&s.pen, n.Pos.X, n.Pos.Y, n.Facing, a.i)
+				panic(fmt.Sprintf("missing villager artwork %q", n.ID))
 			}
 		case actorWild:
 			s.drawWild(s.wild[a.i])
@@ -1229,9 +1266,7 @@ func (s *Scene) drawSpores(view geom.Rect) {
 		}
 		for _, h := range e.Hazards() {
 			if rectsOverlap(h, nearEnemy) {
-				if !s.drawWorldImage("effects/spore_cloud", h.Min.X, h.Min.Y, h.Max.X-h.Min.X, h.Max.Y-h.Min.Y) {
-					drawSpore(&s.pen, h)
-				}
+				s.drawWorldImage("effects/spore_cloud", h.Min.X, h.Min.Y, h.Max.X-h.Min.X, h.Max.Y-h.Min.Y)
 			}
 		}
 	}
@@ -1270,17 +1305,16 @@ func (s *Scene) drawPlayer() {
 	if behind {
 		drawSwing(&s.pen, p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
 	}
-	if s.characterImages == nil {
-		drawCritter(&s.pen, p.Pos, poses)
-	} else {
-		drawCharacterImages(&s.pen, p.Pos, poses, s.characterImages)
+	if len(poses) > 0 && s.characterImages == nil {
+		panic("missing player character images")
 	}
+	drawCharacterImages(&s.pen, p.Pos, poses, s.characterImages)
 	if swinging && !behind {
 		drawSwing(&s.pen, p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
 	}
 	if napping {
 		top := -float64(critterHeight)
-		if s.characterImages != nil && len(poses) > 0 {
+		if len(poses) > 0 {
 			top = posedCharacterTop(poses)
 		}
 		s.drawSleepMark(p.Pos.X+5, p.Pos.Y+top-1)
@@ -1291,31 +1325,27 @@ func (s *Scene) drawPlayer() {
 // rare and a "!" above it while it is noticing the player.
 func (s *Scene) drawWild(w *wildCritter) {
 	lift := w.HopHeight()
-	sparkleY := w.Pos.Y - wildRadius - lift
-	noticeY := w.Pos.Y - noticeTop
-	if art, ok := s.creatureArt[w.species.Sprite]; ok {
-		view, mirrored := w.Facing.View()
-		poses := art.character.Idle.Pose(art.character.Layout.View(view), s.elapsed+float64(w.id))
-		for i := range poses {
-			poses[i].Mirrored = mirrored
-		}
-		s.pen.ellipse(w.Pos.X, w.Pos.Y, 3.5, 1.4, shadow)
-		drawCharacterParts(&s.pen, w.Pos.Sub(geom.Vec{Y: lift}), poses, art.images, faceDefault)
-		top := posedPartsTop(poses) - lift
-		sparkleY = w.Pos.Y + top/2
-		noticeY = math.Min(noticeY, w.Pos.Y+top-10)
-	} else {
-		drawWildCritter(&s.pen, w.Pos.X, w.Pos.Y, lift, w.Facing, speciesColor(w.species.ID))
+	art, ok := s.creatureArt[w.species.Sprite]
+	if !ok {
+		panic(fmt.Sprintf("missing wild critter artwork %q", w.species.Sprite))
 	}
+	view, mirrored := w.Facing.View()
+	poses := art.character.Idle.Pose(art.character.Layout.View(view), s.elapsed+float64(w.id))
+	for i := range poses {
+		poses[i].Mirrored = mirrored
+	}
+	s.pen.ellipse(w.Pos.X, w.Pos.Y, 3.5, 1.4, shadow)
+	drawCharacterParts(&s.pen, w.Pos.Sub(geom.Vec{Y: lift}), poses, art.images, faceDefault)
+	top := posedPartsTop(poses) - lift
+	sparkleY := w.Pos.Y + top/2
+	noticeY := math.Min(w.Pos.Y-noticeTop, w.Pos.Y+top-10)
 	if w.Rare {
 		// The spawn id shifts each critter's twinkle so rare critters side
 		// by side do not twinkle in step.
 		drawSparkle(&s.pen, w.Pos.X, sparkleY, s.elapsed, float64(w.id))
 	}
 	if w.Noticing() {
-		if !s.drawWorldImage("emotes/exclamation", w.Pos.X-4, noticeY, 8, 8) {
-			drawNotice(&s.pen, w.Pos.X, noticeY)
-		}
+		s.drawWorldImage("emotes/exclamation", w.Pos.X-4, noticeY, 8, 8)
 	}
 }
 

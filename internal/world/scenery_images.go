@@ -7,11 +7,29 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
+	"github.com/Elpulgo/critterkingdom/internal/engine"
 )
 
 type characterArt struct {
 	character anim.Character
 	images    map[string]*ebiten.Image
+}
+
+// WorldImageNames lists the exported world images required for rendering.
+func WorldImageNames() []string {
+	return []string{
+		"tiles/outdoor", "tiles/indoor", "tiles/cave",
+		"decor/tuft_1", "decor/flower_white", "decor/flower_pink",
+		"props/tree", "props/tree_small", "props/bush", "props/berry_bush_full",
+		"props/berry_bush_empty", "props/rock", "props/rock_small", "props/fence_h",
+		"props/fence_v", "props/fence_post", "props/fence_gate", "props/sign",
+		"props/house", "props/chest_closed", "props/chest_open", "props/pot",
+		"props/push_block", "props/flower_switch_off", "props/flower_switch_on",
+		"props/mushroom_off", "props/mushroom_on", "props/bramble", "props/plank_bridge",
+		"props/bed", "props/table", "props/shelf", "props/rug",
+		"props/room_door_open", "props/room_door_locked", "props/sunflower_checkpoint",
+		"emotes/exclamation", "emotes/zzz", "effects/spore_cloud",
+	}
 }
 
 func (s *Scene) prepareWorldArt() error {
@@ -27,24 +45,30 @@ func (s *Scene) prepareWorldArt() error {
 	if err != nil {
 		return err
 	}
+	if err := engine.ValidateImages(s.scenery, WorldImageNames()...); err != nil {
+		return err
+	}
 	s.creatureArt, err = prepareCharacters(s.worldArt.Creatures, s.worldArt.CreatureParts)
 	if err != nil {
 		return err
 	}
 	// Slice sheets once, not once per visible tile.
-	for _, sheet := range []string{"outdoor", "indoor", "cave"} {
-		img := s.scenery["tiles/"+sheet]
+	for _, sheet := range []struct {
+		name string
+		min  int
+	}{{"outdoor", 9}, {"indoor", 3}, {"cave", 4}} {
+		img := s.scenery["tiles/"+sheet.name]
 		if img == nil {
-			return fmt.Errorf("missing tiles/%s", sheet)
+			return fmt.Errorf("missing tiles/%s", sheet.name)
 		}
 		b := img.Bounds()
-		if b.Dx()%128 != 0 || b.Dy()%128 != 0 {
-			return fmt.Errorf("tiles/%s has invalid dimensions %v", sheet, b)
+		if b.Dx()%128 != 0 || b.Dy()%128 != 0 || (b.Dx()/128)*(b.Dy()/128) < sheet.min {
+			return fmt.Errorf("tiles/%s has invalid dimensions %v", sheet.name, b)
 		}
 		cols := b.Dx() / 128
 		for i := 0; i < cols*(b.Dy()/128); i++ {
 			x, y := (i%cols)*128, (i/cols)*128
-			s.scenery[fmt.Sprintf("tile/%s/%d", sheet, i)] = img.SubImage(image.Rect(x, y, x+128, y+128)).(*ebiten.Image)
+			s.scenery[fmt.Sprintf("tile/%s/%d", sheet.name, i)] = img.SubImage(image.Rect(x, y, x+128, y+128)).(*ebiten.Image)
 		}
 	}
 	if tree := s.scenery["props/tree"]; tree != nil {
@@ -122,10 +146,10 @@ func sceneryKey(biome, kind string, col, row int) string {
 }
 
 func drawScenery(p *pen, art map[string]*ebiten.Image, biome, kind string, x, y, w, h float64, col, row int) {
-	img := art[sceneryKey(biome, kind, col, row)]
-	if img == nil {
-		drawTileArt(p, kind, x, y, w, h, col, row)
+	key := sceneryKey(biome, kind, col, row)
+	if key == "" {
+		drawTileArt(p, kind, x, y, w, h, row)
 		return
 	}
-	drawWorldImage(p, img, x, y, w, h)
+	drawWorldImage(p, engine.RequireImage(art, key), x, y, w, h)
 }

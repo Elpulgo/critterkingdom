@@ -13,21 +13,12 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
 
-// Placeholder interface art drawn in code, in the Art Bible's colours from
-// the Endesga 32 palette. Villager portraits use exported art when available.
+// Colours for interface elements that are still drawn in code.
 var (
-	panelCream    = color.NRGBA{0xea, 0xd4, 0xaa, 0xff}
 	warmTaupe     = color.NRGBA{0xc2, 0x85, 0x69, 0xff}
 	portraitPeach = color.NRGBA{0xe8, 0xb7, 0x96, 0xff}
 	cocoa         = color.NRGBA{0x3e, 0x27, 0x31, 0xff}
-	dropShadow    = color.NRGBA{0x18, 0x14, 0x25, 0x3c}
 	white         = color.NRGBA{0xff, 0xff, 0xff, 0xff}
-	ink           = color.NRGBA{0x18, 0x14, 0x25, 0xff}
-	headGrey      = color.NRGBA{0x8b, 0x9b, 0xb4, 0xff}
-	headOutline   = color.NRGBA{0x5a, 0x69, 0x88, 0xff}
-	cheekPink     = color.NRGBA{0xf6, 0x75, 0x7a, 0x90}
-	sunnyYellow   = color.NRGBA{0xfe, 0xe7, 0x61, 0xff}
-	leafGreen     = color.NRGBA{0x3e, 0x89, 0x48, 0xff}
 	poppyRed      = color.NRGBA{0xe4, 0x3b, 0x44, 0xff}
 )
 
@@ -42,27 +33,20 @@ const (
 	choiceSize   = 24
 	choiceWeight = 600
 
-	panelRadius   = 16
-	panelOutline  = 3
-	cardRadius    = 12
-	cardOutline   = 2
-	buttonRadius  = 14
-	buttonOutline = 3
+	cardRadius   = 12
+	cardOutline  = 2
+	buttonRadius = 14
 	// highlightOutline is the outline of the highlighted choice button.
 	highlightOutline = 4
-	// shadowDrop is how far the soft shadow under the panel and the buttons
-	// is offset downwards.
-	shadowDrop = 4
 
 	// iconSize is the round choice icon, buttonInset the gap between a
 	// button's edge and its icon or text.
 	iconSize    = 40
 	buttonInset = 14
 
-	// arrowWidth and arrowHeight are the "next" arrow, drawn in the panel's
+	// arrowWidth is the width of the "next" arrow, drawn in the panel's
 	// bottom padding under the end of the text.
-	arrowWidth  = 14
-	arrowHeight = 9
+	arrowWidth = 14
 )
 
 // DrawUI draws the dialogue box at the places LayoutDialogue gives: the
@@ -81,13 +65,8 @@ func (d *Dialogue) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	choices := d.Choices()
 	l := LayoutDialogue(float64(b.Dx()), float64(b.Dy()), u, len(choices))
 
-	if panel, ok := d.panels["panel"]; ok {
-		drawPanelImage(screen, panel, l.Box, 16*u)
-	} else {
-		fillRoundRect(screen, offset(l.Box, shadowDrop*u), panelRadius*u, dropShadow)
-		fillRoundRect(screen, l.Box, panelRadius*u, panelCream)
-		strokeRoundRect(screen, l.Box, panelRadius*u, panelOutline*u, warmTaupe)
-	}
+	engine.RequireImage(d.images, "panel")
+	drawPanelImage(screen, d.panels["panel"], l.Box, 16*u)
 
 	fillRoundRect(screen, l.Portrait, cardRadius*u, portraitPeach)
 	strokeRoundRect(screen, l.Portrait, cardRadius*u, cardOutline*u, warmTaupe)
@@ -96,14 +75,13 @@ func (d *Dialogue) DrawUI(screen *ebiten.Image, ui engine.UI) {
 		portrait = d.portraits["neutral"]
 	}
 	if portrait == nil {
-		drawHead(screen, l.Portrait, d.Face())
-	} else {
-		b := portrait.Bounds()
-		var g ebiten.GeoM
-		g.Scale((l.Portrait.Max.X-l.Portrait.Min.X)/float64(b.Dx()), (l.Portrait.Max.Y-l.Portrait.Min.Y)/float64(b.Dy()))
-		g.Translate(l.Portrait.Min.X, l.Portrait.Min.Y)
-		screen.DrawImage(portrait, &ebiten.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
+		portrait = engine.RequireImage(d.portraits, "neutral")
 	}
+	bounds := portrait.Bounds()
+	var g ebiten.GeoM
+	g.Scale((l.Portrait.Max.X-l.Portrait.Min.X)/float64(bounds.Dx()), (l.Portrait.Max.Y-l.Portrait.Min.Y)/float64(bounds.Dy()))
+	g.Translate(l.Portrait.Min.X, l.Portrait.Min.Y)
+	screen.DrawImage(portrait, &ebiten.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
 
 	d.nameFace.Size = nameSize * u
 	nameTop := l.Name.Min.Y + (l.Name.Max.Y-l.Name.Min.Y-engine.LineHeight(d.nameFace))/2
@@ -114,11 +92,7 @@ func (d *Dialogue) DrawUI(screen *ebiten.Image, ui engine.UI) {
 
 	if len(choices) == 0 {
 		if d.typer != nil && d.typer.Done() {
-			if img := d.images["arrow_next"]; img != nil {
-				engine.DrawImageRect(screen, img, l.Text.Max.X-arrowWidth*u, l.Box.Max.Y-(boxPadding+2)*u, arrowWidth*u, arrowWidth*u, 1)
-			} else {
-				drawNextArrow(screen, l, u)
-			}
+			engine.DrawImageRect(screen, engine.RequireImage(d.images, "arrow_next"), l.Text.Max.X-arrowWidth*u, l.Box.Max.Y-(boxPadding+2)*u, arrowWidth*u, arrowWidth*u, 1)
 		}
 		return
 	}
@@ -132,30 +106,21 @@ func (d *Dialogue) DrawUI(screen *ebiten.Image, ui engine.UI) {
 // one, and its text centred in the rest. The highlighted button is yellow
 // with a thick cocoa outline.
 func (d *Dialogue) drawChoice(screen *ebiten.Image, r geom.Rect, c Choice, highlighted bool, u float64) {
-	fill, edge, width := panelCream, warmTaupe, buttonOutline*u
-	if highlighted {
-		fill, edge, width = sunnyYellow, cocoa, highlightOutline*u
-	}
 	button := "button"
 	if highlighted {
 		button = "button_pressed"
 	}
-	if panel, ok := d.panels[button]; ok {
-		drawPanelImage(screen, panel, r, 16*u)
-		if highlighted {
-			strokeRoundRect(screen, r, buttonRadius*u, width, edge)
-		}
-	} else {
-		fillRoundRect(screen, offset(r, shadowDrop*u), buttonRadius*u, dropShadow)
-		fillRoundRect(screen, r, buttonRadius*u, fill)
-		strokeRoundRect(screen, r, buttonRadius*u, width, edge)
+	engine.RequireImage(d.images, button)
+	drawPanelImage(screen, d.panels[button], r, 16*u)
+	if highlighted {
+		strokeRoundRect(screen, r, buttonRadius*u, highlightOutline*u, cocoa)
 	}
 
 	left := r.Min.X + buttonInset*u
 	cy := (r.Min.Y + r.Max.Y) / 2
 	iconDrawn := false
-	if c.Icon == "check" && d.images["checkmark"] != nil {
-		engine.DrawImageRect(screen, d.images["checkmark"], left, cy-iconSize*u/2, iconSize*u, iconSize*u, 1)
+	if c.Icon == "check" {
+		engine.DrawImageRect(screen, engine.RequireImage(d.images, "checkmark"), left, cy-iconSize*u/2, iconSize*u, iconSize*u, 1)
 		iconDrawn = true
 	} else {
 		iconDrawn = drawIcon(screen, c.Icon, left+iconSize*u/2, cy, iconSize*u/2, u)
@@ -202,16 +167,11 @@ func drawPanelImage(dst *ebiten.Image, parts panelImage, r geom.Rect, corner flo
 }
 
 // drawIcon draws the choice icon called name as a disc of radius r centred
-// on cx, cy, and reports whether it knows the name: "check" is a white tick
-// on green and "cross" a white cross on red.
+// on cx, cy, and reports whether it knows the name. "cross" is a white
+// cross on red.
 func drawIcon(screen *ebiten.Image, name string, cx, cy, r, u float64) bool {
 	var p vector.Path
 	switch name {
-	case "check":
-		vector.FillCircle(screen, float32(cx), float32(cy), float32(r), leafGreen, true)
-		p.MoveTo(float32(cx-0.45*r), float32(cy+0.02*r))
-		p.LineTo(float32(cx-0.12*r), float32(cy+0.35*r))
-		p.LineTo(float32(cx+0.48*r), float32(cy-0.3*r))
 	case "cross":
 		vector.FillCircle(screen, float32(cx), float32(cy), float32(r), poppyRed, true)
 		k := 0.36 * r
@@ -224,78 +184,6 @@ func drawIcon(screen *ebiten.Image, name string, cx, cy, r, u float64) bool {
 	}
 	strokePath(screen, &p, 5*u, white)
 	return true
-}
-
-// drawNextArrow draws a small cocoa arrow pointing down in the panel's
-// bottom padding, under the right end of the text area.
-func drawNextArrow(screen *ebiten.Image, l DialogueLayout, u float64) {
-	cx := l.Text.Max.X - arrowWidth*u/2
-	top := l.Box.Max.Y - (boxPadding-1)*u
-	var p vector.Path
-	p.MoveTo(float32(cx-arrowWidth*u/2), float32(top))
-	p.LineTo(float32(cx+arrowWidth*u/2), float32(top))
-	p.LineTo(float32(cx), float32(top+arrowHeight*u))
-	p.Close()
-	fillPath(screen, &p, cocoa)
-}
-
-// drawHead draws a placeholder villager head centred on the portrait card
-// card: a round grey head with two round ears, a cream muzzle, eyes and a
-// mouth that follows face. "happy" smiles, "sad" frowns under drooping
-// brows, and anything else, "neutral" included, is a short flat mouth.
-func drawHead(screen *ebiten.Image, card geom.Rect, face string) {
-	side := card.Max.X - card.Min.X
-	cx := (card.Min.X + card.Max.X) / 2
-	cy := card.Min.Y + side*0.56
-	r := side * 0.3
-	line := side * 0.035
-
-	for _, s := range []float64{-1, 1} {
-		ex, ey := cx+s*r*0.72, cy-r*0.82
-		fillEllipse(screen, ex, ey, r*0.36+line, r*0.36+line, headOutline)
-		fillEllipse(screen, ex, ey, r*0.36, r*0.36, headGrey)
-		fillEllipse(screen, ex, ey, r*0.18, r*0.18, portraitPeach)
-	}
-	fillEllipse(screen, cx, cy, r+line, r+line, headOutline)
-	fillEllipse(screen, cx, cy, r, r, headGrey)
-	fillEllipse(screen, cx, cy+r*0.32, r*0.62, r*0.5, panelCream)
-
-	eyeY := cy - r*0.18
-	for _, s := range []float64{-1, 1} {
-		ex := cx + s*r*0.38
-		fillEllipse(screen, ex, eyeY, r*0.11, r*0.16, ink)
-		fillEllipse(screen, ex-r*0.03, eyeY-r*0.06, r*0.04, r*0.04, white)
-		if face == "happy" {
-			fillEllipse(screen, cx+s*r*0.62, cy+r*0.2, r*0.13, r*0.08, cheekPink)
-		}
-		if face == "sad" {
-			// The inner end of each brow sits higher: worried, not cross.
-			var p vector.Path
-			p.MoveTo(float32(cx+s*r*0.55), float32(eyeY-r*0.22))
-			p.LineTo(float32(cx+s*r*0.22), float32(eyeY-r*0.36))
-			strokePath(screen, &p, line, cocoa)
-		}
-	}
-	fillEllipse(screen, cx, cy+r*0.12, r*0.12, r*0.08, cocoa)
-
-	mouthY := cy + r*0.42
-	var p vector.Path
-	switch face {
-	case "happy":
-		p.Arc(float32(cx), float32(mouthY-r*0.14), float32(r*0.24), 0.15*math.Pi, 0.85*math.Pi, vector.Clockwise)
-	case "sad":
-		p.Arc(float32(cx), float32(mouthY+r*0.2), float32(r*0.2), 1.2*math.Pi, 1.8*math.Pi, vector.Clockwise)
-	default:
-		p.MoveTo(float32(cx-r*0.16), float32(mouthY))
-		p.LineTo(float32(cx+r*0.16), float32(mouthY))
-	}
-	strokePath(screen, &p, line, cocoa)
-}
-
-// offset returns r moved down by dy.
-func offset(r geom.Rect, dy float64) geom.Rect {
-	d := geom.Vec{Y: dy}
-	return geom.Rect{Min: r.Min.Add(d), Max: r.Max.Add(d)}
 }
 
 // roundRect returns the outline of r with corners rounded to radius.
@@ -325,22 +213,6 @@ func fillRoundRect(dst *ebiten.Image, r geom.Rect, radius float64, clr color.Col
 // that lies inside r, so the outline does not grow the shape.
 func strokeRoundRect(dst *ebiten.Image, r geom.Rect, radius, width float64, clr color.Color) {
 	strokePath(dst, roundRect(r.Inset(width/2), radius-width/2), width, clr)
-}
-
-// fillEllipse fills an ellipse centred on cx, cy with radii rx and ry.
-func fillEllipse(dst *ebiten.Image, cx, cy, rx, ry float64, clr color.Color) {
-	// k puts the control points of a cubic Bézier that follows a quarter
-	// of a circle.
-	const k = 0.5522847
-	x, y, a, b := float32(cx), float32(cy), float32(rx), float32(ry)
-	var p vector.Path
-	p.MoveTo(x+a, y)
-	p.CubicTo(x+a, y+k*b, x+k*a, y+b, x, y+b)
-	p.CubicTo(x-k*a, y+b, x-a, y+k*b, x-a, y)
-	p.CubicTo(x-a, y-k*b, x-k*a, y-b, x, y-b)
-	p.CubicTo(x+k*a, y-b, x+a, y-k*b, x+a, y)
-	p.Close()
-	fillPath(dst, &p, clr)
 }
 
 func fillPath(dst *ebiten.Image, p *vector.Path, clr color.Color) {

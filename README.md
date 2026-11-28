@@ -196,9 +196,10 @@ and counts the wild critters present.
 
 ## Art
 
-The placeholder art is drawn in code with smooth shapes at full screen
-resolution. Real art is drawn in [Inkscape](https://inkscape.org/) and
-exported to PNG at 8 px per world pixel by `make art`;
+Some effects and map elements are still drawn in code with smooth shapes at
+full screen resolution. Exported art is drawn in
+[Inkscape](https://inkscape.org/) and exported to PNG at 8 px per world pixel
+by `make art`;
 [docs/ART-BIBLE.md](docs/ART-BIBLE.md) sets the palette, sizes and shape rules,
 and section 6 of [docs/PLAN.md](docs/PLAN.md) has the asset pipeline plan.
 
@@ -230,7 +231,8 @@ frames. The fox, villagers, enemies, boss and wild critters use exported parts;
 villagers also have dialogue portraits. The existing maps use exported ground
 tiles, decor and props where matching art exists. Dialogue panels and buttons,
 touch controls, boss stars and item icons use exported UI art. Some effects and
-other interface elements still use placeholders.
+other interface elements still use placeholders. Replaced character, scenery
+and interface artwork requires its PNGs; the old shape fallbacks are removed.
 
 A character's own data file, `assets/data/rigs/<id>.json`, picks its motions,
 sizes and speeds. Making another player selectable still requires game work. Its

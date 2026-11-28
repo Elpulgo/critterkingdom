@@ -785,7 +785,8 @@ assets/       exported and embedded
   inside a part, such as `down_head_shine`, is exported as a part of its own.
   The player, villagers and their portraits, enemies, boss, wild critters,
   matching scenery and parts of the interface use exported art. Some effects
-  and interface elements still use placeholders. The
+  and interface elements still use placeholders; replaced artwork no longer
+  has code-drawn fallbacks, and its PNGs are required. The
   exporter's tests use a fake Inkscape; `go test -tags inkscape ./tools/art/...`
   runs the real one on a machine that has it.
 - `make audio` runs `go run ./tools/audio`, a Go command (logic in

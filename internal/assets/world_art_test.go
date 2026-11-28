@@ -1,18 +1,40 @@
 package assets_test
 
 import (
+	"math/rand/v2"
+	"strings"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/world"
+	"github.com/hajimehoshi/ebiten/v2"
 )
+
+func renderOptions(t *testing.T, art world.WorldArt) []world.Option {
+	t.Helper()
+	images, err := assets.LoadUIImages()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ui := make(map[string]*ebiten.Image, len(images))
+	for name, img := range images {
+		ui[name] = ebiten.NewImageFromImage(img)
+	}
+	return []world.Option{
+		world.WithCharacters(assets.LoadCharacter),
+		world.WithCharacterImages(assets.LoadCharacterImages),
+		world.WithWorldArt(art),
+		world.WithUIImages(ui),
+	}
+}
 
 func TestWorldArtCoversShippedVillagersAndMaps(t *testing.T) {
 	art, err := assets.LoadWorldArt()
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	portraits, err := assets.LoadVillagerPortraits()
 	if err != nil {
 		t.Fatal(err)
@@ -49,8 +71,68 @@ func TestWorldArtCoversShippedVillagersAndMaps(t *testing.T) {
 				}
 			}
 		}
-		if _, err := world.NewScene(nil, assets.LoadMap, name, world.WithEnemies(enemies), world.WithWorldArt(art)); err != nil {
+		opts := append(renderOptions(t, art), world.WithEnemies(enemies))
+		if _, err := world.NewScene(nil, assets.LoadMap, name, opts...); err != nil {
 			t.Errorf("start %s with world art: %v", name, err)
 		}
+	}
+}
+
+func TestMissingRequiredArtworkIsReported(t *testing.T) {
+	enemies, err := assets.LoadEnemies()
+	if err != nil {
+		t.Fatal(err)
+	}
+	species, err := assets.LoadCritters()
+	if err != nil {
+		t.Fatal(err)
+	}
+	village, err := assets.LoadMap("village")
+	if err != nil {
+		t.Fatal(err)
+	}
+	npc := village.NPCs()[0].ID
+
+	for _, tc := range []struct {
+		name, mapName, want string
+		remove              func(*world.WorldArt)
+	}{
+		{"scenery", "village", "props/tree", func(a *world.WorldArt) { delete(a.Images, "props/tree") }},
+		{"villager", "village", npc, func(a *world.WorldArt) { delete(a.Villagers, npc) }},
+		{"enemy", "testroom", enemies[0].Sprite, func(a *world.WorldArt) { delete(a.Creatures, enemies[0].Sprite) }},
+		{"boss", "grubroom", "enemies/grumbling_grub", func(a *world.WorldArt) { delete(a.Creatures, "enemies/grumbling_grub") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			art, err := assets.LoadWorldArt()
+			if err != nil {
+				t.Fatal(err)
+			}
+			tc.remove(&art)
+			opts := append(renderOptions(t, art), world.WithEnemies(enemies))
+			_, err = world.NewScene(nil, assets.LoadMap, tc.mapName, opts...)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want missing %q", err, tc.want)
+			}
+		})
+	}
+
+	art, err := assets.LoadWorldArt()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := world.NewScene(nil, assets.LoadMap, "village", world.WithWorldArt(art)); err == nil || !strings.Contains(err.Error(), "images are required") {
+		t.Fatalf("got %v, want missing player image error", err)
+	}
+	delete(art.Creatures, species[0].Sprite)
+	opts := append(renderOptions(t, art), world.WithEnemies(enemies))
+	scene, err := world.NewScene(nil, assets.LoadMap, "village", opts...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := scene.AddWildCritters(species, rand.New(rand.NewPCG(1, 2))); err == nil || !strings.Contains(err.Error(), species[0].Sprite) {
+		t.Fatalf("got %v, want missing species artwork", err)
+	}
+	if _, err := world.NewScene(nil, assets.LoadMap, "village", world.WithUIImages(map[string]*ebiten.Image{})); err == nil || !strings.Contains(err.Error(), "star_full") {
+		t.Fatalf("got %v, want missing UI artwork", err)
 	}
 }

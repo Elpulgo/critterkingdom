@@ -79,7 +79,7 @@ func WithCharacters(load CharacterLoader) Option {
 type CharacterImageLoader func(anim.Character) (map[string]image.Image, error)
 
 // WithCharacterImages draws the player's animated parts using their images.
-// Without it, character parts are drawn as placeholder shapes.
+// A scene with character parts must have their images before it is drawn.
 func WithCharacterImages(load CharacterImageLoader) Option {
 	return func(s *Scene) {
 		s.loadCharacterImages = load
@@ -87,7 +87,8 @@ func WithCharacterImages(load CharacterImageLoader) Option {
 }
 
 // WorldArt holds exported scenery and character artwork, decoded before scene
-// creation. Unknown map types and characters retain their placeholder art.
+// creation. Known artwork is required; map types without exported art still
+// use code-drawn placeholders.
 type WorldArt struct {
 	Images        map[string]image.Image
 	Villagers     map[string]anim.Character

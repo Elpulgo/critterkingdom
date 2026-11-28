@@ -179,18 +179,23 @@ func main() {
 	}
 	// One generator, seeded once from the runtime's random source, drives
 	// every wild critter for the whole run.
-	scene.AddWildCritters(species, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
+	if err := scene.AddWildCritters(species, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))); err != nil {
+		log.Fatal(err)
+	}
 	talk.stack = engine.NewStack(scene)
 	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
 	var run engine.Scene = talk.stack
 	if autosaver != nil {
 		run = &autosavingStack{Stack: talk.stack, autosaver: autosaver}
 	}
-	game := engine.NewGame(run, engine.Options{
+	game, err := engine.NewGame(run, engine.Options{
 		Font:     font,
 		TouchPad: opts.touchPad,
 		UIImages: uiImages,
 	})
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	ebiten.SetWindowTitle("Critter Kingdom")
 	ebiten.SetWindowSize(1280, 720)

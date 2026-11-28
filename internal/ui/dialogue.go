@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -76,21 +77,32 @@ func NewDialogue(font *text.GoTextFaceSource, runner *dialogue.Runner, npcID str
 	}
 }
 
-// SetPortraits supplies the current villager's expressions. Unknown faces use
-// neutral; a dialogue without portraits keeps its placeholder.
-func (d *Dialogue) SetPortraits(portraits map[string]*ebiten.Image) {
+// SetPortraits supplies the current villager's expressions. Unknown faces use neutral.
+func (d *Dialogue) SetPortraits(portraits map[string]*ebiten.Image) error {
+	if err := engine.ValidateImages(portraits, "neutral"); err != nil {
+		return err
+	}
 	d.portraits = portraits
+	return nil
 }
 
 // SetImages supplies artwork for dialogue controls.
-func (d *Dialogue) SetImages(images map[string]*ebiten.Image) {
+func (d *Dialogue) SetImages(images map[string]*ebiten.Image) error {
+	if err := engine.ValidateImages(images, "panel", "button", "button_pressed", "checkmark", "arrow_next"); err != nil {
+		return err
+	}
+	for _, name := range []string{"panel", "button", "button_pressed"} {
+		bounds := images[name].Bounds()
+		if bounds.Dx() < 4 || bounds.Dy() < 4 {
+			return fmt.Errorf("image %q too small for nine-slicing: %v", name, bounds)
+		}
+	}
 	d.images = images
 	d.panels = make(map[string]panelImage)
 	for _, name := range []string{"panel", "button", "button_pressed"} {
-		if img := images[name]; img != nil {
-			d.panels[name] = slicePanelImage(img)
-		}
+		d.panels[name] = slicePanelImage(images[name])
 	}
+	return nil
 }
 
 // Name returns the villager's name.

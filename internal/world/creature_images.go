@@ -1,6 +1,7 @@
 package world
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -41,8 +42,7 @@ func rotatePoses(poses []anim.PartPose, center geom.Vec, angle float64) {
 func (s *Scene) drawEnemy(e *entity.Enemy) {
 	art, ok := s.creatureArt[e.Def().Sprite]
 	if !ok {
-		drawEnemy(&s.pen, e, s.elapsed)
-		return
+		panic(fmt.Sprintf("missing enemy artwork %q", e.Def().Sprite))
 	}
 	poses := art.character.Idle.Pose(art.character.Layout.View(anim.ViewDown), s.elapsed)
 	feet, face := enemyImagePose(poses, e.Pos, e.Def().ID, e.Phase(), e.Defeated(), e.Asleep(), s.elapsed)
@@ -91,8 +91,7 @@ func enemyImagePose(poses []anim.PartPose, feet geom.Vec, id string, phase comba
 func (s *Scene) drawGrub(g *entity.Grub) {
 	art, ok := s.creatureArt["enemies/grumbling_grub"]
 	if !ok {
-		drawGrub(&s.pen, g, s.elapsed)
-		return
+		panic("missing boss artwork enemies/grumbling_grub")
 	}
 	poses := art.character.Idle.Pose(art.character.Layout.View(anim.ViewDown), s.elapsed)
 	feet, face := grubImagePose(poses, g.Pos, g.Stage(), g.Hungry() || g.Friend(), s.elapsed)
@@ -135,19 +134,13 @@ func grubImagePose(poses []anim.PartPose, feet geom.Vec, stage combat.GrubStage,
 	return feet, face
 }
 
-func (s *Scene) drawWorldImage(name string, x, y, w, h float64) bool {
-	img := s.scenery[name]
-	if img == nil {
-		return false
-	}
+func (s *Scene) drawWorldImage(name string, x, y, w, h float64) {
+	img := engine.RequireImage(s.scenery, name)
 	drawWorldImage(&s.pen, img, x, y, w, h)
-	return true
 }
 
 func (s *Scene) drawSleepMark(x, y float64) {
-	if !s.drawWorldImage("emotes/zzz", x, y-8, 8, 8) {
-		drawSleepMark(&s.pen, x, y)
-	}
+	s.drawWorldImage("emotes/zzz", x, y-8, 8, 8)
 }
 
 func drawWorldImage(p *pen, img *ebiten.Image, x, y, w, h float64) {
@@ -168,19 +161,16 @@ func (s *Scene) drawItem(it ItemSpawn) {
 	case "grandmas_hat":
 		key = "icons/hat_64"
 	}
-	if img := s.uiImages[key]; img != nil {
-		s.pen.ellipse(it.Pos.X, it.Pos.Y+1, 4, 1.5, shadow)
-		drawWorldImage(&s.pen, img, it.Pos.X-6, it.Pos.Y-11, 12, 12)
-	} else {
-		drawItem(&s.pen, it.Pos.X, it.Pos.Y, it.ItemID, s.elapsed)
+	if key == "" {
+		drawItem(&s.pen, it.Pos.X, it.Pos.Y, s.elapsed)
+		return
 	}
+	img := engine.RequireImage(s.uiImages, key)
+	s.pen.ellipse(it.Pos.X, it.Pos.Y+1, 4, 1.5, shadow)
+	drawWorldImage(&s.pen, img, it.Pos.X-6, it.Pos.Y-11, 12, 12)
 }
 
 func (s *Scene) drawBossStars(screen *ebiten.Image, ui engine.UI, left, total int, alpha float64) {
-	if s.uiImages["star_full"] == nil || s.uiImages["star_empty"] == nil {
-		drawBossStars(screen, ui, left, total, alpha)
-		return
-	}
 	for i, r := range bossStarRow(float64(ui.View.W), total) {
 		name := "star_empty"
 		if i < left {
@@ -188,6 +178,6 @@ func (s *Scene) drawBossStars(screen *ebiten.Image, ui engine.UI, left, total in
 		}
 		x, y := ui.View.ViewToScreen(r.Min)
 		size := (r.Max.X - r.Min.X) * float64(ui.View.Scale)
-		engine.DrawImageRect(screen, s.uiImages[name], x, y, size, size, alpha)
+		engine.DrawImageRect(screen, engine.RequireImage(s.uiImages, name), x, y, size, size, alpha)
 	}
 }

@@ -55,8 +55,14 @@ func (t *talker) interact(in world.Interaction) {
 		return
 	}
 	box := ui.NewDialogue(t.font, r, in.NPC, i18n.T)
-	box.SetPortraits(t.portraits[in.NPC])
-	box.SetImages(t.images)
+	if err := box.SetPortraits(t.portraits[in.NPC]); err != nil {
+		log.Printf("talk to %q: portraits: %v", in.NPC, err)
+		return
+	}
+	if err := box.SetImages(t.images); err != nil {
+		log.Printf("talk to %q: dialogue art: %v", in.NPC, err)
+		return
+	}
 	t.stack.Push(box)
 }
 

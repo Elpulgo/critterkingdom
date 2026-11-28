@@ -39,19 +39,7 @@ func LoadWorldArt() (world.WorldArt, error) {
 		Parts: make(map[string]map[string]image.Image), Creatures: make(map[string]anim.Character),
 		CreatureParts: make(map[string]map[string]image.Image),
 	}
-	for _, name := range []string{
-		"tiles/outdoor", "tiles/indoor", "tiles/cave",
-		"decor/tuft_1", "decor/flower_white", "decor/flower_pink",
-		"props/tree", "props/tree_small", "props/bush", "props/berry_bush_full",
-		"props/berry_bush_empty", "props/rock", "props/rock_small", "props/fence_h",
-		"props/fence_v", "props/fence_post", "props/fence_gate", "props/sign",
-		"props/house", "props/chest_closed", "props/chest_open", "props/pot",
-		"props/push_block", "props/flower_switch_off", "props/flower_switch_on",
-		"props/mushroom_off", "props/mushroom_on", "props/bramble", "props/plank_bridge",
-		"props/bed", "props/table",
-		"props/shelf", "props/rug", "props/room_door_open", "props/room_door_locked", "props/sunflower_checkpoint",
-		"emotes/exclamation", "emotes/zzz", "effects/spore_cloud",
-	} {
+	for _, name := range world.WorldImageNames() {
 		filename := "sprites/" + name + ".png"
 		if sheet, ok := strings.CutPrefix(name, "tiles/"); ok {
 			filename = "tiles/tileset_" + sheet + ".png"
