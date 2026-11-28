@@ -327,16 +327,13 @@ func drawRug(p *pen, x, y, w, h float64) {
 }
 
 // drawCritter draws the placeholder critter from its posed parts, in their
-// drawing order, with its feet at the world point feet and lifted lift world
-// pixels off the ground. Each part is a shape drawn in code, picked by the
+// drawing order, with its feet at the world point feet. Each part is a shape drawn in code, picked by the
 // part's name, filling the part's box; the exported part drawings replace
 // these shapes later.
-func drawCritter(p *pen, feet geom.Vec, lift float64, poses []anim.PartPose) {
-	// The shadow stays on the ground while the critter hops.
+func drawCritter(p *pen, feet geom.Vec, poses []anim.PartPose) {
 	p.ellipse(feet.X, feet.Y, 5, 2, shadow)
-	origin := feet.Sub(geom.Vec{Y: lift})
 	for _, pp := range poses {
-		drawPart(p, origin, pp)
+		drawPart(p, feet, pp)
 	}
 }
 

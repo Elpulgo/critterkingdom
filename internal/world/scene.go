@@ -37,17 +37,14 @@ const (
 	// lanternRadius is how far the lantern the critter carries on dark maps
 	// reaches, in world pixels.
 	lanternRadius = 56
+	// swingDamage is how many hit points a swing of the stick takes off each
+	// enemy it hits.
+	swingDamage = 1
 )
 
 const (
-	titleTextSize  = 34 // CSS pixels
-	titleWeight    = 600
-	bubbleTextSize = 26 // CSS pixels
-	bubbleWeight   = 500
-	// greetTime is how long the greeting stays up after a hop, in seconds.
-	greetTime = 1.5
-	// greetFade is how long the greeting takes to fade out, in seconds.
-	greetFade = 0.2
+	titleTextSize = 34 // CSS pixels
+	titleWeight   = 600
 	// titleWalk is how long the critter walks before the title fades, in
 	// seconds, and titleFade is how long the fade takes.
 	titleWalk = 0.6
@@ -69,9 +66,9 @@ type Interaction struct {
 }
 
 // Scene is the world scene: a Tiled map where the critter walks around,
-// collides with solid scenery, talks to the villager in front of it or hops
-// and says hello when the paw button is pressed, moves to another map when it
-// walks into a warp, and meets the map's enemies. When enemy hazards take its
+// collides with solid scenery, talks to the villager in front of it or
+// swings its stick at the map's enemies when the paw button is pressed, moves
+// to another map when it walks into a warp, and meets the map's enemies. When enemy hazards take its
 // last petal it naps: it wakes at the spot it entered the map at with full
 // petals, and the enemies reset.
 type Scene struct {
@@ -102,6 +99,9 @@ type Scene struct {
 	peaceful bool
 	onDefeat func(combat.EnemyDefeated)
 	enemies  []*entity.Enemy
+	// swingHit holds the enemies the swing under way has already hit, so
+	// each takes at most one hit per swing.
+	swingHit []*entity.Enemy
 	// audio hears each map's music track and every tick's walking; nil
 	// without WithAudio.
 	audio Audio
@@ -135,11 +135,9 @@ type Scene struct {
 	onInteract func(Interaction)
 
 	walked     float64 // seconds the critter has spent walking
-	greet      float64 // seconds left of the greeting
 	titleAlpha float64
 
-	titleFace  *text.GoTextFace
-	bubbleFace *text.GoTextFace
+	titleFace *text.GoTextFace
 
 	// species and rng are set by AddWildCritters; with rng nil the scene has
 	// no wild critters.
@@ -186,7 +184,6 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		titleAlpha: 1,
 		timeOfDay:  critter.Day,
 		titleFace:  engine.NewFace(font, titleTextSize, titleWeight),
-		bubbleFace: engine.NewFace(font, bubbleTextSize, bubbleWeight),
 	}
 	s.clock = s.now
 	s.health = combat.NewHealth(s.clock)
@@ -304,7 +301,8 @@ func (s *Scene) followWarp() error {
 // Update moves the critter, the villagers, the enemies and the camera by one
 // tick, starts an interaction when the critter reaches a villager it was
 // tapped towards, and moves the critter to another map when its feet end the
-// tick inside a warp. Enemy hazards touching the critter take its petals, and
+// tick inside a warp. A swing under way hits every enemy its box touches,
+// once per swing. Enemy hazards touching the critter take its petals, and
 // the tick they take the last one the critter naps. The scene's audio, if
 // any, hears whether the critter walked this tick. It returns an error when
 // that warp's target map or spawn does not exist, or the map has an enemy
@@ -321,6 +319,9 @@ func (s *Scene) Update(f engine.Frame) error {
 	if in.Paw {
 		s.paw()
 	}
+	// The swing box is live on every tick a swing is under way at the start
+	// of, the tick it starts and the tick it ends included.
+	swinging := s.player.Swinging()
 	s.player.Update(f.DT, in.Move, s.walkable)
 	if err := s.followWarp(); err != nil {
 		return err
@@ -336,7 +337,7 @@ func (s *Scene) Update(f engine.Frame) error {
 	for _, n := range s.npcs {
 		n.Update(f.DT, s.player.Pos)
 	}
-	s.updateEnemies()
+	s.updateEnemies(swinging)
 	if s.health.Napping() {
 		if err := s.nap(); err != nil {
 			return err
@@ -348,7 +349,6 @@ func (s *Scene) Update(f engine.Frame) error {
 	if s.audio != nil {
 		s.audio.Tick(f.DT, s.player.Moved())
 	}
-	s.greet = math.Max(0, s.greet-f.DT)
 	if s.walked >= titleWalk {
 		s.titleAlpha = math.Max(0, s.titleAlpha-f.DT/titleFade)
 	}
@@ -451,14 +451,26 @@ func (s *Scene) reachTapTarget() bool {
 }
 
 // paw starts an interaction with the villager the critter would pick, or
-// hops and greets when there is none.
+// swings the stick when there is none, aimed by combat.Aim along the facing
+// at the live enemies. A press during a swing does nothing.
 func (s *Scene) paw() {
 	if i, ok := s.pickVillager(); ok {
 		s.interact(s.npcs[i])
 		return
 	}
-	if s.player.Hop() {
-		s.greet = greetTime
+	if s.player.Swinging() {
+		return
+	}
+	var targets []geom.Vec
+	for _, e := range s.enemies {
+		if !e.Defeated() {
+			hb := e.HurtBox()
+			targets = append(targets, hb.Min.Add(hb.Max).Scale(0.5))
+		}
+	}
+	dir := combat.Aim(s.player.SwingOrigin(), s.player.Facing.Dir(), targets)
+	if s.player.Swing(dir) {
+		s.swingHit = s.swingHit[:0]
 	}
 }
 
@@ -496,14 +508,22 @@ func (s *Scene) TakeInteraction() (Interaction, bool) {
 	return in, true
 }
 
-// updateEnemies steps every enemy toward the critter, lets each hazard that
-// touches the critter's hurt-box hit it for the enemy's damage, and drops the
-// enemies that have run off after their defeat.
-func (s *Scene) updateEnemies() {
+// updateEnemies steps every enemy toward the critter, hits each enemy whose
+// hurt-box the swing box touches for 1 damage when swinging is true and the
+// swing has not hit it yet, lets each hazard that touches the critter's
+// hurt-box hit it for the enemy's damage, and drops the enemies that have run
+// off after their defeat.
+func (s *Scene) updateEnemies(swinging bool) {
 	hurt := s.player.HurtBox()
+	swing := s.player.SwingBox()
 	kept := s.enemies[:0]
 	for _, e := range s.enemies {
 		e.Update(s.player.Pos, s.walkable)
+		if swinging && !slices.Contains(s.swingHit, e) && combat.Overlap(e.HurtBox(), swing) {
+			if e.Hit(swingDamage) {
+				s.swingHit = append(s.swingHit, e)
+			}
+		}
 		for _, h := range e.Hazards() {
 			if combat.Overlap(h, hurt) {
 				s.health.Hit(e.Def().Damage)
@@ -535,8 +555,8 @@ func (s *Scene) nap() error {
 }
 
 // Lights returns the light sources of the current map: on a dark map the
-// lantern the critter carries, centred on its body at the camera's focus and
-// unmoved by a hop; on any other map none.
+// lantern the critter carries, centred on its body at the camera's focus; on
+// any other map none.
 func (s *Scene) Lights() []Light {
 	if !s.m.Dark {
 		return nil
@@ -663,14 +683,14 @@ func (s *Scene) drawSpores(view geom.Rect) {
 }
 
 // drawPlayer draws the critter from the parts of the view it faces, posed by
-// its animator, mirrored for the side view facing left, and lifted by its hop.
+// its animator and mirrored for the side view facing left.
 func (s *Scene) drawPlayer() {
 	view, mirrored := s.player.Facing.View()
 	poses := s.animator.Pose(view)
 	for i := range poses {
 		poses[i].Mirrored = mirrored
 	}
-	drawCritter(&s.pen, s.player.Pos, s.player.HopHeight(), poses)
+	drawCritter(&s.pen, s.player.Pos, poses)
 }
 
 // drawWild draws one wild critter, with twinkling stars around it if it is
@@ -688,18 +708,14 @@ func (s *Scene) drawWild(w *wildCritter) {
 	}
 }
 
-// DrawUI draws the title, the "…" bubble over the villager the paw would
-// pick and the greeting bubble at full screen resolution, in the current
-// language of i18n.
+// DrawUI draws the title and the "…" bubble over the villager the paw would
+// pick at full screen resolution, in the current language of i18n.
 func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if s.titleAlpha > 0 {
 		s.drawTitle(screen, ui)
 	}
 	if i, ok := s.pickVillager(); ok {
 		s.drawTalkBubble(screen, ui, s.npcs[i])
-	}
-	if s.greet > 0 {
-		s.drawGreeting(screen, ui)
 	}
 }
 
@@ -710,27 +726,6 @@ func (s *Scene) drawTitle(screen *ebiten.Image, ui engine.UI) {
 	x, y := float64(screen.Bounds().Dx())/2, 24*u
 	engine.DrawText(screen, title, s.titleFace, x+3*u, y+3*u, text.AlignCenter, fade(cocoa, 0.6*s.titleAlpha))
 	engine.DrawText(screen, title, s.titleFace, x, y, text.AlignCenter, fade(white, s.titleAlpha))
-}
-
-// drawGreeting draws a speech bubble above the critter's head, kept on the
-// screen when the critter is near an edge.
-func (s *Scene) drawGreeting(screen *ebiten.Image, ui engine.UI) {
-	u := ui.Unit
-	greeting := i18n.T("ui.greeting")
-	s.bubbleFace.Size = bubbleTextSize * u
-	padX, padY, tail, margin := 14*u, 6*u, 10*u, 8*u
-	w := text.Advance(greeting, s.bubbleFace) + 2*padX
-	h := engine.LineHeight(s.bubbleFace) + 2*padY
-
-	head := s.feetInView().Sub(geom.Vec{Y: critterHeight + s.player.HopHeight() + 1})
-	hx, hy := ui.View.ViewToScreen(head)
-	sw := float64(screen.Bounds().Dx())
-	x := math.Max(w/2+margin, math.Min(hx, sw-w/2-margin))
-	bottom := math.Max(hy-tail, h+margin)
-
-	alpha := s.greet / greetFade
-	fillBubble(screen, float32(x), float32(bottom), float32(w), float32(h), float32(12*u), float32(hx), float32(tail), fade(white, alpha))
-	engine.DrawText(screen, greeting, s.bubbleFace, x, bottom-h+padY, text.AlignCenter, fade(cocoa, alpha))
 }
 
 // drawTalkBubble draws a small bubble with three dots above n's head, kept

@@ -13,10 +13,6 @@ const (
 	// WalkSpeed is the critter's brisk walk in world pixels per second, four
 	// and a half tiles. There is no run button.
 	WalkSpeed = 72.0
-	// HopTime is how long a happy hop lasts, in seconds.
-	HopTime = 0.35
-	// hopHeight is how high a hop goes, in world pixels.
-	hopHeight = 6.0
 
 	// boxHalfWidth and boxHeight size the critter's 12 by 10 feet collision
 	// box, whose bottom centre sits at Pos.
@@ -59,7 +55,6 @@ type Player struct {
 
 	route []geom.Vec // points still to walk to, in order; empty when not walking
 	moved bool       // moved during the last update
-	hop   float64    // seconds left of the current hop
 
 	swinging bool     // a swing is under way
 	swingFor float64  // seconds the current swing has lasted
@@ -118,7 +113,7 @@ func (p *Player) Retarget(target geom.Vec) {
 
 // Place puts the critter's feet at pos, as when it arrives on another map. It
 // stops any walk, since a walk target belongs to the map the critter left;
-// facing and a hop under way are kept.
+// facing and a swing under way are kept.
 func (p *Player) Place(pos geom.Vec) {
 	p.Pos = pos
 	p.route = nil
@@ -136,24 +131,6 @@ func (p *Player) Target() (geom.Vec, bool) {
 // Moved reports whether the critter moved during the last update.
 func (p *Player) Moved() bool {
 	return p.moved
-}
-
-// Hop starts a happy hop. It does nothing and returns false while a hop is
-// already under way.
-func (p *Player) Hop() bool {
-	if p.hop > 0 {
-		return false
-	}
-	p.hop = HopTime
-	return true
-}
-
-// HopHeight returns how high above the ground the critter is, in world pixels.
-func (p *Player) HopHeight() float64 {
-	if p.hop <= 0 {
-		return 0
-	}
-	return hopHeight * math.Sin(math.Pi*(1-p.hop/HopTime))
 }
 
 // Swing starts a swing of the stick along dir and turns the critter to face
@@ -194,12 +171,16 @@ func (p *Player) SwingDir() geom.Vec {
 	return p.swingDir
 }
 
-// SwingBox returns the area the stick reaches: combat.SwingBox from the
-// centre of the critter's hurt-box, 8 pixels above its feet, along SwingDir
-// with a stick of StickLength.
+// SwingOrigin returns where a swing starts: the centre of the critter's
+// hurt-box, 8 pixels above its feet.
+func (p *Player) SwingOrigin() geom.Vec {
+	return geom.Vec{X: p.Pos.X, Y: p.Pos.Y - swingOriginHeight}
+}
+
+// SwingBox returns the area the stick reaches: combat.SwingBox from
+// SwingOrigin along SwingDir with a stick of StickLength.
 func (p *Player) SwingBox() geom.Rect {
-	origin := geom.Vec{X: p.Pos.X, Y: p.Pos.Y - swingOriginHeight}
-	return combat.SwingBox(origin, p.swingDir, StickLength)
+	return combat.SwingBox(p.SwingOrigin(), p.swingDir, StickLength)
 }
 
 // Update moves the critter for dt seconds. A non-zero dir, from the keys, a
@@ -211,7 +192,6 @@ func (p *Player) SwingBox() geom.Rect {
 // inside. During a swing the critter stands still: neither dir nor the walk
 // route moves or turns it, and the route is kept for after the swing.
 func (p *Player) Update(dt float64, dir geom.Vec, area geom.Rect) {
-	p.hop = math.Max(0, p.hop-dt)
 	if p.swinging {
 		p.swingFor += dt
 		if p.swingFor >= SwingTime-swingSlack {
