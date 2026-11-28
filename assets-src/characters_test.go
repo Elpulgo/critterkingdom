@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Elpulgo/critterkingdom/internal/critter"
 )
 
 // characterRules are what `make art` and the rigs need from the character
@@ -333,4 +335,54 @@ func charView(view string, parts ...string) string {
 		body += charShape(view + "_" + p)
 	}
 	return fmt.Sprintf(`<g id="view_%s">%s</g>`, view, body)
+}
+
+// speciesWithoutDrawings returns a problem naming each species in species
+// that has no character drawing at root/sprites/<sprite>.svg, the source
+// `make art` exports to the sprite the game loads for it.
+func speciesWithoutDrawings(root string, species []critter.Species) []string {
+	var problems []string
+	for _, sp := range species {
+		rel := "sprites/" + sp.Sprite + ".svg"
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
+			problems = append(problems, fmt.Sprintf("species %q (sprite %q) has no drawing at %s", sp.ID, sp.Sprite, rel))
+		}
+	}
+	return problems
+}
+
+func TestCharacters_EveryCritterSpeciesHasADrawing(t *testing.T) {
+	data, err := os.ReadFile("../assets/critters.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	species, err := critter.LoadSpecies(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range speciesWithoutDrawings(".", species) {
+		t.Error(p)
+	}
+}
+
+func TestCharacters_ASpeciesWithoutADrawingIsReportedByID(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "sprites", "critters")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "frog.svg"), []byte(page(384, 128, "")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	species := []critter.Species{
+		{ID: "frog", Sprite: "critters/frog"},
+		{ID: "newt", Sprite: "critters/newt"},
+	}
+
+	problems := speciesWithoutDrawings(root, species)
+
+	want := `species "newt" (sprite "critters/newt") has no drawing at sprites/critters/newt.svg`
+	if len(problems) != 1 || problems[0] != want {
+		t.Fatalf("problems = %q, want only %q", problems, want)
+	}
 }
