@@ -740,7 +740,7 @@ text in `CREDITS.md`).
 ```
 assets-src/   Inkscape .svg, .tmx/.tsx, BeepBox .json   (sources of truth; the audio's source of truth is the Go code in tools/audio/synth/)
 assets/       exported and embedded
-  sprites/    critters/fox/*.png + fox.json (where parts sit and turn), npcs/, enemies/, props/, effects/, ui/, emotes/
+  sprites/    critters/fox/*.png + fox.json (where parts sit and turn), npcs/, enemies/, props/, decor/, effects/, ui/, emotes/, stickers/, portraits/
   tiles/      tileset_outdoor.png ...
   maps/       village.tmj, meadow.tmj, ...
   audio/      music/*.ogg, sfx/*.ogg, voices/high/*.ogg, voices/low/*.ogg   (written by make audio)
@@ -758,12 +758,14 @@ assets/       exported and embedded
   `<view>_<part>` object plus `fox.json` in `assets/sprites/critters/fox/`;
   the JSON gives each part's box and pivot in world pixels from the
   `<view>_feet` marker, read from `--query-all`, and PNGs of parts no longer
-  in the drawing are deleted. Every other drawing (props, effects, ui,
-  emotes, tiles) becomes one PNG of its page at the mirrored path, for
-  example `assets/tiles/tileset_outdoor.png`. Everything is exported at
-  8 px per world pixel. Only whole parts get a `<view>_` id: a named object
+  in the drawing are deleted. Every other drawing (props, decor, effects,
+  ui, emotes, stickers, portraits, tiles) becomes one PNG of its page at the
+  mirrored path, for example `assets/tiles/tileset_outdoor.png` or
+  `assets/sprites/portraits/mayor_owl_happy.png`. Everything is exported at
+  1 drawing px per PNG px: 8 px per world pixel for world art, 2 px per CSS
+  pixel for UI art, stickers and portraits. Only whole parts get a `<view>_` id: a named object
   inside a part, such as `down_head_shine`, is exported as a part of its own.
-  Until the first drawing lands the placeholder art is drawn in code. The
+  Until the exported PNGs are loaded the placeholder art is drawn in code. The
   exporter's tests use a fake Inkscape; `go test -tags inkscape ./tools/art/...`
   runs the real one on a machine that has it.
 - `make audio` runs `go run ./tools/audio`, a Go command (logic in

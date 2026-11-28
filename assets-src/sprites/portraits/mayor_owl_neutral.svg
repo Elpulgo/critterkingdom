@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <!-- Portrait of Mayor Owl, neutral face: calm open eyes and a closed beak.
+       160 by 160 CSS px (320 by 320 px at 2 px per CSS px), head and shoulders on the
+       style sheet's portrait card, shown beside the dialogue panel. The three faces
+       (neutral, happy, sad) are copies that differ only inside the "eyes" and "mouth"
+       groups; everything else stays identical so the faces remain one character. -->
+
+  <!-- The style sheet's portrait card: peach #e8b796 with a cream #ead4aa inner card -->
+  <rect x="0" y="0" width="320" height="320" rx="36" fill="#e8b796"/>
+  <rect x="16" y="16" width="288" height="288" rx="24" fill="#ead4aa"/>
+
+  <!-- Tawny #c28569 shoulders (#733e39 outline), cream chest and the mayor's golden #fee761 sash with a medal -->
+  <g id="shoulders">
+    <path d="M 72 308 C 76 252 112 232 160 232 C 208 232 244 252 248 308 Z" fill="#c28569" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="160" cy="284" rx="44" ry="26" fill="#ead4aa"/>
+    <path d="M 90 262 L 106 248 L 214 306 L 182 306 Z" fill="#fee761" stroke="#feae34" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="150" cy="281" r="10" fill="#feae34" stroke="#d77643" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Feather ear tufts -->
+  <g id="ears">
+    <path d="M 81.7 119.4 C 73.6 87 81.7 65.4 92.5 60 C 103.3 70.8 116.8 87 122.2 105.9 Z" fill="#c28569" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 238.3 119.4 C 246.4 87 238.3 65.4 227.5 60 C 216.7 70.8 203.2 87 197.8 105.9 Z" fill="#c28569" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+  <!-- Big round head with pale facial discs round the eyes and rosy cheeks (the beak is the mouth) -->
+  <g id="head">
+    <ellipse cx="160" cy="168" rx="91.8" ry="75.6" fill="#c28569"/>
+    <ellipse cx="124.9" cy="119.4" rx="40.5" ry="18.9" transform="rotate(-14 124.9 119.4)" fill="#e8b796"/>
+    <path d="M 92.5 216.6 C 127.6 246.3 205.9 246.3 238.3 203.1 C 249.1 186.9 251.8 168 249.1 151.8 C 254.5 197.7 219.4 243.6 160 243.6 C 127.6 243.6 106 232.8 92.5 216.6 Z" fill="#b86f50"/>
+    <ellipse cx="119.5" cy="168" rx="37.8" ry="35.1" fill="#ead4aa"/>
+    <ellipse cx="200.5" cy="168" rx="37.8" ry="35.1" fill="#ead4aa"/>
+    <ellipse cx="92.5" cy="203.1" rx="13.5" ry="8.1" fill="#f6757a"/>
+    <ellipse cx="227.5" cy="203.1" rx="13.5" ry="8.1" fill="#f6757a"/>
+    <ellipse cx="160" cy="168" rx="91.8" ry="75.6" fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+
+
+  <!-- Eyes: swapped per face -->
+  <g id="eyes">
+    <ellipse cx="119.5" cy="168" rx="15" ry="19" fill="#181425"/>
+    <circle cx="114" cy="159" r="6" fill="#ffffff"/>
+    <ellipse cx="200.5" cy="168" rx="15" ry="19" fill="#181425"/>
+    <circle cx="195" cy="159" r="6" fill="#ffffff"/>
+  </g>
+  <!-- Mouth: swapped per face -->
+  <g id="mouth">
+    <path d="M 149 190 C 149 181 171 181 171 190 L 160 212 Z" fill="#feae34" stroke="#d77643" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+  <!-- Round #3e2731 spectacles over the eyes -->
+  <g id="glasses">
+    <circle cx="119.5" cy="168" r="27" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="200.5" cy="168" r="27" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 146.5 165.3 Q 160 157.2 173.5 165.3" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+  <!-- Card frame 8 px outline (#c28569) -->
+  <rect x="0" y="0" width="320" height="320" rx="36" fill="none" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
