@@ -211,11 +211,12 @@ func TestSnackTime_LeftRightAndPawOfferTheHighlightedSnack(t *testing.T) {
 		moves []engine.Input
 	}{
 		{"paw at once offers the middle snack", "cookie", nil},
-		{"left offers the first snack", "berry", []engine.Input{left}},
-		{"right offers the last snack", "nut", []engine.Input{right}},
-		{"left twice stops at the first snack", "berry", []engine.Input{left, none, left}},
-		{"right twice stops at the last snack", "nut", []engine.Input{right, none, right}},
-		{"holding right moves one snack only", "cookie", []engine.Input{left, none, right, right, right}},
+		{"left offers the first snack", "berry", []engine.Input{none, left}},
+		{"right offers the last snack", "nut", []engine.Input{none, right}},
+		{"left twice stops at the first snack", "berry", []engine.Input{none, left, none, left}},
+		{"right twice stops at the last snack", "nut", []engine.Input{none, right, none, right}},
+		{"holding right moves one snack only", "cookie", []engine.Input{none, left, none, right, right, right}},
+		{"right held from before the round opened does not move the highlight", "cookie", []engine.Input{right}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

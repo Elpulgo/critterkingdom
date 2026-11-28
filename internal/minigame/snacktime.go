@@ -79,6 +79,10 @@ type SnackTime struct {
 	// lastMoveX is the sign of Move.X on the previous tick, so holding a
 	// direction moves the highlight only once.
 	lastMoveX float64
+	// started is set by the first Update. A direction already held on that
+	// tick was pressed before the overlay opened, so it does not move the
+	// highlight.
+	started bool
 }
 
 // A SnackTime is an overlay on the scene stack.
@@ -121,7 +125,8 @@ func (s *SnackTime) Done() bool {
 // choosing, turns this tick's taps, moves and paw press into an offer.
 func (s *SnackTime) Update(f engine.Frame) error {
 	moveX := sign(f.Input.Move.X)
-	pressedX := moveX != 0 && moveX != s.lastMoveX
+	pressedX := s.started && moveX != 0 && moveX != s.lastMoveX
+	s.started = true
 	s.lastMoveX = moveX
 
 	if s.done {
