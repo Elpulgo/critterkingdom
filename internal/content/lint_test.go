@@ -15,6 +15,11 @@ import (
 // langs are the languages every text must have.
 var langs = []i18n.Lang{i18n.Swedish, i18n.English}
 
+// nonInventoryPickups are the things an enemy may drop that are not items in
+// the backpack catalog, such as a heart that refills health on touch. Add to
+// it only when a new kind of pickup lands.
+var nonInventoryPickups = map[string]bool{"heart": true}
+
 // lint returns one human-readable problem per broken reference in c, sorted.
 // It returns nil when every reference resolves.
 func lint(c content) []string {
@@ -24,6 +29,15 @@ func lint(c content) []string {
 	}
 	for _, q := range c.quests {
 		lintQuest(c, q, report)
+	}
+	// The sprite fields of critters and enemies are not checked: both are
+	// still drawn in code, so their sprite files do not exist yet. Add a
+	// sprite rule when code loads those sprites from files.
+	for _, sp := range c.critters {
+		lintSpecies(c, sp, report)
+	}
+	for _, e := range c.enemies {
+		lintEnemy(c, e, report)
 	}
 	slices.Sort(problems)
 	return problems
@@ -68,6 +82,38 @@ func lintQuest(c content, q quest.Definition, report func(string, ...any)) {
 			if _, ok := c.maps[s.Target]; !ok {
 				report("%s: target %q is not an embedded map", at, s.Target)
 			}
+		}
+	}
+}
+
+// lintSpecies reports a species whose liked snack is not an item, or whose
+// name or fact lacks text in a language.
+func lintSpecies(c content, sp critter.Species, report func(string, ...any)) {
+	where := "species " + sp.ID
+	checkItem(c, where, "likes", sp.Likes, report)
+	for _, lang := range langs {
+		if sp.Name[string(lang)] == "" {
+			report("%s: name has no %s text", where, lang)
+		}
+		if sp.Fact[string(lang)] == "" {
+			report("%s: fact has no %s text", where, lang)
+		}
+	}
+}
+
+// lintEnemy reports an enemy whose drop is neither an item nor a
+// non-inventory pickup, or whose name lacks text in a language.
+func lintEnemy(c content, e combat.EnemyDef, report func(string, ...any)) {
+	where := "enemy " + e.ID
+	for _, d := range e.Drops {
+		if _, ok := c.items[d.Item]; !ok && !nonInventoryPickups[d.Item] {
+			report("%s: drop %q is neither in the item catalog nor a non-inventory pickup", where, d.Item)
+		}
+	}
+	name := map[i18n.Lang]string{i18n.Swedish: e.Name.SV, i18n.English: e.Name.EN}
+	for _, lang := range langs {
+		if name[lang] == "" {
+			report("%s: name has no %s text", where, lang)
 		}
 	}
 }
@@ -210,6 +256,79 @@ func TestLint_AQuestNamingSomethingThatDoesNotExistIsReported(t *testing.T) {
 				t.Fatal("the shipped data has no missing_hat quest to break")
 			}
 			tc.breakRef(&c, &c.quests[i])
+
+			if got := lint(c); !slices.Equal(got, tc.want) {
+				t.Errorf("lint() =\n%q\nwant\n%q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLint_ACritterOrEnemyNamingSomethingThatDoesNotExistIsReported(t *testing.T) {
+	tests := []struct {
+		name     string
+		breakRef func(sp *critter.Species, e *combat.EnemyDef)
+		want     []string
+	}{
+		{
+			name:     "critter liking an item missing from the catalog",
+			breakRef: func(sp *critter.Species, _ *combat.EnemyDef) { sp.Likes = "cookiee" },
+			want:     []string{`species frog: likes "cookiee" is not in the item catalog`},
+		},
+		{
+			name:     "enemy dropping an unknown item",
+			breakRef: func(_ *critter.Species, e *combat.EnemyDef) { e.Drops[1].Item = "berri" },
+			want: []string{
+				`enemy sulky_slime: drop "berri" is neither in the item catalog nor a non-inventory pickup`,
+			},
+		},
+		{
+			name: "enemy dropping only a heart",
+			breakRef: func(_ *critter.Species, e *combat.EnemyDef) {
+				e.Drops = []combat.Drop{{Item: "heart", Chance: 1}}
+			},
+			want: nil,
+		},
+		{
+			name:     "critter name without Swedish",
+			breakRef: func(sp *critter.Species, _ *combat.EnemyDef) { delete(sp.Name, "sv") },
+			want:     []string{`species frog: name has no sv text`},
+		},
+		{
+			name:     "critter name without English",
+			breakRef: func(sp *critter.Species, _ *combat.EnemyDef) { sp.Name["en"] = "" },
+			want:     []string{`species frog: name has no en text`},
+		},
+		{
+			name:     "critter fact without Swedish",
+			breakRef: func(sp *critter.Species, _ *combat.EnemyDef) { delete(sp.Fact, "sv") },
+			want:     []string{`species frog: fact has no sv text`},
+		},
+		{
+			name:     "critter fact without English",
+			breakRef: func(sp *critter.Species, _ *combat.EnemyDef) { delete(sp.Fact, "en") },
+			want:     []string{`species frog: fact has no en text`},
+		},
+		{
+			name:     "enemy name without Swedish",
+			breakRef: func(_ *critter.Species, e *combat.EnemyDef) { e.Name.SV = "" },
+			want:     []string{`enemy sulky_slime: name has no sv text`},
+		},
+		{
+			name:     "enemy name without English",
+			breakRef: func(_ *critter.Species, e *combat.EnemyDef) { e.Name.EN = "" },
+			want:     []string{`enemy sulky_slime: name has no en text`},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := loadContent(t)
+			si := slices.IndexFunc(c.critters, func(sp critter.Species) bool { return sp.ID == "frog" })
+			ei := slices.IndexFunc(c.enemies, func(e combat.EnemyDef) bool { return e.ID == "sulky_slime" })
+			if si < 0 || ei < 0 {
+				t.Fatal("the shipped data has no frog species or sulky_slime enemy to break")
+			}
+			tc.breakRef(&c.critters[si], &c.enemies[ei])
 
 			if got := lint(c); !slices.Equal(got, tc.want) {
 				t.Errorf("lint() =\n%q\nwant\n%q", got, tc.want)
