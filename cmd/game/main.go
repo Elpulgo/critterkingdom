@@ -5,16 +5,17 @@ package main
 import (
 	"log"
 	"math/rand/v2"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/audio"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
-	"github.com/Elpulgo/critterkingdom/internal/inventory"
-	"github.com/Elpulgo/critterkingdom/internal/quest"
+	"github.com/Elpulgo/critterkingdom/internal/save"
 	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
@@ -79,7 +80,29 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	play := newSession(quests, items)
+	slotKey, err := save.SlotKey(opts.slot)
+	if err != nil {
+		// parseOptions already turned a bad slot into slot 1.
+		log.Fatal(err)
+	}
+	store, err := save.DefaultStore()
+	if err != nil {
+		log.Printf("save %s: %v; playing without saving", slotKey, err)
+	}
+	loaded := loadPlaythrough(store, slotKey, opts.startMap, quests, items)
+	play := loaded.session
+	// scene is filled in once it exists; the autosaver reads its position
+	// only when it flushes, after a tick, never while NewScene runs.
+	var scene *world.Scene
+	var autosaver *save.Autosaver
+	markSavePoint := func() {}
+	if loaded.autosave {
+		autosaver = save.NewAutosaver(store, slotKey, func() save.SaveGame {
+			return save.Capture(loaded.critter, play, scene.Position)
+		})
+		markSavePoint = autosaver.MarkDirty
+	}
+	play.OnSavePoint(markSavePoint)
 	preset := combat.PresetExplorer
 	if opts.preset != "" {
 		if preset, err = combat.ParsePreset(opts.preset); err != nil {
@@ -106,18 +129,17 @@ func main() {
 				}
 			},
 		),
-		world.WithAreaEntered(play.EnterArea),
+		world.WithAreaEntered(func(mapName string) {
+			play.EnterArea(mapName)
+			markSavePoint()
+		}),
 		world.WithCharacters(assets.LoadCharacter),
 		world.WithAudio(sound),
 	}
 	if opts.peaceful {
 		sceneOpts = append(sceneOpts, world.WithPeaceful())
 	}
-	startMap := opts.startMap
-	if startMap == "" {
-		startMap = defaultStartMap
-	}
-	scene, err := world.NewScene(font, assets.LoadMap, startMap, sceneOpts...)
+	scene, err = startScene(font, loaded, sceneOpts)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -126,7 +148,11 @@ func main() {
 	scene.AddWildCritters(species, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())))
 	talk.stack = engine.NewStack(scene)
 	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
-	game := engine.NewGame(talk.stack, engine.Options{
+	var run engine.Scene = talk.stack
+	if autosaver != nil {
+		run = &autosavingStack{Stack: talk.stack, autosaver: autosaver}
+	}
+	game := engine.NewGame(run, engine.Options{
 		Font:     font,
 		TouchPad: opts.touchPad,
 	})
@@ -139,12 +165,22 @@ func main() {
 	}
 }
 
-// newSession starts the playthrough over the quest definitions and the item
-// catalog, logging every way a quest moves until the quest HUD shows it.
-func newSession(quests []quest.Definition, items *inventory.Catalog) *session.Session {
-	play := session.New(quests, items)
-	logQuestChanges(play)
-	return play
+// startScene builds the world scene the playthrough p starts on: at the
+// saved position when p resumes a save, else at the start map's default
+// spawn. When a saved map cannot be loaded, maps having changed since the
+// save, it logs that and starts on defaultStartMap's default spawn; the
+// session's quests and inventory are kept either way.
+func startScene(font *text.GoTextFaceSource, p playthrough, opts []world.Option) (*world.Scene, error) {
+	if !p.resume {
+		return world.NewScene(font, assets.LoadMap, p.startMap, opts...)
+	}
+	resumed := append(slices.Clip(opts), world.WithStartAt(p.startAt))
+	scene, err := world.NewScene(font, assets.LoadMap, p.startMap, resumed...)
+	if err == nil || p.startMap == defaultStartMap {
+		return scene, err
+	}
+	log.Printf("saved map %q: %v; starting on %s", p.startMap, err, defaultStartMap)
+	return world.NewScene(font, assets.LoadMap, defaultStartMap, opts...)
 }
 
 // itemKey names the item object it on the map mapName for the session.
