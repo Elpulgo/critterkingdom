@@ -108,3 +108,17 @@ func WithAreaEntered(sink func(mapName string)) Option {
 		s.onAreaEntered = sink
 	}
 }
+
+// WithPuzzles lets the scene remember solved puzzles between visits. solved
+// is asked, each time the critter enters a map or wakes from a nap, whether
+// the puzzle puzzleID of the map mapName is already solved; such a puzzle
+// starts solved, with its doors open and its blocks on its switches.
+// onSolved is called once for each puzzle the critter solves, on the tick it
+// is solved. Without WithPuzzles, or with solved nil, every puzzle starts
+// unsolved on every visit; with onSolved nil nobody is told of a solve.
+func WithPuzzles(solved func(mapName, puzzleID string) bool, onSolved func(mapName, puzzleID string)) Option {
+	return func(s *Scene) {
+		s.puzzleSolved = solved
+		s.onSolved = onSolved
+	}
+}

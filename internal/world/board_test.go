@@ -14,6 +14,15 @@ import (
 // one, and whose objects layer holds objs.
 func boardMap(t *testing.T, picture []string, objs ...string) *Map {
 	t.Helper()
+	m, err := LoadMap(pictureMap(picture, objs...))
+	if err != nil {
+		t.Fatalf("LoadMap: %v", err)
+	}
+	return m
+}
+
+// pictureMap returns the Tiled JSON of the map boardMap loads.
+func pictureMap(picture []string, objs ...string) []byte {
 	rows, cols := len(picture), len(picture[0])
 	data := make([]string, 0, rows*cols)
 	for _, line := range picture {
@@ -25,7 +34,7 @@ func boardMap(t *testing.T, picture []string, objs ...string) *Map {
 			}
 		}
 	}
-	tmj := fmt.Sprintf(`{
+	return fmt.Appendf(nil, `{
 		"orientation": "orthogonal", "infinite": false,
 		"width": %d, "height": %d, "tilewidth": 128, "tileheight": 128,
 		"tilesets": [{"firstgid": 1, "name": "solid", "tilecount": 1}],
@@ -34,11 +43,6 @@ func boardMap(t *testing.T, picture []string, objs ...string) *Map {
 			{"name": "objects", "type": "objectgroup", "objects": [%s]}
 		]
 	}`, cols, rows, cols, rows, strings.Join(data, ","), objects(objs...))
-	m, err := LoadMap([]byte(tmj))
-	if err != nil {
-		t.Fatalf("LoadMap: %v", err)
-	}
-	return m
 }
 
 // wallsPicture draws g like boardMap's picture: '#' for solid, '.' for open.

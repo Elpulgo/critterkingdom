@@ -39,6 +39,9 @@ const (
 	lanternRadius = 56
 	// bedProp is the type of the props the critter sleeps in.
 	bedProp = "bed"
+	// pushHold is how long, in seconds of game time, the critter must be
+	// steered against a block without a break before the block moves.
+	pushHold = 0.3
 )
 
 const (
@@ -81,9 +84,12 @@ type Scene struct {
 	load    MapLoader
 	mapName string // the name m was loaded under
 	m       *Map
-	// walls is the scene's own copy of m's collision grid: the critter, the
-	// villagers, the enemies, the wild critters and pointer routing all walk
-	// on it, so it can be changed without changing m.
+	// board holds the live puzzle pieces of m. It is built again each time
+	// the critter enters a map or wakes from a nap.
+	board *Board
+	// walls is board's collision grid: m's grid with the pieces that stand in
+	// the way solid. The critter, the villagers, the enemies, the wild
+	// critters and pointer routing all walk on it.
 	walls    *Grid
 	bounds   geom.Rect // the whole map, in world pixels
 	walkable geom.Rect // where the critter's feet may go so its box stays inside bounds
@@ -151,6 +157,16 @@ type Scene struct {
 	// onAreaEntered, when set, is told the name of each map the critter
 	// arrives on.
 	onAreaEntered func(mapName string)
+	// puzzleSolved and onSolved are the sinks of WithPuzzles; either may be
+	// nil.
+	puzzleSolved func(mapName, puzzleID string) bool
+	onSolved     func(mapName, puzzleID string)
+
+	// pushTime is how long the critter has been steered, without a break,
+	// against the block on pushCell while facing pushFacing.
+	pushTime   float64
+	pushCell   Cell
+	pushFacing entity.Facing
 
 	walked     float64 // seconds the critter has spent walking
 	greet      float64 // seconds left of the greeting
@@ -262,11 +278,10 @@ func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 
 // setMap makes m, loaded as name, the scene's map, with the critter entering
 // it at entrance and enemies as its enemies: its size bounds the critter, the
-// enemies and the camera, a copy of its collision grid stops them and the
-// villagers, and
-// its npc objects replace the villagers of the map before, and its music
-// track is asked for. It tells the area sink that the critter arrived on
-// name.
+// enemies and the camera, a new puzzle board is built for it and the board's
+// walls stop them and the villagers, its npc objects replace the villagers of
+// the map before, and its music track is asked for. It tells the area sink
+// that the critter arrived on name.
 func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy) {
 	size := m.Size()
 	s.mapName = name
@@ -279,7 +294,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 		Min: geom.Vec{X: feetMarginX, Y: feetMarginTop},
 		Max: geom.Vec{X: size.X - feetMarginX, Y: size.Y},
 	}
-	s.walls = m.Collision.Clone()
+	s.buildBoard()
 	s.player.Walls = s.walls
 	s.player.Place(entrance)
 	s.entrance = entrance
@@ -303,6 +318,42 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	clear(s.taken)
 	if s.onAreaEntered != nil {
 		s.onAreaEntered(name)
+	}
+}
+
+// buildBoard builds the puzzle board of the current map, starting with the
+// puzzles the solved sink of WithPuzzles reports for it already solved, makes
+// the board's grid the scene's walls, forgets a push under way and hands any
+// puzzle solved by the map's own layout to the onSolved sink. Whoever calls it
+// gives the new walls to everything that walks.
+func (s *Scene) buildBoard() {
+	var start BoardStart
+	if s.puzzleSolved != nil {
+		seen := make(map[string]bool)
+		for _, p := range s.m.Puzzles() {
+			if !p.Kind.solves() || seen[p.Puzzle] {
+				continue
+			}
+			seen[p.Puzzle] = true
+			if s.puzzleSolved(s.mapName, p.Puzzle) {
+				start.Solved = append(start.Solved, p.Puzzle)
+			}
+		}
+	}
+	s.board = NewBoard(s.m, start)
+	s.walls = s.board.Walls()
+	s.pushTime = 0
+	s.planned = false
+	s.reportSolved()
+}
+
+// reportSolved hands every puzzle id the board has newly solved to the
+// onSolved sink, with the map's name.
+func (s *Scene) reportSolved() {
+	for _, id := range s.board.TakeSolved() {
+		if s.onSolved != nil {
+			s.onSolved(s.mapName, id)
+		}
 	}
 }
 
@@ -331,9 +382,10 @@ func (s *Scene) followWarp() error {
 
 // Update moves the critter, the villagers, the enemies and the camera by one
 // tick, starts an interaction when the critter reaches a villager it was
-// tapped towards, moves the critter to another map when its feet end the
-// tick inside a warp, and picks up every shown item its feet are then within
-// entity.PickupReach of. Enemy hazards touching the critter take its petals, and
+// tapped towards, pushes a block the critter has been steered against for
+// pushHold seconds, tells the onSolved sink of each puzzle solved, moves the
+// critter to another map when its feet end the tick inside a warp, and picks
+// up every shown item its feet are then within entity.PickupReach of. Enemy hazards touching the critter take its petals, and
 // the tick they take the last one the critter naps. The scene's audio, if
 // any, hears whether the critter walked this tick. It returns an error when
 // that warp's target map or spawn does not exist, or the map has an enemy
@@ -351,6 +403,8 @@ func (s *Scene) Update(f engine.Frame) error {
 		s.paw()
 	}
 	s.player.Update(f.DT, in.Move, s.walkable)
+	s.pushByWalking(in, f.DT)
+	s.reportSolved()
 	if err := s.followWarp(); err != nil {
 		return err
 	}
@@ -388,6 +442,100 @@ func (s *Scene) Update(f engine.Frame) error {
 	focus := s.player.Pos.Sub(geom.Vec{Y: focusLift})
 	s.camera = engine.SmoothCameraFor(focus, f.View.W, f.View.H, s.bounds, f.View.Scale)
 	return nil
+}
+
+// pushByWalking pushes the block the critter is steered against once it has
+// been steered against it for pushHold seconds of game time without a break.
+// The critter is steered against a block when it is steered this tick (see
+// steering), did not move, and the block stands in the cell next to the one
+// it stands in, the way the steering faces it. Each push starts the time
+// over, so the critter has to catch up with the block and be stopped by it
+// for pushHold seconds again before it moves on. Anything else is a break.
+func (s *Scene) pushByWalking(in engine.Input, dt float64) {
+	dir := s.steering(in)
+	if dir.IsZero() || s.player.Moved() || s.walls == nil || s.walls.TileSize <= 0 {
+		s.pushTime = 0
+		return
+	}
+	f := s.player.Facing.Toward(dir)
+	at := s.standingCell()
+	d := facingStep(f)
+	ahead := Cell{Col: at.Col + d.Col, Row: at.Row + d.Row}
+	if s.board.blockAt(ahead) < 0 {
+		s.pushTime = 0
+		return
+	}
+	if s.pushTime > 0 && (ahead != s.pushCell || f != s.pushFacing) {
+		s.pushTime = 0
+	}
+	s.pushCell, s.pushFacing = ahead, f
+	// A held pointer does not turn the critter while it stands; it leans
+	// into the block it pushes.
+	s.player.Facing = f
+	s.pushTime += dt
+	if s.pushTime < pushHold {
+		return
+	}
+	s.pushTime = 0
+	s.push(ahead, f)
+}
+
+// steering returns the way the critter is steered this tick: the stick or
+// keys when they are used, or else, while a held pointer walks the critter
+// and points outside the cell it stands in, from its feet towards the
+// pointer. It is zero when the critter is not steered.
+func (s *Scene) steering(in engine.Input) geom.Vec {
+	if !in.Move.IsZero() {
+		return in.Move
+	}
+	if !in.Pointing || s.awaitRelease || s.tapTarget != nil || s.walls == nil || s.walls.TileSize <= 0 {
+		return geom.Vec{}
+	}
+	p := s.walkable.Clamp(s.camera.Add(in.Point))
+	if s.walls.cellAt(p) == s.standingCell() {
+		return geom.Vec{}
+	}
+	return p.Sub(s.player.Pos)
+}
+
+// standingCell returns the cell holding the middle of the critter's feet
+// box.
+func (s *Scene) standingCell() Cell {
+	box := s.player.Box()
+	return s.walls.cellAt(box.Min.Add(box.Max).Scale(0.5))
+}
+
+// push pushes the block on cell c one cell towards f and reports whether it
+// moved. A route planned for the pointer before the push is planned again.
+func (s *Scene) push(c Cell, f entity.Facing) bool {
+	if !s.board.Push(c, f) {
+		return false
+	}
+	s.planned = false
+	return true
+}
+
+// blockInFront returns the cell of the block the paw would push, picked with
+// entity.PickInteractable on the point of each block's cell nearest the
+// critter's feet, as for the bed, and false when there is none.
+func (s *Scene) blockInFront() (Cell, bool) {
+	if s.walls == nil || len(s.board.blocks) == 0 {
+		return Cell{}, false
+	}
+	t := s.walls.TileSize
+	points := make([]geom.Vec, len(s.board.blocks))
+	for i, bl := range s.board.blocks {
+		cell := geom.Rect{
+			Min: geom.Vec{X: float64(bl.at.Col) * t, Y: float64(bl.at.Row) * t},
+			Max: geom.Vec{X: float64(bl.at.Col+1) * t, Y: float64(bl.at.Row+1) * t},
+		}
+		points[i] = cell.Clamp(s.player.Pos)
+	}
+	i, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, points)
+	if !ok {
+		return Cell{}, false
+	}
+	return s.board.blocks[i].at, true
 }
 
 // walkToPointer walks the critter to p, the pointer's world position, around
@@ -480,9 +628,11 @@ func (s *Scene) reachTapTarget() bool {
 	return true
 }
 
-// paw starts an interaction with the villager the critter would pick, or
-// sleeps when there is none and a bed is in front of it, or hops and greets
-// when there is neither.
+// paw starts an interaction with the villager the critter would pick or
+// picks up the item it would pick; when there is neither it pushes the block
+// in front of it one cell the way it faces, or sleeps when a bed is in front
+// of it, or else hops and greets. A block that cannot move is still what the
+// paw acts on: nothing happens, and the critter does not hop.
 func (s *Scene) paw() {
 	if i, isItem, ok := s.pawTarget(); ok {
 		if isItem {
@@ -490,6 +640,10 @@ func (s *Scene) paw() {
 		} else {
 			s.interact(s.npcs[i])
 		}
+		return
+	}
+	if c, ok := s.blockInFront(); ok {
+		s.push(c, s.player.Facing)
 		return
 	}
 	if s.bedInReach() {
@@ -652,12 +806,21 @@ func (s *Scene) updateEnemies() {
 }
 
 // nap wakes the critter at the spot it entered the map at, with full petals,
-// and rebuilds every enemy of the map at its start. Pointer walking waits for
-// a release, as after a warp.
+// and rebuilds every enemy of the map at its start and the map's puzzle
+// board, so unsolved puzzles start over. Pointer walking waits for a release,
+// as after a warp.
 func (s *Scene) nap() error {
 	enemies, err := s.spawnEnemies(s.m)
 	if err != nil {
 		return fmt.Errorf("map %q: %w", s.mapName, err)
+	}
+	s.buildBoard()
+	s.player.Walls = s.walls
+	for _, n := range s.npcs {
+		n.Walls = s.walls
+	}
+	for _, w := range s.wild {
+		w.Walls = s.walls
 	}
 	s.player.Place(s.entrance)
 	// A tapped villager is no longer walked to after a nap.
