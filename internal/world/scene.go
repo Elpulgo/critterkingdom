@@ -54,6 +54,11 @@ const (
 	titleFade = 1.0
 )
 
+// grumblingGrub is the boss id of the Grumbling Grub, the only boss a boss
+// object can name so far. It is also the id of the sticker befriending it
+// earns.
+const grumblingGrub = "grumbling_grub"
+
 // The tap box of a villager, in world pixels from its feet: a press inside it
 // taps the villager rather than the ground behind it.
 const (
@@ -71,9 +76,11 @@ type Interaction struct {
 // Scene is the world scene: a Tiled map where the critter walks around,
 // collides with solid scenery, talks to the villager in front of it or hops
 // and says hello when the paw button is pressed, moves to another map when it
-// walks into a warp, and meets the map's enemies. When enemy hazards take its
-// last petal it naps: it wakes at the spot it entered the map at with full
-// petals, and the enemies reset.
+// walks into a warp, and meets the map's enemies and its boss. When enemy or
+// boss hazards take its last petal it naps: it wakes at the spot it entered
+// the map at with full petals, and the enemies and the boss reset. A boss
+// with no stars left waits hungry until the paw feeds it, and then stays a
+// friend for as long as the scene runs.
 type Scene struct {
 	load     MapLoader
 	mapName  string // the name m was loaded under
@@ -102,6 +109,13 @@ type Scene struct {
 	peaceful bool
 	onDefeat func(combat.EnemyDefeated)
 	enemies  []*entity.Enemy
+	// bosses are the bosses of the current map, in the order of m.Bosses().
+	bosses []boss
+	// friends holds the id of every boss befriended in this scene; such a
+	// boss spawns as a friend.
+	friends map[string]bool
+	// onBefriend, when set, is told of each boss as it is befriended.
+	onBefriend func(BossBefriended)
 	// audio hears each map's music track and every tick's walking; nil
 	// without WithAudio.
 	audio Audio
@@ -162,8 +176,8 @@ type Scene struct {
 // maps with load too. opts add enemy definitions, a defeat sink, the loader
 // of the critter's character and audio. It returns an error when the
 // critter's character cannot be loaded, when startMap cannot be loaded, has
-// no player_spawn object, or has an enemy object naming an enemy without a
-// definition.
+// no player_spawn object, has an enemy object naming an enemy without a
+// definition, or has a boss object naming an unknown boss.
 func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts ...Option) (*Scene, error) {
 	if load == nil {
 		return nil, fmt.Errorf("map loader is nil")
@@ -183,6 +197,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		load:       load,
 		player:     entity.NewPlayer(spawn),
 		enemyDefs:  make(map[string]combat.EnemyDef),
+		friends:    make(map[string]bool),
 		titleAlpha: 1,
 		timeOfDay:  critter.Day,
 		titleFace:  engine.NewFace(font, titleTextSize, titleWeight),
@@ -204,7 +219,11 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 	if err != nil {
 		return nil, fmt.Errorf("start map %q: %w", startMap, err)
 	}
-	s.setMap(startMap, m, spawn, enemies)
+	bosses, err := s.spawnBosses(m)
+	if err != nil {
+		return nil, fmt.Errorf("start map %q: %w", startMap, err)
+	}
+	s.setMap(startMap, m, spawn, enemies, bosses)
 	return s, nil
 }
 
@@ -242,12 +261,46 @@ func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 	return enemies, nil
 }
 
+// boss is one boss of the current map: its boss id and the Grub that plays
+// it.
+type boss struct {
+	id   string
+	grub *entity.Grub
+}
+
+// spawnBosses builds the bosses of m's boss objects, each at its marker with
+// the map's walls: a boss already befriended in this scene as a friend, in
+// Peaceful mode one already hungry, and otherwise one with all its stars
+// running its phase script on the scene's clock with the scene's preset. It
+// returns an error naming the object id and the boss id for a boss object
+// naming an unknown boss.
+func (s *Scene) spawnBosses(m *Map) ([]boss, error) {
+	var bosses []boss
+	for _, mk := range m.Bosses() {
+		if mk.BossID != grumblingGrub {
+			return nil, fmt.Errorf("%s object %d: no boss %q", objectsLayer, mk.ObjectID, mk.BossID)
+		}
+		var g *entity.Grub
+		switch {
+		case s.friends[mk.BossID]:
+			g = entity.NewFriendGrub(mk.Pos, s.clock)
+		case s.peaceful:
+			g = entity.NewHungryGrub(mk.Pos, s.clock)
+		default:
+			g = entity.NewGrub(mk.Pos, s.clock, s.preset)
+		}
+		g.Walls = m.Collision
+		bosses = append(bosses, boss{id: mk.BossID, grub: g})
+	}
+	return bosses, nil
+}
+
 // setMap makes m, loaded as name, the scene's map, with the critter entering
-// it at entrance and enemies as its enemies: its size bounds the critter, the
-// enemies and the camera, its collision grid stops them and the villagers, and
-// its npc objects replace the villagers of the map before, and its music
-// track is asked for.
-func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy) {
+// it at entrance and enemies and bosses as its enemies and bosses: its size
+// bounds the critter, the enemies, the bosses and the camera, its collision
+// grid stops them and the villagers, and its npc objects replace the
+// villagers of the map before, and its music track is asked for.
+func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy, bosses []boss) {
 	size := m.Size()
 	s.mapName = name
 	s.m = m
@@ -263,6 +316,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	s.player.Place(entrance)
 	s.entrance = entrance
 	s.enemies = enemies
+	s.bosses = bosses
 	s.resetWildCritters()
 	// A tapped villager belongs to the map before.
 	s.tapTarget = nil
@@ -279,9 +333,10 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 }
 
 // followWarp moves the critter to the target spawn of the warp its feet are
-// in, if any, on the warp's target map, with that map's enemies. It returns
-// the error from ResolveWarp when the target map or spawn does not exist, and
-// an error naming the map when one of its enemies has no definition.
+// in, if any, on the warp's target map, with that map's enemies and bosses.
+// It returns the error from ResolveWarp when the target map or spawn does not
+// exist, and an error naming the map when one of its enemies has no
+// definition or one of its bosses is unknown.
 func (s *Scene) followWarp() error {
 	w, ok := s.m.WarpAt(s.player.Pos)
 	if !ok {
@@ -295,20 +350,24 @@ func (s *Scene) followWarp() error {
 	if err != nil {
 		return fmt.Errorf("warp to map %q: %w", w.TargetMap, err)
 	}
-	s.setMap(w.TargetMap, m, pos, enemies)
+	bosses, err := s.spawnBosses(m)
+	if err != nil {
+		return fmt.Errorf("warp to map %q: %w", w.TargetMap, err)
+	}
+	s.setMap(w.TargetMap, m, pos, enemies, bosses)
 	s.awaitRelease = true
 	s.planned = false
 	return nil
 }
 
-// Update moves the critter, the villagers, the enemies and the camera by one
-// tick, starts an interaction when the critter reaches a villager it was
-// tapped towards, and moves the critter to another map when its feet end the
-// tick inside a warp. Enemy hazards touching the critter take its petals, and
-// the tick they take the last one the critter naps. The scene's audio, if
-// any, hears whether the critter walked this tick. It returns an error when
-// that warp's target map or spawn does not exist, or the map has an enemy
-// without a definition.
+// Update moves the critter, the villagers, the enemies, the bosses and the
+// camera by one tick, starts an interaction when the critter reaches a
+// villager it was tapped towards, and moves the critter to another map when
+// its feet end the tick inside a warp. Enemy and boss hazards touching the
+// critter take its petals, and the tick they take the last one the critter
+// naps. The scene's audio, if any, hears whether the critter walked this
+// tick. It returns an error when that warp's target map or spawn does not
+// exist, or the map has an enemy without a definition or an unknown boss.
 func (s *Scene) Update(f engine.Frame) error {
 	s.elapsed += f.DT
 	in := f.Input
@@ -337,6 +396,7 @@ func (s *Scene) Update(f engine.Frame) error {
 		n.Update(f.DT, s.player.Pos)
 	}
 	s.updateEnemies()
+	s.updateBosses()
 	if s.health.Napping() {
 		if err := s.nap(); err != nil {
 			return err
@@ -450,11 +510,15 @@ func (s *Scene) reachTapTarget() bool {
 	return true
 }
 
-// paw starts an interaction with the villager the critter would pick, or
-// hops and greets when there is none.
+// paw starts an interaction with the villager the critter would pick; when
+// there is none, it feeds a hungry boss within entity.InteractReach, and when
+// there is none of those either it hops and greets.
 func (s *Scene) paw() {
 	if i, ok := s.pickVillager(); ok {
 		s.interact(s.npcs[i])
+		return
+	}
+	if s.feedBoss() {
 		return
 	}
 	if s.player.Hop() {
@@ -517,11 +581,79 @@ func (s *Scene) updateEnemies() {
 	s.enemies = kept
 }
 
+// updateBosses steps every boss toward the critter and lets each of its
+// hazards that touches the critter's hurt-box hit it for combat.GrubDamage.
+func (s *Scene) updateBosses() {
+	hurt := s.player.HurtBox()
+	for _, b := range s.bosses {
+		b.grub.Update(s.player.Pos, s.walkable)
+		for _, h := range b.grub.Hazards() {
+			if combat.Overlap(h, hurt) {
+				s.health.Hit(combat.GrubDamage)
+			}
+		}
+	}
+}
+
+// feedBoss gives a berry to the nearest hungry boss whose feet are within
+// entity.InteractReach of the critter's, which makes it a friend, remembers
+// it in s.friends and tells the befriend sink once. It needs no berry from
+// any inventory. It returns false when no hungry boss is in reach.
+func (s *Scene) feedBoss() bool {
+	var near *boss
+	best := 0.0
+	for i := range s.bosses {
+		b := &s.bosses[i]
+		dist := b.grub.Pos.Sub(s.player.Pos).Len()
+		if !b.grub.Hungry() || dist > entity.InteractReach {
+			continue
+		}
+		if near == nil || dist < best {
+			near, best = b, dist
+		}
+	}
+	if near == nil || !near.grub.Feed() {
+		return false
+	}
+	s.friends[near.id] = true
+	if s.onBefriend != nil {
+		s.onBefriend(BossBefriended{Boss: near.id, Sticker: near.id})
+	}
+	return true
+}
+
+// Boss returns the first boss of the current map, so a swing can Hit it, or
+// nil when the map has none.
+func (s *Scene) Boss() *entity.Grub {
+	if len(s.bosses) == 0 {
+		return nil
+	}
+	return s.bosses[0].grub
+}
+
+// BossStars returns how many stars the first boss of the current map still
+// fighting has left, out of total, for the HUD's star row. ok is false when
+// no boss on the map is fighting: there is none, or each is hungry or a
+// friend, as in Peaceful mode.
+func (s *Scene) BossStars() (left, total int, ok bool) {
+	for _, b := range s.bosses {
+		if !b.grub.Hungry() && !b.grub.Friend() {
+			return b.grub.Stars(), combat.GrubStars, true
+		}
+	}
+	return 0, 0, false
+}
+
 // nap wakes the critter at the spot it entered the map at, with full petals,
-// and rebuilds every enemy of the map at its start. Pointer walking waits for
-// a release, as after a warp.
+// and rebuilds every enemy and boss of the map at its start; a befriended
+// boss comes back a friend. Pointer walking waits for a release, as after a
+// warp.
 func (s *Scene) nap() error {
 	enemies, err := s.spawnEnemies(s.m)
+	if err != nil {
+		return fmt.Errorf("map %q: %w", s.mapName, err)
+	}
+	bosses, err := s.spawnBosses(s.m)
 	if err != nil {
 		return fmt.Errorf("map %q: %w", s.mapName, err)
 	}
@@ -529,6 +661,7 @@ func (s *Scene) nap() error {
 	// A tapped villager is no longer walked to after a nap.
 	s.tapTarget = nil
 	s.enemies = enemies
+	s.bosses = bosses
 	s.health.Wake()
 	s.awaitRelease = true
 	return nil
