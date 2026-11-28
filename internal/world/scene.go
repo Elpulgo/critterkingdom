@@ -383,8 +383,9 @@ func (s *Scene) followWarp() error {
 // Update moves the critter, the villagers, the enemies and the camera by one
 // tick, starts an interaction when the critter reaches a villager it was
 // tapped towards, pushes a block the critter has been steered against for
-// pushHold seconds, tells the onSolved sink of each puzzle solved, moves the
-// critter to another map when its feet end the tick inside a warp, and picks
+// pushHold seconds, presses the step tile its feet moved onto, tells the
+// onSolved sink of each puzzle solved, moves the critter to another map when
+// its feet end the tick inside a warp, and picks
 // up every shown item its feet are then within entity.PickupReach of. Enemy hazards touching the critter take its petals, and
 // the tick they take the last one the critter naps. The scene's audio, if
 // any, hears whether the critter walked this tick. It returns an error when
@@ -393,6 +394,7 @@ func (s *Scene) followWarp() error {
 func (s *Scene) Update(f engine.Frame) error {
 	s.elapsed += f.DT
 	in := f.Input
+	from, onGrid := s.feetCell()
 	pressed := in.Pointing && !s.wasPointing
 	s.wasPointing = in.Pointing
 	if !in.Pointing {
@@ -404,6 +406,7 @@ func (s *Scene) Update(f engine.Frame) error {
 	}
 	s.player.Update(f.DT, in.Move, s.walkable)
 	s.pushByWalking(in, f.DT)
+	s.stepFrom(from, onGrid)
 	s.reportSolved()
 	if err := s.followWarp(); err != nil {
 		return err
@@ -575,27 +578,70 @@ func (s *Scene) push(c Cell, f entity.Facing) bool {
 	return true
 }
 
-// blockInFront returns the cell of the block the paw would push, picked with
-// entity.PickInteractable on the point of each block's cell nearest the
+// pawPiece is a puzzle piece the paw can act on: a push block on the cell it
+// stands on now, or a mushroom.
+type pawPiece struct {
+	kind     PieceKind
+	objectID int
+	at       Cell
+}
+
+// pieceInFront returns the puzzle piece the paw would act on, picked with
+// entity.PickInteractable on the point of each piece's cell nearest the
 // critter's feet, as for the bed, and false when there is none.
-func (s *Scene) blockInFront() (Cell, bool) {
-	if s.walls == nil || len(s.board.blocks) == 0 {
-		return Cell{}, false
+func (s *Scene) pieceInFront() (pawPiece, bool) {
+	if s.walls == nil || s.walls.TileSize <= 0 {
+		return pawPiece{}, false
+	}
+	var pieces []pawPiece
+	for _, bl := range s.board.blocks {
+		pieces = append(pieces, pawPiece{kind: PushBlock, objectID: bl.piece.ObjectID, at: bl.at})
+	}
+	for _, op := range s.board.ordered {
+		if op.piece.Kind == Mushroom {
+			pieces = append(pieces, pawPiece{kind: Mushroom, objectID: op.piece.ObjectID, at: op.piece.Min})
+		}
+	}
+	if len(pieces) == 0 {
+		return pawPiece{}, false
 	}
 	t := s.walls.TileSize
-	points := make([]geom.Vec, len(s.board.blocks))
-	for i, bl := range s.board.blocks {
+	points := make([]geom.Vec, len(pieces))
+	for i, p := range pieces {
 		cell := geom.Rect{
-			Min: geom.Vec{X: float64(bl.at.Col) * t, Y: float64(bl.at.Row) * t},
-			Max: geom.Vec{X: float64(bl.at.Col+1) * t, Y: float64(bl.at.Row+1) * t},
+			Min: geom.Vec{X: float64(p.at.Col) * t, Y: float64(p.at.Row) * t},
+			Max: geom.Vec{X: float64(p.at.Col+1) * t, Y: float64(p.at.Row+1) * t},
 		}
 		points[i] = cell.Clamp(s.player.Pos)
 	}
 	i, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, points)
 	if !ok {
+		return pawPiece{}, false
+	}
+	return pieces[i], true
+}
+
+// stepFrom presses the step tile, if any, on the cell under the critter's
+// feet (see standingCell) when that is another cell than from, the one they
+// were in at the start of the tick; onGrid is false when the map had no grid
+// then, and nothing is pressed. Standing or walking about inside one
+// cell never presses its tile again.
+func (s *Scene) stepFrom(from Cell, onGrid bool) {
+	if !onGrid {
+		return
+	}
+	if c, _ := s.feetCell(); c != from {
+		s.board.Step(c)
+	}
+}
+
+// feetCell returns standingCell, and false when the map has no grid to
+// stand on.
+func (s *Scene) feetCell() (Cell, bool) {
+	if s.walls == nil || s.walls.TileSize <= 0 {
 		return Cell{}, false
 	}
-	return s.board.blocks[i].at, true
+	return s.standingCell(), true
 }
 
 // walkToPointer walks the critter to p, the pointer's world position, around
@@ -689,10 +735,12 @@ func (s *Scene) reachTapTarget() bool {
 }
 
 // paw starts an interaction with the villager the critter would pick or
-// picks up the item it would pick; when there is neither it pushes the block
-// in front of it one cell the way it faces, or sleeps when a bed is in front
-// of it, or else hops and greets. A block that cannot move is still what the
-// paw acts on: nothing happens, and the critter does not hop.
+// picks up the item it would pick; when there is neither it acts on the
+// puzzle piece in front of it (see pieceInFront): it pushes a block one cell
+// the way it faces or lights a mushroom. With no piece in front it sleeps
+// when a bed is in front of it, or else hops and greets. A block that cannot
+// move, or a mushroom of a solved puzzle, is still what the paw acts on:
+// nothing happens, and the critter does not hop.
 func (s *Scene) paw() {
 	if i, isItem, ok := s.pawTarget(); ok {
 		if isItem {
@@ -702,8 +750,13 @@ func (s *Scene) paw() {
 		}
 		return
 	}
-	if c, ok := s.blockInFront(); ok {
-		s.push(c, s.player.Facing)
+	if p, ok := s.pieceInFront(); ok {
+		switch p.kind {
+		case PushBlock:
+			s.push(p.at, s.player.Facing)
+		case Mushroom:
+			s.board.Light(p.objectID)
+		}
 		return
 	}
 	if s.bedInReach() {

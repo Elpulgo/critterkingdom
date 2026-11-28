@@ -256,3 +256,127 @@ func TestScene_ReenteringTheMapStartsAnUnsolvedRoomOverAndKeepsARememberedRoomSo
 		})
 	}
 }
+
+func TestScene_PawingTheMushroomsInOrderOpensTheDoorAndAWrongOnePutsThemOut(t *testing.T) {
+	// The critter's feet are at (40,46), in the cell (2,2). Around it stand
+	// the mushroom 2 (order 1) above, 3 (order 2) to the west and 4 (order
+	// 3) to the east; the door 5 on (4,3) opens for "shrooms". Facing one
+	// way, only the mushroom that way is in reach in front.
+	room := pictureMap([]string{
+		"######",
+		"#....#",
+		"#....#",
+		"#....#",
+		"######",
+	},
+		spawnAt(40, 46),
+		cellObject(2, "mushroom", 2, 1, strProp("puzzle", "shrooms"), numProp("order", 1), strProp("colour", "red")),
+		cellObject(3, "mushroom", 1, 2, strProp("puzzle", "shrooms"), numProp("order", 2), strProp("colour", "blue")),
+		cellObject(4, "mushroom", 3, 2, strProp("puzzle", "shrooms"), numProp("order", 3), strProp("colour", "yellow")),
+		cellObject(5, "door", 4, 3, strProp("puzzle", "shrooms")),
+	)
+	up, west, east := geom.Vec{Y: -1}, geom.Vec{X: -1}, geom.Vec{X: 1}
+	tests := []struct {
+		name     string
+		facings  []geom.Vec // the critter turns this way for a tick, then paws
+		wantLit  []bool     // mushrooms 2, 3 and 4
+		wantOpen bool
+		want     []solve
+	}{
+		{"in the painting's order", []geom.Vec{up, west, east}, []bool{true, true, true}, true, []solve{{"room", "shrooms"}}},
+		{"the third before the second", []geom.Vec{up, east}, []bool{false, false, false}, false, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var rec solveRecorder
+			s, err := NewScene(nil, mapLoader(map[string][]byte{"room": room}), "room", WithPuzzles(rec.solved, rec.onSolved))
+			if err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+
+			for _, dir := range tt.facings {
+				run(t, s, walkFrame(dir))
+				pressPaw(t, s)
+				if h := s.player.HopHeight(); h != 0 || s.greet != 0 {
+					t.Errorf("hop height %v, greeting %v s left after pawing a mushroom; want no hop", h, s.greet)
+				}
+			}
+
+			got := []bool{s.board.Lit(2), s.board.Lit(3), s.board.Lit(4)}
+			if !slices.Equal(got, tt.wantLit) {
+				t.Errorf("mushrooms 2, 3, 4 lit %v; want %v", got, tt.wantLit)
+			}
+			if s.board.DoorOpen(5) != tt.wantOpen {
+				t.Errorf("door open %v; want %v", s.board.DoorOpen(5), tt.wantOpen)
+			}
+			if !slices.Equal(rec.got, tt.want) {
+				t.Errorf("solved sink got %v; want %v", rec.got, tt.want)
+			}
+		})
+	}
+}
+
+func TestScene_WalkingOverTheStepTilesInOrderSolvesTheRoomAndStandingOnATileDoesNotPressItTwice(t *testing.T) {
+	// One open row, entered at the feet x spawnX; the tiles 2, 3 and 4
+	// (orders 1, 2, 3) lie on (2,1), (3,1) and (4,1), and the door 5 below
+	// the middle one opens for "steps". 60 ticks of walking is 72 px, more
+	// than the 64 px from the middle of one end cell to the other.
+	room := func(spawnX float64) []byte {
+		return pictureMap([]string{
+			"#######",
+			"#.....#",
+			"###.###",
+		},
+			spawnAt(spawnX, 30),
+			cellObject(2, "step_tile", 2, 1, strProp("puzzle", "steps"), numProp("order", 1)),
+			cellObject(3, "step_tile", 3, 1, strProp("puzzle", "steps"), numProp("order", 2)),
+			cellObject(4, "step_tile", 4, 1, strProp("puzzle", "steps"), numProp("order", 3)),
+			cellObject(5, "door", 3, 2, strProp("puzzle", "steps")),
+		)
+	}
+	east, west := walkFrame(geom.Vec{X: 1}), walkFrame(geom.Vec{X: -1})
+	tests := []struct {
+		name        string
+		spawnX      float64
+		frames      []engine.Frame
+		wantPressed []bool // tiles 2, 3 and 4
+		want        []solve
+	}{
+		// 45 ticks take the feet from x 24 to 78, onto the last tile: it
+		// is pressed on the way on, not on the way off.
+		{"walked east onto the last tile, in order", 24, repeat(45, east),
+			[]bool{true, true, true}, []solve{{"room", "steps"}}},
+		// 30 ticks take the feet from x 24 to 60, on the second tile; a
+		// second press of it would release the first two.
+		{"walked over east, standing on the second tile for a second on the way", 24,
+			slices.Concat(repeat(30, east), repeat(60, standFrame), repeat(30, east)),
+			[]bool{true, true, true}, []solve{{"room", "steps"}}},
+		// The third, then the second: each wrong, so only the first, last
+		// stepped on, stays pressed as a fresh start.
+		{"walked over west, in reverse order", 88, repeat(60, west),
+			[]bool{true, false, false}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			load := mapLoader(map[string][]byte{"room": room(tt.spawnX)})
+			var rec solveRecorder
+			s, err := NewScene(nil, load, "room", WithPuzzles(rec.solved, rec.onSolved))
+			if err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+
+			run(t, s, tt.frames...)
+
+			got := []bool{s.board.Pressed(2), s.board.Pressed(3), s.board.Pressed(4)}
+			if !slices.Equal(got, tt.wantPressed) {
+				t.Errorf("tiles 2, 3, 4 pressed %v; want %v", got, tt.wantPressed)
+			}
+			if open := s.board.DoorOpen(5); open != (tt.want != nil) {
+				t.Errorf("door open %v; want %v", open, tt.want != nil)
+			}
+			if !slices.Equal(rec.got, tt.want) {
+				t.Errorf("solved sink got %v; want %v", rec.got, tt.want)
+			}
+		})
+	}
+}
