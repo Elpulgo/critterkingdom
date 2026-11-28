@@ -4,9 +4,6 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/vector"
-
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
 
@@ -14,10 +11,8 @@ import (
 var (
 	waterDeep   = color.NRGBA{0x00, 0x99, 0xdb, 0xff}
 	stoneGrey   = color.NRGBA{0x8b, 0x9b, 0xb4, 0xff}
-	stoneLight  = color.NRGBA{0xc0, 0xcb, 0xdc, 0xff}
 	barkBrown   = color.NRGBA{0x73, 0x3e, 0x39, 0xff}
 	flowerHeart = color.NRGBA{0xfe, 0xae, 0x34, 0xff}
-	petalWhite  = color.NRGBA{0xff, 0xff, 0xff, 0xff}
 	petalPink   = color.NRGBA{0xf6, 0x75, 0x7a, 0xff}
 	ink         = color.NRGBA{0x18, 0x14, 0x25, 0xff}
 	cocoa       = color.NRGBA{0x3e, 0x27, 0x31, 0xff}
@@ -78,10 +73,8 @@ const (
 )
 
 // drawTileArt handles map types that do not yet have exported artwork.
-func drawTileArt(p *pen, kind string, x, y, w, h float64, row int) {
+func drawTileArt(p *pen, kind string, x, y, w, h float64) {
 	switch kind {
-	case "wall":
-		drawWall(p, x, y, w, h, row)
 	case "roof":
 		drawRoof(p, x, y, w, h)
 	case "door":
@@ -89,30 +82,6 @@ func drawTileArt(p *pen, kind string, x, y, w, h float64, row int) {
 	default:
 		p.rect(x, y, w, h, missingTile)
 	}
-}
-
-// drawFlower draws four round petals around a heart.
-func drawFlower(p *pen, x, y float64, petal color.NRGBA) {
-	p.circle(x-0.9, y, 0.7, petal)
-	p.circle(x+0.9, y, 0.7, petal)
-	p.circle(x, y-0.9, 0.7, petal)
-	p.circle(x, y+0.9, 0.7, petal)
-	p.circle(x, y, 0.6, flowerHeart)
-}
-
-// drawWall draws a stone wall of two brick courses. row offsets the vertical
-// joints of every other tile row, so a tall wall looks bonded.
-func drawWall(p *pen, x, y, w, h float64, row int) {
-	p.rect(x, y, w, h, stoneGrey)
-	mortar := stoneLight
-	p.rect(x, y+h/2-0.3, w, 0.6, mortar)
-	p.rect(x, y+h-0.6, w, 0.6, mortar)
-	shift := 0.0
-	if row%2 != 0 {
-		shift = w / 4
-	}
-	p.rect(x+w/4+shift-0.3, y, 0.6, h/2, mortar)
-	p.rect(x+w*3/4-shift-0.3, y+h/2, 0.6, h/2, mortar)
 }
 
 // drawRoof draws red roof shingles: two rows of rounded tiles with a dark
@@ -147,16 +116,9 @@ const (
 	// stickArc is how far the stick sweeps over one swing, in radians: from
 	// 60 degrees to one side of the swing's direction to 60 to the other.
 	stickArc = 2 * math.Pi / 3
-	// stickFrom and stickTo are where the stick starts and ends along its
-	// direction, and stickWidth how thick it is.
-	stickFrom  = 3
-	stickTo    = 12
-	stickWidth = 1.4
-	// swooshInner and swooshOuter are the radii of the swoosh band, and
-	// swooshSteps how many pieces its arc is drawn in.
-	swooshInner = 7
-	swooshOuter = 14
-	swooshSteps = 8
+	// stickFrom and stickTo are where the stick starts and ends along its direction.
+	stickFrom = 3
+	stickTo   = 12
 	// swooshAlpha is the swoosh's opacity at the start of a swing; it fades
 	// to nothing by the end.
 	swooshAlpha = 0.7
@@ -180,87 +142,6 @@ func stickDir(dir geom.Vec, progress float64) geom.Vec {
 		v.X = -v.X
 	}
 	return v
-}
-
-// drawSwing draws a swing along dir at progress, from 0 to 1, from the world
-// point origin: a fading swoosh band over the arc the stick has swept so
-// far, and the stick on top of it where stickDir says it points now.
-func drawSwing(p *pen, origin, dir geom.Vec, progress float64) {
-	if progress > 0 {
-		xy := make([]float64, 0, 4*(swooshSteps+1))
-		for i := 0; i <= swooshSteps; i++ {
-			v := stickDir(dir, progress*float64(i)/swooshSteps)
-			xy = append(xy, origin.X+swooshOuter*v.X, origin.Y+swooshOuter*v.Y)
-		}
-		for i := swooshSteps; i >= 0; i-- {
-			v := stickDir(dir, progress*float64(i)/swooshSteps)
-			xy = append(xy, origin.X+swooshInner*v.X, origin.Y+swooshInner*v.Y)
-		}
-		p.polygon(fade(white, swooshAlpha*(1-progress)), xy...)
-	}
-	v := stickDir(dir, progress)
-	n := geom.Vec{X: -v.Y, Y: v.X}.Scale(stickWidth / 2)
-	from, to := origin.Add(v.Scale(stickFrom)), origin.Add(v.Scale(stickTo))
-	p.polygon(barkBrown,
-		from.X+n.X, from.Y+n.Y, to.X+n.X, to.Y+n.Y,
-		to.X-n.X, to.Y-n.Y, from.X-n.X, from.Y-n.Y)
-}
-
-// drawSparkle draws sparkleCount four-point stars around a rare critter whose
-// body is centred on x, y. Each star grows and shrinks in turn as t, in
-// seconds, goes on; phase shifts the twinkle so neighbouring critters do not
-// twinkle in step.
-func drawSparkle(p *pen, x, y, t, phase float64) {
-	for i := range sparkleCount {
-		a := 2 * math.Pi * float64(i) / sparkleCount
-		sx := x + 7*math.Cos(a-math.Pi/2)
-		sy := y + 6*math.Sin(a-math.Pi/2)
-		size := math.Sin(sparklePace*t + phase + a)
-		if size <= 0 {
-			continue // this star is between twinkles
-		}
-		drawStar(p, sx, sy, 2.2*size, sparkle)
-	}
-}
-
-// drawItem draws a generic star for items without a dedicated icon.
-func drawItem(p *pen, x, y, t float64) {
-	p.ellipse(x, y+1, 4, 1.5, shadow)
-	size := 0.75 + 0.25*math.Sin(sparklePace*t)
-	drawStar(p, x, y-3, 4*size, sparkle)
-}
-
-// drawStar draws a four-point star centred on x, y whose points are r from
-// its centre.
-func drawStar(p *pen, x, y, r float64, clr color.NRGBA) {
-	in := r * 0.3
-	p.polygon(clr,
-		x, y-r, x+in, y-in,
-		x+r, y, x+in, y+in,
-		x, y+r, x-in, y+in,
-		x-r, y, x-in, y-in,
-	)
-}
-
-// drawPoofFlowers draws the ring of flowers a defeated enemy poofs into,
-// around x, y.
-func drawPoofFlowers(p *pen, x, y float64) {
-	for i := 0; i < 6; i++ {
-		a := math.Pi * float64(i) / 3
-		petal := petalWhite
-		if i%2 != 0 {
-			petal = petalPink
-		}
-		drawFlower(p, x+9*math.Cos(a), y+7*math.Sin(a), petal)
-	}
-}
-
-// drawSweatDrop draws a drop of sweat, a waterdrop pointing up, centred on
-// x, y.
-func drawSweatDrop(p *pen, x, y float64) {
-	p.polygon(waterDeep, x-1.4, y, x, y-3, x+1.4, y)
-	p.circle(x, y+0.3, 1.5, waterDeep)
-	p.circle(x-0.4, y, 0.5, white)
 }
 
 // drawGlowBlob draws a glow-blob the Grub spat, filling the box r: a soft
@@ -293,31 +174,6 @@ func bossStarRow(viewW float64, total int) []geom.Rect {
 		}
 	}
 	return row
-}
-
-// fillBubble fills a speech bubble with rounded corners of radius r. The
-// bubble is w by h, centred on x, with its bottom edge at bottom. Its tail is
-// tail long and points down at tailX, kept clear of the corners.
-func fillBubble(dst *ebiten.Image, x, bottom, w, h, r, tailX, tail float32, clr color.Color) {
-	left, right, top := x-w/2, x+w/2, bottom-h
-	tailX = max(left+r+tail, min(tailX, right-r-tail))
-	var p vector.Path
-	p.MoveTo(left+r, top)
-	p.LineTo(right-r, top)
-	p.ArcTo(right, top, right, top+r, r)
-	p.LineTo(right, bottom-r)
-	p.ArcTo(right, bottom, right-r, bottom, r)
-	p.LineTo(tailX+tail, bottom)
-	p.LineTo(tailX, bottom+tail)
-	p.LineTo(tailX-tail, bottom)
-	p.LineTo(left+r, bottom)
-	p.ArcTo(left, bottom, left, bottom-r, r)
-	p.LineTo(left, top+r)
-	p.ArcTo(left, top, left+r, top, r)
-	p.Close()
-	op := &vector.DrawPathOptions{AntiAlias: true}
-	op.ColorScale.ScaleWithColor(clr)
-	vector.FillPath(dst, &p, nil, op)
 }
 
 // fade returns c with its opacity multiplied by a, from 0 to 1.

@@ -15,11 +15,9 @@ import (
 
 // Colours for interface elements that are still drawn in code.
 var (
-	warmTaupe     = color.NRGBA{0xc2, 0x85, 0x69, 0xff}
-	portraitPeach = color.NRGBA{0xe8, 0xb7, 0x96, 0xff}
-	cocoa         = color.NRGBA{0x3e, 0x27, 0x31, 0xff}
-	white         = color.NRGBA{0xff, 0xff, 0xff, 0xff}
-	poppyRed      = color.NRGBA{0xe4, 0x3b, 0x44, 0xff}
+	cocoa    = color.NRGBA{0x3e, 0x27, 0x31, 0xff}
+	white    = color.NRGBA{0xff, 0xff, 0xff, 0xff}
+	poppyRed = color.NRGBA{0xe4, 0x3b, 0x44, 0xff}
 )
 
 // Sizes of the drawing, in CSS pixels; they are multiplied by the unit.
@@ -33,8 +31,6 @@ const (
 	choiceSize   = 24
 	choiceWeight = 600
 
-	cardRadius   = 12
-	cardOutline  = 2
 	buttonRadius = 14
 	// highlightOutline is the outline of the highlighted choice button.
 	highlightOutline = 4
@@ -68,8 +64,6 @@ func (d *Dialogue) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	engine.RequireImage(d.images, "panel")
 	drawPanelImage(screen, d.panels["panel"], l.Box, 16*u)
 
-	fillRoundRect(screen, l.Portrait, cardRadius*u, portraitPeach)
-	strokeRoundRect(screen, l.Portrait, cardRadius*u, cardOutline*u, warmTaupe)
 	portrait := d.portraits[d.Face()]
 	if portrait == nil {
 		portrait = d.portraits["neutral"]
@@ -205,20 +199,10 @@ func roundRect(r geom.Rect, radius float64) *vector.Path {
 	return &p
 }
 
-func fillRoundRect(dst *ebiten.Image, r geom.Rect, radius float64, clr color.Color) {
-	fillPath(dst, roundRect(r, radius), clr)
-}
-
 // strokeRoundRect outlines r, rounded to radius, with a line width wide
 // that lies inside r, so the outline does not grow the shape.
 func strokeRoundRect(dst *ebiten.Image, r geom.Rect, radius, width float64, clr color.Color) {
 	strokePath(dst, roundRect(r.Inset(width/2), radius-width/2), width, clr)
-}
-
-func fillPath(dst *ebiten.Image, p *vector.Path, clr color.Color) {
-	op := &vector.DrawPathOptions{AntiAlias: true}
-	op.ColorScale.ScaleWithColor(clr)
-	vector.FillPath(dst, p, nil, op)
 }
 
 // strokePath draws p with a line width wide, with round ends and corners.

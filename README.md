@@ -230,9 +230,12 @@ Characters are built from parts that the game moves in code, not from drawn
 frames. The fox, villagers, enemies, boss and wild critters use exported parts;
 villagers also have dialogue portraits. The existing maps use exported ground
 tiles, decor and props where matching art exists. Dialogue panels and buttons,
-touch controls, boss stars and item icons use exported UI art. Some effects and
-other interface elements still use placeholders. Replaced character, scenery
-and interface artwork requires its PNGs; the old shape fallbacks are removed.
+touch controls, boss stars, item icons and the talk indicator use exported UI
+art. The stick swing, flower and sparkle effects and the Grub's sweat emote
+also use exported art. Unmatched graphics such as the Grub's projectiles, map
+roofs and doors, and the dialogue close cross are still drawn in code, as are
+dynamic lighting and shadows. Replaced character, scenery and interface
+artwork requires its PNGs; the old shape fallbacks are removed.
 
 A character's own data file, `assets/data/rigs/<id>.json`, picks its motions,
 sizes and speeds. Making another player selectable still requires game work. Its

@@ -1,6 +1,7 @@
 package assets_test
 
 import (
+	"image"
 	"math/rand/v2"
 	"strings"
 	"testing"
@@ -98,6 +99,10 @@ func TestMissingRequiredArtworkIsReported(t *testing.T) {
 		remove              func(*world.WorldArt)
 	}{
 		{"scenery", "village", "props/tree", func(a *world.WorldArt) { delete(a.Images, "props/tree") }},
+		{"effect", "village", "effects/swoosh_arc", func(a *world.WorldArt) { delete(a.Images, "effects/swoosh_arc") }},
+		{"flower dimensions", "village", "effects/flower_burst", func(a *world.WorldArt) {
+			a.Images["effects/flower_burst"] = image.NewNRGBA(image.Rect(0, 0, 32, 32))
+		}},
 		{"villager", "village", npc, func(a *world.WorldArt) { delete(a.Villagers, npc) }},
 		{"enemy", "testroom", enemies[0].Sprite, func(a *world.WorldArt) { delete(a.Creatures, enemies[0].Sprite) }},
 		{"boss", "grubroom", "enemies/grumbling_grub", func(a *world.WorldArt) { delete(a.Creatures, "enemies/grumbling_grub") }},

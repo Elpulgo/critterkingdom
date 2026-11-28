@@ -45,7 +45,7 @@ func TestWorldArtCoversCreaturesAndInterface(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"panel", "button", "button_pressed", "checkmark", "paw_button", "joystick_ring", "joystick_knob", "arrow_next", "star_full", "star_empty", "icons/berry_64", "icons/hat_64"} {
+	for _, key := range []string{"panel", "button", "button_pressed", "checkmark", "paw_button", "joystick_ring", "joystick_knob", "arrow_next", "star_full", "star_empty", "icons/berry_64", "icons/hat_64", "icons/star_64", "icons/stick_64", "icons/speech_32"} {
 		if images[key] == nil || images[key].Bounds().Empty() {
 			t.Errorf("missing UI image %q", key)
 		}

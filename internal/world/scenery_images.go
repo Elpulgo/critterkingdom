@@ -28,7 +28,8 @@ func WorldImageNames() []string {
 		"props/mushroom_off", "props/mushroom_on", "props/bramble", "props/plank_bridge",
 		"props/bed", "props/table", "props/shelf", "props/rug",
 		"props/room_door_open", "props/room_door_locked", "props/sunflower_checkpoint",
-		"emotes/exclamation", "emotes/zzz", "effects/spore_cloud",
+		"emotes/exclamation", "emotes/zzz", "emotes/sweat",
+		"effects/spore_cloud", "effects/swoosh_arc", "effects/flower_burst", "effects/hit_spark",
 	}
 }
 
@@ -56,7 +57,7 @@ func (s *Scene) prepareWorldArt() error {
 	for _, sheet := range []struct {
 		name string
 		min  int
-	}{{"outdoor", 9}, {"indoor", 3}, {"cave", 4}} {
+	}{{"outdoor", 60}, {"indoor", 3}, {"cave", 4}} {
 		img := s.scenery["tiles/"+sheet.name]
 		if img == nil {
 			return fmt.Errorf("missing tiles/%s", sheet.name)
@@ -79,6 +80,11 @@ func (s *Scene) prepareWorldArt() error {
 		s.scenery["tree_bottom"] = tree.SubImage(image.Rect(0, 192, 256, 384)).(*ebiten.Image)
 		s.scenery["tree_top"] = tree.SubImage(image.Rect(0, 0, 256, 192)).(*ebiten.Image)
 	}
+	flower := s.scenery["effects/flower_burst"]
+	if b := flower.Bounds(); b.Dx() != 192 || b.Dy() != 192 {
+		return fmt.Errorf("effects/flower_burst has invalid dimensions %v", b)
+	}
+	s.scenery["effects/flower"] = flower.SubImage(image.Rect(52, 52, 140, 140)).(*ebiten.Image)
 	return nil
 }
 
@@ -122,7 +128,7 @@ func sceneryKey(biome, kind string, col, row int) string {
 		if biome == "house" {
 			return "tile/indoor/2"
 		}
-		return ""
+		return "tile/outdoor/59"
 	case "tree":
 		return "tree_bottom"
 	case "tree_top":
@@ -148,7 +154,7 @@ func sceneryKey(biome, kind string, col, row int) string {
 func drawScenery(p *pen, art map[string]*ebiten.Image, biome, kind string, x, y, w, h float64, col, row int) {
 	key := sceneryKey(biome, kind, col, row)
 	if key == "" {
-		drawTileArt(p, kind, x, y, w, h, row)
+		drawTileArt(p, kind, x, y, w, h)
 		return
 	}
 	drawWorldImage(p, engine.RequireImage(art, key), x, y, w, h)

@@ -4,8 +4,39 @@ import (
 	"math"
 	"testing"
 
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
+
+func TestSwingStickImageTracksSwingEndpoints(t *testing.T) {
+	p := &pen{c: engine.Canvas{Scale: 3, OffX: 11, OffY: 17}, camera: geom.Vec{X: 2, Y: 4}}
+	img := ebiten.NewImage(128, 128)
+	origin := geom.Vec{X: 30, Y: 40}
+	for _, dir := range []geom.Vec{{X: 1}, {X: -1}, {Y: 1}, {Y: -1}, {X: 0.6, Y: 0.8}} {
+		for _, progress := range []float64{0, 0.5, 1} {
+			g := swingStickTransform(p, img, origin, dir, progress)
+			v := stickDir(dir, progress)
+			for _, end := range []struct{ x, y, distance float64 }{{28, 102, stickFrom}, {98, 26, stickTo}} {
+				x, y := g.Apply(end.x, end.y)
+				want := origin.Add(v.Scale(end.distance)).Sub(p.camera).Scale(p.c.Scale).Add(geom.Vec{X: p.c.OffX, Y: p.c.OffY})
+				if !nearVec(geom.Vec{X: x, Y: y}, want) {
+					t.Errorf("direction %v progress %v: got (%v, %v), want %v", dir, progress, x, y, want)
+				}
+			}
+		}
+	}
+}
+
+func TestTalkBubbleStaysWithinScreen(t *testing.T) {
+	for _, head := range []geom.Vec{{X: 0, Y: 0}, {X: 250, Y: 160}, {X: 568, Y: 320}} {
+		r := talkBubbleBox(head.X, head.Y, 568, 320, 1)
+		if r.Min.X < 8 || r.Min.Y < 8 || r.Max.X > 560 || r.Max.Y > 312 {
+			t.Errorf("head %v: bubble outside screen: %v", head, r)
+		}
+	}
+}
 
 func TestBossStarRow_FiveEqualStarsSitSideBySideCentredAtTheTopOfTheView(t *testing.T) {
 	// 240 view pixels is the narrowest view the engine shows; 480 the widest.

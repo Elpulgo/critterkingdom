@@ -304,7 +304,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 	}
 	if rendering || s.uiImages != nil {
-		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/berry_64", "icons/hat_64"); err != nil {
+		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/berry_64", "icons/hat_64", "icons/star_64", "icons/stick_64", "icons/speech_32"); err != nil {
 			return nil, fmt.Errorf("world UI art: %w", err)
 		}
 	}
@@ -1303,14 +1303,14 @@ func (s *Scene) drawPlayer() {
 	swinging := p.Swinging() && !napping
 	behind := swinging && p.Facing == entity.FacingUp
 	if behind {
-		drawSwing(&s.pen, p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
+		s.drawSwing(p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
 	}
 	if len(poses) > 0 && s.characterImages == nil {
 		panic("missing player character images")
 	}
 	drawCharacterImages(&s.pen, p.Pos, poses, s.characterImages)
 	if swinging && !behind {
-		drawSwing(&s.pen, p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
+		s.drawSwing(p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
 	}
 	if napping {
 		top := -float64(critterHeight)
@@ -1342,7 +1342,7 @@ func (s *Scene) drawWild(w *wildCritter) {
 	if w.Rare {
 		// The spawn id shifts each critter's twinkle so rare critters side
 		// by side do not twinkle in step.
-		drawSparkle(&s.pen, w.Pos.X, sparkleY, s.elapsed, float64(w.id))
+		s.drawSparkle(w.Pos.X, sparkleY, s.elapsed, float64(w.id))
 	}
 	if w.Noticing() {
 		s.drawWorldImage("emotes/exclamation", w.Pos.X-4, noticeY, 8, 8)
@@ -1351,9 +1351,8 @@ func (s *Scene) drawWild(w *wildCritter) {
 
 // DrawUI draws the title, the boss's row of stars while a boss is fighting
 // (see BossStars and bossStarsAlpha) and, unless the critter is napping, the
-// "…" bubble over the villager the paw would talk to at full screen
-// resolution, in the
-// current language of i18n.
+// speech icon over the villager the paw would talk to at full screen
+// resolution.
 func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if s.titleAlpha > 0 {
 		s.drawTitle(screen, ui)
@@ -1391,15 +1390,10 @@ func (s *Scene) drawTitle(screen *ebiten.Image, ui engine.UI) {
 	engine.DrawText(screen, title, s.titleFace, x, y, text.AlignCenter, fade(white, s.titleAlpha))
 }
 
-// drawTalkBubble draws a small bubble with three dots above n's head, kept
-// on the screen when n is near an edge. The dots are drawn rather than
-// written, so the bubble needs no glyph or text.
+// drawTalkBubble draws the speech icon above n's head, kept on screen near edges.
 func (s *Scene) drawTalkBubble(screen *ebiten.Image, ui engine.UI, i int) {
 	n := s.npcs[i]
 	u := ui.Unit
-	w, h, tail, margin := 44*u, 22*u, 7*u, 8*u
-	dot, gap := 3*u, 10*u
-
 	top := -float64(villagerHeight)
 	if s.villagerAnim[i] != nil {
 		view, _ := n.Facing.View()
@@ -1407,15 +1401,16 @@ func (s *Scene) drawTalkBubble(screen *ebiten.Image, ui engine.UI, i int) {
 	}
 	head := n.Pos.Sub(s.camera).Add(geom.Vec{Y: top - 1})
 	hx, hy := ui.View.ViewToScreen(head)
-	sw := float64(screen.Bounds().Dx())
-	x := math.Max(w/2+margin, math.Min(hx, sw-w/2-margin))
-	bottom := math.Max(hy-tail, h+margin)
+	r := talkBubbleBox(hx, hy, float64(screen.Bounds().Dx()), float64(screen.Bounds().Dy()), u)
+	engine.DrawImageRect(screen, engine.RequireImage(s.uiImages, "icons/speech_32"), r.Min.X, r.Min.Y, r.Max.X-r.Min.X, r.Max.Y-r.Min.Y, 1)
+}
 
-	fillBubble(screen, float32(x), float32(bottom), float32(w), float32(h), float32(10*u), float32(hx), float32(tail), white)
-	cy := float32(bottom - h/2)
-	for k := -1.0; k <= 1; k++ {
-		vector.FillCircle(screen, float32(x+k*gap), cy, float32(dot), cocoa, true)
-	}
+func talkBubbleBox(hx, hy, screenW, screenH, unit float64) geom.Rect {
+	margin := 8 * unit
+	size := math.Max(0, math.Min(48*unit, math.Min(screenW-2*margin, screenH-2*margin)))
+	x := math.Max(margin, math.Min(hx-size*0.3, screenW-margin-size))
+	y := math.Max(margin, math.Min(hy-size*0.9, screenH-margin-size))
+	return geom.Rect{Min: geom.Vec{X: x, Y: y}, Max: geom.Vec{X: x + size, Y: y + size}}
 }
 
 // feetInView returns where the critter's feet are in the view.

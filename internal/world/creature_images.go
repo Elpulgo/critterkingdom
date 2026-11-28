@@ -49,7 +49,7 @@ func (s *Scene) drawEnemy(e *entity.Enemy) {
 	s.pen.ellipse(e.Pos.X, e.Pos.Y, 6, 2, shadow)
 	drawCharacterParts(&s.pen, feet, poses, art.images, face)
 	if e.Defeated() {
-		drawPoofFlowers(&s.pen, e.Pos.X, e.Pos.Y-combat.EnemySize/2)
+		s.drawPoofFlowers(e.Pos.X, e.Pos.Y-combat.EnemySize/2)
 	}
 	if e.Asleep() {
 		s.drawSleepMark(e.Pos.X+5, e.Pos.Y+posedPartsTop(poses)-1)
@@ -99,14 +99,14 @@ func (s *Scene) drawGrub(g *entity.Grub) {
 	s.pen.ellipse(g.Pos.X, g.Pos.Y, 14, 3, shadow)
 	drawCharacterParts(&s.pen, feet, poses, art.images, face)
 	if stage == combat.GrubSulk {
-		drawSweatDrop(&s.pen, feet.X-10, feet.Y-18)
+		s.drawWorldImage("emotes/sweat", feet.X-14, feet.Y-22, 8, 8)
 		s.drawSleepMark(feet.X+8, feet.Y+posedPartsTop(poses)-1)
 	}
 	if stage == combat.GrubSpit {
 		s.pen.ellipse(feet.X, feet.Y-8, 1.4, 1.7, ink)
 	}
 	if g.Friend() {
-		drawPoofFlowers(&s.pen, feet.X, feet.Y-12)
+		s.drawPoofFlowers(feet.X, feet.Y-12)
 	}
 }
 
@@ -161,13 +161,18 @@ func (s *Scene) drawItem(it ItemSpawn) {
 	case "grandmas_hat":
 		key = "icons/hat_64"
 	}
+	size := 12.0
 	if key == "" {
-		drawItem(&s.pen, it.Pos.X, it.Pos.Y, s.elapsed)
-		return
+		key = "icons/star_64"
+		size = 8 * (0.75 + 0.25*math.Sin(sparklePace*s.elapsed))
 	}
 	img := engine.RequireImage(s.uiImages, key)
 	s.pen.ellipse(it.Pos.X, it.Pos.Y+1, 4, 1.5, shadow)
-	drawWorldImage(&s.pen, img, it.Pos.X-6, it.Pos.Y-11, 12, 12)
+	if key == "icons/star_64" {
+		drawWorldImage(&s.pen, img, it.Pos.X-size/2, it.Pos.Y-3-size/2, size, size)
+	} else {
+		drawWorldImage(&s.pen, img, it.Pos.X-6, it.Pos.Y-11, size, size)
+	}
 }
 
 func (s *Scene) drawBossStars(screen *ebiten.Image, ui engine.UI, left, total int, alpha float64) {
