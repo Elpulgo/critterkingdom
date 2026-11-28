@@ -551,7 +551,9 @@ func (s *Scene) followWarp() error {
 // audio, if any, hears whether the critter walked this tick, and plays the
 // sounds of a swing starting, a swing hitting or defeating enemies and a
 // hazard taking a petal (see startSwing, updateEnemies and hurtCritter),
-// each at most once per tick. It returns an
+// each at most once per tick. Each enemy a swing hits and the critter, when a
+// hazard takes a petal, get a pop of particles, and each defeated enemy a
+// poof of flowers and hearts; they age by f.DT every tick. It returns an
 // error when that warp's target map or spawn does not exist, or the map has
 // an enemy without a definition or an unknown boss.
 func (s *Scene) Update(f engine.Frame) error {
@@ -1161,8 +1163,8 @@ func (s *Scene) NightTint() bool {
 // DrawWorld draws the ground and decor layers, room doors, props, checkpoint
 // sunflowers, items, villagers, wild critters, enemies and bosses back to
 // front by the Y of their feet (see drawOrder), then the enemies' spores, the
-// bosses' glow-blobs and the above layer. Night tint and map darkness are
-// drawn over the world.
+// bosses' glow-blobs, the pops and poofs under way (see drawEffects) and the
+// above layer. Night tint and map darkness are drawn over the world.
 func (s *Scene) DrawWorld(c engine.Canvas) {
 	c.Image.Fill(ink)
 	s.pen.begin(c, s.camera)
