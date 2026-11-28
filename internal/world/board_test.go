@@ -74,11 +74,11 @@ func checkBlock(t *testing.T, b *Board, objectID int, want Cell) {
 	}
 }
 
-func TestBoard_ABlockCannotBePushedIntoAWallOffTheMapIntoAnotherBlockAMushroomOrAClosedDoor(t *testing.T) {
+func TestBoard_ABlockCannotBePushedIntoAWallOffTheMapIntoAnotherBlockAMushroomAStandingPotOrAClosedDoor(t *testing.T) {
 	// Blocks 1 (1,0), 2 (1,1), 3 (2,1), 4 (3,2), 7 (5,0) and 8 (1,3); the
 	// door 5 on (4,2) stays closed because its switch 6 on (5,3) carries no
-	// block. The mushroom 9 on (0,3) is solid; the step tile 10 on (2,3) and
-	// the switch are not.
+	// block. The mushroom 9 on (0,3) and the pot 11 on (4,0) are solid; the
+	// step tile 10 on (2,3) and the switch are not.
 	m := boardMap(t, []string{
 		"#.....",
 		"......",
@@ -95,6 +95,7 @@ func TestBoard_ABlockCannotBePushedIntoAWallOffTheMapIntoAnotherBlockAMushroomOr
 		cellObject(8, "push_block", 1, 3),
 		cellObject(9, "mushroom", 0, 3, strProp("puzzle", "shrooms"), numProp("order", 1), strProp("colour", "red")),
 		cellObject(10, "step_tile", 2, 3, strProp("puzzle", "steps"), numProp("order", 1)),
+		cellObject(11, "pot", 4, 0),
 	)
 	startCells := map[int]Cell{1: {1, 0}, 2: {1, 1}, 3: {2, 1}, 4: {3, 2}, 7: {5, 0}, 8: {1, 3}}
 
@@ -109,6 +110,7 @@ func TestBoard_ABlockCannotBePushedIntoAWallOffTheMapIntoAnotherBlockAMushroomOr
 		{"into another block", Cell{1, 1}, entity.FacingRight},
 		{"into a closed door", Cell{3, 2}, entity.FacingRight},
 		{"into a mushroom", Cell{1, 3}, entity.FacingLeft},
+		{"into a standing pot", Cell{5, 0}, entity.FacingLeft},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -120,7 +122,7 @@ func TestBoard_ABlockCannotBePushedIntoAWallOffTheMapIntoAnotherBlockAMushroomOr
 				checkBlock(t, b, id, c)
 			}
 			checkWalls(t, b.Walls(),
-				"##...#",
+				"##..##",
 				".##...",
 				"...##.",
 				"##....",
@@ -424,4 +426,92 @@ func TestBoard_AMushroomOrTilePuzzleRememberedAsSolvedStartsAllLitOrPressedWithI
 	if got := b.TakeSolved(); len(got) != 0 {
 		t.Errorf("TakeSolved() = %v; want none for remembered puzzles", got)
 	}
+}
+
+func TestBoard_ALiftedPotFreesItsCellForABlockAndGivesUpWhatItHidOnlyOnce(t *testing.T) {
+	// The block 1 on (0,1) faces the pot 2 on (2,1), which hides a key; the
+	// pot 3 on (4,1) hides nothing.
+	m := boardMap(t, []string{
+		".....",
+		".....",
+		".....",
+	},
+		cellObject(1, "push_block", 0, 1),
+		cellObject(2, "pot", 2, 1, strProp("holds", "key")),
+		cellObject(3, "pot", 4, 1),
+	)
+	b := NewBoard(m, BoardStart{})
+
+	if !b.Push(Cell{0, 1}, entity.FacingRight) {
+		t.Fatal("Push((0,1), right) = false; want true")
+	}
+	if b.Push(Cell{1, 1}, entity.FacingRight) {
+		t.Error("Push((1,1), right) = true into a standing pot; want false")
+	}
+	if !b.PotStanding(2) {
+		t.Error("PotStanding(2) = false before lifting; want true")
+	}
+
+	if holds, ok := b.Lift(2); holds != "key" || !ok {
+		t.Errorf("Lift(2) = %q, %v; want \"key\", true", holds, ok)
+	}
+	if b.PotStanding(2) {
+		t.Error("PotStanding(2) = true after lifting; want false")
+	}
+	checkWalls(t, b.Walls(),
+		".....",
+		".#..#",
+		".....",
+	)
+	if holds, ok := b.Lift(2); holds != "" || ok {
+		t.Errorf("second Lift(2) = %q, %v; want \"\", false", holds, ok)
+	}
+	if holds, ok := b.Lift(3); holds != "" || !ok {
+		t.Errorf("Lift(3) of an empty pot = %q, %v; want \"\", true", holds, ok)
+	}
+
+	if !b.Push(Cell{1, 1}, entity.FacingRight) {
+		t.Error("Push((1,1), right) = false onto the cell of a lifted pot; want true")
+	}
+	checkBlock(t, b, 1, Cell{2, 1})
+}
+
+func TestBoard_AKeyDoorBlocksTheWayUntilUnlockedAndADoorRememberedAsOpenStartsOpen(t *testing.T) {
+	// Key doors 1 on (1,0) and 2 on (3,0); door 3 on (1,2) opens only by
+	// puzzle "gate", whose switch 4 is on (4,2).
+	m := boardMap(t, []string{
+		".....",
+		".....",
+		".....",
+	},
+		cellObject(1, "door", 1, 0, boolProp("key", true)),
+		cellObject(2, "door", 3, 0, boolProp("key", true)),
+		cellObject(3, "door", 1, 2, strProp("puzzle", "gate")),
+		cellObject(4, "flower_switch", 4, 2, strProp("puzzle", "gate")),
+	)
+	b := NewBoard(m, BoardStart{OpenDoors: []int{2}})
+
+	if b.DoorOpen(1) || !b.DoorOpen(2) {
+		t.Errorf("DoorOpen(1) = %v, DoorOpen(2) = %v; want false, true", b.DoorOpen(1), b.DoorOpen(2))
+	}
+	checkWalls(t, b.Walls(),
+		".#...",
+		".....",
+		".#...",
+	)
+
+	if b.Unlock(3) {
+		t.Error("Unlock(3) of a puzzle door = true; want false")
+	}
+	if !b.Unlock(1) {
+		t.Error("Unlock(1) = false; want true")
+	}
+	if !b.DoorOpen(1) || b.DoorOpen(3) {
+		t.Errorf("after unlocking: DoorOpen(1) = %v, DoorOpen(3) = %v; want true, false", b.DoorOpen(1), b.DoorOpen(3))
+	}
+	checkWalls(t, b.Walls(),
+		".....",
+		".....",
+		".#...",
+	)
 }

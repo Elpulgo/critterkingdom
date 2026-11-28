@@ -13,6 +13,9 @@ type BoardStart struct {
 	// its mushrooms lit and its step tiles pressed, and it is not reported
 	// through TakeSolved.
 	Solved []string
+	// OpenDoors lists the Tiled object ids of doors already opened, such as
+	// key doors unlocked earlier. Such a door starts open.
+	OpenDoors []int
 }
 
 // Board holds the live state of the puzzle pieces of one map, and its own
@@ -22,7 +25,8 @@ type BoardStart struct {
 type Board struct {
 	// base is the map's own collision grid; it is never changed.
 	base *Grid
-	// walls is base plus every block, mushroom and closed door.
+	// walls is base plus every block, mushroom, standing pot and closed
+	// door.
 	walls      *Grid
 	cols, rows int
 
@@ -32,6 +36,7 @@ type Board struct {
 	switches      map[string][]Cell
 	switchPuzzles []string
 	doors         []door
+	pots          []pot
 	// ordered lists the mushrooms and step tiles in layer order, each with
 	// the solve order of its puzzle.
 	ordered []orderedPiece
@@ -54,14 +59,21 @@ type orderedPiece struct {
 	seq   *puzzle.Sequence
 }
 
+// pot is a pot and whether it has been lifted.
+type pot struct {
+	piece  PuzzlePiece
+	lifted bool
+}
+
 // door is a door and whether it is open.
 type door struct {
 	piece PuzzlePiece
 	open  bool
 }
 
-// NewBoard builds the board of map m: blocks on their cells, doors closed,
-// every puzzle unsolved except those start lists. A switch puzzle whose
+// NewBoard builds the board of map m: blocks on their cells, pots standing,
+// doors closed except those start lists, every puzzle unsolved except those
+// start lists. A switch puzzle whose
 // switches all carry a block in the map's own layout is solved, and reported
 // through TakeSolved, from the start.
 func NewBoard(m *Map, start BoardStart) *Board {
@@ -91,6 +103,9 @@ func NewBoard(m *Map, start BoardStart) *Board {
 			if p.Kind == Mushroom {
 				b.walls.SetSolid(p.Min.Col, p.Min.Row, true)
 			}
+		case Pot:
+			b.pots = append(b.pots, pot{piece: p})
+			b.walls.SetSolid(p.Min.Col, p.Min.Row, true)
 		case Door:
 			b.doors = append(b.doors, door{piece: p})
 			b.setDoorCells(p, true)
@@ -122,6 +137,11 @@ func NewBoard(m *Map, start BoardStart) *Board {
 			for i := 0; i < counts[id]; i++ {
 				s.Press(i)
 			}
+		}
+	}
+	for _, id := range start.OpenDoors {
+		if i := b.doorIndex(id); i >= 0 {
+			b.openDoor(i)
 		}
 	}
 	b.checkSwitches()
@@ -163,7 +183,7 @@ func (b *Board) onSwitch(c Cell, id string) bool {
 }
 
 // Walls returns the board's collision grid: the map's own grid with every
-// block, every mushroom and every closed door solid; switches and step tiles
+// block, every mushroom, every standing pot and every closed door solid; switches and step tiles
 // are not solid. It changes as blocks move and doors open; the map's grid is
 // never changed.
 func (b *Board) Walls() *Grid {
@@ -184,8 +204,8 @@ func (b *Board) BlockCell(objectID int) (Cell, bool) {
 // Push moves the block standing on from one cell the way dir points and
 // reports whether it moved. Nothing moves when from holds no block, or the
 // cell behind the block is outside the map, solid in the map's own grid, or
-// holds another block, a mushroom or a closed door. A block may come to rest
-// on a switch or a step tile; a switch puzzle whose switches all carry a
+// holds another block, a mushroom, a standing pot or a closed door. A block
+// may come to rest on a switch, a step tile or the cell of a lifted pot; a switch puzzle whose switches all carry a
 // block is then solved and its doors open.
 func (b *Board) Push(from Cell, dir entity.Facing) bool {
 	i := b.blockAt(from)
@@ -283,12 +303,54 @@ func (b *Board) Solved(puzzleID string) bool {
 // DoorOpen reports whether the door with Tiled object id objectID is open.
 // It is false for a closed door and for an id that is no door.
 func (b *Board) DoorOpen(objectID int) bool {
-	for _, d := range b.doors {
-		if d.piece.ObjectID == objectID {
-			return d.open
+	i := b.doorIndex(objectID)
+	return i >= 0 && b.doors[i].open
+}
+
+// Lift lifts the standing pot with Tiled object id objectID: its cell goes
+// back to what the map's own grid says, and what the pot hid is returned
+// ("", "heart" or a catalog item id) with ok true. A pot already lifted, or an
+// id that is no pot, returns "" and false and changes nothing.
+func (b *Board) Lift(objectID int) (holds string, ok bool) {
+	for i := range b.pots {
+		p := &b.pots[i]
+		if p.piece.ObjectID != objectID {
+			continue
+		}
+		if p.lifted {
+			return "", false
+		}
+		p.lifted = true
+		c := p.piece.Min
+		b.walls.SetSolid(c.Col, c.Row, b.base.Solid(c.Col, c.Row))
+		return p.piece.Holds, true
+	}
+	return "", false
+}
+
+// PotStanding reports whether the pot with Tiled object id objectID still
+// stands. It is false for a lifted pot and for an id that is no pot.
+func (b *Board) PotStanding(objectID int) bool {
+	for _, p := range b.pots {
+		if p.piece.ObjectID == objectID {
+			return !p.lifted
 		}
 	}
 	return false
+}
+
+// Unlock opens the key door with Tiled object id objectID and reports
+// whether it is a key door; an already open one stays open. A puzzle door,
+// or an id that is no door, returns false and stays as it is: only its
+// puzzle opens a puzzle door. Unlock does not check for a key; whoever calls
+// it has handed one over.
+func (b *Board) Unlock(objectID int) bool {
+	i := b.doorIndex(objectID)
+	if i < 0 || !b.doors[i].piece.Key {
+		return false
+	}
+	b.openDoor(i)
+	return true
 }
 
 // TakeSolved returns the puzzle ids solved since the last call, in the order
@@ -342,14 +404,33 @@ func (b *Board) checkSwitches() {
 
 // openSolvedDoors opens every closed door whose puzzle is solved.
 func (b *Board) openSolvedDoors() {
-	for i := range b.doors {
-		d := &b.doors[i]
-		if d.open || d.piece.Puzzle == "" || !b.solved[d.piece.Puzzle] {
-			continue
+	for i, d := range b.doors {
+		if d.piece.Puzzle != "" && b.solved[d.piece.Puzzle] {
+			b.openDoor(i)
 		}
-		d.open = true
-		b.setDoorCells(d.piece, false)
 	}
+}
+
+// doorIndex returns the index of the door with Tiled object id objectID, or
+// -1.
+func (b *Board) doorIndex(objectID int) int {
+	for i, d := range b.doors {
+		if d.piece.ObjectID == objectID {
+			return i
+		}
+	}
+	return -1
+}
+
+// openDoor opens door i; its cells go back to what the map's own grid says.
+// An open door is left as it is.
+func (b *Board) openDoor(i int) {
+	d := &b.doors[i]
+	if d.open {
+		return
+	}
+	d.open = true
+	b.setDoorCells(d.piece, false)
 }
 
 // setDoorCells makes every cell of door p solid when closed is true, and
