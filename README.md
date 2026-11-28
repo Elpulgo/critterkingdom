@@ -23,6 +23,7 @@ make run ARGS=-lang=en # in English instead of Swedish
 make run ARGS='-map meadow'  # start on another map from assets/maps
 make run ARGS='-map dark_test'  # start on the dark test map, lit by the lantern
 make run ARGS='-map testroom'  # start in the test room with one of each enemy
+make run ARGS='-map puzzle_test'  # start on the puzzle test map, one room per puzzle
 make run ARGS='-preset little-explorer'  # gentler, fewer enemies (default explorer)
 make run ARGS=-peaceful  # every enemy sleeps and never attacks
 make serve            # play in a browser at http://localhost:8080/web/
@@ -59,12 +60,23 @@ Every reload rebuilds the game, so edit, save and reload the tablet.
 
 ## Controls
 
-| Input | Move | Paw, say hello |
+| Input | Move | Paw |
 |---|---|---|
 | Touch | Tap where to walk, or hold and lead the critter. It walks around anything in the way, and if you tap something solid or out of reach it walks as near as it can get. With `?pad=1`, drag on the left half. | The paw button at the bottom right, shown after the first touch |
 | Keyboard | Arrows or WASD | Space, Enter or E |
 | Gamepad | Left stick or d-pad | A, the bottom face button |
 | Mouse | Click where to walk, or hold and lead, the same as touch | |
+
+The paw acts on what is in front of the critter: it talks to a villager,
+picks up an item, pushes a block one cell, lights a mushroom, lifts a pot to
+carry over its head, or opens a key door by using up a key the critter has
+picked up. With nothing in front it goes to bed when the bed is in reach,
+and otherwise the critter hops and says hello. While the critter carries a
+pot, the paw always throws it the way the critter faces, and the pot breaks
+where it lands. Walking straight into a block for a moment (0.3 seconds),
+with the stick, the keys or a held finger, also pushes it one cell, and
+again after each further moment, but not while carrying a pot. Walking onto
+a step tile presses it, and walking onto what a lifted pot hid picks it up.
 
 Esc, Tab, Start and Y are the menu buttons. Nothing opens yet. In a debug
 build, F3 shows and hides the overlay.
@@ -104,6 +116,43 @@ custom properties:
 An enemy object without `enemy` stops the map from loading. On Explorer
 every enemy object appears; on Little Explorer those with `explorer_only`
 set to true are left out, at the start, after a warp and after a nap.
+
+Puzzle pieces are objects in the `objects` layer too. A piece stands on the
+cell under the middle of its rectangle; a door covers every cell its
+rectangle touches. Pieces of one puzzle share the same `puzzle` id, and a
+door with that id opens when the puzzle is solved. These are the types and
+their custom properties:
+
+| Type | Properties | What it is |
+|---|---|---|
+| `push_block` | `puzzle` (string, optional) | A block the critter pushes one cell at a time. It stops at a wall, the map's edge, another block, a mushroom, a standing pot or a closed door, and it may stand on a switch or a step tile. With `puzzle`, it starts on that puzzle's switches when the puzzle is already solved |
+| `flower_switch` | `puzzle` (string) | Pressed while a block stands on it. The puzzle is solved when all its switches are pressed at once, and stays solved |
+| `mushroom` | `puzzle` (string), `order` (int), `colour` (string: `red`, `blue`, `yellow`, `green` or `purple`) | Lit by the paw. Lit in `order` it solves the puzzle; a wrong one puts every mushroom of the puzzle out again |
+| `painting` | `puzzle` (string) | Shows the colours of its puzzle's mushrooms from left to right in `order` |
+| `step_tile` | `puzzle` (string), `order` (int) | Pressed by walking onto it, drawn with as many dots as its `order`. Pressed in `order` it solves the puzzle; a wrong one lets every tile of the puzzle up again |
+| `pot` | `holds` (string, optional: `heart` or an item id) | Lifted by the paw and thrown with the next paw. What it hides is left on its cell; a heart restores one petal |
+| `door` | `key` (bool) or `puzzle` (string) | Closes off the cells it covers. A `key` door opens when the critter paws it with a `key` picked up, and uses the key up; a `puzzle` door opens when its puzzle is solved |
+
+Blocks, mushrooms, standing pots and closed doors are solid; switches, step
+tiles, paintings and open doors are not. A wrong first press counts as the
+first press of a new try. The map stops loading, with an error naming the
+object id, when a piece lies outside the map; a `flower_switch`, `mushroom`,
+`painting` or `step_tile` has no `puzzle`; an `order` is not a whole number of
+at least 1, or the orders of one puzzle repeat or skip a number; a `mushroom`
+has no known `colour` or one already used in its puzzle; one puzzle mixes
+switches, mushrooms and step tiles; a `push_block`'s puzzle has no switch; a
+`painting`'s puzzle has no mushroom; a `door` has no area, has both or
+neither of `key` and `puzzle`, or names a puzzle no switch, mushroom or step
+tile has; or two solid pieces share a cell. `make test` also checks the real
+maps: each pot holds `heart` or an item in `assets/data/items.json`, and no
+piece stands on a solid cell of the collision layer or on a player spawn.
+
+Solved puzzles, opened key doors and collected keys are remembered until the
+game is closed. A puzzle that is not solved yet, and every pot, starts over
+each time the critter enters the map or wakes from a nap, so a block pushed
+into a corner comes back. The `puzzle_test` map has one room of each:
+a block and a switch, three mushrooms and a painting, step tiles, pots of
+which one hides the key, and a room behind a key door.
 
 In a debug build (`make run TAGS=debug`) the overlay outlines every spawn
 zone of the current map in red, next to the outline of where you may walk,
