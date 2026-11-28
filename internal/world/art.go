@@ -341,8 +341,10 @@ func drawCritter(p *pen, feet geom.Vec, poses []anim.PartPose) {
 // the world point origin: ears are fur triangles standing on the bottom of
 // their box, eyes are dark ovals, the muzzle is a cream oval, feet and the
 // nose are cocoa ovals, and the body, head, tail and any part without a shape
-// of its own are fur ovals.
+// of its own are fur ovals. Every colour is blended toward white by the
+// part's Flash.
 func drawPart(p *pen, origin geom.Vec, pp anim.PartPose) {
+	fur, cream, ink, cocoa := whiten(fur, pp.Flash), whiten(cream, pp.Flash), whiten(ink, pp.Flash), whiten(cocoa, pp.Flash)
 	b := pp.Box
 	c := b.Min.Add(b.Max).Scale(0.5)
 	w, h := b.Max.X-b.Min.X, b.Max.Y-b.Min.Y
@@ -739,6 +741,14 @@ func fillBubble(dst *ebiten.Image, x, bottom, w, h, r, tailX, tail float32, clr 
 	op := &vector.DrawPathOptions{AntiAlias: true}
 	op.ColorScale.ScaleWithColor(clr)
 	vector.FillPath(dst, &p, nil, op)
+}
+
+// whiten returns c blended toward white by k, from 0 (c itself) to 1 (white),
+// keeping its opacity.
+func whiten(c color.NRGBA, k float64) color.NRGBA {
+	k = math.Max(0, math.Min(1, k))
+	mix := func(v uint8) uint8 { return uint8(math.Round(float64(v) + (255-float64(v))*k)) }
+	return color.NRGBA{R: mix(c.R), G: mix(c.G), B: mix(c.B), A: c.A}
 }
 
 // fade returns c with its opacity multiplied by a, from 0 to 1.
