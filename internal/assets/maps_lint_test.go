@@ -215,11 +215,12 @@ func TestEmbeddedMaps_VillageJoinsTheHouseAndTheMeadowBothWays(t *testing.T) {
 		got[name] = dests
 	}
 	want := map[string][]string{
-		"dark_test": {},
-		"house":     {"village/from_house"},
-		"meadow":    {"village/from_meadow"},
-		"testroom":  {},
-		"village":   {"house/from_village", "meadow/from_village"},
+		"dark_test":   {},
+		"house":       {"village/from_house"},
+		"meadow":      {"village/from_meadow"},
+		"puzzle_test": {},
+		"testroom":    {},
+		"village":     {"house/from_village", "meadow/from_village"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("warps by map = %v; want %v", got, want)
@@ -365,6 +366,36 @@ func TestEmbeddedMaps_EveryItemIsKnownBelongsToAnExistingQuestAndCanBeWalkedTo(t
 				reached := openCellsReachableFrom(m, int(s.pos.X/m.TileSize), int(s.pos.Y/m.TileSize))
 				if !reached[[2]int{col, row}] {
 					t.Errorf("map %s: item object %d (%s) at %v cannot be walked to from spawn %q", name, it.ObjectID, it.ItemID, it.Pos, s.name)
+				}
+			}
+		}
+	}
+}
+
+func TestEmbeddedMaps_PotsHideAHeartOrAKnownItemAndPuzzlePiecesStandOnOpenGroundOffEverySpawn(t *testing.T) {
+	catalog, err := assets.LoadItems()
+	if err != nil {
+		t.Fatalf("LoadItems: %v", err)
+	}
+	for name, m := range loadEmbeddedMaps(t) {
+		spawnCells := make(map[world.Cell]string)
+		for _, s := range spawnsOf(m) {
+			spawnCells[world.Cell{Col: int(s.pos.X / m.TileSize), Row: int(s.pos.Y / m.TileSize)}] = s.name
+		}
+		for _, p := range m.Puzzles() {
+			if p.Kind == world.Pot && p.Holds != "" && p.Holds != "heart" {
+				if _, ok := catalog.Item(p.Holds); !ok {
+					t.Errorf("map %s: pot object %d holds %q, which is neither heart nor an item items.json defines", name, p.ObjectID, p.Holds)
+				}
+			}
+			for row := p.Min.Row; row <= p.Max.Row; row++ {
+				for col := p.Min.Col; col <= p.Max.Col; col++ {
+					if m.Collision.Solid(col, row) {
+						t.Errorf("map %s: %s object %d stands on cell (%d, %d), which the collision layer makes solid", name, p.Kind, p.ObjectID, col, row)
+					}
+					if s, ok := spawnCells[world.Cell{Col: col, Row: row}]; ok {
+						t.Errorf("map %s: %s object %d stands on cell (%d, %d), where spawn %q puts the critter", name, p.Kind, p.ObjectID, col, row, s)
+					}
 				}
 			}
 		}

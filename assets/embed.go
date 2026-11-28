@@ -5,8 +5,9 @@ package assets
 import "embed"
 
 // FS holds the embedded files, such as fonts/Fredoka.ttf, the Tiled maps
-// maps/*.tmj (village, house, meadow, dark_test, and testroom with one of each
-// enemy), which internal/assets.MapNames lists, the item catalog
+// maps/*.tmj (village, house, meadow, dark_test, testroom with one of each
+// enemy, and puzzle_test with one room per puzzle), which
+// internal/assets.MapNames lists, the item catalog
 // data/items.json, the enemy definitions data/enemies.json, the string tables
 // data/strings/sv.json and data/strings/en.json, critters.json, the fox's
 // character data data/rigs/fox.json with its placeholder part sheet
