@@ -78,7 +78,7 @@ func (s *Scene) updateWildCritters(dt float64) {
 				continue // tried again next tick
 			}
 			e := entity.NewWild(pos, z.Rect, s.rng)
-			e.Walls = s.m.Collision
+			e.Walls = s.walls
 			e.Rare = sp.Rare
 			wild = append(wild, &wildCritter{Wild: e, id: sp.ID, species: sp.Species, zone: z.ID})
 		}
@@ -100,7 +100,7 @@ func (s *Scene) openPointIn(r geom.Rect) (geom.Vec, bool) {
 			X: r.Min.X + s.rng.Float64()*size.X,
 			Y: r.Min.Y + s.rng.Float64()*size.Y,
 		}
-		if s.walkable.Contains(p) && s.m.Collision.boxOpen(critterFeet(p)) {
+		if s.walkable.Contains(p) && s.walls.boxOpen(critterFeet(p)) {
 			return p, true
 		}
 	}

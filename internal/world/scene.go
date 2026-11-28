@@ -78,9 +78,13 @@ type Interaction struct {
 // last petal it naps: it wakes at the spot it entered the map at with full
 // petals, and the enemies reset.
 type Scene struct {
-	load     MapLoader
-	mapName  string // the name m was loaded under
-	m        *Map
+	load    MapLoader
+	mapName string // the name m was loaded under
+	m       *Map
+	// walls is the scene's own copy of m's collision grid: the critter, the
+	// villagers, the enemies, the wild critters and pointer routing all walk
+	// on it, so it can be changed without changing m.
+	walls    *Grid
 	bounds   geom.Rect // the whole map, in world pixels
 	walkable geom.Rect // where the critter's feet may go so its box stays inside bounds
 	player   *entity.Player
@@ -231,8 +235,9 @@ func (s *Scene) now() time.Duration {
 // spawnEnemies builds the enemies of m's enemy objects, each at its start
 // position with full hit points and the stats of the scene's preset, reading
 // the scene's clock, and asleep in Peaceful mode. On Little Explorer it leaves
-// out the objects marked explorer_only. It returns an error naming the object
-// id and the enemy id for an enemy without a definition.
+// out the objects marked explorer_only. The enemies get no walls: whoever puts
+// them in the scene gives them the scene's. It returns an error naming the
+// object id and the enemy id for an enemy without a definition.
 func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 	var enemies []*entity.Enemy
 	for _, mk := range m.Enemies() {
@@ -247,7 +252,6 @@ func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s object %d: %w", objectsLayer, mk.ObjectID, err)
 		}
-		e.Walls = m.Collision
 		if s.peaceful {
 			e.Sleep()
 		}
@@ -258,7 +262,8 @@ func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 
 // setMap makes m, loaded as name, the scene's map, with the critter entering
 // it at entrance and enemies as its enemies: its size bounds the critter, the
-// enemies and the camera, its collision grid stops them and the villagers, and
+// enemies and the camera, a copy of its collision grid stops them and the
+// villagers, and
 // its npc objects replace the villagers of the map before, and its music
 // track is asked for. It tells the area sink that the critter arrived on
 // name.
@@ -274,10 +279,14 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 		Min: geom.Vec{X: feetMarginX, Y: feetMarginTop},
 		Max: geom.Vec{X: size.X - feetMarginX, Y: size.Y},
 	}
-	s.player.Walls = m.Collision
+	s.walls = m.Collision.Clone()
+	s.player.Walls = s.walls
 	s.player.Place(entrance)
 	s.entrance = entrance
 	s.enemies = enemies
+	for _, e := range enemies {
+		e.Walls = s.walls
+	}
 	s.resetWildCritters()
 	// A tapped villager belongs to the map before.
 	s.tapTarget = nil
@@ -288,7 +297,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 		// is the same every time the map is entered.
 		rng := rand.New(rand.NewPCG(uint64(sp.ObjectID), 0))
 		n := entity.NewNPC(sp.ID, sp.Pos, sp.Area, rng)
-		n.Walls = m.Collision
+		n.Walls = s.walls
 		s.npcs = append(s.npcs, n)
 	}
 	clear(s.taken)
@@ -388,7 +397,7 @@ func (s *Scene) Update(f engine.Frame) error {
 // the critter's box fits in p's cell.
 func (s *Scene) walkToPointer(p geom.Vec) {
 	tap := s.walkable.Clamp(p)
-	g := s.m.Collision
+	g := s.walls
 	if g == nil || g.TileSize <= 0 {
 		s.player.WalkTo(tap)
 		return
@@ -654,6 +663,9 @@ func (s *Scene) nap() error {
 	// A tapped villager is no longer walked to after a nap.
 	s.tapTarget = nil
 	s.enemies = enemies
+	for _, e := range enemies {
+		e.Walls = s.walls
+	}
 	s.health.Wake()
 	s.awaitRelease = true
 	return nil
