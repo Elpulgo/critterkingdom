@@ -1,0 +1,88 @@
+package main
+
+import (
+	"fmt"
+	"log"
+
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
+
+	"github.com/Elpulgo/critterkingdom/internal/critter"
+	"github.com/Elpulgo/critterkingdom/internal/engine"
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
+	"github.com/Elpulgo/critterkingdom/internal/minigame"
+	"github.com/Elpulgo/critterkingdom/internal/session"
+	"github.com/Elpulgo/critterkingdom/internal/world"
+)
+
+// snacker opens Snack Time as an overlay on the scene stack when the critter
+// paws a wild critter, and applies how the round ends: a befriended critter
+// unlocks its species' sticker in the session, and a critter that hops off
+// leaves the scene.
+type snacker struct {
+	font    *text.GoTextFaceSource
+	catalog *inventory.Catalog
+	session *session.Session
+	// sounds plays the overlay's sound effects; nil is silent.
+	sounds minigame.Sounds
+	// stack and scene are filled in once the scene exists, as for the
+	// talker.
+	stack *engine.Stack
+	scene *world.Scene
+}
+
+// encounter is the world's wild encounter sink: it pushes a round of Snack
+// Time with the pawed critter, offering snackChoices. Nothing is taken from
+// the inventory, so it opens whatever the critter carries, and it opens again
+// for a critter whose species is already befriended. A catalog that cannot
+// give three snacks is logged and opens nothing.
+func (s *snacker) encounter(e world.WildEncounter) {
+	snacks, err := snackChoices(e.Species, s.catalog)
+	if err != nil {
+		log.Printf("snack time with %q: %v", e.Species.ID, err)
+		return
+	}
+	s.stack.Push(minigame.NewSnackTime(s.font, e.Species, snacks, s.sounds, func(out critter.Outcome) {
+		switch out {
+		case critter.Befriended:
+			s.session.Befriend(e.Species.ID)
+		case critter.HoppedOff:
+			// The scene is paused under the overlay, so the critter is
+			// gone on its first update after Snack Time closes.
+			s.scene.RemoveWildCritter(e.ID)
+		}
+	}))
+}
+
+// snackChoices returns the three snacks Snack Time offers a critter of
+// species sp: the snack it likes and the first two other snacks of catalog,
+// in catalog order, so each snack keeps its place on the screen. Only items
+// marked as snacks are offered, and never a key item. It is an error when the
+// critter likes no snack of catalog or catalog has fewer than three.
+func snackChoices(sp *critter.Species, catalog *inventory.Catalog) ([3]inventory.Item, error) {
+	var snacks [3]inventory.Item
+	offerable := func(it inventory.Item) bool { return it.Snack && !it.Key }
+	if liked, ok := catalog.Item(sp.Likes); !ok || !offerable(liked) {
+		return snacks, fmt.Errorf("species %q likes %q, which is not a snack in the item catalog", sp.ID, sp.Likes)
+	}
+	n, others := 0, 0
+	for _, it := range catalog.Items() {
+		if n == len(snacks) {
+			break
+		}
+		if !offerable(it) {
+			continue
+		}
+		if it.ID != sp.Likes {
+			if others == len(snacks)-1 {
+				continue
+			}
+			others++
+		}
+		snacks[n] = it
+		n++
+	}
+	if n < len(snacks) {
+		return snacks, fmt.Errorf("the item catalog has %d snacks; Snack Time offers %d", n, len(snacks))
+	}
+	return snacks, nil
+}
