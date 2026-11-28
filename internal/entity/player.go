@@ -26,6 +26,21 @@ const (
 	// hurtSize is the width and height of the critter's sprite box that its
 	// hurt-box is cut from, with its bottom centre at Pos.
 	hurtSize = 16.0
+
+	// SwingTime is how long a swing of the stick lasts, in seconds. The
+	// critter stands still for all of it.
+	SwingTime = 0.25
+	// StickLength is how far the stick reaches from the swing's origin, in
+	// world pixels.
+	StickLength = 14.0
+	// swingOriginHeight is how far above the feet a swing starts: the centre
+	// of the critter's hurt-box.
+	swingOriginHeight = hurtSize / 2
+
+	// swingSlack absorbs float rounding in summed frame times, so a swing
+	// lasts exactly SwingTime of update time: fifteen 1/60 s ticks add up to
+	// a hair under 0.25.
+	swingSlack = 1e-9
 )
 
 // Walls stops the critter from walking through solid scenery and slides it
@@ -45,6 +60,10 @@ type Player struct {
 	route []geom.Vec // points still to walk to, in order; empty when not walking
 	moved bool       // moved during the last update
 	hop   float64    // seconds left of the current hop
+
+	swinging bool     // a swing is under way
+	swingFor float64  // seconds the current swing has lasted
+	swingDir geom.Vec // unit vector the current swing goes along
 }
 
 // NewPlayer returns a critter standing at pos, facing the player.
@@ -137,15 +156,70 @@ func (p *Player) HopHeight() float64 {
 	return hopHeight * math.Sin(math.Pi*(1-p.hop/HopTime))
 }
 
+// Swing starts a swing of the stick along dir and turns the critter to face
+// the larger part of dir. A zero dir swings along the current facing. It does
+// nothing and returns false while a swing is already under way.
+func (p *Player) Swing(dir geom.Vec) bool {
+	if p.swinging {
+		return false
+	}
+	if dir.IsZero() {
+		dir = p.Facing.Dir()
+	} else {
+		p.Facing = facingAlong(dir)
+	}
+	p.swinging = true
+	p.swingFor = 0
+	p.swingDir = dir.Normalized()
+	return true
+}
+
+// Swinging reports whether a swing is under way.
+func (p *Player) Swinging() bool {
+	return p.swinging
+}
+
+// SwingProgress returns how far the current swing has got, from 0 when it
+// starts to 1 at its end, and 0 when the critter is not swinging.
+func (p *Player) SwingProgress() float64 {
+	if !p.swinging {
+		return 0
+	}
+	return math.Min(1, p.swingFor/SwingTime)
+}
+
+// SwingDir returns the unit vector the current or last swing goes along, and
+// the zero vector before the first swing.
+func (p *Player) SwingDir() geom.Vec {
+	return p.swingDir
+}
+
+// SwingBox returns the area the stick reaches: combat.SwingBox from the
+// centre of the critter's hurt-box, 8 pixels above its feet, along SwingDir
+// with a stick of StickLength.
+func (p *Player) SwingBox() geom.Rect {
+	origin := geom.Vec{X: p.Pos.X, Y: p.Pos.Y - swingOriginHeight}
+	return combat.SwingBox(origin, p.swingDir, StickLength)
+}
+
 // Update moves the critter for dt seconds. A non-zero dir, from the keys, a
 // stick or the touch pad, walks that way and cancels the whole walk route. A
 // walk heads for the route's next point and, on reaching it, goes on to the
 // one after from the next update; a step that walls block (moving less than a
 // tenth of what was meant) drops the whole route. The critter's feet never
 // leave area, and a route point outside it is walked to the nearest point
-// inside.
+// inside. During a swing the critter stands still: neither dir nor the walk
+// route moves or turns it, and the route is kept for after the swing.
 func (p *Player) Update(dt float64, dir geom.Vec, area geom.Rect) {
 	p.hop = math.Max(0, p.hop-dt)
+	if p.swinging {
+		p.swingFor += dt
+		if p.swingFor >= SwingTime-swingSlack {
+			p.swinging = false
+		}
+		p.moved = false
+		return
+	}
 
 	step := WalkSpeed * dt
 	next := p.Pos
