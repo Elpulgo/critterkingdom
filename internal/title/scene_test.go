@@ -33,14 +33,14 @@ func (s *started) start(slot int, c save.Critter) {
 }
 
 // newScene opens the title on store, showing every text through lookup.
-func newScene(t *testing.T, store save.Store, lookup func(string) string) (*title.Scene, *started) {
+func newScene(t *testing.T, store save.Store, lookup func(string) string, opts ...title.Option) (*title.Scene, *started) {
 	t.Helper()
 	font, err := assets.LoadFont()
 	if err != nil {
 		t.Fatalf("LoadFont: %v", err)
 	}
 	got := &started{}
-	s, err := title.NewScene(font, store, lookup, nil, got.start)
+	s, err := title.NewScene(font, store, lookup, nil, got.start, opts...)
 	if err != nil {
 		t.Fatalf("NewScene: %v", err)
 	}
@@ -144,6 +144,51 @@ func TestScene_TappingThroughANewGameOnAnEmptySlotStartsWithThoseChoicesAndFills
 	slot := save.ReadSlots(store)[1]
 	if slot.State != save.SlotFilled || slot.Critter != want {
 		t.Fatalf("slot 2 in the store is %+v, want filled with %+v", slot, want)
+	}
+}
+
+func TestScene_TypeANameOnATabletAsksThePromptAndACancelKeepsTheNameScreen(t *testing.T) {
+	cases := []struct {
+		name string
+		// answer is what the prompt gives back; ok false is a cancel.
+		answer string
+		ok     bool
+		// then is tapped after the prompt; -1 taps nothing.
+		then int
+		want save.Critter
+	}{
+		{name: "a name given in the prompt starts the game with it", answer: "  Måns ", ok: true, then: -1,
+			want: save.Critter{Name: "Måns", Species: "hedgehog", Colour: "brown"}},
+		{name: "a cancelled prompt leaves the preset names to pick from", ok: false, then: 1,
+			want: save.Critter{Name: "Nova", Species: "hedgehog", Colour: "brown"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store := save.FileStore{Dir: t.TempDir()}
+			// The prompt stands in for the browser's window.prompt.
+			asked := 0
+			ask := func(string) (string, bool) { asked++; return tc.answer, tc.ok }
+			s, got := newScene(t, store, i18n.T, title.WithNamePrompt(ask))
+			step(t, s, tap(t, title.Slots, title.ButtonSlot, 0))
+			step(t, s, tap(t, title.Species, title.ButtonSpecies, 2)) // hedgehog
+			step(t, s, tap(t, title.Colour, title.ButtonCoat, 0))     // brown
+
+			step(t, s, tap(t, title.Name, title.ButtonTypeName, 0))
+			if asked != 1 {
+				t.Fatalf("the prompt was asked %d times, want once", asked)
+			}
+			if !tc.ok && got.calls != 0 {
+				t.Fatalf("a cancelled prompt started the game with %+v", got.critter)
+			}
+			if tc.then >= 0 {
+				step(t, s, tap(t, title.Name, title.ButtonName, tc.then))
+			}
+
+			if got.calls != 1 || got.slot != 1 || got.critter != tc.want {
+				t.Fatalf("start called %d times, last with slot %d and %+v; want once with slot 1 and %+v",
+					got.calls, got.slot, got.critter, tc.want)
+			}
+		})
 	}
 }
 

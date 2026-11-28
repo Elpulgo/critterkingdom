@@ -143,7 +143,7 @@ func main() {
 		titleScene, _ := title.NewScene(font, store, i18n.T, sound, func(slot int, c save.Critter) {
 			log.Printf("slot %d: playing %s %s %q", slot, c.Colour, c.Species, c.Name)
 			talk.stack.SetBase(newWorld(world.WithCritter(c.Species, c.Colour)))
-		})
+		}, title.WithNamePrompt(namePrompt()))
 		talk.stack = engine.NewStack(titleScene)
 	} else {
 		talk.stack = engine.NewStack(newWorld())

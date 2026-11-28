@@ -35,10 +35,14 @@ type Sounds interface {
 // highlighted one. Menu steps one screen back. Every press plays TapSound,
 // except on a slot that cannot be read, which does nothing.
 //
-// On the Name screen the type-a-name button starts typing: typed characters
-// and Backspace edit the name, and Enter or a second press of the button
-// confirms it. While typing, Move and Paw are ignored, so the letters W, A,
-// S, D and E and the space bar type rather than steer or press.
+// On the Name screen the type-a-name button asks for a name through the
+// prompt given with WithNamePrompt, the browser's own text prompt in the
+// browser build: a name given there is confirmed, and a cancelled prompt
+// leaves the Name screen up. Without a prompt the button starts typing on a
+// hardware keyboard: typed characters and Backspace edit the name, and Enter
+// or a second press of the button confirms it. While typing, Move and Paw
+// are ignored, so the letters W, A, S, D and E and the space bar type rather
+// than steer or press.
 //
 // Once the model yields a result, start is called once with the slot and
 // the critter, and every further Update does nothing.
@@ -47,6 +51,9 @@ type Scene struct {
 	text   func(key string) string
 	sounds Sounds
 	start  func(slot int, c save.Critter)
+	// askName asks for a name in a prompt of the platform's own, or is nil
+	// when names are typed on a hardware keyboard.
+	askName func(message string) (name string, ok bool)
 
 	// highlight is the index of the highlighted button in the current
 	// screen's Page.Buttons; it goes back to the first on a new screen.
@@ -68,6 +75,18 @@ type Scene struct {
 // A Scene is a base scene of the stack.
 var _ engine.Scene = (*Scene)(nil)
 
+// Option changes how NewScene sets up the title.
+type Option func(*Scene)
+
+// WithNamePrompt makes the type-a-name button ask for the name with ask
+// instead of reading a hardware keyboard, for screens with no keyboard such
+// as a tablet's browser, where the game passes window.prompt. ask shows
+// message and returns the name given and true, or false when the prompt was
+// cancelled. A nil ask keeps the keyboard.
+func WithNamePrompt(ask func(message string) (name string, ok bool)) Option {
+	return func(s *Scene) { s.askName = ask }
+}
+
 // NewScene returns the title over the slots and settings in store. font is
 // the game's font and text looks up string-table keys in the player's
 // language, i18n.T in the game. sounds plays TapSound and may be nil. start
@@ -75,7 +94,7 @@ var _ engine.Scene = (*Scene)(nil)
 //
 // Settings that cannot be read are replaced by the defaults and the error is
 // returned for logging; the scene is usable either way.
-func NewScene(font *text.GoTextFaceSource, store save.Store, text func(key string) string, sounds Sounds, start func(slot int, c save.Critter)) (*Scene, error) {
+func NewScene(font *text.GoTextFaceSource, store save.Store, text func(key string) string, sounds Sounds, start func(slot int, c save.Critter), opts ...Option) (*Scene, error) {
 	m, err := New(store)
 	s := &Scene{
 		model:       m,
@@ -87,6 +106,9 @@ func NewScene(font *text.GoTextFaceSource, store save.Store, text func(key strin
 		headingFace: engine.NewFace(font, headingSize, headingWeight),
 		labelFace:   engine.NewFace(font, labelSize, labelWeight),
 		nameFace:    engine.NewFace(font, nameSize, nameWeight),
+	}
+	for _, opt := range opts {
+		opt(s)
 	}
 	return s, err
 }
@@ -189,6 +211,12 @@ func (s *Scene) press(b Button) {
 	case ButtonName:
 		s.logErr(s.model.PickName(avatar.PresetNames()[b.Index]))
 	case ButtonTypeName:
+		if s.askName != nil {
+			if name, ok := s.askName(s.text("ui.title.type_name")); ok {
+				s.logErr(s.model.TypeName(name))
+			}
+			return
+		}
 		if s.typing {
 			s.confirmTyped()
 		} else {

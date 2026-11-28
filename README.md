@@ -102,9 +102,12 @@ on the title they step one screen back. In a debug build, F3 shows and hides
 the overlay.
 
 On the title, tap or click a button, or step a highlight through the buttons
-with Move and press it with Paw. "Type a name" reads a hardware keyboard:
-Backspace takes a letter off, and Enter or pressing the button again
-confirms the name, at most 12 letters.
+with Move and press it with Paw. "Type a name" asks for the name in the
+browser's own text box (`window.prompt`), which brings up the on-screen
+keyboard on a tablet; OK confirms the name and Cancel goes back to the
+preset names. On the desktop it reads the keyboard instead: Backspace takes
+a letter off, and Enter or pressing the button again confirms the name. A
+name keeps at most 12 letters, and an empty one becomes Pip.
 
 ## Maps
 
