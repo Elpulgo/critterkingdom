@@ -20,12 +20,34 @@ const owlDialogue = `{
   }
 }`
 
-// at returns conditions for a scene stuck at the given time of day.
-func at(tod critter.TimeOfDay) conditions {
-	return conditions{timeOfDay: func() critter.TimeOfDay { return tod }}
+const missingHatJSON = `{
+	"id": "missing_hat",
+	"giver": "grandma_hedgehog",
+	"title": {"en": "The Missing Hat", "sv": "Den försvunna hatten"},
+	"steps": [
+		{"type": "goto", "target": "meadow", "icon": "footsteps"},
+		{"type": "talk", "npc": "grandma_hedgehog", "icon": "speech"}
+	],
+	"reward": {"sticker": "hat_hero"}
+}`
+
+// hatSession returns a fresh session with the missing_hat quest, not started.
+func hatSession(t *testing.T) *session.Session {
+	t.Helper()
+	def, err := quest.Parse([]byte(missingHatJSON))
+	if err != nil {
+		t.Fatalf("quest.Parse: %v", err)
+	}
+	return session.New([]quest.Definition{def}, nil)
 }
 
-func TestTalk_ANightGatedNodeIsChosenOnlyAtNight_AndQuestNodesStayDormant(t *testing.T) {
+// at returns conditions for a scene stuck at the given time of day, with s
+// answering the quest conditions.
+func at(tod critter.TimeOfDay, s *session.Session) conditions {
+	return conditions{timeOfDay: func() critter.TimeOfDay { return tod }, quests: s}
+}
+
+func TestTalk_ANightGatedNodeIsChosenOnlyAtNight_AndQuestNodesAreAnsweredByTheSession(t *testing.T) {
 	d, err := dialogue.Parse([]byte(owlDialogue))
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
@@ -36,11 +58,12 @@ func TestTalk_ANightGatedNodeIsChosenOnlyAtNight_AndQuestNodesStayDormant(t *tes
 		want string
 	}{
 		{"at night the night node opens", critter.Night, "owl.night"},
-		{"by day the night and quest nodes are skipped", critter.Day, "owl.always"},
+		{"by day the night node is skipped for the quest node", critter.Day, "owl.quest"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			r, err := dialogue.Start(d, at(tc.tod), noQuests{})
+			s := hatSession(t)
+			r, err := dialogue.Start(d, at(tc.tod, s), s)
 			if err != nil {
 				t.Fatalf("Start: %v", err)
 			}
@@ -62,7 +85,8 @@ func TestTalk_AnUnknownTimeOfDayInAConditionIsAnError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	_, err = dialogue.Start(d, at(critter.Day), noQuests{})
+	s := hatSession(t)
+	_, err = dialogue.Start(d, at(critter.Day, s), s)
 	if err == nil {
 		t.Fatal("Start with {\"time\": \"noon\"} succeeded; want an error")
 	}
@@ -96,7 +120,7 @@ func TestTalk_AConversationAnswersTimeConditionsFromTheSceneAndQuestConditionsFr
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			r, err := dialogue.Start(d, talkConditions{time: at(tc.tod), session: play}, play)
+			r, err := dialogue.Start(d, talkConditions{time: at(tc.tod, play), session: play}, play)
 			if err != nil {
 				t.Fatalf("Start: %v", err)
 			}

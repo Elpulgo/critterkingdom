@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 
@@ -47,7 +46,7 @@ func (t *talker) interact(in world.Interaction) {
 		log.Printf("talk to %q: no dialogue file", in.NPC)
 		return
 	}
-	r, err := dialogue.Start(d, talkConditions{time: t.conditions, session: t.session}, t.session)
+	r, err := dialogue.Start(d, t.conditions, t.session)
 	if err != nil {
 		log.Printf("talk to %q: %v", in.NPC, err)
 		return
@@ -55,26 +54,13 @@ func (t *talker) interact(in world.Interaction) {
 	t.stack.Push(ui.NewDialogue(t.font, r, in.NPC, i18n.T))
 }
 
-// errNoQuests is returned for every dialogue action until quests are wired
-// in.
-var errNoQuests = errors.New("quest actions are not wired in yet")
-
-// noQuests stands in for the quest system as the dialogues' actions until it
-// is wired in: every action fails naming itself, so nothing is pretended to
-// have happened.
-type noQuests struct{}
-
-// Do fails, naming the action.
-func (noQuests) Do(a dialogue.Action) error {
-	return fmt.Errorf("action %s: %w", a, errNoQuests)
-}
-
 // conditions answers the dialogues' `if` conditions from the game's state.
 // A {"time": "day"} or {"time": "night"} condition holds when it names the
-// scene's time of day. Every other condition, such as a quest condition,
-// does not hold until its system is wired in, so the node stays dormant.
+// scene's time of day. Every other condition, such as a quest condition, is
+// answered by quests.
 type conditions struct {
 	timeOfDay func() critter.TimeOfDay
+	quests    dialogue.Conditions
 }
 
 // Holds reports whether c holds. A `time` condition naming anything but day
@@ -82,11 +68,11 @@ type conditions struct {
 func (cs conditions) Holds(c dialogue.Condition) (bool, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(c, &fields); err != nil {
-		return false, nil
+		return cs.quests.Holds(c)
 	}
 	raw, ok := fields["time"]
 	if !ok {
-		return false, nil
+		return cs.quests.Holds(c)
 	}
 	var want critter.TimeOfDay
 	if err := json.Unmarshal(raw, &want); err != nil {

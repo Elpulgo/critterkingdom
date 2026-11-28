@@ -3,6 +3,7 @@ package world
 import (
 	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
+	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
 
 // Option changes how NewScene sets up a scene.
@@ -82,8 +83,8 @@ func WithInteraction(sink func(Interaction)) Option {
 }
 
 // WithPreset spawns every enemy with the stats of the age preset p, as
-// combat.EnemyDef.ForPreset gives them. Without it enemies have their
-// Explorer, base, stats.
+// combat.EnemyDef.ForPreset gives them, and every boss with that preset's
+// speeds. Without it enemies and bosses have their Explorer, base, stats.
 func WithPreset(p combat.Preset) Option {
 	return func(s *Scene) {
 		s.preset = p
@@ -91,10 +92,27 @@ func WithPreset(p combat.Preset) Option {
 }
 
 // WithPeaceful puts every enemy the scene spawns to sleep, so none of them
-// ever moves or hurts the critter. They can still be defeated.
+// ever moves or hurts the critter. They can still be defeated. Every boss
+// spawns already hungry, with no star row, waiting to be fed.
 func WithPeaceful() Option {
 	return func(s *Scene) {
 		s.peaceful = true
+	}
+}
+
+// BossBefriended is a boss the critter has fed and made a friend: Boss is
+// the boss id and Sticker the id of the sticker it earns.
+type BossBefriended struct {
+	Boss    string
+	Sticker string
+}
+
+// WithBossBefriended gives the scene a sink that is called once for each
+// boss the critter befriends, on the tick the paw feeds it. A boss that
+// respawns as a friend is not reported again.
+func WithBossBefriended(sink func(BossBefriended)) Option {
+	return func(s *Scene) {
+		s.onBefriend = sink
 	}
 }
 
@@ -115,9 +133,23 @@ func WithItems(shown func(mapName string, it ItemSpawn) bool, picked func(mapNam
 // WithAreaEntered gives the scene a sink that is called with the map's name
 // each time the critter arrives on a map: once for the start map in NewScene
 // and once for the target map after each warp, but not when it wakes from a
-// nap.
+// nap, nor for the start map of a scene resumed with WithStartAt.
 func WithAreaEntered(sink func(mapName string)) Option {
 	return func(s *Scene) {
 		s.onAreaEntered = sink
+	}
+}
+
+// WithStartAt resumes a saved game: NewScene puts the critter's feet at pos on
+// the start map, as Scene.Position reported them, instead of at the map's
+// first player_spawn. When the critter's feet box at pos would stick out of
+// the map or overlap a solid cell, it starts at that spawn after all. Either
+// way the critter resumed rather than arrived, so the WithAreaEntered sink is
+// not told of the start map; warps afterwards are told as usual. The critter
+// also wakes from a nap where it started.
+func WithStartAt(pos geom.Vec) Option {
+	return func(s *Scene) {
+		s.startAt = pos
+		s.resume = true
 	}
 }

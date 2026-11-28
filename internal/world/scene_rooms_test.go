@@ -302,9 +302,12 @@ func napNow(t *testing.T, s *Scene) {
 	if !s.health.Hit(s.health.Petals()) || !s.health.Napping() {
 		t.Fatalf("taking all %d petals did not start a nap", s.health.Petals())
 	}
-	update(t, s, standFrame, 1)
+	s.napAt = s.now()
+	for tick := 0; s.health.Napping() && tick < 120; tick++ {
+		update(t, s, standFrame, 1)
+	}
 	if s.health.Napping() || s.health.Petals() != 3 {
-		t.Fatalf("after the nap tick: napping %v with %d petals; want awake with 3", s.health.Napping(), s.health.Petals())
+		t.Fatalf("after the nap: napping %v with %d petals; want awake with 3", s.health.Napping(), s.health.Petals())
 	}
 }
 

@@ -11,6 +11,17 @@
       {"motion": "patter", "parts": ["foot_right"], "size": 1, "period": 0.3, "phase": 0.5},
       {"motion": "wiggle", "parts": ["ear_left", "ear_right"], "size": 5, "period": 0.6},
       {"motion": "wiggle", "parts": ["tail"], "size": 12, "period": 0.6, "phase": 0.25}
+    ],
+    "swing": [
+      {"motion": "lean", "parts": ["body", "head"], "size": 10, "period": 0.25}
+    ],
+    "hurt": [
+      {"motion": "squash", "parts": ["body", "head"], "size": 0.2, "period": 0.2},
+      {"motion": "flash", "parts": ["body", "head", "muzzle", "nose", "ear_left", "ear_right", "eyes", "tail", "foot_left", "foot_right"], "period": 0.2}
+    ],
+    "nap": [
+      {"motion": "flatten", "parts": ["body", "head", "muzzle", "ear_left", "ear_right", "tail"], "size": 0.3},
+      {"motion": "flatten", "parts": ["eyes"], "size": 0.9}
     ]
   }
 }

@@ -200,7 +200,18 @@ regrow slowly (about one every 20 seconds), so nobody gets stuck weak.
 phases (roll across the room, spit slow glow-blobs, sulk when tired). It only
 takes hits while sulking. Its health is a row of five big stars, not a number.
 When beaten, it turns out it was only hungry: you give it a berry, it becomes a
-friend and a sticker.
+friend and a sticker. *Now:* the Grub is built and stands in the boss test
+room `grubroom` (`make run ARGS='-map grubroom'`), to the bouncy `boss` music
+loop. Each hit while it sulks takes exactly one star, whatever the weapon, and
+ends the sulk, so the next roll winds up and the fight takes five sulks; hits
+outside the sulk do nothing. The stick's swing hits it through
+`entity.Grub.Hit` when the swing box touches its hurt-box, but aim assist and
+tapping to fight do not target it yet. At zero stars it sits hungry, and a
+paw press next to it befriends it. The sticker is reported as a befriended
+event to the `world.WithBossBefriended` sink, where `cmd/game` plays the
+befriend sound. Feeding does not take a berry out of the session's inventory
+yet, and the sink does not unlock the sticker in it yet (follow-ups on #49).
+The Grub is remembered as a friend only while the game runs (saving is #46).
 
 **Weapons**: the Stick (start), then the Sturdy Stick (Glow Cave reward, two
 damage), then the Sparkle Wand (M8, shoots a slow sparkle for enemies that are
@@ -219,10 +230,18 @@ before the boss.
 **Age presets**: Little Explorer gives enemies one hit point, one petal of
 damage, slower speed and fewer per room. Explorer uses the values above.
 Peaceful mode puts every enemy to sleep for kids who just want to explore.
+*Now:* for the Grub, Little Explorer only slows its roll and its glow-blobs;
+its five stars, its damage and every telegraph and sulk time stay the same. In
+Peaceful mode the Grub starts already hungry, with no star row, and one paw
+press befriends it.
 
 **Data and code**: enemy stats, speed, telegraph time, drops and which
 behaviour they use live in `enemies.json`. The behaviours themselves (hop
 toward, charge, stationary puff, roll, fly in a wave) and each boss are code.
+*Now:* the Grumbling Grub is code, not an `enemies.json` entry: its phase
+script (roll wind-up, roll, spit wind-up, spit, sulk, then round again) is a
+clock-driven state machine in `internal/combat/grub.go`, and maps place it with
+a `boss` object (property `boss`: `grumbling_grub`) in the objects layer.
 
 ### 2.8 Session shape and saving
 
@@ -454,7 +473,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] World items (berries, hat), pickup, inventory with icons. *Now:* Grandma's hat and five berries lie in the meadow, and walking over or pawing one picks it up into the inventory; showing the inventory with icons in the backpack is left
 - [ ] HUD tracker with icon and counter; helper arrow; quest page in the backpack
 - [ ] Rewards and completion fanfare
-- [ ] Save and load with three slots, autosave, localStorage and file stores
+- [x] Save and load with three slots, autosave, localStorage and file stores. *Now:* the slot is chosen with `-slot` or `?slot=` and loaded at start; the slot picker and the "Continue" button come with the title screen in M7
 
 **Done when** "The Missing Hat" and "Berry Pie" play start to finish and survive a page reload.
 
@@ -472,7 +491,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 ### M5 Fights: "Brave little critter" (2 to 3 weeks)
 
 - [ ] `combat` package with tests: hitboxes, petals, damage, invulnerability, knockback, aim-assist cone
-- [ ] Player swing (three directions, mirrored), hurt and nap animations; paw logic (interact first, swing otherwise); tap-an-enemy on touch
+- [x] Player swing (three directions, mirrored), hurt and nap animations; paw logic (interact first, swing otherwise); tap-an-enemy on touch
 - [ ] Enemy framework: `enemies.json`, behaviour state machines with telegraphs; Sulky Slime, Thistle Beast, Grumpy Mushroom
 - [ ] Drops (hearts, snacks), slow petal regrowth, Big Petal item
 - [ ] Companion assist: nips at enemies, cannot be hurt, cheers
@@ -488,7 +507,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] Puzzle pieces: push block, flower switch, mushrooms in order, key and door, pots
 - [x] Darkness with a light radius (firefly companion or lantern) using a light-mask image
 - [ ] Rooms that lock until cleared; sunflower checkpoint
-- [ ] Boss: the Grumbling Grub with three telegraphed phases, star health bar, berry ending and sticker
+- [x] Boss: the Grumbling Grub with three telegraphed phases, star health bar, berry ending and sticker
 - [ ] Glow Cave map (five rooms), Glow Seed, Sturdy Stick, main quest skeleton; "Fix the Bridge" opens the Woods
 
 **Done when** a 6-year-old finishes the cave with at most one hint from an adult and beats the Grub within three tries.

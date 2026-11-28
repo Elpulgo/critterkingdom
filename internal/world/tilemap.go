@@ -50,6 +50,7 @@ type Map struct {
 	enemies      []EnemyMarker
 	rooms        []Room
 	checkpoints  []geom.Rect
+	bosses       []BossMarker
 	items        []ItemSpawn
 }
 

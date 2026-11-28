@@ -10,6 +10,7 @@ import (
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
+	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/entity"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
@@ -114,6 +115,19 @@ const (
 	// shakes from side to side, and shakeWidth how far, in world pixels.
 	shakeRate  = 12
 	shakeWidth = 1.0
+	// grubReach is how far the Grub's drawing, with its shake and the ring
+	// of flowers around a friend, can extend beyond its sprite box, in world
+	// pixels.
+	grubReach = 6
+	// grubShakeWidth is how far the Grub shakes from side to side while it
+	// winds up its roll, in world pixels; it shakes at shakeRate.
+	grubShakeWidth = 1.5
+	// starSize is the width and height of each star in the boss's star row,
+	// starGap the space between two stars and starTop the space above the
+	// row, all in view pixels.
+	starSize = 14.0
+	starGap  = 4.0
+	starTop  = 4.0
 )
 
 // drawTileArt draws the art for a tile or prop of the given type filling the
@@ -459,16 +473,13 @@ func drawTiltedEllipse(p *pen, x, y, rx, ry, angle float64, clr color.NRGBA) {
 }
 
 // drawCritter draws the placeholder critter from its posed parts, in their
-// drawing order, with its feet at the world point feet and lifted lift world
-// pixels off the ground. Each part is a shape drawn in code, picked by the
+// drawing order, with its feet at the world point feet. Each part is a shape drawn in code, picked by the
 // part's name, filling the part's box; the exported part drawings replace
 // these shapes later.
-func drawCritter(p *pen, feet geom.Vec, lift float64, poses []anim.PartPose) {
-	// The shadow stays on the ground while the critter hops.
+func drawCritter(p *pen, feet geom.Vec, poses []anim.PartPose) {
 	p.ellipse(feet.X, feet.Y, 5, 2, shadow)
-	origin := feet.Sub(geom.Vec{Y: lift})
 	for _, pp := range poses {
-		drawPart(p, origin, pp)
+		drawPart(p, feet, pp)
 	}
 }
 
@@ -476,8 +487,10 @@ func drawCritter(p *pen, feet geom.Vec, lift float64, poses []anim.PartPose) {
 // the world point origin: ears are fur triangles standing on the bottom of
 // their box, eyes are dark ovals, the muzzle is a cream oval, feet and the
 // nose are cocoa ovals, and the body, head, tail and any part without a shape
-// of its own are fur ovals.
+// of its own are fur ovals. Every colour is blended toward white by the
+// part's Flash.
 func drawPart(p *pen, origin geom.Vec, pp anim.PartPose) {
+	fur, cream, ink, cocoa := whiten(fur, pp.Flash), whiten(cream, pp.Flash), whiten(ink, pp.Flash), whiten(cocoa, pp.Flash)
 	b := pp.Box
 	c := b.Min.Add(b.Max).Scale(0.5)
 	w, h := b.Max.X-b.Min.X, b.Max.Y-b.Min.Y
@@ -502,6 +515,70 @@ func drawPart(p *pen, origin geom.Vec, pp anim.PartPose) {
 	default:
 		p.posedEllipse(origin, pp, c.X, c.Y, w/2, h/2, fur)
 	}
+}
+
+// The stick and swoosh of a swing, in world pixels from the swing's origin.
+const (
+	// stickArc is how far the stick sweeps over one swing, in radians: from
+	// 60 degrees to one side of the swing's direction to 60 to the other.
+	stickArc = 2 * math.Pi / 3
+	// stickFrom and stickTo are where the stick starts and ends along its
+	// direction, and stickWidth how thick it is.
+	stickFrom  = 3
+	stickTo    = 12
+	stickWidth = 1.4
+	// swooshInner and swooshOuter are the radii of the swoosh band, and
+	// swooshSteps how many pieces its arc is drawn in.
+	swooshInner = 7
+	swooshOuter = 14
+	swooshSteps = 8
+	// swooshAlpha is the swoosh's opacity at the start of a swing; it fades
+	// to nothing by the end.
+	swooshAlpha = 0.7
+)
+
+// stickDir returns the unit vector the stick points along at progress, from
+// 0 to 1, of a swing along dir: 60 degrees to one side of dir at 0, along dir
+// at 0.5 and 60 degrees to the other side at 1. A swing to the right goes
+// from above to below, a swing down from right to left and a swing up from
+// left to right; a swing with any part to the left is the mirror image, in
+// X, of the swing to the right. A zero dir gives the zero vector.
+func stickDir(dir geom.Vec, progress float64) geom.Vec {
+	d := dir.Normalized()
+	mirrored := d.X < 0
+	if mirrored {
+		d.X = -d.X
+	}
+	sin, cos := math.Sincos((progress - 0.5) * stickArc)
+	v := geom.Vec{X: d.X*cos - d.Y*sin, Y: d.X*sin + d.Y*cos}
+	if mirrored {
+		v.X = -v.X
+	}
+	return v
+}
+
+// drawSwing draws a swing along dir at progress, from 0 to 1, from the world
+// point origin: a fading swoosh band over the arc the stick has swept so
+// far, and the stick on top of it where stickDir says it points now.
+func drawSwing(p *pen, origin, dir geom.Vec, progress float64) {
+	if progress > 0 {
+		xy := make([]float64, 0, 4*(swooshSteps+1))
+		for i := 0; i <= swooshSteps; i++ {
+			v := stickDir(dir, progress*float64(i)/swooshSteps)
+			xy = append(xy, origin.X+swooshOuter*v.X, origin.Y+swooshOuter*v.Y)
+		}
+		for i := swooshSteps; i >= 0; i-- {
+			v := stickDir(dir, progress*float64(i)/swooshSteps)
+			xy = append(xy, origin.X+swooshInner*v.X, origin.Y+swooshInner*v.Y)
+		}
+		p.polygon(fade(white, swooshAlpha*(1-progress)), xy...)
+	}
+	v := stickDir(dir, progress)
+	n := geom.Vec{X: -v.Y, Y: v.X}.Scale(stickWidth / 2)
+	from, to := origin.Add(v.Scale(stickFrom)), origin.Add(v.Scale(stickTo))
+	p.polygon(barkBrown,
+		from.X+n.X, from.Y+n.Y, to.X+n.X, to.Y+n.Y,
+		to.X-n.X, to.Y-n.Y, from.X-n.X, from.Y-n.Y)
 }
 
 // speciesColor returns the body colour of a placeholder critter of the
@@ -816,6 +893,154 @@ func drawSpore(p *pen, r geom.Rect) {
 	p.circle(c.X-w*0.15, c.Y-w*0.35, w*0.35, fade(white, 0.9))
 }
 
+// drawGrub draws the placeholder art of the Grumbling Grub g, with its feet
+// at g.Pos: a fat cream grub with glowing spots and a grumpy face while it
+// fights, shaking while it winds up its roll, curled into a ball while it
+// rolls, with puffed cheeks while it winds up its spit and an open mouth
+// while it spits, slumped with a sweat drop and a sleep mark while it sulks,
+// and smiling once hungry or a friend, a friend among flowers. elapsed is
+// the scene's game time in seconds, which drives the shake.
+func drawGrub(p *pen, g *entity.Grub, elapsed float64) {
+	x, y := g.Pos.X, g.Pos.Y
+	happy := g.Hungry() || g.Friend()
+	stage := g.Stage()
+	if happy {
+		stage = combat.GrubIdle
+	}
+	p.ellipse(x, y, 14, 3, shadow)
+
+	rx, ry := 15.0, 11.0
+	switch stage {
+	case combat.GrubRollWindUp:
+		x += grubShakeWidth * math.Sin(2*math.Pi*shakeRate*elapsed)
+	case combat.GrubRoll:
+		rx, ry = 12, 12
+	case combat.GrubSulk:
+		rx, ry = 16, 8
+	}
+	cy := y - ry
+	p.ellipse(x, cy, rx+1, ry+1, taupe)
+	p.ellipse(x, cy, rx, ry, cream)
+	// Segment bands across the body, and glowing spots along its back.
+	for _, k := range []float64{-0.55, 0.55} {
+		p.ellipse(x+k*rx, cy, 0.7, ry*0.85, fade(taupe, 0.7))
+	}
+	for _, k := range []float64{-0.6, 0, 0.6} {
+		p.circle(x+k*rx, cy-ry*0.6, 1.6, sparkle)
+	}
+	if stage != combat.GrubRoll {
+		// Two little feelers on top, drooping while it sulks.
+		lean := 2.5
+		if stage == combat.GrubSulk {
+			lean = 4
+		}
+		for _, side := range []float64{-1, 1} {
+			tx, ty := x+side*(3+lean), cy-ry-3+lean*0.5
+			p.polygon(taupe, x+side*2.5, cy-ry+1, x+side*3.5, cy-ry+1, tx+side*0.5, ty, tx-side*0.5, ty)
+			p.circle(tx, ty, 1.3, sparkle)
+		}
+	}
+
+	fy := cy + ry*0.2 // centre of the face
+	switch stage {
+	case combat.GrubSpitWindUp:
+		p.circle(x-5, fy+1.5, 3, petalPink)
+		p.circle(x+5, fy+1.5, 3, petalPink)
+	case combat.GrubSulk:
+		drawSweatDrop(p, x-rx*0.55, cy-ry*0.4)
+		drawSleepMark(p, x+rx*0.5, cy-ry-1)
+	}
+	drawFace(p, x, fy, happy)
+	if stage == combat.GrubSpit {
+		p.ellipse(x, fy+2.2, 1.3, 1.6, ink)
+	}
+	if g.Friend() {
+		drawPoofFlowers(p, x, cy)
+	}
+}
+
+// drawSweatDrop draws a drop of sweat, a waterdrop pointing up, centred on
+// x, y.
+func drawSweatDrop(p *pen, x, y float64) {
+	p.polygon(waterDeep, x-1.4, y, x, y-3, x+1.4, y)
+	p.circle(x, y+0.3, 1.5, waterDeep)
+	p.circle(x-0.4, y, 0.5, white)
+}
+
+// drawGlowBlob draws a glow-blob the Grub spat, filling the box r: a soft
+// glowing disc with a halo and a bright heart.
+func drawGlowBlob(p *pen, r geom.Rect) {
+	c := r.Min.Add(r.Max).Scale(0.5)
+	w := (r.Max.X - r.Min.X) / 2
+	p.circle(c.X, c.Y, w*1.3, fade(sparkle, 0.25))
+	p.circle(c.X, c.Y, w, fade(sparkle, 0.85))
+	p.circle(c.X, c.Y, w*0.6, fade(white, 0.7))
+	p.circle(c.X-w*0.3, c.Y-w*0.3, w*0.2, white)
+}
+
+// bossStarRow lays out the boss's row of total stars at the top of a view
+// viewW view pixels wide: equal starSize squares starGap apart, starTop
+// below the top edge, centred across the view. The boxes are in view pixels,
+// left to right.
+func bossStarRow(viewW float64, total int) []geom.Rect {
+	if total <= 0 {
+		return nil
+	}
+	width := float64(total)*starSize + float64(total-1)*starGap
+	left := (viewW - width) / 2
+	row := make([]geom.Rect, total)
+	for i := range row {
+		x := left + float64(i)*(starSize+starGap)
+		row[i] = geom.Rect{
+			Min: geom.Vec{X: x, Y: starTop},
+			Max: geom.Vec{X: x + starSize, Y: starTop + starSize},
+		}
+	}
+	return row
+}
+
+// drawBossStars draws the boss's row of total big five-point stars centred
+// at the top of the screen, the first left of them full and gold and the
+// rest empty, at full screen resolution and at strength alpha (0 to 1).
+func drawBossStars(screen *ebiten.Image, ui engine.UI, left, total int, alpha float64) {
+	s := float64(ui.View.Scale)
+	for i, r := range bossStarRow(float64(ui.View.W), total) {
+		cx, cy := ui.View.ViewToScreen(r.Min.Add(r.Max).Scale(0.5))
+		outer := (r.Max.X - r.Min.X) / 2 * s
+		fillStar(screen, cx, cy, outer, fade(cocoa, alpha))
+		if i < left {
+			fillStar(screen, cx, cy, outer-1.2*s, fade(flowerHeart, alpha))
+			fillStar(screen, cx-0.15*outer, cy-0.2*outer, 0.3*outer, fade(white, 0.6*alpha))
+		} else {
+			fillStar(screen, cx, cy, outer-1.2*s, fade(stoneLight, 0.45*alpha))
+		}
+	}
+}
+
+// fillStar fills a five-point star centred on x, y on dst, with its points
+// outer screen pixels from its centre and pointing up.
+func fillStar(dst *ebiten.Image, x, y, outer float64, clr color.Color) {
+	inner := outer * 0.45
+	var path vector.Path
+	for i := range 10 {
+		r := outer
+		if i%2 == 1 {
+			r = inner
+		}
+		sin, cos := math.Sincos(math.Pi * float64(i) / 5)
+		px, py := float32(x+r*sin), float32(y-r*cos)
+		if i == 0 {
+			path.MoveTo(px, py)
+		} else {
+			path.LineTo(px, py)
+		}
+	}
+	path.Close()
+	op := &vector.DrawPathOptions{AntiAlias: true}
+	op.ColorScale.ScaleWithColor(clr)
+	vector.FillPath(dst, &path, nil, op)
+}
+
 // fillBubble fills a speech bubble with rounded corners of radius r. The
 // bubble is w by h, centred on x, with its bottom edge at bottom. Its tail is
 // tail long and points down at tailX, kept clear of the corners.
@@ -839,6 +1064,14 @@ func fillBubble(dst *ebiten.Image, x, bottom, w, h, r, tailX, tail float32, clr 
 	op := &vector.DrawPathOptions{AntiAlias: true}
 	op.ColorScale.ScaleWithColor(clr)
 	vector.FillPath(dst, &p, nil, op)
+}
+
+// whiten returns c blended toward white by k, from 0 (c itself) to 1 (white),
+// keeping its opacity.
+func whiten(c color.NRGBA, k float64) color.NRGBA {
+	k = math.Max(0, math.Min(1, k))
+	mix := func(v uint8) uint8 { return uint8(math.Round(float64(v) + (255-float64(v))*k)) }
+	return color.NRGBA{R: mix(c.R), G: mix(c.G), B: mix(c.B), A: c.A}
 }
 
 // fade returns c with its opacity multiplied by a, from 0 to 1.

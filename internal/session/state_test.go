@@ -1,0 +1,185 @@
+package session_test
+
+import (
+	"encoding/json"
+	"errors"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
+	"github.com/Elpulgo/critterkingdom/internal/quest"
+	"github.com/Elpulgo/critterkingdom/internal/session"
+)
+
+// stateCatalog and stateDefs are the item catalog and the quests the state
+// tests save and restore: Berry Pie and The Missing Hat.
+func stateCatalog(t *testing.T) (*inventory.Catalog, []quest.Definition) {
+	t.Helper()
+	catalog, err := inventory.ParseCatalog([]byte(catalogJSON))
+	if err != nil {
+		t.Fatalf("ParseCatalog: %v", err)
+	}
+	var defs []quest.Definition
+	for _, f := range []string{berryPieJSON, missingHatJSON} {
+		d, err := quest.Parse([]byte(f))
+		if err != nil {
+			t.Fatalf("quest.Parse: %v", err)
+		}
+		defs = append(defs, d)
+	}
+	return catalog, defs
+}
+
+// gameInProgress returns a session with The Missing Hat done (hat picked at
+// meadow object 9) and Berry Pie on its collect step at 2 of 5 berries
+// (meadow objects 3 and 12 picked).
+func gameInProgress(t *testing.T, defs []quest.Definition, catalog *inventory.Catalog) *session.Session {
+	t.Helper()
+	s := session.New(defs, catalog)
+	for _, id := range []string{"missing_hat", "berry_pie"} {
+		if err := s.Log().Start(id); err != nil {
+			t.Fatalf("Start(%s): %v", id, err)
+		}
+	}
+	s.EnterArea("meadow")
+	mustCollect(t, s, session.ItemKey{Map: "meadow", ObjectID: 9}, "grandmas_hat")
+	s.TalkTo("grandma_hedgehog")
+	mustCollect(t, s, session.ItemKey{Map: "meadow", ObjectID: 12}, "berry")
+	mustCollect(t, s, session.ItemKey{Map: "meadow", ObjectID: 3}, "berry")
+	return s
+}
+
+func mustCollect(t *testing.T, s *session.Session, key session.ItemKey, item string) {
+	t.Helper()
+	if err := s.Collect(key, item); err != nil {
+		t.Fatalf("Collect(%v, %s): %v", key, item, err)
+	}
+}
+
+func TestRestore_GameInProgressPlaysOnFromWhereItWasSaved(t *testing.T) {
+	catalog, defs := stateCatalog(t)
+	r, err := session.Restore(defs, catalog, gameInProgress(t, defs, catalog).Snapshot())
+	if err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+
+	if got := r.Log().Status("missing_hat"); got != quest.Done {
+		t.Errorf("missing_hat status = %v, want Done", got)
+	}
+	if step, count, of, ok := r.Log().Progress("berry_pie"); !ok || step != 0 || count != 2 || of != 5 {
+		t.Errorf("berry_pie progress = step %d, %d/%d (active %v); want step 0, 2/5", step, count, of, ok)
+	}
+	if berries, hats := r.Inventory().Count("berry"), r.Inventory().Count("grandmas_hat"); berries != 2 || hats != 1 {
+		t.Errorf("holding %d berries and %d hats, want 2 and 1", berries, hats)
+	}
+	wantPicked := []session.ItemKey{{Map: "meadow", ObjectID: 3}, {Map: "meadow", ObjectID: 9}, {Map: "meadow", ObjectID: 12}}
+	if got := r.Picked(); !slices.Equal(got, wantPicked) {
+		t.Errorf("Picked() = %v, want %v", got, wantPicked)
+	}
+
+	// The restored log listens on the restored session's bus.
+	var changes []quest.Change
+	r.OnChange(func(c quest.Change) { changes = append(changes, c) })
+	mustCollect(t, r, session.ItemKey{Map: "meadow", ObjectID: 5}, "berry")
+	want := []quest.Change{{Quest: "berry_pie", Kind: quest.Progressed, Step: 0, Count: 3, Of: 5}}
+	if !reflect.DeepEqual(changes, want) {
+		t.Errorf("third berry: changes = %+v, want %+v", changes, want)
+	}
+
+	picked := session.ItemKey{Map: "meadow", ObjectID: 3}
+	if r.ItemShown(picked, "berry_pie") {
+		t.Errorf("a berry picked before the save is shown again")
+	}
+	if err := r.Collect(picked, "berry"); !errors.Is(err, session.ErrAlreadyPicked) {
+		t.Errorf("collecting a berry picked before the save = %v, want ErrAlreadyPicked", err)
+	}
+}
+
+func TestSnapshot_IsNotChangedByLaterPlay(t *testing.T) {
+	catalog, defs := stateCatalog(t)
+	s := gameInProgress(t, defs, catalog)
+	snap := s.Snapshot()
+
+	mustCollect(t, s, session.ItemKey{Map: "meadow", ObjectID: 5}, "berry")
+	s.Inventory().UnlockSticker("hat_hero")
+
+	want := session.State{
+		Quests: quest.State{Quests: map[string]quest.QuestState{
+			"berry_pie":   {Status: "active", Step: 0, Count: 2},
+			"missing_hat": {Status: "done"},
+		}},
+		Inventory: inventory.State{Items: map[string]int{"berry": 2, "grandmas_hat": 1}},
+		Picked:    []session.ItemKey{{Map: "meadow", ObjectID: 3}, {Map: "meadow", ObjectID: 9}, {Map: "meadow", ObjectID: 12}},
+	}
+	if !reflect.DeepEqual(snap, want) {
+		t.Errorf("snapshot after more play = %+v, want %+v", snap, want)
+	}
+}
+
+func TestState_SurvivesAJSONRoundTrip(t *testing.T) {
+	catalog, defs := stateCatalog(t)
+	snap := gameInProgress(t, defs, catalog).Snapshot()
+
+	data, err := json.Marshal(snap)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	const wantJSON = `{"quests":{"quests":{"berry_pie":{"status":"active","count":2},"missing_hat":{"status":"done"}}},` +
+		`"inventory":{"items":{"berry":2,"grandmas_hat":1},"stickers":null,"companion":"","weapons":null},` +
+		`"picked":[{"map":"meadow","object":3},{"map":"meadow","object":9},{"map":"meadow","object":12}]}`
+	if string(data) != wantJSON {
+		t.Errorf("JSON = %s\nwant   %s", data, wantJSON)
+	}
+	var back session.State
+	if err := json.Unmarshal(data, &back); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	if !reflect.DeepEqual(back, snap) {
+		t.Errorf("state after JSON round trip = %+v, want %+v", back, snap)
+	}
+}
+
+func TestRestore_RefusesAStateTheGameDataCannotHold(t *testing.T) {
+	catalog, defs := stateCatalog(t)
+	tests := []struct {
+		name    string
+		quests  map[string]quest.QuestState
+		items   map[string]int
+		wantErr error // checked with errors.Is when set
+	}{
+		{name: "unknown item id", items: map[string]int{"acorn": 1}, wantErr: inventory.ErrUnknownItem},
+		{name: "negative item count", items: map[string]int{"berry": -1}, wantErr: inventory.ErrInvalidCount},
+		{name: "step past the quest's last step", quests: map[string]quest.QuestState{"berry_pie": {Status: "active", Step: 2}}},
+		{name: "negative step", quests: map[string]quest.QuestState{"berry_pie": {Status: "active", Step: -1}}},
+		{name: "count reaching what the step needs", quests: map[string]quest.QuestState{"berry_pie": {Status: "active", Count: 5}}},
+		{name: "unknown quest status", quests: map[string]quest.QuestState{"berry_pie": {Status: "paused"}}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			state := session.State{
+				Quests:    quest.State{Quests: tc.quests},
+				Inventory: inventory.State{Items: tc.items},
+			}
+			s, err := session.Restore(defs, catalog, state)
+			if err == nil || (tc.wantErr != nil && !errors.Is(err, tc.wantErr)) {
+				t.Errorf("Restore error = %v, want an error (wrapping %v)", err, tc.wantErr)
+			}
+			if s != nil {
+				t.Errorf("Restore returned a session along with its error")
+			}
+		})
+	}
+}
+
+func TestRestore_APickedKeyListedTwiceIsKeptOnce(t *testing.T) {
+	catalog, defs := stateCatalog(t)
+	berry := session.ItemKey{Map: "meadow", ObjectID: 3}
+	r, err := session.Restore(defs, catalog, session.State{Picked: []session.ItemKey{berry, berry}})
+	if err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+	if got, want := r.Picked(), []session.ItemKey{berry}; !slices.Equal(got, want) {
+		t.Errorf("Picked() = %v, want %v", got, want)
+	}
+}
