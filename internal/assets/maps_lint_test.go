@@ -175,6 +175,17 @@ func TestEmbeddedMaps_VillagersStartOnOpenGroundAndWanderInsideTheMapClearOfWarp
 	}
 }
 
+func TestEmbeddedMaps_MusicIsEmptyOrAShippedLoop(t *testing.T) {
+	for name, m := range loadEmbeddedMaps(t) {
+		if m.Music == "" {
+			continue
+		}
+		if _, err := assets.LoadMusic(m.Music); err != nil {
+			t.Errorf("map %s plays music %q, which is not a shipped loop: %v", name, m.Music, err)
+		}
+	}
+}
+
 func TestEmbeddedMaps_VillageHasGrandmaHedgehogBakerBadgerAndMayorOwl(t *testing.T) {
 	m, err := assets.LoadMap("village")
 	if err != nil {
@@ -308,6 +319,51 @@ func TestEmbeddedMaps_NoEnemyOnTheMeadowOrInTheTestRoomNoticesACritterOnASpawn(t
 				}
 				if d := e.Pos.Sub(s.pos).Len(); d <= r {
 					t.Errorf("map %s: %s at %v is %.1f from spawn %q, within its notice range %v, so it attacks a critter arriving there", name, e.EnemyID, e.Pos, d, s.name, r)
+				}
+			}
+		}
+	}
+}
+
+func TestEmbeddedMaps_EveryItemIsKnownBelongsToAnExistingQuestAndCanBeWalkedTo(t *testing.T) {
+	catalog, err := assets.LoadItems()
+	if err != nil {
+		t.Fatalf("LoadItems: %v", err)
+	}
+	defs, err := assets.LoadQuests()
+	if err != nil {
+		t.Fatalf("LoadQuests: %v", err)
+	}
+	quests := make(map[string]bool, len(defs))
+	for _, d := range defs {
+		quests[d.ID] = true
+	}
+	for name, m := range loadEmbeddedMaps(t) {
+		size := m.Size()
+		spawns := spawnsOf(m)
+		for _, it := range m.Items() {
+			if _, ok := catalog.Item(it.ItemID); !ok {
+				t.Errorf("map %s: item object %d names %q, which items.json does not define", name, it.ObjectID, it.ItemID)
+			}
+			if it.Quest != "" && !quests[it.Quest] {
+				t.Errorf("map %s: item object %d (%s) belongs to quest %q, which no quest file defines", name, it.ObjectID, it.ItemID, it.Quest)
+			}
+			if it.Pos.X <= 0 || it.Pos.X >= size.X || it.Pos.Y <= 0 || it.Pos.Y >= size.Y {
+				t.Errorf("map %s: item object %d (%s) at %v is outside the map (0,0)..%v", name, it.ObjectID, it.ItemID, it.Pos, size)
+				continue
+			}
+			col, row := int(it.Pos.X/m.TileSize), int(it.Pos.Y/m.TileSize)
+			if m.Collision.Solid(col, row) {
+				t.Errorf("map %s: item object %d (%s) lies on solid cell (%d, %d)", name, it.ObjectID, it.ItemID, col, row)
+				continue
+			}
+			if w, ok := m.WarpAt(it.Pos); ok {
+				t.Errorf("map %s: item object %d (%s) at %v is inside the warp to %s/%s, so walking to it warps away", name, it.ObjectID, it.ItemID, it.Pos, w.TargetMap, w.TargetSpawn)
+			}
+			for _, s := range spawns {
+				reached := openCellsReachableFrom(m, int(s.pos.X/m.TileSize), int(s.pos.Y/m.TileSize))
+				if !reached[[2]int{col, row}] {
+					t.Errorf("map %s: item object %d (%s) at %v cannot be walked to from spawn %q", name, it.ObjectID, it.ItemID, it.Pos, s.name)
 				}
 			}
 		}

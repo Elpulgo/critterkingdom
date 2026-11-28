@@ -1,6 +1,20 @@
 package quest
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
+
+// How many quests of each kind may be active at the same time.
+const (
+	MaxActiveMain = 1
+	MaxActiveSide = 2
+)
+
+// ErrTooManyActive is wrapped by the error Start returns when the quest log
+// already holds as many active quests of the quest's kind (main or side) as
+// it may.
+var ErrTooManyActive = errors.New("too many active quests")
 
 // Status is where a quest stands for the player.
 type Status int
@@ -75,21 +89,53 @@ func NewLog(defs []Definition) *Log {
 }
 
 // Start makes a not-started quest active on its first step with its counter
-// at 0. An unknown id, or a quest that is already active or done, is an error
-// and changes nothing.
+// at 0. An unknown id, a quest that is already active or done, or a quest
+// whose kind is at its cap of active quests (MaxActiveMain main or
+// MaxActiveSide side quests, the latter error wrapping ErrTooManyActive) is
+// an error and changes nothing.
 func (l *Log) Start(id string) error {
-	i, ok := l.index[id]
-	if !ok {
-		return fmt.Errorf("quest %q: unknown quest", id)
-	}
-	switch l.state[i].status {
-	case Active:
-		return fmt.Errorf("quest %q: already active", id)
-	case Done:
-		return fmt.Errorf("quest %q: already done", id)
+	i, err := l.startable(id)
+	if err != nil {
+		return err
 	}
 	l.state[i] = progress{status: Active}
 	return nil
+}
+
+// CanStart reports whether Start(id) would succeed now.
+func (l *Log) CanStart(id string) bool {
+	_, err := l.startable(id)
+	return err == nil
+}
+
+// startable returns the index of quest id if Start may make it active, and
+// otherwise the error Start returns.
+func (l *Log) startable(id string) (int, error) {
+	i, ok := l.index[id]
+	if !ok {
+		return 0, fmt.Errorf("quest %q: unknown quest", id)
+	}
+	switch l.state[i].status {
+	case Active:
+		return 0, fmt.Errorf("quest %q: already active", id)
+	case Done:
+		return 0, fmt.Errorf("quest %q: already done", id)
+	}
+	main := l.defs[i].Main
+	active := 0
+	for j, d := range l.defs {
+		if l.state[j].status == Active && d.Main == main {
+			active++
+		}
+	}
+	kind, limit := "side", MaxActiveSide
+	if main {
+		kind, limit = "main", MaxActiveMain
+	}
+	if active >= limit {
+		return 0, fmt.Errorf("quest %q: %d %s quests already active: %w", id, active, kind, ErrTooManyActive)
+	}
+	return i, nil
 }
 
 // Handle feeds one event to the current step of every active quest and
@@ -154,4 +200,17 @@ func (l *Log) Active() []string {
 		}
 	}
 	return ids
+}
+
+// Listen subscribes the log to bus: every published event goes through
+// Handle, and each Change it reports is passed to onChange in the order
+// Handle returns them. onChange may be nil when nobody needs the changes.
+func (l *Log) Listen(bus *Bus, onChange func(Change)) {
+	bus.Subscribe(func(e Event) {
+		for _, c := range l.Handle(e) {
+			if onChange != nil {
+				onChange(c)
+			}
+		}
+	})
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
+	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/entity"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
@@ -75,8 +76,9 @@ const (
 	// villagerHeight is how far the tips of a villager's ears are above its
 	// feet, in world pixels.
 	villagerHeight = 20
-	// bodyRadius is the radius of the critter's round body.
-	bodyRadius = 7
+	// eyeRadius is how wide each of the critter's eyes is from its middle
+	// to its side, in world pixels.
+	eyeRadius = 0.6
 	// reach is how far a prop shape can extend beyond its object rectangle, in
 	// world pixels. Props further than this outside the view are not drawn.
 	reach = 6
@@ -96,6 +98,9 @@ const (
 	// enemyReach is how far an enemy's drawing, with its flowers and shake,
 	// can extend beyond its sprite box, in world pixels.
 	enemyReach = 6
+	// itemReach is how far an item's drawing can extend from its position,
+	// in world pixels.
+	itemReach = 8
 	// shakeRate is how many times a second a telegraphing Thistle Beast
 	// shakes from side to side, and shakeWidth how far, in world pixels.
 	shakeRate  = 12
@@ -151,6 +156,14 @@ func drawTileArt(p *pen, kind string, x, y, w, h float64, col, row int) {
 		drawRoof(p, x, y, w, h)
 	case "door":
 		drawDoor(p, x, y, w, h)
+	case "bed":
+		drawBed(p, x, y, w, h)
+	case "table":
+		drawTable(p, x, y, w, h)
+	case "shelf":
+		drawShelf(p, x, y, w, h)
+	case "rug":
+		drawRug(p, x, y, w, h)
 	default:
 		p.rect(x, y, w, h, missingTile)
 	}
@@ -255,39 +268,110 @@ func drawDoor(p *pen, x, y, w, h float64) {
 	p.circle(dx+dw*0.8, y+h*0.62, 0.8, flowerHeart)
 }
 
-// drawCritter draws the placeholder critter, a round orange fox, with its
-// feet at the world point x, y and its body lifted lift world pixels off the
-// ground.
-func drawCritter(p *pen, x, y, lift float64, facing entity.Facing) {
+// drawBed draws a wooden bed seen from above, filling the w by h rectangle at
+// x, y with its headboard at the top: a pillow, a white sheet and a pink
+// blanket folded back over the lower part.
+func drawBed(p *pen, x, y, w, h float64) {
+	cx := x + w/2
+	p.ellipse(cx, y+h, w/2, 1.5, shadow)
+	p.rect(x+1, y+2, w-2, h-3, barkBrown)
+	p.rect(x, y, w, 4, cocoa)
+	p.rect(x+2, y+4, w-4, h-7, white)
+	p.ellipse(cx, y+7, w/2-3.5, 2, cream)
+	blanket := y + h*0.45
+	p.rect(x+2, blanket, w-4, y+h-3-blanket, petalPink)
+	p.rect(x+2, blanket, w-4, 1.2, fade(white, 0.6))
+}
+
+// drawTable draws a wooden table with a flower on it, its legs standing on
+// the bottom of the w by h rectangle at x, y.
+func drawTable(p *pen, x, y, w, h float64) {
+	p.ellipse(x+w/2, y+h-1, w/2-1, 2, shadow)
+	p.rect(x+2.5, y+h/2, 1.5, h/2-1, cocoa)
+	p.rect(x+w-4, y+h/2, 1.5, h/2-1, cocoa)
+	p.rect(x+1, y+1, w-2, h/2, barkBrown)
+	p.rect(x+1, y+h/2, w-2, 1.2, cocoa)
+	drawFlower(p, x+w*0.7, y+h/4+0.5, petalPink)
+}
+
+// shelfBooks are the colours of the books on a shelf, left to right.
+var shelfBooks = []color.NRGBA{poppyRed, plum, pineGreen, flowerHeart, stoneGrey}
+
+// drawShelf draws a bookshelf standing against the wall, its foot on the
+// bottom of the w by h rectangle at x, y and its top rising reach world
+// pixels above the rectangle: books on the upper shelf and jars on the
+// lower one.
+func drawShelf(p *pen, x, y, w, h float64) {
+	top, bottom := y-reach, y+h-1
+	mid := (top + bottom) / 2
+	p.ellipse(x+w/2, bottom, w/2-1, 1.5, shadow)
+	p.rect(x+1, top, w-2, bottom-top, barkBrown)
+	p.rect(x+2.5, top+1.5, w-5, mid-top-2.25, cocoa)
+	p.rect(x+2.5, mid+0.75, w-5, bottom-mid-2.25, cocoa)
+	for i, clr := range shelfBooks {
+		bh := 4.5 + float64(i%2)
+		p.rect(x+3.5+float64(i)*2, mid-0.75-bh, 1.6, bh, clr)
+	}
+	for _, jx := range []float64{x + 5, x + w/2, x + w - 5} {
+		p.circle(jx, bottom-3.5, 1.8, stoneLight)
+		p.rect(jx-1.2, bottom-6, 2.4, 1, cream)
+	}
+}
+
+// drawRug draws an oval rug with a striped border lying flat in the w by h
+// rectangle at x, y.
+func drawRug(p *pen, x, y, w, h float64) {
+	cx, cy := x+w/2, y+h/2
+	for i, clr := range []color.NRGBA{berryRed, petalPink, berryRed, petalPink} {
+		inset := 1 + 2*float64(i)
+		p.ellipse(cx, cy, w/2-inset, h/2-inset, clr)
+	}
+	drawFlower(p, cx, cy, white)
+}
+
+// drawCritter draws the placeholder critter from its posed parts, in their
+// drawing order, with its feet at the world point feet and lifted lift world
+// pixels off the ground. Each part is a shape drawn in code, picked by the
+// part's name, filling the part's box; the exported part drawings replace
+// these shapes later.
+func drawCritter(p *pen, feet geom.Vec, lift float64, poses []anim.PartPose) {
 	// The shadow stays on the ground while the critter hops.
-	p.ellipse(x, y, 5, 2, shadow)
+	p.ellipse(feet.X, feet.Y, 5, 2, shadow)
+	origin := feet.Sub(geom.Vec{Y: lift})
+	for _, pp := range poses {
+		drawPart(p, origin, pp)
+	}
+}
 
-	by := y - bodyRadius - lift // centre of the body
-	p.polygon(fur, x-6, by-3, x-5, by-10, x-1, by-6)
-	p.polygon(fur, x+6, by-3, x+5, by-10, x+1, by-6)
-
-	switch facing {
-	case entity.FacingUp:
-		p.circle(x, by, bodyRadius, fur)
-		p.circle(x, by+5, 2, cream)
-	case entity.FacingLeft:
-		p.circle(x+7, by+3, 2, cream)
-		p.circle(x, by, bodyRadius, fur)
-		p.circle(x-2, by+2, 3, cream)
-		p.ellipse(x-3.5, by-1, 0.6, 1.05, ink)
-		p.circle(x-5.5, by+0.5, 0.6, cocoa)
-	case entity.FacingRight:
-		p.circle(x-7, by+3, 2, cream)
-		p.circle(x, by, bodyRadius, fur)
-		p.circle(x+2, by+2, 3, cream)
-		p.ellipse(x+3.5, by-1, 0.6, 1.05, ink)
-		p.circle(x+5.5, by+0.5, 0.6, cocoa)
+// drawPart draws the placeholder shape of one posed part, its feet drawn at
+// the world point origin: ears are fur triangles standing on the bottom of
+// their box, eyes are dark ovals, the muzzle is a cream oval, feet and the
+// nose are cocoa ovals, and the body, head, tail and any part without a shape
+// of its own are fur ovals.
+func drawPart(p *pen, origin geom.Vec, pp anim.PartPose) {
+	b := pp.Box
+	c := b.Min.Add(b.Max).Scale(0.5)
+	w, h := b.Max.X-b.Min.X, b.Max.Y-b.Min.Y
+	switch pp.Name {
+	case "ear_left", "ear_right":
+		p.posedPolygon(origin, pp, fur, b.Min.X, b.Max.Y, b.Max.X, b.Max.Y, c.X, b.Min.Y)
+		p.posedPolygon(origin, pp, cream, b.Min.X+0.3*w, b.Max.Y, b.Max.X-0.3*w, b.Max.Y, c.X, b.Min.Y+0.4*h)
+	case "eyes":
+		// A box wide enough holds a pair of eyes at its ends, as seen from
+		// the front; a narrow one holds the single eye of the side view.
+		rx := math.Min(eyeRadius, w/2)
+		if w > 4*rx {
+			p.posedEllipse(origin, pp, b.Min.X+rx, c.Y, rx, h/2, ink)
+			p.posedEllipse(origin, pp, b.Max.X-rx, c.Y, rx, h/2, ink)
+		} else {
+			p.posedEllipse(origin, pp, c.X, c.Y, rx, h/2, ink)
+		}
+	case "muzzle":
+		p.posedEllipse(origin, pp, c.X, c.Y, w/2, h/2, cream)
+	case "foot_left", "foot_right", "nose":
+		p.posedEllipse(origin, pp, c.X, c.Y, w/2, h/2, cocoa)
 	default:
-		p.circle(x, by, bodyRadius, fur)
-		p.circle(x, by+3, 4, cream)
-		p.ellipse(x-2.5, by-1, 0.6, 1.05, ink)
-		p.ellipse(x+2.5, by-1, 0.6, 1.05, ink)
-		p.ellipse(x, by+0.5, 1.1, 0.6, cocoa)
+		p.posedEllipse(origin, pp, c.X, c.Y, w/2, h/2, fur)
 	}
 }
 
@@ -338,6 +422,35 @@ func drawSparkle(p *pen, x, y, t, phase float64) {
 			continue // this star is between twinkles
 		}
 		drawStar(p, sx, sy, 2.2*size, sparkle)
+	}
+}
+
+// drawItem draws an item lying on the map at the world point x, y: a bunch
+// of berries for "berry", a hat for "grandmas_hat" and a twinkling star for
+// any other item id. t, in seconds, drives the twinkle.
+func drawItem(p *pen, x, y float64, itemID string, t float64) {
+	p.ellipse(x, y+1, 4, 1.5, shadow)
+	switch itemID {
+	case "berry":
+		// Three berries in a heap, a shine on each and a leaf on top.
+		p.circle(x-2, y-1.5, 2, berryRed)
+		p.circle(x+2, y-1.5, 2, berryRed)
+		p.circle(x, y-4.5, 2, berryRed)
+		for _, b := range [][2]float64{{-2, -1.5}, {2, -1.5}, {0, -4.5}} {
+			p.circle(x+b[0]-0.7, y+b[1]-0.7, 0.5, fade(white, 0.8))
+		}
+		p.ellipse(x+1.5, y-7, 1.6, 0.8, grassDark)
+	case "grandmas_hat":
+		// A wide brim, a round crown with a band and a flower on the band.
+		p.ellipse(x, y-1, 6, 2, plum)
+		p.ellipse(x, y-3.5, 3.5, 3.5, plum)
+		p.rect(x-3.5, y-3, 7, 1.2, orchid)
+		p.circle(x+2.2, y-2.4, 1.2, petalPink)
+		p.circle(x+2.2, y-2.4, 0.5, flowerHeart)
+	default:
+		// The star grows and shrinks between half and full size.
+		size := 0.75 + 0.25*math.Sin(sparklePace*t)
+		drawStar(p, x, y-3, 4*size, sparkle)
 	}
 }
 

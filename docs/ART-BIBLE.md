@@ -116,7 +116,7 @@ so 1 px in the drawing is 1 pixel in the exported PNG). UI art is measured in
 ## Shapes
 
 - **Build everything from simple shapes**: circles, ellipses and rounded
-  rectangles or rounded triangles, just like the M0 placeholder critter in
+  rectangles or rounded triangles, just like the placeholder critter's parts in
   `internal/world/art.go`.
 - **Proportions**: big heads (about half the character's total height, roughly
   16 world pixels / 128 px across in a 32 by 32 box), compact round bodies
@@ -172,8 +172,9 @@ Characters are **sets of vector parts** (head, body, ears, tail, feet, eyes,
 mouth, stick) that the game engine moves, turns and squashes in code instead of
 frame-by-frame sprite sheets:
 
-- **Views**: draw `down`, `up` and `side` views for movable characters; the
-  engine mirrors the `side` view horizontally (`flipX`).
+- **Views**: draw `down`, `up` and `side` views for movable characters. Draw
+  the `side` view facing right; the engine mirrors it horizontally about the
+  feet (`flipX`) for a character facing left.
 - **Part naming and pivots**: each part is an Inkscape object with an id named
   `<view>_<part>` (such as `down_head`, `down_body`, `down_ear_left`,
   `down_tail`), plus spare expression parts (`down_eyes_closed`,
@@ -576,9 +577,10 @@ critters and villagers, `mouth_happy` on enemies, and `eyes_closed` and
 stacked just behind the part it replaces (the open `eyes` or the pouting
 `mouth`), so the page shows the default face. They are exported like every
 other part, and the game keeps a spare part hidden unless a rig shows it: the
-closed eyes for a blink (or the boss's sulk), the happy eyes for joy, and for a defeated enemy the
-happy mouth in place of the pout with the `brows` hidden. No rig on `main` uses
-them yet; the player's rig comes with the follow-up that loads the parts.
+closed eyes for a blink (or the boss's sulk), the happy eyes for joy, and for
+a defeated enemy the happy mouth in place of the pout with the `brows` hidden.
+No rig shows them yet: the only rig, `assets/data/rigs/fox.json`, blinks by
+squashing the open `eyes` in code.
 
 ### Playable critters
 
@@ -694,11 +696,19 @@ worried brows and a tear, and a little frown.
 - **The PNGs and part JSON are not committed.** Only the SVG sources are in
   the repo. A human with Inkscape 1.x runs `make art` (see the checklist
   below).
-- **The game still draws placeholders.** `internal/world/art.go` keeps
-  drawing the critter, villagers, wild critters and enemies as shapes in
-  code, and nothing in the game shows a sticker or portrait yet. Follow-up
-  work loads the exported art after a human has exported it, starting with
-  the player's parts.
+- **The game still draws placeholders.** The player critter is built from
+  parts placed by the hand-written part sheet
+  `assets/sprites/critters/fox/fox.json`, but every part, like the villagers,
+  wild critters and enemies, is still a shape drawn in code in
+  `internal/world/art.go`. The dialogue box draws a placeholder head in code
+  instead of the portraits, and nothing in the game shows a sticker yet.
+  Follow-up work loads the exported art after a human has exported it.
+- **Exporting `fox.svg` replaces the hand-written `fox.json`.** Its walk
+  animation in `assets/data/rigs/fox.json` bobs `muzzle` and `nose` parts,
+  which the hand-written sheet has but `fox.svg` doesn't: there they are
+  drawn inside `head`. The game refuses a rig that names a part no view has,
+  so drop `muzzle` and `nose` from the rig's `bob` entry when the exported
+  sheet goes in.
 
 ### Lint
 
@@ -754,6 +764,9 @@ grumpy-not-scary; the checklist below is for that.
 
 - [ ] Install Inkscape 1.x and run `make art ART_ARGS=-force` (add
       `INKSCAPE=/path/to/inkscape` when it is not on `PATH`).
+- [ ] Drop `muzzle` and `nose` from the `bob` entry in
+      `assets/data/rigs/fox.json` (see [Export](#export)), run the game and
+      check that the fox stands, blinks and walks with its exported parts.
 - [ ] Check the part PNGs and JSON in `assets/sprites/critters/<name>/`,
       `assets/sprites/npcs/<name>/` and `assets/sprites/enemies/<name>/`: one
       PNG for every part in the tables above, spare parts included, nothing

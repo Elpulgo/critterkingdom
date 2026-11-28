@@ -1,0 +1,42 @@
+{
+  "npc": "grandma_hedgehog",
+  "nodes": {
+    "hat_offer": {
+      "if": [{"quest": "missing_hat", "is": "available"}],
+      "lines": [
+        {"text": "grandma.hat.offer.1", "face": "sad"},
+        {"text": "grandma.hat.offer.2", "face": "neutral"}
+      ],
+      "choices": [
+        {"text": "ui.yes",   "icon": "check", "do": [{"startQuest": "missing_hat"}], "goto": "hat_accepted"},
+        {"text": "ui.later", "icon": "cross", "goto": "end"}
+      ]
+    },
+    "hat_accepted": {
+      "lines": [
+        {"text": "grandma.hat.accepted", "face": "happy"}
+      ]
+    },
+    "hat_found": {
+      "if": [{"quest": "missing_hat", "is": "active", "step": 2}],
+      "lines": [
+        {"text": "grandma.hat.found.1", "face": "happy"},
+        {"text": "grandma.hat.found.2", "face": "happy"}
+      ]
+    },
+    "hat_looking": {
+      "if": [{"quest": "missing_hat", "is": "active"}],
+      "lines": [
+        {"text": "grandma.hat.looking", "face": "neutral"}
+      ]
+    },
+    "start": {
+      "if": [],
+      "lines": [
+        {"text": "grandma.chat.1", "face": "happy"},
+        {"text": "grandma.chat.2", "face": "neutral"},
+        {"text": "grandma.chat.3", "face": "happy"}
+      ]
+    }
+  }
+}
