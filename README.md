@@ -129,9 +129,15 @@ since its last export:
   `assets/sprites/critters/fox/`, next to `fox.json`, which says where each
   part sits and turns. Only give whole parts a `<view>_` id: a named object
   inside a part, such as `down_head_shine`, is exported as a part of its own.
-- Every other drawing under `assets-src/sprites/` (props, effects, ui,
-  emotes) and `assets-src/tiles/` is exported whole, as one PNG of its page at
-  the same path under `assets/`.
+- Every other drawing under `assets-src/sprites/` (props, decor, effects, ui,
+  emotes, stickers, portraits) and `assets-src/tiles/` is exported whole, as
+  one PNG of its page at the same path under `assets/`.
+
+The PNGs and part JSON are not committed yet, and the game still draws its
+placeholder art; the Art Bible's
+[Characters, stickers and portraits](docs/ART-BIBLE.md#characters-stickers-and-portraits)
+section lists every character drawing and what a human checks after
+exporting.
 
 A drawing is exported again when its SVG is newer than its JSON or PNG;
 `make art ART_ARGS=-force` exports everything. If Inkscape is not on your
