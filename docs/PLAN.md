@@ -496,7 +496,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] Drops (hearts, snacks), slow petal regrowth, Big Petal item
 - [ ] Companion assist: nips at enemies, cannot be hurt, cheers
 - [ ] Age-preset scaling and Peaceful mode
-- [ ] Hit feedback: white flash, pop particles, poof into flowers, soft sounds, a tiny hitstop
+- [x] Hit feedback: white flash, pop particles, poof into flowers, soft sounds, a tiny hitstop
 - [ ] Quest step types "defeat N" and "clear a room"; the "Slimes in the Berry Patch" quest at the meadow's edge
 
 **Done when** a 7-year-old clears the meadow slimes and asks for more, and a 5-year-old on Little Explorer naps at most once.

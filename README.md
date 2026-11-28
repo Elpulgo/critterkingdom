@@ -106,7 +106,11 @@ Paw talks to the villager in front of the critter, picks up the item in
 front of it, or sleeps in the bed in front of it, which turns day into night
 and back. With none of these in front it swings the stick down, up or to the
 side, turning toward the nearest enemy a little ahead of it. A swing never
-hits a villager.
+hits a villager. A swing that lands on an enemy flashes it white with a pop of
+little dots, a soft pop sound and a short pause, and a defeated enemy poofs
+into flowers and hearts and runs off smiling. When the critter loses a
+petal it blinks white with a pop and a soft "oof". Hits never flash red or
+shake the screen.
 
 Esc, Tab, Start and Y are the menu buttons. Nothing opens yet. In a debug
 build, F3 shows and hides the overlay.

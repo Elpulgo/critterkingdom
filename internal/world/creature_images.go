@@ -39,6 +39,11 @@ func rotatePoses(poses []anim.PartPose, center geom.Vec, angle float64) {
 	}
 }
 
+// drawEnemy draws e on its feet with its shadow: its body and face posed for
+// its phase and whitened by e.Flash() after a swing hits it, with a closed-eyed
+// face and a sleep mark while it sleeps and a happy face once defeated, as it
+// runs off. The poof of flowers and hearts at the spot it was defeated is an
+// effect of the scene (see drawEffects), not part of the enemy.
 func (s *Scene) drawEnemy(e *entity.Enemy) {
 	art, ok := s.creatureArt[e.Def().Sprite]
 	if !ok {

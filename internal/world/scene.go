@@ -103,7 +103,11 @@ type Interaction struct {
 // napTime it wakes at the last checkpoint touched on this map, or else at the
 // spot it entered, with full petals. Enemies in cleared rooms stay gone; other
 // enemies and bosses reset. A boss with no stars left waits hungry until the
-// paw feeds it, then stays a friend for as long as the scene runs.
+// paw feeds it, then stays a friend for as long as the scene runs. Hits are
+// soft: a swing that lands on an enemy flashes it white with a pop, a sound
+// and a tiny hitstop, a defeated enemy poofs into flowers and hearts, and a
+// hazard taking a petal pops on the critter with an "oof". Nothing flashes
+// red and the camera never shakes.
 type Scene struct {
 	load     MapLoader
 	mapName  string // the name m was loaded under
