@@ -378,7 +378,7 @@ func TestEmbeddedMaps_TheBossRoomHoldsOneGrubOnOpenGroundOutOfNoticeOfTheSpawnAn
 	}
 }
 
-func TestEmbeddedMaps_InTheBossRoomTheGrubIsBeatenByOneHitPerSulkAndBefriendedByAPaw(t *testing.T) {
+func TestEmbeddedMaps_InTheBossRoomTheGrubIsBeatenByOneSwingPerSulkAndBefriendedByAPaw(t *testing.T) {
 	var befriended []world.BossBefriended
 	f := newBossFighter(t, world.WithBossBefriended(func(b world.BossBefriended) {
 		befriended = append(befriended, b)
@@ -427,8 +427,7 @@ func TestEmbeddedMaps_InTheBossRoomTheGrubIsBeatenByOneHitPerSulkAndBefriendedBy
 
 const (
 	// bossHitReach is how close, feet to feet, the fighter walks to the
-	// Grub before it hits it; the stick swing (#40) is not built yet, so the
-	// fighter calls Hit itself.
+	// Grub before it swings its stick at it.
 	bossHitReach = 16.0
 	// blobClearance is how far, from the middle of its hurt-box to a blob's
 	// path, the fighter keeps from a blob coming at it.
@@ -442,18 +441,21 @@ const (
 // the scene's frames alone. The scene does not tell where the critter is, so
 // the fighter follows its feet from its own steps: grubroom's floor is open
 // inside its one-tile wall, so each 1/60 s step moves the feet 1.2 px
-// (entity.WalkSpeed, 72 px/s) and the wall stops them at the floor's edge.
+// (entity.WalkSpeed, 72 px/s) and the wall stops them at the floor's edge,
+// except during a swing, when the critter stands still.
 type bossFighter struct {
 	t     *testing.T
 	s     *world.Scene
 	grub  *entity.Grub
 	feet  geom.Vec  // the critter's feet, followed from its steps
 	floor geom.Rect // where the critter's feet can go
-	hits  int       // hits that landed
+	hits  int       // hits that landed: stars the Grub has lost
+	still int       // ticks left of the swing under way, standing still
 
-	stage combat.GrubStage // the Grub's stage in the last tick
-	side  geom.Vec         // the way out of the current roll's line
-	spin  float64          // the way, 1 or -1, round the Grub during a spit
+	stage     combat.GrubStage // the Grub's stage in the last tick
+	sulkStars int              // the Grub's stars when its sulk began
+	side      geom.Vec         // the way out of the current roll's line
+	spin      float64          // the way, 1 or -1, round the Grub during a spit
 }
 
 // newBossFighter starts a scene on grubroom with opts and a fighter for it.
@@ -491,7 +493,16 @@ func (f *bossFighter) step(in engine.Input) {
 	if err := f.s.Update(engine.Frame{Input: in, View: view, DT: 1.0 / 60}); err != nil {
 		f.t.Fatalf("Update: %v", err)
 	}
-	f.feet = f.floor.Clamp(f.feet.Add(in.Move.Scale(1.2)))
+	switch {
+	case f.still > 0:
+		f.still--
+	case in.Paw:
+		// The paw starts a swing of entity.SwingTime, 15 ticks, this one
+		// included.
+		f.still = 14
+	default:
+		f.feet = f.floor.Clamp(f.feet.Add(in.Move.Scale(1.2)))
+	}
 	if f.s.Boss() != f.grub {
 		f.t.Fatalf("the Grub was rebuilt after %d hits; want no nap, the critter keeps out of its way", f.hits)
 	}
@@ -504,12 +515,18 @@ func (f *bossFighter) step(in engine.Input) {
 //   - spit wind-up: walk to the inset corner farthest from the Grub;
 //   - spit: while a blob comes at the critter, circle the Grub, always the
 //     same way, so it never steps back into an earlier blob's path;
-//   - sulk: walk up to the Grub and hit it.
+//   - sulk: walk up to the Grub and swing the stick at it with the paw.
 func (f *bossFighter) fight() {
 	f.t.Helper()
 	g := f.grub
 	stage := g.Stage()
 	entered := stage != f.stage
+	if entered && f.stage == combat.GrubSulk && g.Stars() == f.sulkStars {
+		f.t.Fatalf("a sulk ended with the Grub still on %d stars; want the swing to land", f.sulkStars)
+	}
+	if entered && stage == combat.GrubSulk {
+		f.sulkStars = g.Stars()
+	}
 	f.stage = stage
 	var move geom.Vec
 	switch stage {
@@ -538,12 +555,14 @@ func (f *bossFighter) fight() {
 			move = f.towards(g.Pos)
 			break
 		}
-		if !g.Hit(1) {
-			f.t.Fatalf("hit %d, in a sulk: Hit(1) = false; want it to land", f.hits+1)
-		}
-		f.hits++
+		// The critter faces the Grub it walked up to, so the swing goes
+		// at it.
+		f.step(engine.Input{Paw: true})
+		f.hits = combat.GrubStars - g.Stars()
+		return
 	}
 	f.step(engine.Input{Move: move})
+	f.hits = combat.GrubStars - g.Stars()
 }
 
 // blobComing reports whether a blob from the Grub's middle at centre is
