@@ -139,3 +139,50 @@ func TestScene_ANightOnlyCritterComesOutAfterSleepingAndLeavesAfterSleepingAgain
 		t.Errorf("den has %d wild critters after sleeping into the day; want 0", got)
 	}
 }
+
+func TestScene_TheWorldIsTintedAtNightOnLitMapsOnly(t *testing.T) {
+	tests := []struct {
+		name  string
+		dark  bool
+		sleep bool
+		want  bool
+	}{
+		{name: "lit house by day is not tinted", want: false},
+		{name: "lit house is tinted on the tick the critter sleeps", sleep: true, want: true},
+		{name: "dark house at night keeps only its darkness", dark: true, sleep: true, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// A 10x6-tile house with the critter's spawn at (24,40) facing
+			// the bed.
+			room := fmt.Appendf(nil, `{
+				"orientation": "orthogonal", "infinite": false,
+				"width": 10, "height": 6, "tilewidth": 128, "tileheight": 128,
+				"properties": [
+					{"name": "biome", "type": "string", "value": "house"},
+					{"name": "dark", "type": "bool", "value": %t}],
+				"layers": [
+					{"name": "props", "type": "objectgroup", "objects": [%s]},
+					{"name": "objects", "type": "objectgroup", "objects": [%s]}
+				]
+			}`, tt.dark, bedInFront, villageStart)
+			s, err := NewScene(nil, mapLoader(map[string][]byte{"house": room}), "house")
+			if err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+
+			if tt.sleep {
+				pressPaw(t, s)
+				if got := s.TimeOfDay(); got != critter.Night {
+					t.Fatalf("TimeOfDay() after pawing the bed = %q; want %q", got, critter.Night)
+				}
+			} else {
+				standStill(t, s, 1)
+			}
+
+			if got := s.NightTint(); got != tt.want {
+				t.Errorf("NightTint() at %q = %t; want %t", s.TimeOfDay(), got, tt.want)
+			}
+		})
+	}
+}

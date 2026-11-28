@@ -587,11 +587,18 @@ func (s *Scene) Lights() []Light {
 	return []Light{{Pos: s.player.Pos.Sub(geom.Vec{Y: focusLift}), Radius: lanternRadius}}
 }
 
+// NightTint reports whether the world is drawn tinted blue: at night on any
+// map that is not dark. A dark map keeps only its darkness and lantern.
+func (s *Scene) NightTint() bool {
+	return s.timeOfDay == critter.Night && !s.m.Dark
+}
+
 // DrawWorld draws the ground and decor layers, then the props, the critter,
 // the villagers, the wild critters and the enemies back to front by the Y of
-// their feet (see drawOrder), then the enemies' spores and the above layer,
-// and on a dark map covers them with darkness except where the lights from
-// Lights shine.
+// their feet (see drawOrder), then the enemies' spores and the above layer.
+// When NightTint is true it covers the view with the night tint; on a dark
+// map it covers the view with darkness except where the lights from Lights
+// shine.
 func (s *Scene) DrawWorld(c engine.Canvas) {
 	c.Image.Fill(ink)
 	s.pen.begin(c, s.camera)
@@ -619,6 +626,9 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 	}
 	s.drawSpores(view)
 	drawTileLayer(&s.pen, s.m, s.m.TileLayer("above"), c0, r0, c1, r1, elapsed)
+	if s.NightTint() {
+		s.pen.rect(view.Min.X, view.Min.Y, s.viewSize.X, s.viewSize.Y, nightTint)
+	}
 	if s.m.Dark {
 		s.mask.draw(c, s.camera, s.viewSize, s.Lights())
 	}
