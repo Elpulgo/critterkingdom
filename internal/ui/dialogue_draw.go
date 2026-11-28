@@ -135,31 +135,6 @@ func (d *Dialogue) drawChoice(screen *ebiten.Image, r geom.Rect, c Choice, highl
 	engine.DrawText(screen, c.Text, d.choiceFace, (left+right)/2, top, text.AlignCenter, cocoa)
 }
 
-// drawIcon draws the choice icon called name as a disc of radius r centred
-// on cx, cy, and reports whether it knows the name: "check" is a white tick
-// on green and "cross" a white cross on red.
-func drawIcon(screen *ebiten.Image, name string, cx, cy, r, u float64) bool {
-	var p vector.Path
-	switch name {
-	case "check":
-		vector.FillCircle(screen, float32(cx), float32(cy), float32(r), leafGreen, true)
-		p.MoveTo(float32(cx-0.45*r), float32(cy+0.02*r))
-		p.LineTo(float32(cx-0.12*r), float32(cy+0.35*r))
-		p.LineTo(float32(cx+0.48*r), float32(cy-0.3*r))
-	case "cross":
-		vector.FillCircle(screen, float32(cx), float32(cy), float32(r), poppyRed, true)
-		k := 0.36 * r
-		p.MoveTo(float32(cx-k), float32(cy-k))
-		p.LineTo(float32(cx+k), float32(cy+k))
-		p.MoveTo(float32(cx+k), float32(cy-k))
-		p.LineTo(float32(cx-k), float32(cy+k))
-	default:
-		return false
-	}
-	strokePath(screen, &p, 5*u, white)
-	return true
-}
-
 // drawNextArrow draws a small cocoa arrow pointing down in the panel's
 // bottom padding, under the right end of the text area.
 func drawNextArrow(screen *ebiten.Image, l DialogueLayout, u float64) {
