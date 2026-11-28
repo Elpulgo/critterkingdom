@@ -650,11 +650,7 @@ func (s *Scene) pieceInFront() (pawPiece, bool) {
 	t := s.walls.TileSize
 	points := make([]geom.Vec, len(pieces))
 	for i, p := range pieces {
-		cells := geom.Rect{
-			Min: geom.Vec{X: float64(p.at.Col) * t, Y: float64(p.at.Row) * t},
-			Max: geom.Vec{X: float64(p.last.Col+1) * t, Y: float64(p.last.Row+1) * t},
-		}
-		points[i] = cells.Clamp(s.player.Pos)
+		points[i] = cellsRect(p.at, p.last, t).Clamp(s.player.Pos)
 	}
 	i, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, points)
 	if !ok {
@@ -1113,9 +1109,10 @@ func (s *Scene) NightTint() bool {
 	return s.timeOfDay == critter.Night && !s.m.Dark
 }
 
-// DrawWorld draws the ground and decor layers, then the props, the critter,
-// the villagers, the wild critters and the enemies back to front by the Y of
-// their feet (see drawOrder), then the enemies' spores and the above layer.
+// DrawWorld draws the ground and decor layers, then the props, the items,
+// the puzzle pieces, the critter with the pot it carries, the villagers, the
+// wild critters and the enemies back to front by the Y of their feet (see
+// drawOrder), then the enemies' spores and the above layer.
 // When NightTint is true it covers the view with the night tint; on a dark
 // map it covers the view with darkness except where the lights from Lights
 // shine.
@@ -1145,6 +1142,27 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 		case actorItem:
 			it := s.m.items[a.i]
 			drawItem(&s.pen, it.Pos.X, it.Pos.Y, it.ItemID, s.elapsed)
+		case actorPiece:
+			s.drawPiece(s.m.puzzles[a.i])
+		case actorBlock:
+			t := s.walls.TileSize
+			at := s.board.blocks[a.i].at
+			drawPushBlock(&s.pen, float64(at.Col)*t, float64(at.Row)*t, t)
+		case actorContent:
+			r := s.revealed[a.i]
+			if r.heart {
+				drawHeart(&s.pen, r.item.Pos.X, r.item.Pos.Y)
+			} else {
+				drawItem(&s.pen, r.item.Pos.X, r.item.Pos.Y, r.item.ItemID, s.elapsed)
+			}
+		case actorThrown:
+			// The pot leaves the critter's paws at carrying height and
+			// sinks towards the ground as it flies.
+			tp := s.thrown
+			drawPotShadow(&s.pen, tp.pos.X, tp.pos.Y)
+			drawPot(&s.pen, tp.pos.X, tp.pos.Y-carryLift*(1-tp.flown/throwRange))
+		case actorCarried:
+			drawPot(&s.pen, s.player.Pos.X, s.player.Pos.Y-carryLift-s.player.HopHeight())
 		}
 	}
 	s.drawSpores(view)
@@ -1167,24 +1185,38 @@ const (
 	actorPlayer
 	actorProp
 	actorItem
+	// actorPiece is a puzzle piece other than a push block: a flower
+	// switch, mushroom, painting, step tile, standing pot or door.
+	actorPiece
+	// actorBlock is a push block, where it stands now.
+	actorBlock
+	// actorContent is a heart or item a lifted pot left on its cell.
+	actorContent
+	// actorThrown is the pot in flight.
+	actorThrown
+	// actorCarried is the pot the critter carries over its head.
+	actorCarried
 )
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
-// s.wild, s.enemies, the objects of the props layer or the map's items, and
-// the Y of its feet.
+// s.wild, s.enemies, the objects of the props layer, the map's items, the
+// map's puzzle pieces, the board's blocks or s.revealed (none for the
+// critter and the pots it carries or threw), and the Y of its feet.
 type actor struct {
 	kind actorKind
 	i    int
 	y    float64
 }
 
-// drawOrder returns the props, shown items, villagers, wild critters and
-// enemies near view and the critter, from the back of the view to the front
-// by the Y of their feet, so whatever stands lower in the view overlaps
-// whatever stands behind it. A prop's feet are the bottom edge of its
-// rectangle, and a flat prop such as a rug goes behind everything else; an
-// item's feet are its position. At the same Y an item is drawn over a prop,
-// a character over both, and the critter over the other characters.
+// drawOrder returns the props, shown items, puzzle pieces, villagers, wild
+// critters and enemies near view and the critter, from the back of the view
+// to the front by the Y of their feet, so whatever stands lower in the view
+// overlaps whatever stands behind it. A prop's feet are the bottom edge of
+// its rectangle, and a flat prop such as a rug goes behind everything else;
+// an item's feet are its position. Puzzle pieces are placed as
+// appendPieces says. At the same Y an item is drawn over a prop, a piece
+// over both, a character over all three, and the critter over the other
+// characters. The pot the critter carries comes right after the critter.
 // The returned slice is reused by the next call.
 func (s *Scene) drawOrder(view geom.Rect) []actor {
 	s.actors = s.actors[:0]
@@ -1210,6 +1242,7 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 			s.actors = append(s.actors, actor{kind: actorItem, i: i, y: it.Pos.Y})
 		}
 	}
+	s.appendPieces(view)
 	for i, n := range s.npcs {
 		s.actors = append(s.actors, actor{kind: actorVillager, i: i, y: n.Pos.Y})
 	}
@@ -1226,10 +1259,115 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 		}
 	}
 	s.actors = append(s.actors, actor{kind: actorPlayer, y: s.player.Pos.Y})
+	if s.carrying {
+		s.actors = append(s.actors, actor{kind: actorCarried, y: s.player.Pos.Y})
+	}
 	slices.SortStableFunc(s.actors, func(a, b actor) int {
 		return cmp.Compare(a.y, b.y)
 	})
 	return s.actors
+}
+
+// appendPieces adds the puzzle pieces near view to s.actors. Flower
+// switches, step tiles and open doors lie flat and go behind everything
+// else, wherever they are. Blocks, where they stand now, mushrooms,
+// paintings, standing pots, closed doors and the hearts and items lifted pots
+// left behind stand up, with their feet at the bottom edge of their cells.
+// A lifted pot is not among them; the pot in flight is, with its feet at the
+// point it flies at.
+func (s *Scene) appendPieces(view geom.Rect) {
+	if s.board == nil || s.walls == nil || s.walls.TileSize <= 0 {
+		return
+	}
+	t := s.walls.TileSize
+	near := view.Inset(-reach)
+	for i, p := range s.m.puzzles {
+		r := cellsRect(p.Min, p.Max, t)
+		if !rectsOverlap(r, near) {
+			continue
+		}
+		y := r.Max.Y
+		switch p.Kind {
+		case PushBlock:
+			continue // drawn from the board, where it stands now
+		case Pot:
+			if !s.board.PotStanding(p.ObjectID) {
+				continue
+			}
+		case FlowerSwitch, StepTile:
+			y = math.Inf(-1)
+		case Door:
+			if s.board.DoorOpen(p.ObjectID) {
+				y = math.Inf(-1)
+			}
+		}
+		s.actors = append(s.actors, actor{kind: actorPiece, i: i, y: y})
+	}
+	for i, bl := range s.board.blocks {
+		if r := cellsRect(bl.at, bl.at, t); rectsOverlap(r, near) {
+			s.actors = append(s.actors, actor{kind: actorBlock, i: i, y: r.Max.Y})
+		}
+	}
+	for i, rv := range s.revealed {
+		c := s.walls.cellAt(rv.item.Pos)
+		if r := cellsRect(c, c, t); rectsOverlap(r, near) && s.revealedShown(rv) {
+			s.actors = append(s.actors, actor{kind: actorContent, i: i, y: r.Max.Y})
+		}
+	}
+	if s.thrown != nil && view.Inset(-potReach).Contains(s.thrown.pos) {
+		s.actors = append(s.actors, actor{kind: actorThrown, y: s.thrown.pos.Y})
+	}
+}
+
+// cellsRect returns the world rectangle covering the cells from first to
+// last, both inclusive, on a grid of t world pixel tiles.
+func cellsRect(first, last Cell, t float64) geom.Rect {
+	return geom.Rect{
+		Min: geom.Vec{X: float64(first.Col) * t, Y: float64(first.Row) * t},
+		Max: geom.Vec{X: float64(last.Col+1) * t, Y: float64(last.Row+1) * t},
+	}
+}
+
+// drawPiece draws puzzle piece p, other than a push block, as the board has
+// it now: a switch on while a block stands on it, a mushroom lit or not, a
+// painting with the colours of its puzzle's mushrooms in order, a step tile
+// pressed or not, a standing pot, and a door open or closed.
+func (s *Scene) drawPiece(p PuzzlePiece) {
+	t := s.walls.TileSize
+	r := cellsRect(p.Min, p.Max, t)
+	x, y := r.Min.X, r.Min.Y
+	switch p.Kind {
+	case FlowerSwitch:
+		drawFlowerSwitch(&s.pen, x, y, t, s.board.blockAt(p.Min) >= 0)
+	case Mushroom:
+		drawGlowMushroom(&s.pen, x, y, t, puzzleColour(p.Colour), s.board.Lit(p.ObjectID))
+	case Painting:
+		drawPainting(&s.pen, x, y, t, s.paintingColours(p.Puzzle))
+	case StepTile:
+		drawStepTile(&s.pen, x, y, t, p.Order, s.board.Pressed(p.ObjectID))
+	case Pot:
+		drawPotShadow(&s.pen, x+t/2, r.Max.Y-2)
+		drawPot(&s.pen, x+t/2, r.Max.Y-2)
+	case Door:
+		drawGate(&s.pen, x, y, r.Max.X-x, r.Max.Y-y, p.Key, s.board.DoorOpen(p.ObjectID))
+	}
+}
+
+// paintingColours returns the colours of the mushrooms of puzzle id in their
+// order, the first first. The loader has checked that their orders run
+// 1..n.
+func (s *Scene) paintingColours(id string) []color.NRGBA {
+	var colours []color.NRGBA
+	for _, op := range s.board.ordered {
+		if op.piece.Kind != Mushroom || op.piece.Puzzle != id {
+			continue
+		}
+		if n := op.piece.Order; n > len(colours) {
+			colours = append(colours, make([]color.NRGBA, n-len(colours))...)
+		}
+		colours[op.piece.Order-1] = puzzleColour(op.piece.Colour)
+	}
+	return colours
 }
 
 // drawSpores draws the spores of the puffs near view, over everyone.

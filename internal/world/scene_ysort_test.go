@@ -49,7 +49,8 @@ func newPropScene(t *testing.T, objects, props string) *Scene {
 }
 
 // drawOrderOf names what s draws in view, back to front: a prop by its Tiled
-// name, a villager by its id and the critter as "critter".
+// name, a villager by its id, a puzzle piece by its Tiled type and object id
+// and the critter as "critter".
 func drawOrderOf(s *Scene, view geom.Rect) []string {
 	props := s.m.ObjectLayer("props")
 	var got []string
@@ -57,6 +58,11 @@ func drawOrderOf(s *Scene, view geom.Rect) []string {
 		switch a.kind {
 		case actorProp:
 			got = append(got, props.Objects[a.i].Name)
+		case actorPiece:
+			p := s.m.puzzles[a.i]
+			got = append(got, fmt.Sprintf("%s %d", p.Kind, p.ObjectID))
+		case actorBlock:
+			got = append(got, fmt.Sprintf("%s %d", PushBlock, s.board.blocks[a.i].piece.ObjectID))
 		case actorVillager:
 			got = append(got, s.npcs[a.i].ID)
 		case actorPlayer:
@@ -133,5 +139,33 @@ func TestScene_ARugLiesUnderTheCritterAndVillagersStandingOnItAndUnderPropsBehin
 	want := []string{"rug", "oak", "critter", "grandma_hedgehog"}
 	if got := drawOrderOf(s, ysortView); !slices.Equal(got, want) {
 		t.Errorf("draw order = %q; want %q", got, want)
+	}
+}
+
+func TestScene_AFlowerSwitchLiesUnderTheCritterOnItAndABlockIsDrawnOverTheCritterBehindItAndUnderTheCritterInFront(t *testing.T) {
+	// The switch 5 lies on cell (1,2), world (16,32)-(32,48); the block 6
+	// stands on cell (4,2), world (64,32)-(80,48), so its feet are at Y 48.
+	// On the switch's upper half the critter's feet are above the switch's
+	// bottom edge, and it is still drawn over the switch.
+	pieces := `,` + cellObject(5, "flower_switch", 1, 2, strProp("puzzle", "garden")) +
+		`,` + cellObject(6, "push_block", 4, 2)
+	cases := []struct {
+		name string
+		feet geom.Vec
+		want []string
+	}{
+		{"on the switch's upper half", geom.Vec{X: 24, Y: 36}, []string{"flower_switch 5", "critter", "push_block 6"}},
+		{"behind the block", geom.Vec{X: 72, Y: 30}, []string{"flower_switch 5", "critter", "push_block 6"}},
+		{"in front of the block", geom.Vec{X: 72, Y: 56}, []string{"flower_switch 5", "push_block 6", "critter"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newPropScene(t, pieces, ``)
+			s.player.Pos = tc.feet
+
+			if got := drawOrderOf(s, ysortView); !slices.Equal(got, tc.want) {
+				t.Errorf("draw order with the critter's feet at %v = %q; want %q", tc.feet, got, tc.want)
+			}
+		})
 	}
 }
