@@ -10,6 +10,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
+	"github.com/Elpulgo/critterkingdom/internal/entity"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
@@ -351,6 +352,19 @@ func TestEmbeddedMaps_TheBossRoomHoldsOneGrubOnOpenGroundOutOfNoticeOfTheSpawnAn
 		if d := grub.Pos.Sub(s.pos).Len(); d <= combat.GrubNoticeRange {
 			t.Errorf("the Grub at %v is %.1f from spawn %q, within its notice range %v, so it starts its script on a critter that has just arrived", grub.Pos, d, s.name, combat.GrubNoticeRange)
 		}
+		// A full roll is 120 px (80 px/s for 1.5 s). Toward a critter coming
+		// from the spawn, the Grub's 24 by 12 feet box finds open ground all
+		// the way, so the Grub rolls across the room instead of stopping at
+		// a rock.
+		dir := s.pos.Sub(grub.Pos).Normalized()
+		for d := 0.0; d <= 120; d++ {
+			feet := grub.Pos.Add(dir.Scale(d))
+			box := geom.Rect{Min: geom.Vec{X: feet.X - 12, Y: feet.Y - 12}, Max: feet}
+			if col, row, ok := solidCellUnder(m, box); ok {
+				t.Errorf("rolling from %v toward spawn %q, the Grub runs into solid cell (%d, %d) after %v px; want 120 px of open ground", grub.Pos, s.name, col, row, d)
+				break
+			}
+		}
 	}
 
 	// The recording audio stands in for the audio device.
@@ -365,52 +379,41 @@ func TestEmbeddedMaps_TheBossRoomHoldsOneGrubOnOpenGroundOutOfNoticeOfTheSpawnAn
 
 func TestEmbeddedMaps_InTheBossRoomTheGrubIsBeatenByOneHitPerSulkAndBefriendedByAPaw(t *testing.T) {
 	var befriended []world.BossBefriended
-	s, err := world.NewScene(nil, assets.LoadMap, "grubroom", world.WithBossBefriended(func(b world.BossBefriended) {
+	f := newBossFighter(t, world.WithBossBefriended(func(b world.BossBefriended) {
 		befriended = append(befriended, b)
 	}))
-	if err != nil {
-		t.Fatalf("NewScene(grubroom): %v", err)
-	}
-	grub := s.Boss()
-	if grub == nil {
-		t.Fatal("grubroom has no boss in the scene")
-	}
-	// The critter starts at (128,232), 160 px below the Grub at (128,72),
-	// which sits on a row of rocks. It walks 72 px north, into the Grub's
-	// notice range, and straight back while the Grub winds up its first roll
-	// toward it. Every roll then runs into the rocks, and the blobs, which
-	// fly 135 px from the middle of the Grub's body, stop short of it.
-	walk(t, s, 0, -1, 60)
-	walk(t, s, 0, 1, 60)
+	grub := f.grub
 
-	hits := 0
-	for tick := 0; tick < 3000 && hits < 5; tick++ {
-		update(t, s, engine.Input{})
-		if s.Boss() != grub {
-			t.Fatalf("the Grub was rebuilt after %d hits; want no nap, the critter stays out of its reach", hits)
+	// The critter walks north from the spawn until the Grub notices it.
+	for tick := 0; grub.Stage() == combat.GrubIdle; tick++ {
+		if tick == 300 {
+			t.Fatalf("the Grub at %v did not notice the critter walking north to %v", grub.Pos, f.feet)
 		}
-		if grub.Stage() != combat.GrubSulk {
-			continue
-		}
-		if !grub.Hit(1) {
-			t.Fatalf("hit %d, in a sulk: Hit(1) = false; want it to land", hits+1)
-		}
-		hits++
+		f.step(engine.Input{Move: geom.Vec{Y: -1}})
 	}
-	if hits != 5 || !grub.Hungry() || grub.Stars() != 0 {
-		t.Fatalf("after %d hits: hungry %v with %d stars; want five hits leaving it hungry with 0", hits, grub.Hungry(), grub.Stars())
+	// It then fights: out of each roll's line, away from each spit and up
+	// to the Grub to hit it once in each sulk.
+	for tick := 0; f.hits < 5; tick++ {
+		if tick == 6000 {
+			t.Fatalf("%d hits landed in 6000 ticks; want 5, one per sulk", f.hits)
+		}
+		f.fight()
 	}
-	if _, _, ok := s.BossStars(); ok {
+	if !grub.Hungry() || grub.Stars() != 0 {
+		t.Fatalf("after five hits: hungry %v with %d stars; want hungry with 0", grub.Hungry(), grub.Stars())
+	}
+	if _, _, ok := f.s.BossStars(); ok {
 		t.Error("BossStars ok for the hungry Grub; want the star row gone")
 	}
 
-	// Round the west end of the rocks and up beside the Grub: 48 px west,
-	// 160.8 px north and 36 px east leave the critter at (116,71.2), 14.9 px
-	// from the Grub's feet at (128,80), inside the paw's reach.
-	walk(t, s, -1, 0, 40)
-	walk(t, s, 0, -1, 134)
-	walk(t, s, 1, 0, 30)
-	update(t, s, engine.Input{Paw: true})
+	// It walks up to the hungry Grub and paws it.
+	for tick := 0; grub.Pos.Sub(f.feet).Len() > bossHitReach; tick++ {
+		if tick == 600 {
+			t.Fatalf("the critter at %v did not reach the hungry Grub at %v", f.feet, grub.Pos)
+		}
+		f.step(engine.Input{Move: grub.Pos.Sub(f.feet).Normalized()})
+	}
+	f.step(engine.Input{Paw: true})
 
 	want := []world.BossBefriended{{Boss: "grumbling_grub", Sticker: "grumbling_grub"}}
 	if !reflect.DeepEqual(befriended, want) {
@@ -421,6 +424,195 @@ func TestEmbeddedMaps_InTheBossRoomTheGrubIsBeatenByOneHitPerSulkAndBefriendedBy
 	}
 }
 
+const (
+	// bossHitReach is how close, feet to feet, the fighter walks to the
+	// Grub before it hits it; the stick swing (#40) is not built yet, so the
+	// fighter calls Hit itself.
+	bossHitReach = 16.0
+	// blobClearance is how far, from the middle of its hurt-box to a blob's
+	// path, the fighter keeps from a blob coming at it.
+	blobClearance = 26.0
+	// cornerInset is how far from the floor's corners the fighter waits
+	// for a spit, so it has room to step aside.
+	cornerInset = 30.0
+)
+
+// bossFighter plays the critter in a fight with the Grub in grubroom, through
+// the scene's frames alone. The scene does not tell where the critter is, so
+// the fighter follows its feet from its own steps: grubroom's floor is open
+// inside its one-tile wall, so each 1/60 s step moves the feet 1.2 px
+// (entity.WalkSpeed, 72 px/s) and the wall stops them at the floor's edge.
+type bossFighter struct {
+	t     *testing.T
+	s     *world.Scene
+	grub  *entity.Grub
+	feet  geom.Vec  // the critter's feet, followed from its steps
+	floor geom.Rect // where the critter's feet can go
+	hits  int       // hits that landed
+
+	stage combat.GrubStage // the Grub's stage in the last tick
+	side  geom.Vec         // the way out of the current roll's line
+	spin  float64          // the way, 1 or -1, round the Grub during a spit
+}
+
+// newBossFighter starts a scene on grubroom with opts and a fighter for it.
+func newBossFighter(t *testing.T, opts ...world.Option) *bossFighter {
+	t.Helper()
+	m, err := assets.LoadMap("grubroom")
+	if err != nil {
+		t.Fatalf("LoadMap(grubroom): %v", err)
+	}
+	spawn, ok := m.DefaultSpawn()
+	if !ok {
+		t.Fatal("grubroom has no player_spawn")
+	}
+	s, err := world.NewScene(nil, assets.LoadMap, "grubroom", opts...)
+	if err != nil {
+		t.Fatalf("NewScene(grubroom): %v", err)
+	}
+	if s.Boss() == nil {
+		t.Fatal("grubroom has no boss in the scene")
+	}
+	// The critter's 12 by 10 feet box stays inside the wall.
+	size, wall := m.Size(), m.TileSize
+	floor := geom.Rect{
+		Min: geom.Vec{X: wall + 6, Y: wall + 10},
+		Max: geom.Vec{X: size.X - wall - 6, Y: size.Y - wall},
+	}
+	return &bossFighter{t: t, s: s, grub: s.Boss(), feet: spawn, floor: floor}
+}
+
+// step runs one 1/60 s tick with in and follows the critter's feet. A nap
+// rebuilds the Grub, so a different Boss means the critter napped.
+func (f *bossFighter) step(in engine.Input) {
+	f.t.Helper()
+	view := engine.View{Scale: 1, W: 96, H: 64}
+	if err := f.s.Update(engine.Frame{Input: in, View: view, DT: 1.0 / 60}); err != nil {
+		f.t.Fatalf("Update: %v", err)
+	}
+	f.feet = f.floor.Clamp(f.feet.Add(in.Move.Scale(1.2)))
+	if f.s.Boss() != f.grub {
+		f.t.Fatalf("the Grub was rebuilt after %d hits; want no nap, the critter keeps out of its way", f.hits)
+	}
+}
+
+// fight plays one tick of the fight, by the Grub's stage in the last tick:
+//   - roll wind-up: walk at right angles to the line from the Grub to the
+//     critter, which the roll follows, toward the side with more room;
+//   - roll: stand, out of the line;
+//   - spit wind-up: walk to the inset corner farthest from the Grub;
+//   - spit: while a blob comes at the critter, circle the Grub, always the
+//     same way, so it never steps back into an earlier blob's path;
+//   - sulk: walk up to the Grub and hit it.
+func (f *bossFighter) fight() {
+	f.t.Helper()
+	g := f.grub
+	stage := g.Stage()
+	entered := stage != f.stage
+	f.stage = stage
+	var move geom.Vec
+	switch stage {
+	case combat.GrubRollWindUp:
+		if entered {
+			f.side = f.sideways(f.feet.Sub(g.Pos))
+		}
+		move = f.side
+	case combat.GrubSpitWindUp:
+		move = f.towards(f.farCorner())
+	case combat.GrubSpit:
+		centre := g.Box().Min.Add(g.Box().Max).Scale(0.5)
+		out := f.feet.Sub(centre).Normalized()
+		round := geom.Vec{X: -out.Y, Y: out.X}
+		if entered {
+			f.spin = 1
+			if side := f.sideways(out); side.X*round.X+side.Y*round.Y < 0 {
+				f.spin = -1
+			}
+		}
+		if f.blobComing(centre) {
+			move = round.Scale(f.spin)
+		}
+	case combat.GrubSulk:
+		if g.Pos.Sub(f.feet).Len() > bossHitReach {
+			move = f.towards(g.Pos)
+			break
+		}
+		if !g.Hit(1) {
+			f.t.Fatalf("hit %d, in a sulk: Hit(1) = false; want it to land", f.hits+1)
+		}
+		f.hits++
+	}
+	f.step(engine.Input{Move: move})
+}
+
+// blobComing reports whether a blob from the Grub's middle at centre is
+// heading for the critter: not yet past it and with its path within
+// blobClearance of the middle of the critter's hurt-box.
+func (f *bossFighter) blobComing(centre geom.Vec) bool {
+	hurt := f.feet.Sub(geom.Vec{Y: 8})
+	for _, b := range f.grub.Hazards() {
+		blob := b.Min.Add(b.Max).Scale(0.5)
+		dir := blob.Sub(centre).Normalized()
+		rel := hurt.Sub(blob)
+		ahead := rel.X*dir.X + rel.Y*dir.Y
+		if ahead > -16 && rel.Sub(dir.Scale(ahead)).Len() < blobClearance {
+			return true
+		}
+	}
+	return false
+}
+
+// sideways returns the unit vector at right angles to line with more room
+// ahead of the critter.
+func (f *bossFighter) sideways(line geom.Vec) geom.Vec {
+	u := line.Normalized()
+	left := geom.Vec{X: -u.Y, Y: u.X}
+	if right := left.Scale(-1); f.room(right) > f.room(left) {
+		return right
+	}
+	return left
+}
+
+// room returns how far the critter can walk along the unit vector dir before
+// the floor's edge.
+func (f *bossFighter) room(dir geom.Vec) float64 {
+	room := math.Inf(1)
+	if dir.X > 0 {
+		room = math.Min(room, (f.floor.Max.X-f.feet.X)/dir.X)
+	} else if dir.X < 0 {
+		room = math.Min(room, (f.floor.Min.X-f.feet.X)/dir.X)
+	}
+	if dir.Y > 0 {
+		room = math.Min(room, (f.floor.Max.Y-f.feet.Y)/dir.Y)
+	} else if dir.Y < 0 {
+		room = math.Min(room, (f.floor.Min.Y-f.feet.Y)/dir.Y)
+	}
+	return room
+}
+
+// farCorner returns the corner of the floor, cornerInset in from its edges,
+// farthest from the Grub.
+func (f *bossFighter) farCorner() geom.Vec {
+	in := f.floor.Inset(cornerInset)
+	var far geom.Vec
+	best := -1.0
+	for _, c := range []geom.Vec{in.Min, in.Max, {X: in.Min.X, Y: in.Max.Y}, {X: in.Max.X, Y: in.Min.Y}} {
+		if d := c.Sub(f.grub.Pos).Len(); d > best {
+			far, best = c, d
+		}
+	}
+	return far
+}
+
+// towards returns the unit vector from the critter to p, or zero once the
+// critter is there.
+func (f *bossFighter) towards(p geom.Vec) geom.Vec {
+	if p.Sub(f.feet).Len() < 1.5 {
+		return geom.Vec{}
+	}
+	return p.Sub(f.feet).Normalized()
+}
+
 // recordingAudio records the music tracks a scene asks for.
 type recordingAudio struct {
 	tracks []string
@@ -429,21 +621,19 @@ type recordingAudio struct {
 func (a *recordingAudio) SetMusic(track string) { a.tracks = append(a.tracks, track) }
 func (a *recordingAudio) Tick(float64, bool)    {}
 
-// update runs one 1/60 s tick of s with in.
-func update(t *testing.T, s *world.Scene, in engine.Input) {
-	t.Helper()
-	view := engine.View{Scale: 1, W: 96, H: 64}
-	if err := s.Update(engine.Frame{Input: in, View: view, DT: 1.0 / 60}); err != nil {
-		t.Fatalf("Update: %v", err)
+// solidCellUnder returns a solid cell of m under box, and false when box
+// covers only open cells.
+func solidCellUnder(m *world.Map, box geom.Rect) (col, row int, ok bool) {
+	c0, r0 := int(math.Floor(box.Min.X/m.TileSize)), int(math.Floor(box.Min.Y/m.TileSize))
+	c1, r1 := int(math.Ceil(box.Max.X/m.TileSize)), int(math.Ceil(box.Max.Y/m.TileSize))
+	for r := r0; r < r1; r++ {
+		for c := c0; c < c1; c++ {
+			if m.Collision.Solid(c, r) {
+				return c, r, true
+			}
+		}
 	}
-}
-
-// walk runs ticks ticks of s with the critter walking in direction (dx, dy).
-func walk(t *testing.T, s *world.Scene, dx, dy float64, ticks int) {
-	t.Helper()
-	for range ticks {
-		update(t, s, engine.Input{Move: geom.Vec{X: dx, Y: dy}})
-	}
+	return 0, 0, false
 }
 
 // enemyDefsByID loads the embedded enemies.json, by enemy id.
