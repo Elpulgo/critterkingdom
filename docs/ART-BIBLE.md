@@ -671,12 +671,12 @@ change only what is inside those two groups.
 
 | Character | Drawings (320 by 320 px each) | Notes |
 |---|---|---|
-| `grandma_hedgehog` | `portraits/grandma_hedgehog_neutral.svg`, `_happy.svg`, `_sad.svg` | |
-| `baker_badger` | `portraits/baker_badger_neutral.svg`, `_happy.svg`, `_sad.svg` | Chef's hat sits a little higher than in the world drawing, clear of the sad brows |
-| `mayor_owl` | `portraits/mayor_owl_neutral.svg`, `_happy.svg`, `_sad.svg` | The mouth group is the beak; the glasses come after the eyes group so they draw over the eyes |
-| `pip_mouse` | `portraits/pip_mouse_neutral.svg`, `_happy.svg`, `_sad.svg` | |
-| `beaver_woodcutter` | `portraits/beaver_woodcutter_neutral.svg`, `_happy.svg`, `_sad.svg` | Front teeth are drawn in each mouth; woolly hat sits a little higher, clear of the sad brows |
-| `grumbling_grub` | `portraits/grumbling_grub_neutral.svg`, `_happy.svg`, `_sad.svg` | The boss scaled to 0.8 in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
+| `grandma_hedgehog` | `portraits/grandma_hedgehog_neutral.svg`, `portraits/grandma_hedgehog_happy.svg`, `portraits/grandma_hedgehog_sad.svg` | |
+| `baker_badger` | `portraits/baker_badger_neutral.svg`, `portraits/baker_badger_happy.svg`, `portraits/baker_badger_sad.svg` | Chef's hat sits a little higher than in the world drawing, clear of the sad brows |
+| `mayor_owl` | `portraits/mayor_owl_neutral.svg`, `portraits/mayor_owl_happy.svg`, `portraits/mayor_owl_sad.svg` | The mouth group is the beak; the glasses come after the eyes group so they draw over the eyes |
+| `pip_mouse` | `portraits/pip_mouse_neutral.svg`, `portraits/pip_mouse_happy.svg`, `portraits/pip_mouse_sad.svg` | |
+| `beaver_woodcutter` | `portraits/beaver_woodcutter_neutral.svg`, `portraits/beaver_woodcutter_happy.svg`, `portraits/beaver_woodcutter_sad.svg` | Front teeth are drawn in each mouth; woolly hat sits a little higher, clear of the sad brows |
+| `grumbling_grub` | `portraits/grumbling_grub_neutral.svg`, `portraits/grumbling_grub_happy.svg`, `portraits/grumbling_grub_sad.svg` | The boss scaled to 0.8 in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
 
 The villagers' faces: neutral has open eyes and a gentle smile; happy has
 eyes squeezed into arcs and an open smile; sad has smaller, lowered eyes,
