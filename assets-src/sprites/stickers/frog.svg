@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Frog sticker for the Sticker Book, 192 by 192 px (96 by 96 CSS px at
+       2 px per CSS px). The frog's down view from sprites/critters/frog.svg, scaled
+       by 1.125 and centred, on a rounded square in pond water cyan #2ce8f5 for the Lily Pond,
+       inside a 12 px white #ffffff sticker border with a pale #c0cbdc edge.
+       Drawn back to front. -->
+
+  <!-- Pale edge just outside the white border, so the sticker stands out on a white page -->
+  <rect id="sticker_edge" x="6" y="6" width="180" height="180" rx="50" fill="#c0cbdc" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- White sticker border around the coloured background -->
+  <rect id="sticker_border" x="14" y="14" width="164" height="164" rx="44" fill="#2ce8f5" stroke="#ffffff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- The frog facing the camera, its parts back to front -->
+  <g id="frog" transform="translate(25.1 12.2) scale(1.125)">
+    <!-- Hind legs splayed out at the sides behind the body; kick out on a hop -->
+    <g id="frog_legs">
+      <ellipse cx="30" cy="100" rx="20" ry="12" transform="rotate(-20 30 100)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="98" cy="100" rx="20" ry="12" transform="rotate(20 98 100)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="18" cy="112" rx="12" ry="6" fill="#3e8948" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="110" cy="112" rx="12" ry="6" fill="#3e8948" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Squat round body with a cream belly, rosy cheeks, smile and front feet; squashes about the bottom centre -->
+    <g id="frog_body">
+      <ellipse cx="64" cy="80" rx="42" ry="32" fill="#63c74d"/>
+      <path d="M 30 98 C 48 114 84 116 100 98 C 104 92 106 84 106 78 C 108 96 92 112 64 112 C 48 112 36 106 30 98 Z" fill="#3e8948"/>
+      <ellipse cx="64" cy="94" rx="24" ry="14" fill="#ead4aa"/>
+      <ellipse cx="34" cy="84" rx="8" ry="5" fill="#f6757a"/>
+      <ellipse cx="94" cy="84" rx="8" ry="5" fill="#f6757a"/>
+      <ellipse cx="64" cy="80" rx="42" ry="32" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 50 80 Q 64 92 78 80" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="46" cy="112" rx="10" ry="6" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="82" cy="112" rx="10" ry="6" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Two big eye domes on top of the head with dark pupils and top-left highlights -->
+    <g id="frog_eyes">
+      <circle cx="42" cy="52" r="16" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="86" cy="52" r="16" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="42" cy="53" rx="7" ry="9" fill="#181425"/>
+      <circle cx="39.2" cy="48.5" r="3" fill="#ffffff"/>
+      <ellipse cx="86" cy="53" rx="7" ry="9" fill="#181425"/>
+      <circle cx="83.2" cy="48.5" r="3" fill="#ffffff"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Squirrel sticker for the Sticker Book, 192 by 192 px (96 by 96 CSS px at
+       2 px per CSS px). The squirrel's down view from sprites/critters/squirrel.svg, scaled
+       by 0.8 and centred, on a rounded square in meadow green #63c74d for Sunny Meadow,
+       inside a 12 px white #ffffff sticker border with a pale #c0cbdc edge.
+       Drawn back to front. -->
+
+  <!-- Pale edge just outside the white border, so the sticker stands out on a white page -->
+  <rect id="sticker_edge" x="6" y="6" width="180" height="180" rx="50" fill="#c0cbdc" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- White sticker border around the coloured background -->
+  <rect id="sticker_border" x="14" y="14" width="164" height="164" rx="44" fill="#63c74d" stroke="#ffffff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- The squirrel facing the camera, its parts back to front -->
+  <g id="squirrel" transform="translate(4.8 16) scale(0.8)">
+    <!-- Big bushy tail curling up behind the body to the right; swishes about its base -->
+    <g id="squirrel_tail">
+      <ellipse cx="148" cy="110" rx="32" ry="56" transform="rotate(14 148 110)" fill="#d77643" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="130" cy="54" r="26" fill="#d77643" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="140" cy="96" rx="12" ry="30" transform="rotate(14 140 96)" fill="#e4a672"/>
+      <circle cx="124" cy="48" r="10" fill="#e4a672"/>
+    </g>
+    <!-- Plump body and round head with tufted ears, cream belly and muzzle, an acorn in its paws; squashes about the bottom centre -->
+    <g id="squirrel_body">
+      <ellipse cx="78" cy="178" rx="16" ry="9" fill="#d77643" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="114" cy="178" rx="16" ry="9" fill="#d77643" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="96" cy="144" rx="40" ry="36" fill="#d77643"/>
+      <ellipse cx="96" cy="150" rx="24" ry="24" fill="#ead4aa"/>
+      <ellipse cx="96" cy="144" rx="40" ry="36" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 50 62 C 44 36 50 18 60 14 C 70 18 78 36 76 56 Z" fill="#d77643" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 142 62 C 148 36 142 18 132 14 C 122 18 114 36 116 56 Z" fill="#d77643" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 56 52 C 54 40 56 30 60 26 C 64 30 68 40 66 52 Z" fill="#f6757a"/>
+      <path d="M 136 52 C 138 40 136 30 132 26 C 128 30 124 40 126 52 Z" fill="#f6757a"/>
+      <ellipse cx="96" cy="88" rx="48" ry="40" fill="#d77643"/>
+      <ellipse cx="76" cy="62" rx="18" ry="8" transform="rotate(-16 76 62)" fill="#e4a672"/>
+      <ellipse cx="96" cy="104" rx="26" ry="18" fill="#ead4aa"/>
+      <ellipse cx="58" cy="102" rx="8" ry="5" fill="#f6757a"/>
+      <ellipse cx="134" cy="102" rx="8" ry="5" fill="#f6757a"/>
+      <ellipse cx="96" cy="88" rx="48" ry="40" fill="none" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="96" cy="96" rx="7" ry="5" fill="#3e2731"/>
+      <path d="M 86 106 Q 96 114 106 106" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="96" cy="140" rx="12" ry="13" fill="#b86f50" stroke="#733e39" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 82 134 Q 96 120 110 134 Z" fill="#733e39" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="76" cy="144" rx="8" ry="7" fill="#d77643" stroke="#be4a2f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="116" cy="144" rx="8" ry="7" fill="#d77643" stroke="#be4a2f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlights -->
+    <g id="squirrel_eyes">
+      <ellipse cx="76" cy="84" rx="9" ry="12" fill="#181425"/>
+      <circle cx="72.4" cy="78" r="4" fill="#ffffff"/>
+      <ellipse cx="116" cy="84" rx="9" ry="12" fill="#181425"/>
+      <circle cx="112.4" cy="78" r="4" fill="#ffffff"/>
+    </g>
+  </g>
+</svg>

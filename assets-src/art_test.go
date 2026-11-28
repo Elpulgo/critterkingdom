@@ -96,7 +96,7 @@ var artFolders = []string{"tiles", "sprites"}
 
 // skipFolders are the folders under assets-src whose drawings
 // sprites/ui_art_test.go lists and lints instead, at their own page sizes.
-var skipFolders = map[string]bool{"sprites/ui": true, "sprites/effects": true, "sprites/emotes": true}
+var skipFolders = map[string]bool{"sprites/ui": true, "sprites/effects": true, "sprites/emotes": true, "sprites/stickers": true}
 
 // minStrokeWidth is half a world pixel in drawing px: nothing may be thinner.
 const minStrokeWidth = 4

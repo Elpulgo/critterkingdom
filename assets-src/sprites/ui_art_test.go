@@ -11,9 +11,10 @@ import (
 	"github.com/Elpulgo/critterkingdom/tools/art/artlint"
 )
 
-// uiArt is the manifest of every UI, effect and emote drawing: its path under
-// assets-src/sprites and its exact page size in drawing px. UI art is drawn at
-// 2 px per CSS px, effects and emotes at 8 px per world px.
+// uiArt is the manifest of every UI, sticker, effect and emote drawing: its
+// path under assets-src/sprites and its exact page size in drawing px. UI art
+// and stickers are drawn at 2 px per CSS px, effects and emotes at 8 px per
+// world px.
 var uiArt = []struct {
 	path          string
 	width, height int
@@ -93,10 +94,17 @@ var uiArt = []struct {
 	{"emotes/zzz.svg", 128, 128},
 	{"emotes/sweat.svg", 128, 128},
 	{"emotes/music_note.svg", 128, 128},
+	// Sticker Book stickers, 96 CSS px, one per wild critter species, named
+	// after its id in assets/critters.json.
+	{"stickers/bird.svg", 192, 192},
+	{"stickers/firefly.svg", 192, 192},
+	{"stickers/frog.svg", 192, 192},
+	{"stickers/snail.svg", 192, 192},
+	{"stickers/squirrel.svg", 192, 192},
 }
 
 // uiArtFolders are the folders whose every .svg must be a manifest row.
-var uiArtFolders = []string{"ui", "effects", "emotes"}
+var uiArtFolders = []string{"ui", "effects", "emotes", "stickers"}
 
 func TestUIArt_EveryListedDrawingExistsAtItsSizeAndFollowsTheArtBible(t *testing.T) {
 	palette, err := artlint.LoadPalette("../palettes/endesga_32.gpl")
