@@ -187,6 +187,10 @@ type Scene struct {
 	// onAreaEntered, when set, is told the name of each map the critter
 	// arrives on.
 	onAreaEntered func(mapName string)
+	// startAt, when resume is true, is where WithStartAt asked NewScene to
+	// put the critter's feet on the start map.
+	startAt geom.Vec
+	resume  bool
 
 	walked     float64 // seconds the critter has spent walking
 	titleAlpha float64
@@ -210,7 +214,8 @@ type Scene struct {
 }
 
 // NewScene returns a world scene on the map startMap, loaded with load, with
-// the critter placed at the map's first player_spawn. Warps load their target
+// the critter placed at the map's first player_spawn, or, with WithStartAt, at
+// the given position when the critter fits there. Warps load their target
 // maps with load too. opts add enemy definitions, a defeat sink, the loader
 // of the critter's character and audio. It returns an error when the
 // critter's character cannot be loaded, when startMap cannot be loaded, has
@@ -256,12 +261,35 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 	if err != nil {
 		return nil, fmt.Errorf("start map %q: %w", startMap, err)
 	}
-	bosses, err := s.spawnBosses(m)
-	if err != nil {
-		return nil, fmt.Errorf("start map %q: %w", startMap, err)
+	entrance := spawn
+	if s.resume && fits(m, s.startAt) {
+		entrance = s.startAt
 	}
-	s.setMap(startMap, m, spawn, enemies, bosses)
+	// A resumed critter did not arrive on the start map, so the area sink
+	// does not hear it.
+	s.setMap(startMap, m, entrance, enemies, !s.resume)
 	return s, nil
+}
+
+// walkableArea returns where the critter's feet may go on a map of size size
+// so that its feet box stays inside the map, edges included.
+func walkableArea(size geom.Vec) geom.Rect {
+	return geom.Rect{
+		Min: geom.Vec{X: feetMarginX, Y: feetMarginTop},
+		Max: geom.Vec{X: size.X - feetMarginX, Y: size.Y},
+	}
+}
+
+// fits reports whether the critter can stand with its feet at p on m: its
+// feet box lies inside the map and overlaps no solid cell.
+func fits(m *Map, p geom.Vec) bool {
+	return walkableArea(m.Size()).Contains(p) && m.Collision.boxOpen(critterFeet(p))
+}
+
+// Position returns the name of the map the critter is on and where its feet
+// are, in world pixels.
+func (s *Scene) Position() (mapName string, pos geom.Vec) {
+	return s.mapName, s.player.Pos
 }
 
 // now returns the scene's game time: the sum of every tick's Frame.DT,
@@ -338,7 +366,7 @@ func (s *Scene) spawnBosses(m *Map) ([]boss, error) {
 // grid stops them and the villagers, and its npc objects replace the
 // villagers of the map before, and its music track is asked for. It tells the
 // area sink that the critter arrived on name.
-func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy, bosses []boss) {
+func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy, bosses []boss, arrived bool) {
 	size := m.Size()
 	s.mapName = name
 	s.m = m
@@ -346,10 +374,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 		s.audio.SetMusic(m.Music)
 	}
 	s.bounds = geom.Rect{Max: size}
-	s.walkable = geom.Rect{
-		Min: geom.Vec{X: feetMarginX, Y: feetMarginTop},
-		Max: geom.Vec{X: size.X - feetMarginX, Y: size.Y},
-	}
+	s.walkable = walkableArea(size)
 	s.player.Walls = m.Collision
 	s.player.Place(entrance)
 	s.entrance = entrance
@@ -370,7 +395,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 		s.npcs = append(s.npcs, n)
 	}
 	clear(s.taken)
-	if s.onAreaEntered != nil {
+	if arrived && s.onAreaEntered != nil {
 		s.onAreaEntered(name)
 	}
 }
@@ -397,7 +422,7 @@ func (s *Scene) followWarp() error {
 	if err != nil {
 		return fmt.Errorf("warp to map %q: %w", w.TargetMap, err)
 	}
-	s.setMap(w.TargetMap, m, pos, enemies, bosses)
+	s.setMap(w.TargetMap, m, pos, enemies, bosses, true)
 	s.awaitRelease = true
 	s.planned = false
 	return nil
