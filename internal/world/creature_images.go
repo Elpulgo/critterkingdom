@@ -46,6 +46,7 @@ func (s *Scene) drawEnemy(e *entity.Enemy) {
 	}
 	poses := art.character.Idle.Pose(art.character.Layout.View(anim.ViewDown), s.elapsed)
 	feet, face := enemyImagePose(poses, e.Pos, e.Def().ID, e.Phase(), e.Defeated(), e.Asleep(), s.elapsed)
+	flashPoses(poses, e.Flash())
 	s.pen.ellipse(e.Pos.X, e.Pos.Y, 6, 2, shadow)
 	drawCharacterParts(&s.pen, feet, poses, art.images, face)
 	if e.Defeated() {
@@ -53,6 +54,14 @@ func (s *Scene) drawEnemy(e *entity.Enemy) {
 	}
 	if e.Asleep() {
 		s.drawSleepMark(e.Pos.X+5, e.Pos.Y+posedPartsTop(poses)-1)
+	}
+}
+
+// flashPoses whitens every part in poses at least by flash, from 0 to 1, so a
+// hit enemy's body and face flash white together.
+func flashPoses(poses []anim.PartPose, flash float64) {
+	for i := range poses {
+		poses[i].Flash = math.Max(poses[i].Flash, flash)
 	}
 }
 
