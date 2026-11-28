@@ -154,8 +154,8 @@ type Scene struct {
 	wild    []*wildCritter
 	// actors is reused by drawOrder for the things DrawWorld draws.
 	actors []actor
-	// timeOfDay decides which species are about; it stays critter.Day until
-	// day and night exist.
+	// timeOfDay decides which species are about and whether the world is
+	// tinted; it starts as critter.Day and flips each time the critter sleeps.
 	timeOfDay critter.TimeOfDay
 	mask      lightMask // darkness drawn over dark maps
 }
