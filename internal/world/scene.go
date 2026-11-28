@@ -540,13 +540,6 @@ func (s *Scene) TimeOfDay() critter.TimeOfDay {
 	return s.timeOfDay
 }
 
-// pickVillager returns the index in s.npcs of the villager the paw would
-// interact with now, and false when there is none.
-func (s *Scene) pickVillager() (int, bool) {
-	if len(s.npcs) == 0 {
-		return 0, false
-  }
-}
 // pawTarget returns what the paw would act on now, picked with
 // entity.PickInteractable among the villagers and the shown items, a
 // villager winning on equal distance: the index in s.npcs of a villager, or,
