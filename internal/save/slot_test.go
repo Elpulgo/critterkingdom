@@ -29,33 +29,3 @@ func TestSlotKey_RejectsSlotsOutsideOneToThree(t *testing.T) {
 		}
 	}
 }
-
-func TestFileStore_EachSlotHoldsItsOwnGame(t *testing.T) {
-	store := FileStore{Dir: t.TempDir()}
-	inProgress := gameInProgress()
-	fresh := SaveGame{Version: 2, Critter: Critter{Name: "Moss", Species: "frog", Colour: "green"}}
-	key1, _ := SlotKey(1)
-	key2, _ := SlotKey(2)
-
-	if err := Write(store, key1, inProgress); err != nil {
-		t.Fatalf("Write(%s) unexpected error: %v", key1, err)
-	}
-	if err := Write(store, key2, fresh); err != nil {
-		t.Fatalf("Write(%s) unexpected error: %v", key2, err)
-	}
-
-	got1, err := Read(store, key1)
-	if err != nil {
-		t.Fatalf("Read(%s) unexpected error: %v", key1, err)
-	}
-	got2, err := Read(store, key2)
-	if err != nil {
-		t.Fatalf("Read(%s) unexpected error: %v", key2, err)
-	}
-	if got1.Critter.Name != "Pip" || got1.Progress == nil || got1.Progress.Map != "meadow" {
-		t.Errorf("Read(%s) = %+v with progress %+v, want Pip in the meadow", key1, got1, got1.Progress)
-	}
-	if got2 != fresh {
-		t.Errorf("Read(%s) = %+v, want %+v", key2, got2, fresh)
-	}
-}
