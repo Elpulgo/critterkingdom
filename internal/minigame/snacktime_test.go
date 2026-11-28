@@ -4,6 +4,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
@@ -52,7 +55,7 @@ type round struct {
 func newRound(likes string) *round {
 	r := &round{sounds: &heard{}}
 	sp := &critter.Species{ID: "frog", Name: critter.Text{"en": "Frog"}, Likes: likes}
-	r.SnackTime = minigame.NewSnackTime(sp, snacks, r.sounds, func(o critter.Outcome) {
+	r.SnackTime = minigame.NewSnackTime(nil, sp, snacks, r.sounds, func(o critter.Outcome) {
 		r.outcomes = append(r.outcomes, o)
 	})
 	return r
@@ -266,5 +269,59 @@ func TestSnackTime_MenuAndTapsOutsideTheIconsDoNothing(t *testing.T) {
 				t.Errorf("outcomes %v and sounds %v, want none", r.outcomes, r.sounds.names)
 			}
 		})
+	}
+}
+
+func TestSnackTime_DrawsEveryPhaseWithoutPanicking(t *testing.T) {
+	font, err := assets.LoadFont()
+	if err != nil {
+		t.Fatalf("LoadFont: %v", err)
+	}
+	// The last snack's icon has no placeholder drawing.
+	withUnknownIcon := snacks
+	withUnknownIcon[nutIcon].Icon = "no_such_icon"
+	phases := []struct {
+		name  string
+		likes string
+		taps  []int
+		want  minigame.Phase
+	}{
+		{"choosing", "cookie", nil, minigame.Choosing},
+		{"giggle", "cookie", []int{nutIcon}, minigame.Giggling},
+		{"hearts", "nut", []int{nutIcon}, minigame.Hearts},
+		{"hop-off", "cookie", []int{nutIcon, nutIcon, nutIcon}, minigame.HoppingOff},
+	}
+	for _, icons := range []struct {
+		name   string
+		snacks [3]inventory.Item
+	}{
+		{"shipped icons", snacks},
+		{"an unknown icon", withUnknownIcon},
+	} {
+		for _, ph := range phases {
+			t.Run(icons.name+"/"+ph.name, func(t *testing.T) {
+				sp := &critter.Species{ID: "frog", Name: critter.Text{"en": "Frog"}, Likes: ph.likes}
+				r := &round{sounds: &heard{}}
+				r.SnackTime = minigame.NewSnackTime(font, sp, icons.snacks, r.sounds, nil)
+				for i, icon := range ph.taps {
+					if i > 0 {
+						r.wait(t, giggleTicks)
+					}
+					r.step(t, tapIcon(icon))
+				}
+				if got := r.Phase(); got != ph.want {
+					t.Fatalf("phase = %v, want %v", got, ph.want)
+				}
+				screen := ebiten.NewImage(screenW, screenH)
+				defer screen.Deallocate()
+
+				// Draw at the start of the phase and part of the way through
+				// its reaction, when the wobble and the hearts are moving.
+				for range 3 {
+					r.SnackTime.DrawUI(screen, engine.UI{Unit: unit})
+					r.wait(t, giggleTicks/3)
+				}
+			})
+		}
 	}
 }

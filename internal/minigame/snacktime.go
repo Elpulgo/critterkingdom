@@ -1,7 +1,7 @@
 package minigame
 
 import (
-	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
@@ -67,6 +67,8 @@ type SnackTime struct {
 	rules   *critter.SnackTime
 	sounds  Sounds
 	onEnd   func(critter.Outcome)
+	// nameFace draws the species name; nil draws no name.
+	nameFace *text.GoTextFace
 
 	phase Phase
 	// elapsed is how long the current reaction has been shown, in seconds.
@@ -89,12 +91,13 @@ type SnackTime struct {
 var _ engine.Overlay = (*SnackTime)(nil)
 
 // NewSnackTime returns the overlay for a round of Snack Time with a critter
-// of species sp, offering snacks, shown left to right. sounds plays its
+// of species sp, offering snacks, shown left to right. font is the game's
+// font, for the species name; nil leaves the name out. sounds plays its
 // sound effects; nil is silent. onEnd, when not nil, is called once with
 // critter.Befriended or critter.HoppedOff on the tick the round ends, before
 // its reaction is shown.
-func NewSnackTime(sp *critter.Species, snacks [snackChoices]inventory.Item, sounds Sounds, onEnd func(critter.Outcome)) *SnackTime {
-	return &SnackTime{
+func NewSnackTime(font *text.GoTextFaceSource, sp *critter.Species, snacks [snackChoices]inventory.Item, sounds Sounds, onEnd func(critter.Outcome)) *SnackTime {
+	s := &SnackTime{
 		species:   sp,
 		snacks:    snacks,
 		rules:     critter.NewSnackTime(sp),
@@ -103,6 +106,10 @@ func NewSnackTime(sp *critter.Species, snacks [snackChoices]inventory.Item, soun
 		phase:     Choosing,
 		highlight: snackChoices / 2,
 	}
+	if font != nil {
+		s.nameFace = engine.NewFace(font, nameSize, nameWeight)
+	}
+	return s
 }
 
 // Phase returns what the overlay is showing.
@@ -219,10 +226,3 @@ func sign(x float64) float64 {
 	}
 	return 0
 }
-
-// DrawWorld draws nothing: Snack Time is all interface.
-func (s *SnackTime) DrawWorld(engine.Canvas) {}
-
-// DrawUI draws nothing yet; the placeholder art for the panel, the icons and
-// the reactions is still to come.
-func (s *SnackTime) DrawUI(*ebiten.Image, engine.UI) {}
