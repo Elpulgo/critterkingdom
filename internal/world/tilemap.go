@@ -48,6 +48,7 @@ type Map struct {
 	zones        []SpawnZone
 	npcs         []NPCSpawn
 	enemies      []EnemyMarker
+	bosses       []BossMarker
 	items        []ItemSpawn
 }
 
