@@ -162,7 +162,8 @@ type roomState struct {
 // resetRooms opens the locked doors of the current map, if any, so a map the
 // loader hands out again is not left with blocked cells, and makes the rooms
 // of m, with enemies as the enemies just spawned on it, the scene's rooms:
-// every one open and not cleared.
+// every one open and not cleared. It also makes m's checkpoints the scene's,
+// none of them touched yet, so a nap wakes at the entrance again.
 func (s *Scene) resetRooms(m *Map, enemies []*entity.Enemy) {
 	for _, r := range s.rooms {
 		if r.locked {
@@ -170,6 +171,7 @@ func (s *Scene) resetRooms(m *Map, enemies []*entity.Enemy) {
 		}
 	}
 	s.rooms = newRoomStates(m.Rooms(), enemies)
+	s.checkpoint = checkpointState{areas: m.Checkpoints()}
 }
 
 // newRoomStates returns the state of each of rooms on a fresh visit, open and
@@ -182,14 +184,90 @@ func newRoomStates(rooms []Room, enemies []*entity.Enemy) []roomState {
 		states[i].room = r
 	}
 	for _, e := range enemies {
-		for i := range states {
-			if holds(states[i].room.Rect, e.Pos) {
-				states[i].enemies = append(states[i].enemies, e)
-				break
-			}
+		if i := roomOf(states, e.Pos); i >= 0 {
+			states[i].enemies = append(states[i].enemies, e)
 		}
 	}
 	return states
+}
+
+// roomOf returns the index in states of the first room whose area holds pos,
+// or -1 when none does.
+func roomOf(states []roomState, pos geom.Vec) int {
+	for i := range states {
+		if holds(states[i].room.Rect, pos) {
+			return i
+		}
+	}
+	return -1
+}
+
+// napRooms readies the scene's rooms for the critter waking from a nap, with
+// enemies as every enemy of the map just built again at its start. A cleared
+// room stays cleared and its enemies stay away: they are left out of the
+// returned enemies. Every other room opens its doors, if they were locked,
+// without a chime and without telling the RoomCleared sink, and takes its
+// fresh enemies, so it locks again when the critter walks back in.
+func (s *Scene) napRooms(enemies []*entity.Enemy) []*entity.Enemy {
+	fresh := make([][]*entity.Enemy, len(s.rooms))
+	kept := enemies[:0]
+	for _, e := range enemies {
+		i := roomOf(s.rooms, e.Pos)
+		if i >= 0 {
+			if s.rooms[i].cleared {
+				continue
+			}
+			fresh[i] = append(fresh[i], e)
+		}
+		kept = append(kept, e)
+	}
+	clear(enemies[len(kept):])
+	for i := range s.rooms {
+		r := &s.rooms[i]
+		if r.cleared {
+			continue
+		}
+		if r.locked {
+			r.locked = false
+			s.setDoorsBlocked(r.room, false)
+		}
+		r.enemies = fresh[i]
+	}
+	return kept
+}
+
+// checkpointState is the checkpoints of the scene's map on the current visit
+// and where the critter wakes from a nap once it has touched one.
+type checkpointState struct {
+	// areas are the map's checkpoint rectangles, in layer order.
+	areas []geom.Rect
+	// wake is the centre of the checkpoint touched last; set reports
+	// whether the critter has touched one on this visit.
+	wake geom.Vec
+	set  bool
+}
+
+// touchCheckpoint makes the checkpoint the critter's feet are in, if any, the
+// one it wakes at after a nap, replacing the one touched before. When the
+// feet are in more than one, the first in layer order wins.
+func (s *Scene) touchCheckpoint() {
+	for _, a := range s.checkpoint.areas {
+		if holds(a, s.player.Pos) {
+			s.checkpoint.wake = a.Min.Add(a.Max).Scale(0.5)
+			s.checkpoint.set = true
+			return
+		}
+	}
+}
+
+// wakePoint returns where the critter wakes from a nap: the centre of the
+// checkpoint it touched last on this map visit, or the spot it entered the
+// map at when it has touched none.
+func (s *Scene) wakePoint() geom.Vec {
+	if s.checkpoint.set {
+		return s.checkpoint.wake
+	}
+	return s.entrance
 }
 
 // holds reports whether pos lies inside r: the min edges are inside, the max

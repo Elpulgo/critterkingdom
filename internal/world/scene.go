@@ -72,8 +72,9 @@ type Interaction struct {
 // collides with solid scenery, talks to the villager in front of it or hops
 // and says hello when the paw button is pressed, moves to another map when it
 // walks into a warp, and meets the map's enemies. When enemy hazards take its
-// last petal it naps: it wakes at the spot it entered the map at with full
-// petals, and the enemies reset.
+// last petal it naps: it wakes at the last checkpoint it touched on the map,
+// or else at the spot it entered the map at, with full petals, and the
+// enemies reset, except those of rooms it has cleared.
 type Scene struct {
 	load     MapLoader
 	mapName  string // the name m was loaded under
@@ -107,11 +108,14 @@ type Scene struct {
 	rooms []roomState
 	// onRoomCleared, when set, is told of each room as it is cleared.
 	onRoomCleared func(RoomCleared)
+	// checkpoint is the map's checkpoints on this visit and the one the
+	// critter touched last, where it wakes from a nap.
+	checkpoint checkpointState
 	// audio hears each map's music track and every tick's walking; nil
 	// without WithAudio.
 	audio Audio
 	// entrance is where the critter was placed on entering the current map,
-	// where it wakes from a nap.
+	// where it wakes from a nap until it touches a checkpoint.
 	entrance geom.Vec
 
 	// awaitRelease ignores pointer walking until the pointer has been let go:
@@ -251,7 +255,8 @@ func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 // it at entrance and enemies as its enemies: its size bounds the critter, the
 // enemies and the camera, its collision grid stops them and the villagers, and
 // its npc objects replace the villagers of the map before, its rooms start
-// open and not cleared, and its music track is asked for.
+// open and not cleared, none of its checkpoints is touched yet, and its music
+// track is asked for.
 func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy) {
 	size := m.Size()
 	s.mapName = name
@@ -344,6 +349,7 @@ func (s *Scene) Update(f engine.Frame) error {
 	}
 	s.updateEnemies()
 	s.updateRooms()
+	s.touchCheckpoint()
 	if s.health.Napping() {
 		if err := s.nap(); err != nil {
 			return err
@@ -524,18 +530,20 @@ func (s *Scene) updateEnemies() {
 	s.enemies = kept
 }
 
-// nap wakes the critter at the spot it entered the map at, with full petals,
-// and rebuilds every enemy of the map at its start. Pointer walking waits for
-// a release, as after a warp.
+// nap wakes the critter at the last checkpoint it touched on this map visit,
+// or else at the spot it entered the map at, with full petals, and rebuilds
+// every enemy of the map at its start except those of cleared rooms, which
+// stay cleared; every other room opens and takes its fresh enemies. Pointer
+// walking waits for a release, as after a warp.
 func (s *Scene) nap() error {
 	enemies, err := s.spawnEnemies(s.m)
 	if err != nil {
 		return fmt.Errorf("map %q: %w", s.mapName, err)
 	}
-	s.player.Place(s.entrance)
+	s.player.Place(s.wakePoint())
 	// A tapped villager is no longer walked to after a nap.
 	s.tapTarget = nil
-	s.enemies = enemies
+	s.enemies = s.napRooms(enemies)
 	s.health.Wake()
 	s.awaitRelease = true
 	return nil
