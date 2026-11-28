@@ -34,6 +34,7 @@ type Session struct {
 	bus       *quest.Bus
 	picked    map[ItemKey]bool
 	onChanges []func(quest.Change)
+	onSaves   []func()
 }
 
 // New returns a fresh playthrough over the quest definitions defs and the
@@ -63,6 +64,7 @@ func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventor
 		for _, fn := range s.onChanges {
 			fn(c)
 		}
+		s.savePoint()
 	})
 	return s
 }
@@ -80,6 +82,33 @@ func (s *Session) Bus() *quest.Bus { return s.bus }
 // reports from now on, after the ones added before it.
 func (s *Session) OnChange(fn func(quest.Change)) {
 	s.onChanges = append(s.onChanges, fn)
+}
+
+// OnSavePoint adds fn to the functions called at every save point from now
+// on, after the ones added before it. A save point is reached once per
+// quest.Change the log reports (after the OnChange functions), once per quest
+// started through Do, and once per sticker UnlockSticker newly unlocks; each
+// time after the change is in place, so a Snapshot taken in fn shows it.
+func (s *Session) OnSavePoint(fn func()) {
+	s.onSaves = append(s.onSaves, fn)
+}
+
+// savePoint calls the OnSavePoint functions in the order they were added.
+func (s *Session) savePoint() {
+	for _, fn := range s.onSaves {
+		fn()
+	}
+}
+
+// UnlockSticker adds the sticker id to the sticker book. It returns true and
+// reaches a save point only when the sticker is new; one already unlocked
+// changes nothing.
+func (s *Session) UnlockSticker(id string) bool {
+	if !s.inv.UnlockSticker(id) {
+		return false
+	}
+	s.savePoint()
+	return true
 }
 
 // Collect picks up the map item key, an itemID: it adds 1 of the item to the
