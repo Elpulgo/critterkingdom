@@ -320,7 +320,11 @@ Systems emit events (`ItemCollected`, `TalkedTo`, `EnteredArea`,
 *Now:* the World scene reports map arrivals and item pickups through `Option`
 sinks and the talker reports each talk; `internal/session` publishes them as
 `EnteredArea`, `ItemCollected` and `TalkedTo` on a synchronous `quest.Bus`,
-which the quest log listens on. The other events come with their systems.
+which the quest log listens on. A paw at a wild critter goes to the
+`WithWildEncounter` sink, where `cmd/game` pushes the Snack Time overlay from
+`internal/minigame`; the right snack calls `Session.Befriend`, which unlocks
+the species' sticker and publishes `Befriended`. Nothing publishes
+`EnemyDefeated` or `RoomCleared` yet.
 
 ### 4.3 Key technical decisions
 
@@ -462,7 +466,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 
 - [ ] Spawn zones with weights, conditions (night, flag, companion), respawn timers, daily visitor
 - [x] Critter AI: idle, hop, notice the player
-- [ ] Snack Time mini-game
+- [x] Snack Time mini-game
 - [ ] Sticker Book UI; companion follows (trail) and can be petted
 - [ ] Five critters with their parts and stickers; the "Scared Little Mouse" quest
 - [x] Sleep in bed to change time of day; night tint

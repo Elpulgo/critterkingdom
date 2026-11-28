@@ -59,12 +59,17 @@ Every reload rebuilds the game, so edit, save and reload the tablet.
 
 ## Controls
 
-| Input | Move | Paw, say hello |
+| Input | Move | Paw |
 |---|---|---|
 | Touch | Tap where to walk, or hold and lead the critter. It walks around anything in the way, and if you tap something solid or out of reach it walks as near as it can get. With `?pad=1`, drag on the left half. | The paw button at the bottom right, shown after the first touch |
 | Keyboard | Arrows or WASD | Space, Enter or E |
 | Gamepad | Left stick or d-pad | A, the bottom face button |
 | Mouse | Click where to walk, or hold and lead, the same as touch | |
+
+Paw acts on what is in front of the critter: it talks to a villager, picks
+up an item, opens Snack Time with a wild critter (see
+[Wild critters](#wild-critters)) or sleeps in a bed. With nothing there, the
+critter hops and says hello.
 
 Esc, Tab, Start and Y are the menu buttons. Nothing opens yet. In a debug
 build, F3 shows and hides the overlay.
@@ -108,6 +113,20 @@ set to true are left out, at the start, after a warp and after a nap.
 In a debug build (`make run TAGS=debug`) the overlay outlines every spawn
 zone of the current map in red, next to the outline of where you may walk,
 and counts the wild critters present.
+
+## Wild critters
+
+Walk up to a wild critter and press paw in front of it to open Snack Time:
+the world pauses and three big snack icons appear, with the critter's name
+above them and a row of three dots for the tries left. Tap a snack to offer
+it, or move the highlight left and right and press paw. The right snack is
+the one the species `likes` in `assets/critters.json`: hearts rise, the
+critter is befriended and its sticker is unlocked. A wrong snack makes it
+giggle and empties one dot, and you pick again from all three. After three
+wrong snacks it hops off: it leaves the map, and its place in the spawn zone
+fills again after the zone's `respawn_s`. Snack Time takes nothing from the
+backpack, and a species you have already befriended can be befriended
+again; it keeps its one sticker.
 
 ## Art
 
