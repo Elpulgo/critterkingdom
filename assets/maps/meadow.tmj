@@ -10,7 +10,7 @@
   "tilewidth": 128,
   "tileheight": 128,
   "nextlayerid": 7,
-  "nextobjectid": 158,
+  "nextobjectid": 164,
   "properties": [
     {
       "name": "biome",
@@ -6744,6 +6744,144 @@
               "name": "explorer_only",
               "type": "bool",
               "value": true
+            }
+          ]
+        },
+        {
+          "id": 158,
+          "name": "grandmas_hat",
+          "type": "item",
+          "x": 1216,
+          "y": 1600,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "item_id",
+              "type": "string",
+              "value": "grandmas_hat"
+            },
+            {
+              "name": "quest",
+              "type": "string",
+              "value": "missing_hat"
+            }
+          ]
+        },
+        {
+          "id": 159,
+          "name": "berry",
+          "type": "item",
+          "x": 2624,
+          "y": 2368,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "item_id",
+              "type": "string",
+              "value": "berry"
+            },
+            {
+              "name": "quest",
+              "type": "string",
+              "value": "berry_pie"
+            }
+          ]
+        },
+        {
+          "id": 160,
+          "name": "berry",
+          "type": "item",
+          "x": 2880,
+          "y": 2304,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "item_id",
+              "type": "string",
+              "value": "berry"
+            },
+            {
+              "name": "quest",
+              "type": "string",
+              "value": "berry_pie"
+            }
+          ]
+        },
+        {
+          "id": 161,
+          "name": "berry",
+          "type": "item",
+          "x": 3008,
+          "y": 2496,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "item_id",
+              "type": "string",
+              "value": "berry"
+            },
+            {
+              "name": "quest",
+              "type": "string",
+              "value": "berry_pie"
+            }
+          ]
+        },
+        {
+          "id": 162,
+          "name": "berry",
+          "type": "item",
+          "x": 2752,
+          "y": 2624,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "item_id",
+              "type": "string",
+              "value": "berry"
+            },
+            {
+              "name": "quest",
+              "type": "string",
+              "value": "berry_pie"
+            }
+          ]
+        },
+        {
+          "id": 163,
+          "name": "berry",
+          "type": "item",
+          "x": 2944,
+          "y": 2752,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "item_id",
+              "type": "string",
+              "value": "berry"
+            },
+            {
+              "name": "quest",
+              "type": "string",
+              "value": "berry_pie"
             }
           ]
         }

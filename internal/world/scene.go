@@ -69,8 +69,9 @@ type Interaction struct {
 }
 
 // Scene is the world scene: a Tiled map where the critter walks around,
-// collides with solid scenery, talks to the villager in front of it or hops
-// and says hello when the paw button is pressed, moves to another map when it
+// collides with solid scenery, talks to the villager or picks up the item in
+// front of it, or hops and says hello, when the paw button is pressed, picks
+// up the items it walks over, moves to another map when it
 // walks into a warp, and meets the map's enemies. When enemy hazards take its
 // last petal it naps: it wakes at the spot it entered the map at with full
 // petals, and the enemies reset.
@@ -133,6 +134,17 @@ type Scene struct {
 	lastNPC string
 	// onInteract, when set, is told of each interaction as it starts.
 	onInteract func(Interaction)
+
+	// itemShown and itemPicked are the sinks of WithItems; with either nil
+	// the scene shows no items. taken holds the object ids of the items
+	// picked up since the critter entered the current map, so each is
+	// handed to itemPicked only once.
+	itemShown  func(mapName string, it ItemSpawn) bool
+	itemPicked func(mapName string, it ItemSpawn)
+	taken      map[int]bool
+	// onAreaEntered, when set, is told the name of each map the critter
+	// arrives on.
+	onAreaEntered func(mapName string)
 
 	walked     float64 // seconds the critter has spent walking
 	greet      float64 // seconds left of the greeting
@@ -246,7 +258,8 @@ func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 // it at entrance and enemies as its enemies: its size bounds the critter, the
 // enemies and the camera, its collision grid stops them and the villagers, and
 // its npc objects replace the villagers of the map before, and its music
-// track is asked for.
+// track is asked for. It tells the area sink that the critter arrived on
+// name.
 func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy) {
 	size := m.Size()
 	s.mapName = name
@@ -276,6 +289,10 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 		n.Walls = m.Collision
 		s.npcs = append(s.npcs, n)
 	}
+	clear(s.taken)
+	if s.onAreaEntered != nil {
+		s.onAreaEntered(name)
+	}
 }
 
 // followWarp moves the critter to the target spawn of the warp its feet are
@@ -303,8 +320,9 @@ func (s *Scene) followWarp() error {
 
 // Update moves the critter, the villagers, the enemies and the camera by one
 // tick, starts an interaction when the critter reaches a villager it was
-// tapped towards, and moves the critter to another map when its feet end the
-// tick inside a warp. Enemy hazards touching the critter take its petals, and
+// tapped towards, moves the critter to another map when its feet end the
+// tick inside a warp, and picks up every shown item its feet are then within
+// entity.PickupReach of. Enemy hazards touching the critter take its petals, and
 // the tick they take the last one the critter naps. The scene's audio, if
 // any, hears whether the critter walked this tick. It returns an error when
 // that warp's target map or spawn does not exist, or the map has an enemy
@@ -325,6 +343,7 @@ func (s *Scene) Update(f engine.Frame) error {
 	if err := s.followWarp(); err != nil {
 		return err
 	}
+	s.pickUpUnderfoot()
 	s.updateWildCritters(f.DT)
 	if s.tapTarget != nil && !s.reachTapTarget() {
 		if _, walking := s.player.Target(); !walking {
@@ -450,11 +469,15 @@ func (s *Scene) reachTapTarget() bool {
 	return true
 }
 
-// paw starts an interaction with the villager the critter would pick, or
-// hops and greets when there is none.
+// paw starts an interaction with the villager or picks up the shown item the
+// critter would pick, or hops and greets when there is neither.
 func (s *Scene) paw() {
-	if i, ok := s.pickVillager(); ok {
-		s.interact(s.npcs[i])
+	if i, isItem, ok := s.pawTarget(); ok {
+		if isItem {
+			s.pickUp(s.m.items[i])
+		} else {
+			s.interact(s.npcs[i])
+		}
 		return
 	}
 	if s.player.Hop() {
@@ -462,17 +485,64 @@ func (s *Scene) paw() {
 	}
 }
 
-// pickVillager returns the index in s.npcs of the villager the paw would
-// interact with now, and false when there is none.
-func (s *Scene) pickVillager() (int, bool) {
-	if len(s.npcs) == 0 {
-		return 0, false
+// pawTarget returns what the paw would act on now, picked with
+// entity.PickInteractable among the villagers and the shown items, a
+// villager winning on equal distance: the index in s.npcs of a villager, or,
+// with isItem true, the index in the map's items of an item. ok is false
+// when there is nothing.
+func (s *Scene) pawTarget() (i int, isItem bool, ok bool) {
+	feet := make([]geom.Vec, 0, len(s.npcs)+len(s.m.items))
+	for _, n := range s.npcs {
+		feet = append(feet, n.Pos)
 	}
-	feet := make([]geom.Vec, len(s.npcs))
-	for i, n := range s.npcs {
-		feet[i] = n.Pos
+	var items []int // the index in s.m.items of each item in feet
+	for j, it := range s.m.items {
+		if s.itemAvailable(it) {
+			feet = append(feet, it.Pos)
+			items = append(items, j)
+		}
 	}
-	return entity.PickInteractable(s.player.Pos, s.player.Facing, feet)
+	if len(feet) == 0 {
+		return 0, false, false
+	}
+	k, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, feet)
+	if !ok {
+		return 0, false, false
+	}
+	if k < len(s.npcs) {
+		return k, false, true
+	}
+	return items[k-len(s.npcs)], true, true
+}
+
+// itemAvailable reports whether it, an item of the current map, lies there
+// to be picked up now: WithItems was given, it was not picked up since the
+// critter entered the map, and the shown sink says it is shown.
+func (s *Scene) itemAvailable(it ItemSpawn) bool {
+	if s.itemShown == nil || s.itemPicked == nil || s.taken[it.ObjectID] {
+		return false
+	}
+	return s.itemShown(s.mapName, it)
+}
+
+// pickUpUnderfoot picks up every shown item the critter's feet are within
+// entity.PickupReach of, in layer order.
+func (s *Scene) pickUpUnderfoot() {
+	for _, it := range s.m.items {
+		if it.Pos.Sub(s.player.Pos).Len() <= entity.PickupReach && s.itemAvailable(it) {
+			s.pickUp(it)
+		}
+	}
+}
+
+// pickUp marks it taken for the rest of this visit to the map and hands it
+// to the picked sink.
+func (s *Scene) pickUp(it ItemSpawn) {
+	if s.taken == nil {
+		s.taken = make(map[int]bool)
+	}
+	s.taken[it.ObjectID] = true
+	s.itemPicked(s.mapName, it)
 }
 
 // interact starts an interaction with n, replacing one not yet taken, and
@@ -544,8 +614,9 @@ func (s *Scene) Lights() []Light {
 	return []Light{{Pos: s.player.Pos.Sub(geom.Vec{Y: focusLift}), Radius: lanternRadius}}
 }
 
-// DrawWorld draws the ground and decor layers, then the props, the critter,
-// the villagers, the wild critters and the enemies back to front by the Y of
+// DrawWorld draws the ground and decor layers, then the props, the shown
+// items, the critter, the villagers, the wild critters and the enemies back
+// to front by the Y of
 // their feet (see drawOrder), then the enemies' spores and the above layer,
 // and on a dark map covers them with darkness except where the lights from
 // Lights shine.
@@ -572,6 +643,9 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 			s.drawWild(s.wild[a.i])
 		case actorEnemy:
 			drawEnemy(&s.pen, s.enemies[a.i], s.elapsed)
+		case actorItem:
+			it := s.m.items[a.i]
+			drawItem(&s.pen, it.Pos.X, it.Pos.Y, it.ItemID, s.elapsed)
 		}
 	}
 	s.drawSpores(view)
@@ -590,22 +664,25 @@ const (
 	actorEnemy
 	actorPlayer
 	actorProp
+	actorItem
 )
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
-// s.wild, s.enemies or the objects of the props layer, and the Y of its feet.
+// s.wild, s.enemies, the objects of the props layer or the map's items, and
+// the Y of its feet.
 type actor struct {
 	kind actorKind
 	i    int
 	y    float64
 }
 
-// drawOrder returns the props, villagers, wild critters and enemies near view
-// and the critter, from the back of the view to the front by the Y of their
-// feet, so whatever stands lower in the view overlaps whatever stands behind
-// it. A prop's feet are the bottom edge of its rectangle, and a flat prop
-// such as a rug goes behind everything else. At the same Y a
-// character is drawn over a prop, and the critter over the other characters.
+// drawOrder returns the props, shown items, villagers, wild critters and
+// enemies near view and the critter, from the back of the view to the front
+// by the Y of their feet, so whatever stands lower in the view overlaps
+// whatever stands behind it. A prop's feet are the bottom edge of its
+// rectangle, and a flat prop such as a rug goes behind everything else; an
+// item's feet are its position. At the same Y an item is drawn over a prop,
+// a character over both, and the critter over the other characters.
 // The returned slice is reused by the next call.
 func (s *Scene) drawOrder(view geom.Rect) []actor {
 	s.actors = s.actors[:0]
@@ -623,6 +700,12 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 				y = math.Inf(-1) // under everything, wherever it stands
 			}
 			s.actors = append(s.actors, actor{kind: actorProp, i: i, y: y})
+		}
+	}
+	nearItem := view.Inset(-itemReach)
+	for i, it := range s.m.items {
+		if nearItem.Contains(it.Pos) && s.itemAvailable(it) {
+			s.actors = append(s.actors, actor{kind: actorItem, i: i, y: it.Pos.Y})
 		}
 	}
 	for i, n := range s.npcs {
@@ -689,13 +772,13 @@ func (s *Scene) drawWild(w *wildCritter) {
 }
 
 // DrawUI draws the title, the "…" bubble over the villager the paw would
-// pick and the greeting bubble at full screen resolution, in the current
+// talk to and the greeting bubble at full screen resolution, in the current
 // language of i18n.
 func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if s.titleAlpha > 0 {
 		s.drawTitle(screen, ui)
 	}
-	if i, ok := s.pickVillager(); ok {
+	if i, isItem, ok := s.pawTarget(); ok && !isItem {
 		s.drawTalkBubble(screen, ui, s.npcs[i])
 	}
 	if s.greet > 0 {

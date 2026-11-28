@@ -1,0 +1,124 @@
+package session
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+
+	"github.com/Elpulgo/critterkingdom/internal/dialogue"
+	"github.com/Elpulgo/critterkingdom/internal/quest"
+)
+
+// The session is what villagers' dialogues ask about quests and what their
+// choices change.
+var (
+	_ dialogue.Conditions = (*Session)(nil)
+	_ dialogue.Actions    = (*Session)(nil)
+)
+
+// The values of a quest condition's "is".
+const (
+	isNotStarted = "not_started"
+	isAvailable  = "available"
+	isActive     = "active"
+	isDone       = "done"
+)
+
+// questCondition is a dialogue condition such as
+// {"quest": "missing_hat", "is": "active", "step": 2}.
+type questCondition struct {
+	Quest *string `json:"quest"`
+	Is    *string `json:"is"`
+	Step  *int    `json:"step"`
+}
+
+// startQuestAction is a dialogue action such as {"startQuest": "missing_hat"}.
+type startQuestAction struct {
+	StartQuest *string `json:"startQuest"`
+}
+
+// Holds reports whether the dialogue condition c holds now. The one
+// condition is {"quest": id, "is": s}, with s one of:
+//
+//   - "not_started": the quest has not been started
+//   - "available": not started, and the quest log has room to start it
+//   - "active": the quest is being worked on; with "step": n only while it is
+//     on step n, counted from 0
+//   - "done": the quest is finished
+//
+// An unknown key, a missing or unknown "is", "step" with any "is" but
+// "active", a negative step, or a quest id not among the session's quest
+// definitions is an error naming the condition's JSON.
+func (s *Session) Holds(c dialogue.Condition) (bool, error) {
+	var qc questCondition
+	if err := decodeStrict(c, &qc); err != nil {
+		return false, fmt.Errorf("condition %s: %w", c, err)
+	}
+	if qc.Quest == nil {
+		return false, fmt.Errorf("condition %s: no \"quest\"", c)
+	}
+	id := *qc.Quest
+	if !s.quests[id] {
+		return false, fmt.Errorf("condition %s: unknown quest %q", c, id)
+	}
+	if qc.Is == nil {
+		return false, fmt.Errorf("condition %s: no \"is\"", c)
+	}
+	if qc.Step != nil && *qc.Is != isActive {
+		return false, fmt.Errorf("condition %s: \"step\" only goes with \"is\": %q", c, isActive)
+	}
+	status := s.log.Status(id)
+	switch *qc.Is {
+	case isNotStarted:
+		return status == quest.NotStarted, nil
+	case isAvailable:
+		return status == quest.NotStarted && s.log.CanStart(id), nil
+	case isDone:
+		return status == quest.Done, nil
+	case isActive:
+		if qc.Step == nil {
+			return status == quest.Active, nil
+		}
+		if *qc.Step < 0 {
+			return false, fmt.Errorf("condition %s: negative step", c)
+		}
+		step, _, _, ok := s.log.Progress(id)
+		return ok && step == *qc.Step, nil
+	}
+	return false, fmt.Errorf("condition %s: unknown \"is\" value %q", c, *qc.Is)
+}
+
+// Do runs the dialogue action a. The one action is {"startQuest": id}, which
+// starts the quest; when the quest log refuses (an unknown, active or done
+// quest, or one whose kind is at its cap) the error from quest.Log.Start is
+// returned, wrapped. An unknown key or a missing "startQuest" is an error.
+// Every error names the action's JSON.
+func (s *Session) Do(a dialogue.Action) error {
+	var sq startQuestAction
+	if err := decodeStrict(a, &sq); err != nil {
+		return fmt.Errorf("action %s: %w", a, err)
+	}
+	if sq.StartQuest == nil {
+		return fmt.Errorf("action %s: no \"startQuest\"", a)
+	}
+	if err := s.log.Start(*sq.StartQuest); err != nil {
+		return fmt.Errorf("action %s: %w", a, err)
+	}
+	return nil
+}
+
+// decodeStrict decodes the JSON object data into v, rejecting keys v does
+// not have and anything after the object.
+func decodeStrict(data []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return err
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return errors.New("trailing data after the object")
+	}
+	return nil
+}
