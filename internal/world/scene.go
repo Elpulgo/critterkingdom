@@ -40,6 +40,17 @@ const (
 	// swingDamage is how many hit points a swing of the stick takes off each
 	// enemy it hits.
 	swingDamage = 1
+	// swingSound is the sound effect played on the tick a swing starts.
+	swingSound = "swing"
+	// hitSound is the sound effect played on a tick a swing hits at least
+	// one enemy.
+	hitSound = "hit_pop"
+	// poofSound is the sound effect played on a tick a swing defeats at
+	// least one enemy, as well as hitSound.
+	poofSound = "poof"
+	// hurtSound is the critter's "oof", played on a tick a hazard takes a
+	// petal.
+	hurtSound = "hurt"
 	// napTime is how long the critter sleeps where it lost its last petal
 	// before it wakes at a checkpoint or the map's entrance, in game time.
 	napTime = 1500 * time.Millisecond
@@ -533,7 +544,10 @@ func (s *Scene) followWarp() error {
 // showing the nap action, with move, pointer and paw input ignored and no
 // swing hitting; then it wakes at its last checkpoint or the map's entrance.
 // Cleared rooms stay cleared, while other rooms and bosses reset. The scene's
-// audio, if any, hears whether the critter walked this tick. It returns an
+// audio, if any, hears whether the critter walked this tick, and plays the
+// sounds of a swing starting, a swing hitting or defeating enemies and a
+// hazard taking a petal (see startSwing, updateEnemies and hurtCritter),
+// each at most once per tick. It returns an
 // error when that warp's target map or spawn does not exist, or the map has
 // an enemy without a definition or an unknown boss.
 func (s *Scene) Update(f engine.Frame) error {
@@ -824,11 +838,12 @@ func (s *Scene) paw() {
 	s.startSwing(combat.Aim(s.player.SwingOrigin(), s.player.Facing.Dir(), targets))
 }
 
-// startSwing swings the stick along dir, with no enemy hit by it yet, unless
-// a swing is under way.
+// startSwing swings the stick along dir, with no enemy hit by it yet, and
+// plays swingSound, unless a swing is under way.
 func (s *Scene) startSwing(dir geom.Vec) {
 	if s.player.Swing(dir) {
 		s.swingHit = s.swingHit[:0]
+		s.playSound(swingSound)
 	}
 }
 
@@ -964,26 +979,27 @@ func (s *Scene) TakeInteraction() (Interaction, bool) {
 // updateEnemies steps every enemy toward the critter, hits each enemy whose
 // hurt-box the swing box touches for 1 damage when swinging is true and the
 // swing has not hit it yet, lets each hazard that touches the critter's
-// hurt-box hit it for the enemy's damage, recording the time of a hit that
-// takes petals for the hurt action, and of one that takes the last petal for
-// the nap, and drops the enemies that have run off after their defeat.
+// hurt-box hit it for the enemy's damage (see hurtCritter), and drops the
+// enemies that have run off after their defeat. On a tick the swing hits at
+// least one enemy it plays hitSound once, and poofSound once as well when at
+// least one of them is defeated.
 func (s *Scene) updateEnemies(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
+	hit, defeated := false, false
 	kept := s.enemies[:0]
 	for _, e := range s.enemies {
 		e.Update(s.player.Pos, s.walkable)
 		if swinging && !slices.Contains(s.swingHit, e) && combat.Overlap(e.HurtBox(), swing) {
 			if e.Hit(swingDamage) {
 				s.swingHit = append(s.swingHit, e)
+				hit = true
+				defeated = defeated || e.Defeated()
 			}
 		}
 		for _, h := range e.Hazards() {
-			if combat.Overlap(h, hurt) && s.health.Hit(e.Def().Damage) {
-				s.hurt, s.hurtAt = true, s.now()
-				if s.health.Napping() {
-					s.napAt = s.now()
-				}
+			if combat.Overlap(h, hurt) {
+				s.hurtCritter(e.Def().Damage)
 			}
 		}
 		if !e.Gone() {
@@ -992,15 +1008,35 @@ func (s *Scene) updateEnemies(swinging bool) {
 	}
 	clear(s.enemies[len(kept):])
 	s.enemies = kept
+	if hit {
+		s.playSound(hitSound)
+	}
+	if defeated {
+		s.playSound(poofSound)
+	}
+}
+
+// hurtCritter lets a hazard hit the critter for damage. A hit that takes
+// petals records its time for the hurt action, and plays hurtSound; one that
+// takes the last petal also records its time for the nap. During the
+// invulnerability second after a hit the hazard does nothing, so hurtSound
+// plays at most once per tick.
+func (s *Scene) hurtCritter(damage int) {
+	if !s.health.Hit(damage) {
+		return
+	}
+	s.hurt, s.hurtAt = true, s.now()
+	if s.health.Napping() {
+		s.napAt = s.now()
+	}
+	s.playSound(hurtSound)
 }
 
 // updateBosses steps every boss toward the critter, hits each boss whose
 // hurt-box the swing box touches for swingDamage when swinging is true (a
 // boss takes a hit only while it sulks, and the hit ends the sulk, so a
 // swing lands at most once), and lets each hazard touching the critter's
-// hurt-box hit it for combat.GrubDamage, recording a hit that takes
-// petals for the hurt action, and of one that takes the last petal for the
-// nap.
+// hurt-box hit it for combat.GrubDamage (see hurtCritter).
 func (s *Scene) updateBosses(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
@@ -1010,11 +1046,8 @@ func (s *Scene) updateBosses(swinging bool) {
 			b.grub.Hit(swingDamage)
 		}
 		for _, h := range b.grub.Hazards() {
-			if combat.Overlap(h, hurt) && s.health.Hit(combat.GrubDamage) {
-				s.hurt, s.hurtAt = true, s.now()
-				if s.health.Napping() {
-					s.napAt = s.now()
-				}
+			if combat.Overlap(h, hurt) {
+				s.hurtCritter(combat.GrubDamage)
 			}
 		}
 	}
