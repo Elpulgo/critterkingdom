@@ -423,8 +423,8 @@ for rendering or wiring.
   a rule before it lands. The map rules (spawns, warps, map enemies, music)
   stay in `internal/assets/maps_lint_test.go`, and dialogue text keys are
   checked in `internal/assets/dialogues_test.go` and `strings_test.go`.
-  Critter and enemy `sprite` fields are not checked until code loads those
-  sprites from files.
+  The world-art loader also reads the sprite named by each shipped wild
+  critter and enemy.
 - Determinism: inject a clock and a seeded `rand.Rand`; no sleeps.
 
 ## 5. Roadmap: the steps
@@ -783,8 +783,9 @@ assets/       exported and embedded
   1 drawing px per PNG px: 8 px per world pixel for world art, 2 px per CSS
   pixel for UI art, stickers and portraits. Only whole parts get a `<view>_` id: a named object
   inside a part, such as `down_head_shine`, is exported as a part of its own.
-  The player fox, villagers and their portraits, and matching scenery on the
-  existing maps use exported art. Other art still uses placeholders. The
+  The player, villagers and their portraits, enemies, boss, wild critters,
+  matching scenery and parts of the interface use exported art. Some effects
+  and interface elements still use placeholders. The
   exporter's tests use a fake Inkscape; `go test -tags inkscape ./tools/art/...`
   runs the real one on a machine that has it.
 - `make audio` runs `go run ./tools/audio`, a Go command (logic in

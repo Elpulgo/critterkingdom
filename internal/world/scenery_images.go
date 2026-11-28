@@ -9,7 +9,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/anim"
 )
 
-type villagerArt struct {
+type characterArt struct {
 	character anim.Character
 	images    map[string]*ebiten.Image
 }
@@ -22,21 +22,14 @@ func (s *Scene) prepareWorldArt() error {
 		}
 		s.scenery[name] = ebiten.NewImageFromImage(img)
 	}
-	s.villagerArt = make(map[string]villagerArt, len(s.worldArt.Villagers))
-	for id, character := range s.worldArt.Villagers {
-		parts := make(map[string]*ebiten.Image)
-		for _, view := range []string{anim.ViewDown, anim.ViewUp, anim.ViewSide} {
-			for _, part := range character.Layout.View(view).Parts {
-				img := s.worldArt.Parts[id][part.Image]
-				if img == nil || img.Bounds().Empty() {
-					return fmt.Errorf("villager %q: missing image %q", id, part.Image)
-				}
-				if parts[part.Image] == nil {
-					parts[part.Image] = ebiten.NewImageFromImage(img)
-				}
-			}
-		}
-		s.villagerArt[id] = villagerArt{character: character, images: parts}
+	var err error
+	s.villagerArt, err = prepareCharacters(s.worldArt.Villagers, s.worldArt.Parts)
+	if err != nil {
+		return err
+	}
+	s.creatureArt, err = prepareCharacters(s.worldArt.Creatures, s.worldArt.CreatureParts)
+	if err != nil {
+		return err
 	}
 	// Slice sheets once, not once per visible tile.
 	for _, sheet := range []string{"outdoor", "indoor", "cave"} {
@@ -63,6 +56,26 @@ func (s *Scene) prepareWorldArt() error {
 		s.scenery["tree_top"] = tree.SubImage(image.Rect(0, 0, 256, 192)).(*ebiten.Image)
 	}
 	return nil
+}
+
+func prepareCharacters(characters map[string]anim.Character, allParts map[string]map[string]image.Image) (map[string]characterArt, error) {
+	out := make(map[string]characterArt, len(characters))
+	for id, character := range characters {
+		parts := make(map[string]*ebiten.Image)
+		for _, view := range []string{anim.ViewDown, anim.ViewUp, anim.ViewSide} {
+			for _, part := range character.Layout.View(view).Parts {
+				img := allParts[id][part.Image]
+				if img == nil || img.Bounds().Empty() {
+					return nil, fmt.Errorf("character %q: missing image %q", id, part.Image)
+				}
+				if parts[part.Image] == nil {
+					parts[part.Image] = ebiten.NewImageFromImage(img)
+				}
+			}
+		}
+		out[id] = characterArt{character: character, images: parts}
+	}
+	return out, nil
 }
 
 func sceneryKey(biome, kind string, col, row int) string {
@@ -114,11 +127,5 @@ func drawScenery(p *pen, art map[string]*ebiten.Image, biome, kind string, x, y,
 		drawTileArt(p, kind, x, y, w, h, col, row)
 		return
 	}
-	b := img.Bounds()
-	var g ebiten.GeoM
-	g.Scale(w/float64(b.Dx()), h/float64(b.Dy()))
-	g.Translate(x-p.camera.X, y-p.camera.Y)
-	g.Scale(p.c.Scale, p.c.Scale)
-	g.Translate(p.c.OffX, p.c.OffY)
-	p.c.Image.DrawImage(img, &ebiten.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
+	drawWorldImage(p, img, x, y, w, h)
 }

@@ -6,6 +6,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // Option changes how NewScene sets up a scene.
@@ -85,17 +86,24 @@ func WithCharacterImages(load CharacterImageLoader) Option {
 	}
 }
 
-// WorldArt holds exported scenery and villager artwork, decoded before scene
-// creation. Unknown map types and villagers retain their placeholder art.
+// WorldArt holds exported scenery and character artwork, decoded before scene
+// creation. Unknown map types and characters retain their placeholder art.
 type WorldArt struct {
-	Images    map[string]image.Image
-	Villagers map[string]anim.Character
-	Parts     map[string]map[string]image.Image
+	Images        map[string]image.Image
+	Villagers     map[string]anim.Character
+	Parts         map[string]map[string]image.Image
+	Creatures     map[string]anim.Character
+	CreatureParts map[string]map[string]image.Image
 }
 
 // WithWorldArt supplies the exported scenery and villager art.
 func WithWorldArt(art WorldArt) Option {
 	return func(s *Scene) { s.worldArt = &art }
+}
+
+// WithUIImages supplies shared UI images for world indicators and items.
+func WithUIImages(images map[string]*ebiten.Image) Option {
+	return func(s *Scene) { s.uiImages = images }
 }
 
 // WithInteraction gives the scene a sink that is called once for each

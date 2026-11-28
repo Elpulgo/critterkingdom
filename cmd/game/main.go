@@ -91,6 +91,14 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	uiImageData, err := assets.LoadUIImages()
+	if err != nil {
+		log.Fatal(err)
+	}
+	uiImages := make(map[string]*ebiten.Image, len(uiImageData))
+	for name, img := range uiImageData {
+		uiImages[name] = ebiten.NewImageFromImage(img)
+	}
 	portraits := make(map[string]map[string]*ebiten.Image, len(portraitImages))
 	for id, faces := range portraitImages {
 		portraits[id] = make(map[string]*ebiten.Image, len(faces))
@@ -132,7 +140,7 @@ func main() {
 	sound := audio.NewManager(audio.NewEbitenBackend(assets.LoadMusic, assets.LoadSound))
 	// The talker needs the stack, which needs the scene, which needs the
 	// talker's sink: the stack is filled in once the scene exists.
-	talk := &talker{font: font, dialogues: dialogues, session: play, portraits: portraits}
+	talk := &talker{font: font, dialogues: dialogues, session: play, portraits: portraits, images: uiImages}
 	sceneOpts := []world.Option{
 		world.WithEnemies(enemies),
 		world.WithPreset(preset),
@@ -154,6 +162,7 @@ func main() {
 		world.WithCharacters(assets.LoadCharacter),
 		world.WithCharacterImages(assets.LoadCharacterImages),
 		world.WithWorldArt(worldArt),
+		world.WithUIImages(uiImages),
 		world.WithAudio(sound),
 		// Befriending a boss plays its sound; unlocking its sticker in the
 		// session's inventory is a follow-up (#49).
@@ -180,6 +189,7 @@ func main() {
 	game := engine.NewGame(run, engine.Options{
 		Font:     font,
 		TouchPad: opts.touchPad,
+		UIImages: uiImages,
 	})
 
 	ebiten.SetWindowTitle("Critter Kingdom")

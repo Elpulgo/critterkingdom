@@ -100,6 +100,7 @@ type touchInput struct {
 // new finger only taps, and the paw button and pad are hidden.
 type touchControls struct {
 	padEnabled bool
+	images     map[string]*ebiten.Image
 	// modal is true while an overlay takes the input. A finger that lands
 	// then gets no role and does nothing but tap until it lifts, even after
 	// the overlay has closed.
@@ -223,20 +224,38 @@ func (t *touchControls) draw(dst *ebiten.Image, l touchLayout) {
 		clr = buttonPressedColor
 		r *= 0.94
 	}
-	vector.FillCircle(dst, float32(c.X), float32(c.Y), r, clr, true)
-	drawPawPrint(dst, float32(c.X), float32(c.Y), r)
+	if img := t.images["paw_button"]; img != nil {
+		DrawImageRect(dst, img, c.X-float64(r), c.Y-float64(r), float64(2*r), float64(2*r), 0.9)
+	} else {
+		vector.FillCircle(dst, float32(c.X), float32(c.Y), r, clr, true)
+		drawPawPrint(dst, float32(c.X), float32(c.Y), r)
+	}
 
 	if f := t.fingerWith(padFinger); f != nil {
 		knob := f.start.Add(f.pos.Sub(f.start).ClampLen(padRadius * l.unit))
-		vector.StrokeCircle(dst, float32(f.start.X), float32(f.start.Y), padRadius*u, 3*u, padRingColor, true)
-		vector.FillCircle(dst, float32(knob.X), float32(knob.Y), padKnobRadius*u, padKnobColor, true)
+		t.drawPad(dst, f.start, knob, l.unit, 0.8)
 		return
 	}
 	if t.padEnabled {
 		h := l.padHintCenter()
-		vector.StrokeCircle(dst, float32(h.X), float32(h.Y), padRadius*u, 2*u, padHintColor, true)
-		vector.FillCircle(dst, float32(h.X), float32(h.Y), padKnobRadius*u, padHintColor, true)
+		t.drawPad(dst, h, h, l.unit, 0.35)
 	}
+}
+
+func (t *touchControls) drawPad(dst *ebiten.Image, center, knob geom.Vec, unit, alpha float64) {
+	ring, knobImg := t.images["joystick_ring"], t.images["joystick_knob"]
+	if ring != nil && knobImg != nil {
+		r, k := padRadius*unit, padKnobRadius*unit
+		DrawImageRect(dst, ring, center.X-r, center.Y-r, 2*r, 2*r, alpha)
+		DrawImageRect(dst, knobImg, knob.X-k, knob.Y-k, 2*k, 2*k, alpha)
+		return
+	}
+	ringColor, knobColor, width := padRingColor, padKnobColor, float32(3)
+	if alpha < 0.5 {
+		ringColor, knobColor, width = padHintColor, padHintColor, 2
+	}
+	vector.StrokeCircle(dst, float32(center.X), float32(center.Y), float32(padRadius*unit), width*float32(unit), ringColor, true)
+	vector.FillCircle(dst, float32(knob.X), float32(knob.Y), float32(padKnobRadius*unit), knobColor, true)
 }
 
 // drawPawPrint draws a paw print that fits in a circle of radius r.

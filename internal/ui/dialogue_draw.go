@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image"
 	"image/color"
 	"math"
 
@@ -80,9 +81,13 @@ func (d *Dialogue) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	choices := d.Choices()
 	l := LayoutDialogue(float64(b.Dx()), float64(b.Dy()), u, len(choices))
 
-	fillRoundRect(screen, offset(l.Box, shadowDrop*u), panelRadius*u, dropShadow)
-	fillRoundRect(screen, l.Box, panelRadius*u, panelCream)
-	strokeRoundRect(screen, l.Box, panelRadius*u, panelOutline*u, warmTaupe)
+	if panel, ok := d.panels["panel"]; ok {
+		drawPanelImage(screen, panel, l.Box, 16*u)
+	} else {
+		fillRoundRect(screen, offset(l.Box, shadowDrop*u), panelRadius*u, dropShadow)
+		fillRoundRect(screen, l.Box, panelRadius*u, panelCream)
+		strokeRoundRect(screen, l.Box, panelRadius*u, panelOutline*u, warmTaupe)
+	}
 
 	fillRoundRect(screen, l.Portrait, cardRadius*u, portraitPeach)
 	strokeRoundRect(screen, l.Portrait, cardRadius*u, cardOutline*u, warmTaupe)
@@ -109,7 +114,11 @@ func (d *Dialogue) DrawUI(screen *ebiten.Image, ui engine.UI) {
 
 	if len(choices) == 0 {
 		if d.typer != nil && d.typer.Done() {
-			drawNextArrow(screen, l, u)
+			if img := d.images["arrow_next"]; img != nil {
+				engine.DrawImageRect(screen, img, l.Text.Max.X-arrowWidth*u, l.Box.Max.Y-(boxPadding+2)*u, arrowWidth*u, arrowWidth*u, 1)
+			} else {
+				drawNextArrow(screen, l, u)
+			}
 		}
 		return
 	}
@@ -127,13 +136,31 @@ func (d *Dialogue) drawChoice(screen *ebiten.Image, r geom.Rect, c Choice, highl
 	if highlighted {
 		fill, edge, width = sunnyYellow, cocoa, highlightOutline*u
 	}
-	fillRoundRect(screen, offset(r, shadowDrop*u), buttonRadius*u, dropShadow)
-	fillRoundRect(screen, r, buttonRadius*u, fill)
-	strokeRoundRect(screen, r, buttonRadius*u, width, edge)
+	button := "button"
+	if highlighted {
+		button = "button_pressed"
+	}
+	if panel, ok := d.panels[button]; ok {
+		drawPanelImage(screen, panel, r, 16*u)
+		if highlighted {
+			strokeRoundRect(screen, r, buttonRadius*u, width, edge)
+		}
+	} else {
+		fillRoundRect(screen, offset(r, shadowDrop*u), buttonRadius*u, dropShadow)
+		fillRoundRect(screen, r, buttonRadius*u, fill)
+		strokeRoundRect(screen, r, buttonRadius*u, width, edge)
+	}
 
 	left := r.Min.X + buttonInset*u
 	cy := (r.Min.Y + r.Max.Y) / 2
-	if drawIcon(screen, c.Icon, left+iconSize*u/2, cy, iconSize*u/2, u) {
+	iconDrawn := false
+	if c.Icon == "check" && d.images["checkmark"] != nil {
+		engine.DrawImageRect(screen, d.images["checkmark"], left, cy-iconSize*u/2, iconSize*u, iconSize*u, 1)
+		iconDrawn = true
+	} else {
+		iconDrawn = drawIcon(screen, c.Icon, left+iconSize*u/2, cy, iconSize*u/2, u)
+	}
+	if iconDrawn {
 		left += iconSize*u + buttonInset*u/2
 	}
 	right := r.Max.X - buttonInset*u
@@ -144,6 +171,34 @@ func (d *Dialogue) drawChoice(screen *ebiten.Image, r geom.Rect, c Choice, highl
 	}
 	top := cy - engine.LineHeight(d.choiceFace)/2
 	engine.DrawText(screen, c.Text, d.choiceFace, (left+right)/2, top, text.AlignCenter, cocoa)
+}
+
+type panelImage [3][3]*ebiten.Image
+
+func slicePanelImage(img *ebiten.Image) panelImage {
+	b := img.Bounds()
+	source := min(b.Dx(), b.Dy()) / 4
+	xs := []int{b.Min.X, b.Min.X + source, b.Max.X - source, b.Max.X}
+	ys := []int{b.Min.Y, b.Min.Y + source, b.Max.Y - source, b.Max.Y}
+	var result panelImage
+	for row := 0; row < 3; row++ {
+		for col := 0; col < 3; col++ {
+			result[row][col] = img.SubImage(image.Rect(xs[col], ys[row], xs[col+1], ys[row+1])).(*ebiten.Image)
+		}
+	}
+	return result
+}
+
+// drawPanelImage preserves the rounded corners when panels are stretched.
+func drawPanelImage(dst *ebiten.Image, parts panelImage, r geom.Rect, corner float64) {
+	corner = math.Min(corner, math.Min((r.Max.X-r.Min.X)/2, (r.Max.Y-r.Min.Y)/2))
+	dx := []float64{r.Min.X, r.Min.X + corner, r.Max.X - corner, r.Max.X}
+	dy := []float64{r.Min.Y, r.Min.Y + corner, r.Max.Y - corner, r.Max.Y}
+	for row := 0; row < 3; row++ {
+		for col := 0; col < 3; col++ {
+			engine.DrawImageRect(dst, parts[row][col], dx[col], dy[row], dx[col+1]-dx[col], dy[row+1]-dy[row], 1)
+		}
+	}
 }
 
 // drawIcon draws the choice icon called name as a disc of radius r centred

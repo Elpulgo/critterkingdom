@@ -11,7 +11,11 @@ import (
 )
 
 func posedCharacterTop(poses []anim.PartPose) float64 {
-	top := -float64(critterHeight)
+	return math.Min(-float64(critterHeight), posedPartsTop(poses))
+}
+
+func posedPartsTop(poses []anim.PartPose) float64 {
+	top := 0.0
 	for _, pp := range poses {
 		if pp.Name == "eyes_closed" || pp.Name == "eyes_happy" {
 			continue
@@ -45,10 +49,47 @@ func partImageTransform(p *pen, feet geom.Vec, pp anim.PartPose, width, height i
 
 func drawCharacterImages(p *pen, feet geom.Vec, poses []anim.PartPose, images map[string]*ebiten.Image) {
 	p.ellipse(feet.X, feet.Y, 5, 2, shadow)
+	drawCharacterParts(p, feet, poses, images, faceDefault)
+}
+
+type characterFace int
+
+const (
+	faceDefault characterFace = iota
+	faceHappy
+	faceClosed
+)
+
+func visiblePart(name string, face characterFace, hasClosed, hasHappyMouth bool) bool {
+	switch name {
+	case "eyes_happy":
+		return false
+	case "eyes_closed":
+		return face == faceClosed
+	case "eyes":
+		return face != faceClosed || !hasClosed
+	case "mouth_happy":
+		return face == faceHappy
+	case "mouth":
+		return face != faceHappy || !hasHappyMouth
+	case "brows":
+		return face == faceDefault
+	}
+	return true
+}
+
+func drawCharacterParts(p *pen, feet geom.Vec, poses []anim.PartPose, images map[string]*ebiten.Image, face characterFace) {
+	hasClosed, hasHappyMouth := false, false
 	for _, pp := range poses {
-		// These are alternative expressions, not layers of the default face.
-		if pp.Name == "eyes_closed" || pp.Name == "eyes_happy" {
+		hasClosed = hasClosed || pp.Name == "eyes_closed"
+		hasHappyMouth = hasHappyMouth || pp.Name == "mouth_happy"
+	}
+	for _, pp := range poses {
+		if !visiblePart(pp.Name, face, hasClosed, hasHappyMouth) {
 			continue
+		}
+		if pp.Name == "eyes" && face == faceClosed && !hasClosed {
+			pp.ScaleY *= 0.1
 		}
 		img := images[pp.Image]
 		bounds := img.Bounds()

@@ -226,10 +226,11 @@ section lists every character drawing and what a human checks after
 exporting.
 
 Characters are built from parts that the game moves in code, not from drawn
-frames. The fox and villagers use exported parts; villagers also have dialogue
-portraits. The existing maps use exported ground tiles, decor and props where
-matching art exists. Other art, including enemies, wild critters and some
-interface elements, still uses placeholders.
+frames. The fox, villagers, enemies, boss and wild critters use exported parts;
+villagers also have dialogue portraits. The existing maps use exported ground
+tiles, decor and props where matching art exists. Dialogue panels and buttons,
+touch controls, boss stars and item icons use exported UI art. Some effects and
+other interface elements still use placeholders.
 
 A character's own data file, `assets/data/rigs/<id>.json`, picks its motions,
 sizes and speeds. Making another player selectable still requires game work. Its

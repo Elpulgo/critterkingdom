@@ -26,6 +26,7 @@ type talker struct {
 	session   *session.Session
 	stack     *engine.Stack
 	portraits map[string]map[string]*ebiten.Image
+	images    map[string]*ebiten.Image
 	// conditions answers the dialogues' `if` conditions; it is filled in
 	// once the scene exists, like stack.
 	conditions conditions
@@ -55,6 +56,7 @@ func (t *talker) interact(in world.Interaction) {
 	}
 	box := ui.NewDialogue(t.font, r, in.NPC, i18n.T)
 	box.SetPortraits(t.portraits[in.NPC])
+	box.SetImages(t.images)
 	t.stack.Push(box)
 }
 

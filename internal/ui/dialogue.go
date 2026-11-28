@@ -53,6 +53,8 @@ type Dialogue struct {
 
 	highlight int
 	portraits map[string]*ebiten.Image
+	images    map[string]*ebiten.Image
+	panels    map[string]panelImage
 }
 
 // A Dialogue is an overlay on the scene stack.
@@ -78,6 +80,17 @@ func NewDialogue(font *text.GoTextFaceSource, runner *dialogue.Runner, npcID str
 // neutral; a dialogue without portraits keeps its placeholder.
 func (d *Dialogue) SetPortraits(portraits map[string]*ebiten.Image) {
 	d.portraits = portraits
+}
+
+// SetImages supplies artwork for dialogue controls.
+func (d *Dialogue) SetImages(images map[string]*ebiten.Image) {
+	d.images = images
+	d.panels = make(map[string]panelImage)
+	for _, name := range []string{"panel", "button", "button_pressed"} {
+		if img := images[name]; img != nil {
+			d.panels[name] = slicePanelImage(img)
+		}
+	}
 }
 
 // Name returns the villager's name.

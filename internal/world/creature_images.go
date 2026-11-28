@@ -1,0 +1,193 @@
+package world
+
+import (
+	"math"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/Elpulgo/critterkingdom/internal/anim"
+	"github.com/Elpulgo/critterkingdom/internal/combat"
+	"github.com/Elpulgo/critterkingdom/internal/engine"
+	"github.com/Elpulgo/critterkingdom/internal/entity"
+	"github.com/Elpulgo/critterkingdom/internal/geom"
+)
+
+// scalePoses scales the whole drawing about the feet, not individual pivots.
+func scalePoses(poses []anim.PartPose, sx, sy float64) {
+	for i := range poses {
+		p := &poses[i]
+		p.Box.Min.X *= sx
+		p.Box.Max.X *= sx
+		p.Pivot.X *= sx
+		p.Offset.X *= sx
+		p.Box.Min.Y *= sy
+		p.Box.Max.Y *= sy
+		p.Pivot.Y *= sy
+		p.Offset.Y *= sy
+	}
+}
+
+func rotatePoses(poses []anim.PartPose, center geom.Vec, angle float64) {
+	sin, cos := math.Sincos(angle)
+	for i := range poses {
+		p := &poses[i]
+		d := p.Pivot.Add(p.Offset).Sub(center)
+		rotated := geom.Vec{X: d.X*cos - d.Y*sin, Y: d.X*sin + d.Y*cos}
+		p.Offset = center.Add(rotated).Sub(p.Pivot)
+		p.Turn += angle
+	}
+}
+
+func (s *Scene) drawEnemy(e *entity.Enemy) {
+	art, ok := s.creatureArt[e.Def().Sprite]
+	if !ok {
+		drawEnemy(&s.pen, e, s.elapsed)
+		return
+	}
+	poses := art.character.Idle.Pose(art.character.Layout.View(anim.ViewDown), s.elapsed)
+	feet, face := enemyImagePose(poses, e.Pos, e.Def().ID, e.Phase(), e.Defeated(), e.Asleep(), s.elapsed)
+	s.pen.ellipse(e.Pos.X, e.Pos.Y, 6, 2, shadow)
+	drawCharacterParts(&s.pen, feet, poses, art.images, face)
+	if e.Defeated() {
+		drawPoofFlowers(&s.pen, e.Pos.X, e.Pos.Y-combat.EnemySize/2)
+	}
+	if e.Asleep() {
+		s.drawSleepMark(e.Pos.X+5, e.Pos.Y+posedPartsTop(poses)-1)
+	}
+}
+
+func enemyImagePose(poses []anim.PartPose, feet geom.Vec, id string, phase combat.Phase, defeated, asleep bool, elapsed float64) (geom.Vec, characterFace) {
+	face := faceDefault
+	if defeated {
+		face = faceHappy
+	} else if asleep {
+		face = faceClosed
+	}
+	switch id {
+	case "sulky_slime":
+		switch phase {
+		case combat.Telegraph:
+			scalePoses(poses, 1.15, 0.75)
+		case combat.Attack:
+			scalePoses(poses, 0.9, 1.1)
+			feet.Y -= 3
+		}
+	case "thistle_beast":
+		if phase == combat.Telegraph {
+			feet.X += shakeWidth * math.Sin(2*math.Pi*shakeRate*elapsed)
+		}
+	case "grumpy_mushroom":
+		if phase == combat.Telegraph {
+			for i := range poses {
+				if poses[i].Name == "cap" {
+					poses[i].ScaleX, poses[i].ScaleY = 1.25, 1.25
+				}
+			}
+		}
+	}
+	return feet, face
+}
+
+func (s *Scene) drawGrub(g *entity.Grub) {
+	art, ok := s.creatureArt["enemies/grumbling_grub"]
+	if !ok {
+		drawGrub(&s.pen, g, s.elapsed)
+		return
+	}
+	poses := art.character.Idle.Pose(art.character.Layout.View(anim.ViewDown), s.elapsed)
+	feet, face := grubImagePose(poses, g.Pos, g.Stage(), g.Hungry() || g.Friend(), s.elapsed)
+	stage := g.Stage()
+	s.pen.ellipse(g.Pos.X, g.Pos.Y, 14, 3, shadow)
+	drawCharacterParts(&s.pen, feet, poses, art.images, face)
+	if stage == combat.GrubSulk {
+		drawSweatDrop(&s.pen, feet.X-10, feet.Y-18)
+		s.drawSleepMark(feet.X+8, feet.Y+posedPartsTop(poses)-1)
+	}
+	if stage == combat.GrubSpit {
+		s.pen.ellipse(feet.X, feet.Y-8, 1.4, 1.7, ink)
+	}
+	if g.Friend() {
+		drawPoofFlowers(&s.pen, feet.X, feet.Y-12)
+	}
+}
+
+func grubImagePose(poses []anim.PartPose, feet geom.Vec, stage combat.GrubStage, happy bool, elapsed float64) (geom.Vec, characterFace) {
+	face := faceDefault
+	if happy {
+		face = faceHappy
+	}
+	switch stage {
+	case combat.GrubRollWindUp:
+		feet.X += grubShakeWidth * math.Sin(2*math.Pi*shakeRate*elapsed)
+	case combat.GrubRoll:
+		scalePoses(poses, 0.8, 0.85)
+		rotatePoses(poses, geom.Vec{Y: -16}, elapsed*8)
+	case combat.GrubSulk:
+		scalePoses(poses, 1.05, 0.7)
+		face = faceClosed
+	case combat.GrubSpitWindUp:
+		for i := range poses {
+			if poses[i].Name == "cheeks" {
+				poses[i].ScaleX, poses[i].ScaleY = 1.2, 1.5
+			}
+		}
+	}
+	return feet, face
+}
+
+func (s *Scene) drawWorldImage(name string, x, y, w, h float64) bool {
+	img := s.scenery[name]
+	if img == nil {
+		return false
+	}
+	drawWorldImage(&s.pen, img, x, y, w, h)
+	return true
+}
+
+func (s *Scene) drawSleepMark(x, y float64) {
+	if !s.drawWorldImage("emotes/zzz", x, y-8, 8, 8) {
+		drawSleepMark(&s.pen, x, y)
+	}
+}
+
+func drawWorldImage(p *pen, img *ebiten.Image, x, y, w, h float64) {
+	b := img.Bounds()
+	var g ebiten.GeoM
+	g.Scale(w/float64(b.Dx()), h/float64(b.Dy()))
+	g.Translate(x-p.camera.X, y-p.camera.Y)
+	g.Scale(p.c.Scale, p.c.Scale)
+	g.Translate(p.c.OffX, p.c.OffY)
+	p.c.Image.DrawImage(img, &ebiten.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
+}
+
+func (s *Scene) drawItem(it ItemSpawn) {
+	key := ""
+	switch it.ItemID {
+	case "berry":
+		key = "icons/berry_64"
+	case "grandmas_hat":
+		key = "icons/hat_64"
+	}
+	if img := s.uiImages[key]; img != nil {
+		s.pen.ellipse(it.Pos.X, it.Pos.Y+1, 4, 1.5, shadow)
+		drawWorldImage(&s.pen, img, it.Pos.X-6, it.Pos.Y-11, 12, 12)
+	} else {
+		drawItem(&s.pen, it.Pos.X, it.Pos.Y, it.ItemID, s.elapsed)
+	}
+}
+
+func (s *Scene) drawBossStars(screen *ebiten.Image, ui engine.UI, left, total int, alpha float64) {
+	if s.uiImages["star_full"] == nil || s.uiImages["star_empty"] == nil {
+		drawBossStars(screen, ui, left, total, alpha)
+		return
+	}
+	for i, r := range bossStarRow(float64(ui.View.W), total) {
+		name := "star_empty"
+		if i < left {
+			name = "star_full"
+		}
+		x, y := ui.View.ViewToScreen(r.Min)
+		size := (r.Max.X - r.Min.X) * float64(ui.View.Scale)
+		engine.DrawImageRect(screen, s.uiImages[name], x, y, size, size, alpha)
+	}
+}

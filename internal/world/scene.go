@@ -111,8 +111,10 @@ type Scene struct {
 	characterImages     map[string]*ebiten.Image
 	worldArt            *WorldArt
 	scenery             map[string]*ebiten.Image
-	villagerArt         map[string]villagerArt
+	villagerArt         map[string]characterArt
 	villagerAnim        []*anim.Animator
+	creatureArt         map[string]characterArt
+	uiImages            map[string]*ebiten.Image
 	// action is the animation the animator shows on top of idle and walk
 	// this tick (anim.AnimNap, anim.AnimSwing, anim.AnimHurt or "" for none),
 	// actionTime how many seconds into it.
@@ -1114,12 +1116,12 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 		case actorWild:
 			s.drawWild(s.wild[a.i])
 		case actorEnemy:
-			drawEnemy(&s.pen, s.enemies[a.i], s.elapsed)
+			s.drawEnemy(s.enemies[a.i])
 		case actorBoss:
-			drawGrub(&s.pen, s.bosses[a.i].grub, s.elapsed)
+			s.drawGrub(s.bosses[a.i].grub)
 		case actorItem:
 			it := s.m.items[a.i]
-			drawItem(&s.pen, it.Pos.X, it.Pos.Y, it.ItemID, s.elapsed)
+			s.drawItem(it)
 		}
 	}
 	s.drawSpores(view)
@@ -1227,7 +1229,9 @@ func (s *Scene) drawSpores(view geom.Rect) {
 		}
 		for _, h := range e.Hazards() {
 			if rectsOverlap(h, nearEnemy) {
-				drawSpore(&s.pen, h)
+				if !s.drawWorldImage("effects/spore_cloud", h.Min.X, h.Min.Y, h.Max.X-h.Min.X, h.Max.Y-h.Min.Y) {
+					drawSpore(&s.pen, h)
+				}
 			}
 		}
 	}
@@ -1279,7 +1283,7 @@ func (s *Scene) drawPlayer() {
 		if s.characterImages != nil && len(poses) > 0 {
 			top = posedCharacterTop(poses)
 		}
-		drawSleepMark(&s.pen, p.Pos.X+5, p.Pos.Y+top-1)
+		s.drawSleepMark(p.Pos.X+5, p.Pos.Y+top-1)
 	}
 }
 
@@ -1287,14 +1291,31 @@ func (s *Scene) drawPlayer() {
 // rare and a "!" above it while it is noticing the player.
 func (s *Scene) drawWild(w *wildCritter) {
 	lift := w.HopHeight()
-	drawWildCritter(&s.pen, w.Pos.X, w.Pos.Y, lift, w.Facing, speciesColor(w.species.ID))
+	sparkleY := w.Pos.Y - wildRadius - lift
+	noticeY := w.Pos.Y - noticeTop
+	if art, ok := s.creatureArt[w.species.Sprite]; ok {
+		view, mirrored := w.Facing.View()
+		poses := art.character.Idle.Pose(art.character.Layout.View(view), s.elapsed+float64(w.id))
+		for i := range poses {
+			poses[i].Mirrored = mirrored
+		}
+		s.pen.ellipse(w.Pos.X, w.Pos.Y, 3.5, 1.4, shadow)
+		drawCharacterParts(&s.pen, w.Pos.Sub(geom.Vec{Y: lift}), poses, art.images, faceDefault)
+		top := posedPartsTop(poses) - lift
+		sparkleY = w.Pos.Y + top/2
+		noticeY = math.Min(noticeY, w.Pos.Y+top-10)
+	} else {
+		drawWildCritter(&s.pen, w.Pos.X, w.Pos.Y, lift, w.Facing, speciesColor(w.species.ID))
+	}
 	if w.Rare {
 		// The spawn id shifts each critter's twinkle so rare critters side
 		// by side do not twinkle in step.
-		drawSparkle(&s.pen, w.Pos.X, w.Pos.Y-wildRadius-lift, s.elapsed, float64(w.id))
+		drawSparkle(&s.pen, w.Pos.X, sparkleY, s.elapsed, float64(w.id))
 	}
 	if w.Noticing() {
-		drawNotice(&s.pen, w.Pos.X, w.Pos.Y-noticeTop)
+		if !s.drawWorldImage("emotes/exclamation", w.Pos.X-4, noticeY, 8, 8) {
+			drawNotice(&s.pen, w.Pos.X, noticeY)
+		}
 	}
 }
 
@@ -1309,7 +1330,7 @@ func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	}
 	if alpha := s.bossStarsAlpha(); alpha > 0 {
 		left, total, _ := s.BossStars()
-		drawBossStars(screen, ui, left, total, alpha)
+		s.drawBossStars(screen, ui, left, total, alpha)
 	}
 	if s.health.Napping() {
 		return

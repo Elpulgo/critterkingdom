@@ -97,7 +97,7 @@ const (
 	wildRadius = 4
 	// wildReach is how far a wild critter's drawing, hop, sparkles and
 	// notice mark included, can extend from its feet, in world pixels.
-	wildReach = 23
+	wildReach = 40
 	// noticeTop is how far above a wild critter's feet the top of its notice
 	// mark is, in world pixels; it sits clear of the top sparkle.
 	noticeTop = 21.5
@@ -107,10 +107,10 @@ const (
 	sparklePace = 2 * math.Pi / 1.2
 	// enemyReach is how far an enemy's drawing, with its flowers and shake,
 	// can extend beyond its sprite box, in world pixels.
-	enemyReach = 6
+	enemyReach = 12
 	// itemReach is how far an item's drawing can extend from its position,
 	// in world pixels.
-	itemReach = 8
+	itemReach = 12
 	// shakeRate is how many times a second a telegraphing Thistle Beast
 	// shakes from side to side, and shakeWidth how far, in world pixels.
 	shakeRate  = 12
@@ -118,7 +118,7 @@ const (
 	// grubReach is how far the Grub's drawing, with its shake and the ring
 	// of flowers around a friend, can extend beyond its sprite box, in world
 	// pixels.
-	grubReach = 6
+	grubReach = 16
 	// grubShakeWidth is how far the Grub shakes from side to side while it
 	// winds up its roll, in world pixels; it shakes at shakeRate.
 	grubShakeWidth = 1.5
