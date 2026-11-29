@@ -27,6 +27,7 @@ make run ARGS='-map dark_test'  # start on the dark test map, lit by the lantern
 make run ARGS='-map testroom'  # start in the test room with one of each enemy
 make run ARGS='-map grubroom'  # the Grumbling Grub's boss room, to boss music; swing at it while it sulks
 make run ARGS='-map puzzle_test'  # start on the puzzle test map, one room per puzzle
+make run ARGS='-map gate_test'  # start on the gate test map: Snippers cut the bramble, Splash Boots wade the shallow water
 make run ARGS='-preset little-explorer'  # play on Little Explorer and save it to the slot (default: the slot's saved preset, else ask)
 make run ARGS=-peaceful  # every enemy sleeps and never attacks, for this run
 make run ARGS=-arrow=on  # helper arrow to the next goal (default on for little-explorer only)
