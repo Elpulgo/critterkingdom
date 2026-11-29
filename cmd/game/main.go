@@ -15,15 +15,20 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
 	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/quest"
+	"github.com/Elpulgo/critterkingdom/internal/save"
 	"github.com/Elpulgo/critterkingdom/internal/session"
+	"github.com/Elpulgo/critterkingdom/internal/settings"
+	"github.com/Elpulgo/critterkingdom/internal/ui"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
 // options are the settings given at start: flags on the desktop, the page's
 // query string in the browser.
 type options struct {
-	// touchPad turns on the floating touch pad.
-	touchPad bool
+	// touchPad, when given, picks the floating touch pad (true) or
+	// tap-to-walk (false) for this run over the stored setting; nil when the
+	// flag was not given.
+	touchPad *bool
 	// startMap names the map the game starts on, such as "village".
 	startMap string
 	// lang is the language to start in, "sv" or "en". An empty or unknown
@@ -32,8 +37,9 @@ type options struct {
 	// preset names the age preset, "explorer" or "little-explorer". An empty
 	// or unknown value keeps Explorer.
 	preset string
-	// peaceful puts every enemy to sleep.
-	peaceful bool
+	// peaceful, when given, turns Peaceful mode on or off for this run over
+	// the stored setting; nil when the flag was not given.
+	peaceful *bool
 }
 
 // defaultStartMap is the map the game starts on unless -map names another.
@@ -85,6 +91,10 @@ func main() {
 	// The manager holds the start map's music until the audio device is
 	// ready: at once on the desktop, after the first tap in the browser.
 	sound := audio.NewManager(audio.NewEbitenBackend(assets.LoadMusic, assets.LoadSound))
+	live := loadSettings(opts)
+	// Muted before the scene asks for the start map's music, so a muted game
+	// never makes a sound.
+	sound.SetMuted(!live.Sound)
 	// The talker needs the stack, which needs the scene, which needs the
 	// talker's sink: the stack is filled in once the scene exists.
 	talk := &talker{font: font, dialogues: dialogues, session: play}
@@ -106,9 +116,17 @@ func main() {
 		world.WithCharacters(assets.LoadCharacter),
 		world.WithAudio(sound),
 	}
-	if opts.peaceful {
-		sceneOpts = append(sceneOpts, world.WithPeaceful())
-	}
+	// The menu sink opens the settings screen over the world. Esc, Tab and
+	// Start/Y press Menu too, so they open settings only until the backpack
+	// lands and takes those keys over (docs/PLAN.md section 3); the gear
+	// button stays the way to settings.
+	sceneOpts = append(sceneOpts, world.WithMenu(func() {
+		// The world only sees Menu with no overlay up, so this never opens
+		// on top of a dialogue; the check keeps it that way.
+		if !talk.stack.Overlaid() {
+			talk.stack.Push(ui.NewSettings(font, live.Settings, live.change))
+		}
+	}))
 	scene, err := world.NewScene(font, assets.LoadMap, opts.startMap, sceneOpts...)
 	if err != nil {
 		log.Fatal(err)
@@ -120,8 +138,10 @@ func main() {
 	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
 	game := engine.NewGame(talk.stack, engine.Options{
 		Font:     font,
-		TouchPad: opts.touchPad,
+		TouchPad: live.Controls == settings.ControlsPad,
 	})
+	// Applies sound, pad and Peaceful mode before the first frame.
+	live.attach(sound, game, scene)
 
 	ebiten.SetWindowTitle("Critter Kingdom")
 	ebiten.SetWindowSize(1280, 720)
@@ -129,6 +149,24 @@ func main() {
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// loadSettings reads the device's settings from the default store and lays
+// the start flags in opts over them. A store that cannot be opened, such as
+// localStorage in private browsing, is logged and the settings last for this
+// run only; unreadable settings are logged and the defaults are used. The
+// parts of the game to apply changes to are filled in once they exist.
+func loadSettings(opts options) *liveSettings {
+	store, err := save.DefaultStore()
+	if err != nil {
+		log.Printf("settings: %v; settings last for this run only", err)
+		store = nil
+	}
+	s, stored, err := startSettings(store, opts)
+	if err != nil {
+		log.Printf("settings: %v; using the defaults", err)
+	}
+	return &liveSettings{Settings: s, stored: stored, store: store}
 }
 
 // newSession starts the playthrough over the quest definitions and the item
