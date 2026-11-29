@@ -12,13 +12,13 @@ import (
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/audio"
-	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
 	"github.com/Elpulgo/critterkingdom/internal/save"
 	"github.com/Elpulgo/critterkingdom/internal/session"
+	"github.com/Elpulgo/critterkingdom/internal/ui"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
@@ -35,8 +35,9 @@ type options struct {
 	// lang is the language to start in, "sv" or "en". An empty or unknown
 	// value keeps Swedish.
 	lang string
-	// preset names the age preset, "explorer" or "little-explorer". An empty
-	// or unknown value keeps Explorer.
+	// preset names the age preset, "explorer" or "little-explorer"; "" when
+	// not given, so the slot's saved preset applies, or the picker asks for
+	// one. An unknown value gives Explorer.
 	preset string
 	// peaceful puts every enemy to sleep.
 	peaceful bool
@@ -112,8 +113,8 @@ func main() {
 	var scene *world.Scene
 	// presets applies a preset during play and holds the name the
 	// autosaver writes to the slot, "" while none is picked; it starts as
-	// the slot's saved one. Its scene, game and HUD are filled in once they
-	// exist.
+	// the slot's saved one. Its stack, scene, game and HUD are filled in
+	// once they exist.
 	presets := &presetApplier{
 		arrow:         opts.arrow,
 		loadAtlas:     loadAtlas,
@@ -130,12 +131,9 @@ func main() {
 	}
 	presets.markSavePoint = markSavePoint
 	play.OnSavePoint(markSavePoint)
-	preset := combat.PresetExplorer
-	if opts.preset != "" {
-		if preset, err = combat.ParsePreset(opts.preset); err != nil {
-			log.Printf("preset: %v; starting on explorer", err)
-		}
-	}
+	// The start's preset: the start option's, else the slot's saved one,
+	// else ask is true and the scene starts on Explorer under the picker.
+	preset, askPreset := choosePreset(opts.preset, loaded.preset)
 	// The manager holds the start map's music until the audio device is
 	// ready: at once on the desktop, after the first tap in the browser.
 	sound := audio.NewManager(audio.NewEbitenBackend(assets.LoadMusic, assets.LoadSound))
@@ -220,10 +218,17 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	presets.scene, presets.game, presets.hud = scene, game, hud
-	// The start option's preset is already the scene's (world.WithPreset)
-	// and is not saved to the slot; only its helper arrow is turned on here.
-	presets.showArrow(arrowEnabled(preset, opts.arrow))
+	presets.stack, presets.scene, presets.game, presets.hud = talk.stack, scene, game, hud
+	// Before the first tick: apply the start's preset, already the scene's
+	// (world.WithPreset), so the next autosave writes it to the slot; or
+	// push the picker over the paused world and apply the pick.
+	presets.start(preset, askPreset, func() *ui.PresetPicker {
+		picker := ui.NewPresetPicker(font, nil, i18n.T)
+		if err := picker.SetImages(uiImages); err != nil {
+			log.Fatal(err)
+		}
+		return picker
+	})
 
 	ebiten.SetWindowTitle("Critter Kingdom")
 	ebiten.SetWindowSize(1280, 720)

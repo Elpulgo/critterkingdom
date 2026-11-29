@@ -7,14 +7,45 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/preset"
+	"github.com/Elpulgo/critterkingdom/internal/ui"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
+
+// choosePreset returns the age preset a start uses, from option, the
+// -preset / ?preset= start option ("" when not given), and saved, the
+// slot's saved preset ("" when none is picked yet):
+//
+//  1. the option's preset when it is given, Explorer when it names no
+//     preset (logged);
+//  2. else the saved preset;
+//  3. else ask is true: the player picks in the preset picker, and p is
+//     Explorer, which the scene starts on until the pick. A saved value
+//     that names no preset asks too.
+func choosePreset(option, saved string) (p combat.Preset, ask bool) {
+	var err error
+	if option != "" {
+		if p, err = combat.ParsePreset(option); err != nil {
+			log.Printf("preset: %v; starting on explorer", err)
+		}
+		return p, false
+	}
+	if p, err = combat.ParsePreset(saved); err == nil {
+		return p, false
+	}
+	if saved != "" {
+		log.Printf("saved preset %q is not a preset; asking for one", saved)
+	}
+	return combat.PresetExplorer, true
+}
 
 // presetApplier applies an age preset to the running game: the scene's
 // enemies, the touch pad, the HUD's helper arrow, and the preset the
 // autosaver writes to the slot. The title screen (#51) and settings (#47)
 // call its applyPreset once they push the preset picker.
 type presetApplier struct {
+	// stack is the scene stack the game runs, on which start pushes the
+	// preset picker.
+	stack *engine.Stack
 	scene *world.Scene
 	game  *engine.Game
 	hud   *hudScene
@@ -78,4 +109,39 @@ func (a *presetApplier) showArrow(on bool) {
 		}
 	}
 	a.hud.setArrow(a.atlas)
+}
+
+// start sets the start's preset going before the first tick, given p and
+// ask as choosePreset returned them. Without ask it applies p, so it is
+// written to the slot by the next autosave. With ask it pushes the picker
+// newPicker returns on the stack, pausing the world, which started on
+// Explorer, until a preset is picked there, and then applies the pick.
+func (a *presetApplier) start(p combat.Preset, ask bool, newPicker func() *ui.PresetPicker) {
+	if !ask {
+		a.applyPreset(p)
+		return
+	}
+	a.stack.Push(&presetPicking{PresetPicker: newPicker(), apply: a.applyPreset})
+}
+
+// presetPicking is the preset picker on the scene stack: it hands the
+// preset picked to apply in the tick it is picked, the tick after which the
+// stack removes the picker.
+type presetPicking struct {
+	*ui.PresetPicker
+	apply func(combat.Preset)
+}
+
+// Update updates the picker and applies the preset once it is picked.
+func (o *presetPicking) Update(f engine.Frame) error {
+	if o.Done() {
+		return nil
+	}
+	if err := o.PresetPicker.Update(f); err != nil {
+		return err
+	}
+	if p, ok := o.Picked(); ok {
+		o.apply(p)
+	}
+	return nil
 }
