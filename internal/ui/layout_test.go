@@ -3,6 +3,11 @@ package ui_test
 import (
 	"testing"
 
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
+
+	"github.com/Elpulgo/critterkingdom/internal/assets"
+	"github.com/Elpulgo/critterkingdom/internal/engine"
+	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/ui"
 )
 
@@ -61,7 +66,7 @@ func TestLayoutStickerGrid_EveryStickerIsAFingerSizedTargetInsideThePanelBelowTh
 		t.Run(tc.name, func(t *testing.T) {
 			screenW, screenH := tc.cssW*tc.unit, tc.cssH*tc.unit
 			least := 64 * tc.unit
-			l := ui.LayoutBackpack(screenW, screenH, tc.unit, 0)
+			l := ui.LayoutTabbedBackpack(screenW, screenH, tc.unit, 0)
 
 			cells := ui.LayoutStickerGrid(screenW, screenH, tc.unit, stickers)
 
@@ -83,6 +88,47 @@ func TestLayoutStickerGrid_EveryStickerIsAFingerSizedTargetInsideThePanelBelowTh
 						t.Errorf("cells %d %v and %d %v overlap", j, o, i, r)
 					}
 				}
+			}
+		})
+	}
+}
+
+func TestLayoutTabbedBackpack_TheStickerProgressFitsBesideTheTabsAndTheTitleNeverOverlapsIt(t *testing.T) {
+	cases := []struct {
+		name       string
+		cssW, cssH float64
+		unit       float64
+	}{
+		{"smallest screen at unit 1", 320, 180, 1},
+		{"smallest screen at unit 2", 320, 180, 2},
+		{"phone at unit 1", 568, 320, 1},
+		{"tablet at unit 2", 1024, 768, 2},
+	}
+	src, err := assets.LoadFont()
+	if err != nil {
+		t.Fatalf("LoadFont: %v", err)
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			l := ui.LayoutTabbedBackpack(tc.cssW*tc.unit, tc.cssH*tc.unit, tc.unit, 0)
+			// The page title's face: 32 CSS px, bold.
+			face := engine.NewFace(src, 32*tc.unit, 700)
+			header := func(r geom.Rect) bool {
+				return r.Min.X >= l.Panel.Min.X && r.Max.X <= l.Tabs[0].Min.X &&
+					r.Min.Y >= l.Title.Min.Y && r.Max.Y <= l.Title.Max.Y
+			}
+
+			if w := text.Advance("5/5", face); l.Progress.Max.X-l.Progress.Min.X < w {
+				t.Errorf("progress slot %v is narrower than \"5/5\" at the title size (%.0f px)", l.Progress, w)
+			}
+			if !header(l.Progress) {
+				t.Errorf("progress slot %v is not in the header left of the tabs %v", l.Progress, l.Tabs)
+			}
+			if !header(l.StickerTitle) {
+				t.Errorf("sticker title slot %v is not in the header left of the tabs %v", l.StickerTitle, l.Tabs)
+			}
+			if l.StickerTitle.Max.X > l.Progress.Min.X {
+				t.Errorf("sticker title slot %v runs into the progress slot %v", l.StickerTitle, l.Progress)
 			}
 		})
 	}

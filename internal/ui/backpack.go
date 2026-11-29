@@ -139,9 +139,20 @@ func (b *Backpack) Done() bool {
 	return b.done
 }
 
+// layout places the backpack on a screen screenW by screenH screen pixels
+// with unit screen pixels per CSS pixel: as LayoutTabbedBackpack gives with
+// a sticker book, and as LayoutBackpack gives without one. Update and DrawUI
+// both use it, so what is hit is what is drawn.
+func (b *Backpack) layout(screenW, screenH, unit float64) BackpackLayout {
+	if b.book != nil {
+		return LayoutTabbedBackpack(screenW, screenH, unit, len(b.rows))
+	}
+	return LayoutBackpack(screenW, screenH, unit, len(b.rows))
+}
+
 // Update closes the backpack on Menu, or on a tap on the close button or
 // outside the panel, and with a sticker book shows the page of a tapped tab;
-// all are placed as LayoutBackpack gives for this frame's screen.
+// all are placed as layout gives for this frame's screen.
 func (b *Backpack) Update(f engine.Frame) error {
 	if b.done {
 		return nil
@@ -152,7 +163,7 @@ func (b *Backpack) Update(f engine.Frame) error {
 		return nil
 	}
 	if in.Tap {
-		l := LayoutBackpack(f.ScreenW, f.ScreenH, f.Unit, len(b.rows))
+		l := b.layout(f.ScreenW, f.ScreenH, f.Unit)
 		if b.book != nil {
 			for i, page := range []backpackPage{questPage, stickerPage} {
 				if l.Tabs[i].Contains(in.TapAt) {

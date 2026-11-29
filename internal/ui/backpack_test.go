@@ -146,7 +146,7 @@ func TestBackpack_TheTabsSwitchBetweenTheQuestAndStickerPagesWithoutClosingIt(t 
 	if err != nil {
 		t.Fatalf("LoadFont: %v", err)
 	}
-	l := ui.LayoutBackpack(screenW, screenH, unit, 0)
+	l := ui.LayoutTabbedBackpack(screenW, screenH, unit, 0)
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			b := ui.NewBackpack(font, nil, keys)
@@ -167,6 +167,42 @@ func TestBackpack_TheTabsSwitchBetweenTheQuestAndStickerPagesWithoutClosingIt(t 
 
 			if got := b.Title(); got != tc.want {
 				t.Errorf("Title = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestBackpack_OnTheSmallestScreenOnlyTheStickerPageWidensThePanelToTheScreenEdge(t *testing.T) {
+	// 320 by 180 CSS pixels: the quest-only panel keeps its 12 px margin,
+	// while the sticker page needs the whole width for five stickers.
+	const w, h = 320, 180
+	edge := geom.Vec{X: 6, Y: 90}
+	tests := []struct {
+		name     string
+		withBook bool
+		want     bool
+	}{
+		{"without a sticker book a tap in the margin closes the backpack", false, true},
+		{"with a sticker book the panel reaches the edge, so the tap stays inside", true, false},
+	}
+	font, err := assets.LoadFont()
+	if err != nil {
+		t.Fatalf("LoadFont: %v", err)
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			b := ui.NewBackpack(font, nil, keys)
+			if tc.withBook {
+				b.WithStickers(stickerBook(t, []string{"frog"}, "", i18n.English), nil)
+			}
+
+			f := engine.Frame{Input: tapAt(edge), DT: 1.0 / 60, ScreenW: w, ScreenH: h, Unit: 1}
+			if err := b.Update(f); err != nil {
+				t.Fatalf("Update: %v", err)
+			}
+
+			if got := b.Done(); got != tc.want {
+				t.Errorf("Done after a tap at %v = %v, want %v", edge, got, tc.want)
 			}
 		})
 	}
