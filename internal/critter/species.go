@@ -31,6 +31,17 @@ const (
 	Rare     Rarity = "rare"
 )
 
+// The abilities a species can list in critters.json. An empty ability means
+// the critter has none.
+const (
+	// AbilityLight lights the dark around the companion.
+	AbilityLight = "light"
+	// AbilityPoint points at hidden things.
+	AbilityPoint = "point"
+	// AbilityFetch fetches things from shallow water.
+	AbilityFetch = "fetch"
+)
+
 // Species is one kind of critter as described in critters.json.
 type Species struct {
 	ID      string `json:"id"`
@@ -43,6 +54,7 @@ type Species struct {
 	Likes   string `json:"likes"`
 	Rarity  Rarity `json:"rarity"`
 	Sprite  string `json:"sprite"`
+	// Ability is one of AbilityLight, AbilityPoint and AbilityFetch, or empty.
 	Ability string `json:"ability"`
 	Fact    Text   `json:"fact"`
 
