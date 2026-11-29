@@ -3,8 +3,10 @@ package world
 import (
 	"image"
 	"math/rand/v2"
+	"slices"
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
+	"github.com/Elpulgo/critterkingdom/internal/avatar"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
@@ -75,6 +77,30 @@ func WithCharacters(load CharacterLoader) Option {
 	return func(s *Scene) {
 		s.loadCharacter = load
 	}
+}
+
+// WithCritter makes the critter the playable species with the id species,
+// such as avatar.Bunny, in its coat with the id coat, as stored in
+// save.Critter: NewScene loads that species' character, and the images
+// WithCharacterImages loads are that character's. An unknown species gives
+// the fox, and an unknown coat the species' first coat, as avatar.Coat does.
+// The fur parts of the loaded images are drawn in the coat, recoloured once
+// by avatar.RecolourParts; the species' first coat draws them as exported.
+// Without WithCritter the critter is the fox in its first coat.
+func WithCritter(species, coat string) Option {
+	return func(s *Scene) {
+		if !slices.Contains(avatar.Species(), species) {
+			species = avatar.Fox
+		}
+		s.look = critterLook{species: species, coat: avatar.Coat(species, coat)}
+	}
+}
+
+// critterLook is how the player's critter looks: its species, such as
+// avatar.Bunny, whose character and part images are drawn, and its coat.
+type critterLook struct {
+	species string
+	coat    avatar.Swatch
 }
 
 // CharacterImageLoader loads the images referenced by a character's layout.

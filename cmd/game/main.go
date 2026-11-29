@@ -12,36 +12,50 @@ import (
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/audio"
-	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
 	"github.com/Elpulgo/critterkingdom/internal/save"
 	"github.com/Elpulgo/critterkingdom/internal/session"
+	"github.com/Elpulgo/critterkingdom/internal/settings"
+	"github.com/Elpulgo/critterkingdom/internal/title"
+	"github.com/Elpulgo/critterkingdom/internal/ui"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
 // options are the settings given at start: flags on the desktop, the page's
 // query string in the browser.
 type options struct {
-	// touchPad turns on the floating touch pad.
-	touchPad bool
+	// touchPad, when given, picks the floating touch pad (true) or
+	// tap-to-walk (false) for this run over the stored setting; nil when the
+	// flag was not given.
+	touchPad *bool
 	// startMap names the map the game starts on, such as "village"; "" when
 	// not given, so the saved map or defaultStartMap applies.
 	startMap string
-	// slot is the save slot, 1 to save.SlotCount, the game loads at start.
-	slot int
+	// slot is the -slot flag or the ?slot= query value as given, naming
+	// the save slot the game loads at start when the title is skipped; see
+	// startSlot.
+	slot string
+	// slotGiven is true when -slot or ?slot= was given at all, as the
+	// flag's default alone cannot tell.
+	slotGiven bool
 	// lang is the language to start in, "sv" or "en". An empty or unknown
 	// value keeps Swedish.
 	lang string
-	// preset names the age preset, "explorer" or "little-explorer". An empty
-	// or unknown value keeps Explorer.
+	// preset names the age preset, "explorer" or "little-explorer"; "" when
+	// not given, so the slot's saved preset applies, or the picker asks for
+	// one. An unknown value gives Explorer.
 	preset string
-	// peaceful puts every enemy to sleep.
-	peaceful bool
+	// peaceful, when given, turns Peaceful mode on or off for this run over
+	// the stored setting; nil when the flag was not given.
+	peaceful *bool
 	// arrow forces the helper arrow on with "on" or "1" and off with "off"
 	// or "0". Empty or anything else leaves it to the preset.
 	arrow string
+	// title starts on the title screen, where the player picks the slot.
+	// Without it the game starts straight in the world, playing slot.
+	title bool
 }
 
 // defaultStartMap is the map the game starts on when neither -map nor the
@@ -62,10 +76,19 @@ func main() {
 		log.Fatal(err)
 	}
 	i18n.Use(strs)
-	if opts.lang != "" {
-		if err := i18n.SetLanguage(i18n.Lang(opts.lang)); err != nil {
-			log.Printf("lang %q: %v; starting in %s", opts.lang, err, i18n.Language())
-		}
+	store := openStore(save.DefaultStore)
+	saved, err := save.ReadSettings(store)
+	if err != nil {
+		log.Printf("%v; using the default settings", err)
+	}
+	// A -lang or ?lang= start option wins for this run only; it is not
+	// written to the settings.
+	lang, err := startLanguage(opts.lang, saved.Lang)
+	if err != nil {
+		log.Print(err)
+	}
+	if err := i18n.SetLanguage(lang); err != nil {
+		log.Printf("lang %q: %v; starting in %s", lang, err, i18n.Language())
 	}
 	species, err := assets.LoadCritters()
 	if err != nil {
@@ -99,99 +122,24 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	slotKey, err := save.SlotKey(opts.slot)
-	if err != nil {
-		// parseOptions already turned a bad slot into slot 1.
-		log.Fatal(err)
-	}
-	store, err := save.DefaultStore()
-	if err != nil {
-		log.Printf("save %s: %v; playing without saving", slotKey, err)
-	}
-	loaded := loadPlaythrough(store, slotKey, opts.startMap, quests, items)
-	play := loaded.session
-	// scene is filled in once it exists; the autosaver reads its position
-	// only when it flushes, after a tick, never while NewScene runs.
-	var scene *world.Scene
-	var autosaver *save.Autosaver
-	markSavePoint := func() {}
-	if loaded.autosave {
-		autosaver = save.NewAutosaver(store, slotKey, func() save.SaveGame {
-			return save.Capture(loaded.critter, play, scene.Position)
-		})
-		markSavePoint = autosaver.MarkDirty
-	}
-	play.OnSavePoint(markSavePoint)
-	preset := combat.PresetExplorer
-	if opts.preset != "" {
-		if preset, err = combat.ParsePreset(opts.preset); err != nil {
-			log.Printf("preset: %v; starting on explorer", err)
-		}
-	}
 	// The manager holds the start map's music until the audio device is
 	// ready: at once on the desktop, after the first tap in the browser.
 	sound := audio.NewManager(audio.NewEbitenBackend(assets.LoadMusic, assets.LoadSound))
-	// The talker needs the stack, which needs the scene, which needs the
-	// talker's sink: the stack is filled in once the scene exists.
-	talk := &talker{font: font, dialogues: dialogues, session: play, portraits: portraits, images: uiImages}
-	// collected is told of every item the session took in from the scene; a
-	// Big Petal raises the critter's petal maximum at once. The scene exists
-	// by the time the critter can pick anything up.
-	collected := func(itemID string) {
-		if itemID == bigPetal {
-			scene.GrowMaxPetals()
-		}
-	}
-	// The snacker, likewise, gets the stack and the scene once they exist.
-	snack := &snacker{font: font, catalog: items, session: play, sounds: sound}
+	live := loadSettings(store, opts)
+	// Muted before the title or the scene asks for music, so a muted game
+	// never makes a sound. The game and the scene are attached once a
+	// playthrough starts.
+	live.sound = sound
+	sound.SetMuted(!live.Sound)
+	// The talker and the snacker get the playthrough's session, the stack
+	// and the scene once a playthrough starts.
+	talk := &talker{font: font, dialogues: dialogues, portraits: portraits, images: uiImages}
+	snack := &snacker{font: font, catalog: items, sounds: sound}
 	sceneOpts := []world.Option{
 		world.WithEnemies(enemies),
-		world.WithPreset(preset),
+		world.WithPots(potDrops),
 		world.WithInteraction(talk.interact),
 		world.WithWildEncounter(snack.encounter),
-		world.WithItems(
-			shownItems(play),
-			func(mapName string, it world.ItemSpawn) {
-				if err := play.Collect(itemKey(mapName, it), it.ItemID); err != nil {
-					log.Printf("pick up %q (object %d on %s): %v", it.ItemID, it.ObjectID, mapName, err)
-					return
-				}
-				collected(it.ItemID)
-			},
-		),
-		// One generator, seeded once from the runtime's random source, rolls
-		// every drop table for the whole run.
-		world.WithDrops(
-			rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
-			func(itemID string) {
-				if err := play.CollectDrop(itemID); err != nil {
-					log.Printf("pick up dropped %q: %v", itemID, err)
-					return
-				}
-				collected(itemID)
-			},
-		),
-		world.WithPots(potDrops),
-		world.WithPuzzles(
-			func(mapName, puzzleID string) bool {
-				return play.PuzzleSolved(session.PuzzleKey{Map: mapName, ID: puzzleID})
-			},
-			func(mapName, puzzleID string) {
-				play.SolvePuzzle(session.PuzzleKey{Map: mapName, ID: puzzleID})
-			},
-		),
-		world.WithDoors(
-			func(mapName string, objectID int) bool {
-				return play.DoorOpened(session.ItemKey{Map: mapName, ObjectID: objectID})
-			},
-			func(mapName string, objectID int) bool {
-				return play.UnlockDoor(session.ItemKey{Map: mapName, ObjectID: objectID})
-			},
-		),
-		world.WithAreaEntered(func(mapName string) {
-			play.EnterArea(mapName)
-			markSavePoint()
-		}),
 		world.WithCharacters(assets.LoadCharacter),
 		world.WithCharacterImages(assets.LoadCharacterImages),
 		world.WithWorldArt(worldArt),
@@ -203,46 +151,73 @@ func main() {
 			sound.PlaySound(befriendSound)
 		}),
 	}
-	if opts.peaceful {
+	// Built in Peaceful mode when it starts on, so the start map's bosses are
+	// built hungry, as on every later map.
+	if live.Peaceful {
 		sceneOpts = append(sceneOpts, world.WithPeaceful())
 	}
-	scene, err = startScene(font, loaded, sceneOpts)
-	if err != nil {
-		log.Fatal(err)
-	}
-	// One generator, seeded once from the runtime's random source, drives
-	// every wild critter for the whole run.
-	if err := scene.AddWildCritters(species, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))); err != nil {
-		log.Fatal(err)
-	}
-	var atlas *guide.Atlas
-	if arrowEnabled(preset, opts.arrow) {
-		names, err := assets.MapNames()
-		if err != nil {
-			log.Fatal(err)
-		}
-		if atlas, err = guide.NewAtlas(assets.LoadMap, names); err != nil {
-			log.Fatal(err)
-		}
-	}
-	hud := newHUDScene(font, scene, play, atlas)
-	talk.stack = engine.NewStack(hud)
-	hud.overlaid = talk.stack.Overlaid
-	hud.push = talk.stack.Push
-	hud.items = items
-	hud.sound = sound
-	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
-	snack.stack, snack.scene = talk.stack, scene
-	var run engine.Scene = talk.stack
-	if autosaver != nil {
-		run = &autosavingStack{Stack: talk.stack, autosaver: autosaver}
-	}
+	// The stack's base is the title, or the first playthrough's HUD when
+	// the title is skipped; both are set below, before the first tick.
+	stack := engine.NewStack(nil)
+	run := &autosavingStack{Stack: stack}
 	game, err := engine.NewGame(run, engine.Options{
 		Font:     font,
-		TouchPad: opts.touchPad,
+		TouchPad: live.Controls == settings.ControlsPad,
 		UIImages: uiImages,
 	})
 	if err != nil {
+		log.Fatal(err)
+	}
+	plays := &playthroughs{
+		font:     font,
+		store:    store,
+		startMap: opts.startMap,
+		quests:   quests,
+		items:    items,
+		opts:     sceneOpts,
+		species:  species,
+		// One generator, seeded once from the runtime's random source,
+		// drives every wild critter for the whole run.
+		wild: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
+		// Another, seeded the same way, rolls every enemy's and pot's drops.
+		drops:  rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
+		preset: opts.preset,
+		arrow:  opts.arrow,
+		game:   game,
+		newPicker: func() *ui.PresetPicker {
+			picker := ui.NewPresetPicker(font, nil, i18n.T)
+			if err := picker.SetImages(uiImages); err != nil {
+				log.Fatal(err)
+			}
+			return picker
+		},
+		sound:    sound,
+		settings: live,
+		talk:     talk,
+		snack:    snack,
+		stack:    stack,
+		run:      run,
+	}
+	skipSlot, err := startSlot(opts)
+	if err != nil {
+		log.Print(err)
+	}
+	if opts.title {
+		titleScene, err := title.NewScene(font, store, i18n.T, sound, func(slot int, c save.Critter) {
+			if err := plays.play(slot, c); err != nil {
+				log.Fatal(err)
+			}
+		},
+			title.WithImages(uiImages),
+			title.WithCritters(assets.LoadCharacter, assets.LoadCharacterImages),
+			title.WithNamePrompt(namePrompt()))
+		// A title comes back with an error only for missing art; a settings
+		// error comes with the title, and is the one already logged above.
+		if titleScene == nil {
+			log.Fatal(err)
+		}
+		stack.SetBase(titleScene)
+	} else if err := plays.play(skipSlot, save.Critter{}); err != nil {
 		log.Fatal(err)
 	}
 
@@ -252,6 +227,22 @@ func main() {
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// loadSettings reads the device's settings from store and lays the start
+// flags in opts over them. A nil store, one that could not be opened such as
+// localStorage in private browsing, is logged and the settings last for this
+// run only; unreadable settings are logged and the defaults are used. The
+// parts of the game to apply changes to are filled in once they exist.
+func loadSettings(store save.Store, opts options) *liveSettings {
+	if store == nil {
+		log.Printf("settings: no save store; settings last for this run only")
+	}
+	s, stored, err := startSettings(store, opts)
+	if err != nil {
+		log.Printf("settings: %v; using the defaults", err)
+	}
+	return &liveSettings{Settings: s, stored: stored, store: store}
 }
 
 // shownItems returns whether the item it on the map mapName lies there to be
@@ -305,6 +296,15 @@ func loadInterfaceImages() (map[string]map[string]*ebiten.Image, map[string]*ebi
 		}
 	}
 	return portraits, uiImages, nil
+}
+
+// loadAtlas builds the helper arrow's atlas of every shipped map.
+func loadAtlas() (*guide.Atlas, error) {
+	names, err := assets.MapNames()
+	if err != nil {
+		return nil, err
+	}
+	return guide.NewAtlas(assets.LoadMap, names)
 }
 
 // itemKey names the item object it on the map mapName for the session.

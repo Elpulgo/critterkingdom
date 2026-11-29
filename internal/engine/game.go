@@ -93,7 +93,7 @@ type Game struct {
 
 // NewGame returns a game that runs scene, or an error if touch artwork is missing.
 func NewGame(scene Scene, opts Options) (*Game, error) {
-	if err := ValidateImages(opts.UIImages, "paw_button", "joystick_ring", "joystick_knob"); err != nil {
+	if err := ValidateImages(opts.UIImages, "paw_button", "joystick_ring", "joystick_knob", gearImage); err != nil {
 		return nil, err
 	}
 	g := &Game{
@@ -106,6 +106,20 @@ func NewGame(scene Scene, opts Options) (*Game, error) {
 		g.debug.face = NewFace(opts.Font, debugTextSize, 500)
 	}
 	return g, nil
+}
+
+// SetTouchPad turns the floating touch pad on the left half of the screen on
+// or off during play, as Options.TouchPad does at start. With it off, a new
+// finger anywhere on the world walks the critter there; a finger steering
+// with the pad when it is turned off stops steering until it lifts.
+func (g *Game) SetTouchPad(on bool) {
+	g.input.touch.setPad(on)
+}
+
+// TouchPad reports whether the floating touch pad is on, as Options.TouchPad
+// or the last SetTouchPad left it.
+func (g *Game) TouchPad() bool {
+	return g.input.touch.padEnabled
 }
 
 // Layout is never called, because Game implements LayoutF. It is here to
@@ -175,7 +189,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.scene.DrawUI(screen, UI{View: g.view, Unit: g.unit})
 	// An overlay pushed during the last Update hides the controls at once.
 	g.input.touch.modal = g.overlaid()
-	g.input.touch.draw(screen, g.touchLayout())
+	g.input.touch.draw(screen, g.touchLayout(), g.input.mouse.onGear)
 	if debugEnabled {
 		g.debug.draw(screen, g)
 	}

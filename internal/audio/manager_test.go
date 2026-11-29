@@ -255,3 +255,49 @@ func TestFootsteps_StopAndGoInsideTheCooldownAddsNoStep(t *testing.T) {
 		t.Errorf("steps on ticks %v, want %v", got, want)
 	}
 }
+
+func TestMute_SilencesTheLoopingTrackAndEffectsAndUnmuteBringsTheSameTrackBack(t *testing.T) {
+	b := &fakeBackend{ready: true}
+	m := audio.NewManager(b)
+	m.SetMusic("village")
+
+	m.SetMuted(true)
+	if !near(b.musicVolume, 0) || b.music != "village" {
+		t.Fatalf("muted: track %q at volume %v, want village still looping at 0", b.music, b.musicVolume)
+	}
+	m.PlaySound("chime")
+	for range 30 {
+		m.Tick(frame, true)
+	}
+	if len(b.sounds) != 0 {
+		t.Fatalf("muted: sounds = %v, want none (no effects, no footsteps)", b.sounds)
+	}
+
+	m.SetMuted(false)
+	if !near(b.musicVolume, 0.4) {
+		t.Errorf("unmuted: music volume = %v, want 0.4 (master 0.8 × music 0.5)", b.musicVolume)
+	}
+	if len(b.musicPlays) != 1 {
+		t.Errorf("music plays = %v, want village started once, not restarted", b.musicPlays)
+	}
+	m.PlaySound("chime")
+	if len(b.sounds) != 1 || b.sounds[0].name != "chime" {
+		t.Errorf("unmuted: sounds = %v, want chime once", b.sounds)
+	}
+}
+
+func TestMute_MusicAskedForWhileMutedStartsSilent(t *testing.T) {
+	b := &fakeBackend{ready: true}
+	m := audio.NewManager(b)
+	m.SetMuted(true)
+
+	m.SetMusic("meadow")
+	if len(b.musicPlays) != 1 || b.musicPlays[0].name != "meadow" || !near(b.musicPlays[0].volume, 0) {
+		t.Fatalf("music plays = %v, want meadow started once at volume 0", b.musicPlays)
+	}
+
+	m.SetMuted(false)
+	if !near(b.musicVolume, 0.4) {
+		t.Errorf("unmuted: music volume = %v, want 0.4", b.musicVolume)
+	}
+}

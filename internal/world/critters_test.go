@@ -3,6 +3,7 @@ package world
 import (
 	"errors"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/critter"
@@ -217,4 +218,34 @@ func TestScene_RareSpeciesCrittersCarryTheRareFlag(t *testing.T) {
 			t.Errorf("%s critter has Rare %v; want %v", w.species.ID, w.Rare, wantRare)
 		}
 	}
+}
+
+func TestScene_CheeringABefriendedWildCritterSendsUpHeartsAndSparklesOnItAndAGoneOneGetsNone(t *testing.T) {
+	t.Run("on the map", func(t *testing.T) {
+		s := newWildsScene(t, "garden", 1, species("frog", "pond", critter.Common))
+		if len(s.wild) != 3 {
+			t.Fatalf("%d wild critters; want the shore's 3", len(s.wild))
+		}
+		cheered := s.wild[1]
+
+		s.CheerWildCritter(cheered.id)
+
+		want := []burst{{kind: burstHearts, pos: cheered.Pos}, {kind: burstSparkle, pos: cheered.Pos}}
+		if !slices.Equal(s.fx.bursts, want) {
+			t.Errorf("bursts after cheering the critter at %v = %+v; want hearts then sparkles there", cheered.Pos, s.fx.bursts)
+		}
+	})
+
+	t.Run("hopped off and gone", func(t *testing.T) {
+		s := newWildsScene(t, "garden", 1, species("frog", "pond", critter.Common))
+		gone := s.wild[0].id
+		s.RemoveWildCritter(gone)
+		standStill(t, s, 1)
+
+		s.CheerWildCritter(gone)
+
+		if len(s.fx.bursts) != 0 {
+			t.Errorf("bursts after cheering a critter no longer on the map = %+v; want none", s.fx.bursts)
+		}
+	})
 }

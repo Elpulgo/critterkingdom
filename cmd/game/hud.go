@@ -1,6 +1,8 @@
 package main
 
 import (
+	"image"
+	"math"
 	"math/rand/v2"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -12,6 +14,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
 	"github.com/Elpulgo/critterkingdom/internal/inventory"
+	"github.com/Elpulgo/critterkingdom/internal/preset"
 	"github.com/Elpulgo/critterkingdom/internal/quest"
 	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/ui"
@@ -20,7 +23,8 @@ import (
 
 // hudScene is the base of the game's stack: the world scene with the quest
 // HUD drawn over it: the quest tracker, the backpack button and, when the
-// game has one, the helper arrow. Overlays pushed on the stack draw over the
+// game has one, the helper arrow. It opens the backpack on Menu and the
+// settings on the gear button. Overlays pushed on the stack draw over the
 // HUD too, and pause it with the world. It also opens the celebration of each
 // quest the player finishes, once no other overlay is up.
 type hudScene struct {
@@ -41,12 +45,15 @@ type hudScene struct {
 	// push puts an overlay, such as the backpack, on the stack. Nil opens
 	// nothing.
 	push func(engine.Overlay)
+	// openSettings opens the settings screen over the world. Nil opens
+	// nothing.
+	openSettings func()
 	// holdPointer hides Pointing from the world from a press on the
 	// backpack button until the pointer is released, so the press does not
 	// walk the critter.
 	holdPointer bool
-	// keepOut holds the screen rectangles of the tracker rows and the
-	// backpack button the arrow keeps out of, reused on every draw.
+	// keepOut holds the screen rectangles of the tracker rows, the backpack
+	// button and the gear button the arrow keeps out of, reused on every draw.
 	keepOut []geom.Rect
 	// clock is the time the hud has run, in seconds, for the arrow's bob.
 	clock float64
@@ -112,21 +119,30 @@ const (
 )
 
 // arrowEnabled reports whether the helper arrow is shown: forced on by the
-// start option "on" or "1" and off by "off" or "0", and otherwise on for the
-// little-explorer preset and off for explorer.
-func arrowEnabled(preset combat.Preset, option string) bool {
+// start option "on" or "1" and off by "off" or "0", and otherwise as the
+// preset p's profile says: on for little-explorer and off for explorer.
+func arrowEnabled(p combat.Preset, option string) bool {
 	switch option {
 	case "on", "1":
 		return true
 	case "off", "0":
 		return false
 	}
-	return preset == combat.PresetLittleExplorer
+	return preset.For(p).HelperArrow
+}
+
+// setArrow shows the helper arrow, finding its target with atlas, or hides
+// it when atlas is nil. It can be called during play and takes effect from
+// the next draw.
+func (h *hudScene) setArrow(atlas *guide.Atlas) {
+	h.atlas = atlas
 }
 
 // Update opens the celebration of the oldest quest finished and not
 // celebrated yet, if there is one, and does nothing else on that tick.
-// Otherwise it opens the backpack on Menu or a tap on the backpack button,
+// Otherwise it opens the settings on the gear button (Input.Settings) and
+// skips the world's tick, as the press's paw, move and pointer belong to
+// it; or it opens the backpack on Menu or a tap on the backpack button,
 // then updates the world. Either way it moves the hud's clock on. From a press
 // on the button until the pointer is released the world sees no Pointing.
 //
@@ -139,6 +155,10 @@ func (h *hudScene) Update(f engine.Frame) error {
 		return nil
 	}
 	in := f.Input
+	if in.Settings && h.openSettings != nil {
+		h.openSettings()
+		return nil
+	}
 	onButton := in.Tap && ui.LayoutBackpackButton(f.ScreenW, f.ScreenH, f.Unit).Contains(in.TapAt)
 	if onButton {
 		h.holdPointer = true
@@ -196,15 +216,16 @@ func (h *hudScene) DrawWorld(c engine.Canvas) {
 }
 
 // DrawUI draws the world's interface, then the helper arrow, the quest
-// tracker and, while no overlay is up, the backpack button over it. The rows
-// are read from the quest log on every draw, since starting a quest is not
+// tracker below the gear button and, while no overlay is up, the backpack
+// button over it. The rows are read from the quest log on every draw, since starting a quest is not
 // reported as a quest change.
 func (h *hudScene) DrawUI(screen *ebiten.Image, u engine.UI) {
 	h.world.DrawUI(screen, u)
 	entries := h.play.Log().Entries()
 	rows := ui.TrackerRows(entries)
-	h.drawArrow(screen, u, entries, rows)
-	ui.DrawTracker(screen, u, h.face, rows)
+	tracker := trackerArea(screen, u.Unit)
+	h.drawArrow(screen, tracker, u, entries, rows)
+	ui.DrawTracker(tracker, u, h.face, rows)
 	if h.overlaid == nil || !h.overlaid() {
 		ui.DrawBackpackButton(screen, u)
 	}
@@ -213,8 +234,8 @@ func (h *hudScene) DrawUI(screen *ebiten.Image, u engine.UI) {
 // drawArrow draws the helper arrow towards the target of the top tracker
 // row's step. It draws nothing when the arrow is off, an overlay is up, no
 // quest is active, the step has no target on this map, or the world has not
-// been shown yet.
-func (h *hudScene) drawArrow(screen *ebiten.Image, u engine.UI, entries []quest.Entry, rows []ui.TrackerRow) {
+// been shown yet. tracker is the part of screen the tracker is drawn in.
+func (h *hudScene) drawArrow(screen, tracker *ebiten.Image, u engine.UI, entries []quest.Entry, rows []ui.TrackerRow) {
 	if h.atlas == nil || len(rows) == 0 || (h.overlaid != nil && h.overlaid()) {
 		return
 	}
@@ -245,10 +266,11 @@ func (h *hudScene) drawArrow(screen *ebiten.Image, u engine.UI, entries []quest.
 	at := geom.Vec{X: tx, Y: ty}
 	margin := ui.ArrowMargin * u.Unit
 	a := ui.PlaceArrow(onScreen, at, margin)
-	// Keep the arrow out from under the tracker rows and the backpack
-	// button, which are drawn over it.
-	h.keepOut = ui.AppendTrackerLayout(h.keepOut[:0], geom.Vec{X: float64(b.Min.X), Y: float64(b.Min.Y)}, u.Unit, h.face, rows)
-	h.keepOut = append(h.keepOut, ui.LayoutBackpackButton(float64(b.Dx()), float64(b.Dy()), u.Unit))
+	// Keep the arrow out from under the tracker rows, the backpack button
+	// and the gear button, which are drawn over it.
+	tb := tracker.Bounds()
+	h.keepOut = ui.AppendTrackerLayout(h.keepOut[:0], geom.Vec{X: float64(tb.Min.X), Y: float64(tb.Min.Y)}, u.Unit, h.face, rows)
+	h.keepOut = append(h.keepOut, ui.LayoutBackpackButton(float64(b.Dx()), float64(b.Dy()), u.Unit), engine.GearButtonRect(u.Unit))
 	a = ui.AvoidRects(a, onScreen, at, margin, ui.ArrowRadius*u.Unit, h.keepOut)
 	ui.DrawArrow(screen, a, h.clock, u.Unit)
 }
@@ -272,4 +294,12 @@ func (h *hudScene) DebugLines() []string {
 // DrawDebug lets the world scene draw its debug marks.
 func (h *hudScene) DrawDebug(c engine.Canvas) {
 	h.world.DrawDebug(c)
+}
+
+// trackerArea returns the part of screen below the gear button, which the
+// engine draws in the top-left corner, so the tracker rows start under it.
+func trackerArea(screen *ebiten.Image, unit float64) *ebiten.Image {
+	b := screen.Bounds()
+	top := b.Min.Y + int(math.Ceil(engine.GearButtonRect(unit).Max.Y))
+	return screen.SubImage(image.Rect(b.Min.X, min(top, b.Max.Y), b.Max.X, b.Max.Y)).(*ebiten.Image)
 }

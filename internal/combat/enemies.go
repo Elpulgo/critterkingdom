@@ -159,6 +159,17 @@ func ParsePreset(name string) (Preset, error) {
 	return PresetExplorer, fmt.Errorf("unknown preset %q: want explorer or little-explorer", name)
 }
 
+// Name returns the start option name of p, the inverse of ParsePreset:
+// "little-explorer" for PresetLittleExplorer and "explorer" for
+// PresetExplorer. Like ForPreset, it treats any value other than
+// PresetLittleExplorer as PresetExplorer.
+func (p Preset) Name() string {
+	if p == PresetLittleExplorer {
+		return "little-explorer"
+	}
+	return "explorer"
+}
+
 // ForPreset returns a copy of d as it plays on preset p. On
 // PresetLittleExplorer each hp, damage and speed value with an override in
 // d.LittleExplorer is replaced by it; every other field, and every value

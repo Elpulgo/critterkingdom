@@ -400,3 +400,163 @@ func walkEastTo(t *testing.T, s *Scene, x float64) {
 	}
 	t.Fatalf("critter at %v after 300 ticks walking east; want at x %v or further", s.player.Pos, x)
 }
+
+// standLosesPetal updates s for ticks ticks with the critter standing still
+// and reports whether it lost a petal in that time.
+func standLosesPetal(t *testing.T, s *Scene, ticks int) bool {
+	t.Helper()
+	before := s.health.Petals()
+	for range ticks {
+		if err := s.Update(standFrame); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+		if s.health.Petals() < before {
+			return true
+		}
+	}
+	return false
+}
+
+func TestScene_TurningPeacefulOnMidGameStopsTheEnemiesTheCritterStandsOnAndOffLetsThemHurtAgain(t *testing.T) {
+	// The critter starts on the spawn at (24,40) between two slimes, at
+	// (15,40) and (33,40), both close enough to notice it at once; awake,
+	// either hop lands within 100 ticks.
+	arena := villageStart + `,` + enemyObject(2, 15, 40, "sulky_slime") + `,` + enemyObject(3, 33, 40, "sulky_slime")
+	load := mapsLoader(map[string][]byte{"arena": roomMap(6, 4, "arena", arena, ``)})
+	s, err := NewScene(nil, load, "arena", WithEnemies([]combat.EnemyDef{slimeDef}))
+	if err != nil {
+		t.Fatalf("NewScene: %v", err)
+	}
+
+	// Half a second in, both slimes are telegraphing their first hop.
+	if standLosesPetal(t, s, 30) {
+		t.Fatal("lost a petal in the first 30 ticks; want the slimes still telegraphing")
+	}
+	s.SetPeaceful(true)
+	if standLosesPetal(t, s, 600) {
+		t.Fatal("lost a petal in 10 s after Peaceful was turned on; want every slime asleep at once")
+	}
+
+	s.SetPeaceful(false)
+	if !standLosesPetal(t, s, 100) {
+		t.Error("no petal lost in 100 ticks after Peaceful was turned off; want the woken slimes to hop at the critter")
+	}
+}
+
+func TestScene_EnemiesOfAMapReachedByWarpFollowPeacefulAsLastSet(t *testing.T) {
+	// The warp from the village puts the critter on from_village at (24,40),
+	// next to the slime at (33,40), whose awake hop lands within 100 ticks.
+	arena := `{"id": 1, "name": "from_village", "type": "player_spawn", "x": 192, "y": 320, "point": true},` +
+		enemyObject(2, 33, 40, "sulky_slime")
+	load := mapsLoader(map[string][]byte{
+		"village": roomMap(6, 4, "village", villageStart+`,`+warpObject(2, 4, 2, "arena", "from_village"), ``),
+		"arena":   roomMap(6, 4, "arena", arena, ``),
+	})
+
+	tests := []struct {
+		name          string
+		startPeaceful bool
+		setPeaceful   bool
+		wantHurt      bool
+	}{
+		{name: "turned on in the village, the slime spawns asleep", setPeaceful: true},
+		{name: "turned off in the village, the slime spawns awake", startPeaceful: true, setPeaceful: false, wantHurt: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			opts := []Option{WithEnemies([]combat.EnemyDef{slimeDef})}
+			if tc.startPeaceful {
+				opts = append(opts, WithPeaceful())
+			}
+			s, err := NewScene(nil, load, "village", opts...)
+			if err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+			s.SetPeaceful(tc.setPeaceful)
+			updateUntilMap(t, s, "arena", walkFrame(geom.Vec{X: 1}))
+
+			// Ten seconds of game time, many times the slime's telegraph,
+			// hop and rest.
+			if hurt := standLosesPetal(t, s, 600); hurt != tc.wantHurt {
+				t.Errorf("10 s on the slime: lost a petal %v; want %v", hurt, tc.wantHurt)
+			}
+		})
+	}
+}
+
+func TestScene_APresetChangedDuringPlayAppliesToEnemiesSpawnedAfterItAndNotToThoseOnTheMap(t *testing.T) {
+	// A slime with 3 hit points, 1 on Little Explorer.
+	one := 1
+	toughSlime := slimeDef
+	toughSlime.HP = 3
+	toughSlime.LittleExplorer = &combat.EnemyOverrides{HP: &one}
+	explorerOnly := func(obj string) string {
+		return strings.Replace(obj, `"value": "sulky_slime"}`,
+			`"value": "sulky_slime"}, {"name": "explorer_only", "type": "bool", "value": true}`, 1)
+	}
+
+	// On the arena the critter starts, comes in and wakes on from_village at
+	// (24,40), right next to the explorer_only slime at (33,40), which hurts
+	// it until it naps. The unmarked slime at (110,70) is too far away to
+	// notice it. On the village the slimes stand away from the walk east
+	// from the start at (24,40) to the warp at (64,32)-(80,48).
+	arena := `{"id": 1, "name": "from_village", "type": "player_spawn", "x": 192, "y": 320, "point": true},` +
+		explorerOnly(enemyObject(2, 33, 40, "sulky_slime")) + `,` + enemyObject(3, 110, 70, "sulky_slime")
+	village := villageStart + `,` + warpObject(2, 4, 2, "arena", "from_village") + `,` +
+		explorerOnly(enemyObject(3, 24, 16, "sulky_slime")) + `,` + enemyObject(4, 88, 16, "sulky_slime")
+	load := mapsLoader(map[string][]byte{
+		"village": roomMap(6, 4, "village", village, ``),
+		"arena":   roomMap(8, 5, "arena", arena, ``),
+	})
+
+	tests := []struct {
+		name      string
+		start     string
+		onTheMap  []geom.Vec // the enemies on the start map, explorer_only first
+		nextSpawn func(t *testing.T, s *Scene)
+	}{
+		{
+			name:     "after a warp",
+			start:    "village",
+			onTheMap: []geom.Vec{{X: 24, Y: 16}, {X: 88, Y: 16}},
+			nextSpawn: func(t *testing.T, s *Scene) {
+				updateUntilMap(t, s, "arena", walkFrame(geom.Vec{X: 1}))
+			},
+		},
+		{
+			name:      "after a nap",
+			start:     "arena",
+			onTheMap:  []geom.Vec{{X: 33, Y: 40}, {X: 110, Y: 70}},
+			nextSpawn: standUntilNap,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s, err := NewScene(nil, load, tc.start, WithEnemies([]combat.EnemyDef{toughSlime}))
+			if err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+
+			s.SetPreset(combat.PresetLittleExplorer)
+			if err := s.Update(standFrame); err != nil {
+				t.Fatalf("Update: %v", err)
+			}
+			if len(s.enemies) != len(tc.onTheMap) {
+				t.Fatalf("right after the change: %d enemies on the map; want %d, the explorer_only slime still there", len(s.enemies), len(tc.onTheMap))
+			}
+			for i, e := range s.enemies {
+				if e.Pos != tc.onTheMap[i] || e.HP() != 3 {
+					t.Errorf("right after the change, enemy %d: at %v with %d hp; want at %v with the base 3 hp", i, e.Pos, e.HP(), tc.onTheMap[i])
+				}
+			}
+
+			tc.nextSpawn(t, s)
+			if len(s.enemies) != 1 {
+				t.Fatalf("after the next spawn: %d enemies; want 1, the explorer_only slime left out", len(s.enemies))
+			}
+			if e := s.enemies[0]; e.Pos != (geom.Vec{X: 110, Y: 70}) || e.HP() != 1 {
+				t.Errorf("after the next spawn: enemy at %v with %d hp; want the unmarked slime at 110,70 with the Little Explorer 1 hp", e.Pos, e.HP())
+			}
+		})
+	}
+}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"strconv"
 
@@ -28,6 +29,10 @@ type playthrough struct {
 	// critter is the slot's critter, written back unchanged on every
 	// autosave; the zero value for a new game.
 	critter save.Critter
+	// preset is the age preset saved in the slot, by its combat.Preset name,
+	// as the save holds it; "" for an empty slot, an unusable save, or a save
+	// in which no preset has been picked yet.
+	preset string
 	// startMap is the map the game starts on.
 	startMap string
 	// startAt is the saved feet position on startMap; it holds only when
@@ -37,6 +42,24 @@ type playthrough struct {
 	// autosave is false when writing to the slot could lose a save the game
 	// could not keep a copy of, or when there is no store.
 	autosave bool
+}
+
+// startSlot returns the save slot the game starts in when the title is
+// skipped: the slot -slot or ?slot= names, through slotOption, or slot 1
+// when neither is given. With the title shown the title picks the slot, so
+// it returns 0, and when -slot or ?slot= was given anyway also an error
+// naming it as ignored, for one log line.
+func startSlot(opts options) (int, error) {
+	if opts.title {
+		if opts.slotGiven {
+			return 0, fmt.Errorf("slot %q: ignored, as the title screen picks the slot; -title=false or ?title=0 starts in it", opts.slot)
+		}
+		return 0, nil
+	}
+	if !opts.slotGiven {
+		return 1, nil
+	}
+	return slotOption(opts.slot), nil
 }
 
 // slotOption returns the save slot named by raw, the -slot flag or the
@@ -108,6 +131,7 @@ func readSlot(store save.Store, key string, quests []quest.Definition, items *in
 	}
 	if sg.Progress == nil {
 		p.critter = sg.Critter
+		p.preset = sg.Preset
 		p.autosave = true
 		return p
 	}
@@ -118,6 +142,7 @@ func readSlot(store save.Store, key string, quests []quest.Definition, items *in
 	}
 	p.session = play
 	p.critter = sg.Critter
+	p.preset = sg.Preset
 	p.startMap = sg.Progress.Map
 	p.startAt = geom.Vec{X: sg.Progress.X, Y: sg.Progress.Y}
 	p.resume = true

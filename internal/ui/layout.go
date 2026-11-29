@@ -191,3 +191,71 @@ func LayoutBackpackButton(screenW, screenH, unit float64) geom.Rect {
 		Max: geom.Vec{X: right, Y: top + backpackButton*u},
 	}
 }
+
+// Preset picker sizes, in CSS pixels. They are multiplied by the unit.
+const (
+	// pickerMargin is the smallest gap between the panel and the screen
+	// edges.
+	pickerMargin = 12
+	// pickerPadding is the gap inside the panel around its contents, and
+	// pickerGap the gap between the title and the buttons and between the
+	// two buttons.
+	pickerPadding = 16
+	pickerGap     = 16
+	// pickerTitle is the height of the title row.
+	pickerTitle = 48
+	// pickerButtonWidth and pickerButtonHeight are a preset button's size:
+	// far bigger than the 64 CSS pixel smallest touch target, so a child
+	// cannot miss and a picture fits above the name.
+	pickerButtonWidth  = 240
+	pickerButtonHeight = 200
+)
+
+// PresetPickerLayout is where the parts of the preset picker go, in screen
+// pixels.
+type PresetPickerLayout struct {
+	// Panel is the card, centred on the screen, that holds the title and
+	// the buttons.
+	Panel geom.Rect
+	// Title is the row for the question at the top of the panel.
+	Title geom.Rect
+	// LittleExplorer and Explorer are the two preset buttons, side by side
+	// under the title, Little Explorer on the left.
+	LittleExplorer geom.Rect
+	Explorer       geom.Rect
+}
+
+// LayoutPresetPicker places the preset picker on a screen screenW by
+// screenH screen pixels, with unit screen pixels per CSS pixel. On a screen
+// too small for its full size, everything is shrunk by the same factor so
+// the panel still fits inside the margins.
+func LayoutPresetPicker(screenW, screenH, unit float64) PresetPickerLayout {
+	u := unit
+	if u <= 0 {
+		u = 1
+	}
+	w := (2*pickerPadding + 2*pickerButtonWidth + pickerGap) * u
+	h := (2*pickerPadding + pickerTitle + pickerGap + pickerButtonHeight) * u
+	scale := math.Min(1, math.Min((screenW-2*pickerMargin*u)/w, (screenH-2*pickerMargin*u)/h))
+	u *= scale
+	w *= scale
+	h *= scale
+
+	panel := geom.Rect{Min: geom.Vec{X: (screenW - w) / 2, Y: (screenH - h) / 2}}
+	panel.Max = geom.Vec{X: panel.Min.X + w, Y: panel.Min.Y + h}
+	inner := panel.Inset(pickerPadding * u)
+	title := geom.Rect{Min: inner.Min, Max: geom.Vec{X: inner.Max.X, Y: inner.Min.Y + pickerTitle*u}}
+	top := title.Max.Y + pickerGap*u
+	button := func(left float64) geom.Rect {
+		return geom.Rect{
+			Min: geom.Vec{X: left, Y: top},
+			Max: geom.Vec{X: left + pickerButtonWidth*u, Y: top + pickerButtonHeight*u},
+		}
+	}
+	return PresetPickerLayout{
+		Panel:          panel,
+		Title:          title,
+		LittleExplorer: button(inner.Min.X),
+		Explorer:       button(inner.Min.X + (pickerButtonWidth+pickerGap)*u),
+	}
+}

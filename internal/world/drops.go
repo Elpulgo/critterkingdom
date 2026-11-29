@@ -53,12 +53,14 @@ func (s *Scene) pickUpDrops() {
 		if d.itemID == heartDrop {
 			s.health.Heal(1)
 			s.playSound(heartPickupSound)
+			s.fx.add(burstHearts, d.pos)
 			continue
 		}
 		if s.dropPicked != nil {
 			s.dropPicked(d.itemID)
 		}
 		s.playSound(pickupSound)
+		s.fx.add(burstSparkle, d.pos)
 	}
 	clear(s.drops[len(kept):])
 	s.drops = kept

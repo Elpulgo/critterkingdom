@@ -15,6 +15,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
+	"github.com/Elpulgo/critterkingdom/internal/avatar"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
@@ -31,9 +32,10 @@ const (
 	// focusLift raises the camera's focus from the critter's feet to the
 	// middle of its body.
 	focusLift = 8
-	// playerCharacter is the id of the critter's character data, loaded
-	// with the scene's CharacterLoader.
-	playerCharacter = "fox"
+	// playerCharacter is the species the critter is when NewScene gets no
+	// WithCritter option, in that species' first coat. It is also the id of
+	// the character data loaded with the scene's CharacterLoader.
+	playerCharacter = avatar.Fox
 	// lanternRadius is how far the lantern the critter carries on dark maps
 	// reaches, in world pixels.
 	lanternRadius = 56
@@ -116,8 +118,14 @@ type Interaction struct {
 // paw feeds it, then stays a friend for as long as the scene runs. Hits are
 // soft: a swing that lands on an enemy flashes it white with a pop, a sound
 // and a tiny hitstop, a defeated enemy poofs into flowers and hearts, and a
-// hazard taking a petal pops on the critter with an "oof". Nothing flashes
-// red and the camera never shakes.
+// hazard taking a petal pops on the critter with an "oof". Rewards sparkle:
+// an item picked up sparkles where it lay, a pot heart sends up hearts, and a
+// befriended boss, or a wild critter cheered with CheerWildCritter, gets
+// hearts and sparkles. A warp or a sleep does not cut: the picture from before
+// crossfades into the new one over transitionTime, while the map or time of
+// day changes on that tick. Nothing flashes red, nothing fills the screen
+// with white, nothing strobes and the camera never shakes; the only white
+// flashes are a hit enemy and the hurt critter themselves.
 type Scene struct {
 	load    MapLoader
 	mapName string // the name m was loaded under
@@ -138,8 +146,9 @@ type Scene struct {
 	pen      pen
 	elapsed  float64 // total elapsed seconds, for tile animations and the clock
 
-	// loadCharacter loads the critter's character in NewScene, and animator
-	// plays its idle and walk, with the action chosen each tick on top.
+	// loadCharacter loads the character of look's species in NewScene, and
+	// animator plays its idle and walk, with the action chosen each tick on
+	// top. look is the critter's species and coat, set by WithCritter.
 	loadCharacter       CharacterLoader
 	animator            *anim.Animator
 	loadCharacterImages CharacterImageLoader
@@ -150,6 +159,7 @@ type Scene struct {
 	villagerAnim        []*anim.Animator
 	creatureArt         map[string]characterArt
 	uiImages            map[string]*ebiten.Image
+	look                critterLook
 	// action is the animation the animator shows on top of idle and walk
 	// this tick (anim.AnimNap, anim.AnimSwing, anim.AnimHurt or "" for none),
 	// actionTime how many seconds into it.
@@ -192,8 +202,8 @@ type Scene struct {
 	friends map[string]bool
 	// onBefriend, when set, is told of each boss as it is befriended.
 	onBefriend func(BossBefriended)
-	// fx holds the pops and poofs under way; setMap and waking from a nap
-	// clear it.
+	// fx holds the pops, poofs, sparkles and hearts under way; setMap and
+	// waking from a nap clear it.
 	fx effects
 	// swingHit holds the enemies the swing under way has already hit, so
 	// each takes at most one hit per swing.
@@ -307,6 +317,23 @@ type Scene struct {
 	// tinted; it starts as critter.Day and flips each time the critter sleeps.
 	timeOfDay critter.TimeOfDay
 	mask      lightMask // darkness drawn over dark maps
+	// transition is the crossfade from the picture before the last warp or
+	// sleep to the world now; snapshot holds that picture, drawn once on that
+	// tick into an image reused until the canvas size changes. shot is the shape
+	// of the canvas DrawWorld last drew on, which the snapshot is drawn at;
+	// before the first DrawWorld it is empty and nothing is captured.
+	transition transition
+	snapshot   *ebiten.Image
+	shot       canvasShape
+}
+
+// canvasShape is the size of a canvas's image, in screen pixels, how many
+// screen pixels a world pixel covers and where the view's top-left corner
+// lands relative to the image's top-left corner.
+type canvasShape struct {
+	w, h       int
+	scale      float64
+	offX, offY float64
 }
 
 // NewScene returns a world scene on the map startMap, loaded with load, with
@@ -338,6 +365,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		enemyDefs:  make(map[string]combat.EnemyDef),
 		friends:    make(map[string]bool),
 		titleAlpha: 1,
+		look:       critterLook{species: playerCharacter, coat: avatar.Coat(playerCharacter, "")},
 		timeOfDay:  critter.Day,
 		titleFace:  engine.NewFace(font, titleTextSize, titleWeight),
 	}
@@ -349,8 +377,8 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 	s.regrowth = combat.NewRegrowth(s.health)
 	var character anim.Character
 	if s.loadCharacter != nil {
-		if character, err = s.loadCharacter(playerCharacter); err != nil {
-			return nil, fmt.Errorf("critter character %q: %w", playerCharacter, err)
+		if character, err = s.loadCharacter(s.look.species); err != nil {
+			return nil, fmt.Errorf("critter character %q: %w", s.look.species, err)
 		}
 	}
 	if s.loadCharacterImages != nil {
@@ -359,19 +387,10 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 		images, err := s.loadCharacterImages(character)
 		if err != nil {
-			return nil, fmt.Errorf("critter character %q images: %w", playerCharacter, err)
+			return nil, fmt.Errorf("critter character %q images: %w", s.look.species, err)
 		}
-		s.characterImages = make(map[string]*ebiten.Image, len(images))
-		for _, view := range []string{anim.ViewDown, anim.ViewUp, anim.ViewSide} {
-			for _, part := range character.Layout.View(view).Parts {
-				img, ok := images[part.Image]
-				if !ok || img == nil || img.Bounds().Empty() {
-					return nil, fmt.Errorf("critter character %q: missing image %q", playerCharacter, part.Image)
-				}
-				if _, exists := s.characterImages[part.Image]; !exists {
-					s.characterImages[part.Image] = ebiten.NewImageFromImage(img)
-				}
-			}
+		if s.characterImages, err = CritterImages(character.Layout, images, s.look.species, s.look.coat.ID); err != nil {
+			return nil, fmt.Errorf("critter character %q: %w", s.look.species, err)
 		}
 	}
 	s.animator = anim.NewAnimator(character)
@@ -382,7 +401,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 		s.worldArt = nil
 		if s.loadCharacter == nil || s.characterImages == nil {
-			return nil, fmt.Errorf("critter character %q: images are required", playerCharacter)
+			return nil, fmt.Errorf("critter character %q: images are required", s.look.species)
 		}
 	}
 	if rendering || s.uiImages != nil {
@@ -454,6 +473,20 @@ func (s *Scene) now() time.Duration {
 	return time.Duration(math.Round(s.elapsed * float64(time.Second)))
 }
 
+// SetPreset changes the age preset during play. It applies from the next
+// spawn, on entering a map or waking from a nap: enemies and bosses spawned
+// then get p's stats, and on Little Explorer the explorer_only enemies are
+// left out. Enemies and bosses already on the map keep the stats they have.
+func (s *Scene) SetPreset(p combat.Preset) {
+	s.preset = p
+}
+
+// Preset returns the age preset the next spawn uses: the one given with
+// WithPreset or, after that, with SetPreset.
+func (s *Scene) Preset() combat.Preset {
+	return s.preset
+}
+
 // spawnEnemies builds the enemies of m's enemy objects, each at its start
 // position with full hit points and the stats of the scene's preset, reading
 // the scene's clock, and asleep in Peaceful mode. On Little Explorer it leaves
@@ -485,6 +518,40 @@ func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 		enemies = append(enemies, e)
 	}
 	return enemies, nil
+}
+
+// SetPeaceful turns Peaceful mode on or off while the scene runs. On puts
+// every enemy on the current map to sleep at once; off wakes them, and a
+// woken enemy notices and telegraphs afresh before it attacks. Defeated
+// enemies keep running off either way. Enemies of every map entered later,
+// and those rebuilt by a nap, spawn asleep when Peaceful is on and awake
+// when it is off. On also turns every boss on the current map that is still
+// fighting into a hungry one where it stands, star row and hazards gone, so
+// one paw befriends it; off leaves a hungry boss hungry until it is next
+// built, on entering its map or after a nap. A room already locked stays
+// locked until its enemies are defeated, and no room locks while Peaceful is
+// on.
+func (s *Scene) SetPeaceful(on bool) {
+	s.peaceful = on
+	for _, e := range s.enemies {
+		if on {
+			e.Sleep()
+		} else {
+			e.Wake()
+		}
+	}
+	if !on {
+		return
+	}
+	for i := range s.bosses {
+		b := &s.bosses[i]
+		if b.grub.Friend() || b.grub.Hungry() {
+			continue
+		}
+		g := entity.NewHungryGrub(b.grub.Pos, s.clock)
+		g.Walls = s.walls
+		b.grub = g
+	}
 }
 
 // boss is one boss of the current map: its boss id and the Grub that plays
@@ -653,7 +720,8 @@ func (s *Scene) reportSolved() {
 }
 
 // followWarp moves the critter to the target spawn of the warp its feet are
-// in, if any, on the warp's target map, with that map's enemies and bosses.
+// in, if any, on the warp's target map, with that map's enemies and bosses,
+// and starts a crossfade from the old map's picture (see startCrossfade).
 // It returns the error from ResolveWarp when the target map or spawn does not
 // exist, and an error naming the map when one of its enemies has no
 // definition or one of its bosses is unknown.
@@ -677,10 +745,32 @@ func (s *Scene) followWarp() error {
 	if err != nil {
 		return fmt.Errorf("warp to map %q: %w", w.TargetMap, err)
 	}
+	s.startCrossfade()
 	s.setMap(w.TargetMap, m, pos, enemies, bosses, true)
 	s.awaitRelease = true
 	s.planned = false
 	return nil
+}
+
+// startCrossfade draws the world as it looks now into the snapshot and
+// starts the transition, which fades that picture out over the world drawn
+// from then on. The snapshot is the world alone, without an earlier
+// snapshot on top, so a crossfade started mid-fade starts over from the old
+// world. With no canvas drawn on yet nothing is captured and the crossfade
+// draws nothing, though the transition still runs.
+func (s *Scene) startCrossfade() {
+	s.transition.start()
+	sh := s.shot
+	if sh.w < 1 || sh.h < 1 {
+		return
+	}
+	if s.snapshot == nil || s.snapshot.Bounds().Dx() != sh.w || s.snapshot.Bounds().Dy() != sh.h {
+		if s.snapshot != nil {
+			s.snapshot.Deallocate()
+		}
+		s.snapshot = ebiten.NewImage(sh.w, sh.h)
+	}
+	s.drawWorld(engine.Canvas{Image: s.snapshot, Scale: sh.scale, OffX: sh.offX, OffY: sh.offY})
 }
 
 // Update moves the critter, the villagers, the enemies, the bosses and the
@@ -710,18 +800,23 @@ func (s *Scene) followWarp() error {
 // (see startSwing, updateEnemies and hurtCritter), each at most once per
 // tick. Each enemy a swing hits and the critter, when a hazard takes a petal,
 // get a pop of particles, and each defeated enemy a poof of flowers and
-// hearts; they age by f.DT every tick. On the tick a swing hits at least one
-// enemy a hitstop of hitstopTime starts: for the ticks it lasts the world
-// step is skipped, so the game clock, the critter, its swing, the enemies,
-// bosses, villagers and wild critters hold still, while the pops and poofs
-// keep ageing, the audio hears a tick without walking and the camera follows
-// the view size. A paw press during the hitstop is acted on in the first tick
-// after it, and the pointer's press state is left as it was, so a press made
-// during the hitstop still counts as one afterwards. It returns an error when
-// that warp's target map or spawn does not exist, or the map has an enemy
-// without a definition or an unknown boss.
+// hearts. Each item picked up sparkles where it lay, each pot heart picked
+// up sends up hearts, and a boss befriended by a paw gets both (see pickUp,
+// pickUpRevealed and feedBoss). Every burst ages by f.DT every tick, and so
+// does the crossfade a warp or a sleep starts (see followWarp and sleep). On
+// the tick a swing hits at least one enemy a hitstop of hitstopTime starts:
+// for the ticks it lasts the world step is skipped, so the game clock, the
+// critter, its swing, the enemies, bosses, villagers and wild critters hold
+// still, while the bursts and the crossfade keep ageing, the audio hears a
+// tick without walking and the camera follows the view size. A paw press
+// during the hitstop is acted on in the first tick after it, and the pointer's
+// press state is left as it was, so a press made during the hitstop still
+// counts as one afterwards. It returns an error when that warp's target map or
+// spawn does not exist, or the map has an enemy without a definition or an
+// unknown boss.
 func (s *Scene) Update(f engine.Frame) error {
 	s.fx.update(f.DT)
+	s.transition.update(f.DT)
 	if s.hitstop > 0 {
 		s.holdStill(f)
 		return nil
@@ -1352,10 +1447,11 @@ func (s *Scene) revealedShown(r potContent) bool {
 // pickUpRevealed picks up every shown heart or item a lifted pot left behind
 // that the critter's feet are within entity.PickupReach of, in the order
 // the pots were lifted. A heart restores one petal, never above the maximum,
-// and is used up even at full petals; an item from holds goes to the picked
-// sink as pickUp hands it. What the pot rolled is picked up like a ground
-// drop: a heart also plays heartPickupSound, and an item goes to the
-// WithDrops picked sink and plays pickupSound.
+// is used up even at full petals and sends up a hearts burst where it lay;
+// an item from holds goes to the picked sink, with its sparkle, as pickUp
+// hands it. What the pot rolled is picked up like a ground drop: a heart
+// also plays heartPickupSound, and an item goes to the WithDrops picked sink,
+// plays pickupSound and sparkles.
 func (s *Scene) pickUpRevealed() {
 	for i := range s.revealed {
 		r := &s.revealed[i]
@@ -1366,6 +1462,7 @@ func (s *Scene) pickUpRevealed() {
 		switch {
 		case r.heart:
 			s.health.Heal(1)
+			s.fx.add(burstHearts, r.item.Pos)
 			if r.rolled {
 				s.playSound(heartPickupSound)
 			}
@@ -1374,6 +1471,7 @@ func (s *Scene) pickUpRevealed() {
 				s.dropPicked(r.item.ItemID)
 			}
 			s.playSound(pickupSound)
+			s.fx.add(burstSparkle, r.item.Pos)
 		default:
 			s.pickUp(r.item)
 		}
@@ -1437,8 +1535,12 @@ func (s *Scene) bedInReach() bool {
 	return ok
 }
 
-// sleep turns day into night and night into day, at once.
+// sleep turns day into night and night into day. The time of day, and with
+// it the night tint, changes on this tick, but the picture does not snap: a
+// crossfade from the world as it looked before (see startCrossfade) fades
+// the old tint out over the new one.
 func (s *Scene) sleep() {
+	s.startCrossfade()
 	if s.timeOfDay == critter.Night {
 		s.timeOfDay = critter.Day
 	} else {
@@ -1561,14 +1663,15 @@ func (s *Scene) pickUpUnderfoot() {
 	}
 }
 
-// pickUp marks it taken for the rest of this visit to the map and hands it
-// to the picked sink.
+// pickUp marks it taken for the rest of this visit to the map, hands it to
+// the picked sink and starts a sparkle burst where it lay.
 func (s *Scene) pickUp(it ItemSpawn) {
 	if s.taken == nil {
 		s.taken = make(map[int]bool)
 	}
 	s.taken[it.ObjectID] = true
 	s.itemPicked(s.mapName, it)
+	s.fx.add(burstSparkle, it.Pos)
 }
 
 // interact starts an interaction with n, replacing one not yet taken, and
@@ -1707,8 +1810,9 @@ func (s *Scene) fighting() bool {
 
 // feedBoss gives a berry to the nearest hungry boss whose feet are within
 // entity.InteractReach of the critter's, which makes it a friend, remembers
-// it in s.friends and tells the befriend sink once. It needs no berry from
-// any inventory. It returns false when no hungry boss is in reach.
+// it in s.friends, tells the befriend sink once and sends up a hearts burst
+// and a sparkle burst from the middle of its hurt-box. It needs no berry
+// from any inventory. It returns false when no hungry boss is in reach.
 func (s *Scene) feedBoss() bool {
 	var near *boss
 	best := 0.0
@@ -1726,6 +1830,9 @@ func (s *Scene) feedBoss() bool {
 		return false
 	}
 	s.friends[near.id] = true
+	middle := rectCenter(near.grub.HurtBox())
+	s.fx.add(burstHearts, middle)
+	s.fx.add(burstSparkle, middle)
 	if s.onBefriend != nil {
 		s.onBefriend(BossBefriended{Boss: near.id, Sticker: near.id})
 	}
@@ -1821,8 +1928,26 @@ func (s *Scene) NightTint() bool {
 // villagers, wild critters, enemies and bosses back to front by the Y of
 // their feet (see drawOrder), then the enemies' spores, the bosses'
 // glow-blobs, the pops and poofs under way (see drawEffects) and the above
-// layer. Night tint and map darkness are drawn over the world.
+// layer. Night tint and map darkness are drawn over the world, and while a
+// crossfade is under way the picture from before the last warp or sleep is
+// drawn over all of it, as opaque as the transition says. DrawWorld remembers
+// the shape of c for the next warp's or sleep's snapshot.
 func (s *Scene) DrawWorld(c engine.Canvas) {
+	b := c.Image.Bounds()
+	s.shot = canvasShape{w: b.Dx(), h: b.Dy(), scale: c.Scale, offX: c.OffX - float64(b.Min.X), offY: c.OffY - float64(b.Min.Y)}
+	s.drawWorld(c)
+	a := s.transition.alpha()
+	if a <= 0 || s.snapshot == nil || s.snapshot.Bounds().Size() != b.Size() {
+		return
+	}
+	var op ebiten.DrawImageOptions
+	op.GeoM.Translate(float64(b.Min.X), float64(b.Min.Y))
+	op.ColorScale.ScaleAlpha(float32(a))
+	c.Image.DrawImage(s.snapshot, &op)
+}
+
+// drawWorld draws the world on c as DrawWorld says, without the crossfade.
+func (s *Scene) drawWorld(c engine.Canvas) {
 	c.Image.Fill(ink)
 	s.pen.begin(c, s.camera)
 	view := geom.Rect{Min: s.camera, Max: s.camera.Add(s.viewSize)}
