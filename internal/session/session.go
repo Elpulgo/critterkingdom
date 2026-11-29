@@ -1,7 +1,8 @@
 // Package session holds one playthrough: the quest log, the inventory, the
-// map items already picked up, and the event bus that carries what happens in
-// the world to the quest log. It is pure Go, with no Ebitengine import, so a
-// whole playthrough can be tested without a window.
+// map items already picked up, the puzzles solved, the key doors unlocked,
+// and the event bus that carries what happens in the world to the quest log.
+// It is pure Go, with no Ebitengine import, so a whole playthrough can be
+// tested without a window.
 package session
 
 import (
@@ -28,8 +29,8 @@ type ItemKey struct {
 // PuzzleKey names one puzzle on one map: the map's name and the puzzle id its
 // pieces share in that map's objects layer.
 type PuzzleKey struct {
-	Map string
-	ID  string
+	Map string `json:"map"`
+	ID  string `json:"id"`
 }
 
 // KeyItem is the catalog id of the item UnlockDoor spends on a key door.
@@ -54,26 +55,33 @@ type Session struct {
 // up, no puzzle solved, no key door opened, and the quest log listening on
 // the session's bus.
 func New(defs []quest.Definition, catalog *inventory.Catalog) *Session {
-	return newSession(defs, quest.NewLog(defs), inventory.New(catalog), nil)
+	return newSession(defs, quest.NewLog(defs), inventory.New(catalog), State{})
 }
 
 // newSession returns a session over the quest definitions defs holding log,
-// inv and the picked map items, with the quest log listening on a new bus.
-func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventory, picked []ItemKey) *Session {
+// inv and the picked map items, solved puzzles and opened key doors of
+// state, with the quest log listening on a new bus.
+func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventory, state State) *Session {
 	s := &Session{
 		log:    log,
 		quests: make(map[string]bool, len(defs)),
 		inv:    inv,
 		bus:    quest.NewBus(),
-		picked: make(map[ItemKey]bool, len(picked)),
-		solved: make(map[PuzzleKey]bool),
-		opened: make(map[ItemKey]bool),
+		picked: make(map[ItemKey]bool, len(state.Picked)),
+		solved: make(map[PuzzleKey]bool, len(state.Solved)),
+		opened: make(map[ItemKey]bool, len(state.Opened)),
 	}
 	for _, d := range defs {
 		s.quests[d.ID] = true
 	}
-	for _, k := range picked {
+	for _, k := range state.Picked {
 		s.picked[k] = true
+	}
+	for _, k := range state.Solved {
+		s.solved[k] = true
+	}
+	for _, k := range state.Opened {
+		s.opened[k] = true
 	}
 	s.log.Listen(s.bus, func(c quest.Change) {
 		for _, fn := range s.onChanges {
@@ -202,12 +210,43 @@ func (s *Session) TalkTo(npc string) {
 // Picked returns the keys of the map items picked up this playthrough,
 // sorted by map name and then object id.
 func (s *Session) Picked() []ItemKey {
-	keys := make([]ItemKey, 0, len(s.picked))
-	for k := range s.picked {
+	return sortedItemKeys(s.picked)
+}
+
+// sortedItemKeys returns the keys of set sorted by map name and then object
+// id.
+func sortedItemKeys(set map[ItemKey]bool) []ItemKey {
+	keys := make([]ItemKey, 0, len(set))
+	for k := range set {
 		keys = append(keys, k)
 	}
 	slices.SortFunc(keys, func(a, b ItemKey) int {
 		return cmp.Or(cmp.Compare(a.Map, b.Map), cmp.Compare(a.ObjectID, b.ObjectID))
 	})
 	return keys
+}
+
+// solvedKeys returns the puzzles solved this playthrough, sorted by map name
+// and then puzzle id, or nil when none is.
+func (s *Session) solvedKeys() []PuzzleKey {
+	if len(s.solved) == 0 {
+		return nil
+	}
+	keys := make([]PuzzleKey, 0, len(s.solved))
+	for k := range s.solved {
+		keys = append(keys, k)
+	}
+	slices.SortFunc(keys, func(a, b PuzzleKey) int {
+		return cmp.Or(cmp.Compare(a.Map, b.Map), cmp.Compare(a.ID, b.ID))
+	})
+	return keys
+}
+
+// openedKeys returns the key doors unlocked this playthrough, sorted by map
+// name and then door object id, or nil when none is.
+func (s *Session) openedKeys() []ItemKey {
+	if len(s.opened) == 0 {
+		return nil
+	}
+	return sortedItemKeys(s.opened)
 }

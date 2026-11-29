@@ -55,9 +55,10 @@ title screen.
 
 It saves after every quest step, when a quest is accepted, when a new
 sticker is unlocked and when the critter walks onto another map. A save
-holds the map, where the critter stands, the quests, the inventory and the
-items already picked up from the maps. Time of day, petals, enemies and wild
-critters are not saved.
+holds the map, where the critter stands, the quests, the inventory, the
+items already picked up from the maps, the solved puzzles and the unlocked
+key doors. Time of day, petals, enemies, wild critters and the pieces of
+unsolved puzzles are not saved.
 
 Desktop saves are JSON files in `critterkingdom/saves` under the user
 config directory, one per slot (`slot1.json` to `slot3.json`); on Linux that
@@ -229,8 +230,8 @@ tile has; or two solid pieces share a cell. `make test` also checks the real
 maps: each pot holds `heart` or an item in `assets/data/items.json`, and no
 piece stands on a solid cell of the collision layer or on a player spawn.
 
-Solved puzzles, opened key doors and collected keys are remembered until the
-game is closed. A puzzle that is not solved yet, and every pot, starts over
+Solved puzzles, opened key doors and collected keys are remembered, and kept
+in the save. A puzzle that is not solved yet, and every pot, starts over
 each time the critter enters the map or wakes from a nap, so a block pushed
 into a corner comes back. The `puzzle_test` map has one room of each:
 a block and a switch, three mushrooms and a painting, step tiles, pots of
