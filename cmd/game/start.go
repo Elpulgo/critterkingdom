@@ -154,6 +154,17 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 				return play.UnlockDoor(session.ItemKey{Map: mapName, ObjectID: objectID})
 			},
 		),
+		world.WithGates(
+			func(itemID string) bool {
+				return play.Inventory().Has(itemID, 1)
+			},
+			func(mapName string, objectID int) bool {
+				return play.BrambleCut(session.ItemKey{Map: mapName, ObjectID: objectID})
+			},
+			func(mapName string, objectID int) {
+				play.CutBramble(session.ItemKey{Map: mapName, ObjectID: objectID})
+			},
+		),
 		world.WithAreaEntered(func(mapName string) {
 			play.EnterArea(mapName)
 			markSavePoint()
