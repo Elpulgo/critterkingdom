@@ -256,6 +256,23 @@ func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 	return enemies, nil
 }
 
+// SetPeaceful turns Peaceful mode on or off while the scene runs. On puts
+// every enemy on the current map to sleep at once; off wakes them, and a
+// woken enemy notices and telegraphs afresh before it attacks. Defeated
+// enemies keep running off either way. Enemies of every map entered later,
+// and those rebuilt by a nap, spawn asleep when Peaceful is on and awake
+// when it is off.
+func (s *Scene) SetPeaceful(on bool) {
+	s.peaceful = on
+	for _, e := range s.enemies {
+		if on {
+			e.Sleep()
+		} else {
+			e.Wake()
+		}
+	}
+}
+
 // setMap makes m, loaded as name, the scene's map, with the critter entering
 // it at entrance and enemies as its enemies: its size bounds the critter, the
 // enemies and the camera, its collision grid stops them and the villagers, and
