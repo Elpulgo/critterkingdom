@@ -364,6 +364,20 @@ func fits(m *Map, p geom.Vec) bool {
 	return walkableArea(m.Size()).Contains(p) && m.Collision.boxOpen(critterFeet(p))
 }
 
+// Petals returns how many petals the critter has now and the most it can
+// hold.
+func (s *Scene) Petals() (petals, maxPetals int) {
+	return s.health.Petals(), s.health.Max()
+}
+
+// GrowMaxPetals raises the critter's petal maximum by one, as a collected
+// Big Petal does, without changing how many petals it has: the new petal
+// starts empty and regrows like any other. It returns false, changing
+// nothing, when the maximum is already combat.MaxPetals.
+func (s *Scene) GrowMaxPetals() bool {
+	return s.health.GrowMax()
+}
+
 // Position returns the name of the map the critter is on and where its feet
 // are, in world pixels.
 func (s *Scene) Position() (mapName string, pos geom.Vec) {

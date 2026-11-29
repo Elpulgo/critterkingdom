@@ -145,6 +145,14 @@ func main() {
 	// The talker needs the stack, which needs the scene, which needs the
 	// talker's sink: the stack is filled in once the scene exists.
 	talk := &talker{font: font, dialogues: dialogues, session: play, portraits: portraits, images: uiImages}
+	// collected is told of every item the session took in from the scene; a
+	// Big Petal raises the critter's petal maximum at once. The scene exists
+	// by the time the critter can pick anything up.
+	collected := func(itemID string) {
+		if itemID == bigPetal {
+			scene.GrowMaxPetals()
+		}
+	}
 	sceneOpts := []world.Option{
 		world.WithEnemies(enemies),
 		world.WithPreset(preset),
@@ -156,7 +164,9 @@ func main() {
 			func(mapName string, it world.ItemSpawn) {
 				if err := play.Collect(itemKey(mapName, it), it.ItemID); err != nil {
 					log.Printf("pick up %q (object %d on %s): %v", it.ItemID, it.ObjectID, mapName, err)
+					return
 				}
+				collected(it.ItemID)
 			},
 		),
 		// One generator, seeded once from the runtime's random source, rolls
@@ -166,7 +176,9 @@ func main() {
 			func(itemID string) {
 				if err := play.CollectDrop(itemID); err != nil {
 					log.Printf("pick up dropped %q: %v", itemID, err)
+					return
 				}
+				collected(itemID)
 			},
 		),
 		world.WithPots(potDrops),
@@ -222,10 +234,12 @@ func main() {
 
 // startScene builds the world scene the playthrough p starts on: at the
 // saved position when p resumes a save, else at the start map's default
-// spawn. When a saved map cannot be loaded, maps having changed since the
-// save, it logs that and starts on defaultStartMap's default spawn; the
-// session's quests and inventory are kept either way.
+// spawn, with the petal maximum p's inventory gives (see startPetals). When a
+// saved map cannot be loaded, maps having changed since the save, it logs
+// that and starts on defaultStartMap's default spawn; the session's quests
+// and inventory are kept either way.
 func startScene(font *text.GoTextFaceSource, p playthrough, opts []world.Option) (*world.Scene, error) {
+	opts = append(slices.Clip(opts), world.WithMaxPetals(startPetals(p.session)))
 	if !p.resume {
 		return world.NewScene(font, assets.LoadMap, p.startMap, opts...)
 	}

@@ -212,3 +212,17 @@ func WithPots(drops []combat.Drop) Option {
 		s.potDrops = drops
 	}
 }
+
+// WithMaxPetals starts the critter with a petal maximum of n, and as many
+// petals, n clamped to combat.StartPetals..combat.MaxPetals. Without it the
+// critter starts with combat.StartPetals.
+func WithMaxPetals(n int) Option {
+	return func(s *Scene) {
+		n = min(max(n, combat.StartPetals), combat.MaxPetals)
+		s.health = combat.NewHealth(s.clock)
+		for s.health.Max() < n {
+			s.health.GrowMax()
+		}
+		s.health.Heal(n)
+	}
+}
