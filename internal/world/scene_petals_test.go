@@ -43,7 +43,7 @@ func TestScene_ACritterStartedWithFivePetalsWakesFromANapWithFive(t *testing.T) 
 		t.Fatalf("at start: %d of %d petals; want 5 of 5", p, m)
 	}
 
-	s.hitCritter(combat.MaxPetals)
+	s.hurtCritter(combat.MaxPetals)
 	if !s.health.Napping() {
 		t.Fatalf("after a hit of %d: %d petals, not napping; want a nap", combat.MaxPetals, s.health.Petals())
 	}

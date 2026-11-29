@@ -39,6 +39,11 @@ func rotatePoses(poses []anim.PartPose, center geom.Vec, angle float64) {
 	}
 }
 
+// drawEnemy draws e on its feet with its shadow: its body and face posed for
+// its phase and whitened by e.Flash() after a swing hits it, with a closed-eyed
+// face and a sleep mark while it sleeps and a happy face once defeated, as it
+// runs off. The poof of flowers and hearts at the spot it was defeated is an
+// effect of the scene (see drawEffects), not part of the enemy.
 func (s *Scene) drawEnemy(e *entity.Enemy) {
 	art, ok := s.creatureArt[e.Def().Sprite]
 	if !ok {
@@ -46,13 +51,19 @@ func (s *Scene) drawEnemy(e *entity.Enemy) {
 	}
 	poses := art.character.Idle.Pose(art.character.Layout.View(anim.ViewDown), s.elapsed)
 	feet, face := enemyImagePose(poses, e.Pos, e.Def().ID, e.Phase(), e.Defeated(), e.Asleep(), s.elapsed)
+	flashPoses(poses, e.Flash())
 	s.pen.ellipse(e.Pos.X, e.Pos.Y, 6, 2, shadow)
 	drawCharacterParts(&s.pen, feet, poses, art.images, face)
-	if e.Defeated() {
-		s.drawPoofFlowers(e.Pos.X, e.Pos.Y-combat.EnemySize/2)
-	}
 	if e.Asleep() {
 		s.drawSleepMark(e.Pos.X+5, e.Pos.Y+posedPartsTop(poses)-1)
+	}
+}
+
+// flashPoses whitens every part in poses at least by flash, from 0 to 1, so a
+// hit enemy's body and face flash white together.
+func flashPoses(poses []anim.PartPose, flash float64) {
+	for i := range poses {
+		poses[i].Flash = math.Max(poses[i].Flash, flash)
 	}
 }
 
@@ -106,7 +117,7 @@ func (s *Scene) drawGrub(g *entity.Grub) {
 		s.pen.ellipse(feet.X, feet.Y-8, 1.4, 1.7, ink)
 	}
 	if g.Friend() {
-		s.drawPoofFlowers(feet.X, feet.Y-12)
+		s.drawFriendFlowers(feet.X, feet.Y-12)
 	}
 }
 
@@ -144,13 +155,20 @@ func (s *Scene) drawSleepMark(x, y float64) {
 }
 
 func drawWorldImage(p *pen, img *ebiten.Image, x, y, w, h float64) {
+	drawWorldImageFaded(p, img, x, y, w, h, 1)
+}
+
+// drawWorldImageFaded draws img stretched over the world box at x, y, w
+// wide and h high, with its opacity multiplied by alpha, from 0 to 1.
+func drawWorldImageFaded(p *pen, img *ebiten.Image, x, y, w, h, alpha float64) {
 	b := img.Bounds()
-	var g ebiten.GeoM
-	g.Scale(w/float64(b.Dx()), h/float64(b.Dy()))
-	g.Translate(x-p.camera.X, y-p.camera.Y)
-	g.Scale(p.c.Scale, p.c.Scale)
-	g.Translate(p.c.OffX, p.c.OffY)
-	p.c.Image.DrawImage(img, &ebiten.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
+	op := ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+	op.GeoM.Scale(w/float64(b.Dx()), h/float64(b.Dy()))
+	op.GeoM.Translate(x-p.camera.X, y-p.camera.Y)
+	op.GeoM.Scale(p.c.Scale, p.c.Scale)
+	op.GeoM.Translate(p.c.OffX, p.c.OffY)
+	op.ColorScale.ScaleAlpha(float32(alpha))
+	p.c.Image.DrawImage(img, &op)
 }
 
 // drawItem draws the item itemID lying with its feet at pos: a known item
@@ -163,6 +181,8 @@ func (s *Scene) drawItem(itemID string, pos geom.Vec) {
 		key = "icons/berry_64"
 	case "grandmas_hat":
 		key = "icons/hat_64"
+	case "key":
+		key = "icons/key_64"
 	case "big_petal":
 		key = "petal_full"
 	case heartDrop:

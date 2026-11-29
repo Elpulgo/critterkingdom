@@ -52,7 +52,7 @@ type Map struct {
 	checkpoints  []geom.Rect
 	bosses       []BossMarker
 	items        []ItemSpawn
-	pots         []Pot
+	puzzles      []PuzzlePiece
 }
 
 // Size returns the map's dimensions in world pixels.

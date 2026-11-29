@@ -14,6 +14,9 @@ const (
 	// RunOffTime is how long a defeated enemy runs off, smiling, before it is
 	// gone.
 	RunOffTime = time.Second
+	// HitFlashTime is how long, in game time, an enemy flashes white after a
+	// hit that takes hit points.
+	HitFlashTime = 100 * time.Millisecond
 	// blockSlack is how much shorter, in world pixels, a move may come out
 	// than wanted from float rounding alone before it counts as blocked.
 	blockSlack = 1e-6
@@ -39,6 +42,8 @@ type Enemy struct {
 	asleep   bool
 	runFrom  time.Duration // clock time up to which the run-off has been moved
 	goneAt   time.Duration // clock time the run-off ends
+	hitAt    time.Duration // clock time of the last hit that took hit points
+	wasHit   bool          // whether any hit has taken hit points yet
 }
 
 // NewEnemy returns an enemy of kind def standing at pos with full hit points,
@@ -118,19 +123,20 @@ func (e *Enemy) Gone() bool {
 	return e.defeated && e.clock() >= e.goneAt
 }
 
-// Hit takes damage off the enemy's hit points and returns true. The hit that
-// takes them to zero defeats the enemy and reports the defeat. It does
-// nothing and returns false when damage is not positive or the enemy is
-// already defeated.
+// Hit takes damage off the enemy's hit points, starts its white flash and
+// returns true. The hit that takes them to zero defeats the enemy and reports
+// the defeat. It does nothing and returns false when damage is not positive
+// or the enemy is already defeated.
 func (e *Enemy) Hit(damage int) bool {
 	if damage <= 0 || e.defeated {
 		return false
 	}
+	now := e.clock()
+	e.hitAt, e.wasHit = now, true
 	e.hp -= damage
 	if e.hp > 0 {
 		return true
 	}
-	now := e.clock()
 	e.hp = 0
 	e.defeated = true
 	e.action = combat.Action{}
@@ -139,6 +145,16 @@ func (e *Enemy) Hit(damage int) bool {
 		e.report(combat.EnemyDefeated{EnemyID: e.def.ID})
 	}
 	return true
+}
+
+// Flash returns how white the enemy is drawn, from 0 (its own colours) to 1
+// (all white): 1 from a hit that took hit points until HitFlashTime of game
+// time has passed, and 0 otherwise, also when it has never been hit.
+func (e *Enemy) Flash() float64 {
+	if e.wasHit && e.clock()-e.hitAt < HitFlashTime {
+		return 1
+	}
+	return 0
 }
 
 // Update moves the enemy one step toward or away from the critter at target.

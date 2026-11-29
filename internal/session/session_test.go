@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/inventory"
@@ -14,7 +15,8 @@ import (
 const catalogJSON = `[
 	{"id": "berry", "name": {"en": "Berry", "sv": "Bär"}, "icon": "berry"},
 	{"id": "cookie", "name": {"en": "Cookie", "sv": "Kaka"}, "icon": "cookie"},
-	{"id": "grandmas_hat", "name": {"en": "Grandma's Hat", "sv": "Mormors hatt"}, "icon": "hat", "key": true}
+	{"id": "grandmas_hat", "name": {"en": "Grandma's Hat", "sv": "Mormors hatt"}, "icon": "hat", "key": true},
+	{"id": "key", "name": {"en": "Key", "sv": "Nyckel"}, "icon": "key", "key": true}
 ]`
 
 const berryPieJSON = `{
@@ -38,6 +40,17 @@ const missingHatJSON = `{
 		{"type": "talk", "npc": "grandma_hedgehog", "icon": "speech"}
 	],
 	"reward": {"sticker": "hat_hero", "item": "cookie"}
+}`
+
+const gardenGateJSON = `{
+	"id": "garden_gate",
+	"giver": "gardener_mole",
+	"title": {"en": "The Garden Gate", "sv": "Trädgårdsgrinden"},
+	"steps": [
+		{"type": "puzzle", "room": "flower_room", "icon": "flower"},
+		{"type": "talk", "npc": "gardener_mole", "icon": "speech"}
+	],
+	"reward": {"sticker": "gate_opener"}
 }`
 
 // newSession returns a session over the given quest files and catalogJSON.
@@ -223,5 +236,209 @@ func TestSession_UnknownDropIsRefusedAndChangesNothing(t *testing.T) {
 	}
 	if after := s.Snapshot(); !reflect.DeepEqual(after, before) {
 		t.Errorf("snapshot after refused drop = %+v, want unchanged %+v", after, before)
+	}
+}
+
+const frogFriendJSON = `{
+	"id": "frog_friend",
+	"giver": "grandma_hedgehog",
+	"title": {"en": "A Frog Friend", "sv": "En grodvän"},
+	"steps": [
+		{"type": "befriend", "critter": "frog", "icon": "heart"},
+		{"type": "talk", "npc": "grandma_hedgehog", "icon": "speech"}
+	]
+}`
+
+func TestSession_BefriendingUnlocksTheSpeciesStickerOnceAndReportsWhetherItWasNew(t *testing.T) {
+	s := newSession(t)
+	var events []quest.Event
+	s.Bus().Subscribe(func(e quest.Event) { events = append(events, e) })
+	befriended := quest.Event{Kind: quest.Befriended, ID: "frog"}
+
+	if !s.Befriend("frog") {
+		t.Errorf("first Befriend(frog) = false, want true (a new sticker)")
+	}
+	if !s.Inventory().HasSticker("frog") {
+		t.Errorf("HasSticker(frog) after befriending = false, want true")
+	}
+	if want := []quest.Event{befriended}; !reflect.DeepEqual(events, want) {
+		t.Errorf("events after first Befriend = %+v, want %+v", events, want)
+	}
+
+	if s.Befriend("frog") {
+		t.Errorf("second Befriend(frog) = true, want false (sticker already unlocked)")
+	}
+	if got, want := s.Inventory().Stickers(), []string{"frog"}; !slices.Equal(got, want) {
+		t.Errorf("Stickers() after befriending twice = %v, want %v", got, want)
+	}
+	if want := []quest.Event{befriended, befriended}; !reflect.DeepEqual(events, want) {
+		t.Errorf("events after second Befriend = %+v, want %+v (published again)", events, want)
+	}
+}
+
+func TestSession_BefriendingMovesTheQuestsBefriendStepOnEvenForAnAlreadyBefriendedSpecies(t *testing.T) {
+	s := newSession(t, frogFriendJSON)
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+
+	// Befriended before the quest starts: the step that comes later must
+	// still be able to move on when the frog is befriended again.
+	s.Befriend("frog")
+	if err := s.Log().Start("frog_friend"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	changes = nil
+
+	s.Befriend("frog")
+
+	want := []quest.Change{{Quest: "frog_friend", Kind: quest.StepAdvanced, Step: 1, Count: 0, Of: 1}}
+	if !reflect.DeepEqual(changes, want) {
+		t.Errorf("changes after befriending the frog with the quest active = %+v, want %+v", changes, want)
+	}
+}
+
+func TestSession_AKeyDoorOpensOnlyBySpendingAKeyAndStaysOpen(t *testing.T) {
+	s := newSession(t)
+	gate := session.ItemKey{Map: "puzzle_test", ObjectID: 40}
+	shed := session.ItemKey{Map: "puzzle_test", ObjectID: 41}
+
+	if s.UnlockDoor(gate) {
+		t.Fatal("UnlockDoor without a key = true, want false")
+	}
+	if s.DoorOpened(gate) {
+		t.Fatal("DoorOpened after a failed unlock = true, want false")
+	}
+
+	if err := s.Inventory().Add(session.KeyItem, 1); err != nil {
+		t.Fatalf("Add key: %v", err)
+	}
+	if !s.UnlockDoor(gate) {
+		t.Fatal("UnlockDoor with one key = false, want true")
+	}
+	if !s.DoorOpened(gate) {
+		t.Error("DoorOpened after unlocking = false, want true")
+	}
+	if got := s.Inventory().Count(session.KeyItem); got != 0 {
+		t.Errorf("keys held after unlocking = %d, want 0", got)
+	}
+	if s.UnlockDoor(shed) || s.DoorOpened(shed) {
+		t.Error("a second door opened with the key already spent")
+	}
+
+	if err := s.Inventory().Add(session.KeyItem, 1); err != nil {
+		t.Fatalf("Add key: %v", err)
+	}
+	if !s.UnlockDoor(gate) {
+		t.Error("UnlockDoor on the open door = false, want true")
+	}
+	if got := s.Inventory().Count(session.KeyItem); got != 1 {
+		t.Errorf("keys held after unlocking the open door again = %d, want 1 (nothing spent)", got)
+	}
+}
+
+func TestSession_SolvingAPuzzleAdvancesItsQuestStepOnceAndIsRemembered(t *testing.T) {
+	s := newSession(t, gardenGateJSON)
+	if err := s.Log().Start("garden_gate"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+	var solvedEvents int
+	s.Bus().Subscribe(func(e quest.Event) {
+		if e.Kind == quest.PuzzleSolved {
+			solvedEvents++
+		}
+	})
+	room := session.PuzzleKey{Map: "puzzle_test", ID: "flower_room"}
+
+	s.SolvePuzzle(room)
+	want := []quest.Change{{Quest: "garden_gate", Kind: quest.StepAdvanced, Step: 1, Count: 0, Of: 1}}
+	if !reflect.DeepEqual(changes, want) {
+		t.Fatalf("first SolvePuzzle: changes = %+v, want %+v", changes, want)
+	}
+	if !s.PuzzleSolved(room) {
+		t.Error("PuzzleSolved after solving = false, want true")
+	}
+	if s.PuzzleSolved(session.PuzzleKey{Map: "meadow", ID: "flower_room"}) {
+		t.Error("the same puzzle id on another map counts as solved")
+	}
+
+	changes = nil
+	s.SolvePuzzle(room)
+	if len(changes) != 0 || solvedEvents != 1 {
+		t.Errorf("second SolvePuzzle: changes = %+v and %d PuzzleSolved events; want none and 1", changes, solvedEvents)
+	}
+	if step, _, _, _ := s.Log().Progress("garden_gate"); step != 1 {
+		t.Errorf("quest step after solving twice = %d, want 1", step)
+	}
+}
+
+// finishBerryPie starts berry_pie and plays its steps: five berries picked
+// and a talk with the baker.
+func finishBerryPie(t *testing.T, s *session.Session) {
+	t.Helper()
+	if err := s.Log().Start("berry_pie"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	for id := 1; id <= 5; id++ {
+		if err := s.Collect(session.ItemKey{Map: "meadow", ObjectID: id}, "berry"); err != nil {
+			t.Fatalf("Collect berry %d: %v", id, err)
+		}
+	}
+	s.TalkTo("baker_badger")
+}
+
+func TestSession_FinishingAQuestGivesItsRewardOnce_BeforeListenersHearOfIt(t *testing.T) {
+	s := newSession(t, berryPieJSON)
+	type seen struct {
+		cookies int
+		sticker bool
+	}
+	var atCompletion []seen
+	s.OnChange(func(c quest.Change) {
+		if c.Kind == quest.Completed {
+			atCompletion = append(atCompletion, seen{s.Inventory().Count("cookie"), s.Inventory().HasSticker("pie_helper")})
+		}
+	})
+
+	finishBerryPie(t, s)
+	// Talking to the baker again after the quest is done gives nothing more.
+	s.TalkTo("baker_badger")
+
+	if want := []seen{{cookies: 1, sticker: true}}; !slices.Equal(atCompletion, want) {
+		t.Errorf("inventory seen by the listener on Completed = %+v, want %+v", atCompletion, want)
+	}
+	if got := s.Inventory().Count("cookie"); got != 1 {
+		t.Errorf("cookies held = %d, want 1", got)
+	}
+	if got, want := s.Inventory().Stickers(), []string{"pie_helper"}; !slices.Equal(got, want) {
+		t.Errorf("Stickers() = %v, want %v", got, want)
+	}
+}
+
+func TestSession_ARewardItemNotInTheCatalog_StillUnlocksTheStickerAndCompletes(t *testing.T) {
+	// berry_pie with a reward item the catalog does not know.
+	acornPieJSON := strings.Replace(berryPieJSON, `"item": "cookie"`, `"item": "acorn"`, 1)
+	s := newSession(t, acornPieJSON)
+	var completed []string
+	s.OnChange(func(c quest.Change) {
+		if c.Kind == quest.Completed {
+			completed = append(completed, c.Quest)
+		}
+	})
+
+	finishBerryPie(t, s)
+
+	if want := []string{"berry_pie"}; !slices.Equal(completed, want) {
+		t.Errorf("Completed changes heard = %v, want %v", completed, want)
+	}
+	if got := s.Log().Status("berry_pie"); got != quest.Done {
+		t.Errorf("Status = %v, want Done", got)
+	}
+	if !s.Inventory().HasSticker("pie_helper") {
+		t.Errorf("sticker pie_helper not unlocked")
+	}
+	if got := s.Inventory().Count("acorn"); got != 0 {
+		t.Errorf("acorns held = %d, want 0", got)
 	}
 }

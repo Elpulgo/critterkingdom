@@ -1,6 +1,8 @@
 [
-  {"id": "berry",        "name": {"en": "Berry",         "sv": "Bär"},          "icon": "berry"},
-  {"id": "cookie",       "name": {"en": "Cookie",        "sv": "Kaka"},         "icon": "cookie"},
+  {"id": "berry",        "name": {"en": "Berry",         "sv": "Bär"},          "icon": "berry",  "snack": true},
+  {"id": "cookie",       "name": {"en": "Cookie",        "sv": "Kaka"},         "icon": "cookie", "snack": true},
+  {"id": "nut",          "name": {"en": "Nut",           "sv": "Nöt"},          "icon": "nut",    "snack": true},
   {"id": "grandmas_hat", "name": {"en": "Grandma's Hat", "sv": "Mormors hatt"}, "icon": "hat", "key": true},
+  {"id": "key",          "name": {"en": "Key",           "sv": "Nyckel"},       "icon": "key", "key": true},
   {"id": "big_petal",    "name": {"en": "Big Petal",     "sv": "Stort kronblad"}, "icon": "petal_full", "key": true}
 ]

@@ -102,14 +102,14 @@ func TestSnapshot_IsNotChangedByLaterPlay(t *testing.T) {
 	snap := s.Snapshot()
 
 	mustCollect(t, s, session.ItemKey{Map: "meadow", ObjectID: 5}, "berry")
-	s.Inventory().UnlockSticker("hat_hero")
+	s.Inventory().UnlockSticker("pie_helper")
 
 	want := session.State{
 		Quests: quest.State{Quests: map[string]quest.QuestState{
 			"berry_pie":   {Status: "active", Step: 0, Count: 2},
 			"missing_hat": {Status: "done"},
 		}},
-		Inventory: inventory.State{Items: map[string]int{"berry": 2, "grandmas_hat": 1}},
+		Inventory: inventory.State{Items: map[string]int{"berry": 2, "cookie": 1, "grandmas_hat": 1}, Stickers: []string{"hat_hero"}},
 		Picked:    []session.ItemKey{{Map: "meadow", ObjectID: 3}, {Map: "meadow", ObjectID: 9}, {Map: "meadow", ObjectID: 12}},
 	}
 	if !reflect.DeepEqual(snap, want) {
@@ -126,7 +126,7 @@ func TestState_SurvivesAJSONRoundTrip(t *testing.T) {
 		t.Fatalf("Marshal: %v", err)
 	}
 	const wantJSON = `{"quests":{"quests":{"berry_pie":{"status":"active","count":2},"missing_hat":{"status":"done"}}},` +
-		`"inventory":{"items":{"berry":2,"grandmas_hat":1},"stickers":null,"companion":"","weapons":null},` +
+		`"inventory":{"items":{"berry":2,"cookie":1,"grandmas_hat":1},"stickers":["hat_hero"],"companion":"","weapons":null},` +
 		`"picked":[{"map":"meadow","object":3},{"map":"meadow","object":9},{"map":"meadow","object":12}]}`
 	if string(data) != wantJSON {
 		t.Errorf("JSON = %s\nwant   %s", data, wantJSON)
@@ -181,5 +181,55 @@ func TestRestore_APickedKeyListedTwiceIsKeptOnce(t *testing.T) {
 	}
 	if got, want := r.Picked(), []session.ItemKey{berry}; !slices.Equal(got, want) {
 		t.Errorf("Picked() = %v, want %v", got, want)
+	}
+}
+
+func TestRestore_SolvedPuzzlesAndUnlockedKeyDoorsStaySolvedAndOpenWithTheKeySpent(t *testing.T) {
+	// A key door unlocked before the save stays open after the load, or the
+	// key it took, gone from the saved inventory, would leave it locked for
+	// good.
+	catalog, defs := stateCatalog(t)
+	s := session.New(defs, catalog)
+	if err := s.Inventory().Add(session.KeyItem, 1); err != nil {
+		t.Fatalf("Add key: %v", err)
+	}
+	door := session.ItemKey{Map: "puzzle_test", ObjectID: 41}
+	if !s.UnlockDoor(door) {
+		t.Fatal("UnlockDoor with a key = false, want true")
+	}
+	s.SolvePuzzle(session.PuzzleKey{Map: "puzzle_test", ID: "step_room"})
+	s.SolvePuzzle(session.PuzzleKey{Map: "meadow", ID: "gate"})
+
+	data, err := json.Marshal(s.Snapshot())
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	const wantJSON = `{"quests":{"quests":{}},` +
+		`"inventory":{"items":{},"stickers":null,"companion":"","weapons":null},` +
+		`"picked":[],` +
+		`"solved":[{"map":"meadow","id":"gate"},{"map":"puzzle_test","id":"step_room"}],` +
+		`"opened":[{"map":"puzzle_test","object":41}]}`
+	if string(data) != wantJSON {
+		t.Errorf("JSON = %s\nwant   %s", data, wantJSON)
+	}
+	var state session.State
+	if err := json.Unmarshal(data, &state); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	r, err := session.Restore(defs, catalog, state)
+	if err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+
+	for _, p := range []session.PuzzleKey{{Map: "puzzle_test", ID: "step_room"}, {Map: "meadow", ID: "gate"}} {
+		if !r.PuzzleSolved(p) {
+			t.Errorf("PuzzleSolved(%v) after the load = false, want true", p)
+		}
+	}
+	if !r.DoorOpened(door) || !r.UnlockDoor(door) {
+		t.Errorf("door unlocked before the save: open %v; want open, and passable without a key", r.DoorOpened(door))
+	}
+	if got := r.Inventory().Count(session.KeyItem); got != 0 {
+		t.Errorf("holding %d keys after the load, want 0: the key was spent", got)
 	}
 }

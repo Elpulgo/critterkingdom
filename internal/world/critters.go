@@ -88,7 +88,7 @@ func (s *Scene) updateWildCritters(dt float64) {
 				continue // tried again next tick
 			}
 			e := entity.NewWild(pos, z.Rect, s.rng)
-			e.Walls = s.m.Collision
+			e.Walls = s.walls
 			e.Rare = sp.Rare
 			wild = append(wild, &wildCritter{Wild: e, id: sp.ID, species: sp.Species, zone: z.ID})
 		}
@@ -110,7 +110,7 @@ func (s *Scene) openPointIn(r geom.Rect) (geom.Vec, bool) {
 			X: r.Min.X + s.rng.Float64()*size.X,
 			Y: r.Min.Y + s.rng.Float64()*size.Y,
 		}
-		if s.walkable.Contains(p) && s.m.Collision.boxOpen(critterFeet(p)) {
+		if s.walkable.Contains(p) && s.walls.boxOpen(critterFeet(p)) {
 			return p, true
 		}
 	}
@@ -140,4 +140,16 @@ func (g *Grid) boxOpen(box geom.Rect) bool {
 		}
 	}
 	return true
+}
+
+// RemoveWildCritter takes the wild critter whose critter.Spawned ID is id
+// off the current map, for example when it hops off after Snack Time. It is
+// gone after the next Update, and its zone fills its place again only once
+// the zone's respawn_s of game time has passed. An unknown id, or a scene
+// without wild critters, is ignored.
+func (s *Scene) RemoveWildCritter(id int) {
+	if s.spawner == nil {
+		return
+	}
+	s.spawner.Remove(id)
 }

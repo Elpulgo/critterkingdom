@@ -6,6 +6,7 @@ import (
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
+	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -176,6 +177,52 @@ func WithAreaEntered(sink func(mapName string)) Option {
 	}
 }
 
+// WildEncounter is a wild critter the critter pawed. ID is the critter's
+// critter.Spawned ID, which Scene.RemoveWildCritter takes, and Species its
+// species.
+type WildEncounter struct {
+	ID      int
+	Species *critter.Species
+}
+
+// WithWildEncounter makes wild critters paw targets: a paw press with a wild
+// critter in front of the critter, and nothing nearer to act on, calls sink
+// once with that critter instead of swinging. Without it, or with a nil sink,
+// the paw passes wild critters by.
+func WithWildEncounter(sink func(WildEncounter)) Option {
+	return func(s *Scene) {
+		s.onWildEncounter = sink
+	}
+}
+
+// WithPuzzles lets the scene remember solved puzzles between visits. solved
+// is asked, each time the critter enters a map or wakes from a nap, whether
+// the puzzle puzzleID of the map mapName is already solved; such a puzzle
+// starts solved, with its doors open and its blocks on its switches.
+// onSolved is called once for each puzzle the critter solves, on the tick it
+// is solved. Without WithPuzzles, or with solved nil, every puzzle starts
+// unsolved on every visit; with onSolved nil nobody is told of a solve.
+func WithPuzzles(solved func(mapName, puzzleID string) bool, onSolved func(mapName, puzzleID string)) Option {
+	return func(s *Scene) {
+		s.puzzleSolved = solved
+		s.onSolved = onSolved
+	}
+}
+
+// WithDoors lets key doors open. opened is asked, each time the critter
+// enters a map or wakes from a nap, whether the key door with Tiled object id
+// objectID on the map mapName is already open; such a door starts open.
+// unlock is called when the critter paws a closed key door in front of it:
+// the door opens only when unlock returns true, which the game does when it
+// has taken a key for the door. Without WithDoors, or with unlock nil, key
+// doors never open; with opened nil every key door starts closed.
+func WithDoors(opened func(mapName string, objectID int) bool, unlock func(mapName string, objectID int) bool) Option {
+	return func(s *Scene) {
+		s.doorOpened = opened
+		s.doorUnlock = unlock
+	}
+}
+
 // WithStartAt resumes a saved game: NewScene puts the critter's feet at pos on
 // the start map, as Scene.Position reported them, instead of at the map's
 // first player_spawn. When the critter's feet box at pos would stick out of
@@ -203,10 +250,10 @@ func WithDrops(rng *rand.Rand, picked func(itemID string)) Option {
 	}
 }
 
-// WithPots gives the scene the drop table every breakable pot rolls when a
-// swing breaks it, with the WithDrops generator; each dropped item lies at the
-// pot's centre like an enemy's drops. Without WithPots, or without
-// WithDrops, pots still stand, block their cell and break, but drop nothing.
+// WithPots gives the scene the drop table a pot without holds rolls when the
+// critter lifts it, with the WithDrops generator; each item rolled lies on
+// the pot's cell, where a pot's holds would be (see Scene.lift). Without
+// WithPots, or without WithDrops, a pot without holds hides nothing.
 func WithPots(drops []combat.Drop) Option {
 	return func(s *Scene) {
 		s.potDrops = drops

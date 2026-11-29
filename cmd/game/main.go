@@ -14,6 +14,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/audio"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
+	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
 	"github.com/Elpulgo/critterkingdom/internal/save"
 	"github.com/Elpulgo/critterkingdom/internal/session"
@@ -38,6 +39,9 @@ type options struct {
 	preset string
 	// peaceful puts every enemy to sleep.
 	peaceful bool
+	// arrow forces the helper arrow on with "on" or "1" and off with "off"
+	// or "0". Empty or anything else leaves it to the preset.
+	arrow string
 }
 
 // defaultStartMap is the map the game starts on when neither -map nor the
@@ -91,24 +95,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	portraitImages, err := assets.LoadVillagerPortraits()
+	portraits, uiImages, err := loadInterfaceImages()
 	if err != nil {
 		log.Fatal(err)
-	}
-	uiImageData, err := assets.LoadUIImages()
-	if err != nil {
-		log.Fatal(err)
-	}
-	uiImages := make(map[string]*ebiten.Image, len(uiImageData))
-	for name, img := range uiImageData {
-		uiImages[name] = ebiten.NewImageFromImage(img)
-	}
-	portraits := make(map[string]map[string]*ebiten.Image, len(portraitImages))
-	for id, faces := range portraitImages {
-		portraits[id] = make(map[string]*ebiten.Image, len(faces))
-		for face, img := range faces {
-			portraits[id][face] = ebiten.NewImageFromImage(img)
-		}
 	}
 	slotKey, err := save.SlotKey(opts.slot)
 	if err != nil {
@@ -153,14 +142,15 @@ func main() {
 			scene.GrowMaxPetals()
 		}
 	}
+	// The snacker, likewise, gets the stack and the scene once they exist.
+	snack := &snacker{font: font, catalog: items, session: play, sounds: sound}
 	sceneOpts := []world.Option{
 		world.WithEnemies(enemies),
 		world.WithPreset(preset),
 		world.WithInteraction(talk.interact),
+		world.WithWildEncounter(snack.encounter),
 		world.WithItems(
-			func(mapName string, it world.ItemSpawn) bool {
-				return play.ItemShown(itemKey(mapName, it), it.Quest)
-			},
+			shownItems(play),
 			func(mapName string, it world.ItemSpawn) {
 				if err := play.Collect(itemKey(mapName, it), it.ItemID); err != nil {
 					log.Printf("pick up %q (object %d on %s): %v", it.ItemID, it.ObjectID, mapName, err)
@@ -182,6 +172,22 @@ func main() {
 			},
 		),
 		world.WithPots(potDrops),
+		world.WithPuzzles(
+			func(mapName, puzzleID string) bool {
+				return play.PuzzleSolved(session.PuzzleKey{Map: mapName, ID: puzzleID})
+			},
+			func(mapName, puzzleID string) {
+				play.SolvePuzzle(session.PuzzleKey{Map: mapName, ID: puzzleID})
+			},
+		),
+		world.WithDoors(
+			func(mapName string, objectID int) bool {
+				return play.DoorOpened(session.ItemKey{Map: mapName, ObjectID: objectID})
+			},
+			func(mapName string, objectID int) bool {
+				return play.UnlockDoor(session.ItemKey{Map: mapName, ObjectID: objectID})
+			},
+		),
 		world.WithAreaEntered(func(mapName string) {
 			play.EnterArea(mapName)
 			markSavePoint()
@@ -209,8 +215,24 @@ func main() {
 	if err := scene.AddWildCritters(species, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))); err != nil {
 		log.Fatal(err)
 	}
-	talk.stack = engine.NewStack(scene)
+	var atlas *guide.Atlas
+	if arrowEnabled(preset, opts.arrow) {
+		names, err := assets.MapNames()
+		if err != nil {
+			log.Fatal(err)
+		}
+		if atlas, err = guide.NewAtlas(assets.LoadMap, names); err != nil {
+			log.Fatal(err)
+		}
+	}
+	hud := newHUDScene(font, scene, play, atlas)
+	talk.stack = engine.NewStack(hud)
+	hud.overlaid = talk.stack.Overlaid
+	hud.push = talk.stack.Push
+	hud.items = items
+	hud.sound = sound
 	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
+	snack.stack, snack.scene = talk.stack, scene
 	var run engine.Scene = talk.stack
 	if autosaver != nil {
 		run = &autosavingStack{Stack: talk.stack, autosaver: autosaver}
@@ -232,6 +254,14 @@ func main() {
 	}
 }
 
+// shownItems returns whether the item it on the map mapName lies there to be
+// picked up now, as play says.
+func shownItems(play *session.Session) func(mapName string, it world.ItemSpawn) bool {
+	return func(mapName string, it world.ItemSpawn) bool {
+		return play.ItemShown(itemKey(mapName, it), it.Quest)
+	}
+}
+
 // startScene builds the world scene the playthrough p starts on: at the
 // saved position when p resumes a save, else at the start map's default
 // spawn, with the petal maximum p's inventory gives (see startPetals). When a
@@ -250,6 +280,31 @@ func startScene(font *text.GoTextFaceSource, p playthrough, opts []world.Option)
 	}
 	log.Printf("saved map %q: %v; starting on %s", p.startMap, err, defaultStartMap)
 	return world.NewScene(font, assets.LoadMap, defaultStartMap, opts...)
+}
+
+// loadInterfaceImages loads the villager portraits, by villager id and then
+// face, and the interface images, by name.
+func loadInterfaceImages() (map[string]map[string]*ebiten.Image, map[string]*ebiten.Image, error) {
+	portraitImages, err := assets.LoadVillagerPortraits()
+	if err != nil {
+		return nil, nil, err
+	}
+	uiImageData, err := assets.LoadUIImages()
+	if err != nil {
+		return nil, nil, err
+	}
+	uiImages := make(map[string]*ebiten.Image, len(uiImageData))
+	for name, img := range uiImageData {
+		uiImages[name] = ebiten.NewImageFromImage(img)
+	}
+	portraits := make(map[string]map[string]*ebiten.Image, len(portraitImages))
+	for id, faces := range portraitImages {
+		portraits[id] = make(map[string]*ebiten.Image, len(faces))
+		for face, img := range faces {
+			portraits[id][face] = ebiten.NewImageFromImage(img)
+		}
+	}
+	return portraits, uiImages, nil
 }
 
 // itemKey names the item object it on the map mapName for the session.

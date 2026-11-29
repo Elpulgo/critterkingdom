@@ -47,8 +47,8 @@ const (
 	sparkleCount = 3
 	// sparklePace is how fast a star twinkles, in radians per second.
 	sparklePace = 2 * math.Pi / 1.2
-	// enemyReach is how far an enemy's drawing, with its flowers and shake,
-	// can extend beyond its sprite box, in world pixels.
+	// enemyReach is how far an enemy's drawing, with its shake, can extend
+	// beyond its sprite box, in world pixels.
 	enemyReach = 12
 	// itemReach is how far an item's drawing can extend from its position,
 	// in world pixels.
@@ -205,4 +205,212 @@ func petalRow(maxPetals int) []geom.Rect {
 func fade(c color.NRGBA, a float64) color.NRGBA {
 	c.A = uint8(math.Round(float64(c.A) * math.Max(0, math.Min(1, a))))
 	return c
+}
+
+// Placeholder art for the puzzle pieces. Each piece is drawn in the cell at
+// x, y, t world pixels wide and tall, and none reaches more than reach world
+// pixels outside its cells.
+
+// Colours only the puzzle art uses, from the same palette as the rest.
+var (
+	poppyRed   = color.NRGBA{0xe4, 0x3b, 0x44, 0xff}
+	grass      = color.NRGBA{0x63, 0xc7, 0x4d, 0xff}
+	grassDark  = color.NRGBA{0x3e, 0x89, 0x48, 0xff}
+	orchid     = color.NRGBA{0xb5, 0x50, 0x88, 0xff}
+	stoneLight = color.NRGBA{0xc0, 0xcb, 0xdc, 0xff}
+	cream      = color.NRGBA{0xea, 0xd4, 0xaa, 0xff}
+	taupe      = color.NRGBA{0xc2, 0x85, 0x69, 0xff}
+	dirtPath   = color.NRGBA{0xd7, 0x76, 0x43, 0xff}
+)
+
+// drawFlower draws a small four-petal flower centred on x, y.
+func drawFlower(p *pen, x, y float64, petal color.NRGBA) {
+	p.circle(x-0.9, y, 0.7, petal)
+	p.circle(x+0.9, y, 0.7, petal)
+	p.circle(x, y-0.9, 0.7, petal)
+	p.circle(x, y+0.9, 0.7, petal)
+	p.circle(x, y, 0.6, flowerHeart)
+}
+
+// mushroomPaint holds the colour of each mushroom colour name a map may use.
+var mushroomPaint = map[string]color.NRGBA{
+	"red":    poppyRed,
+	"blue":   waterDeep,
+	"yellow": sparkle,
+	"green":  grass,
+	"purple": orchid,
+}
+
+// puzzleColour returns the colour of the mushroom colour name, or the
+// missing-tile magenta for a name without one, so a gap stands out.
+func puzzleColour(name string) color.NRGBA {
+	if c, ok := mushroomPaint[name]; ok {
+		return c
+	}
+	return missingTile
+}
+
+const (
+	// carryLift is how far above the critter's feet the bottom of the pot it
+	// carries is, in world pixels: just over the tips of its ears.
+	carryLift = critterHeight + 1
+	// potHeight is how tall a pot is drawn, in world pixels.
+	potHeight = 9
+	// potReach is how far a flying pot's drawing can extend from the point
+	// it flies at, in world pixels.
+	potReach = carryLift + potHeight + 1
+)
+
+// drawPushBlock draws a push block: a stone block rising 3 world pixels out
+// of its cell, with a light top and a flower carved in its front, so it
+// reads as the thing that goes on a flower switch.
+func drawPushBlock(p *pen, x, y, t float64) {
+	p.ellipse(x+t/2, y+t-1, t/2, 2, shadow)
+	p.rect(x+1, y-3, t-2, t-2, stoneGrey)
+	p.rect(x+1, y-3, t-2, 5, stoneLight)
+	p.rect(x+1, y+2, t-2, 0.6, fade(cocoa, 0.3))
+	drawFlower(p, x+t/2, y+t/2+1.5, stoneLight)
+}
+
+// drawFlowerSwitch draws a flower switch lying flat on the ground: a round
+// stone pad with a closed pink bud on it, or, when on, a flower in full
+// bloom with petals reaching to the pad's rim.
+func drawFlowerSwitch(p *pen, x, y, t float64, on bool) {
+	cx, cy := x+t/2, y+t/2
+	p.ellipse(cx, cy, t/2-0.5, t/2-1.5, stoneGrey)
+	p.ellipse(cx, cy, t/2-1.5, t/2-2.5, stoneLight)
+	if !on {
+		p.rect(cx-0.3, cy-0.5, 0.6, 3, grassDark)
+		p.ellipse(cx, cy-1, 1.6, 2.2, petalPink)
+		return
+	}
+	for i := range 6 {
+		a := 2 * math.Pi * float64(i) / 6
+		p.circle(cx+4*math.Cos(a), cy+3.4*math.Sin(a), 2.2, petalPink)
+	}
+	p.circle(cx, cy, 2, flowerHeart)
+}
+
+// drawGlowMushroom draws a puzzle mushroom standing in its cell: a cream
+// stem under a round cap of colour clr with white spots. While it is unlit
+// the cap is a dull grey-tinted clr; lit, it is its full colour inside a soft
+// halo, steady rather than flashing.
+func drawGlowMushroom(p *pen, x, y, t float64, clr color.NRGBA, lit bool) {
+	cx, base := x+t/2, y+t-2
+	capClr := mix(clr, stoneGrey, 0.6)
+	if lit {
+		p.ellipse(cx, base-8, 8, 7, fade(clr, 0.3))
+		capClr = clr
+	}
+	p.ellipse(cx, base, 4.5, 1.5, shadow)
+	p.rect(cx-2, base-6, 4, 6, cream)
+	p.ellipse(cx, base-8, 6, 4, capClr)
+	p.circle(cx-2.5, base-9, 0.9, white)
+	p.circle(cx+2, base-10, 0.8, white)
+	p.circle(cx+3, base-7.5, 0.6, white)
+}
+
+// drawPainting draws a painting on an easel standing in its cell: a framed
+// canvas, rising 4 world pixels out of the cell, with one mushroom cap per
+// colour of colours, left to right.
+func drawPainting(p *pen, x, y, t float64, colours []color.NRGBA) {
+	cx := x + t/2
+	p.ellipse(cx, y+t-1, t/2-1, 1.5, shadow)
+	p.polygon(barkBrown, cx-4, y+t-1, cx-3, y+t-1, cx-1, y+4, cx-2, y+4)
+	p.polygon(barkBrown, cx+3, y+t-1, cx+4, y+t-1, cx+2, y+4, cx+1, y+4)
+	top, w, h := y-4, t-1, 10.0
+	p.rect(x+0.5, top, w, h, barkBrown)
+	p.rect(x+1.5, top+1, w-2, h-2, cream)
+	if len(colours) == 0 {
+		return
+	}
+	step := (w - 2) / float64(len(colours))
+	for i, clr := range colours {
+		mx := x + 1.5 + step*(float64(i)+0.5)
+		p.rect(mx-0.4, top+4.5, 0.8, 2.5, taupe)
+		p.ellipse(mx, top+4.5, math.Min(2, step/2-0.2), 1.6, clr)
+	}
+}
+
+// drawStepTile draws a step tile lying flat in its cell: a stone square with
+// order dots on it, in rows of up to three. Pressed, the square sinks into a
+// darker frame and glows a soft yellow.
+func drawStepTile(p *pen, x, y, t float64, order int, pressed bool) {
+	p.rect(x+1, y+1, t-2, t-2, stoneGrey)
+	top := stoneLight
+	inset := 2.0
+	if pressed {
+		top = mix(stoneLight, sparkle, 0.5)
+		inset = 2.5
+	}
+	p.rect(x+inset, y+inset, t-2*inset, t-2*inset, top)
+	const perRow = 3
+	rows := (order + perRow - 1) / perRow
+	for i := range order {
+		row, col := i/perRow, i%perRow
+		inRow := min(perRow, order-row*perRow)
+		dx := (float64(col) - float64(inRow-1)/2) * 3.2
+		dy := (float64(row) - float64(rows-1)/2) * 3.2
+		p.circle(x+t/2+dx, y+t/2+dy, 1, cocoa)
+	}
+}
+
+// drawPot draws a round clay pot with its bottom at the world point x,
+// bottom, potHeight world pixels tall, without a shadow.
+func drawPot(p *pen, x, bottom float64) {
+	p.ellipse(x, bottom-3.5, 5, 3.5, dirtPath)
+	p.rect(x-2.5, bottom-8, 5, 2, dirtPath)
+	p.ellipse(x, bottom-8, 3.5, 1, barkBrown)
+	p.ellipse(x-2, bottom-4.5, 1.2, 1.6, fade(white, 0.35))
+}
+
+// drawPotShadow draws the shadow of a pot whose foot is at x, y.
+func drawPotShadow(p *pen, x, y float64) {
+	p.ellipse(x, y, 5, 1.5, shadow)
+}
+
+// drawHeartItem draws a red heart lying on the map at the world point x, y, as
+// an item is drawn.
+func drawHeartItem(p *pen, x, y float64) {
+	p.ellipse(x, y+1, 4, 1.5, shadow)
+	p.circle(x-1.6, y-4.5, 2, poppyRed)
+	p.circle(x+1.6, y-4.5, 2, poppyRed)
+	p.polygon(poppyRed, x-3.5, y-4, x+3.5, y-4, x, y)
+	p.circle(x-2, y-5, 0.6, fade(white, 0.8))
+}
+
+// drawGate draws a door filling the w by h rectangle at x, y. Closed, it is
+// a wooden gate of upright planks rising 3 world pixels out of its cells,
+// with a brass plate holding a keyhole when key is true, or a flower
+// otherwise. Open, only a faint threshold is left lying flat on the ground.
+func drawGate(p *pen, x, y, w, h float64, key, open bool) {
+	if open {
+		p.rect(x, y, w, 1, fade(cocoa, 0.25))
+		p.rect(x, y+h-1, w, 1, fade(cocoa, 0.25))
+		return
+	}
+	p.rect(x, y+h-1.5, w, 1.5, shadow)
+	p.rect(x, y-3, w, h+2, barkBrown)
+	seam := fade(cocoa, 0.5)
+	for px := x + 4; px < x+w-1; px += 4 {
+		p.rect(px-0.25, y-3, 0.5, h+2, seam)
+	}
+	p.rect(x, y, w, 1.2, cocoa)
+	p.rect(x, y+h-4, w, 1.2, cocoa)
+	cx, cy := x+w/2, y+h/2-1.5
+	if !key {
+		drawFlower(p, cx, cy, petalPink)
+		return
+	}
+	p.rect(cx-2.5, cy-3, 5, 6, flowerHeart)
+	p.circle(cx, cy-0.8, 1.1, ink)
+	p.polygon(ink, cx-0.7, cy-0.5, cx+0.7, cy-0.5, cx+1, cy+2, cx-1, cy+2)
+}
+
+// mix returns the opaque colour f of the way from a to b.
+func mix(a, b color.NRGBA, f float64) color.NRGBA {
+	lerp := func(x, y uint8) uint8 {
+		return uint8(math.Round(float64(x) + (float64(y)-float64(x))*f))
+	}
+	return color.NRGBA{lerp(a.R, b.R), lerp(a.G, b.G), lerp(a.B, b.B), 0xff}
 }

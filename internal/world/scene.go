@@ -40,9 +40,23 @@ const (
 	// swingDamage is how many hit points a swing of the stick takes off each
 	// enemy it hits.
 	swingDamage = 1
+	// swingSound is the sound effect played on the tick a swing starts.
+	swingSound = "swing"
+	// hitSound is the sound effect played on a tick a swing hits at least
+	// one enemy.
+	hitSound = "hit_pop"
+	// poofSound is the sound effect played on a tick a swing defeats at
+	// least one enemy, as well as hitSound.
+	poofSound = "poof"
+	// hurtSound is the critter's "oof", played on a tick a hazard takes a
+	// petal.
+	hurtSound = "hurt"
 	// napTime is how long the critter sleeps where it lost its last petal
 	// before it wakes at a checkpoint or the map's entrance, in game time.
 	napTime = 1500 * time.Millisecond
+	// hitstopTime is how long the world holds still after a swing lands, in
+	// real tick time: three 1/60 s ticks.
+	hitstopTime = 50 * time.Millisecond
 	// bedProp is the type of the props the critter sleeps in.
 	bedProp = "bed"
 	// fightRange is how near, in world pixels, an awake, undefeated enemy's
@@ -51,6 +65,9 @@ const (
 	// fightCooldown is how long after the critter last lost a petal it is
 	// still in a fight, in game time.
 	fightCooldown = 5 * time.Second
+	// pushHold is how long, in seconds of game time, the critter must be
+	// steered against a block without a break before the block moves.
+	pushHold = 0.3
 )
 
 const (
@@ -87,7 +104,8 @@ type Interaction struct {
 
 // Scene is the world scene: a Tiled map where the critter walks around,
 // collides with solid scenery, talks to the villager or picks up the item in
-// front of it, feeds the hungry boss in reach, sleeps in the bed in front of
+// front of it, with WithWildEncounter reports the wild critter in front of it,
+// feeds the hungry boss in reach, sleeps in the bed in front of
 // it, or otherwise swings its stick at the map's enemies and its boss when
 // the paw button is pressed, picks up the items it walks over, moves to
 // another map when it walks into a warp, and meets the map's enemies and its
@@ -95,11 +113,22 @@ type Interaction struct {
 // napTime it wakes at the last checkpoint touched on this map, or else at the
 // spot it entered, with full petals. Enemies in cleared rooms stay gone; other
 // enemies and bosses reset. A boss with no stars left waits hungry until the
-// paw feeds it, then stays a friend for as long as the scene runs.
+// paw feeds it, then stays a friend for as long as the scene runs. Hits are
+// soft: a swing that lands on an enemy flashes it white with a pop, a sound
+// and a tiny hitstop, a defeated enemy poofs into flowers and hearts, and a
+// hazard taking a petal pops on the critter with an "oof". Nothing flashes
+// red and the camera never shakes.
 type Scene struct {
-	load     MapLoader
-	mapName  string // the name m was loaded under
-	m        *Map
+	load    MapLoader
+	mapName string // the name m was loaded under
+	m       *Map
+	// board holds the live puzzle pieces of m. It is built again each time
+	// the critter enters a map or wakes from a nap.
+	board *Board
+	// walls is board's collision grid: m's grid with the pieces that stand in
+	// the way solid. The critter, the villagers, the enemies, the wild
+	// critters and pointer routing all walk on it.
+	walls    *Grid
 	bounds   geom.Rect // the whole map, in world pixels
 	walkable geom.Rect // where the critter's feet may go so its box stays inside bounds
 	player   *entity.Player
@@ -163,9 +192,17 @@ type Scene struct {
 	friends map[string]bool
 	// onBefriend, when set, is told of each boss as it is befriended.
 	onBefriend func(BossBefriended)
+	// fx holds the pops and poofs under way; setMap and waking from a nap
+	// clear it.
+	fx effects
 	// swingHit holds the enemies the swing under way has already hit, so
 	// each takes at most one hit per swing.
 	swingHit []*entity.Enemy
+	// hitstop is how much of the hitstop started by a landed swing is left;
+	// while it is above zero Update skips the world step. pawHeld remembers a
+	// paw press made during the hitstop for the first tick after it.
+	hitstop time.Duration
+	pawHeld bool
 	// audio hears each map's music track and every tick's walking; nil
 	// without WithAudio.
 	audio Audio
@@ -200,6 +237,9 @@ type Scene struct {
 	lastNPC string
 	// onInteract, when set, is told of each interaction as it starts.
 	onInteract func(Interaction)
+	// onWildEncounter, when set, is told of each wild critter the paw
+	// reaches; without it wild critters are not paw targets.
+	onWildEncounter func(WildEncounter)
 
 	// itemShown and itemPicked are the sinks of WithItems; with either nil
 	// the scene shows no items. taken holds the object ids of the items
@@ -209,18 +249,40 @@ type Scene struct {
 	itemPicked func(mapName string, it ItemSpawn)
 	taken      map[int]bool
 	// dropRNG and dropPicked are the generator and sink of WithDrops; with
-	// dropRNG nil no drops are rolled. drops holds what defeated enemies and
-	// broken pots left on the current map since the critter entered it.
+	// dropRNG nil no drops are rolled. drops holds what defeated enemies left
+	// on the current map since the critter entered it.
 	dropRNG    *rand.Rand
 	dropPicked func(itemID string)
 	drops      []groundDrop
-	// potDrops is the WithPots drop table, and pots the state of each of the
-	// current map's pots on this visit, in the order of Map.Pots.
+	// potDrops is the WithPots drop table, rolled for a pot without holds
+	// when it is lifted (see lift).
 	potDrops []combat.Drop
-	pots     []potState
 	// onAreaEntered, when set, is told the name of each map the critter
 	// arrives on.
 	onAreaEntered func(mapName string)
+	// puzzleSolved and onSolved are the sinks of WithPuzzles; either may be
+	// nil.
+	puzzleSolved func(mapName, puzzleID string) bool
+	onSolved     func(mapName, puzzleID string)
+	// doorOpened and doorUnlock are the sinks of WithDoors; either may be
+	// nil.
+	doorOpened func(mapName string, objectID int) bool
+	doorUnlock func(mapName string, objectID int) bool
+
+	// pushTime is how long the critter has been steered, without a break,
+	// against the block on pushCell while facing pushFacing.
+	pushTime   float64
+	pushCell   Cell
+	pushFacing entity.Facing
+	// carrying is whether the critter carries a pot over its head, and
+	// thrown is the pot in flight, or nil. Both belong to the board: a new
+	// board drops them, and its pots stand again.
+	carrying bool
+	thrown   *thrownPot
+	// revealed holds what the pots lifted on the current board left on their
+	// cells, in the order they were lifted. It belongs to the board too: a
+	// new board forgets it, as its pots stand again.
+	revealed []potContent
 	// startAt, when resume is true, is where WithStartAt asked NewScene to
 	// put the critter's feet on the start map.
 	startAt geom.Vec
@@ -324,7 +386,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 	}
 	if rendering || s.uiImages != nil {
-		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/berry_64", "icons/hat_64", "icons/star_64", "icons/stick_64", "icons/speech_32", "icons/heart_64", "petal_full", "petal_empty"); err != nil {
+		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/berry_64", "icons/hat_64", "icons/key_64", "icons/star_64", "icons/stick_64", "icons/speech_32", "icons/heart_64", "petal_full", "petal_empty"); err != nil {
 			return nil, fmt.Errorf("world UI art: %w", err)
 		}
 	}
@@ -340,7 +402,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		return nil, fmt.Errorf("start map %q: %w", startMap, err)
 	}
 	entrance := spawn
-	if s.resume && fits(m, s.startAt) {
+	if s.resume && fits(NewBoard(m, s.boardStart(startMap, m)).Walls(), m.Size(), s.startAt) {
 		entrance = s.startAt
 	}
 	// A resumed critter did not arrive on the start map, so the area sink
@@ -358,10 +420,12 @@ func walkableArea(size geom.Vec) geom.Rect {
 	}
 }
 
-// fits reports whether the critter can stand with its feet at p on m: its
-// feet box lies inside the map and overlaps no solid cell.
-func fits(m *Map, p geom.Vec) bool {
-	return walkableArea(m.Size()).Contains(p) && m.Collision.boxOpen(critterFeet(p))
+// fits reports whether the critter can stand with its feet at p on a map of
+// size size with walls g: its feet box lies inside the map and overlaps no
+// solid cell. A puzzle board's walls make a block's cell or a closed door's
+// cell solid too.
+func fits(g *Grid, size, p geom.Vec) bool {
+	return walkableArea(size).Contains(p) && g.boxOpen(critterFeet(p))
 }
 
 // Petals returns how many petals the critter has now and the most it can
@@ -393,8 +457,9 @@ func (s *Scene) now() time.Duration {
 // spawnEnemies builds the enemies of m's enemy objects, each at its start
 // position with full hit points and the stats of the scene's preset, reading
 // the scene's clock, and asleep in Peaceful mode. On Little Explorer it leaves
-// out the objects marked explorer_only. It returns an error naming the object
-// id and the enemy id for an enemy without a definition.
+// out the objects marked explorer_only. The enemies get no walls: whoever puts
+// them in the scene gives them the scene's. It returns an error naming the
+// object id and the enemy id for an enemy without a definition.
 func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 	var enemies []*entity.Enemy
 	for _, mk := range m.Enemies() {
@@ -414,7 +479,6 @@ func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s object %d: %w", objectsLayer, mk.ObjectID, err)
 		}
-		e.Walls = m.Collision
 		if s.peaceful {
 			e.Sleep()
 		}
@@ -475,27 +539,36 @@ func (s *Scene) validateVillagerArt(m *Map) error {
 }
 
 // setMap makes m, loaded as name, the scene's map, with the critter entering
-// it at entrance and enemies and bosses as its enemies and bosses. Its
-// collision grid stops them and the villagers, its pots stand whole and
-// solid, its rooms start open and not cleared, none of its checkpoints is touched yet, and its music track is
-// asked for. It tells the area sink that the critter arrived on name when
-// arrived is true.
+// it at entrance and enemies and bosses as its enemies and bosses: its size
+// bounds the critter, the enemies and the camera, a new puzzle board is built
+// for it and the board's walls stop them, the bosses and the villagers, its
+// rooms start open and not cleared, none of its checkpoints is touched yet,
+// its npc objects replace the villagers of the map before, and its music
+// track is asked for. It tells the area sink that the critter arrived on
+// name when arrived is true.
 func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy, bosses []boss, arrived bool) {
 	size := m.Size()
 	s.mapName = name
 	s.resetRooms(m, enemies) // before s.m changes: it opens the old map's doors
-	s.resetPots(m)           // likewise for the old map's pots
 	s.m = m
 	if s.audio != nil {
 		s.audio.SetMusic(m.Music)
 	}
 	s.bounds = geom.Rect{Max: size}
 	s.walkable = walkableArea(size)
-	s.player.Walls = m.Collision
+	s.buildBoard()
+	s.player.Walls = s.walls
 	s.player.Place(entrance)
 	s.entrance = entrance
 	s.enemies = enemies
+	for _, e := range enemies {
+		e.Walls = s.walls
+	}
 	s.bosses = bosses
+	for _, b := range bosses {
+		b.grub.Walls = s.walls
+	}
+	s.fx.reset()
 	s.resetWildCritters()
 	// A tapped villager or enemy belongs to the map before.
 	s.tapTarget = nil
@@ -508,7 +581,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 		// is the same every time the map is entered.
 		rng := rand.New(rand.NewPCG(uint64(sp.ObjectID), 0))
 		n := entity.NewNPC(sp.ID, sp.Pos, sp.Area, rng)
-		n.Walls = m.Collision
+		n.Walls = s.walls
 		s.npcs = append(s.npcs, n)
 		if art, ok := s.villagerArt[n.ID]; ok {
 			s.villagerAnim = append(s.villagerAnim, anim.NewAnimator(art.character))
@@ -521,6 +594,61 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	s.drops = s.drops[:0]
 	if arrived && s.onAreaEntered != nil {
 		s.onAreaEntered(name)
+	}
+}
+
+// boardStart returns how the board of m, loaded as name, starts: with the key
+// doors the doorOpened sink remembers open and the puzzles the puzzleSolved
+// sink remembers solved.
+func (s *Scene) boardStart(name string, m *Map) BoardStart {
+	var start BoardStart
+	if s.doorOpened != nil {
+		for _, p := range m.Puzzles() {
+			if p.Kind == Door && p.Key && s.doorOpened(name, p.ObjectID) {
+				start.OpenDoors = append(start.OpenDoors, p.ObjectID)
+			}
+		}
+	}
+	if s.puzzleSolved != nil {
+		seen := make(map[string]bool)
+		for _, p := range m.Puzzles() {
+			if !p.Kind.solves() || seen[p.Puzzle] {
+				continue
+			}
+			seen[p.Puzzle] = true
+			if s.puzzleSolved(name, p.Puzzle) {
+				start.Solved = append(start.Solved, p.Puzzle)
+			}
+		}
+	}
+	return start
+}
+
+// buildBoard builds the puzzle board of the current map, starting with the
+// puzzles the solved sink of WithPuzzles reports for it already solved and
+// the key doors the opened sink of WithDoors reports open, makes the board's
+// grid the scene's walls, forgets a push under way, drops a carried or flying
+// pot, forgets what lifted pots left behind and hands any puzzle solved by the map's own layout to
+// the onSolved sink. Whoever calls it gives the new walls to everything that
+// walks.
+func (s *Scene) buildBoard() {
+	s.board = NewBoard(s.m, s.boardStart(s.mapName, s.m))
+	s.walls = s.board.Walls()
+	s.pushTime = 0
+	s.carrying = false
+	s.thrown = nil
+	s.revealed = s.revealed[:0]
+	s.planned = false
+	s.reportSolved()
+}
+
+// reportSolved hands every puzzle id the board has newly solved to the
+// onSolved sink, with the map's name.
+func (s *Scene) reportSolved() {
+	for _, id := range s.board.TakeSolved() {
+		if s.onSolved != nil {
+			s.onSolved(s.mapName, id)
+		}
 	}
 }
 
@@ -558,29 +686,50 @@ func (s *Scene) followWarp() error {
 // Update moves the critter, the villagers, the enemies, the bosses and the
 // camera by one tick, starts an interaction when the critter reaches a
 // villager it was tapped towards, swings at an enemy it was tapped towards
-// once in reach until the enemy is defeated, moves the critter to another map
-// when its feet end the tick inside a warp, and picks up every shown item and
-// ground drop its feet are then within entity.PickupReach of. A swing under
-// way hits every enemy its box touches, once per swing, and a sulking boss it touches (see
-// updateBosses), breaks every whole pot it touches (see breakPots), and the
-// critter's animator
-// shows the swing until it ends. Enemy and boss hazards touching the critter
-// take its petals, after which the animator shows the hurt action for the
-// invulnerability second (a swing takes its place while under way). From the
-// tick they take the last one the critter naps where it is for napTime,
-// showing the nap action, with move, pointer and paw input ignored and no
-// swing hitting; then it wakes at its last checkpoint or the map's entrance.
-// Cleared rooms stay cleared, while other rooms and bosses reset. Out of a
-// fight (see fighting) the tick's game time counts toward regrowing a petal,
-// one per combat.RegrowEvery up to the maximum; in a fight or a nap the time
-// counted so far is kept. The scene's audio, if any, hears whether the
-// critter walked this tick. It returns an error when that warp's target map
-// or spawn does not exist, or the map has an enemy without a definition or an
-// unknown boss.
+// once in reach until the enemy is defeated, moves a thrown pot on, pushes a
+// block the critter has been steered against for pushHold seconds unless it
+// carries a pot or naps, presses the step tile its feet moved onto, tells the
+// onSolved sink of each puzzle solved, moves the critter to another map when
+// its feet end the tick inside a warp, and picks up every shown item, every
+// shown heart or item a lifted pot left behind, and every ground drop its
+// feet are then within entity.PickupReach of. A swing under way hits every enemy its box
+// touches, once per swing, and a sulking boss it touches (see updateBosses),
+// and the critter's animator shows the swing until it ends. Enemy and boss
+// hazards touching the critter take its petals, after which the animator
+// shows the hurt action for the invulnerability second (a swing takes its
+// place while under way). From the tick they take the last one the critter
+// naps where it is for napTime, showing the nap action, with move, pointer
+// and paw input ignored and no swing hitting; then it wakes at its last
+// checkpoint or the map's entrance. Cleared rooms stay cleared, while other
+// rooms, bosses and unsolved puzzles reset. Out of a fight (see fighting)
+// the tick's game time counts toward regrowing a petal, one per
+// combat.RegrowEvery up to the maximum; in a fight or a nap the time counted
+// so far is kept. The scene's audio, if any, hears
+// whether the critter walked this tick, and plays the sounds of a swing
+// starting, a swing hitting or defeating enemies and a hazard taking a petal
+// (see startSwing, updateEnemies and hurtCritter), each at most once per
+// tick. Each enemy a swing hits and the critter, when a hazard takes a petal,
+// get a pop of particles, and each defeated enemy a poof of flowers and
+// hearts; they age by f.DT every tick. On the tick a swing hits at least one
+// enemy a hitstop of hitstopTime starts: for the ticks it lasts the world
+// step is skipped, so the game clock, the critter, its swing, the enemies,
+// bosses, villagers and wild critters hold still, while the pops and poofs
+// keep ageing, the audio hears a tick without walking and the camera follows
+// the view size. A paw press during the hitstop is acted on in the first tick
+// after it, and the pointer's press state is left as it was, so a press made
+// during the hitstop still counts as one afterwards. It returns an error when
+// that warp's target map or spawn does not exist, or the map has an enemy
+// without a definition or an unknown boss.
 func (s *Scene) Update(f engine.Frame) error {
+	s.fx.update(f.DT)
+	if s.hitstop > 0 {
+		s.holdStill(f)
+		return nil
+	}
 	before := s.now()
 	s.elapsed += f.DT
 	in := f.Input
+	from, onGrid := s.feetCell()
 	pressed := in.Pointing && !s.wasPointing
 	s.wasPointing = in.Pointing
 	if !in.Pointing {
@@ -594,19 +743,30 @@ func (s *Scene) Update(f engine.Frame) error {
 		move = geom.Vec{}
 	} else {
 		chasing = s.steer(in, pressed)
-		if in.Paw {
+		if in.Paw || s.pawHeld {
 			s.paw()
 		}
 	}
+	s.pawHeld = false
 	// The swing box is live on every tick a swing is under way at the start
 	// of, the tick it starts and the tick it ends included, unless the
 	// critter is napping.
 	swinging := s.player.Swinging() && !napping
 	s.player.Update(f.DT, move, s.walkable)
+	s.flyThrown(f.DT)
+	if napping {
+		// A napping critter pushes nothing.
+		s.pushTime = 0
+	} else {
+		s.pushByWalking(in, f.DT)
+	}
+	s.stepFrom(from, onGrid)
+	s.reportSolved()
 	if err := s.followWarp(); err != nil {
 		return err
 	}
 	s.pickUpUnderfoot()
+	s.pickUpRevealed()
 	s.pickUpDrops()
 	s.updateWildCritters(f.DT)
 	if s.tapTarget != nil && !s.reachTapTarget() {
@@ -631,7 +791,6 @@ func (s *Scene) Update(f engine.Frame) error {
 	}
 	s.updateEnemies(swinging)
 	s.updateBosses(swinging)
-	s.breakPots(swinging)
 	s.updateRooms()
 	s.touchCheckpoint()
 	if s.health.Napping() {
@@ -653,10 +812,237 @@ func (s *Scene) Update(f engine.Frame) error {
 	s.action, s.actionTime = s.pickAction()
 	s.animator.SetAction(s.action, s.actionTime)
 
-	s.viewSize = geom.Vec{X: float64(f.View.W), Y: float64(f.View.H)}
-	focus := s.player.Pos.Sub(geom.Vec{Y: focusLift})
-	s.camera = engine.SmoothCameraFor(focus, f.View.W, f.View.H, s.bounds, f.View.Scale)
+	s.follow(f.View)
 	return nil
+}
+
+// pushByWalking pushes the block the critter is steered against once it has
+// been steered against it for pushHold seconds of game time without a break.
+// The critter is steered against a block when it is steered this tick (see
+// steering), did not move, and the block is what stops it the way the
+// steering faces it (see blockStopping). Each push starts the time over, so
+// the critter has to catch up with the block and be stopped by it for
+// pushHold seconds again before it moves on. Anything else is a break, and
+// a critter carrying a pot never pushes.
+func (s *Scene) pushByWalking(in engine.Input, dt float64) {
+	dir, byPointer := s.steering(in)
+	if s.carrying || dir.IsZero() || s.player.Moved() || s.walls == nil || s.walls.TileSize <= 0 {
+		s.pushTime = 0
+		return
+	}
+	f := s.player.Facing.Toward(dir)
+	ahead, ok := s.blockStopping(f, byPointer)
+	if !ok {
+		s.pushTime = 0
+		return
+	}
+	if s.pushTime > 0 && (ahead != s.pushCell || f != s.pushFacing) {
+		s.pushTime = 0
+	}
+	s.pushCell, s.pushFacing = ahead, f
+	// A held pointer does not turn the critter while it stands; it leans
+	// into the block it pushes.
+	s.player.Facing = f
+	s.pushTime += dt
+	if s.pushTime < pushHold {
+		return
+	}
+	s.pushTime = 0
+	s.push(ahead, f)
+}
+
+// touchSlack is how far, in world pixels, blockStopping looks past the
+// leading edge of the critter's feet box. Grid.Slide leaves the box flush
+// against what stops it, give or take rounding.
+const touchSlack = 0.5
+
+// blockStopping returns the cell of the block that stops the critter going
+// towards f, and false when no block does. It looks at the cells just past
+// the leading edge of the critter's feet box, across every row (or column)
+// the box overlaps, since the box is stopped by any of them: exactly one of
+// them must hold a block and none of the others may be solid, so a block
+// that moves frees the critter's way. The box may overlap two rows (or
+// columns) and its middle need not be in line with the block.
+//
+// A held pointer on a block does not walk the critter up against it: the
+// route ends in the middle of the cell next to it, a few pixels short. So
+// with byPointer the leading edge is first moved up to the side of the cell
+// it is in.
+func (s *Scene) blockStopping(f entity.Facing, byPointer bool) (Cell, bool) {
+	box := s.player.Box()
+	t := s.walls.TileSize
+	lead := func(v float64, up bool) float64 {
+		if !byPointer {
+			return v
+		}
+		if up {
+			return math.Ceil(v/t) * t
+		}
+		return math.Floor(v/t) * t
+	}
+	edge := box
+	switch f {
+	case entity.FacingRight:
+		x := lead(box.Max.X, true)
+		edge.Min.X, edge.Max.X = x, x+touchSlack
+	case entity.FacingLeft:
+		x := lead(box.Min.X, false)
+		edge.Min.X, edge.Max.X = x-touchSlack, x
+	case entity.FacingUp:
+		y := lead(box.Min.Y, false)
+		edge.Min.Y, edge.Max.Y = y-touchSlack, y
+	default:
+		y := lead(box.Max.Y, true)
+		edge.Min.Y, edge.Max.Y = y, y+touchSlack
+	}
+	var found Cell
+	blocks := 0
+	c0, r0, c1, r1 := s.walls.cellRange(edge)
+	for row := r0; row <= r1; row++ {
+		for col := c0; col <= c1; col++ {
+			c := Cell{Col: col, Row: row}
+			switch {
+			case s.board.blockAt(c) >= 0:
+				found = c
+				blocks++
+			case s.walls.Solid(col, row):
+				return Cell{}, false
+			}
+		}
+	}
+	return found, blocks == 1
+}
+
+// steering returns the way the critter is steered this tick: the stick or
+// keys when they are used, or else, while a held pointer walks the critter
+// and points outside the cell it stands in, from its feet towards the
+// pointer, with byPointer true. It is zero when the critter is not steered.
+func (s *Scene) steering(in engine.Input) (dir geom.Vec, byPointer bool) {
+	if !in.Move.IsZero() {
+		return in.Move, false
+	}
+	if !in.Pointing || s.awaitRelease || s.tapTarget != nil || s.walls == nil || s.walls.TileSize <= 0 {
+		return geom.Vec{}, false
+	}
+	p := s.walkable.Clamp(s.camera.Add(in.Point))
+	if s.walls.cellAt(p) == s.standingCell() {
+		return geom.Vec{}, false
+	}
+	return p.Sub(s.player.Pos), true
+}
+
+// standingCell returns the cell holding the middle of the critter's feet
+// box.
+func (s *Scene) standingCell() Cell {
+	box := s.player.Box()
+	return s.walls.cellAt(box.Min.Add(box.Max).Scale(0.5))
+}
+
+// push pushes the block on cell c one cell towards f and reports whether it
+// moved. A route planned for the pointer before the push is planned again.
+func (s *Scene) push(c Cell, f entity.Facing) bool {
+	if !s.board.Push(c, f) {
+		return false
+	}
+	s.planned = false
+	return true
+}
+
+// pawPiece is a puzzle piece the paw can act on: a push block on the cell it
+// stands on now, a mushroom, a standing pot or a closed key door. It covers
+// the cells from at to last, both inclusive; only a door covers more than
+// one.
+type pawPiece struct {
+	kind     PieceKind
+	objectID int
+	at, last Cell
+}
+
+// pieceInFront returns the puzzle piece the paw would act on, picked with
+// entity.PickInteractable on the point of each piece's cells nearest the
+// critter's feet, as for the bed, and false when there is none.
+func (s *Scene) pieceInFront() (pawPiece, bool) {
+	if s.walls == nil || s.walls.TileSize <= 0 {
+		return pawPiece{}, false
+	}
+	var pieces []pawPiece
+	for _, bl := range s.board.blocks {
+		pieces = append(pieces, pawPiece{kind: PushBlock, objectID: bl.piece.ObjectID, at: bl.at, last: bl.at})
+	}
+	for _, op := range s.board.ordered {
+		if op.piece.Kind == Mushroom {
+			pieces = append(pieces, pawPiece{kind: Mushroom, objectID: op.piece.ObjectID, at: op.piece.Min, last: op.piece.Min})
+		}
+	}
+	for _, p := range s.board.pots {
+		if !p.lifted {
+			pieces = append(pieces, pawPiece{kind: Pot, objectID: p.piece.ObjectID, at: p.piece.Min, last: p.piece.Min})
+		}
+	}
+	for _, d := range s.board.doors {
+		if d.piece.Key && !d.open {
+			pieces = append(pieces, pawPiece{kind: Door, objectID: d.piece.ObjectID, at: d.piece.Min, last: d.piece.Max})
+		}
+	}
+	if len(pieces) == 0 {
+		return pawPiece{}, false
+	}
+	t := s.walls.TileSize
+	points := make([]geom.Vec, len(pieces))
+	for i, p := range pieces {
+		points[i] = cellsRect(p.at, p.last, t).Clamp(s.player.Pos)
+	}
+	i, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, points)
+	if !ok {
+		return pawPiece{}, false
+	}
+	return pieces[i], true
+}
+
+// stepFrom presses the step tile, if any, on the cell under the critter's
+// feet (see standingCell) when that is another cell than from, the one they
+// were in at the start of the tick; onGrid is false when the map had no grid
+// then, and nothing is pressed. Standing or walking about inside one
+// cell never presses its tile again.
+func (s *Scene) stepFrom(from Cell, onGrid bool) {
+	if !onGrid {
+		return
+	}
+	if c, _ := s.feetCell(); c != from {
+		s.board.Step(c)
+	}
+}
+
+// feetCell returns standingCell, and false when the map has no grid to
+// stand on.
+func (s *Scene) feetCell() (Cell, bool) {
+	if s.walls == nil || s.walls.TileSize <= 0 {
+		return Cell{}, false
+	}
+	return s.standingCell(), true
+}
+
+// holdStill is a tick of the hitstop: it counts the hitstop down by f.DT,
+// remembers a paw press for after it, tells the audio of a tick without
+// walking and keeps the camera on the critter for the view's size. Nothing
+// else in the world moves, the game clock included.
+func (s *Scene) holdStill(f engine.Frame) {
+	s.hitstop -= time.Duration(math.Round(f.DT * float64(time.Second)))
+	if f.Input.Paw {
+		s.pawHeld = true
+	}
+	if s.audio != nil {
+		s.audio.Tick(f.DT, false)
+	}
+	s.follow(f.View)
+}
+
+// follow sets the view size to view's and moves the camera toward the
+// critter's body.
+func (s *Scene) follow(view engine.View) {
+	s.viewSize = geom.Vec{X: float64(view.W), Y: float64(view.H)}
+	focus := s.player.Pos.Sub(geom.Vec{Y: focusLift})
+	s.camera = engine.SmoothCameraFor(focus, view.W, view.H, s.bounds, view.Scale)
 }
 
 // pickAction returns the action the animator shows on top of idle and walk,
@@ -686,7 +1072,7 @@ func (s *Scene) pickAction() (string, float64) {
 // the critter's box fits in p's cell.
 func (s *Scene) walkToPointer(p geom.Vec) {
 	tap := s.walkable.Clamp(p)
-	g := s.m.Collision
+	g := s.walls
 	if g == nil || g.TileSize <= 0 {
 		s.player.WalkTo(tap)
 		return
@@ -835,21 +1221,49 @@ func (s *Scene) reachTapTarget() bool {
 	return true
 }
 
-// paw starts an interaction with the villager or picks up the item the
-// critter would pick, feeds a hungry boss within entity.InteractReach when
-// there is none, sleeps when there is neither and a bed is in front of it, or
-// otherwise swings the stick, aimed by combat.Aim along the facing at the
-// live enemies. A swing is not started while one is under way.
+// paw throws the pot the critter carries, whatever is in front of it.
+// Otherwise it acts on what pawTarget picks: it starts an interaction with a
+// villager, picks up an item or reports a wild critter to the wild encounter
+// sink. With none of them in reach it feeds a hungry boss within
+// entity.InteractReach. When there is none of these it acts on the puzzle
+// piece in front of it (see pieceInFront): it pushes a block one cell the way
+// it faces, lights a mushroom, lifts a pot or asks to unlock a key door. A
+// block that cannot move, a mushroom of a solved puzzle, or a key door that
+// stays locked, is still what the paw acts on: nothing else happens. With no
+// piece in front it sleeps when a bed is in front of it, or otherwise swings
+// the stick, aimed by combat.Aim along the facing at the live enemies. A
+// swing is not started while one is under way.
 func (s *Scene) paw() {
-	if i, isItem, ok := s.pawTarget(); ok {
-		if isItem {
-			s.pickUp(s.m.items[i])
-		} else {
-			s.interact(s.npcs[i])
-		}
+	if s.carrying {
+		s.throw()
+		return
+	}
+	switch kind, i := s.pawTarget(); kind {
+	case pawVillager:
+		s.interact(s.npcs[i])
+		return
+	case pawItem:
+		s.pickUp(s.m.items[i])
+		return
+	case pawWild:
+		w := s.wild[i]
+		s.onWildEncounter(WildEncounter{ID: w.id, Species: w.species})
 		return
 	}
 	if s.feedBoss() {
+		return
+	}
+	if p, ok := s.pieceInFront(); ok {
+		switch p.kind {
+		case PushBlock:
+			s.push(p.at, s.player.Facing)
+		case Mushroom:
+			s.board.Light(p.objectID)
+		case Pot:
+			s.lift(p.objectID, p.at)
+		case Door:
+			s.unlock(p.objectID)
+		}
 		return
 	}
 	if s.bedInReach() {
@@ -869,12 +1283,138 @@ func (s *Scene) paw() {
 	s.startSwing(combat.Aim(s.player.SwingOrigin(), s.player.Facing.Dir(), targets))
 }
 
-// startSwing swings the stick along dir, with no enemy hit by it yet, unless
-// a swing is under way.
+// startSwing swings the stick along dir, with no enemy hit by it yet, and
+// plays swingSound, unless a swing is under way.
 func (s *Scene) startSwing(dir geom.Vec) {
 	if s.player.Swing(dir) {
 		s.swingHit = s.swingHit[:0]
+		s.playSound(swingSound)
 	}
+}
+
+// lift lifts the standing pot with object id objectID, on cell c: the cell
+// opens, the critter carries the pot, and what it hid is left on the cell. A
+// pot with holds hid exactly that; a pot without holds rolls the WithPots
+// drop table with the WithDrops generator and leaves each item rolled, and
+// nothing without either option.
+func (s *Scene) lift(objectID int, c Cell) {
+	holds, ok := s.board.Lift(objectID)
+	if !ok {
+		return
+	}
+	s.carrying = true
+	s.planned = false
+	t := s.walls.TileSize
+	pos := geom.Vec{X: (float64(c.Col) + 0.5) * t, Y: (float64(c.Row) + 0.5) * t}
+	if holds == "" {
+		if s.dropRNG == nil {
+			return
+		}
+		for _, id := range combat.RollDrops(s.potDrops, s.dropRNG) {
+			s.revealed = append(s.revealed, potContent{
+				item:   ItemSpawn{ObjectID: objectID, ItemID: id, Pos: pos},
+				heart:  id == heartDrop,
+				rolled: true,
+			})
+		}
+		return
+	}
+	s.revealed = append(s.revealed, potContent{
+		item:  ItemSpawn{ObjectID: objectID, ItemID: holds, Pos: pos},
+		heart: holds == heartHolds,
+	})
+}
+
+// heartHolds is what a pot's holds property says when the pot hides a heart.
+const heartHolds = "heart"
+
+// potContent is what a lifted pot left on its cell: a heart, or a catalog
+// item as an ItemSpawn with the pot's object id and the middle of its cell.
+// rolled is set when it came from the WithPots drop table rather than the
+// pot's holds, and gone once the critter has picked it up.
+type potContent struct {
+	item   ItemSpawn
+	heart  bool
+	rolled bool
+	gone   bool
+}
+
+// revealedShown reports whether r lies on its cell now: a heart or a rolled
+// item until it is picked up, an item from holds only while itemAvailable
+// says so for its ItemSpawn.
+func (s *Scene) revealedShown(r potContent) bool {
+	if r.gone {
+		return false
+	}
+	return r.heart || r.rolled || s.itemAvailable(r.item)
+}
+
+// pickUpRevealed picks up every shown heart or item a lifted pot left behind
+// that the critter's feet are within entity.PickupReach of, in the order
+// the pots were lifted. A heart restores one petal, never above the maximum,
+// and is used up even at full petals; an item from holds goes to the picked
+// sink as pickUp hands it. What the pot rolled is picked up like a ground
+// drop: a heart also plays heartPickupSound, and an item goes to the
+// WithDrops picked sink and plays pickupSound.
+func (s *Scene) pickUpRevealed() {
+	for i := range s.revealed {
+		r := &s.revealed[i]
+		if r.item.Pos.Sub(s.player.Pos).Len() > entity.PickupReach || !s.revealedShown(*r) {
+			continue
+		}
+		r.gone = true
+		switch {
+		case r.heart:
+			s.health.Heal(1)
+			if r.rolled {
+				s.playSound(heartPickupSound)
+			}
+		case r.rolled:
+			if s.dropPicked != nil {
+				s.dropPicked(r.item.ItemID)
+			}
+			s.playSound(pickupSound)
+		default:
+			s.pickUp(r.item)
+		}
+	}
+}
+
+// unlock asks the unlock sink of WithDoors to unlock the closed key door with
+// object id objectID, and opens it on the board only when the sink says yes.
+// Without the sink the door stays closed.
+func (s *Scene) unlock(objectID int) {
+	if s.doorUnlock == nil || !s.doorUnlock(s.mapName, objectID) {
+		return
+	}
+	if s.board.Unlock(objectID) {
+		s.planned = false
+	}
+}
+
+// throw throws the carried pot from the critter's feet the way it faces; the
+// critter carries nothing from now on. A pot still in flight from an earlier
+// throw is replaced.
+func (s *Scene) throw() {
+	s.carrying = false
+	s.thrown = throwPot(s.player.Pos, s.player.Facing)
+}
+
+// flyThrown moves the thrown pot on by dt seconds and drops it once it has
+// broken.
+func (s *Scene) flyThrown(dt float64) {
+	if s.thrown == nil {
+		return
+	}
+	s.thrown.fly(dt, s.walls, s.bounds)
+	if s.thrown.broken {
+		s.thrown = nil
+	}
+}
+
+// Carrying reports whether the critter carries a pot over its head.
+func (s *Scene) Carrying() bool {
+	return s.carrying
 }
 
 // bedInReach reports whether the paw would reach a bed: a prop of type bed
@@ -912,6 +1452,34 @@ func (s *Scene) TimeOfDay() critter.TimeOfDay {
 	return s.timeOfDay
 }
 
+// MapName returns the name of the map the critter is on, as the map loader
+// knows it, for example "village".
+func (s *Scene) MapName() string {
+	return s.mapName
+}
+
+// PlayerPos returns where the critter's feet are, in world pixels.
+func (s *Scene) PlayerPos() geom.Vec {
+	return s.player.Pos
+}
+
+// ViewRect returns the part of the map the camera showed on the last tick,
+// in world pixels. It is empty before the first Update.
+func (s *Scene) ViewRect() geom.Rect {
+	return geom.Rect{Min: s.camera, Max: s.camera.Add(s.viewSize)}
+}
+
+// NPCPos returns where the feet of the villager id are now on the current
+// map, in world pixels, and false when no villager of the map has that id.
+func (s *Scene) NPCPos(id string) (geom.Vec, bool) {
+	for _, n := range s.npcs {
+		if n.ID == id {
+			return n.Pos, true
+		}
+	}
+	return geom.Vec{}, false
+}
+
 // pickVillager returns the index in s.npcs of the villager the paw would
 // interact with now, and false when there is none.
 func (s *Scene) pickVillager() (int, bool) {
@@ -925,34 +1493,52 @@ func (s *Scene) pickVillager() (int, bool) {
 	return entity.PickInteractable(s.player.Pos, s.player.Facing, feet)
 }
 
+// pawKind is the kind of thing the paw would act on.
+type pawKind int
+
+const (
+	pawNothing pawKind = iota
+	pawVillager
+	pawItem
+	pawWild
+)
+
 // pawTarget returns what the paw would act on now, picked with
-// entity.PickInteractable among the villagers and the shown items, a
-// villager winning on equal distance: the index in s.npcs of a villager, or,
-// with isItem true, the index in the map's items of an item. ok is false
+// entity.PickInteractable among the villagers, the shown items and, with
+// WithWildEncounter, the wild critters; on equal distance a villager wins
+// over an item and an item over a wild critter. i is the index of the target
+// in s.npcs, in the map's items or in s.wild, by kind; kind is pawNothing
 // when there is nothing.
-func (s *Scene) pawTarget() (i int, isItem bool, ok bool) {
-	feet := make([]geom.Vec, 0, len(s.npcs)+len(s.m.items))
-	for _, n := range s.npcs {
-		feet = append(feet, n.Pos)
+func (s *Scene) pawTarget() (kind pawKind, i int) {
+	feet := make([]geom.Vec, 0, len(s.npcs)+len(s.m.items)+len(s.wild))
+	var kinds []pawKind // the kind of each candidate in feet
+	var index []int     // its index in s.npcs, s.m.items or s.wild
+	add := func(k pawKind, j int, pos geom.Vec) {
+		feet = append(feet, pos)
+		kinds = append(kinds, k)
+		index = append(index, j)
 	}
-	var items []int // the index in s.m.items of each item in feet
+	for j, n := range s.npcs {
+		add(pawVillager, j, n.Pos)
+	}
 	for j, it := range s.m.items {
 		if s.itemAvailable(it) {
-			feet = append(feet, it.Pos)
-			items = append(items, j)
+			add(pawItem, j, it.Pos)
+		}
+	}
+	if s.onWildEncounter != nil {
+		for j, w := range s.wild {
+			add(pawWild, j, w.Pos)
 		}
 	}
 	if len(feet) == 0 {
-		return 0, false, false
+		return pawNothing, 0
 	}
 	k, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, feet)
 	if !ok {
-		return 0, false, false
+		return pawNothing, 0
 	}
-	if k < len(s.npcs) {
-		return k, false, true
-	}
-	return items[k-len(s.npcs)], true, true
+	return kinds[k], index[k]
 }
 
 // itemAvailable reports whether it, an item of the current map, lies there
@@ -1009,13 +1595,15 @@ func (s *Scene) TakeInteraction() (Interaction, bool) {
 // updateEnemies steps every enemy toward the critter, hits each enemy whose
 // hurt-box the swing box touches for 1 damage when swinging is true and the
 // swing has not hit it yet, lets each hazard that touches the critter's
-// hurt-box hit it for the enemy's damage, recording the time of a hit that
-// takes petals for the hurt action, and of one that takes the last petal for
-// the nap, rolls the drops of each enemy on the tick it is defeated (see
-// rollDrops), and drops the enemies that have run off after their defeat.
+// hurt-box hit it for the enemy's damage (see hurtCritter), and drops the
+// enemies that have run off after their defeat, rolling the drops of each
+// enemy on the tick it is defeated (see rollDrops). On a tick the swing hits at
+// least one enemy it plays hitSound once, and poofSound once as well when at
+// least one of them is defeated, and starts a hitstop of hitstopTime.
 func (s *Scene) updateEnemies(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
+	hit, defeated := false, false
 	kept := s.enemies[:0]
 	for _, e := range s.enemies {
 		e.Update(s.player.Pos, s.walkable)
@@ -1023,6 +1611,12 @@ func (s *Scene) updateEnemies(swinging bool) {
 			wasDefeated := e.Defeated()
 			if e.Hit(swingDamage) {
 				s.swingHit = append(s.swingHit, e)
+				hit = true
+				s.fx.add(burstPop, rectCenter(e.HurtBox()))
+				if e.Defeated() {
+					defeated = true
+					s.fx.add(burstPoof, rectCenter(e.Box()))
+				}
 			}
 			if !wasDefeated && e.Defeated() {
 				s.rollDrops(e.Def().Drops, e.Pos)
@@ -1030,7 +1624,7 @@ func (s *Scene) updateEnemies(swinging bool) {
 		}
 		for _, h := range e.Hazards() {
 			if combat.Overlap(h, hurt) {
-				s.hitCritter(e.Def().Damage)
+				s.hurtCritter(e.Def().Damage)
 			}
 		}
 		if !e.Gone() {
@@ -1039,15 +1633,38 @@ func (s *Scene) updateEnemies(swinging bool) {
 	}
 	clear(s.enemies[len(kept):])
 	s.enemies = kept
+	if hit {
+		s.playSound(hitSound)
+		s.hitstop = hitstopTime
+	}
+	if defeated {
+		s.playSound(poofSound)
+	}
+}
+
+// hurtCritter lets a hazard hit the critter for damage. A hit that takes
+// petals records its time for the hurt action and the fight cooldown (see
+// fighting), and plays hurtSound; one that
+// takes the last petal also records its time for the nap. During the
+// invulnerability second after a hit the hazard does nothing, so hurtSound
+// plays at most once per tick.
+func (s *Scene) hurtCritter(damage int) {
+	if !s.health.Hit(damage) {
+		return
+	}
+	s.hurt, s.hurtAt = true, s.now()
+	s.fx.add(burstPop, rectCenter(s.player.HurtBox()))
+	if s.health.Napping() {
+		s.napAt = s.now()
+	}
+	s.playSound(hurtSound)
 }
 
 // updateBosses steps every boss toward the critter, hits each boss whose
 // hurt-box the swing box touches for swingDamage when swinging is true (a
 // boss takes a hit only while it sulks, and the hit ends the sulk, so a
 // swing lands at most once), and lets each hazard touching the critter's
-// hurt-box hit it for combat.GrubDamage, recording a hit that takes
-// petals for the hurt action, and of one that takes the last petal for the
-// nap.
+// hurt-box hit it for combat.GrubDamage (see hurtCritter).
 func (s *Scene) updateBosses(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
@@ -1058,22 +1675,9 @@ func (s *Scene) updateBosses(swinging bool) {
 		}
 		for _, h := range b.grub.Hazards() {
 			if combat.Overlap(h, hurt) {
-				s.hitCritter(combat.GrubDamage)
+				s.hurtCritter(combat.GrubDamage)
 			}
 		}
-	}
-}
-
-// hitCritter lets a hazard hit the critter for damage. A hit that takes
-// petals records its time for the hurt action and the fight cooldown (see
-// fighting), and one that takes the last petal records it for the nap.
-func (s *Scene) hitCritter(damage int) {
-	if !s.health.Hit(damage) {
-		return
-	}
-	s.hurt, s.hurtAt = true, s.now()
-	if s.health.Napping() {
-		s.napAt = s.now()
 	}
 }
 
@@ -1151,9 +1755,11 @@ func (s *Scene) BossStars() (left, total int, ok bool) {
 }
 
 // nap wakes the critter at the last checkpoint touched on this map visit, or
-// else at the entrance. Cleared rooms stay cleared; other rooms open and take
-// their fresh enemies. Every boss is rebuilt, and a befriended one stays a
-// friend. Pointer walking waits for a release after the nap.
+// else at the entrance, with full petals. Cleared rooms stay cleared; other
+// rooms open and take their fresh enemies. Every boss is rebuilt, and a
+// befriended one stays a friend. The map's puzzle board is rebuilt too, so
+// unsolved puzzles start over. Pointer walking waits for a release after the
+// nap.
 func (s *Scene) nap() error {
 	if s.now()-s.napAt < napTime {
 		s.player.Place(s.player.Pos)
@@ -1169,11 +1775,26 @@ func (s *Scene) nap() error {
 	if err != nil {
 		return fmt.Errorf("map %q: %w", s.mapName, err)
 	}
+	s.buildBoard()
+	s.player.Walls = s.walls
+	for _, n := range s.npcs {
+		n.Walls = s.walls
+	}
+	for _, w := range s.wild {
+		w.Walls = s.walls
+	}
 	s.player.Place(s.wakePoint())
 	// A tapped villager is no longer walked to after a nap.
 	s.tapTarget = nil
 	s.enemies = s.napRooms(enemies)
+	for _, e := range s.enemies {
+		e.Walls = s.walls
+	}
 	s.bosses = bosses
+	for _, b := range bosses {
+		b.grub.Walls = s.walls
+	}
+	s.fx.reset()
 	s.health.Wake()
 	s.awaitRelease = true
 	return nil
@@ -1195,11 +1816,12 @@ func (s *Scene) NightTint() bool {
 	return s.timeOfDay == critter.Night && !s.m.Dark
 }
 
-// DrawWorld draws the ground and decor layers, room doors, props, whole pots,
-// checkpoint sunflowers, items, ground drops, villagers, wild critters, enemies and
-// bosses back to front by the Y of their feet (see drawOrder), then the
-// enemies' spores, the bosses' glow-blobs and the above layer. Night tint
-// and map darkness are drawn over the world.
+// DrawWorld draws the ground and decor layers, room doors, props, checkpoint
+// sunflowers, items, ground drops, puzzle pieces, the critter with the pot it carries,
+// villagers, wild critters, enemies and bosses back to front by the Y of
+// their feet (see drawOrder), then the enemies' spores, the bosses'
+// glow-blobs, the pops and poofs under way (see drawEffects) and the above
+// layer. Night tint and map darkness are drawn over the world.
 func (s *Scene) DrawWorld(c engine.Canvas) {
 	c.Image.Fill(ink)
 	s.pen.begin(c, s.camera)
@@ -1215,8 +1837,6 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 		switch a.kind {
 		case actorProp:
 			drawProp(&s.pen, s.scenery, s.m, props.Objects[a.i], elapsed)
-		case actorPot:
-			s.drawPot(s.pots[a.i].pot)
 		case actorCheckpoint:
 			drawSunflowerAt(&s.pen, s.scenery, s.checkpoint.areas[a.i], s.m.TileSize)
 		case actorPlayer:
@@ -1242,6 +1862,27 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 		case actorItem:
 			it := s.m.items[a.i]
 			s.drawItem(it.ItemID, it.Pos)
+		case actorPiece:
+			s.drawPiece(s.m.puzzles[a.i])
+		case actorBlock:
+			t := s.walls.TileSize
+			at := s.board.blocks[a.i].at
+			drawPushBlock(&s.pen, float64(at.Col)*t, float64(at.Row)*t, t)
+		case actorContent:
+			r := s.revealed[a.i]
+			if r.heart {
+				drawHeartItem(&s.pen, r.item.Pos.X, r.item.Pos.Y)
+			} else {
+				s.drawItem(r.item.ItemID, r.item.Pos)
+			}
+		case actorThrown:
+			// The pot leaves the critter's paws at carrying height and
+			// sinks towards the ground as it flies.
+			tp := s.thrown
+			drawPotShadow(&s.pen, tp.pos.X, tp.pos.Y)
+			drawPot(&s.pen, tp.pos.X, tp.pos.Y-carryLift*(1-tp.flown/throwRange))
+		case actorCarried:
+			drawPot(&s.pen, s.player.Pos.X, s.player.Pos.Y-carryLift)
 		case actorDrop:
 			d := s.drops[a.i]
 			s.drawItem(d.itemID, d.pos)
@@ -1249,6 +1890,7 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 	}
 	s.drawSpores(view)
 	s.drawGlowBlobs(view)
+	s.drawEffects(view)
 	drawTileLayer(&s.pen, s.scenery, s.m, s.m.TileLayer("above"), c0, r0, c1, r1, elapsed)
 	if s.NightTint() {
 		s.pen.rect(view.Min.X, view.Min.Y, s.viewSize.X, s.viewSize.Y, nightTint)
@@ -1270,26 +1912,43 @@ const (
 	actorBoss
 	actorItem
 	actorCheckpoint
+	// actorPiece is a puzzle piece other than a push block: a flower
+	// switch, mushroom, painting, step tile, standing pot or door.
+	actorPiece
+	// actorBlock is a push block, where it stands now.
+	actorBlock
+	// actorContent is a heart or item a lifted pot left on its cell.
+	actorContent
+	// actorThrown is the pot in flight.
+	actorThrown
+	// actorCarried is the pot the critter carries over its head.
+	actorCarried
+	// actorDrop is a ground drop a defeated enemy left.
 	actorDrop
-	actorPot
 )
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
-// s.wild, s.enemies, s.bosses, the objects of the props layer, s.pots, the
-// map's items, checkpoint areas or s.drops, and the Y of its feet.
+// s.wild, s.enemies, s.bosses, the objects of the props layer, the map's
+// items, checkpoint areas or puzzle pieces, the board's blocks, s.revealed
+// or s.drops
+// (none for the critter and the pots it carries or threw), and the Y of its
+// feet.
 type actor struct {
 	kind actorKind
 	i    int
 	y    float64
 }
 
-// drawOrder returns props, whole pots, checkpoint sunflowers, shown items,
-// ground drops, villagers, wild critters, enemies and bosses near view and the
-// critter, ordered by the Y of their feet (a pot's is the bottom of its cell).
-// Flat props go behind everything else; at the same Y items and drops draw
-// over props, pots and sunflowers, characters over
-// them, and the critter over other characters. The returned slice is reused
-// by the next call.
+// drawOrder returns props, checkpoint sunflowers, shown items, ground drops,
+// puzzle pieces, villagers, wild critters, enemies and bosses near view and the critter,
+// ordered by the Y of their feet, so whatever stands lower in the view
+// overlaps whatever stands behind it. A prop's feet are the bottom edge of
+// its rectangle, and a flat prop such as a rug goes behind everything else;
+// an item's or a ground drop's feet are its position. Puzzle pieces are placed as appendPieces
+// says. At the same Y an item or a drop is drawn over a prop or sunflower, a piece over
+// those, a character over all of them, and the critter over the other
+// characters. The pot the critter carries comes right after the critter.
+// The returned slice is reused by the next call.
 func (s *Scene) drawOrder(view geom.Rect) []actor {
 	s.actors = s.actors[:0]
 	// Props go in first and the critter last, so the stable sort draws
@@ -1308,11 +1967,6 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 			s.actors = append(s.actors, actor{kind: actorProp, i: i, y: y})
 		}
 	}
-	for i, p := range s.pots {
-		if !p.broken && rectsOverlap(p.pot.Cell, view.Inset(-reach)) {
-			s.actors = append(s.actors, actor{kind: actorPot, i: i, y: p.pot.Cell.Max.Y})
-		}
-	}
 	for i, a := range s.checkpoint.areas {
 		if rectsOverlap(sunflowerBox(a, s.m.TileSize), view.Inset(-reach)) {
 			s.actors = append(s.actors, actor{kind: actorCheckpoint, i: i, y: a.Max.Y})
@@ -1329,6 +1983,7 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 			s.actors = append(s.actors, actor{kind: actorDrop, i: i, y: d.pos.Y})
 		}
 	}
+	s.appendPieces(view)
 	for i, n := range s.npcs {
 		s.actors = append(s.actors, actor{kind: actorVillager, i: i, y: n.Pos.Y})
 	}
@@ -1351,10 +2006,115 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 		}
 	}
 	s.actors = append(s.actors, actor{kind: actorPlayer, y: s.player.Pos.Y})
+	if s.carrying {
+		s.actors = append(s.actors, actor{kind: actorCarried, y: s.player.Pos.Y})
+	}
 	slices.SortStableFunc(s.actors, func(a, b actor) int {
 		return cmp.Compare(a.y, b.y)
 	})
 	return s.actors
+}
+
+// appendPieces adds the puzzle pieces near view to s.actors. Flower
+// switches, step tiles and open doors lie flat and go behind everything
+// else, wherever they are. Blocks, where they stand now, mushrooms,
+// paintings, standing pots, closed doors and the hearts and items lifted pots
+// left behind stand up, with their feet at the bottom edge of their cells.
+// A lifted pot is not among them; the pot in flight is, with its feet at the
+// point it flies at.
+func (s *Scene) appendPieces(view geom.Rect) {
+	if s.board == nil || s.walls == nil || s.walls.TileSize <= 0 {
+		return
+	}
+	t := s.walls.TileSize
+	near := view.Inset(-reach)
+	for i, p := range s.m.puzzles {
+		r := cellsRect(p.Min, p.Max, t)
+		if !rectsOverlap(r, near) {
+			continue
+		}
+		y := r.Max.Y
+		switch p.Kind {
+		case PushBlock:
+			continue // drawn from the board, where it stands now
+		case Pot:
+			if !s.board.PotStanding(p.ObjectID) {
+				continue
+			}
+		case FlowerSwitch, StepTile:
+			y = math.Inf(-1)
+		case Door:
+			if s.board.DoorOpen(p.ObjectID) {
+				y = math.Inf(-1)
+			}
+		}
+		s.actors = append(s.actors, actor{kind: actorPiece, i: i, y: y})
+	}
+	for i, bl := range s.board.blocks {
+		if r := cellsRect(bl.at, bl.at, t); rectsOverlap(r, near) {
+			s.actors = append(s.actors, actor{kind: actorBlock, i: i, y: r.Max.Y})
+		}
+	}
+	for i, rv := range s.revealed {
+		c := s.walls.cellAt(rv.item.Pos)
+		if r := cellsRect(c, c, t); rectsOverlap(r, near) && s.revealedShown(rv) {
+			s.actors = append(s.actors, actor{kind: actorContent, i: i, y: r.Max.Y})
+		}
+	}
+	if s.thrown != nil && view.Inset(-potReach).Contains(s.thrown.pos) {
+		s.actors = append(s.actors, actor{kind: actorThrown, y: s.thrown.pos.Y})
+	}
+}
+
+// cellsRect returns the world rectangle covering the cells from first to
+// last, both inclusive, on a grid of t world pixel tiles.
+func cellsRect(first, last Cell, t float64) geom.Rect {
+	return geom.Rect{
+		Min: geom.Vec{X: float64(first.Col) * t, Y: float64(first.Row) * t},
+		Max: geom.Vec{X: float64(last.Col+1) * t, Y: float64(last.Row+1) * t},
+	}
+}
+
+// drawPiece draws puzzle piece p, other than a push block, as the board has
+// it now: a switch on while a block stands on it, a mushroom lit or not, a
+// painting with the colours of its puzzle's mushrooms in order, a step tile
+// pressed or not, a standing pot, and a door open or closed.
+func (s *Scene) drawPiece(p PuzzlePiece) {
+	t := s.walls.TileSize
+	r := cellsRect(p.Min, p.Max, t)
+	x, y := r.Min.X, r.Min.Y
+	switch p.Kind {
+	case FlowerSwitch:
+		drawFlowerSwitch(&s.pen, x, y, t, s.board.blockAt(p.Min) >= 0)
+	case Mushroom:
+		drawGlowMushroom(&s.pen, x, y, t, puzzleColour(p.Colour), s.board.Lit(p.ObjectID))
+	case Painting:
+		drawPainting(&s.pen, x, y, t, s.paintingColours(p.Puzzle))
+	case StepTile:
+		drawStepTile(&s.pen, x, y, t, p.Order, s.board.Pressed(p.ObjectID))
+	case Pot:
+		drawPotShadow(&s.pen, x+t/2, r.Max.Y-2)
+		drawPot(&s.pen, x+t/2, r.Max.Y-2)
+	case Door:
+		drawGate(&s.pen, x, y, r.Max.X-x, r.Max.Y-y, p.Key, s.board.DoorOpen(p.ObjectID))
+	}
+}
+
+// paintingColours returns the colours of the mushrooms of puzzle id in their
+// order, the first first. The loader has checked that their orders run
+// 1..n.
+func (s *Scene) paintingColours(id string) []color.NRGBA {
+	var colours []color.NRGBA
+	for _, op := range s.board.ordered {
+		if op.piece.Kind != Mushroom || op.piece.Puzzle != id {
+			continue
+		}
+		if n := op.piece.Order; n > len(colours) {
+			colours = append(colours, make([]color.NRGBA, n-len(colours))...)
+		}
+		colours[op.piece.Order-1] = puzzleColour(op.piece.Colour)
+	}
+	return colours
 }
 
 // drawSpores draws the spores of the puffs near view, over everyone.
@@ -1465,7 +2225,7 @@ func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if s.health.Napping() {
 		return
 	}
-	if i, isItem, ok := s.pawTarget(); ok && !isItem {
+	if kind, i := s.pawTarget(); kind == pawVillager {
 		s.drawTalkBubble(screen, ui, i)
 	}
 }

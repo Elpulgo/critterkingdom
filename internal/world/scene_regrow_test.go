@@ -33,7 +33,7 @@ func newFieldScene(t *testing.T, opts []Option, objects ...string) *Scene {
 func hurtOnce(t *testing.T, s *Scene) {
 	t.Helper()
 	before := s.health.Petals()
-	s.hitCritter(1)
+	s.hurtCritter(1)
 	if got := s.health.Petals(); got != before-1 {
 		t.Fatalf("petals after a hit of 1 from %d = %d; want %d", before, got, before-1)
 	}
