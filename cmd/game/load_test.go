@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
@@ -174,47 +175,122 @@ func TestLoadPlaythrough_AnUnusableSaveIsNeverOverwrittenWithoutACopy(t *testing
 	}
 }
 
-func TestStart_ASavedCompanionIsFollowingAgainAfterAReload_AndOneThatIsNoSpeciesIsLeftHome(t *testing.T) {
+func TestLoadPlaythrough_TheSlotsPickedPresetComesBackOnLoad_AndSurvivesTheNextAutosave(t *testing.T) {
 	quests, items := shippedContent(t)
-	species, err := assets.LoadCritters()
-	if err != nil {
-		t.Fatalf("LoadCritters: %v", err)
-	}
+	pip := save.Critter{Name: "Pip", Species: "fox", Colour: "red"}
+
 	tests := []struct {
-		name      string
-		companion string
-		want      bool
+		name  string
+		saved save.SaveGame
 	}{
-		{name: "the frog follows again", companion: "frog", want: true},
-		{name: "a companion no longer in critters.json is left home", companion: "dragon", want: false},
+		{
+			name:  "a game in progress",
+			saved: save.SaveGame{Critter: pip, Progress: &save.Progress{Map: "meadow", X: 312.5, Y: 148, Session: hatAndBerries}, Preset: "little-explorer"},
+		},
+		{
+			name:  "a save with only a critter",
+			saved: save.SaveGame{Critter: pip, Preset: "little-explorer"},
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			store := save.FileStore{Dir: t.TempDir()}
-			progress := session.State{Inventory: inventory.State{
-				Stickers:  []string{tc.companion},
-				Companion: tc.companion,
-			}}
-			sg := save.SaveGame{Progress: &save.Progress{Map: "village", Session: progress}}
-			if err := save.Write(store, "slot1", sg); err != nil {
+			if err := save.Write(store, "slot1", tc.saved); err != nil {
 				t.Fatalf("Write(slot1): %v", err)
 			}
 
-			// What main does at start, in its order.
-			loaded := loadPlaythrough(store, "slot1", "", quests, items)
-			loaded.session.SetSpecies(speciesIDs(species))
-			scene, err := startScene(nil, loaded, nil)
-			if err != nil {
-				t.Fatalf("startScene: %v", err)
+			first := loadPlaythrough(store, "slot1", "", quests, items)
+			if first.preset != "little-explorer" {
+				t.Fatalf("preset after loading = %q, want %q", first.preset, "little-explorer")
 			}
-			showCompanion(scene, loaded.session, species)
+			autosaver := newSlotAutosaver(store, "slot1", first.critter, first.session,
+				func() (string, geom.Vec) { return "meadow", geom.Vec{X: 312.5, Y: 148} },
+				func() string { return first.preset })
+			autosaver.MarkDirty()
+			if err := autosaver.Flush(); err != nil {
+				t.Fatalf("Flush: %v", err)
+			}
+			again := loadPlaythrough(store, "slot1", "", quests, items)
 
-			pos, ok := scene.CompanionPos()
-			switch {
-			case ok != tc.want:
-				t.Errorf("companion in the world = %v at %v; want %v", ok, pos, tc.want)
-			case ok && pos != scene.PlayerPos():
-				t.Errorf("companion at %v; want at the critter's feet %v", pos, scene.PlayerPos())
+			if again.preset != "little-explorer" {
+				t.Errorf("preset after an autosave = %q, want %q", again.preset, "little-explorer")
+			}
+			if again.startMap != "meadow" || again.startAt != (geom.Vec{X: 312.5, Y: 148}) || !again.resume {
+				t.Errorf("start after an autosave = %q at %+v (resume %v), want meadow at (312.5, 148) resumed", again.startMap, again.startAt, again.resume)
+			}
+			if got := again.session.Snapshot(); !reflect.DeepEqual(got, first.session.Snapshot()) {
+				t.Errorf("session after an autosave = %+v, want %+v", got, first.session.Snapshot())
+			}
+		})
+	}
+}
+
+func TestLoadPlaythrough_ASlotWithNoPickedPresetLoadsWithNone(t *testing.T) {
+	quests, items := shippedContent(t)
+	tests := []struct {
+		name string
+		data []byte // nil leaves the slot empty
+	}{
+		{name: "an empty slot"},
+		{name: "a version 1 save from before presets", data: []byte(`{"version":1,"name":"Pip","species":"fox","colour":"red"}`)},
+		{
+			name: "a version 2 save from before presets",
+			data: []byte(`{"version":2,"critter":{"name":"Pip","species":"fox","colour":"red"},` +
+				`"progress":{"map":"meadow","x":1,"y":2,"session":{"quests":{"quests":{}},"inventory":{"items":{}},"picked":[]}}}`),
+		},
+		{
+			// The save is moved aside and a new game starts, so its preset
+			// must not carry over to the new game.
+			name: "a save the items refuse, even with a preset in it",
+			data: []byte(`{"version":2,"critter":{"name":"Pip"},"preset":"little-explorer",` +
+				`"progress":{"map":"meadow","x":1,"y":2,"session":{"quests":{"quests":{}},"inventory":{"items":{"golden_acorn":1}},"picked":[]}}}`),
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			store := save.FileStore{Dir: t.TempDir()}
+			if tc.data != nil {
+				if err := store.Save("slot1", tc.data); err != nil {
+					t.Fatalf("Save(slot1): %v", err)
+				}
+			}
+
+			got := loadPlaythrough(store, "slot1", "", quests, items)
+
+			if got.preset != "" {
+				t.Errorf("preset = %q, want none picked", got.preset)
+			}
+		})
+	}
+}
+
+func TestStartSlot_TheSlotOptionChoosesTheSlotOnlyWhenTheTitleIsSkipped(t *testing.T) {
+	tests := []struct {
+		name string
+		opts options
+		// want is the slot the run starts in, 0 when the title picks it.
+		want int
+		// ignored is true when a log line should name the slot option as
+		// ignored.
+		ignored bool
+	}{
+		{name: "title skipped without -slot starts slot 1", opts: options{title: false, slot: "1"}, want: 1},
+		{name: "title skipped with -slot 3 starts slot 3", opts: options{title: false, slot: "3", slotGiven: true}, want: 3},
+		{name: "title shown without -slot leaves the slot to the title and logs nothing", opts: options{title: true, slot: "1"}, want: 0},
+		{name: "title shown with -slot 3 leaves the slot to the title and logs it as ignored", opts: options{title: true, slot: "3", slotGiven: true}, want: 0, ignored: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := startSlot(tc.opts)
+			if got != tc.want {
+				t.Errorf("startSlot(%+v) = %d; want slot %d", tc.opts, got, tc.want)
+			}
+			if tc.ignored {
+				if err == nil || !strings.Contains(err.Error(), `"3"`) || !strings.Contains(err.Error(), "ignored") {
+					t.Errorf("startSlot(%+v) error = %v; want one line naming slot \"3\" as ignored", tc.opts, err)
+				}
+			} else if err != nil {
+				t.Errorf("startSlot(%+v) error = %v; want nothing to log", tc.opts, err)
 			}
 		})
 	}

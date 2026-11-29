@@ -15,7 +15,11 @@ const (
 	// burstPoof is the burst of flowers and hearts a defeated enemy poofs
 	// into.
 	burstPoof
-	// burstHearts is the fan of hearts that rises above a petted companion.
+	// burstSparkle is the ring of stars that flies out where the critter
+	// gets something.
+	burstSparkle
+	// burstHearts is the row of hearts that rises where the critter makes a
+	// friend, picks up a heart or pets its companion.
 	burstHearts
 )
 
@@ -30,9 +34,16 @@ const (
 	poofDistance = 14.0
 	poofLife     = 0.6
 
-	heartsCount    = 5
-	heartsDistance = 10.0
-	heartsLife     = 0.8
+	sparkleBurstCount    = 6
+	sparkleBurstDistance = 12.0
+	sparkleBurstLife     = 0.5
+
+	// heartsSpacing is how far apart the hearts start, side by side, and
+	// heartsRise how far they rise.
+	heartsCount   = 3
+	heartsSpacing = 6.0
+	heartsRise    = 16.0
+	heartsLife    = 0.8
 )
 
 // particleKind is what a particle of a burst looks like.
@@ -42,6 +53,7 @@ const (
 	particleDot particleKind = iota
 	particleFlower
 	particleHeart
+	particleSparkle
 )
 
 // particle is one particle of a burst at its burst's age: what it looks like,
@@ -91,45 +103,55 @@ func (fx *effects) reset() {
 	fx.bursts = fx.bursts[:0]
 }
 
-// particles returns every particle of every burst under way. The particles
-// of a burst fly out from its position at evenly spaced angles, the first
-// straight to the right, slowing as they go, and fade from opaque to clear
-// over the burst's life. A pop's particles are dots; a poof's alternate
-// flower and heart, starting with a flower. A hearts burst's particles are
-// all hearts and fly out only upwards, fanned evenly from up and to the right
-// to up and to the left.
+// particles returns every particle of every burst under way, each fading
+// from opaque to clear over its burst's life and slowing as it goes. The
+// particles of a pop, poof or sparkle burst fly out from its position at
+// evenly spaced angles: a pop's and a poof's starting straight to the right,
+// a sparkle burst's straight up. A pop's particles are dots, a sparkle
+// burst's stars, and a poof's alternate flower and heart, starting with a
+// flower. A hearts burst's hearts start side by side, centred on its
+// position, and rise straight up.
 func (fx *effects) particles() []particle {
 	var out []particle
 	for _, b := range fx.bursts {
 		t := math.Min(1, b.age/b.life())
 		// Easing out: fast at first, coming to rest at the full distance.
 		spread := 1 - (1-t)*(1-t)
-		count, dist := popCount, popDistance
+		alpha := 1 - t
+		if b.kind == burstHearts {
+			for i := range heartsCount {
+				x := heartsSpacing * float64(i-(heartsCount-1)/2)
+				out = append(out, particle{
+					kind:  particleHeart,
+					pos:   b.pos.Add(geom.Vec{X: x, Y: -heartsRise * spread}),
+					alpha: alpha,
+				})
+			}
+			continue
+		}
+		count, dist, start := popCount, popDistance, 0.0
 		switch b.kind {
 		case burstPoof:
 			count, dist = poofCount, poofDistance
-		case burstHearts:
-			count, dist = heartsCount, heartsDistance
+		case burstSparkle:
+			count, dist, start = sparkleBurstCount, sparkleBurstDistance, -math.Pi/2
 		}
 		for i := range count {
 			kind := particleDot
-			angle := 2 * math.Pi * float64(i) / float64(count)
 			switch b.kind {
 			case burstPoof:
 				kind = particleFlower
 				if i%2 == 1 {
 					kind = particleHeart
 				}
-			case burstHearts:
-				kind = particleHeart
-				// Y grows downwards, so negative angles point up.
-				angle = -math.Pi * float64(i+1) / float64(count+1)
+			case burstSparkle:
+				kind = particleSparkle
 			}
-			sin, cos := math.Sincos(angle)
+			sin, cos := math.Sincos(start + 2*math.Pi*float64(i)/float64(count))
 			out = append(out, particle{
 				kind:  kind,
 				pos:   b.pos.Add(geom.Vec{X: cos, Y: sin}.Scale(dist * spread)),
-				alpha: 1 - t,
+				alpha: alpha,
 			})
 		}
 	}
@@ -141,6 +163,8 @@ func (b burst) life() float64 {
 	switch b.kind {
 	case burstPoof:
 		return poofLife
+	case burstSparkle:
+		return sparkleBurstLife
 	case burstHearts:
 		return heartsLife
 	}

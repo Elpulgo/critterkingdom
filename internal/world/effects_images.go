@@ -73,7 +73,7 @@ func (s *Scene) drawFriendFlowers(x, y float64) {
 	}
 }
 
-// The sizes of the particles of pops and poofs, in world pixels.
+// The sizes of the particles of the bursts, in world pixels.
 const (
 	// dotRadius is the radius of a pop's white dot.
 	dotRadius = 1.0
@@ -81,14 +81,16 @@ const (
 	fxFlowerSize = 6.0
 	// fxHeartWidth is the width of a poof's heart.
 	fxHeartWidth = 5.0
+	// fxSparkleSize is the width and height of a sparkle burst's star.
+	fxSparkleSize = 6.0
 	// fxReach is how far a particle's drawing extends from its position.
 	fxReach = fxFlowerSize / 2
 )
 
-// drawEffects draws the particles of the pops, poofs and hearts bursts under
-// way that are near view: a pop's dots in white, a poof's flowers with the
-// flower image and every heart in petalPink, each faded by its particle's
-// alpha.
+// drawEffects draws the particles of the bursts under way that are near
+// view: a pop's dots in white, flowers with the flower image, hearts in
+// petalPink and a sparkle burst's stars with the hit spark image, each faded
+// by its particle's alpha.
 func (s *Scene) drawEffects(view geom.Rect) {
 	near := view.Inset(-fxReach)
 	for _, pt := range s.fx.particles() {
@@ -104,6 +106,10 @@ func (s *Scene) drawEffects(view geom.Rect) {
 			drawWorldImageFaded(&s.pen, img, pt.pos.X-h, pt.pos.Y-h, fxFlowerSize, fxFlowerSize, pt.alpha)
 		case particleHeart:
 			drawHeart(&s.pen, pt.pos, fxHeartWidth, fade(petalPink, pt.alpha))
+		case particleSparkle:
+			img := engine.RequireImage(s.scenery, "effects/hit_spark")
+			h := fxSparkleSize / 2
+			drawWorldImageFaded(&s.pen, img, pt.pos.X-h, pt.pos.Y-h, fxSparkleSize, fxSparkleSize, pt.alpha)
 		}
 	}
 }

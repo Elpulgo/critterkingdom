@@ -185,3 +185,30 @@ func TestScene_TheWorldIsTintedAtNightOnLitMapsOnly(t *testing.T) {
 		})
 	}
 }
+
+func TestScene_SleepingInTheBedCrossfadesOnTheTickTheTimeOfDayChanges(t *testing.T) {
+	tests := []struct {
+		name      string
+		props     string
+		wantTime  critter.TimeOfDay
+		wantAlpha float64
+	}{
+		{name: "bed in front starts the crossfade", props: bedInFront, wantTime: critter.Night, wantAlpha: 1},
+		// (16,72)-(32,104): its nearest point is 32 px away, so the paw swings.
+		{name: "no bed in front starts none", props: bedObject(10, 16, 72), wantTime: critter.Day, wantAlpha: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newPropScene(t, ``, tt.props)
+
+			pressPaw(t, s)
+
+			if got := s.TimeOfDay(); got != tt.wantTime {
+				t.Errorf("TimeOfDay() after the paw = %q; want %q", got, tt.wantTime)
+			}
+			if got := s.transition.alpha(); got != tt.wantAlpha {
+				t.Errorf("crossfade alpha after the paw = %v; want %v", got, tt.wantAlpha)
+			}
+		})
+	}
+}

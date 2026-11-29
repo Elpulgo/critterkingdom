@@ -13,6 +13,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/quest"
 	"github.com/Elpulgo/critterkingdom/internal/session"
+	"github.com/Elpulgo/critterkingdom/internal/settings"
 	"github.com/Elpulgo/critterkingdom/internal/ui"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
@@ -116,16 +117,60 @@ func TestHUD_TheBackpackButtonOrMenuOpensTheBackpack_AndThePressOnTheButtonDoesN
 	}
 }
 
-// soundDevice stands in for the sound device (a process boundary): it is
-// always ready and records the sound effects it is asked to play.
-type soundDevice struct {
-	sounds []string
+func TestHUD_TheGearOpensTheSettingsNotTheBackpack_AndTheWorldSkipsThatTick(t *testing.T) {
+	// The gear button sits in the top-left corner, centred at screen
+	// (48,48) at unit 1. On the tick a finger lands on it the player also
+	// pushes east, which would walk the critter if the world took the tick.
+	frame := engine.Frame{
+		Input: engine.Input{Settings: true, Tap: true, TapAt: geom.Vec{X: 48, Y: 48}, Move: geom.Vec{X: 1}},
+		View:  engine.View{Scale: 4, W: 320, H: 180}, DT: 1.0 / 60, ScreenW: 1280, ScreenH: 720, Unit: 1,
+	}
+	scene, err := world.NewScene(nil, assets.LoadMap, "village")
+	if err != nil {
+		t.Fatalf("NewScene(village): %v", err)
+	}
+	hud := newHUDScene(nil, scene, hatSession(t), nil)
+	stack := engine.NewStack(hud)
+	var pushed []engine.Overlay
+	hud.push = func(o engine.Overlay) {
+		pushed = append(pushed, o)
+		stack.Push(o)
+	}
+	hud.openSettings = func() {
+		hud.push(ui.NewSettings(nil, settings.Defaults(), func(settings.Settings) {}))
+	}
+	start := scene.PlayerPos()
+
+	if err := stack.Update(frame); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	if len(pushed) != 1 {
+		t.Fatalf("overlays pushed = %d; want the settings once", len(pushed))
+	}
+	if _, ok := pushed[0].(*ui.Settings); !ok {
+		t.Errorf("pushed %T; want *ui.Settings", pushed[0])
+	}
+	if got := scene.PlayerPos(); got != start {
+		t.Errorf("critter at %v after the gear press; want it still at %v", got, start)
+	}
 }
 
-func (d *soundDevice) Ready() bool                     { return true }
-func (d *soundDevice) PlayMusic(string, float64) error { return nil }
-func (d *soundDevice) StopMusic()                      {}
-func (d *soundDevice) SetMusicVolume(float64)          {}
+// soundDevice stands in for the sound device (a process boundary): it is
+// always ready and records the sound effects it is asked to play and the
+// volume of the looping track.
+type soundDevice struct {
+	musicVolume float64
+	sounds      []string
+}
+
+func (d *soundDevice) Ready() bool { return true }
+func (d *soundDevice) PlayMusic(_ string, volume float64) error {
+	d.musicVolume = volume
+	return nil
+}
+func (d *soundDevice) StopMusic()                    {}
+func (d *soundDevice) SetMusicVolume(volume float64) { d.musicVolume = volume }
 func (d *soundDevice) PlaySound(name string, _ float64) error {
 	d.sounds = append(d.sounds, name)
 	return nil

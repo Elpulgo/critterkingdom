@@ -133,3 +133,33 @@ func TestLayoutTabbedBackpack_TheStickerProgressFitsBesideTheTabsAndTheTitleNeve
 		})
 	}
 }
+
+func TestLayoutPresetPicker_ButtonsAreBigOnScreenAndApartWithLittleExplorerOnTheLeft(t *testing.T) {
+	cases := []struct {
+		name             string
+		screenW, screenH float64
+		unit             float64
+	}{
+		{"tablet", 1024, 768, 1},
+		{"phone", 667, 375, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			least := 96 * tc.unit
+
+			l := ui.LayoutPresetPicker(tc.screenW, tc.screenH, tc.unit)
+
+			for name, r := range map[string]geom.Rect{"Little Explorer": l.LittleExplorer, "Explorer": l.Explorer} {
+				if w, h := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y; w < least || h < least {
+					t.Errorf("%s button is %.0fx%.0f screen px, want at least %.0f each way", name, w, h, least)
+				}
+				if r.Min.X < 0 || r.Min.Y < 0 || r.Max.X > tc.screenW || r.Max.Y > tc.screenH {
+					t.Errorf("%s button at %v is off the %.0fx%.0f screen", name, r, tc.screenW, tc.screenH)
+				}
+			}
+			if l.LittleExplorer.Max.X > l.Explorer.Min.X {
+				t.Errorf("Little Explorer %v is not wholly left of Explorer %v", l.LittleExplorer, l.Explorer)
+			}
+		})
+	}
+}

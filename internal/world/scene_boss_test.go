@@ -359,6 +359,55 @@ func TestScene_InPeacefulModeTheGrubStartsHungryHarmlessAndOnePawBefriendsIt(t *
 	}
 }
 
+func TestScene_TurningPeacefulOnMidFightMakesTheGrubHungryWhereItStandsSoItStopsHurtingTheCritter(t *testing.T) {
+	// As in the roll test: the critter on the spawn at (24,40), the Grub at
+	// (36,40), so close that its roll goes straight over the critter.
+	load := mapsLoader(map[string][]byte{
+		"arena": roomMap(8, 4, "arena", villageStart+`,`+bossObject(2, 36, 40, "grumbling_grub"), ``),
+	})
+	var befriended []BossBefriended
+	s, err := NewScene(nil, load, "arena", WithBossBefriended(func(b BossBefriended) {
+		befriended = append(befriended, b)
+	}))
+	if err != nil {
+		t.Fatalf("NewScene: %v", err)
+	}
+	for tick := 0; s.health.Petals() == 3; tick++ {
+		if tick == 600 {
+			t.Fatal("the Grub took no petal in 10 s; want the fight under way first")
+		}
+		if err := s.Update(standFrame); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+	}
+
+	s.SetPeaceful(true)
+	at := s.Boss().Pos
+	if _, _, ok := s.BossStars(); ok {
+		t.Error("BossStars ok right after Peaceful turned on; want the star row gone")
+	}
+	// Ten seconds beside the Grub, longer than a whole roll, spit and sulk.
+	for tick := 1; tick <= 600; tick++ {
+		if err := s.Update(standFrame); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+		if got := s.health.Petals(); got != 2 {
+			t.Fatalf("tick %d after Peaceful turned on: %d petals; want 2, no more lost", tick, got)
+		}
+	}
+	if got := s.Boss().Pos; got != at {
+		t.Errorf("Grub at %v after Peaceful turned on at %v; want it hungry where it stood", got, at)
+	}
+
+	s.player.Place(at.Add(geom.Vec{Y: 16}))
+	if err := s.Update(pawFrame); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if len(befriended) != 1 || !s.Boss().Friend() {
+		t.Errorf("after one paw beside the Grub: befriended %v, friend %v; want it befriended", befriended, s.Boss().Friend())
+	}
+}
+
 func TestScene_TheStarRowStaysHiddenWhileTheTitleShowsAndIsFullOnceTheTitleHasFaded(t *testing.T) {
 	// The star row sits where the title does, at the top of the screen. The
 	// title shows until the critter has walked 0.6 s, then fades over 1 s.

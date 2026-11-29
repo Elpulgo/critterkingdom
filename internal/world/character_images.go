@@ -1,14 +1,97 @@
 package world
 
 import (
+	"fmt"
+	"image"
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/colorm"
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
+	"github.com/Elpulgo/critterkingdom/internal/avatar"
+	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
+
+// CritterImages readies the part images of a playable critter for drawing:
+// images are the part images of layout as a CharacterImageLoader returns
+// them, and the fur parts are drawn in the coat with the id coatID of
+// species, recoloured once by avatar.RecolourParts. It returns the images
+// keyed by image name, or an error naming the first image a part of the
+// down, up or side view has none for. NewScene uses it for the player's
+// critter, and the title for its critter previews.
+func CritterImages(layout anim.Layout, images map[string]image.Image, species, coatID string) (map[string]*ebiten.Image, error) {
+	images = avatar.RecolourParts(layout, images, species, coatID)
+	ready := make(map[string]*ebiten.Image, len(images))
+	for _, view := range []string{anim.ViewDown, anim.ViewUp, anim.ViewSide} {
+		for _, part := range layout.View(view).Parts {
+			if _, exists := ready[part.Image]; exists {
+				continue
+			}
+			img, ok := images[part.Image]
+			if !ok || img == nil || img.Bounds().Empty() {
+				return nil, fmt.Errorf("missing image %q", part.Image)
+			}
+			ready[part.Image] = ebiten.NewImageFromImage(img)
+		}
+	}
+	return ready, nil
+}
+
+// DrawCharacterPreview draws character on dst standing still and facing
+// down, at the start of its idle animation, as large as fits centred in r,
+// with images as CritterImages returns them. It draws the parts as the world
+// draws the critter, without its shadow, so a preview matches the critter
+// that plays.
+func DrawCharacterPreview(dst *ebiten.Image, r geom.Rect, character anim.Character, images map[string]*ebiten.Image) {
+	poses := character.Idle.Pose(character.Layout.View(anim.ViewDown), 0)
+	box, ok := posedBounds(poses)
+	w, h := box.Max.X-box.Min.X, box.Max.Y-box.Min.Y
+	rw, rh := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y
+	if !ok || w <= 0 || h <= 0 || rw <= 0 || rh <= 0 {
+		return
+	}
+	scale := math.Min(rw/w, rh/h)
+	// The feet are the world origin; the middle of the parts lands on the
+	// middle of r.
+	mid := box.Min.Add(box.Max).Scale(0.5)
+	p := &pen{c: engine.Canvas{
+		Image: dst,
+		Scale: scale,
+		OffX:  (r.Min.X+r.Max.X)/2 - mid.X*scale,
+		OffY:  (r.Min.Y+r.Max.Y)/2 - mid.Y*scale,
+	}}
+	drawCharacterParts(p, geom.Vec{}, poses, images, faceDefault)
+}
+
+// posedBounds returns the box round the parts of poses that are drawn with
+// the default face, measured from the feet, and false when none is.
+func posedBounds(poses []anim.PartPose) (geom.Rect, bool) {
+	hasClosed, hasHappyMouth := false, false
+	for _, pp := range poses {
+		hasClosed = hasClosed || pp.Name == "eyes_closed"
+		hasHappyMouth = hasHappyMouth || pp.Name == "mouth_happy"
+	}
+	box, found := geom.Rect{}, false
+	for _, pp := range poses {
+		if !visiblePart(pp.Name, faceDefault, hasClosed, hasHappyMouth) {
+			continue
+		}
+		for _, x := range []float64{pp.Box.Min.X, pp.Box.Max.X} {
+			for _, y := range []float64{pp.Box.Min.Y, pp.Box.Max.Y} {
+				q := pp.Apply(geom.Vec{X: x, Y: y})
+				if !found {
+					box, found = geom.Rect{Min: q, Max: q}, true
+					continue
+				}
+				box.Min.X, box.Min.Y = math.Min(box.Min.X, q.X), math.Min(box.Min.Y, q.Y)
+				box.Max.X, box.Max.Y = math.Max(box.Max.X, q.X), math.Max(box.Max.Y, q.Y)
+			}
+		}
+	}
+	return box, found
+}
 
 func posedCharacterTop(poses []anim.PartPose) float64 {
 	return math.Min(-float64(critterHeight), posedPartsTop(poses))

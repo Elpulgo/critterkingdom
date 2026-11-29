@@ -231,9 +231,6 @@ func press(t *testing.T, b *ui.Backpack, in engine.Input) {
 	}
 }
 
-// centre returns the middle of r.
-func centre(r geom.Rect) geom.Vec { return r.Min.Add(r.Max).Scale(0.5) }
-
 // openStickerPage returns a backpack with book, showing its sticker grid.
 func openStickerPage(t *testing.T, book *ui.StickerBook) *ui.Backpack {
 	t.Helper()

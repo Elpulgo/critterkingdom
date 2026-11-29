@@ -353,10 +353,12 @@ critterkingdom/
                        dialogue actions                                     [pure Go]
     puzzle/            ordered-sequence solve rule for mushrooms and step tiles  [pure Go]
     critter/           species data, spawn zones, befriend rules            [pure Go]
+    avatar/            playable species, coat colours, preset names, name rule  [pure Go]
     inventory/         items, stickers, companion, weapons                  [pure Go]
     save/              SaveGame struct, versioning, Store interface (localStorage on js, file on desktop)
     i18n/              string tables sv/en, T(key)
     tts/               read-aloud: speechSynthesis on js, no-op elsewhere
+    title/             title scene: Continue, three slots, species, coat and name steps, language flags
     ui/                dialogue box, HUD, backpack, sticker book, virtual pad and paw button (from engine/), 9-slice, buttons
     minigame/          snack time, follow the bounce
     audio/             music and sfx manager, volume, unlock
@@ -389,7 +391,13 @@ has `WithEnemyDefeated` and `WithRoomCleared` sinks, but nothing publishes
 other way: the button on the sticker page of the backpack calls
 `Session.SetCompanion` (or `Session.ClearCompanion`), and `cmd/game` then
 hands the session's companion species to the World scene with
-`Scene.SetCompanion`, as it also does at start with the loaded session.
+`Scene.SetCompanion`, as it also does when a playthrough starts with the
+loaded session.
+There is no Boot scene yet: the game starts on the Title scene
+(`internal/title`), a modal base scene that keeps the touch controls away,
+and once a slot is picked `cmd/game` starts its playthrough and swaps the
+World scene, built with `world.WithCritter`, in with `engine.Stack.SetBase`;
+`-title=false` (`?title=0` in the browser) starts straight in the World.
 
 ### 4.3 Key technical decisions
 
@@ -445,7 +453,8 @@ hands the session's companion species to the World scene with
 - Browser check: `make serve` runs wasmserve, pinned as a Go tool in
   `go.mod`, and serves http://localhost:8080/web/, rebuilding the game on
   every reload. Test on a real tablet over the LAN from milestone 0 onwards;
-  `?pad=1` turns on the touch pad.
+  `?pad=1` turns on the touch pad for that run, over the choice stored in
+  the settings.
 - CI (GitHub Actions): `make check`, desktop builds for Linux, Windows and
   macOS, `make web`, and on main a deploy of `build/web` to GitHub Pages.
 
@@ -523,7 +532,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] World items (berries, hat), pickup, inventory with icons. *Now:* Grandma's hat and five berries lie in the meadow, and walking over or pawing one picks it up into the inventory; the backpack opens with its quest page, and an inventory page there that shows the carried items with icons is left
 - [x] HUD tracker with icon and counter; helper arrow; quest page in the backpack. *Now:* the icons (berry, hat, footsteps, speech, cookie, sticker, backpack, checkmark, a star for unknown names) are placeholders drawn in code until the exported UI icons are loaded; the arrow knows targets for talk, deliver, go-to and collect steps only
 - [x] Rewards and completion fanfare. *Now:* both quests reward a cookie, which goes into the inventory, and a sticker id (`hat_hero`, `pie_helper`) that is unlocked and saved but not in the sticker book yet, which lists the critter species only; the portrait is the placeholder head with a happy face
-- [x] Save and load with three slots, autosave, localStorage and file stores. *Now:* the slot is chosen with `-slot` or `?slot=` and loaded at start; the slot picker and the "Continue" button come with the title screen in M7
+- [x] Save and load with three slots, autosave, localStorage and file stores. *Now:* the title screen (M7) picks the slot: Continue resumes the slot played last and a filled slot resumes that slot; `-slot` or `?slot=` picks it only when the title is skipped with `-title=false` or `?title=0`, and with the title shown it is ignored with a log line
 
 **Done when** "The Missing Hat" and "Berry Pie" play start to finish and survive a page reload.
 
@@ -564,10 +573,13 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 
 ### M7 Kid-proofing and polish: "Ready for the sofa" (2 to 3 weeks)
 
-- [ ] Title: three slots, species and colour picker, preset names, language flags
-- [ ] "Little Explorer" (5 to 6) and "Explorer" (7 to 9) presets: arrows, hints, enemy scaling, pad or tap
-- [ ] Settings: sound, read-aloud, controls, Peaceful mode
-- [ ] Juice: sparkles, hearts, confetti, soft screen transitions; no harsh flashes
+- [x] Title: three slots, species and colour picker, preset names, language flags. *Now:* Continue and a filled slot resume that slot's map, position, quests and inventory with its critter, through the same loading and autosave as `-title=false`; a new critter (species, coat, name) is written to its slot when its name is confirmed and starts on the start map, and the chosen language and last played slot go to the settings. A coat other than the species' first is the species' exported PNGs with the fur parts recoloured, and no one has checked every coat on screen yet. In the browser a typed name is asked with `window.prompt`; an in-game letter grid is a follow-up, and erasing a slot waits for Settings behind a parent gate (#47)
+- [ ] "Little Explorer" (5 to 6) and "Explorer" (7 to 9) presets: arrows, hints, enemy scaling, pad or tap. *Now:* `internal/preset` says what each preset turns on; a picker asks on a slot's first start, the pick is saved per slot, and `-preset` or `?preset=` overrides and replaces it. Little Explorer turns on the helper arrow and tap-to-walk, Explorer leaves the controls alone; the hint level is recorded but no hint reads it yet. The picker comes up over the world, not on the title screen, and changing the preset in settings waits for #47
+- [x] Settings: sound, read-aloud, controls, Peaceful mode. A gear button in
+  the top-left corner opens four picture buttons; the choices are stored per
+  device and come back after a reload. The read-aloud button is only a
+  stored switch: it changes nothing until issue #44 lands.
+- [x] Juice: sparkles, hearts, confetti, soft screen transitions; no harsh flashes. *Now:* an item picked up sparkles where it lay, a pot heart sends up hearts, and a fed boss and a wild critter befriended in Snack Time get hearts and sparkles; confetti falls on quest completion only; every warp and every sleep in a bed crossfades the world picture over 0.4 s (the HUD stays steady); nothing fills the screen with white or red, strobes or shakes, and the M5 white hit flash and hurt blink stay as they are, on the enemy or critter only
 - [ ] Loading screen with progress; PWA manifest and offline; orientation hint
 - [ ] Performance and size pass on a tablet (60 fps, under about 10 MB over the wire)
 - [ ] Three playtests with target-age kids; fix the top five confusions; tune enemy numbers per preset from the notes
@@ -966,6 +978,8 @@ a legitimate shortcut.
 | 2026-11-27 | Art drawn in Inkscape and exported by `make art` to PNG at 8 px per world pixel; characters are parts animated in code | Aseprite frames; SVG drawn at run time (for example with oksvg); Spine | Free, with a command line for the export, and 1:1 at scale 8. Parts and code motions avoid drawing every frame, the slow part of smooth art. SVG drawn at run time would be sharp at every scale, but Go's SVG renderers support only part of SVG, and drawing it costs load time in the browser |
 | 2026-11-27 | Endesga 32 palette for all game art (`assets-src/palettes/endesga_32.gpl`) | Resurrect 64; custom palette | Bright and warm for a cute storybook look, small enough to keep fills and darker outlines consistent across drawings, and already used by the M0 placeholder art |
 | 2026-11-28 | Quest-bound map items: an `item` object with `quest` is only shown while that quest is active, and a picked item stays gone for the playthrough | Items always shown; items back on every visit | A collect step only counts pickups made while it is the current step, so a hat picked up before the quest would leave the quest unfinishable; items coming back would make berries endless |
+| 2026-11-29 | The age preset is stored per save slot as `preset` in the save (`"explorer"` or `"little-explorer"`); `""` or a value that is not a preset shows the picker on the next start. A `-preset` or `?preset=` start option wins over the saved preset and replaces it | A preset for the whole device; a start option only | Siblings share a tablet but each has a slot, and a saved pick is not asked again. The field is additive, so older saves load as "not picked yet" with no version bump and get the picker |
+| 2026-11-29 | A changed preset applies to enemies from the next spawn (map entry or nap); enemies already on the map keep their stats | Rescale the enemies on the map at once | Spawning is the only place enemy stats and `explorer_only` apply, and changing a fight midway would be confusing |
 | 2026-11-28 | Solved puzzles, opened key doors and collected keys are remembered for the playthrough; unsolved puzzles and pots start over on entering a map or napping | Everything starts over on every visit; every piece's state is kept | A solved room must stay solved and a spent key must never leave a door locked, while starting an unsolved room over is how a block pushed into a corner is freed, and pots standing again keep their hearts coming. The save keeps the solved puzzles and unlocked key doors with the inventory and picked items, so a reload never finds a key spent on a door that is locked again |
 
 ## Appendix A: data format sketches
