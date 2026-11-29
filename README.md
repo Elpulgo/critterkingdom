@@ -175,7 +175,7 @@ controls and Peaceful mode change the game at once:
 | Sound | A speaker | Off silences the music and every sound effect; on brings the music back where it is | On |
 | Read-aloud | A speech bubble | Nothing yet; it will turn reading the text aloud on and off | On |
 | Controls | A joystick (pad) or a finger tapping (tap) | Switches between tap-to-walk and the touch pad on the left half of the screen | Tap |
-| Peaceful mode | A sleeping face | On puts every enemy on the current map to sleep at once, and enemies on later maps appear asleep; off wakes the sleeping ones, and later enemies appear awake. A boss already in its room stays as it was until the critter comes back or naps | Off |
+| Peaceful mode | A sleeping face | On puts every enemy on the current map to sleep at once, and enemies on later maps appear asleep; off wakes the sleeping ones, and later enemies appear awake. On also makes a boss still fighting on the current map hungry where it stands, so one paw befriends it; off leaves a hungry boss hungry until the critter comes back or naps | Off |
 
 The read-aloud button is only a stored switch: it changes nothing until
 issue #44 lands.
