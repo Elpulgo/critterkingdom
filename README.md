@@ -110,17 +110,19 @@ Every reload rebuilds the game, so edit, save and reload the tablet.
 
 ## Controls
 
-| Input | Move | Paw: talk, act or swing | Backpack |
+| Input | Move | Paw: talk, act, Snack Time or swing | Backpack |
 |---|---|---|---|
 | Touch | Tap where to walk, or hold and lead the critter. It walks around anything in the way, and if you tap something solid or out of reach it walks as near as it can get. Tap a villager to walk up and talk, or tap an enemy to walk straight up to it and swing until it is defeated. With `?pad=1`, drag on the left half. | The paw button at the bottom right, shown after the first touch | The backpack button at the top right |
 | Keyboard | Arrows or WASD | Space, Enter or E | Esc or Tab |
 | Gamepad | Left stick or d-pad | A, the bottom face button | Start or Y |
 | Mouse | Click where to walk, or hold and lead, the same as touch | | Click the backpack button at the top right |
 
-Paw talks to the villager in front of the critter or picks up the item in
-front of it. Otherwise it acts on the puzzle piece in front of it: it pushes
-a block one cell, lights a mushroom, lifts a pot to carry over its head, or
-opens a key door by using up a key the critter has picked up. Otherwise it
+Paw talks to the villager in front of the critter, picks up the item in
+front of it, or opens Snack Time with the wild critter in front of it (see
+[Wild critters](#wild-critters)). Otherwise it acts on the puzzle piece in
+front of it: it pushes a block one cell, lights a mushroom, lifts a pot to
+carry over its head, or opens a key door by using up a key the critter has
+picked up. Otherwise it
 sleeps in the bed in front of it, which turns day into night and back. With
 none of these in front it swings the stick down, up or to the side, turning
 toward the nearest enemy a little ahead of it. A swing never hits a
@@ -265,6 +267,20 @@ which one hides the key, and a room behind a key door.
 In a debug build (`make run TAGS=debug`) the overlay outlines every spawn
 zone of the current map in red, next to the outline of where you may walk,
 and counts the wild critters present.
+
+## Wild critters
+
+Walk up to a wild critter and press paw in front of it to open Snack Time:
+the world pauses and three big snack icons appear, with the critter's name
+above them and a row of three dots for the tries left. Tap a snack to offer
+it, or move the highlight left and right and press paw. The right snack is
+the one the species `likes` in `assets/critters.json`: hearts rise, the
+critter is befriended and its sticker is unlocked. A wrong snack makes it
+giggle and empties one dot, and you pick again from all three. After three
+wrong snacks it hops off: it leaves the map, and its place in the spawn zone
+fills again after the zone's `respawn_s`. Snack Time takes nothing from the
+backpack, and a species you have already befriended can be befriended
+again; it keeps its one sticker.
 
 ## Art
 

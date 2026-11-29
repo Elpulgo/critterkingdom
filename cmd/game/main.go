@@ -130,10 +130,13 @@ func main() {
 	// The talker needs the stack, which needs the scene, which needs the
 	// talker's sink: the stack is filled in once the scene exists.
 	talk := &talker{font: font, dialogues: dialogues, session: play, portraits: portraits, images: uiImages}
+	// The snacker, likewise, gets the stack and the scene once they exist.
+	snack := &snacker{font: font, catalog: items, session: play, sounds: sound}
 	sceneOpts := []world.Option{
 		world.WithEnemies(enemies),
 		world.WithPreset(preset),
 		world.WithInteraction(talk.interact),
+		world.WithWildEncounter(snack.encounter),
 		world.WithItems(
 			shownItems(play),
 			func(mapName string, it world.ItemSpawn) {
@@ -202,6 +205,7 @@ func main() {
 	hud.items = items
 	hud.sound = sound
 	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
+	snack.stack, snack.scene = talk.stack, scene
 	var run engine.Scene = talk.stack
 	if autosaver != nil {
 		run = &autosavingStack{Stack: talk.stack, autosaver: autosaver}

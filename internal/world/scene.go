@@ -98,7 +98,8 @@ type Interaction struct {
 
 // Scene is the world scene: a Tiled map where the critter walks around,
 // collides with solid scenery, talks to the villager or picks up the item in
-// front of it, feeds the hungry boss in reach, sleeps in the bed in front of
+// front of it, with WithWildEncounter reports the wild critter in front of it,
+// feeds the hungry boss in reach, sleeps in the bed in front of
 // it, or otherwise swings its stick at the map's enemies and its boss when
 // the paw button is pressed, picks up the items it walks over, moves to
 // another map when it walks into a warp, and meets the map's enemies and its
@@ -227,6 +228,9 @@ type Scene struct {
 	lastNPC string
 	// onInteract, when set, is told of each interaction as it starts.
 	onInteract func(Interaction)
+	// onWildEncounter, when set, is told of each wild critter the paw
+	// reaches; without it wild critters are not paw targets.
+	onWildEncounter func(WildEncounter)
 
 	// itemShown and itemPicked are the sinks of WithItems; with either nil
 	// the scene shows no items. taken holds the object ids of the items
@@ -1177,8 +1181,9 @@ func (s *Scene) reachTapTarget() bool {
 }
 
 // paw throws the pot the critter carries, whatever is in front of it.
-// Otherwise it starts an interaction with the villager the critter would
-// pick or picks up the item it would pick, or else feeds a hungry boss within
+// Otherwise it acts on what pawTarget picks: it starts an interaction with a
+// villager, picks up an item or reports a wild critter to the wild encounter
+// sink. With none of them in reach it feeds a hungry boss within
 // entity.InteractReach. When there is none of these it acts on the puzzle
 // piece in front of it (see pieceInFront): it pushes a block one cell the way
 // it faces, lights a mushroom, lifts a pot or asks to unlock a key door. A
@@ -1192,12 +1197,16 @@ func (s *Scene) paw() {
 		s.throw()
 		return
 	}
-	if i, isItem, ok := s.pawTarget(); ok {
-		if isItem {
-			s.pickUp(s.m.items[i])
-		} else {
-			s.interact(s.npcs[i])
-		}
+	switch kind, i := s.pawTarget(); kind {
+	case pawVillager:
+		s.interact(s.npcs[i])
+		return
+	case pawItem:
+		s.pickUp(s.m.items[i])
+		return
+	case pawWild:
+		w := s.wild[i]
+		s.onWildEncounter(WildEncounter{ID: w.id, Species: w.species})
 		return
 	}
 	if s.feedBoss() {
@@ -1416,34 +1425,52 @@ func (s *Scene) pickVillager() (int, bool) {
 	return entity.PickInteractable(s.player.Pos, s.player.Facing, feet)
 }
 
+// pawKind is the kind of thing the paw would act on.
+type pawKind int
+
+const (
+	pawNothing pawKind = iota
+	pawVillager
+	pawItem
+	pawWild
+)
+
 // pawTarget returns what the paw would act on now, picked with
-// entity.PickInteractable among the villagers and the shown items, a
-// villager winning on equal distance: the index in s.npcs of a villager, or,
-// with isItem true, the index in the map's items of an item. ok is false
+// entity.PickInteractable among the villagers, the shown items and, with
+// WithWildEncounter, the wild critters; on equal distance a villager wins
+// over an item and an item over a wild critter. i is the index of the target
+// in s.npcs, in the map's items or in s.wild, by kind; kind is pawNothing
 // when there is nothing.
-func (s *Scene) pawTarget() (i int, isItem bool, ok bool) {
-	feet := make([]geom.Vec, 0, len(s.npcs)+len(s.m.items))
-	for _, n := range s.npcs {
-		feet = append(feet, n.Pos)
+func (s *Scene) pawTarget() (kind pawKind, i int) {
+	feet := make([]geom.Vec, 0, len(s.npcs)+len(s.m.items)+len(s.wild))
+	var kinds []pawKind // the kind of each candidate in feet
+	var index []int     // its index in s.npcs, s.m.items or s.wild
+	add := func(k pawKind, j int, pos geom.Vec) {
+		feet = append(feet, pos)
+		kinds = append(kinds, k)
+		index = append(index, j)
 	}
-	var items []int // the index in s.m.items of each item in feet
+	for j, n := range s.npcs {
+		add(pawVillager, j, n.Pos)
+	}
 	for j, it := range s.m.items {
 		if s.itemAvailable(it) {
-			feet = append(feet, it.Pos)
-			items = append(items, j)
+			add(pawItem, j, it.Pos)
+		}
+	}
+	if s.onWildEncounter != nil {
+		for j, w := range s.wild {
+			add(pawWild, j, w.Pos)
 		}
 	}
 	if len(feet) == 0 {
-		return 0, false, false
+		return pawNothing, 0
 	}
 	k, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, feet)
 	if !ok {
-		return 0, false, false
+		return pawNothing, 0
 	}
-	if k < len(s.npcs) {
-		return k, false, true
-	}
-	return items[k-len(s.npcs)], true, true
+	return kinds[k], index[k]
 }
 
 // itemAvailable reports whether it, an item of the current map, lies there
@@ -2088,7 +2115,7 @@ func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if s.health.Napping() {
 		return
 	}
-	if i, isItem, ok := s.pawTarget(); ok && !isItem {
+	if kind, i := s.pawTarget(); kind == pawVillager {
 		s.drawTalkBubble(screen, ui, i)
 	}
 }
