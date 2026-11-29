@@ -103,6 +103,13 @@ func NewGame(scene Scene, opts Options) *Game {
 	return g
 }
 
+// SetTouchPad turns the floating touch pad on or off while the game runs. A
+// finger that lands afterwards gets the new behaviour; a finger steering the
+// pad when it is turned off stops steering until it lifts.
+func (g *Game) SetTouchPad(on bool) {
+	g.input.touch.setPadEnabled(on)
+}
+
 // Layout is never called, because Game implements LayoutF. It is here to
 // satisfy ebiten.Game.
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {

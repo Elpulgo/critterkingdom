@@ -139,3 +139,30 @@ func TestTouch_UnderAnOverlayANewFingerOnlyTaps(t *testing.T) {
 		})
 	}
 }
+
+func TestTouch_SwitchingThePadOffMidHoldStopsTheSteeringAndTheNextFingerPoints(t *testing.T) {
+	g := NewGame(nil, Options{})
+	g.SetTouchPad(true)
+	tc := &g.input.touch
+
+	// The finger touches down at 100,500 and slides right by 0.9 of the pad's
+	// radius of 64.
+	down, slid := touchAt(1, 100, 500), touchAt(1, 157.6, 500)
+	tc.step([]touchPoint{down}, screen)
+	if in := tc.step([]touchPoint{slid}, screen); in.move != (geom.Vec{X: 1}) || in.pointing {
+		t.Fatalf("pad switched on: move %v, pointing %v; want the finger to steer right", in.move, in.pointing)
+	}
+
+	g.SetTouchPad(false)
+	for _, tick := range []string{"the tick of the switch", "the finger still held"} {
+		if in := tc.step([]touchPoint{slid}, screen); !in.move.IsZero() || in.pointing {
+			t.Fatalf("pad switched off, %s: move %v, pointing %v; want the finger to do nothing", tick, in.move, in.pointing)
+		}
+	}
+
+	tc.step(nil, screen) // the finger lifts
+	next := touchAt(2, 100, 500)
+	if in := tc.step([]touchPoint{next}, screen); !in.move.IsZero() || !in.pointing || in.point != next.pos {
+		t.Fatalf("next finger on the left half: move %v, pointing %v at %v; want it to walk to %v", in.move, in.pointing, in.point, next.pos)
+	}
+}

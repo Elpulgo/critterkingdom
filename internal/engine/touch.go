@@ -186,6 +186,21 @@ func (t *touchControls) touchDown(pos geom.Vec, l touchLayout) *finger {
 	return f
 }
 
+// setPadEnabled turns the touch pad on or off. Fingers already on the screen
+// keep their roles, except that a finger steering the pad when it is turned
+// off stops steering and does nothing until it lifts.
+func (t *touchControls) setPadEnabled(on bool) {
+	t.padEnabled = on
+	if on {
+		return
+	}
+	for _, f := range t.fingers {
+		if f.role == padFinger {
+			f.role = idleFinger
+		}
+	}
+}
+
 func (t *touchControls) fingerWith(role fingerRole) *finger {
 	for _, f := range t.fingers {
 		if f.role == role {
