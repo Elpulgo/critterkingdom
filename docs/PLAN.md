@@ -141,6 +141,40 @@ Example quests for the vertical slice:
   habitat icon, favourite snack and a fun fact read aloud. Progress "5/20".
 - Any befriended critter can be chosen as companion.
 
+*Now:* the Sticker Book is the second page of the backpack, opened with its
+Stickers tab (the backpack still opens on its quest page). It lists the
+critter species of `assets/critters.json` only, in that order, so its
+progress in the header reads "n/5"; quest and boss stickers (`hat_hero`,
+`pie_helper`, `grumbling_grub`) are unlocked and saved but not in the book
+yet, and there are no stickers on the house wall. A befriended critter shows
+its sticker; the others show a dark silhouette. Tapping a filled-in sticker
+opens its detail view: the sticker, the name, the habitat icon and word, the
+favourite snack's icon and name, and the fun fact. Tapping a silhouette opens
+a hint with the habitat icon and word and the favourite snack's icon, with
+"?" for the name and no fact. A back button or the menu button returns to
+the grid. The detail view hands "name. fact" to the `ui.Speaker` seam, but
+`cmd/game` passes no speaker, so nothing is read aloud until #44 wires its
+voice into the sticker view's `ui.Speaker` (one line in `cmd/game`). A big
+"Follow me" button in a befriended critter's detail view makes it the
+companion (`Session.SetCompanion`, saved in the inventory), the same button
+reads "Stay home" on the current companion and sends it home, and a heart
+badge marks the companion's sticker. The companion walks the critter's own
+trail 14 world pixels behind and ignores walls, since the critter walked
+that trail; it starts at the critter's feet when chosen, after a map change,
+a nap and a resumed save. The paw pets it only when nothing else is there to
+act on (a villager, shown item, wild critter, hungry boss, puzzle piece or
+bed wins): hearts burst above it to the `hearts` sound, with no swing.
+Tapping the companion on touch does not walk to it or pet it. Of the
+abilities only the firefly's works: it lights dark maps (section 6.4). The bird's pointing at hidden things waits for a
+follow-up item "Hidden things and the find quest step" (a hidden map object,
+saved finds, a `HiddenFound` event and hot/cold hints), and the frog's
+fetching waits for #30, which brings shallow water; only the constants
+`critter.AbilityPoint` and `critter.AbilityFetch` exist. Nothing feeds the
+spawner's companion condition yet, and no species uses it. Left for a human
+on GitHub: a note on #44 about the `ui.Speaker` seam, a note on #30 about
+the frog's fetching, and opening the "Hidden things and the find quest step"
+item.
+
 ### 2.6 Exploring and puzzles (the Zelda part)
 
 - **Gating items** open regions in classic Zelda fashion: Snippers (cut
@@ -207,11 +241,15 @@ ends the sulk, so the next roll winds up and the fight takes five sulks; hits
 outside the sulk do nothing. The stick's swing hits it through
 `entity.Grub.Hit` when the swing box touches its hurt-box, but aim assist and
 tapping to fight do not target it yet. At zero stars it sits hungry, and a
-paw press next to it befriends it. The sticker is reported as a befriended
-event to the `world.WithBossBefriended` sink, where `cmd/game` plays the
-befriend sound. Feeding does not take a berry out of the session's inventory
-yet, and the sink does not unlock the sticker in it yet (follow-ups on #49).
-The Grub is remembered as a friend only while the game runs (saving is #46).
+paw press next to it feeds and befriends it. Feeding calls the
+`world.WithBossFed` hook, where `cmd/game` takes one berry from the session's
+inventory with `Session.Spend` when the player has one; without a berry the
+Grub is befriended anyway, so nobody gets stuck. The sticker is then reported
+as a befriended event to the `world.WithBossBefriended` sink, where `cmd/game`
+unlocks it in the session with `Session.UnlockSticker` (a save point) and
+plays the befriend sound. The sticker is not in the sticker book, which lists
+the critter species only (section 2.5). The Grub itself is remembered as a
+friend only while the game runs (saving is #46).
 
 **Weapons**: the Stick (start), then the Sturdy Stick (Glow Cave reward, two
 damage), then the Sparkle Wand (M8, shoots a slow sparkle for enemies that are
@@ -347,7 +385,11 @@ the `WithWildEncounter` sink, where `cmd/game` pushes the Snack Time overlay
 from `internal/minigame`; the right snack calls `Session.Befriend`, which
 unlocks the species' sticker and publishes `Befriended`. The World scene also
 has `WithEnemyDefeated` and `WithRoomCleared` sinks, but nothing publishes
-`EnemyDefeated` or `RoomCleared` on the bus yet.
+`EnemyDefeated` or `RoomCleared` on the bus yet. The companion flows the
+other way: the button on the sticker page of the backpack calls
+`Session.SetCompanion` (or `Session.ClearCompanion`), and `cmd/game` then
+hands the session's companion species to the World scene with
+`Scene.SetCompanion`, as it also does at start with the loaded session.
 
 ### 4.3 Key technical decisions
 
@@ -480,7 +522,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [x] Quest definitions, runtime state, event bus, tests for every step type
 - [ ] World items (berries, hat), pickup, inventory with icons. *Now:* Grandma's hat and five berries lie in the meadow, and walking over or pawing one picks it up into the inventory; the backpack opens with its quest page, and an inventory page there that shows the carried items with icons is left
 - [x] HUD tracker with icon and counter; helper arrow; quest page in the backpack. *Now:* the icons (berry, hat, footsteps, speech, cookie, sticker, backpack, checkmark, a star for unknown names) are placeholders drawn in code until the exported UI icons are loaded; the arrow knows targets for talk, deliver, go-to and collect steps only
-- [x] Rewards and completion fanfare. *Now:* both quests reward a cookie, which goes into the inventory, and a sticker id (`hat_hero`, `pie_helper`) that is unlocked with no sticker art or book to show it yet; the portrait is the placeholder head with a happy face
+- [x] Rewards and completion fanfare. *Now:* both quests reward a cookie, which goes into the inventory, and a sticker id (`hat_hero`, `pie_helper`) that is unlocked and saved but not in the sticker book yet, which lists the critter species only; the portrait is the placeholder head with a happy face
 - [x] Save and load with three slots, autosave, localStorage and file stores. *Now:* the slot is chosen with `-slot` or `?slot=` and loaded at start; the slot picker and the "Continue" button come with the title screen in M7
 
 **Done when** "The Missing Hat" and "Berry Pie" play start to finish and survive a page reload.
@@ -490,7 +532,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] Spawn zones with weights, conditions (night, flag, companion), respawn timers, daily visitor
 - [x] Critter AI: idle, hop, notice the player
 - [x] Snack Time mini-game
-- [ ] Sticker Book UI; companion follows (trail) and can be petted
+- [x] Sticker Book UI; companion follows (trail) and can be petted. *Now:* the book is the backpack's Stickers page and lists the five critter species only; the spoken fact waits for #44, and of the companion abilities only the firefly's light works (the bird's pointing waits for a "Hidden things and the find quest step" item, the frog's fetching for #30); see the "Now" note in section 2.5
 - [ ] Five critters with their parts and stickers; the "Scared Little Mouse" quest
 - [x] Sleep in bed to change time of day; night tint
 
@@ -702,8 +744,9 @@ only face down). Small critters: 5 to 10. Enemies: about 12. The boss: about
    and a block may). An `item` with `quest` is only shown while that quest
    is active, and a picked item stays gone for the rest of the playthrough. Map
    properties: `music`, `biome`, `dark`. *Now:* a dark map is covered by a
-   light mask with a lantern light on the critter; the firefly light and the
-   lantern item come later. `EnteredArea` uses the map name, sent when the
+   light mask with a lantern light on the critter, and a firefly companion
+   adds its own light of radius 40 around itself; the lantern item still
+   comes later. `EnteredArea` uses the map name, sent when the
    critter arrives on a map, until `trigger` objects exist. The
    loader divides Tiled's positions by 8, so the game works in world pixels.
 8. Turn on "Repeat last export on save" in Tiled so the `.tmj` in

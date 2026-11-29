@@ -706,7 +706,8 @@ worried brows and a tear, and a little frown.
   `assets/sprites/critters/fox/fox.json`, but every part, like the villagers,
   wild critters and enemies, is still a shape drawn in code in
   `internal/world/art.go`. The dialogue box draws a placeholder head in code
-  instead of the portraits, and nothing in the game shows a sticker yet.
+  instead of the portraits. The exported stickers are the exception: the
+  backpack's Sticker Book shows them.
   Follow-up work loads the exported art after a human has exported it.
 - **Exporting `fox.svg` replaces the hand-written `fox.json`.** The drawing
   has every part the hand-written sheet and the rig `assets/data/rigs/fox.json`
