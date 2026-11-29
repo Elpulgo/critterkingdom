@@ -291,9 +291,9 @@ type Scene struct {
 	// tinted; it starts as critter.Day and flips each time the critter sleeps.
 	timeOfDay critter.TimeOfDay
 	mask      lightMask // darkness drawn over dark maps
-	// transition is the crossfade from the picture before the last warp to
-	// the world now; snapshot holds that picture, drawn once on the warp tick
-	// into an image reused until the canvas size changes. shot is the shape
+	// transition is the crossfade from the picture before the last warp or
+	// sleep to the world now; snapshot holds that picture, drawn once on that
+	// tick into an image reused until the canvas size changes. shot is the shape
 	// of the canvas DrawWorld last drew on, which the snapshot is drawn at;
 	// before the first DrawWorld it is empty and nothing is captured.
 	transition transition
@@ -717,16 +717,17 @@ func (s *Scene) startCrossfade() {
 // hearts. Each item picked up sparkles where it lay, each pot heart picked
 // up sends up hearts, and a boss befriended by a paw gets both (see pickUp,
 // pickUpRevealed and feedBoss). Every burst ages by f.DT every tick, and so
-// does the crossfade a warp starts (see followWarp). On the tick a swing hits
-// at least one enemy a hitstop of hitstopTime starts: for the ticks it lasts
-// the world step is skipped, so the game clock, the critter, its swing, the
-// enemies, bosses, villagers and wild critters hold still, while the bursts
-// and the crossfade keep ageing, the audio hears a tick without walking and
-// the camera follows the view size. A paw press during the hitstop is acted on in the first tick
-// after it, and the pointer's press state is left as it was, so a press made
-// during the hitstop still counts as one afterwards. It returns an error when
-// that warp's target map or spawn does not exist, or the map has an enemy
-// without a definition or an unknown boss.
+// does the crossfade a warp or a sleep starts (see followWarp and sleep). On
+// the tick a swing hits at least one enemy a hitstop of hitstopTime starts:
+// for the ticks it lasts the world step is skipped, so the game clock, the
+// critter, its swing, the enemies, bosses, villagers and wild critters hold
+// still, while the bursts and the crossfade keep ageing, the audio hears a
+// tick without walking and the camera follows the view size. A paw press
+// during the hitstop is acted on in the first tick after it, and the pointer's
+// press state is left as it was, so a press made during the hitstop still
+// counts as one afterwards. It returns an error when that warp's target map or
+// spawn does not exist, or the map has an enemy without a definition or an
+// unknown boss.
 func (s *Scene) Update(f engine.Frame) error {
 	s.fx.update(f.DT)
 	s.transition.update(f.DT)
@@ -1416,8 +1417,12 @@ func (s *Scene) bedInReach() bool {
 	return ok
 }
 
-// sleep turns day into night and night into day, at once.
+// sleep turns day into night and night into day. The time of day, and with
+// it the night tint, changes on this tick, but the picture does not snap: a
+// crossfade from the world as it looked before (see startCrossfade) fades
+// the old tint out over the new one.
 func (s *Scene) sleep() {
+	s.startCrossfade()
 	if s.timeOfDay == critter.Night {
 		s.timeOfDay = critter.Day
 	} else {
@@ -1776,9 +1781,9 @@ func (s *Scene) NightTint() bool {
 // their feet (see drawOrder), then the enemies' spores, the bosses'
 // glow-blobs, the pops and poofs under way (see drawEffects) and the above
 // layer. Night tint and map darkness are drawn over the world, and while a
-// crossfade is under way the picture from before the last warp is drawn over
-// all of it, as opaque as the transition says. DrawWorld remembers the shape
-// of c for the next warp's snapshot.
+// crossfade is under way the picture from before the last warp or sleep is
+// drawn over all of it, as opaque as the transition says. DrawWorld remembers
+// the shape of c for the next warp's or sleep's snapshot.
 func (s *Scene) DrawWorld(c engine.Canvas) {
 	b := c.Image.Bounds()
 	s.shot = canvasShape{w: b.Dx(), h: b.Dy(), scale: c.Scale, offX: c.OffX - float64(b.Min.X), offY: c.OffY - float64(b.Min.Y)}
