@@ -63,10 +63,18 @@ func QuestPageRows(entries []quest.Entry, lang i18n.Lang) []QuestPageRow {
 // tabs in the header switch between the pages; it always opens on the quest
 // page.
 //
-// Menu, a tap on the close button or a tap outside the panel closes it. A
-// tap on a tab shows its page; any other tap inside the panel does nothing,
-// so a child tapping at a picture does not lose the page. Paw, Move and
-// Pointing are ignored.
+// On the sticker page a tap on a sticker opens its view. A befriended
+// critter's detail view shows its sticker, name, habitat, favourite snack and
+// fun fact, and reads the name and the fact aloud through the Speaker given
+// with WithSpeaker; a silhouette's hint view shows the dark sticker, the
+// ui.sticker.unknown string for the name, the habitat and the snack's icon,
+// and reads nothing. Menu or the back button returns from either view to the
+// grid.
+//
+// Menu on a page, a tap on the close button or a tap outside the panel
+// closes it. A tap on a tab shows its page's start; any other tap inside the
+// panel does nothing, so a child tapping at a picture does not lose the page.
+// Paw, Move and Pointing are ignored.
 type Backpack struct {
 	rows []QuestPageRow
 	text func(key string) string
@@ -74,12 +82,20 @@ type Backpack struct {
 	// species id; without a book there is no sticker page and no tabs.
 	book     *StickerBook
 	stickers map[string]*ebiten.Image
+	// speaker reads a befriended sticker's name and fact aloud; nil is
+	// silent.
+	speaker Speaker
 	// page is the page shown.
 	page backpackPage
-	// titleFace and rowFace draw the page title and the quest titles;
-	// DrawUI sizes them to the unit.
+	// detail is the sticker view shown on the sticker page, as Detail
+	// returns it, while viewing is true; the grid is shown otherwise.
+	detail  StickerEntry
+	viewing bool
+	// titleFace and rowFace draw the page title and the quest titles, and
+	// factFace a sticker's fun fact; DrawUI sizes them to the unit.
 	titleFace *text.GoTextFace
 	rowFace   *text.GoTextFace
+	factFace  *text.GoTextFace
 	done      bool
 }
 
@@ -103,6 +119,7 @@ func NewBackpack(font *text.GoTextFaceSource, rows []QuestPageRow, text func(key
 		text:      text,
 		titleFace: engine.NewFace(font, backpackTitleSize, backpackTitleWeight),
 		rowFace:   engine.NewFace(font, questTitleSize, questTitleWeight),
+		factFace:  engine.NewFace(font, stickerFactSize, stickerFactWeight),
 	}
 }
 
@@ -113,6 +130,25 @@ func (b *Backpack) WithStickers(book *StickerBook, images map[string]*ebiten.Ima
 	b.book = book
 	b.stickers = images
 	return b
+}
+
+// WithSpeaker gives the backpack the speaker that reads a befriended
+// sticker's name and fact aloud when its detail view opens, in the book's
+// language. A nil speaker is silent. It returns b.
+func (b *Backpack) WithSpeaker(s Speaker) *Backpack {
+	b.speaker = s
+	return b
+}
+
+// Detail returns the sticker view shown and true, or false while the
+// sticker page shows its grid or another page is shown. For a befriended
+// critter it is its book entry; for a silhouette it is the entry with the
+// ui.sticker.unknown string as the name and no fact and no snack name.
+func (b *Backpack) Detail() (StickerEntry, bool) {
+	if !b.viewing {
+		return StickerEntry{}, false
+	}
+	return b.detail, true
 }
 
 // Book returns the sticker page's book, and nil when the backpack has no
@@ -151,32 +187,71 @@ func (b *Backpack) layout(screenW, screenH, unit float64) BackpackLayout {
 }
 
 // Update closes the backpack on Menu, or on a tap on the close button or
-// outside the panel, and with a sticker book shows the page of a tapped tab;
-// all are placed as layout gives for this frame's screen.
+// outside the panel, and with a sticker book shows the page of a tapped tab.
+// On the sticker page a tap on a sticker opens its view, and Menu or a tap on
+// the back button returns from it to the grid. All are placed as layout,
+// LayoutStickerGrid and LayoutStickerDetail give for this frame's screen.
 func (b *Backpack) Update(f engine.Frame) error {
 	if b.done {
 		return nil
 	}
 	in := f.Input
 	if in.Menu {
+		if b.viewing {
+			b.viewing = false
+			return nil
+		}
 		b.done = true
 		return nil
 	}
-	if in.Tap {
-		l := b.layout(f.ScreenW, f.ScreenH, f.Unit)
-		if b.book != nil {
-			for i, page := range []backpackPage{questPage, stickerPage} {
-				if l.Tabs[i].Contains(in.TapAt) {
-					b.page = page
-					return nil
-				}
+	if !in.Tap {
+		return nil
+	}
+	l := b.layout(f.ScreenW, f.ScreenH, f.Unit)
+	if b.book != nil {
+		for i, page := range []backpackPage{questPage, stickerPage} {
+			if l.Tabs[i].Contains(in.TapAt) {
+				b.page = page
+				b.viewing = false
+				return nil
 			}
 		}
-		if l.Close.Contains(in.TapAt) || !l.Panel.Contains(in.TapAt) {
-			b.done = true
+	}
+	if l.Close.Contains(in.TapAt) || !l.Panel.Contains(in.TapAt) {
+		b.done = true
+		return nil
+	}
+	if b.page != stickerPage {
+		return nil
+	}
+	if b.viewing {
+		if LayoutStickerDetail(f.ScreenW, f.ScreenH, f.Unit).Back.Contains(in.TapAt) {
+			b.viewing = false
+		}
+		return nil
+	}
+	entries := b.book.Entries()
+	for i, cell := range LayoutStickerGrid(f.ScreenW, f.ScreenH, f.Unit, len(entries)) {
+		if cell.Contains(in.TapAt) {
+			b.open(entries[i])
+			return nil
 		}
 	}
 	return nil
+}
+
+// open shows the view of e: its detail view, read aloud, when it is
+// unlocked, and its silent hint view when it is a silhouette.
+func (b *Backpack) open(e StickerEntry) {
+	b.viewing = true
+	if !e.Unlocked {
+		b.detail = e.hint(b.text("ui.sticker.unknown"))
+		return
+	}
+	b.detail = e
+	if b.speaker != nil {
+		b.speaker.Speak(b.book.Lang(), e.speech())
+	}
 }
 
 // DrawWorld draws nothing; the backpack is all interface.

@@ -63,6 +63,10 @@ type hudScene struct {
 	// the backpack has no sticker page.
 	species  []critter.Species
 	stickers map[string]*ebiten.Image
+	// speaker reads a befriended sticker's name and fact aloud in the
+	// sticker page's detail view. It is nil, which is silent, until a speech
+	// voice is wired in.
+	speaker ui.Speaker
 	// sound plays the fanfare when a celebration opens; nil plays nothing.
 	sound fanfare
 	// confetti drives the celebrations' confetti.
@@ -178,7 +182,7 @@ func (h *hudScene) openBackpack() {
 	if len(h.species) > 0 && h.items != nil {
 		companion, _ := h.play.Companion()
 		book := ui.NewStickerBook(h.species, h.play.Inventory().HasSticker, companion, h.items, lang)
-		b.WithStickers(book, h.stickers)
+		b.WithStickers(book, h.stickers).WithSpeaker(h.speaker)
 	}
 	h.push(b)
 }

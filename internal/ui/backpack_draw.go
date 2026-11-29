@@ -42,6 +42,16 @@ const (
 	// stickerInset the gap between the card and the sticker image.
 	stickerCard  = 3
 	stickerInset = 6
+	// stickerFactSize and stickerFactWeight are a sticker's fun fact in its
+	// detail view; a fact too long for its room is drawn smaller to fit.
+	stickerFactSize   = 20
+	stickerFactWeight = 500
+	// stickerFactMinSize is the smallest the fact is shrunk to; below it the
+	// lines that do not fit are left out. The fact is also read aloud.
+	stickerFactMinSize = 10
+	// stickerDetailIconInset is the gap around a habitat or snack icon in
+	// its square of the detail view.
+	stickerDetailIconInset = 2
 )
 
 // tabIcons are the pictures on the page tabs, in the order of
@@ -59,7 +69,9 @@ var silhouette = [3]float32{0.24, 0.2, 0.3}
 // done, the quest's title, and the step pictures, each with a small
 // checkmark when the step is finished. The sticker page has the book's
 // progress at the end of the header and a grid from LayoutStickerGrid, with
-// a dark silhouette for each sticker not unlocked yet.
+// a dark silhouette for each sticker not unlocked yet; while a sticker's view
+// is open the header has the back button instead, and the view is drawn as
+// drawDetail describes.
 func (b *Backpack) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if b.done {
 		return
@@ -76,9 +88,18 @@ func (b *Backpack) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	fillRoundRect(screen, l.Panel, panelRadius*u, panelCream)
 	strokeRoundRect(screen, l.Panel, panelRadius*u, panelOutline*u, warmTaupe)
 
+	var detail StickerDetailLayout
+	viewing := b.page == stickerPage && b.viewing
+	if viewing {
+		detail = LayoutStickerDetail(float64(sb.Dx()), float64(sb.Dy()), u)
+	}
 	if b.book != nil {
 		b.drawTabs(screen, l, u)
-		b.drawTabbedTitle(screen, l, u)
+		if viewing {
+			drawButton(screen, detail.Back, "back", u)
+		} else {
+			b.drawTabbedTitle(screen, l, u)
+		}
 	} else {
 		b.titleFace.Size = backpackTitleSize * u
 		titleTop := l.Title.Min.Y + (l.Title.Max.Y-l.Title.Min.Y-engine.LineHeight(b.titleFace))/2
@@ -88,6 +109,10 @@ func (b *Backpack) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	closeC := l.Close.Min.Add(l.Close.Max).Scale(0.5)
 	drawIcon(screen, "cross", closeC.X, closeC.Y, closeIcon*u/2, u)
 
+	if viewing {
+		b.drawDetail(screen, detail, u)
+		return
+	}
 	if b.page == stickerPage {
 		b.drawStickers(screen, float64(sb.Dx()), float64(sb.Dy()), u)
 		return
@@ -106,18 +131,18 @@ func (b *Backpack) DrawUI(screen *ebiten.Image, ui engine.UI) {
 // highlighted tab says which page it is.
 func (b *Backpack) drawTabbedTitle(screen *ebiten.Image, l BackpackLayout, u float64) {
 	if b.page == stickerPage {
-		b.drawFitted(screen, b.book.Progress(), l.Progress, text.AlignEnd, u)
-		b.drawFitted(screen, b.Title(), l.StickerTitle, text.AlignStart, u)
+		b.drawFitted(screen, b.book.Progress(), l.Progress, text.AlignEnd, backpackTitleMinSize, u)
+		b.drawFitted(screen, b.Title(), l.StickerTitle, text.AlignStart, backpackTitleMinSize, u)
 		return
 	}
-	b.drawFitted(screen, b.Title(), l.TabbedTitle, text.AlignStart, u)
+	b.drawFitted(screen, b.Title(), l.TabbedTitle, text.AlignStart, backpackTitleMinSize, u)
 }
 
 // drawFitted draws s with the title face in r, vertically centred and
 // aligned to r's start or end, at backpackTitleSize or smaller to fit r's
-// width. It draws nothing when that would take a size under
-// backpackTitleMinSize.
-func (b *Backpack) drawFitted(screen *ebiten.Image, s string, r geom.Rect, align text.Align, u float64) {
+// width and, with its line height, r's height. It draws nothing when that
+// would take a size under minSize CSS pixels.
+func (b *Backpack) drawFitted(screen *ebiten.Image, s string, r geom.Rect, align text.Align, minSize, u float64) {
 	room := r.Max.X - r.Min.X
 	b.titleFace.Size = backpackTitleSize * u
 	if w := text.Advance(s, b.titleFace); w > room {
@@ -126,7 +151,8 @@ func (b *Backpack) drawFitted(screen *ebiten.Image, s string, r geom.Rect, align
 		}
 		b.titleFace.Size *= room / w
 	}
-	if b.titleFace.Size < backpackTitleMinSize*u {
+	fitHeight(b.titleFace, r.Max.Y-r.Min.Y)
+	if b.titleFace.Size < minSize*u {
 		return
 	}
 	top := r.Min.Y + (r.Max.Y-r.Min.Y-engine.LineHeight(b.titleFace))/2
@@ -161,20 +187,115 @@ func (b *Backpack) drawStickers(screen *ebiten.Image, screenW, screenH, u float6
 		r := cell.Inset(stickerCard * u)
 		fillRoundRect(screen, r, cardRadius*u, white)
 		strokeRoundRect(screen, r, cardRadius*u, cardOutline*u, warmTaupe)
-		img := b.stickers[entries[i].ID]
-		if img == nil || img.Bounds().Empty() {
-			continue
+		b.drawStickerImage(screen, entries[i], r.Inset(stickerInset*u))
+	}
+}
+
+// drawStickerImage draws e's sticker image as big as fits, centred in r,
+// dark as a silhouette while e is locked. It draws nothing when the
+// backpack has no image for e.
+func (b *Backpack) drawStickerImage(screen *ebiten.Image, e StickerEntry, r geom.Rect) {
+	img := b.stickers[e.ID]
+	if img == nil || img.Bounds().Empty() {
+		return
+	}
+	side := min(r.Max.X-r.Min.X, r.Max.Y-r.Min.Y)
+	if side <= 0 {
+		return
+	}
+	bounds := img.Bounds()
+	op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+	op.GeoM.Scale(side/float64(bounds.Dx()), side/float64(bounds.Dy()))
+	op.GeoM.Translate(r.Min.X+(r.Max.X-r.Min.X-side)/2, r.Min.Y+(r.Max.Y-r.Min.Y-side)/2)
+	if !e.Unlocked {
+		op.ColorScale.Scale(silhouette[0], silhouette[1], silhouette[2], 1)
+	}
+	screen.DrawImage(img, op)
+}
+
+// drawButton draws a header button in r: a white card with the icon called
+// icon.
+func drawButton(screen *ebiten.Image, r geom.Rect, icon string, u float64) {
+	fillRoundRect(screen, r, cardRadius*u, white)
+	strokeRoundRect(screen, r, cardRadius*u, cardOutline*u, warmTaupe)
+	c := r.Min.Add(r.Max).Scale(0.5)
+	drawIcon(screen, icon, c.X, c.Y, tabIcon*u/2, u)
+}
+
+// drawDetail draws the sticker view of Detail at the places d gives: the
+// sticker on a white card, dark for a silhouette, and right of it the name,
+// the habitat icon and word, the favourite snack's icon and name, and the
+// fun fact. A silhouette's hint view has "?" for the name and no snack name
+// and no fact, so only the icons and the habitat word show there.
+func (b *Backpack) drawDetail(screen *ebiten.Image, d StickerDetailLayout, u float64) {
+	e := b.detail
+	if d.Sticker.Max.X > d.Sticker.Min.X {
+		fillRoundRect(screen, d.Sticker, cardRadius*u, white)
+		strokeRoundRect(screen, d.Sticker, cardRadius*u, cardOutline*u, warmTaupe)
+		b.drawStickerImage(screen, e, d.Sticker.Inset(stickerInset*u))
+	}
+	b.drawFitted(screen, e.Name, d.Name, text.AlignStart, stickerFactMinSize, u)
+	b.drawIconWord(screen, e.Habitat, b.text("habitat."+e.Habitat), d.Habitat, u)
+	b.drawIconWord(screen, e.SnackIcon, e.SnackName, d.Snack, u)
+	b.drawFact(screen, e.Fact, d.Fact, u)
+}
+
+// drawIconWord draws the icon called icon in a square at the start of r, as
+// high as r, and word right of it with the row face, drawn smaller to fit.
+// An empty word draws the icon alone.
+func (b *Backpack) drawIconWord(screen *ebiten.Image, icon, word string, r geom.Rect, u float64) {
+	h := r.Max.Y - r.Min.Y
+	if h <= 0 || r.Max.X-r.Min.X < h {
+		return
+	}
+	cy := (r.Min.Y + r.Max.Y) / 2
+	DrawIcon(screen, icon, r.Min.X+h/2, cy, h/2-stickerDetailIconInset*u, u)
+	left, room := r.Min.X+h+stickerDetailIconInset*u, r.Max.X-r.Min.X-h-stickerDetailIconInset*u
+	if word == "" || room <= 0 {
+		return
+	}
+	b.rowFace.Size = questTitleSize * u
+	fitHeight(b.rowFace, h)
+	if w := text.Advance(word, b.rowFace); w > room {
+		b.rowFace.Size *= room / w
+	}
+	engine.DrawText(screen, word, b.rowFace, left, cy-engine.LineHeight(b.rowFace)/2, text.AlignStart, cocoa)
+}
+
+// fitHeight shrinks face so its line height is at most h.
+func fitHeight(face *text.GoTextFace, h float64) {
+	if lh := engine.LineHeight(face); lh > h && lh > 0 {
+		face.Size *= h / lh
+	}
+}
+
+// drawFact draws fact in r, wrapped at spaces, at stickerFactSize or
+// smaller down to stickerFactMinSize so that all its lines fit; lines that
+// still do not fit are left out.
+func (b *Backpack) drawFact(screen *ebiten.Image, fact string, r geom.Rect, u float64) {
+	w, h := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y
+	if fact == "" || w <= 0 || h <= 0 {
+		return
+	}
+	measure := func(s string) float64 { return text.Advance(s, b.factFace) }
+	var lines []string
+	for size := stickerFactSize * u; ; size -= u {
+		b.factFace.Size = max(size, stickerFactMinSize*u)
+		lines = lines[:0]
+		for _, page := range Paginate(fact, w, measure) {
+			lines = append(lines, page...)
 		}
-		in := r.Inset(stickerInset * u)
-		side := min(in.Max.X-in.Min.X, in.Max.Y-in.Min.Y)
-		bounds := img.Bounds()
-		op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
-		op.GeoM.Scale(side/float64(bounds.Dx()), side/float64(bounds.Dy()))
-		op.GeoM.Translate(in.Min.X+(in.Max.X-in.Min.X-side)/2, in.Min.Y+(in.Max.Y-in.Min.Y-side)/2)
-		if !entries[i].Unlocked {
-			op.ColorScale.Scale(silhouette[0], silhouette[1], silhouette[2], 1)
+		if float64(len(lines))*engine.LineHeight(b.factFace) <= h || size <= stickerFactMinSize*u {
+			break
 		}
-		screen.DrawImage(img, op)
+	}
+	lh := engine.LineHeight(b.factFace)
+	for i, line := range lines {
+		top := r.Min.Y + float64(i)*lh
+		if top+lh > r.Max.Y {
+			break
+		}
+		engine.DrawText(screen, line, b.factFace, r.Min.X, top, text.AlignStart, cocoa)
 	}
 }
 

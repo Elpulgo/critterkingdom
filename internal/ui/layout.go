@@ -322,6 +322,91 @@ func stickerGrid(area geom.Rect, gap, u float64, n int) []geom.Rect {
 	return cells
 }
 
+// Sticker detail view sizes, in CSS pixels. They are multiplied by the unit.
+const (
+	// stickerBack is the side of the detail view's back button, the
+	// smallest touch target small fingers hit reliably.
+	stickerBack = 64
+	// stickerDetailMax is the largest side of the sticker in the detail
+	// view, and stickerDetailMinArea the smallest height of the room below
+	// the header that keeps the panel's padding; below it the view spans
+	// the panel without its padding, as the compact sticker grid does.
+	stickerDetailMax     = 160
+	stickerDetailMinArea = 96
+	// stickerDetailRow is the height of the name row and of the habitat and
+	// snack row while the column has room; on a short column each takes at
+	// most stickerDetailRowShare of it.
+	stickerDetailRow      = 36
+	stickerDetailRowShare = 0.3
+)
+
+// StickerDetailLayout is where the parts of the backpack's sticker detail
+// view go, in screen pixels. The hint view of a silhouette uses the same
+// places.
+type StickerDetailLayout struct {
+	// Back is the back button at the start of the header, in place of the
+	// page title; a tap on it returns to the grid.
+	Back geom.Rect
+	// Sticker is the square the sticker image is drawn in, on the left
+	// below the header.
+	Sticker geom.Rect
+	// Name is the row for the critter's name, right of the sticker.
+	Name geom.Rect
+	// Habitat and Snack share the row under the name: each holds an icon
+	// as wide as the row is high, then its word.
+	Habitat, Snack geom.Rect
+	// Fact is the room under them for the fun fact.
+	Fact geom.Rect
+}
+
+// LayoutStickerDetail places the sticker detail view in the panel
+// LayoutTabbedBackpack gives on a screen screenW by screenH screen pixels,
+// with unit screen pixels per CSS pixel: the back button in the header left
+// of the tabs, and below the header the sticker on the left, as tall as the
+// room up to stickerDetailMax, with a column right of it holding the name,
+// the habitat and snack row, and the fact.
+func LayoutStickerDetail(screenW, screenH, unit float64) StickerDetailLayout {
+	u := unit
+	if u <= 0 {
+		u = 1
+	}
+	l := LayoutTabbedBackpack(screenW, screenH, u, 0)
+	inner := l.Panel.Inset(backpackPadding * u)
+	gap := stickerCellGap * u
+
+	var d StickerDetailLayout
+	d.Back = geom.Rect{
+		Min: l.TabbedTitle.Min,
+		Max: geom.Vec{X: l.TabbedTitle.Min.X + stickerBack*u, Y: l.TabbedTitle.Min.Y + stickerBack*u},
+	}
+
+	area := geom.Rect{Min: geom.Vec{X: inner.Min.X, Y: l.Title.Max.Y + gap}, Max: inner.Max}
+	if area.Max.Y-area.Min.Y < stickerDetailMinArea*u {
+		area = geom.Rect{
+			Min: geom.Vec{X: l.Panel.Min.X + gap, Y: l.Title.Max.Y},
+			Max: geom.Vec{X: l.Panel.Max.X - gap, Y: l.Panel.Max.Y - gap},
+		}
+	}
+	w, h := area.Max.X-area.Min.X, area.Max.Y-area.Min.Y
+	side := math.Max(0, math.Min(math.Min(h, stickerDetailMax*u), w/2))
+	d.Sticker = geom.Rect{Min: area.Min, Max: geom.Vec{X: area.Min.X + side, Y: area.Min.Y + side}}
+
+	col := geom.Rect{Min: geom.Vec{X: d.Sticker.Max.X + gap, Y: area.Min.Y}, Max: area.Max}
+	row := math.Min(stickerDetailRow*u, h*stickerDetailRowShare)
+	d.Name = geom.Rect{Min: col.Min, Max: geom.Vec{X: col.Max.X, Y: col.Min.Y + row}}
+	mid := (col.Min.X + col.Max.X) / 2
+	d.Habitat = geom.Rect{
+		Min: geom.Vec{X: col.Min.X, Y: d.Name.Max.Y},
+		Max: geom.Vec{X: mid - gap/2, Y: d.Name.Max.Y + row},
+	}
+	d.Snack = geom.Rect{
+		Min: geom.Vec{X: mid + gap/2, Y: d.Name.Max.Y},
+		Max: geom.Vec{X: col.Max.X, Y: d.Name.Max.Y + row},
+	}
+	d.Fact = geom.Rect{Min: geom.Vec{X: col.Min.X, Y: d.Habitat.Max.Y}, Max: col.Max}
+	return d
+}
+
 // Backpack button sizes, in CSS pixels. They are multiplied by the unit.
 const (
 	// backpackButton is the side of the HUD's backpack button, the smallest

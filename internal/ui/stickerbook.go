@@ -36,6 +36,14 @@ type StickerEntry struct {
 type StickerBook struct {
 	entries  []StickerEntry
 	unlocked int
+	lang     i18n.Lang
+}
+
+// Speaker reads text aloud, such as a sticker's name and fun fact for a
+// child who cannot read yet. A new call replaces speech still under way.
+// The backpack treats a nil Speaker as silent.
+type Speaker interface {
+	Speak(lang i18n.Lang, text string)
 }
 
 // NewStickerBook returns the book for species, in their critters.json order.
@@ -45,7 +53,7 @@ type StickerBook struct {
 // lang. Only the ids of species are asked about, so a quest or boss sticker
 // never shows or counts.
 func NewStickerBook(species []critter.Species, unlocked func(id string) bool, companion string, items *inventory.Catalog, lang i18n.Lang) *StickerBook {
-	b := &StickerBook{entries: make([]StickerEntry, 0, len(species))}
+	b := &StickerBook{entries: make([]StickerEntry, 0, len(species)), lang: lang}
 	for _, sp := range species {
 		e := StickerEntry{
 			ID:        sp.ID,
@@ -93,4 +101,29 @@ func (b *StickerBook) Entries() []StickerEntry {
 // Progress returns the befriended species over all species, such as "2/5".
 func (b *StickerBook) Progress() string {
 	return strconv.Itoa(b.unlocked) + "/" + strconv.Itoa(len(b.entries))
+}
+
+// Lang returns the language of the book's texts.
+func (b *StickerBook) Lang() i18n.Lang {
+	return b.lang
+}
+
+// hint returns e as the hint view of a silhouette shows it: unknown for the
+// name, and no fact and no snack name. The habitat and the snack's icon
+// stay, so the child learns where to look and what to bring.
+func (e StickerEntry) hint(unknown string) StickerEntry {
+	e.Name = unknown
+	e.Fact = ""
+	e.SnackName = ""
+	return e
+}
+
+// speech returns what is read aloud when e's detail view opens: its name
+// and its fact, such as "Frog. Frogs can jump many times their own
+// length.", or the name alone when it has no fact in the book's language.
+func (e StickerEntry) speech() string {
+	if e.Fact == "" {
+		return e.Name
+	}
+	return e.Name + ". " + e.Fact
 }

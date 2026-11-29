@@ -207,3 +207,142 @@ func TestBackpack_OnTheSmallestScreenOnlyTheStickerPageWidensThePanelToTheScreen
 		})
 	}
 }
+
+// fakeSpeaker records what the backpack asks to read aloud. It stands in for
+// the browser's speech voices, a process boundary.
+type fakeSpeaker struct{ calls []spoken }
+
+type spoken struct {
+	lang i18n.Lang
+	text string
+}
+
+func (s *fakeSpeaker) Speak(lang i18n.Lang, text string) {
+	s.calls = append(s.calls, spoken{lang, text})
+}
+
+// press runs one backpack tick on the test screen with in.
+func press(t *testing.T, b *ui.Backpack, in engine.Input) {
+	t.Helper()
+	f := engine.Frame{Input: in, DT: 1.0 / 60, ScreenW: screenW, ScreenH: screenH, Unit: unit}
+	if err := b.Update(f); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+}
+
+// centre returns the middle of r.
+func centre(r geom.Rect) geom.Vec { return r.Min.Add(r.Max).Scale(0.5) }
+
+// openStickerPage returns a backpack with book, showing its sticker grid.
+func openStickerPage(t *testing.T, book *ui.StickerBook) *ui.Backpack {
+	t.Helper()
+	font, err := assets.LoadFont()
+	if err != nil {
+		t.Fatalf("LoadFont: %v", err)
+	}
+	b := ui.NewBackpack(font, nil, keys).WithStickers(book, nil)
+	press(t, b, tapAt(centre(ui.LayoutTabbedBackpack(screenW, screenH, unit, 0).Tabs[1])))
+	return b
+}
+
+// tapSticker taps the grid cell of the i-th sticker of five.
+func tapSticker(t *testing.T, b *ui.Backpack, i int) {
+	t.Helper()
+	cells := ui.LayoutStickerGrid(screenW, screenH, unit, 5)
+	if len(cells) <= i {
+		t.Fatalf("only %d sticker cells fit on the screen", len(cells))
+	}
+	press(t, b, tapAt(centre(cells[i])))
+}
+
+// frogCell is the frog's place in the grid: second in critters.json.
+const frogCell = 1
+
+func TestBackpack_TappingABefriendedStickerShowsItsDetailsAndReadsItsNameAndFactAloud(t *testing.T) {
+	tests := []struct {
+		lang      i18n.Lang
+		wantName  string
+		wantFact  string
+		wantSpeak string
+	}{
+		{i18n.English, "Frog", "Frogs can jump many times their own length.", "Frog. Frogs can jump many times their own length."},
+		{i18n.Swedish, "Groda", "Grodor kan hoppa många gånger sin egen längd.", "Groda. Grodor kan hoppa många gånger sin egen längd."},
+	}
+	for _, tc := range tests {
+		t.Run(string(tc.lang), func(t *testing.T) {
+			speaker := &fakeSpeaker{}
+			b := openStickerPage(t, stickerBook(t, []string{"frog"}, "", tc.lang))
+			b.WithSpeaker(speaker)
+
+			tapSticker(t, b, frogCell)
+
+			got, ok := b.Detail()
+			if !ok {
+				t.Fatal("no sticker view is open after a tap on the frog")
+			}
+			if got.ID != "frog" || got.Name != tc.wantName || got.Fact != tc.wantFact || got.Habitat != "pond" || got.SnackIcon != "cookie" {
+				t.Errorf("Detail = %+v, want the frog with name %q, fact %q, habitat pond and the cookie icon", got, tc.wantName, tc.wantFact)
+			}
+			if want := []spoken{{tc.lang, tc.wantSpeak}}; !reflect.DeepEqual(speaker.calls, want) {
+				t.Errorf("speaker calls = %+v, want %+v", speaker.calls, want)
+			}
+		})
+	}
+}
+
+func TestBackpack_ASilhouetteOpensAHintWithHabitatAndSnackButNoNameOrFactAndSpeaksNothing(t *testing.T) {
+	speaker := &fakeSpeaker{}
+	b := openStickerPage(t, stickerBook(t, nil, "", i18n.English))
+	b.WithSpeaker(speaker)
+
+	tapSticker(t, b, frogCell)
+
+	got, ok := b.Detail()
+	if !ok {
+		t.Fatal("no sticker view is open after a tap on the frog's silhouette")
+	}
+	want := ui.StickerEntry{ID: "frog", Name: "ui.sticker.unknown", Habitat: "pond", SnackIcon: "cookie"}
+	if got != want {
+		t.Errorf("Detail = %+v, want %+v", got, want)
+	}
+	if len(speaker.calls) != 0 {
+		t.Errorf("speaker calls = %+v, want none", speaker.calls)
+	}
+}
+
+func TestBackpack_MenuOrBackReturnsFromAStickerViewToTheGridAndMenuOnTheGridCloses(t *testing.T) {
+	back := tapAt(centre(ui.LayoutStickerDetail(screenW, screenH, unit).Back))
+	tests := []struct {
+		name     string
+		unlocked []string
+		leave    engine.Input
+	}{
+		{"menu from a detail view", []string{"frog"}, engine.Input{Menu: true}},
+		{"the back button from a detail view", []string{"frog"}, back},
+		{"menu from a hint view", nil, engine.Input{Menu: true}},
+		{"the back button from a hint view", nil, back},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// No speaker is given: a detail view opens silently.
+			b := openStickerPage(t, stickerBook(t, tc.unlocked, "", i18n.English))
+			tapSticker(t, b, frogCell)
+			if _, ok := b.Detail(); !ok {
+				t.Fatal("no sticker view is open after a tap on the frog")
+			}
+
+			press(t, b, tc.leave)
+
+			if _, ok := b.Detail(); ok || b.Done() {
+				t.Fatalf("after %s: a view is open = %v, closed = %v; want the grid", tc.name, ok, b.Done())
+			}
+			if b.Title() != "ui.backpack.stickers" {
+				t.Errorf("after %s the title is %q, want the sticker page's", tc.name, b.Title())
+			}
+			press(t, b, engine.Input{Menu: true})
+			if !b.Done() {
+				t.Error("menu on the grid did not close the backpack")
+			}
+		})
+	}
+}
