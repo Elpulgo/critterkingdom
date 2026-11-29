@@ -70,6 +70,13 @@ const (
 	starSize = 14.0
 	starGap  = 4.0
 	starTop  = 4.0
+	// petalSize is the width and height of each petal in the HUD's petal
+	// row, petalGap the space between two petals and petalMargin the space
+	// above the row and left of it, all in view pixels. Five petals end at
+	// 72, left of the boss's star row even in the narrowest view (240).
+	petalSize   = 12.0
+	petalGap    = 2.0
+	petalMargin = 4.0
 )
 
 // drawTileArt handles map types that do not yet have exported artwork.
@@ -171,6 +178,24 @@ func bossStarRow(viewW float64, total int) []geom.Rect {
 		row[i] = geom.Rect{
 			Min: geom.Vec{X: x, Y: starTop},
 			Max: geom.Vec{X: x + starSize, Y: starTop + starSize},
+		}
+	}
+	return row
+}
+
+// petalRow lays out the HUD's row of maxPetals petals at the top-left of the
+// view: equal petalSize squares petalGap apart, petalMargin from the top and
+// left edges. The boxes are in view pixels, left to right.
+func petalRow(maxPetals int) []geom.Rect {
+	if maxPetals <= 0 {
+		return nil
+	}
+	row := make([]geom.Rect, maxPetals)
+	for i := range row {
+		x := petalMargin + float64(i)*(petalSize+petalGap)
+		row[i] = geom.Rect{
+			Min: geom.Vec{X: x, Y: petalMargin},
+			Max: geom.Vec{X: x + petalSize, Y: petalMargin + petalSize},
 		}
 	}
 	return row

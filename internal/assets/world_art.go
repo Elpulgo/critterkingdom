@@ -122,7 +122,7 @@ func LoadUIImages() (map[string]image.Image, error) {
 		"paw_button", "joystick_ring", "joystick_knob", "arrow_next", "checkmark", "panel", "button", "button_pressed",
 		"star_full", "star_empty", "icons/berry_64", "icons/hat_64",
 		"icons/star_64", "icons/stick_64", "icons/speech_32", "icons/heart_64",
-		"petal_full",
+		"petal_full", "petal_empty",
 	} {
 		img, err := readPNG("sprites/ui/" + name + ".png")
 		if err != nil {

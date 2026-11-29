@@ -193,3 +193,18 @@ func (s *Scene) drawBossStars(screen *ebiten.Image, ui engine.UI, left, total in
 		engine.DrawImageRect(screen, engine.RequireImage(s.uiImages, name), x, y, size, size, alpha)
 	}
 }
+
+// drawPetals draws the HUD's petal row (see petalRow): petal_full for each
+// petal the critter has and petal_empty for the rest up to its maximum.
+func (s *Scene) drawPetals(screen *ebiten.Image, ui engine.UI) {
+	petals, maxPetals := s.Petals()
+	for i, r := range petalRow(maxPetals) {
+		name := "petal_empty"
+		if i < petals {
+			name = "petal_full"
+		}
+		x, y := ui.View.ViewToScreen(r.Min)
+		size := (r.Max.X - r.Min.X) * float64(ui.View.Scale)
+		engine.DrawImageRect(screen, engine.RequireImage(s.uiImages, name), x, y, size, size, 1)
+	}
+}

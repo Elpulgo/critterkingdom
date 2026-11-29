@@ -324,7 +324,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 	}
 	if rendering || s.uiImages != nil {
-		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/berry_64", "icons/hat_64", "icons/star_64", "icons/stick_64", "icons/speech_32", "icons/heart_64"); err != nil {
+		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/berry_64", "icons/hat_64", "icons/star_64", "icons/stick_64", "icons/speech_32", "icons/heart_64", "petal_full", "petal_empty"); err != nil {
 			return nil, fmt.Errorf("world UI art: %w", err)
 		}
 	}
@@ -1449,14 +1449,15 @@ func (s *Scene) drawWild(w *wildCritter) {
 	}
 }
 
-// DrawUI draws the title, the boss's row of stars while a boss is fighting
-// (see BossStars and bossStarsAlpha) and, unless the critter is napping, the
-// speech icon over the villager the paw would talk to at full screen
-// resolution.
+// DrawUI draws the title, the critter's petal row (also during a nap), the
+// boss's row of stars while a boss is fighting (see BossStars and
+// bossStarsAlpha) and, unless the critter is napping, the speech icon over
+// the villager the paw would talk to at full screen resolution.
 func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if s.titleAlpha > 0 {
 		s.drawTitle(screen, ui)
 	}
+	s.drawPetals(screen, ui)
 	if alpha := s.bossStarsAlpha(); alpha > 0 {
 		left, total, _ := s.BossStars()
 		s.drawBossStars(screen, ui, left, total, alpha)
