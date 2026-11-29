@@ -280,6 +280,28 @@ func TestSession_AKeyDoorOpensOnlyBySpendingAKeyAndStaysOpen(t *testing.T) {
 	}
 }
 
+func TestSession_SpendingAnItemNotHeldChangesNothing(t *testing.T) {
+	s := newSession(t)
+	if err := s.Inventory().Add("cookie", 2); err != nil {
+		t.Fatalf("Add cookie: %v", err)
+	}
+	before := s.Snapshot()
+	saves := 0
+	s.OnSavePoint(func() { saves++ })
+
+	for _, id := range []string{"berry", "pinecone"} {
+		if s.Spend(id) {
+			t.Errorf("Spend(%q) holding none = true, want false", id)
+		}
+	}
+	if got := s.Snapshot(); !reflect.DeepEqual(got, before) {
+		t.Errorf("state after spending items not held = %+v, want unchanged %+v", got, before)
+	}
+	if saves != 0 {
+		t.Errorf("%d save points after spending nothing, want 0", saves)
+	}
+}
+
 func TestSession_SolvingAPuzzleAdvancesItsQuestStepOnceAndIsRemembered(t *testing.T) {
 	s := newSession(t, gardenGateJSON)
 	if err := s.Log().Start("garden_gate"); err != nil {

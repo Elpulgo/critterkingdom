@@ -183,6 +183,9 @@ type Scene struct {
 	friends map[string]bool
 	// onBefriend, when set, is told of each boss as it is befriended.
 	onBefriend func(BossBefriended)
+	// onBossFed, when set, takes the snack of each boss as the paw feeds
+	// it, before onBefriend hears of it.
+	onBossFed func() bool
 	// fx holds the pops and poofs under way; setMap and waking from a nap
 	// clear it.
 	fx effects
@@ -1640,8 +1643,9 @@ func (s *Scene) updateBosses(swinging bool) {
 
 // feedBoss gives a berry to the nearest hungry boss whose feet are within
 // entity.InteractReach of the critter's, which makes it a friend, remembers
-// it in s.friends and tells the befriend sink once. It needs no berry from
-// any inventory. It returns false when no hungry boss is in reach.
+// it in s.friends, calls the boss-fed function once to take the berry and
+// then tells the befriend sink once. The boss becomes a friend whether or
+// not a berry was taken. It returns false when no hungry boss is in reach.
 func (s *Scene) feedBoss() bool {
 	var near *boss
 	best := 0.0
@@ -1659,6 +1663,10 @@ func (s *Scene) feedBoss() bool {
 		return false
 	}
 	s.friends[near.id] = true
+	if s.onBossFed != nil {
+		// No snack to take is no failure: the boss is befriended anyway.
+		s.onBossFed()
+	}
 	if s.onBefriend != nil {
 		s.onBefriend(BossBefriended{Boss: near.id, Sticker: near.id})
 	}

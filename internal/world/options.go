@@ -152,6 +152,16 @@ func WithBossBefriended(sink func(BossBefriended)) Option {
 	}
 }
 
+// WithBossFed gives the scene a function it calls once on the tick the paw
+// feeds a hungry boss, before the WithBossBefriended sink, to take the snack
+// the boss eats. The boss is befriended whatever take returns: false only
+// means there was no snack to take. Without it a boss is fed for free.
+func WithBossFed(take func() bool) Option {
+	return func(s *Scene) {
+		s.onBossFed = take
+	}
+}
+
 // WithItems lets the scene show the item objects of its maps and pick them
 // up. shown is asked, every tick, whether the item it, on the map mapName,
 // lies there now; an item it says no to is neither drawn nor picked up.

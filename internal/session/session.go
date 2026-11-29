@@ -225,6 +225,13 @@ func (s *Session) DoorOpened(key ItemKey) bool {
 	return s.opened[key]
 }
 
+// Spend takes one of the item itemID out of the inventory and returns true.
+// When the player holds none, or itemID is not in the catalog, it returns
+// false and changes nothing. Spending reaches no save point of its own.
+func (s *Session) Spend(itemID string) bool {
+	return s.inv.Remove(itemID, 1) == nil
+}
+
 // EnterArea publishes that the player arrived in area id.
 func (s *Session) EnterArea(id string) {
 	s.bus.Publish(quest.Event{Kind: quest.EnteredArea, ID: id})
