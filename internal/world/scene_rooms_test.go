@@ -49,9 +49,9 @@ func newDenScene(t *testing.T, opts []Option, enemies ...string) *Scene {
 }
 
 // denDoorLocked reports whether the den's door cell, column 5 row 2, is solid
-// in the scene's map grid.
+// in the walls that stop the critter.
 func denDoorLocked(s *Scene) bool {
-	return s.m.Collision.Solid(5, 2)
+	return s.walls.Solid(5, 2)
 }
 
 // walkIntoDen walks the critter east, tick by tick, until its feet box is

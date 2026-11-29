@@ -194,6 +194,34 @@ func WithWildEncounter(sink func(WildEncounter)) Option {
 	}
 }
 
+// WithPuzzles lets the scene remember solved puzzles between visits. solved
+// is asked, each time the critter enters a map or wakes from a nap, whether
+// the puzzle puzzleID of the map mapName is already solved; such a puzzle
+// starts solved, with its doors open and its blocks on its switches.
+// onSolved is called once for each puzzle the critter solves, on the tick it
+// is solved. Without WithPuzzles, or with solved nil, every puzzle starts
+// unsolved on every visit; with onSolved nil nobody is told of a solve.
+func WithPuzzles(solved func(mapName, puzzleID string) bool, onSolved func(mapName, puzzleID string)) Option {
+	return func(s *Scene) {
+		s.puzzleSolved = solved
+		s.onSolved = onSolved
+	}
+}
+
+// WithDoors lets key doors open. opened is asked, each time the critter
+// enters a map or wakes from a nap, whether the key door with Tiled object id
+// objectID on the map mapName is already open; such a door starts open.
+// unlock is called when the critter paws a closed key door in front of it:
+// the door opens only when unlock returns true, which the game does when it
+// has taken a key for the door. Without WithDoors, or with unlock nil, key
+// doors never open; with opened nil every key door starts closed.
+func WithDoors(opened func(mapName string, objectID int) bool, unlock func(mapName string, objectID int) bool) Option {
+	return func(s *Scene) {
+		s.doorOpened = opened
+		s.doorUnlock = unlock
+	}
+}
+
 // WithStartAt resumes a saved game: NewScene puts the critter's feet at pos on
 // the start map, as Scene.Position reported them, instead of at the map's
 // first player_spawn. When the critter's feet box at pos would stick out of

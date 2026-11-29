@@ -336,11 +336,11 @@ func (s *Scene) shouldLock(r *roomState, box geom.Rect) bool {
 	return true
 }
 
-// setDoorsBlocked blocks or opens every door of room in the map's collision
-// grid.
+// setDoorsBlocked blocks or opens every door of room in the walls of the
+// scene's puzzle board, which stop the critter, enemies and villagers.
 func (s *Scene) setDoorsBlocked(room Room, on bool) {
 	for _, d := range room.Doors {
-		s.m.Collision.SetBlocked(d, on)
+		s.walls.SetBlocked(d, on)
 	}
 }
 

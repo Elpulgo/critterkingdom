@@ -178,6 +178,8 @@ func (s *Scene) drawItem(it ItemSpawn) {
 		key = "icons/berry_64"
 	case "grandmas_hat":
 		key = "icons/hat_64"
+	case "key":
+		key = "icons/key_64"
 	}
 	size := 12.0
 	if key == "" {

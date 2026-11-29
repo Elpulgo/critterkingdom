@@ -2,6 +2,7 @@ package world
 
 import (
 	"math"
+	"slices"
 
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
@@ -98,6 +99,27 @@ func (g *Grid) SetBlocked(rect geom.Rect, on bool) {
 			g.blocked[row*g.Cols+col] = on
 		}
 	}
+}
+
+// Clone returns a copy of g, overlay included, that can be changed with
+// SetSolid or SetBlocked without changing g. A nil grid clones to nil.
+func (g *Grid) Clone() *Grid {
+	if g == nil {
+		return nil
+	}
+	c := *g
+	c.solid = slices.Clone(g.solid)
+	c.blocked = slices.Clone(g.blocked)
+	return &c
+}
+
+// SetSolid makes cell (col, row) solid or open. Cells outside the grid are
+// left as they are: they stay not solid.
+func (g *Grid) SetSolid(col, row int, solid bool) {
+	if g == nil || col < 0 || col >= g.Cols || row < 0 || row >= g.Rows {
+		return
+	}
+	g.solid[row*g.Cols+col] = solid
 }
 
 // Slide moves box by delta one axis at a time (X then Y), shortening each

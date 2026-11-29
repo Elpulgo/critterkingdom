@@ -145,6 +145,22 @@ func main() {
 				}
 			},
 		),
+		world.WithPuzzles(
+			func(mapName, puzzleID string) bool {
+				return play.PuzzleSolved(session.PuzzleKey{Map: mapName, ID: puzzleID})
+			},
+			func(mapName, puzzleID string) {
+				play.SolvePuzzle(session.PuzzleKey{Map: mapName, ID: puzzleID})
+			},
+		),
+		world.WithDoors(
+			func(mapName string, objectID int) bool {
+				return play.DoorOpened(session.ItemKey{Map: mapName, ObjectID: objectID})
+			},
+			func(mapName string, objectID int) bool {
+				return play.UnlockDoor(session.ItemKey{Map: mapName, ObjectID: objectID})
+			},
+		),
 		world.WithAreaEntered(func(mapName string) {
 			play.EnterArea(mapName)
 			markSavePoint()

@@ -8,8 +8,10 @@ import (
 )
 
 // State is the saveable state of a playthrough: where the quests stand, what
-// the player carries and which map items were picked up. It is a plain JSON
-// value meant to be embedded in a save game:
+// the player carries, which map items were picked up, and which puzzles were
+// solved and key doors unlocked. It is a plain JSON value meant to be
+// embedded in a save game (solved and opened are left out while empty, so a
+// save from before they existed reads as none of either):
 //
 //	{"quests": {"quests": {"berry_pie": {"status": "active", "count": 2}}},
 //	 "inventory": {"items": {"berry": 2}, "stickers": null, "companion": "", "weapons": null},
@@ -19,6 +21,11 @@ type State struct {
 	Inventory inventory.State `json:"inventory"`
 	// Picked lists the picked map items, sorted by map name and object id.
 	Picked []ItemKey `json:"picked"`
+	// Solved lists the solved puzzles, sorted by map name and puzzle id.
+	Solved []PuzzleKey `json:"solved,omitempty"`
+	// Opened lists the unlocked key doors, sorted by map name and door
+	// object id.
+	Opened []ItemKey `json:"opened,omitempty"`
 }
 
 // Snapshot returns the session's saveable state as a copy: later changes to
@@ -28,6 +35,8 @@ func (s *Session) Snapshot() State {
 		Quests:    s.log.Snapshot(),
 		Inventory: s.inv.Snapshot(),
 		Picked:    s.Picked(),
+		Solved:    s.solvedKeys(),
+		Opened:    s.openedKeys(),
 	}
 }
 
@@ -35,8 +44,8 @@ func (s *Session) Snapshot() State {
 // catalog standing where state says, with the quest log listening on a new
 // bus. It refuses a state the game data cannot hold — an unknown quest
 // status, a quest step or counter out of range, an item id not in the catalog
-// or a negative item count — and then returns no session. A picked key listed
-// more than once is kept once. The session copies state, so later changes to
+// or a negative item count — and then returns no session. A picked item,
+// solved puzzle or opened door listed more than once is kept once. The session copies state, so later changes to
 // state do not show in it.
 func Restore(defs []quest.Definition, catalog *inventory.Catalog, state State) (*Session, error) {
 	log, err := quest.Restore(defs, state.Quests)
@@ -47,5 +56,5 @@ func Restore(defs []quest.Definition, catalog *inventory.Catalog, state State) (
 	if err != nil {
 		return nil, fmt.Errorf("restore session: %w", err)
 	}
-	return newSession(defs, log, inv, state.Picked), nil
+	return newSession(defs, log, inv, state), nil
 }
