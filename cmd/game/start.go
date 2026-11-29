@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"slices"
 
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/Elpulgo/critterkingdom/internal/critter"
@@ -32,9 +33,12 @@ type playthroughs struct {
 	// opts are the world options every playthrough shares; start adds the
 	// ones that need the playthrough's session and critter.
 	opts []world.Option
-	// species are the wild critters, spawned with the generator wild.
-	species []critter.Species
-	wild    *rand.Rand
+	// species are the wild critters, spawned with the generator wild, and
+	// the critter species the sticker book lists and the companion is
+	// chosen from; stickers are their sticker images by species id.
+	species  []critter.Species
+	stickers map[string]*ebiten.Image
+	wild     *rand.Rand
 	// preset is the -preset / ?preset= start option, "" when not given, and
 	// arrow the -arrow / ?arrow= one; see choosePreset and arrowEnabled.
 	preset string
@@ -43,7 +47,8 @@ type playthroughs struct {
 	game *engine.Game
 	// newPicker returns the preset picker pushed when a slot has no preset.
 	newPicker func() *ui.PresetPicker
-	// sound plays the HUD's fanfare; nil plays nothing.
+	// sound plays the HUD's fanfare and the befriend sound; nil plays
+	// nothing.
 	sound fanfare
 	// settings are the live device settings, which the gear button opens
 	// and which follow the playthrough's scene.
@@ -97,6 +102,7 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	c := loaded.critter
 	log.Printf("slot %d: playing %s %s %q", slot, c.Colour, c.Species, c.Name)
 	play := loaded.session
+	play.SetSpecies(speciesIDs(p.species))
 	// scene is filled in once it exists; the autosaver reads its position
 	// only when it flushes, after a tick, never while NewScene runs.
 	var scene *world.Scene
@@ -159,6 +165,7 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 			markSavePoint()
 		}),
 	)
+	opts = append(opts, bossOptions(play, p.sound)...)
 	scene, err = startScene(p.font, loaded, opts)
 	if err != nil {
 		return nil, err
@@ -166,11 +173,15 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	if err := scene.AddWildCritters(p.species, p.wild); err != nil {
 		return nil, err
 	}
+	// A resumed save's companion follows from the start.
+	showCompanion(scene, play, p.species)
 	// The HUD starts with no arrow; the preset turns it on.
 	hud := newHUDScene(p.font, scene, play, nil)
 	hud.overlaid = p.stack.Overlaid
 	hud.push = p.stack.Push
 	hud.items = p.items
+	hud.species = p.species
+	hud.stickers = p.stickers
 	hud.sound = p.sound
 	p.talk.stack = p.stack
 	p.talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}

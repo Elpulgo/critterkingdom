@@ -102,7 +102,7 @@ type Interaction struct {
 // collides with solid scenery, talks to the villager or picks up the item in
 // front of it, with WithWildEncounter reports the wild critter in front of it,
 // feeds the hungry boss in reach, sleeps in the bed in front of
-// it, or otherwise swings its stick at the map's enemies and its boss when
+// it, pets the companion in front of it, or otherwise swings its stick at the map's enemies and its boss when
 // the paw button is pressed, picks up the items it walks over, moves to
 // another map when it walks into a warp, and meets the map's enemies and its
 // boss. Enemy or boss hazards that take its last petal make it nap: after
@@ -193,6 +193,9 @@ type Scene struct {
 	friends map[string]bool
 	// onBefriend, when set, is told of each boss as it is befriended.
 	onBefriend func(BossBefriended)
+	// onBossFed, when set, takes the snack of each boss as the paw feeds
+	// it, before onBefriend hears of it.
+	onBossFed func() bool
 	// fx holds the pops, poofs, sparkles and hearts under way; setMap and
 	// waking from a nap clear it.
 	fx effects
@@ -293,6 +296,9 @@ type Scene struct {
 	// zones, and wild holds the entity of each, in zone order.
 	spawner *critter.Spawner
 	wild    []*wildCritter
+	// companion is the befriended critter following the critter a step
+	// behind, or nil; see SetCompanion.
+	companion *companion
 	// actors is reused by drawOrder for the things DrawWorld draws.
 	actors []actor
 	// timeOfDay decides which species are about and whether the world is
@@ -593,6 +599,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	s.buildBoard()
 	s.player.Walls = s.walls
 	s.player.Place(entrance)
+	s.placeCompanion()
 	s.entrance = entrance
 	s.enemies = enemies
 	for _, e := range enemies {
@@ -745,7 +752,8 @@ func (s *Scene) startCrossfade() {
 // block the critter has been steered against for pushHold seconds unless it
 // carries a pot or naps, presses the step tile its feet moved onto, tells the
 // onSolved sink of each puzzle solved, moves the critter to another map when
-// its feet end the tick inside a warp, and picks up every shown item, and
+// its feet end the tick inside a warp, moves the companion, if any, a step
+// behind the critter where it then stands (see SetCompanion), and picks up every shown item, and
 // every shown heart or item a lifted pot left behind, its feet are then
 // within entity.PickupReach of. A swing under way hits every enemy its box
 // touches, once per swing, and a sulking boss it touches (see updateBosses),
@@ -821,6 +829,7 @@ func (s *Scene) Update(f engine.Frame) error {
 	if err := s.followWarp(); err != nil {
 		return err
 	}
+	s.updateCompanion(f.DT)
 	s.pickUpUnderfoot()
 	s.pickUpRevealed()
 	s.updateWildCritters(f.DT)
@@ -1284,15 +1293,18 @@ func (s *Scene) reachTapTarget() bool {
 // it faces, lights a mushroom, lifts a pot or asks to unlock a key door. A
 // block that cannot move, a mushroom of a solved puzzle, or a key door that
 // stays locked, is still what the paw acts on: nothing else happens. With no
-// piece in front it sleeps when a bed is in front of it, or otherwise swings
-// the stick, aimed by combat.Aim along the facing at the live enemies. A
-// swing is not started while one is under way.
+// piece in front it sleeps when a bed is in front of it, pets the companion
+// when pawTarget picked it and the stick has nothing to swing at in front
+// (see swingTargetInFront and petCompanion), or otherwise swings the stick,
+// aimed by combat.Aim along the facing at the live enemies. A swing is not
+// started while one is under way.
 func (s *Scene) paw() {
 	if s.carrying {
 		s.throw()
 		return
 	}
-	switch kind, i := s.pawTarget(); kind {
+	kind, i := s.pawTarget()
+	switch kind {
 	case pawVillager:
 		s.interact(s.npcs[i])
 		return
@@ -1324,6 +1336,10 @@ func (s *Scene) paw() {
 		s.sleep()
 		return
 	}
+	if kind == pawCompanion && !s.swingTargetInFront() {
+		s.petCompanion()
+		return
+	}
 	if s.player.Swinging() {
 		return
 	}
@@ -1335,6 +1351,27 @@ func (s *Scene) paw() {
 		}
 	}
 	s.startSwing(combat.Aim(s.player.SwingOrigin(), s.player.Facing.Dir(), targets))
+}
+
+// swingTargetInFront reports whether the stick has something to swing at in
+// front of the critter: a live enemy, or a boss still fighting (neither
+// hungry nor a friend), whose hurt-box centre is inside the aim-assist cone
+// from the swing's origin along the facing (see combat.InAimCone). The
+// companion stands a step behind on the trail, so it is in front whenever
+// the critter turns back; then the paw must still swing, not pet it.
+func (s *Scene) swingTargetInFront() bool {
+	origin, facing := s.player.SwingOrigin(), s.player.Facing.Dir()
+	for _, e := range s.enemies {
+		if !e.Defeated() && combat.InAimCone(origin, facing, rectCenter(e.HurtBox())) {
+			return true
+		}
+	}
+	for _, b := range s.bosses {
+		if !b.grub.Hungry() && !b.grub.Friend() && combat.InAimCone(origin, facing, rectCenter(b.grub.HurtBox())) {
+			return true
+		}
+	}
+	return false
 }
 
 // startSwing swings the stick along dir, with no enemy hit by it yet, and
@@ -1533,15 +1570,35 @@ const (
 	pawVillager
 	pawItem
 	pawWild
+	// pawCompanion is the companion, which the paw pets. It is the last
+	// choice: it is only the target when no villager, item or wild critter
+	// is, and paw acts on it only when nothing else is there to act on, not
+	// even an enemy or a fighting boss to swing at.
+	pawCompanion
 )
 
 // pawTarget returns what the paw would act on now, picked with
 // entity.PickInteractable among the villagers, the shown items and, with
 // WithWildEncounter, the wild critters; on equal distance a villager wins
-// over an item and an item over a wild critter. i is the index of the target
-// in s.npcs, in the map's items or in s.wild, by kind; kind is pawNothing
-// when there is nothing.
+// over an item and an item over a wild critter. When none of them qualifies
+// it is the companion, if there is one and entity.PickInteractable picks it.
+// i is the index of the target in s.npcs, in the map's items or in s.wild, by
+// kind, and 0 for the companion; kind is pawNothing when there is nothing.
 func (s *Scene) pawTarget() (kind pawKind, i int) {
+	if kind, i := s.pawTargetBesidesCompanion(); kind != pawNothing {
+		return kind, i
+	}
+	if s.companion != nil {
+		if _, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, []geom.Vec{s.companion.follower.Pos}); ok {
+			return pawCompanion, 0
+		}
+	}
+	return pawNothing, 0
+}
+
+// pawTargetBesidesCompanion is pawTarget among the villagers, the shown items
+// and the wild critters only.
+func (s *Scene) pawTargetBesidesCompanion() (kind pawKind, i int) {
 	feet := make([]geom.Vec, 0, len(s.npcs)+len(s.m.items)+len(s.wild))
 	var kinds []pawKind // the kind of each candidate in feet
 	var index []int     // its index in s.npcs, s.m.items or s.wild
@@ -1710,9 +1767,11 @@ func (s *Scene) updateBosses(swinging bool) {
 
 // feedBoss gives a berry to the nearest hungry boss whose feet are within
 // entity.InteractReach of the critter's, which makes it a friend, remembers
-// it in s.friends, tells the befriend sink once and sends up a hearts burst
-// and a sparkle burst from the middle of its hurt-box. It needs no berry
-// from any inventory. It returns false when no hungry boss is in reach.
+// it in s.friends, calls the boss-fed function once to take the berry,
+// sends up a hearts burst and a sparkle burst from the middle of its
+// hurt-box and then tells the befriend sink once. The boss becomes a friend
+// whether or not a berry was taken. It returns false when no hungry boss is
+// in reach.
 func (s *Scene) feedBoss() bool {
 	var near *boss
 	best := 0.0
@@ -1730,6 +1789,10 @@ func (s *Scene) feedBoss() bool {
 		return false
 	}
 	s.friends[near.id] = true
+	if s.onBossFed != nil {
+		// No snack to take is no failure: the boss is befriended anyway.
+		s.onBossFed()
+	}
 	middle := rectCenter(near.grub.HurtBox())
 	s.fx.add(burstHearts, middle)
 	s.fx.add(burstSparkle, middle)
@@ -1791,6 +1854,7 @@ func (s *Scene) nap() error {
 		w.Walls = s.walls
 	}
 	s.player.Place(s.wakePoint())
+	s.placeCompanion()
 	// A tapped villager is no longer walked to after a nap.
 	s.tapTarget = nil
 	s.enemies = s.napRooms(enemies)
@@ -1808,13 +1872,18 @@ func (s *Scene) nap() error {
 }
 
 // Lights returns the light sources of the current map: on a dark map the
-// lantern the critter carries, centred on its body at the camera's focus; on
-// any other map none.
+// lantern the critter carries, centred on its body at the camera's focus, and
+// the light of a companion that lights the dark (see companionLight); on any
+// other map none.
 func (s *Scene) Lights() []Light {
 	if !s.m.Dark {
 		return nil
 	}
-	return []Light{{Pos: s.player.Pos.Sub(geom.Vec{Y: focusLift}), Radius: lanternRadius}}
+	lights := []Light{{Pos: s.player.Pos.Sub(geom.Vec{Y: focusLift}), Radius: lanternRadius}}
+	if l, ok := s.companionLight(); ok {
+		lights = append(lights, l)
+	}
+	return lights
 }
 
 // NightTint reports whether the world is drawn tinted blue: at night on any
@@ -1824,9 +1893,9 @@ func (s *Scene) NightTint() bool {
 }
 
 // DrawWorld draws the ground and decor layers, room doors, props, checkpoint
-// sunflowers, items, puzzle pieces, the critter with the pot it carries,
-// villagers, wild critters, enemies and bosses back to front by the Y of
-// their feet (see drawOrder), then the enemies' spores, the bosses'
+// sunflowers, items, puzzle pieces, the critter with the pot it carries, its
+// companion, villagers, wild critters, enemies and bosses back to front by
+// the Y of their feet (see drawOrder), then the enemies' spores, the bosses'
 // glow-blobs, the pops and poofs under way (see drawEffects) and the above
 // layer. Night tint and map darkness are drawn over the world, and while a
 // crossfade is under way the picture from before the last warp or sleep is
@@ -1866,6 +1935,8 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 			drawSunflowerAt(&s.pen, s.scenery, s.checkpoint.areas[a.i], s.m.TileSize)
 		case actorPlayer:
 			s.drawPlayer()
+		case actorCompanion:
+			s.drawCompanion()
 		case actorVillager:
 			n := s.npcs[a.i]
 			if art, ok := s.villagerArt[n.ID]; ok {
@@ -1945,13 +2016,15 @@ const (
 	actorThrown
 	// actorCarried is the pot the critter carries over its head.
 	actorCarried
+	// actorCompanion is the befriended critter following the critter.
+	actorCompanion
 )
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
 // s.wild, s.enemies, s.bosses, the objects of the props layer, the map's
 // items, checkpoint areas or puzzle pieces, the board's blocks or s.revealed
-// (none for the critter and the pots it carries or threw), and the Y of its
-// feet.
+// (none for the critter, its companion and the pots it carries or threw),
+// and the Y of its feet.
 type actor struct {
 	kind actorKind
 	i    int
@@ -1959,14 +2032,14 @@ type actor struct {
 }
 
 // drawOrder returns props, checkpoint sunflowers, shown items, puzzle pieces,
-// villagers, wild critters, enemies and bosses near view and the critter,
-// ordered by the Y of their feet, so whatever stands lower in the view
+// villagers, wild critters, enemies and bosses near view, the companion and
+// the critter, ordered by the Y of their feet, so whatever stands lower in the view
 // overlaps whatever stands behind it. A prop's feet are the bottom edge of
 // its rectangle, and a flat prop such as a rug goes behind everything else;
 // an item's feet are its position. Puzzle pieces are placed as appendPieces
 // says. At the same Y an item is drawn over a prop or sunflower, a piece over
-// those, a character over all of them, and the critter over the other
-// characters. The pot the critter carries comes right after the critter.
+// those, a character over all of them, the companion over the other
+// characters and the critter over the companion. The pot the critter carries comes right after the critter.
 // The returned slice is reused by the next call.
 func (s *Scene) drawOrder(view geom.Rect) []actor {
 	s.actors = s.actors[:0]
@@ -2018,6 +2091,9 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 		if rectsOverlap(b.grub.Box(), nearBoss) {
 			s.actors = append(s.actors, actor{kind: actorBoss, i: i, y: b.grub.Pos.Y})
 		}
+	}
+	if s.companion != nil {
+		s.actors = append(s.actors, actor{kind: actorCompanion, y: s.companion.follower.Pos.Y})
 	}
 	s.actors = append(s.actors, actor{kind: actorPlayer, y: s.player.Pos.Y})
 	if s.carrying {

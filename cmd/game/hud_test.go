@@ -180,13 +180,14 @@ func (d *soundDevice) PlaySound(name string, _ float64) error {
 // wires it, with the overlays the stack was given and the fake sound device.
 type game struct {
 	stack  *engine.Stack
+	scene  *world.Scene
 	talk   *talker
 	pushed []engine.Overlay
 	device *soundDevice
 }
 
 // newGame builds the game over play in the village, with the shipped font,
-// dialogues and items.
+// dialogues, items, critter species and their stickers.
 func newGame(t *testing.T, play *session.Session) *game {
 	t.Helper()
 	font, err := assets.LoadFont()
@@ -205,11 +206,19 @@ func newGame(t *testing.T, play *session.Session) *game {
 	if err != nil {
 		t.Fatalf("loadInterfaceImages: %v", err)
 	}
+	species, err := assets.LoadCritters()
+	if err != nil {
+		t.Fatalf("LoadCritters: %v", err)
+	}
+	stickers, err := loadStickerImages(species)
+	if err != nil {
+		t.Fatalf("loadStickerImages: %v", err)
+	}
 	scene, err := world.NewScene(font, assets.LoadMap, "village")
 	if err != nil {
 		t.Fatalf("NewScene(village): %v", err)
 	}
-	g := &game{device: &soundDevice{}}
+	g := &game{scene: scene, device: &soundDevice{}}
 	hud := newHUDScene(font, scene, play, nil)
 	g.stack = engine.NewStack(hud)
 	hud.overlaid = g.stack.Overlaid
@@ -218,6 +227,8 @@ func newGame(t *testing.T, play *session.Session) *game {
 		g.stack.Push(o)
 	}
 	hud.items = items
+	hud.species = species
+	hud.stickers = stickers
 	hud.sound = audio.NewManager(g.device)
 	g.talk = &talker{font: font, dialogues: dialogues, session: play, stack: g.stack,
 		portraits: portraits, images: uiImages,
@@ -352,5 +363,83 @@ func TestHUD_TwoQuestsFinishedByOneTalkAreCelebratedOneAfterTheOther(t *testing.
 	}
 	if want := []string{"quest_done", "quest_done"}; !slices.Equal(g.device.sounds, want) {
 		t.Errorf("sounds played = %q; want %q, once per celebration", g.device.sounds, want)
+	}
+}
+
+func TestHUD_ABefriendedCritterShowsUpInTheStickerBookTheBackpackOpens(t *testing.T) {
+	defs, err := assets.LoadQuests()
+	if err != nil {
+		t.Fatalf("LoadQuests: %v", err)
+	}
+	items, err := assets.LoadItems()
+	if err != nil {
+		t.Fatalf("LoadItems: %v", err)
+	}
+	play := session.New(defs, items)
+	g := newGame(t, play)
+
+	play.Befriend("frog")
+	g.tick(t, engine.Input{Menu: true})
+
+	if len(g.pushed) != 1 {
+		t.Fatalf("overlays pushed = %d; want the backpack once", len(g.pushed))
+	}
+	b, ok := g.pushed[0].(*ui.Backpack)
+	if !ok {
+		t.Fatalf("pushed %T; want *ui.Backpack", g.pushed[0])
+	}
+	if b.Book() == nil {
+		t.Fatal("the backpack has no sticker book")
+	}
+	if got := b.Book().Progress(); got != "1/5" {
+		t.Errorf("sticker book progress = %q; want %q", got, "1/5")
+	}
+}
+
+func TestHUD_AnyBefriendedCritterCanBeChosenAsCompanionFromItsStickerAndSentHomeAgain(t *testing.T) {
+	defs, err := assets.LoadQuests()
+	if err != nil {
+		t.Fatalf("LoadQuests: %v", err)
+	}
+	items, err := assets.LoadItems()
+	if err != nil {
+		t.Fatalf("LoadItems: %v", err)
+	}
+	species, err := assets.LoadCritters()
+	if err != nil {
+		t.Fatalf("LoadCritters: %v", err)
+	}
+	const w, h = 1280, 720
+	tap := func(r geom.Rect) engine.Input {
+		return engine.Input{Tap: true, TapAt: r.Min.Add(r.Max).Scale(0.5)}
+	}
+	cells := ui.LayoutStickerGrid(w, h, 1, len(species))
+	button := tap(ui.LayoutStickerDetail(w, h, 1).Companion)
+	for i, sp := range species {
+		t.Run(sp.ID, func(t *testing.T) {
+			play := session.New(defs, items)
+			play.SetSpecies(speciesIDs(species))
+			g := newGame(t, play)
+			play.Befriend(sp.ID)
+
+			g.tick(t, engine.Input{Menu: true})
+			g.tick(t, tap(ui.LayoutTabbedBackpack(w, h, 1, 0).Tabs[1]))
+			g.tick(t, tap(cells[i]))
+			g.tick(t, button)
+
+			if got, ok := play.Companion(); !ok || got != sp.ID {
+				t.Fatalf("companion after a tap on the button = %q, %v; want %q", got, ok, sp.ID)
+			}
+			if _, ok := g.scene.CompanionPos(); !ok {
+				t.Fatal("no companion in the world after a tap on the button; want it following at once")
+			}
+			g.tick(t, button)
+			if got, ok := play.Companion(); ok {
+				t.Errorf("companion after a second tap on the button = %q; want none", got)
+			}
+			if pos, ok := g.scene.CompanionPos(); ok {
+				t.Errorf("companion in the world at %v after a second tap on the button; want it gone at once", pos)
+			}
+		})
 	}
 }
