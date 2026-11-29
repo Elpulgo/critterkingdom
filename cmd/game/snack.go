@@ -16,8 +16,8 @@ import (
 
 // snacker opens Snack Time as an overlay on the scene stack when the critter
 // paws a wild critter, and applies how the round ends: a befriended critter
-// unlocks its species' sticker in the session, and a critter that hops off
-// leaves the scene.
+// unlocks its species' sticker in the session and is cheered with hearts and
+// sparkles in the world, and a critter that hops off leaves the scene.
 type snacker struct {
 	font    *text.GoTextFaceSource
 	catalog *inventory.Catalog
@@ -33,8 +33,11 @@ type snacker struct {
 // encounter is the world's wild encounter sink: it pushes a round of Snack
 // Time with the pawed critter, offering snackChoices. Nothing is taken from
 // the inventory, so it opens whatever the critter carries, and it opens again
-// for a critter whose species is already befriended. A catalog that cannot
-// give three snacks is logged and opens nothing.
+// for a critter whose species is already befriended. When the round ends
+// befriended, the critter's species is befriended in the session and the
+// scene cheers the critter, the hearts and sparkles playing once Snack Time
+// closes; when it hops off, the critter leaves the scene. A catalog that
+// cannot give three snacks is logged and opens nothing.
 func (s *snacker) encounter(e world.WildEncounter) {
 	snacks, err := snackChoices(e.Species, s.catalog)
 	if err != nil {
@@ -45,6 +48,9 @@ func (s *snacker) encounter(e world.WildEncounter) {
 		switch out {
 		case critter.Befriended:
 			s.session.Befriend(e.Species.ID)
+			// The scene is paused under the overlay, so the cheer plays
+			// once Snack Time closes.
+			s.scene.CheerWildCritter(e.ID)
 		case critter.HoppedOff:
 			// The scene is paused under the overlay, so the critter is
 			// gone on its first update after Snack Time closes.

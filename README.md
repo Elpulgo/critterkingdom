@@ -197,7 +197,8 @@ front of it, or opens Snack Time with the wild critter in front of it (see
 front of it: it pushes a block one cell, lights a mushroom, lifts a pot to
 carry over its head, or opens a key door by using up a key the critter has
 picked up. Otherwise it
-sleeps in the bed in front of it, which turns day into night and back. With
+sleeps in the bed in front of it, which turns day into night and back, the
+night tint softly fading in or out over 0.4 seconds rather than snapping. With
 none of these in front it swings the stick down, up or to the side, turning
 toward the nearest enemy a little ahead of it. A swing never hits a
 villager. While the critter carries a pot, the paw always throws it the way
@@ -212,6 +213,17 @@ soft pop sound and a short pause, and a defeated enemy poofs into flowers
 and hearts and runs off smiling. When the critter loses a petal it blinks
 white with a pop and a soft "oof". Hits never flash red or shake the
 screen.
+
+Rewards sparkle too: an item the critter picks up sends out a ring of
+sparkles where it lay, and a heart from a pot sends up little hearts. A boss
+that is fed, and a wild critter befriended in Snack Time, get hearts and
+sparkles in the world; for the wild critter they play as Snack Time closes.
+Walking through a warp to another map, and sleeping in a bed, dissolve the
+old picture into the new one over 0.4 seconds instead of cutting; the map
+and the time of day still change straight away, and the buttons and the
+quest tracker stay put. Nothing in the game fills the screen with white or
+red, strobes or shakes it: the only white flashes are the hit enemy and the
+blinking critter themselves.
 
 The backpack opens on its quest page: one row per quest you have started,
 with a picture for each step and a checkmark on each step done. The same
