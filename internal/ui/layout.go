@@ -90,3 +90,104 @@ func LayoutDialogue(screenW, screenH, unit float64, choices int) DialogueLayout 
 	}
 	return l
 }
+
+// Backpack sizes, in CSS pixels. They are multiplied by the unit.
+const (
+	// backpackMargin is the gap between the panel and the screen edges.
+	backpackMargin = 12
+	// backpackMaxWidth and backpackMaxHeight keep the panel a page on wide
+	// and tall screens; it is centred.
+	backpackMaxWidth  = 720
+	backpackMaxHeight = 560
+	// backpackPadding is the gap inside the panel around its contents.
+	backpackPadding = 16
+	// backpackClose is the close button's side and backpackHeader the
+	// height of the row it shares with the page title; the button is at
+	// least 64 CSS pixels, the smallest touch target small fingers hit
+	// reliably.
+	backpackClose  = 64
+	backpackHeader = backpackClose
+	// questRowHeight is a quest's row on the quest page, questRowGap the
+	// gap between the header and the first row and between two rows.
+	questRowHeight = 64
+	questRowGap    = 8
+)
+
+// BackpackLayout is where the parts of the backpack go, in screen pixels.
+type BackpackLayout struct {
+	// Panel is the page, centred on the screen. A tap outside it closes
+	// the backpack.
+	Panel geom.Rect
+	// Close is the close button in the panel's top-right corner.
+	Close geom.Rect
+	// Title is the row for the page title, left of the close button.
+	Title geom.Rect
+	// Rows are the quest rows under the header, first to last. Only rows
+	// that fit in the panel are laid out.
+	Rows []geom.Rect
+}
+
+// LayoutBackpack places the backpack's panel on a screen screenW by screenH
+// screen pixels, with unit screen pixels per CSS pixel, with room for up to
+// rows quest rows.
+func LayoutBackpack(screenW, screenH, unit float64, rows int) BackpackLayout {
+	u := unit
+	if u <= 0 {
+		u = 1
+	}
+	w := math.Min(screenW-2*backpackMargin*u, backpackMaxWidth*u)
+	h := math.Min(screenH-2*backpackMargin*u, backpackMaxHeight*u)
+	panel := geom.Rect{Min: geom.Vec{X: (screenW - w) / 2, Y: (screenH - h) / 2}}
+	panel.Max = geom.Vec{X: panel.Min.X + w, Y: panel.Min.Y + h}
+
+	inner := panel.Inset(backpackPadding * u)
+	closeBtn := geom.Rect{
+		Min: geom.Vec{X: inner.Max.X - backpackClose*u, Y: inner.Min.Y},
+		Max: geom.Vec{X: inner.Max.X, Y: inner.Min.Y + backpackClose*u},
+	}
+	title := geom.Rect{
+		Min: inner.Min,
+		Max: geom.Vec{X: closeBtn.Min.X - backpackPadding*u, Y: inner.Min.Y + backpackHeader*u},
+	}
+
+	l := BackpackLayout{Panel: panel, Close: closeBtn, Title: title}
+	top := title.Max.Y + questRowGap*u
+	for range rows {
+		bottom := top + questRowHeight*u
+		if bottom > inner.Max.Y {
+			break
+		}
+		l.Rows = append(l.Rows, geom.Rect{
+			Min: geom.Vec{X: inner.Min.X, Y: top},
+			Max: geom.Vec{X: inner.Max.X, Y: bottom},
+		})
+		top = bottom + questRowGap*u
+	}
+	return l
+}
+
+// Backpack button sizes, in CSS pixels. They are multiplied by the unit.
+const (
+	// backpackButton is the side of the HUD's backpack button, the smallest
+	// touch target small fingers hit reliably.
+	backpackButton = 64
+	// backpackButtonMargin is the gap between the button and the screen's
+	// top and right edges, the same as the tracker's on the left.
+	backpackButtonMargin = trackerMargin
+)
+
+// LayoutBackpackButton places the HUD's backpack button in the top-right
+// corner of a screen screenW by screenH screen pixels, with unit screen
+// pixels per CSS pixel. A tap inside it opens the backpack.
+func LayoutBackpackButton(screenW, screenH, unit float64) geom.Rect {
+	u := unit
+	if u <= 0 {
+		u = 1
+	}
+	right := screenW - backpackButtonMargin*u
+	top := backpackButtonMargin * u
+	return geom.Rect{
+		Min: geom.Vec{X: right - backpackButton*u, Y: top},
+		Max: geom.Vec{X: right, Y: top + backpackButton*u},
+	}
+}

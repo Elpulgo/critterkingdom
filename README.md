@@ -28,6 +28,7 @@ make run ARGS='-map grubroom'  # the Grumbling Grub's boss room, to boss music; 
 make run ARGS='-map puzzle_test'  # start on the puzzle test map, one room per puzzle
 make run ARGS='-preset little-explorer'  # gentler, fewer enemies (default explorer)
 make run ARGS=-peaceful  # every enemy sleeps and never attacks
+make run ARGS=-arrow=on  # helper arrow to the next goal (default on for little-explorer only)
 make run ARGS='-map testroom -peaceful'  # swing at sleeping enemies as test dummies
 make run ARGS='-slot 2'  # play in save slot 2 (1 to 3, default 1)
 make serve            # play in a browser at http://localhost:8080/web/
@@ -40,9 +41,19 @@ make                  # list every command
 ```
 
 Without make, use `go run ./cmd/game` and `go tool wasmserve ./cmd/game`.
-In the browser, add `?preset=little-explorer`, `?peaceful=1` or `?slot=2`
-to the address for the same as `-preset little-explorer`, `-peaceful` and
-`-slot 2`.
+In the browser, add `?preset=little-explorer`, `?peaceful=1`, `?arrow=1`
+or `?slot=2` to the address for the same as `-preset little-explorer`,
+`-peaceful`, `-arrow=on` and `-slot 2`.
+
+The helper arrow points from the edge of the screen towards the next goal,
+and bobs over the goal once it is in view. It moves out from under the
+tracker and the backpack button, still pointing at the goal. It is on for Little Explorer and
+off for Explorer; `-arrow=on` or `-arrow=off` (`?arrow=1` or `?arrow=0`)
+turns it on or off whatever the preset. It shows for the top step of the
+tracker when that step is to talk to someone, bring them something, go
+somewhere or pick something up; when the goal is on another map it points
+to the door or path that leads there. It hides while the backpack, a
+dialogue or a celebration is open.
 
 ## Saving
 
@@ -86,23 +97,25 @@ save at all.
    screen instead of tapping where to walk.
 5. Add `?lang=en` to play in English instead of Swedish, or both at once:
    `?pad=1&lang=en`.
-6. Add `?preset=little-explorer` for the gentler Little Explorer enemies,
-   and `?peaceful=1` to put every enemy to sleep, for example
-   `?preset=little-explorer&peaceful=1`. An unknown preset name keeps
-   Explorer.
-7. Add `?slot=2` or `?slot=3` to play in another save slot; see
+6. Add `?preset=little-explorer` for the gentler Little Explorer enemies
+   and the helper arrow, and `?peaceful=1` to put every enemy to sleep, for
+   example `?preset=little-explorer&peaceful=1`. An unknown preset name
+   keeps Explorer.
+7. Add `?arrow=1` or `?arrow=0` to show or hide the helper arrow whatever
+   the preset.
+8. Add `?slot=2` or `?slot=3` to play in another save slot; see
    [Saving](#saving).
 
 Every reload rebuilds the game, so edit, save and reload the tablet.
 
 ## Controls
 
-| Input | Move | Paw: talk, act or swing |
-|---|---|---|
-| Touch | Tap where to walk, or hold and lead the critter. It walks around anything in the way, and if you tap something solid or out of reach it walks as near as it can get. Tap a villager to walk up and talk, or tap an enemy to walk straight up to it and swing until it is defeated. With `?pad=1`, drag on the left half. | The paw button at the bottom right, shown after the first touch |
-| Keyboard | Arrows or WASD | Space, Enter or E |
-| Gamepad | Left stick or d-pad | A, the bottom face button |
-| Mouse | Click where to walk, or hold and lead, the same as touch | |
+| Input | Move | Paw: talk, act or swing | Backpack |
+|---|---|---|---|
+| Touch | Tap where to walk, or hold and lead the critter. It walks around anything in the way, and if you tap something solid or out of reach it walks as near as it can get. Tap a villager to walk up and talk, or tap an enemy to walk straight up to it and swing until it is defeated. With `?pad=1`, drag on the left half. | The paw button at the bottom right, shown after the first touch | The backpack button at the top right |
+| Keyboard | Arrows or WASD | Space, Enter or E | Esc or Tab |
+| Gamepad | Left stick or d-pad | A, the bottom face button | Start or Y |
+| Mouse | Click where to walk, or hold and lead, the same as touch | | Click the backpack button at the top right |
 
 Paw talks to the villager in front of the critter or picks up the item in
 front of it. Otherwise it acts on the puzzle piece in front of it: it pushes
@@ -118,8 +131,20 @@ finger, also pushes it one cell, and again after each further moment, but
 not while carrying a pot. Walking onto a step tile presses it, and walking
 onto what a lifted pot hid picks it up.
 
-Esc, Tab, Start and Y are the menu buttons. Nothing opens yet. In a debug
-build, F3 shows and hides the overlay.
+A swing that lands on an enemy flashes it white with a pop of little dots, a
+soft pop sound and a short pause, and a defeated enemy poofs into flowers
+and hearts and runs off smiling. When the critter loses a petal it blinks
+white with a pop and a soft "oof". Hits never flash red or shake the
+screen.
+
+The backpack opens on its quest page: one row per quest you have started,
+with a picture for each step and a checkmark on each step done. The same
+menu button, its close button or a tap outside it closes it again. While
+you play, the top left shows the step to do next of each quest underway,
+as a picture with a count such as 2/5 when the step needs more than one.
+When you finish a quest, a fanfare plays and confetti falls over the
+giver's happy face and your reward; tap or paw after a moment to go on. In a
+debug build, F3 shows and hides the overlay.
 
 ## Maps
 

@@ -47,8 +47,8 @@ const (
 	sparkleCount = 3
 	// sparklePace is how fast a star twinkles, in radians per second.
 	sparklePace = 2 * math.Pi / 1.2
-	// enemyReach is how far an enemy's drawing, with its flowers and shake,
-	// can extend beyond its sprite box, in world pixels.
+	// enemyReach is how far an enemy's drawing, with its shake, can extend
+	// beyond its sprite box, in world pixels.
 	enemyReach = 12
 	// itemReach is how far an item's drawing can extend from its position,
 	// in world pixels.
@@ -344,9 +344,9 @@ func drawPotShadow(p *pen, x, y float64) {
 	p.ellipse(x, y, 5, 1.5, shadow)
 }
 
-// drawHeart draws a red heart lying on the map at the world point x, y, as
+// drawHeartItem draws a red heart lying on the map at the world point x, y, as
 // an item is drawn.
-func drawHeart(p *pen, x, y float64) {
+func drawHeartItem(p *pen, x, y float64) {
 	p.ellipse(x, y+1, 4, 1.5, shadow)
 	p.circle(x-1.6, y-4.5, 2, poppyRed)
 	p.circle(x+1.6, y-4.5, 2, poppyRed)
