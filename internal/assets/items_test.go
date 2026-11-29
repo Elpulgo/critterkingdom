@@ -20,7 +20,7 @@ func TestLoadItems_ShippedCatalogNamesEveryItemInBothLanguagesWithAnIcon(t *test
 			t.Errorf("item %q = %+v; want en and sv names and an icon", it.ID, it)
 		}
 	}
-	want := []string{"berry", "cookie", "grandmas_hat"}
+	want := []string{"berry", "cookie", "grandmas_hat", "big_petal"}
 	if len(ids) != len(want) {
 		t.Fatalf("item ids = %v; want %v", ids, want)
 	}
@@ -40,6 +40,12 @@ func TestLoadItems_ShippedCatalogNamesEveryItemInBothLanguagesWithAnIcon(t *test
 	wantHat := inventory.Item{ID: "grandmas_hat", Name: inventory.Name{EN: "Grandma's Hat", SV: "Mormors hatt"}, Icon: "hat", Key: true}
 	if !ok || hat != wantHat {
 		t.Errorf("Item(grandmas_hat) = %+v, %v; want %+v, true", hat, ok, wantHat)
+	}
+
+	petal, ok := c.Item("big_petal")
+	wantPetal := inventory.Item{ID: "big_petal", Name: inventory.Name{EN: "Big Petal", SV: "Stort kronblad"}, Icon: "petal_full", Key: true}
+	if !ok || petal != wantPetal {
+		t.Errorf("Item(big_petal) = %+v, %v; want %+v, true", petal, ok, wantPetal)
 	}
 
 	if it, ok := c.Item("nope"); ok {

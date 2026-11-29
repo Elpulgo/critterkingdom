@@ -1,5 +1,6 @@
 [
   {"id": "berry",        "name": {"en": "Berry",         "sv": "Bär"},          "icon": "berry"},
   {"id": "cookie",       "name": {"en": "Cookie",        "sv": "Kaka"},         "icon": "cookie"},
-  {"id": "grandmas_hat", "name": {"en": "Grandma's Hat", "sv": "Mormors hatt"}, "icon": "hat", "key": true}
+  {"id": "grandmas_hat", "name": {"en": "Grandma's Hat", "sv": "Mormors hatt"}, "icon": "hat", "key": true},
+  {"id": "big_petal",    "name": {"en": "Big Petal",     "sv": "Stort kronblad"}, "icon": "petal_full", "key": true}
 ]

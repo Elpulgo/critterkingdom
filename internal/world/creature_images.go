@@ -154,8 +154,8 @@ func drawWorldImage(p *pen, img *ebiten.Image, x, y, w, h float64) {
 }
 
 // drawItem draws the item itemID lying with its feet at pos: a known item
-// with its icon, a heart drop with icons/heart_64, and any other item as a
-// pulsing star.
+// with its icon, a Big Petal with petal_full, a heart drop with
+// icons/heart_64, and any other item as a pulsing star.
 func (s *Scene) drawItem(itemID string, pos geom.Vec) {
 	key := ""
 	switch itemID {
@@ -163,6 +163,8 @@ func (s *Scene) drawItem(itemID string, pos geom.Vec) {
 		key = "icons/berry_64"
 	case "grandmas_hat":
 		key = "icons/hat_64"
+	case "big_petal":
+		key = "petal_full"
 	case heartDrop:
 		key = "icons/heart_64"
 	}
