@@ -75,3 +75,26 @@ func TestScene_ASavedPositionWhereTheCritterDoesNotFitFallsBackToTheDefaultSpawn
 		})
 	}
 }
+
+func TestScene_ASavedPositionOnAPushBlocksStartCellFallsBackToTheDefaultSpawn(t *testing.T) {
+	// A resumed board starts over, so the block 2 stands on (2,1) again,
+	// x 32..48 and y 16..32, even if it had been pushed away when the
+	// position was saved. Feet at 40,30 put the feet box wholly in that
+	// cell; the spawn is at 72,46.
+	room := pictureMap([]string{
+		"......",
+		"......",
+		"......",
+	},
+		spawnAt(72, 46),
+		cellObject(2, "push_block", 2, 1),
+	)
+	s, err := NewScene(nil, mapLoader(map[string][]byte{"room": room}), "room", WithStartAt(geom.Vec{X: 40, Y: 30}))
+	if err != nil {
+		t.Fatalf("NewScene: %v", err)
+	}
+
+	if name, pos := s.Position(); name != "room" || pos != (geom.Vec{X: 72, Y: 46}) {
+		t.Errorf("Position() = %q, %v; want room, 72,46, the spawn, not inside the block", name, pos)
+	}
+}

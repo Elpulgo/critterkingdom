@@ -310,8 +310,10 @@ critterkingdom/
                        enemy behaviour state machines, boss scripts                 [pure Go]
     dialogue/          data model + runner (conditions, choices, actions)   [pure Go]
     quest/             definitions, runtime state, event bus, step types    [pure Go]
-    session/           one playthrough: quest log, inventory, picked-up map items, event bus;
-                       answers dialogue conditions and runs dialogue actions  [pure Go]
+    session/           one playthrough: quest log, inventory, picked-up map items, solved puzzles,
+                       opened key doors, event bus; answers dialogue conditions and runs
+                       dialogue actions                                     [pure Go]
+    puzzle/            ordered-sequence solve rule for mushrooms and step tiles  [pure Go]
     critter/           species data, spawn zones, befriend rules            [pure Go]
     inventory/         items, stickers, companion, weapons                  [pure Go]
     save/              SaveGame struct, versioning, Store interface (localStorage on js, file on desktop)
@@ -339,7 +341,9 @@ Systems emit events (`ItemCollected`, `TalkedTo`, `EnteredArea`,
 *Now:* the World scene reports map arrivals and item pickups through `Option`
 sinks and the talker reports each talk; `internal/session` publishes them as
 `EnteredArea`, `ItemCollected` and `TalkedTo` on a synchronous `quest.Bus`,
-which the quest log listens on. The other events come with their systems.
+which the quest log listens on. A solved puzzle reaches the session the same
+way and is published once as `PuzzleSolved`. The other events come with
+their systems.
 
 ### 4.3 Key technical decisions
 
@@ -504,7 +508,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 ### M6 Exploring and puzzles: "The Glow Cave" (3 to 4 weeks)
 
 - [ ] Gating items: Snippers (brambles), Splash Boots (shallow water)
-- [ ] Puzzle pieces: push block, flower switch, mushrooms in order, key and door, pots
+- [x] Puzzle pieces: push block, flower switch, mushrooms in order, key and door, pots
 - [x] Darkness with a light radius (firefly companion or lantern) using a light-mask image
 - [ ] Rooms that lock until cleared; sunflower checkpoint
 - [x] Boss: the Grumbling Grub with three telegraphed phases, star health bar, berry ending and sticker
@@ -686,9 +690,13 @@ only face down). Small critters: 5 to 10. Enemies: about 12. The boss: about
    where the rectangle is the area the villager wanders in, `warp` with
    `target_map` and `target_spawn`, `spawn_zone` with `habitat`, `enemy` with
    `id`, `room` rectangles with `locks_doors`, `item` (a point or rectangle)
-   with `item_id` and optional `quest`, `trigger` with `event`, puzzle
-   objects). An `item` with `quest` is only shown while that quest is active,
-   and a picked item stays gone for the rest of the playthrough. Map
+   with `item_id` and optional `quest`, `trigger` with `event`, and the
+   puzzle objects `push_block`, `flower_switch`, `mushroom` with `order` and
+   `colour`, `painting`, `step_tile` with `order`, `pot` with optional
+   `holds`, and `door` with `key` or `puzzle`; switches, mushrooms,
+   paintings, step tiles and puzzle doors name their puzzle with `puzzle`,
+   and a block may). An `item` with `quest` is only shown while that quest
+   is active, and a picked item stays gone for the rest of the playthrough. Map
    properties: `music`, `biome`, `dark`. *Now:* a dark map is covered by a
    light mask with a lantern light on the critter; the firefly light and the
    lantern item come later. `EnteredArea` uses the map name, sent when the
@@ -911,6 +919,7 @@ a legitimate shortcut.
 | 2026-11-27 | Art drawn in Inkscape and exported by `make art` to PNG at 8 px per world pixel; characters are parts animated in code | Aseprite frames; SVG drawn at run time (for example with oksvg); Spine | Free, with a command line for the export, and 1:1 at scale 8. Parts and code motions avoid drawing every frame, the slow part of smooth art. SVG drawn at run time would be sharp at every scale, but Go's SVG renderers support only part of SVG, and drawing it costs load time in the browser |
 | 2026-11-27 | Endesga 32 palette for all game art (`assets-src/palettes/endesga_32.gpl`) | Resurrect 64; custom palette | Bright and warm for a cute storybook look, small enough to keep fills and darker outlines consistent across drawings, and already used by the M0 placeholder art |
 | 2026-11-28 | Quest-bound map items: an `item` object with `quest` is only shown while that quest is active, and a picked item stays gone for the playthrough | Items always shown; items back on every visit | A collect step only counts pickups made while it is the current step, so a hat picked up before the quest would leave the quest unfinishable; items coming back would make berries endless |
+| 2026-11-28 | Solved puzzles, opened key doors and collected keys are remembered for the playthrough; unsolved puzzles and pots start over on entering a map or napping | Everything starts over on every visit; every piece's state is kept | A solved room must stay solved and a spent key must never leave a door locked, while starting an unsolved room over is how a block pushed into a corner is freed, and pots standing again keep their hearts coming. The save keeps the solved puzzles and unlocked key doors with the inventory and picked items, so a reload never finds a key spent on a door that is locked again |
 
 ## Appendix A: data format sketches
 

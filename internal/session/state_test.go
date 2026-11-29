@@ -183,3 +183,53 @@ func TestRestore_APickedKeyListedTwiceIsKeptOnce(t *testing.T) {
 		t.Errorf("Picked() = %v, want %v", got, want)
 	}
 }
+
+func TestRestore_SolvedPuzzlesAndUnlockedKeyDoorsStaySolvedAndOpenWithTheKeySpent(t *testing.T) {
+	// A key door unlocked before the save stays open after the load, or the
+	// key it took, gone from the saved inventory, would leave it locked for
+	// good.
+	catalog, defs := stateCatalog(t)
+	s := session.New(defs, catalog)
+	if err := s.Inventory().Add(session.KeyItem, 1); err != nil {
+		t.Fatalf("Add key: %v", err)
+	}
+	door := session.ItemKey{Map: "puzzle_test", ObjectID: 41}
+	if !s.UnlockDoor(door) {
+		t.Fatal("UnlockDoor with a key = false, want true")
+	}
+	s.SolvePuzzle(session.PuzzleKey{Map: "puzzle_test", ID: "step_room"})
+	s.SolvePuzzle(session.PuzzleKey{Map: "meadow", ID: "gate"})
+
+	data, err := json.Marshal(s.Snapshot())
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	const wantJSON = `{"quests":{"quests":{}},` +
+		`"inventory":{"items":{},"stickers":null,"companion":"","weapons":null},` +
+		`"picked":[],` +
+		`"solved":[{"map":"meadow","id":"gate"},{"map":"puzzle_test","id":"step_room"}],` +
+		`"opened":[{"map":"puzzle_test","object":41}]}`
+	if string(data) != wantJSON {
+		t.Errorf("JSON = %s\nwant   %s", data, wantJSON)
+	}
+	var state session.State
+	if err := json.Unmarshal(data, &state); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	r, err := session.Restore(defs, catalog, state)
+	if err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+
+	for _, p := range []session.PuzzleKey{{Map: "puzzle_test", ID: "step_room"}, {Map: "meadow", ID: "gate"}} {
+		if !r.PuzzleSolved(p) {
+			t.Errorf("PuzzleSolved(%v) after the load = false, want true", p)
+		}
+	}
+	if !r.DoorOpened(door) || !r.UnlockDoor(door) {
+		t.Errorf("door unlocked before the save: open %v; want open, and passable without a key", r.DoorOpened(door))
+	}
+	if got := r.Inventory().Count(session.KeyItem); got != 0 {
+		t.Errorf("holding %d keys after the load, want 0: the key was spent", got)
+	}
+}
