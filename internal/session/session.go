@@ -127,6 +127,19 @@ func (s *Session) Collect(key ItemKey, itemID string) error {
 	return nil
 }
 
+// CollectDrop picks up an item that an enemy or pot left on the ground: it
+// adds 1 of itemID to the inventory and publishes ItemCollected, so it counts
+// toward an active collect step like a map item does. A drop has no map
+// object, so nothing is remembered as picked. An item id not in the catalog
+// (wrapping inventory.ErrUnknownItem) is an error and changes nothing.
+func (s *Session) CollectDrop(itemID string) error {
+	if err := s.inv.Add(itemID, 1); err != nil {
+		return fmt.Errorf("collect drop: %w", err)
+	}
+	s.bus.Publish(quest.Event{Kind: quest.ItemCollected, ID: itemID, N: 1})
+	return nil
+}
+
 // ItemShown reports whether the map item key belongs in the world: not when
 // it was picked up, and not when questID is set and that quest is not
 // active, since a collect step only counts pickups made while it is current.
