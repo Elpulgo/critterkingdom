@@ -52,6 +52,14 @@ const (
 	// stickerDetailIconInset is the gap around a habitat or snack icon in
 	// its square of the detail view.
 	stickerDetailIconInset = 2
+	// stickerBadge is the diameter of the heart on the companion's sticker
+	// in the grid.
+	stickerBadge = 24
+	// companionIconShare is the share of the companion button's height
+	// the heart takes; the label is under it.
+	companionIconShare = 0.55
+	// companionLabelMinSize is the smallest the button's label is shrunk to.
+	companionLabelMinSize = 8
 )
 
 // tabIcons are the pictures on the page tabs, in the order of
@@ -69,7 +77,8 @@ var silhouette = [3]float32{0.24, 0.2, 0.3}
 // done, the quest's title, and the step pictures, each with a small
 // checkmark when the step is finished. The sticker page has the book's
 // progress at the end of the header and a grid from LayoutStickerGrid, with
-// a dark silhouette for each sticker not unlocked yet; while a sticker's view
+// a dark silhouette for each sticker not unlocked yet and a heart on the
+// companion's; while a sticker's view
 // is open the header has the back button instead, and the view is drawn as
 // drawDetail describes.
 func (b *Backpack) DrawUI(screen *ebiten.Image, ui engine.UI) {
@@ -139,7 +148,7 @@ func (b *Backpack) drawTabbedTitle(screen *ebiten.Image, l BackpackLayout, u flo
 }
 
 // drawFitted draws s with the title face in r, vertically centred and
-// aligned to r's start or end, at backpackTitleSize or smaller to fit r's
+// aligned to r's start, centre or end, at backpackTitleSize or smaller to fit r's
 // width and, with its line height, r's height. It draws nothing when that
 // would take a size under minSize CSS pixels.
 func (b *Backpack) drawFitted(screen *ebiten.Image, s string, r geom.Rect, align text.Align, minSize, u float64) {
@@ -157,8 +166,11 @@ func (b *Backpack) drawFitted(screen *ebiten.Image, s string, r geom.Rect, align
 	}
 	top := r.Min.Y + (r.Max.Y-r.Min.Y-engine.LineHeight(b.titleFace))/2
 	x := r.Min.X
-	if align == text.AlignEnd {
+	switch align {
+	case text.AlignEnd:
 		x = r.Max.X
+	case text.AlignCenter:
+		x = (r.Min.X + r.Max.X) / 2
 	}
 	engine.DrawText(screen, s, b.titleFace, x, top, align, cocoa)
 }
@@ -180,7 +192,8 @@ func (b *Backpack) drawTabs(screen *ebiten.Image, l BackpackLayout, u float64) {
 
 // drawStickers draws the sticker page's grid: a card per entry that fits,
 // a little inside its cell, with its sticker image, dark as a silhouette
-// while it is locked.
+// while it is locked, and a heart badge in the top-right corner of the
+// companion's card.
 func (b *Backpack) drawStickers(screen *ebiten.Image, screenW, screenH, u float64) {
 	entries := b.book.Entries()
 	for i, cell := range LayoutStickerGrid(screenW, screenH, u, len(entries)) {
@@ -188,6 +201,9 @@ func (b *Backpack) drawStickers(screen *ebiten.Image, screenW, screenH, u float6
 		fillRoundRect(screen, r, cardRadius*u, white)
 		strokeRoundRect(screen, r, cardRadius*u, cardOutline*u, warmTaupe)
 		b.drawStickerImage(screen, entries[i], r.Inset(stickerInset*u))
+		if entries[i].Companion {
+			drawIcon(screen, "heart", r.Max.X-stickerBadge*u/2, r.Min.Y+stickerBadge*u/2, stickerBadge*u/2, u)
+		}
 	}
 }
 
@@ -225,8 +241,9 @@ func drawButton(screen *ebiten.Image, r geom.Rect, icon string, u float64) {
 // drawDetail draws the sticker view of Detail at the places d gives: the
 // sticker on a white card, dark for a silhouette, and right of it the name,
 // the habitat icon and word, the favourite snack's icon and name, and the
-// fun fact. A silhouette's hint view has "?" for the name and no snack name
-// and no fact, so only the icons and the habitat word show there.
+// fun fact, and the companion button when CompanionButton gives one. A
+// silhouette's hint view has "?" for the name and no snack name, no fact and
+// no button, so only the icons and the habitat word show there.
 func (b *Backpack) drawDetail(screen *ebiten.Image, d StickerDetailLayout, u float64) {
 	e := b.detail
 	if d.Sticker.Max.X > d.Sticker.Min.X {
@@ -238,6 +255,25 @@ func (b *Backpack) drawDetail(screen *ebiten.Image, d StickerDetailLayout, u flo
 	b.drawIconWord(screen, e.Habitat, b.text("habitat."+e.Habitat), d.Habitat, u)
 	b.drawIconWord(screen, e.SnackIcon, e.SnackName, d.Snack, u)
 	b.drawFact(screen, e.Fact, d.Fact, u)
+	if label, ok := b.CompanionButton(); ok {
+		b.drawCompanionButton(screen, d.Companion, label, e.Companion, u)
+	}
+}
+
+// drawCompanionButton draws the companion button in r: a white card with a
+// heart and label under it, outlined in pink on the current companion.
+func (b *Backpack) drawCompanionButton(screen *ebiten.Image, r geom.Rect, label string, current bool, u float64) {
+	fillRoundRect(screen, r, cardRadius*u, white)
+	if current {
+		strokeRoundRect(screen, r, cardRadius*u, highlightOutline*u, stickerPink)
+	} else {
+		strokeRoundRect(screen, r, cardRadius*u, cardOutline*u, warmTaupe)
+	}
+	h := r.Max.Y - r.Min.Y
+	split := r.Min.Y + h*companionIconShare
+	drawIcon(screen, "heart", (r.Min.X+r.Max.X)/2, (r.Min.Y+split)/2, h*companionIconShare/2-stickerDetailIconInset*u, u)
+	labelRect := geom.Rect{Min: geom.Vec{X: r.Min.X, Y: split}, Max: r.Max}.Inset(stickerDetailIconInset * u)
+	b.drawFitted(screen, label, labelRect, text.AlignCenter, companionLabelMinSize, u)
 }
 
 // drawIconWord draws the icon called icon in a square at the start of r, as

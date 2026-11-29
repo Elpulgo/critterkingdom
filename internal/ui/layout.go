@@ -338,6 +338,13 @@ const (
 	// most stickerDetailRowShare of it.
 	stickerDetailRow      = 36
 	stickerDetailRowShare = 0.3
+	// stickerCompanion is the height of the companion button and its
+	// smallest width, the smallest touch target small fingers hit reliably;
+	// stickerCompanionMax is its largest width. Between them it takes
+	// stickerCompanionShare of the column's width.
+	stickerCompanion      = 64
+	stickerCompanionMax   = 128
+	stickerCompanionShare = 1.0 / 3
 )
 
 // StickerDetailLayout is where the parts of the backpack's sticker detail
@@ -357,6 +364,11 @@ type StickerDetailLayout struct {
 	Habitat, Snack geom.Rect
 	// Fact is the room under them for the fun fact.
 	Fact geom.Rect
+	// Companion is the companion button at the top right of the column;
+	// the name, the habitat and snack row and, where it reaches the
+	// button's height, the fact keep left of it. Only a befriended
+	// critter's detail view shows the button.
+	Companion geom.Rect
 }
 
 // LayoutStickerDetail places the sticker detail view in the panel
@@ -364,7 +376,8 @@ type StickerDetailLayout struct {
 // with unit screen pixels per CSS pixel: the back button in the header left
 // of the tabs, and below the header the sticker on the left, as tall as the
 // room up to stickerDetailMax, with a column right of it holding the name,
-// the habitat and snack row, and the fact.
+// the habitat and snack row, and the fact, and the companion button at the
+// column's top right.
 func LayoutStickerDetail(screenW, screenH, unit float64) StickerDetailLayout {
 	u := unit
 	if u <= 0 {
@@ -392,18 +405,27 @@ func LayoutStickerDetail(screenW, screenH, unit float64) StickerDetailLayout {
 	d.Sticker = geom.Rect{Min: area.Min, Max: geom.Vec{X: area.Min.X + side, Y: area.Min.Y + side}}
 
 	col := geom.Rect{Min: geom.Vec{X: d.Sticker.Max.X + gap, Y: area.Min.Y}, Max: area.Max}
+	bw := math.Max(stickerCompanion*u, math.Min(stickerCompanionMax*u, (col.Max.X-col.Min.X)*stickerCompanionShare))
+	d.Companion = geom.Rect{
+		Min: geom.Vec{X: col.Max.X - bw, Y: col.Min.Y},
+		Max: geom.Vec{X: col.Max.X, Y: col.Min.Y + stickerCompanion*u},
+	}
+	words := geom.Rect{Min: col.Min, Max: geom.Vec{X: math.Max(col.Min.X, d.Companion.Min.X-gap), Y: col.Max.Y}}
 	row := math.Min(stickerDetailRow*u, h*stickerDetailRowShare)
-	d.Name = geom.Rect{Min: col.Min, Max: geom.Vec{X: col.Max.X, Y: col.Min.Y + row}}
-	mid := (col.Min.X + col.Max.X) / 2
+	d.Name = geom.Rect{Min: words.Min, Max: geom.Vec{X: words.Max.X, Y: words.Min.Y + row}}
+	mid := (words.Min.X + words.Max.X) / 2
 	d.Habitat = geom.Rect{
-		Min: geom.Vec{X: col.Min.X, Y: d.Name.Max.Y},
+		Min: geom.Vec{X: words.Min.X, Y: d.Name.Max.Y},
 		Max: geom.Vec{X: mid - gap/2, Y: d.Name.Max.Y + row},
 	}
 	d.Snack = geom.Rect{
 		Min: geom.Vec{X: mid + gap/2, Y: d.Name.Max.Y},
-		Max: geom.Vec{X: col.Max.X, Y: d.Name.Max.Y + row},
+		Max: geom.Vec{X: words.Max.X, Y: d.Name.Max.Y + row},
 	}
 	d.Fact = geom.Rect{Min: geom.Vec{X: col.Min.X, Y: d.Habitat.Max.Y}, Max: col.Max}
+	if d.Fact.Min.Y < d.Companion.Max.Y {
+		d.Fact.Max.X = words.Max.X
+	}
 	return d
 }
 

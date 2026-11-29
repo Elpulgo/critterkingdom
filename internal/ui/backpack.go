@@ -69,7 +69,10 @@ func QuestPageRows(entries []quest.Entry, lang i18n.Lang) []QuestPageRow {
 // with WithSpeaker; a silhouette's hint view shows the dark sticker, the
 // ui.sticker.unknown string for the name, the habitat and the snack's icon,
 // and reads nothing. Menu or the back button returns from either view to the
-// grid.
+// grid. Given a chooser with WithChooser, a detail view also has the
+// companion button: on the current companion it reports choose("") and
+// otherwise choose with the critter's id; a hint view has no button. The
+// grid marks the companion's sticker with a heart.
 //
 // Menu on a page, a tap on the close button or a tap outside the panel
 // closes it. A tap on a tab shows its page's start; any other tap inside the
@@ -85,6 +88,9 @@ type Backpack struct {
 	// speaker reads a befriended sticker's name and fact aloud; nil is
 	// silent.
 	speaker Speaker
+	// choose is told the species id of a newly chosen companion, or "" when
+	// the companion is sent home; nil shows no companion button.
+	choose func(speciesID string)
 	// page is the page shown.
 	page backpackPage
 	// detail is the sticker view shown on the sticker page, as Detail
@@ -140,6 +146,31 @@ func (b *Backpack) WithSpeaker(s Speaker) *Backpack {
 	return b
 }
 
+// WithChooser gives a befriended sticker's detail view the companion
+// button, which calls choose with the critter's species id to make it the
+// companion, or with "" on the current companion to send it home. The
+// backpack then shows the new choice: the button's label changes and the
+// heart in the grid moves. A nil choose shows no button. It returns b.
+func (b *Backpack) WithChooser(choose func(speciesID string)) *Backpack {
+	b.choose = choose
+	return b
+}
+
+// CompanionButton returns the label of the companion button of the sticker
+// view shown and true: the ui.sticker.stay string on the current companion
+// and the ui.sticker.follow string on any other befriended critter. It
+// returns false when no button is shown: on the grid, on another page, in a
+// silhouette's hint view, and without a chooser.
+func (b *Backpack) CompanionButton() (string, bool) {
+	if !b.viewing || !b.detail.Unlocked || b.choose == nil {
+		return "", false
+	}
+	if b.detail.Companion {
+		return b.text("ui.sticker.stay"), true
+	}
+	return b.text("ui.sticker.follow"), true
+}
+
 // Detail returns the sticker view shown and true, or false while the
 // sticker page shows its grid or another page is shown. For a befriended
 // critter it is its book entry; for a silhouette it is the entry with the
@@ -189,7 +220,8 @@ func (b *Backpack) layout(screenW, screenH, unit float64) BackpackLayout {
 // Update closes the backpack on Menu, or on a tap on the close button or
 // outside the panel, and with a sticker book shows the page of a tapped tab.
 // On the sticker page a tap on a sticker opens its view, and Menu or a tap on
-// the back button returns from it to the grid. All are placed as layout,
+// the back button returns from it to the grid; a tap on the companion button
+// of a detail view chooses or sends home its critter. All are placed as layout,
 // LayoutStickerGrid and LayoutStickerDetail give for this frame's screen.
 func (b *Backpack) Update(f engine.Frame) error {
 	if b.done {
@@ -225,8 +257,12 @@ func (b *Backpack) Update(f engine.Frame) error {
 		return nil
 	}
 	if b.viewing {
-		if LayoutStickerDetail(f.ScreenW, f.ScreenH, f.Unit).Back.Contains(in.TapAt) {
+		d := LayoutStickerDetail(f.ScreenW, f.ScreenH, f.Unit)
+		switch {
+		case d.Back.Contains(in.TapAt):
 			b.viewing = false
+		case d.Companion.Contains(in.TapAt):
+			b.toggleCompanion()
 		}
 		return nil
 	}
@@ -252,6 +288,23 @@ func (b *Backpack) open(e StickerEntry) {
 	if b.speaker != nil {
 		b.speaker.Speak(b.book.Lang(), e.speech())
 	}
+}
+
+// toggleCompanion is a tap on the companion button: it sends the critter
+// shown home when it is the companion and chooses it otherwise, tells
+// choose, and shows the new choice. It does nothing while no button is
+// shown.
+func (b *Backpack) toggleCompanion() {
+	if _, ok := b.CompanionButton(); !ok {
+		return
+	}
+	id := b.detail.ID
+	if b.detail.Companion {
+		id = ""
+	}
+	b.choose(id)
+	b.book.setCompanion(id)
+	b.detail.Companion = id != ""
 }
 
 // DrawWorld draws nothing; the backpack is all interface.

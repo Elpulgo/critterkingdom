@@ -2,6 +2,7 @@ package ui_test
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
@@ -342,6 +343,42 @@ func TestBackpack_MenuOrBackReturnsFromAStickerViewToTheGridAndMenuOnTheGridClos
 			press(t, b, engine.Input{Menu: true})
 			if !b.Done() {
 				t.Error("menu on the grid did not close the backpack")
+			}
+		})
+	}
+}
+
+func TestBackpack_OnlyABefriendedCritterOffersTheCompanionButton_FollowOrStayAsItIsTheCompanionOrNot(t *testing.T) {
+	button := tapAt(centre(ui.LayoutStickerDetail(screenW, screenH, unit).Companion))
+	tests := []struct {
+		name       string
+		unlocked   []string
+		companion  string
+		wantLabel  string
+		wantButton bool
+		wantChoice []string
+	}{
+		{"a befriended critter that is not the companion is asked to follow", []string{"frog"}, "", "ui.sticker.follow", true, []string{"frog"}},
+		{"the companion is asked to stay home", []string{"frog"}, "frog", "ui.sticker.stay", true, []string{""}},
+		{"a critter not befriended yet has no button", nil, "", "", false, nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var chosen []string
+			b := openStickerPage(t, stickerBook(t, tc.unlocked, tc.companion, i18n.English))
+			b.WithChooser(func(id string) { chosen = append(chosen, id) })
+			tapSticker(t, b, frogCell)
+
+			label, ok := b.CompanionButton()
+			if ok != tc.wantButton || label != tc.wantLabel {
+				t.Errorf("CompanionButton = %q, %v; want %q, %v", label, ok, tc.wantLabel, tc.wantButton)
+			}
+			press(t, b, button)
+			if !slices.Equal(chosen, tc.wantChoice) {
+				t.Errorf("choices after a tap on the button's place = %q, want %q", chosen, tc.wantChoice)
+			}
+			if _, ok := b.Detail(); !ok || b.Done() {
+				t.Errorf("after a tap on the button's place: a view is open = %v, closed = %v; want the view still open", ok, b.Done())
 			}
 		})
 	}

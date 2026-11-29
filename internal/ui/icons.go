@@ -29,7 +29,7 @@ var (
 // DrawIcon draws the icon called name to fit a circle of radius r centred
 // on cx, cy, with unit screen pixels per CSS pixel. It knows the step, item
 // and interface icons "berry", "hat", "footsteps", "speech", "cookie",
-// "sticker", "backpack" and "back", the habitat icons "meadow" and "pond",
+// "sticker", "backpack", "back" and "heart", the habitat icons "meadow" and "pond",
 // and the choice icons "check" and "cross"; any other name, the empty one
 // included, draws a yellow star.
 func DrawIcon(screen *ebiten.Image, name string, cx, cy, r, unit float64) {
@@ -67,6 +67,8 @@ func drawIcon(screen *ebiten.Image, name string, cx, cy, r, u float64) bool {
 		drawMeadow(screen, cx, cy, r)
 	case "pond":
 		drawPond(screen, cx, cy, r)
+	case "heart":
+		drawHeart(screen, cx, cy, r)
 	default:
 		return false
 	}
@@ -224,6 +226,24 @@ func drawPond(screen *ebiten.Image, cx, cy, r float64) {
 	fillEllipse(screen, cx-0.3*r, cy-0.2*r, 0.3*r, 0.08*r, paleSky)
 	fillEllipse(screen, cx+0.3*r, cy+0.3*r, 0.34*r, 0.2*r, leafGreen)
 	fillEllipse(screen, cx+0.24*r, cy+0.22*r, 0.1*r, 0.1*r, stickerPink)
+}
+
+// drawHeart draws a pink heart with a white outline, so it reads on a
+// sticker as well as on a card.
+func drawHeart(screen *ebiten.Image, cx, cy, r float64) {
+	heart := func(k float64, c color.Color) {
+		for _, s := range []float64{-1, 1} {
+			fillEllipse(screen, cx+s*0.36*k, cy-0.28*k, 0.42*k, 0.42*k, c)
+		}
+		var p vector.Path
+		p.MoveTo(float32(cx-0.76*k), float32(cy-0.14*k))
+		p.LineTo(float32(cx+0.76*k), float32(cy-0.14*k))
+		p.LineTo(float32(cx), float32(cy+0.8*k))
+		p.Close()
+		fillPath(screen, &p, c)
+	}
+	heart(r, white)
+	heart(0.8*r, stickerPink)
 }
 
 // drawStar draws a yellow five-pointed star with an orange outline, the

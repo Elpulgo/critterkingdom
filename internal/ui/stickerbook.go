@@ -108,6 +108,14 @@ func (b *StickerBook) Lang() i18n.Lang {
 	return b.lang
 }
 
+// setCompanion makes the species id the companion, and no species when id
+// is empty, as a new companion choice does.
+func (b *StickerBook) setCompanion(id string) {
+	for i := range b.entries {
+		b.entries[i].Companion = id != "" && b.entries[i].ID == id
+	}
+}
+
 // hint returns e as the hint view of a silhouette shows it: unknown for the
 // name, and no fact and no snack name. The habitat and the snack's icon
 // stay, so the child learns where to look and what to bring.
