@@ -56,6 +56,7 @@ type Session struct {
 	solved    map[PuzzleKey]bool
 	opened    map[ItemKey]bool // key doors, by map and door object id
 	species   map[string]bool  // ids of the critter species, from SetSpecies
+	timeOfDay func() string    // the current time of day, from SetTimeOfDay
 	onChanges []func(quest.Change)
 	onSaves   []func()
 }
@@ -237,9 +238,24 @@ func (s *Session) EnterArea(id string) {
 	s.bus.Publish(quest.Event{Kind: quest.EnteredArea, ID: id})
 }
 
-// TalkTo publishes that the player talked to the NPC npc.
+// TalkTo publishes that the player talked to the NPC npc. The event carries
+// the current companion's species id (empty when there is none) and the time
+// of day from the source set with SetTimeOfDay (empty when none is set), so
+// a talk step needing a companion or a time can check them.
 func (s *Session) TalkTo(npc string) {
-	s.bus.Publish(quest.Event{Kind: quest.TalkedTo, ID: npc})
+	companion, _ := s.inv.Companion()
+	var timeOfDay string
+	if s.timeOfDay != nil {
+		timeOfDay = s.timeOfDay()
+	}
+	s.bus.Publish(quest.Event{Kind: quest.TalkedTo, ID: npc, Companion: companion, Time: timeOfDay})
+}
+
+// SetTimeOfDay sets where TalkTo reads the current time of day from: source
+// returns "day" or "night". The time of day is not part of the saved state;
+// the scene owns it and hands it over here.
+func (s *Session) SetTimeOfDay(source func() string) {
+	s.timeOfDay = source
 }
 
 // Befriend records that the player befriended a critter of species

@@ -507,3 +507,56 @@ func TestSession_TheChosenCompanionSurvivesSnapshotAndRestore(t *testing.T) {
 		t.Errorf("restored Companion() = %q, %v; want \"frog\", true", got, ok)
 	}
 }
+
+// fireflyLightJSON ends in a talk step that only counts at night with the
+// firefly as the companion.
+const fireflyLightJSON = `{
+	"id": "firefly_light",
+	"giver": "pip_mouse",
+	"title": {"en": "Firefly Light", "sv": "Eldflugeljus"},
+	"steps": [
+		{"type": "talk", "npc": "pip_mouse", "companion": "firefly", "time": "night", "icon": "speech"}
+	],
+	"reward": {"item": "cookie"}
+}`
+
+func TestSession_TalkingFinishesAStepNeedingTheFireflyAtNightOnlyWithTheFireflyAlongAtNight(t *testing.T) {
+	night := func() string { return "night" }
+	day := func() string { return "day" }
+	tests := []struct {
+		name      string
+		timeOfDay func() string // nil leaves SetTimeOfDay uncalled
+		sendHome  bool          // ClearCompanion before talking
+		want      quest.Status
+	}{
+		{"the firefly along at night", night, false, quest.Done},
+		{"the firefly along by day", day, false, quest.Active},
+		{"the firefly sent home at night", night, true, quest.Active},
+		{"the firefly along with no time of day known", nil, false, quest.Active},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSession(t, fireflyLightJSON)
+			s.SetSpecies(shippedSpecies)
+			s.Befriend("firefly")
+			if err := s.SetCompanion("firefly"); err != nil {
+				t.Fatalf("SetCompanion(firefly): %v", err)
+			}
+			if tc.sendHome {
+				s.ClearCompanion()
+			}
+			if tc.timeOfDay != nil {
+				s.SetTimeOfDay(tc.timeOfDay)
+			}
+			if err := s.Log().Start("firefly_light"); err != nil {
+				t.Fatalf("Start: %v", err)
+			}
+
+			s.TalkTo("pip_mouse")
+
+			if got := s.Log().Status("firefly_light"); got != tc.want {
+				t.Errorf("Status after talking to Pip = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

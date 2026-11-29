@@ -185,6 +185,7 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	hud.sound = p.sound
 	p.talk.stack = p.stack
 	p.talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
+	play.SetTimeOfDay(func() string { return string(scene.TimeOfDay()) })
 	p.snack.stack, p.snack.scene = p.stack, scene
 	p.run.autosaver = autosaver
 	presets.scene, presets.hud = scene, hud
