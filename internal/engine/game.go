@@ -116,6 +116,12 @@ func (g *Game) SetTouchPad(on bool) {
 	g.input.touch.setPad(on)
 }
 
+// TouchPad reports whether the floating touch pad is on, as Options.TouchPad
+// or the last SetTouchPad left it.
+func (g *Game) TouchPad() bool {
+	return g.input.touch.padEnabled
+}
+
 // Layout is never called, because Game implements LayoutF. It is here to
 // satisfy ebiten.Game.
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {

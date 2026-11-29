@@ -429,6 +429,12 @@ func (s *Scene) SetPreset(p combat.Preset) {
 	s.preset = p
 }
 
+// Preset returns the age preset the next spawn uses: the one given with
+// WithPreset or, after that, with SetPreset.
+func (s *Scene) Preset() combat.Preset {
+	return s.preset
+}
+
 // spawnEnemies builds the enemies of m's enemy objects, each at its start
 // position with full hit points and the stats of the scene's preset, reading
 // the scene's clock, and asleep in Peaceful mode. On Little Explorer it leaves
