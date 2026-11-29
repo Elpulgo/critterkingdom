@@ -7,6 +7,7 @@ package content_test
 
 import (
 	"encoding/json"
+	"image"
 	"io/fs"
 	"path"
 	"strings"
@@ -34,6 +35,9 @@ type content struct {
 	// items is the item catalog keyed by item id.
 	items    map[string]inventory.Item
 	critters []critter.Species
+	// stickers holds the sticker image of each species that has one, keyed
+	// by species id.
+	stickers map[string]image.Image
 	enemies  []combat.EnemyDef
 	// maps holds the villagers placed on each embedded map, keyed by map
 	// name.
@@ -65,6 +69,7 @@ func loadContent(t *testing.T) content {
 	if c.critters, err = assets.LoadCritters(); err != nil {
 		t.Fatalf("LoadCritters: %v", err)
 	}
+	c.stickers = loadStickers(c.critters)
 	if c.enemies, err = assets.LoadEnemies(); err != nil {
 		t.Fatalf("LoadEnemies: %v", err)
 	}
@@ -81,6 +86,21 @@ func loadContent(t *testing.T) content {
 		c.maps[name] = m.NPCs()
 	}
 	return c
+}
+
+// loadStickers loads the sticker image of each species with
+// assets.LoadStickerImages, leaving out a species whose image is missing or
+// broken so the lint can report it.
+func loadStickers(species []critter.Species) map[string]image.Image {
+	stickers := make(map[string]image.Image, len(species))
+	for _, sp := range species {
+		images, err := assets.LoadStickerImages([]critter.Species{sp})
+		if err != nil {
+			continue
+		}
+		stickers[sp.ID] = images[sp.ID]
+	}
+	return stickers
 }
 
 func TestShippedData_HasNoBrokenReferences(t *testing.T) {
