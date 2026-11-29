@@ -193,3 +193,65 @@ func TestLoadDir_RejectsTwoFilesWithTheSameQuestID(t *testing.T) {
 		}
 	}
 }
+
+func TestParse_ATalkStepKeepsTheCompanionAndTimeOfDayItNeeds(t *testing.T) {
+	data := `{"id": "scared_mouse", "steps": [
+	  {"type": "talk", "npc": "pip_mouse", "companion": "firefly", "time": "night"},
+	  {"type": "talk", "npc": "pip_mouse", "time": "day"}
+	]}`
+	got, err := quest.Parse([]byte(data))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	want := []quest.Step{
+		{Type: quest.Talk, NPC: "pip_mouse", Companion: "firefly", Time: "night"},
+		{Type: quest.Talk, NPC: "pip_mouse", Time: "day"},
+	}
+	if !reflect.DeepEqual(got.Steps, want) {
+		t.Errorf("Parse steps =\n%+v\nwant\n%+v", got.Steps, want)
+	}
+}
+
+func TestParse_OnlyATalkStepMayNeedACompanionOrATimeOfDayAndOnlyDayOrNight(t *testing.T) {
+	// Each non-talk step with its id fields filled, so the only mistake is
+	// the companion or time added to it.
+	others := []struct{ typ, fields string }{
+		{"goto", `"target": "pond"`},
+		{"collect", `"item": "berry"`},
+		{"deliver", `"item": "letter", "npc": "owl"`},
+		{"befriend", `"critter": "firefly"`},
+		{"find", `"target": "lost_key"`},
+		{"puzzle", `"room": "mirror_room"`},
+		{"defeat", `"enemy": "grumpy_bee"`},
+		{"clear", `"room": "cellar"`},
+	}
+	type rejected struct {
+		name, step string
+		wantErr    []string
+	}
+	var tests []rejected
+	for _, o := range others {
+		tests = append(tests,
+			rejected{o.typ + " with a companion", `{"type": "` + o.typ + `", ` + o.fields + `, "companion": "firefly"}`, []string{"step 1", o.typ, "companion"}},
+			rejected{o.typ + " with a time", `{"type": "` + o.typ + `", ` + o.fields + `, "time": "night"}`, []string{"step 1", o.typ, "time"}},
+		)
+	}
+	tests = append(tests,
+		rejected{"talk at an unknown time", `{"type": "talk", "npc": "pip_mouse", "time": "evening"}`, []string{"step 1", `"evening"`}},
+		rejected{"talk at a capitalised time", `{"type": "talk", "npc": "pip_mouse", "time": "Night"}`, []string{"step 1", `"Night"`}},
+	)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			data := `{"id": "q", "steps": [{"type": "talk", "npc": "mole"}, ` + tc.step + `]}`
+			def, err := quest.Parse([]byte(data))
+			if err == nil {
+				t.Fatalf("Parse succeeded with %+v; want error", def)
+			}
+			for _, want := range tc.wantErr {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("Parse error = %q; want it to contain %q", err, want)
+				}
+			}
+		})
+	}
+}
