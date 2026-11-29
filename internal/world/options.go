@@ -108,3 +108,13 @@ func WithAreaEntered(sink func(mapName string)) Option {
 		s.onAreaEntered = sink
 	}
 }
+
+// WithMenu gives the scene a sink that is called on each tick whose
+// Input.Menu is true. That tick is skipped: the critter neither moves nor
+// paws, and nothing else in the world moves on it. Without WithMenu, or with
+// a nil sink, Input.Menu is ignored.
+func WithMenu(sink func()) Option {
+	return func(s *Scene) {
+		s.onMenu = sink
+	}
+}

@@ -136,6 +136,9 @@ type Scene struct {
 	lastNPC string
 	// onInteract, when set, is told of each interaction as it starts.
 	onInteract func(Interaction)
+	// onMenu, when set, is called on each tick the menu button is pressed,
+	// and that tick is skipped.
+	onMenu func()
 
 	// itemShown and itemPicked are the sinks of WithItems; with either nil
 	// the scene shows no items. taken holds the object ids of the items
@@ -345,10 +348,17 @@ func (s *Scene) followWarp() error {
 // the tick they take the last one the critter naps. The scene's audio, if
 // any, hears whether the critter walked this tick. It returns an error when
 // that warp's target map or spawn does not exist, or the map has an enemy
-// without a definition.
+// without a definition. With WithMenu, a tick whose menu button is pressed
+// only calls the menu sink: nothing else happens on it.
 func (s *Scene) Update(f engine.Frame) error {
-	s.elapsed += f.DT
 	in := f.Input
+	if in.Menu && s.onMenu != nil {
+		// The menu opens over the world: this tick's move, paw and pointer
+		// belong to the press that opened it, so the world skips the tick.
+		s.onMenu()
+		return nil
+	}
+	s.elapsed += f.DT
 	pressed := in.Pointing && !s.wasPointing
 	s.wasPointing = in.Pointing
 	if !in.Pointing {
