@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"image"
 	"image/color"
 	"math"
 
@@ -80,7 +79,7 @@ func (d *Dialogue) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	l := LayoutDialogue(float64(b.Dx()), float64(b.Dy()), u, len(choices))
 
 	engine.RequireImage(d.images, "panel")
-	drawPanelImage(screen, d.panels["panel"], l.Box, 16*u)
+	d.panels["panel"].Draw(screen, l.Box, 16*u, 1)
 
 	portrait := d.portraits[d.Face()]
 	if portrait == nil {
@@ -123,7 +122,7 @@ func (d *Dialogue) drawChoice(screen *ebiten.Image, r geom.Rect, c Choice, highl
 		button = "button_pressed"
 	}
 	engine.RequireImage(d.images, button)
-	drawPanelImage(screen, d.panels[button], r, 16*u)
+	d.panels[button].Draw(screen, r, 16*u, 1)
 	if highlighted {
 		strokeRoundRect(screen, r, buttonRadius*u, highlightOutline*u, cocoa)
 	}
@@ -148,34 +147,6 @@ func (d *Dialogue) drawChoice(screen *ebiten.Image, r geom.Rect, c Choice, highl
 	}
 	top := cy - engine.LineHeight(d.choiceFace)/2
 	engine.DrawText(screen, c.Text, d.choiceFace, (left+right)/2, top, text.AlignCenter, cocoa)
-}
-
-type panelImage [3][3]*ebiten.Image
-
-func slicePanelImage(img *ebiten.Image) panelImage {
-	b := img.Bounds()
-	source := min(b.Dx(), b.Dy()) / 4
-	xs := []int{b.Min.X, b.Min.X + source, b.Max.X - source, b.Max.X}
-	ys := []int{b.Min.Y, b.Min.Y + source, b.Max.Y - source, b.Max.Y}
-	var result panelImage
-	for row := 0; row < 3; row++ {
-		for col := 0; col < 3; col++ {
-			result[row][col] = img.SubImage(image.Rect(xs[col], ys[row], xs[col+1], ys[row+1])).(*ebiten.Image)
-		}
-	}
-	return result
-}
-
-// drawPanelImage preserves the rounded corners when panels are stretched.
-func drawPanelImage(dst *ebiten.Image, parts panelImage, r geom.Rect, corner float64) {
-	corner = math.Min(corner, math.Min((r.Max.X-r.Min.X)/2, (r.Max.Y-r.Min.Y)/2))
-	dx := []float64{r.Min.X, r.Min.X + corner, r.Max.X - corner, r.Max.X}
-	dy := []float64{r.Min.Y, r.Min.Y + corner, r.Max.Y - corner, r.Max.Y}
-	for row := 0; row < 3; row++ {
-		for col := 0; col < 3; col++ {
-			engine.DrawImageRect(dst, parts[row][col], dx[col], dy[row], dx[col+1]-dx[col], dy[row+1]-dy[row], 1)
-		}
-	}
 }
 
 // drawHead draws a placeholder villager head centred on the portrait card

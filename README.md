@@ -5,10 +5,11 @@ A cosy top-down adventure for children aged 5 to 9, written in Go with
 a desktop game. The plan, the roadmap and the reasons behind them are in
 [docs/PLAN.md](docs/PLAN.md).
 
-Status: an early playable prototype. A fox, built from parts animated in
-code, starts in a small village, walks into a
-house and out to the meadow, talks to the villagers and swings its stick at
-grumpy enemies.
+Status: an early playable prototype. The game opens on a title screen where
+a child continues with their critter or picks one of three slots and makes a
+new fox, bunny or hedgehog. The critter, built from parts animated in code,
+starts in a small village, walks into a house and out to the meadow, talks to
+the villagers and swings its stick at grumpy enemies.
 
 ## Getting started
 
@@ -30,7 +31,8 @@ make run ARGS='-preset little-explorer'  # gentler, fewer enemies (default explo
 make run ARGS=-peaceful  # every enemy sleeps and never attacks
 make run ARGS=-arrow=on  # helper arrow to the next goal (default on for little-explorer only)
 make run ARGS='-map testroom -peaceful'  # swing at sleeping enemies as test dummies
-make run ARGS='-slot 2'  # play in save slot 2 (1 to 3, default 1)
+make run ARGS=-title=false  # skip the title, start in the world in save slot 1
+make run ARGS='-title=false -slot 2'  # skip the title and play in save slot 2 (1 to 3)
 make serve            # play in a browser at http://localhost:8080/web/
 make test             # run the tests
 make check            # what CI runs: gofmt, go mod tidy, vet and tests
@@ -41,9 +43,17 @@ make                  # list every command
 ```
 
 Without make, use `go run ./cmd/game` and `go tool wasmserve ./cmd/game`.
-In the browser, add `?preset=little-explorer`, `?peaceful=1`, `?arrow=1`
-or `?slot=2` to the address for the same as `-preset little-explorer`,
-`-peaceful`, `-arrow=on` and `-slot 2`.
+In the browser, add `?preset=little-explorer`, `?peaceful=1`, `?arrow=1`,
+`?title=0` or `?title=0&slot=2` to the address for the same as
+`-preset little-explorer`, `-peaceful`, `-arrow=on`, `-title=false` and
+`-title=false -slot 2`.
+
+The game starts on the title screen. Its language is the one given with
+`-lang` or `?lang=` for that run (not remembered), else the one last chosen
+with a flag on the title, else Swedish. `-title=false` and `?title=0` skip
+the title and start straight in the world in the slot `-slot` or `?slot=`
+names (slot 1 by default), with the critter saved in it, or the fox in its
+orange coat when it holds none; the saved language still applies.
 
 The helper arrow points from the edge of the screen towards the next goal,
 and bobs over the goal once it is in view. It moves out from under the
@@ -59,10 +69,11 @@ dialogue or a celebration is open.
 
 The game autosaves into one of three save slots and resumes that slot when
 it starts again, so a reload carries on where you left off. Pick the slot
-with `-slot 1`, `-slot 2` or `-slot 3` on the desktop and `?slot=1` to
-`?slot=3` in the browser; without one, or with anything else, the game uses
-slot 1. There is no slot picker or "Continue" button yet: they come with the
-title screen.
+on the title: Continue plays the slot played last, and a filled slot plays
+that slot. With the title skipped, `-slot 1`, `-slot 2` or `-slot 3` on the
+desktop and `?slot=1` to `?slot=3` in the browser pick it; without one, or
+with anything else, the game uses slot 1. With the title shown, `-slot` and
+`?slot=` change nothing, and the game logs one line saying it ignored them.
 
 It saves after every quest step, when a quest is accepted, when a new
 sticker is unlocked and when the critter walks onto another map. A save
@@ -71,19 +82,38 @@ items already picked up from the maps, the solved puzzles and the unlocked
 key doors. Time of day, petals, enemies, wild critters and the pieces of
 unsolved puzzles are not saved.
 
-Desktop saves are JSON files in `critterkingdom/saves` under the user
-config directory, one per slot (`slot1.json` to `slot3.json`); on Linux that
-is `~/.config/critterkingdom/saves`, on a Mac
+The store keeps every record under a key. Desktop saves are JSON files
+named `<key>.json` in `critterkingdom/saves` under the user config
+directory; on Linux that is `~/.config/critterkingdom/saves`, on a Mac
 `~/Library/Application Support/critterkingdom/saves`. The browser keeps
-them in localStorage under `critterkingdom.save.slot1` to
-`critterkingdom.save.slot3`, so clearing the site's data deletes them.
+them in localStorage under `critterkingdom.save.<key>`, so clearing the
+site's data deletes them.
+
+| Key | Desktop file | What it holds |
+|---|---|---|
+| `slot1`, `slot2`, `slot3` | `slot1.json` to `slot3.json` | One save slot: the critter (name, species and coat id, such as `"species":"bunny","colour":"pink"`; empty for a slot first played with the title skipped) and, once the first autosave has run, the progress above |
+| `settings` | `settings.json` | The device's choices, such as `{"version":1,"lang":"en","lastSlot":2}`: the language picked with a flag on the title (empty until one is) and the slot played last (0 for none) |
+| `slot1-broken` to `slot3-broken` | `slot1-broken.json` to `slot3-broken.json` | A byte-for-byte copy of a slot's save the game could not read, kept before it starts a new game in that slot |
+
+A new critter made on the title is written to its slot, with no progress
+yet, when its name is confirmed, before the world starts; its first autosave
+adds the progress. Continue and a filled slot resume that slot's map, spot,
+quests and inventory with its critter; a slot with a critter but no progress
+starts a new game on the start map with that critter. Continue opens the
+slot played last, or the first filled slot when that one is not filled, and
+is not shown when no slot is filled.
 
 `-map` still starts on the map you name, at its usual spawn point, but keeps
-the slot's quests and inventory. If a slot holds a save the game cannot
-read, it keeps a copy under `slot<N>-broken` (`slot1-broken.json`, or
-`critterkingdom.save.slot1-broken`) and starts a new game in the slot. A
-save from a newer version of the game is left alone, and that run does not
+the slot's quests and inventory. A slot the title cannot read (a damaged
+save, or one from a newer version of the game) is shown with a warning mark
+and cannot be picked. When the slot a run starts in holds a save the game
+cannot use (a damaged save, which only `-title=false` can start in, or a
+save whose quests or items the game data refuses), it keeps a copy under
+`slot<N>-broken` and starts a new game in the slot. A save from a newer
+version is left alone, and a run started in it with `-title=false` does not
 save at all.
+When the store cannot be opened (private browsing, for example) the game
+logs why and keeps saves in memory until it quits.
 
 ## Playing on a tablet during development
 
@@ -96,14 +126,16 @@ save at all.
 4. Add `?pad=1` to the address to steer with a pad on the left half of the
    screen instead of tapping where to walk.
 5. Add `?lang=en` to play in English instead of Swedish, or both at once:
-   `?pad=1&lang=en`.
+   `?pad=1&lang=en`. Without it the title's flags pick the language, and the
+   game remembers the choice.
 6. Add `?preset=little-explorer` for the gentler Little Explorer enemies
    and the helper arrow, and `?peaceful=1` to put every enemy to sleep, for
    example `?preset=little-explorer&peaceful=1`. An unknown preset name
    keeps Explorer.
 7. Add `?arrow=1` or `?arrow=0` to show or hide the helper arrow whatever
    the preset.
-8. Add `?slot=2` or `?slot=3` to play in another save slot; see
+8. Add `?title=0` to skip the title and start in the world, and with it
+   `?slot=2` or `?slot=3` to play in another save slot; see
    [Saving](#saving).
 
 Every reload rebuilds the game, so edit, save and reload the tablet.
@@ -116,6 +148,16 @@ Every reload rebuilds the game, so edit, save and reload the tablet.
 | Keyboard | Arrows or WASD | Space, Enter or E | Esc or Tab |
 | Gamepad | Left stick or d-pad | A, the bottom face button | Start or Y |
 | Mouse | Click where to walk, or hold and lead, the same as touch | | Click the backpack button at the top right |
+
+On the title, tap or click a button, or step a highlight through the buttons
+with Move and press it with Paw; the menu buttons (Esc, Tab, Start and Y)
+step one screen back. "Type a name" asks for the name in the browser's own
+text box (`window.prompt`), which brings up the on-screen keyboard on a
+tablet; OK confirms the name and Cancel goes back to the preset names. On the
+desktop, and in a browser page without `window.prompt`, it reads the
+keyboard instead: Backspace takes a letter off, and
+Enter or pressing the button again confirms the name. A name keeps at most
+12 letters, and an empty one becomes Pip.
 
 Paw talks to the villager in front of the critter, picks up the item in
 front of it, or opens Snack Time with the wild critter in front of it (see
@@ -315,7 +357,7 @@ section lists every character drawing and what a human checks after
 exporting.
 
 Characters are built from parts that the game moves in code, not from drawn
-frames. The fox, villagers, enemies, boss and wild critters use exported parts;
+frames. The player critters (fox, bunny and hedgehog), villagers, enemies, boss and wild critters use exported parts;
 villagers also have dialogue portraits. The existing maps use exported ground
 tiles, decor and props where matching art exists. Dialogue panels and buttons,
 touch controls, boss stars, item icons and the talk indicator use exported UI
@@ -325,8 +367,22 @@ roofs and doors, and the dialogue close cross are still drawn in code, as are
 dynamic lighting and shadows. Replaced character, scenery and interface
 artwork requires its PNGs; the old shape fallbacks are removed.
 
+The player critter's coat is not drawn separately: each species' PNGs are
+drawn in its first coat (the fox orange, the bunny cream, the hedgehog
+brown), and for another coat picked on the title (grey, pink or yellow) the
+game recolours the fur parts' images once, when it loads them. A fur pixel
+on the blend from the art's fur colour to its outline colour becomes the same
+blend of the coat's fur and outline colours, keeping its alpha; every other
+pixel, such as the eyes, a cream belly or the hedgehog's dark spines, keeps
+its colour. The fur parts are `body`, `head`, the ears, `tail`, the feet and
+`spines`; the eyes, muzzle and nose are never recoloured. The title's critter
+pictures use the same recoloured images. The coats are listed in
+`internal/avatar`.
+
 A character's own data file, `assets/data/rigs/<id>.json`, picks its motions,
-sizes and speeds. Making another player selectable still requires game work. Its
+sizes and speeds. The playable species are the fox, bunny and hedgehog listed
+in `internal/avatar`; making another one selectable needs a rig, a part
+sheet and an entry there. The rig's
 `sprite` names the part sheet (`"critters/fox"` reads
 `sprites/critters/fox/fox.json`), and its `animations` have an `idle` and a
 `walk` list. Each entry is a shared motion with `parts` (the part names it

@@ -3,9 +3,11 @@ package world
 import (
 	"errors"
 	"fmt"
+	"image"
 	"strings"
 	"testing"
 
+	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
@@ -454,4 +456,43 @@ func TestScene_WarpingIntoADarkMapLightsTheLanternAndWarpingOutPutsItOut(t *test
 
 	updateUntilMap(t, s, "village", walkFrame(east))
 	lights(t, s, 0)
+}
+
+func TestScene_LoadsTheChosenSpeciesCharacterAndTheFoxWhenNoneOrAnUnknownOneIsChosen(t *testing.T) {
+	tests := []struct {
+		name string
+		opts []Option
+		want string
+	}{
+		{"no critter chosen", nil, "fox"},
+		{"bunny", []Option{WithCritter("bunny", "pink")}, "bunny"},
+		{"hedgehog with an unknown coat", []Option{WithCritter("hedgehog", "striped")}, "hedgehog"},
+		{"unknown species from a newer save", []Option{WithCritter("dragon", "orange")}, "fox"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var asked, imagesFor []string
+			// The real loaders, assets.LoadCharacter and
+			// assets.LoadCharacterImages, import world, so these in-memory
+			// ones stand in for the embedded character data and images.
+			load := func(id string) (anim.Character, error) {
+				asked = append(asked, id)
+				return anim.Character{Sprite: "critters/" + id}, nil
+			}
+			loadImages := func(c anim.Character) (map[string]image.Image, error) {
+				imagesFor = append(imagesFor, c.Sprite)
+				return map[string]image.Image{}, nil
+			}
+			opts := append([]Option{WithCharacters(load), WithCharacterImages(loadImages)}, tt.opts...)
+			if _, err := NewScene(nil, sceneLoader("house", "from_village"), "village", opts...); err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+			if len(asked) != 1 || asked[0] != tt.want {
+				t.Errorf("CharacterLoader asked for %q; want [%q]", asked, tt.want)
+			}
+			if want := "critters/" + tt.want; len(imagesFor) != 1 || imagesFor[0] != want {
+				t.Errorf("CharacterImageLoader asked for the images of %q; want [%q]", imagesFor, want)
+			}
+		})
+	}
 }
