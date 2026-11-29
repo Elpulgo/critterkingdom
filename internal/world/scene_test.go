@@ -3,6 +3,7 @@ package world
 import (
 	"errors"
 	"fmt"
+	"image"
 	"strings"
 	"testing"
 
@@ -470,19 +471,27 @@ func TestScene_LoadsTheChosenSpeciesCharacterAndTheFoxWhenNoneOrAnUnknownOneIsCh
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var asked []string
-			// The real loader, assets.LoadCharacter, imports world, so this
-			// in-memory one stands in for the embedded character data.
+			var asked, imagesFor []string
+			// The real loaders, assets.LoadCharacter and
+			// assets.LoadCharacterImages, import world, so these in-memory
+			// ones stand in for the embedded character data and images.
 			load := func(id string) (anim.Character, error) {
 				asked = append(asked, id)
-				return anim.Character{}, nil
+				return anim.Character{Sprite: "critters/" + id}, nil
 			}
-			opts := append([]Option{WithCharacters(load)}, tt.opts...)
+			loadImages := func(c anim.Character) (map[string]image.Image, error) {
+				imagesFor = append(imagesFor, c.Sprite)
+				return map[string]image.Image{}, nil
+			}
+			opts := append([]Option{WithCharacters(load), WithCharacterImages(loadImages)}, tt.opts...)
 			if _, err := NewScene(nil, sceneLoader("house", "from_village"), "village", opts...); err != nil {
 				t.Fatalf("NewScene: %v", err)
 			}
 			if len(asked) != 1 || asked[0] != tt.want {
 				t.Errorf("CharacterLoader asked for %q; want [%q]", asked, tt.want)
+			}
+			if want := "critters/" + tt.want; len(imagesFor) != 1 || imagesFor[0] != want {
+				t.Errorf("CharacterImageLoader asked for the images of %q; want [%q]", imagesFor, want)
 			}
 		})
 	}
