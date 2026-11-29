@@ -20,6 +20,10 @@ var langs = []i18n.Lang{i18n.Swedish, i18n.English}
 // it only when a new kind of pickup lands.
 var nonInventoryPickups = map[string]bool{"heart": true}
 
+// snackChoices is how many snack icons Snack Time shows, so the catalog must
+// hold at least that many snacks.
+const snackChoices = 3
+
 // lint returns one human-readable problem per broken reference in c, sorted.
 // It returns nil when every reference resolves.
 func lint(c content) []string {
@@ -30,6 +34,7 @@ func lint(c content) []string {
 	for _, q := range c.quests {
 		lintQuest(c, q, report)
 	}
+	lintSnacks(c, report)
 	// The sprite fields of critters and enemies are not checked: both are
 	// still drawn in code, so their sprite files do not exist yet. Add a
 	// sprite rule when code loads those sprites from files.
@@ -93,11 +98,29 @@ func lintQuest(c content, q quest.Definition, report func(string, ...any)) {
 	}
 }
 
-// lintSpecies reports a species whose liked snack is not an item, or whose
-// name or fact lacks text in a language.
+// lintSnacks reports an item catalog with too few snacks for Snack Time to
+// offer its three icons.
+func lintSnacks(c content, report func(string, ...any)) {
+	n := 0
+	for _, it := range c.items {
+		if it.Snack {
+			n++
+		}
+	}
+	if n < snackChoices {
+		report("item catalog: %d snacks, want at least %d for Snack Time", n, snackChoices)
+	}
+}
+
+// lintSpecies reports a species whose liked snack is not an item or is an
+// item not marked as a snack, or whose name or fact lacks text in a language.
 func lintSpecies(c content, sp critter.Species, report func(string, ...any)) {
 	where := "species " + sp.ID
-	checkItem(c, where, "likes", sp.Likes, report)
+	if it, ok := c.items[sp.Likes]; !ok {
+		report("%s: likes %q is not in the item catalog", where, sp.Likes)
+	} else if !it.Snack {
+		report("%s: likes %q is not a snack", where, sp.Likes)
+	}
 	for _, lang := range langs {
 		if sp.Name[string(lang)] == "" {
 			report("%s: name has no %s text", where, lang)
@@ -292,6 +315,11 @@ func TestLint_ACritterOrEnemyNamingSomethingThatDoesNotExistIsReported(t *testin
 			want:     []string{`species frog: likes "cookiee" is not in the item catalog`},
 		},
 		{
+			name:     "critter liking an item that is not a snack",
+			breakRef: func(sp *critter.Species, _ *combat.EnemyDef) { sp.Likes = "grandmas_hat" },
+			want:     []string{`species frog: likes "grandmas_hat" is not a snack`},
+		},
+		{
 			name:     "enemy dropping an unknown item",
 			breakRef: func(_ *critter.Species, e *combat.EnemyDef) { e.Drops[1].Item = "berri" },
 			want: []string{
@@ -384,5 +412,20 @@ func TestLint_AVillagerPlacedOnAMapThatTheGameCannotShowTalkingIsReported(t *tes
 				t.Errorf("lint() =\n%q\nwant\n%q", got, []string{want})
 			}
 		})
+	}
+}
+
+func TestLint_ACatalogWithFewerThanThreeSnacksIsReported(t *testing.T) {
+	c := loadContent(t)
+	nut, ok := c.items["nut"]
+	if !ok || !nut.Snack {
+		t.Fatal("the shipped catalog has no nut snack to unmark")
+	}
+	nut.Snack = false
+	c.items["nut"] = nut
+
+	want := []string{`item catalog: 2 snacks, want at least 3 for Snack Time`}
+	if got := lint(c); !slices.Equal(got, want) {
+		t.Errorf("lint() =\n%q\nwant\n%q", got, want)
 	}
 }

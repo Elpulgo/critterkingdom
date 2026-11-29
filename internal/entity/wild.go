@@ -8,6 +8,10 @@ import (
 )
 
 const (
+	// HopTime is how long a wild critter's hop lasts, in seconds.
+	HopTime = 0.35
+	// hopHeight is how high a wild critter's hop goes, in world pixels.
+	hopHeight = 6.0
 	// WildHopDistance is the furthest a wild critter goes in one hop, in
 	// world pixels.
 	WildHopDistance = 12.0

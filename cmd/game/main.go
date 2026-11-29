@@ -8,14 +8,14 @@ import (
 	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/audio"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
+	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
-	"github.com/Elpulgo/critterkingdom/internal/inventory"
-	"github.com/Elpulgo/critterkingdom/internal/quest"
 	"github.com/Elpulgo/critterkingdom/internal/save"
 	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/title"
@@ -27,8 +27,12 @@ import (
 type options struct {
 	// touchPad turns on the floating touch pad.
 	touchPad bool
-	// startMap names the map the game starts on, such as "village".
+	// startMap names the map the game starts on, such as "village"; "" when
+	// not given, so the saved map or defaultStartMap applies.
 	startMap string
+	// slot is the save slot, 1 to save.SlotCount, the game loads at start
+	// when the title is skipped.
+	slot int
 	// lang is the language to start in, "sv" or "en". An empty or unknown
 	// value keeps Swedish.
 	lang string
@@ -37,13 +41,20 @@ type options struct {
 	preset string
 	// peaceful puts every enemy to sleep.
 	peaceful bool
-	// title starts on the title screen. Without it the game starts straight
-	// in the world, as the fox in its first coat.
+	// arrow forces the helper arrow on with "on" or "1" and off with "off"
+	// or "0". Empty or anything else leaves it to the preset.
+	arrow string
+	// title starts on the title screen, where the player picks the slot.
+	// Without it the game starts straight in the world, playing slot.
 	title bool
 }
 
-// defaultStartMap is the map the game starts on unless -map names another.
+// defaultStartMap is the map the game starts on when neither -map nor the
+// save names another.
 const defaultStartMap = "village"
+
+// befriendSound is the sound effect played when the critter befriends a boss.
+const befriendSound = "befriend"
 
 func main() {
 	opts := parseOptions()
@@ -90,7 +101,14 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	play := newSession(quests, items)
+	worldArt, err := assets.LoadWorldArt()
+	if err != nil {
+		log.Fatal(err)
+	}
+	portraits, uiImages, err := loadInterfaceImages()
+	if err != nil {
+		log.Fatal(err)
+	}
 	preset := combat.PresetExplorer
 	if opts.preset != "" {
 		if preset, err = combat.ParsePreset(opts.preset); err != nil {
@@ -100,58 +118,86 @@ func main() {
 	// The manager holds the start map's music until the audio device is
 	// ready: at once on the desktop, after the first tap in the browser.
 	sound := audio.NewManager(audio.NewEbitenBackend(assets.LoadMusic, assets.LoadSound))
-	// The talker needs the stack, which needs the scene, which needs the
-	// talker's sink: the stack is filled in once the scene exists.
-	talk := &talker{font: font, dialogues: dialogues, session: play}
+	// The talker and the snacker get the playthrough's session, the stack
+	// and the scene once a playthrough starts.
+	talk := &talker{font: font, dialogues: dialogues, portraits: portraits, images: uiImages}
+	snack := &snacker{font: font, catalog: items, sounds: sound}
 	sceneOpts := []world.Option{
 		world.WithEnemies(enemies),
 		world.WithPreset(preset),
 		world.WithInteraction(talk.interact),
-		world.WithItems(
-			func(mapName string, it world.ItemSpawn) bool {
-				return play.ItemShown(itemKey(mapName, it), it.Quest)
-			},
-			func(mapName string, it world.ItemSpawn) {
-				if err := play.Collect(itemKey(mapName, it), it.ItemID); err != nil {
-					log.Printf("pick up %q (object %d on %s): %v", it.ItemID, it.ObjectID, mapName, err)
-				}
-			},
-		),
-		world.WithAreaEntered(play.EnterArea),
+		world.WithWildEncounter(snack.encounter),
 		world.WithCharacters(assets.LoadCharacter),
+		world.WithCharacterImages(assets.LoadCharacterImages),
+		world.WithWorldArt(worldArt),
+		world.WithUIImages(uiImages),
 		world.WithAudio(sound),
+		// Befriending a boss plays its sound; unlocking its sticker in the
+		// session's inventory is a follow-up (#49).
+		world.WithBossBefriended(func(world.BossBefriended) {
+			sound.PlaySound(befriendSound)
+		}),
 	}
 	if opts.peaceful {
 		sceneOpts = append(sceneOpts, world.WithPeaceful())
 	}
-	// One generator, seeded once from the runtime's random source, drives
-	// every wild critter for the whole run.
-	wild := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
-	// newWorld builds the world scene on the start map. Without extra
-	// options the critter is the fox in its first coat.
-	newWorld := func(extra ...world.Option) *world.Scene {
-		scene, err := world.NewScene(font, assets.LoadMap, opts.startMap, append(slices.Clone(sceneOpts), extra...)...)
+	var atlas *guide.Atlas
+	if arrowEnabled(preset, opts.arrow) {
+		names, err := assets.MapNames()
 		if err != nil {
 			log.Fatal(err)
 		}
-		scene.AddWildCritters(species, wild)
-		talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
-		return scene
+		if atlas, err = guide.NewAtlas(assets.LoadMap, names); err != nil {
+			log.Fatal(err)
+		}
+	}
+	// The stack's base is the title, or the first playthrough's HUD when
+	// the title is skipped; both are set below, before the first tick.
+	stack := engine.NewStack(nil)
+	run := &autosavingStack{Stack: stack}
+	plays := &playthroughs{
+		font:     font,
+		store:    store,
+		startMap: opts.startMap,
+		quests:   quests,
+		items:    items,
+		opts:     sceneOpts,
+		species:  species,
+		// One generator, seeded once from the runtime's random source,
+		// drives every wild critter for the whole run.
+		wild:  rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
+		atlas: atlas,
+		sound: sound,
+		talk:  talk,
+		snack: snack,
+		stack: stack,
+		run:   run,
 	}
 	if opts.title {
 		// The title's settings error is the one already logged above.
 		titleScene, _ := title.NewScene(font, store, i18n.T, sound, func(slot int, c save.Critter) {
-			log.Printf("slot %d: playing %s %s %q", slot, c.Colour, c.Species, c.Name)
-			talk.stack.SetBase(newWorld(world.WithCritter(c.Species, c.Colour)))
+			hud, err := plays.start(slot, c)
+			if err != nil {
+				log.Fatal(err)
+			}
+			stack.SetBase(hud)
 		}, title.WithNamePrompt(namePrompt()))
-		talk.stack = engine.NewStack(titleScene)
+		stack.SetBase(titleScene)
 	} else {
-		talk.stack = engine.NewStack(newWorld())
+		hud, err := plays.start(opts.slot, save.Critter{})
+		if err != nil {
+			log.Fatal(err)
+		}
+		stack.SetBase(hud)
 	}
-	game := engine.NewGame(talk.stack, engine.Options{
+	game, err := engine.NewGame(run, engine.Options{
 		Font:     font,
 		TouchPad: opts.touchPad,
+		UIImages: uiImages,
 	})
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	ebiten.SetWindowTitle("Critter Kingdom")
 	ebiten.SetWindowSize(1280, 720)
@@ -161,23 +207,55 @@ func main() {
 	}
 }
 
-// newSession starts the playthrough over the quest definitions and the item
-// catalog, logging every way a quest moves until the quest HUD shows it.
-func newSession(quests []quest.Definition, items *inventory.Catalog) *session.Session {
-	play := session.New(quests, items)
-	play.OnChange(func(c quest.Change) {
-		switch c.Kind {
-		case quest.Progressed:
-			log.Printf("quest %s: step %d at %d/%d", c.Quest, c.Step, c.Count, c.Of)
-		case quest.StepAdvanced:
-			log.Printf("quest %s: on step %d", c.Quest, c.Step)
-		case quest.Completed:
-			log.Printf("quest %s: completed, reward sticker %q item %q", c.Quest, c.Reward.Sticker, c.Reward.Item)
-		default:
-			log.Printf("quest %s: change %+v", c.Quest, c)
+// shownItems returns whether the item it on the map mapName lies there to be
+// picked up now, as play says.
+func shownItems(play *session.Session) func(mapName string, it world.ItemSpawn) bool {
+	return func(mapName string, it world.ItemSpawn) bool {
+		return play.ItemShown(itemKey(mapName, it), it.Quest)
+	}
+}
+
+// startScene builds the world scene the playthrough p starts on: at the
+// saved position when p resumes a save, else at the start map's default
+// spawn. When a saved map cannot be loaded, maps having changed since the
+// save, it logs that and starts on defaultStartMap's default spawn; the
+// session's quests and inventory are kept either way.
+func startScene(font *text.GoTextFaceSource, p playthrough, opts []world.Option) (*world.Scene, error) {
+	if !p.resume {
+		return world.NewScene(font, assets.LoadMap, p.startMap, opts...)
+	}
+	resumed := append(slices.Clip(opts), world.WithStartAt(p.startAt))
+	scene, err := world.NewScene(font, assets.LoadMap, p.startMap, resumed...)
+	if err == nil || p.startMap == defaultStartMap {
+		return scene, err
+	}
+	log.Printf("saved map %q: %v; starting on %s", p.startMap, err, defaultStartMap)
+	return world.NewScene(font, assets.LoadMap, defaultStartMap, opts...)
+}
+
+// loadInterfaceImages loads the villager portraits, by villager id and then
+// face, and the interface images, by name.
+func loadInterfaceImages() (map[string]map[string]*ebiten.Image, map[string]*ebiten.Image, error) {
+	portraitImages, err := assets.LoadVillagerPortraits()
+	if err != nil {
+		return nil, nil, err
+	}
+	uiImageData, err := assets.LoadUIImages()
+	if err != nil {
+		return nil, nil, err
+	}
+	uiImages := make(map[string]*ebiten.Image, len(uiImageData))
+	for name, img := range uiImageData {
+		uiImages[name] = ebiten.NewImageFromImage(img)
+	}
+	portraits := make(map[string]map[string]*ebiten.Image, len(portraitImages))
+	for id, faces := range portraitImages {
+		portraits[id] = make(map[string]*ebiten.Image, len(faces))
+		for face, img := range faces {
+			portraits[id][face] = ebiten.NewImageFromImage(img)
 		}
-	})
-	return play
+	}
+	return portraits, uiImages, nil
 }
 
 // itemKey names the item object it on the map mapName for the session.

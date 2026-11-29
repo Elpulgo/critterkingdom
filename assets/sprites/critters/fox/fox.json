@@ -3,41 +3,324 @@
   "views": {
     "down": {
       "parts": [
-        {"name": "tail", "image": "down_tail.png", "x": 3, "y": -10, "w": 5, "h": 6, "pivotX": 4, "pivotY": -5},
-        {"name": "body", "image": "down_body.png", "x": -5, "y": -9, "w": 10, "h": 8, "pivotX": 0, "pivotY": -1},
-        {"name": "foot_left", "image": "down_foot_left.png", "x": -5, "y": -2, "w": 4, "h": 2, "pivotX": -3, "pivotY": -1},
-        {"name": "foot_right", "image": "down_foot_right.png", "x": 1, "y": -2, "w": 4, "h": 2, "pivotX": 3, "pivotY": -1},
-        {"name": "ear_left", "image": "down_ear_left.png", "x": -7, "y": -17, "w": 5, "h": 5, "pivotX": -4.5, "pivotY": -12},
-        {"name": "ear_right", "image": "down_ear_right.png", "x": 2, "y": -17, "w": 5, "h": 5, "pivotX": 4.5, "pivotY": -12},
-        {"name": "head", "image": "down_head.png", "x": -8, "y": -15, "w": 16, "h": 10, "pivotX": 0, "pivotY": -5},
-        {"name": "muzzle", "image": "down_muzzle.png", "x": -3.5, "y": -11, "w": 7, "h": 6, "pivotX": 0, "pivotY": -8},
-        {"name": "nose", "image": "down_nose.png", "x": -1.1, "y": -10, "w": 2.2, "h": 1.2, "pivotX": 0, "pivotY": -9.4},
-        {"name": "eyes", "image": "down_eyes.png", "x": -4, "y": -12, "w": 8, "h": 2, "pivotX": 0, "pivotY": -11}
-      ]
-    },
-    "up": {
-      "parts": [
-        {"name": "foot_left", "image": "up_foot_left.png", "x": -5, "y": -2, "w": 4, "h": 2, "pivotX": -3, "pivotY": -1},
-        {"name": "foot_right", "image": "up_foot_right.png", "x": 1, "y": -2, "w": 4, "h": 2, "pivotX": 3, "pivotY": -1},
-        {"name": "body", "image": "up_body.png", "x": -5, "y": -9, "w": 10, "h": 8, "pivotX": 0, "pivotY": -1},
-        {"name": "ear_left", "image": "up_ear_left.png", "x": -7, "y": -17, "w": 5, "h": 5, "pivotX": -4.5, "pivotY": -12},
-        {"name": "ear_right", "image": "up_ear_right.png", "x": 2, "y": -17, "w": 5, "h": 5, "pivotX": 4.5, "pivotY": -12},
-        {"name": "head", "image": "up_head.png", "x": -8, "y": -15, "w": 16, "h": 10, "pivotX": 0, "pivotY": -5},
-        {"name": "tail", "image": "up_tail.png", "x": -2.5, "y": -8, "w": 5, "h": 6, "pivotX": 0, "pivotY": -7}
+        {
+          "name": "tail",
+          "image": "down_tail.png",
+          "x": 1.875,
+          "y": -8.625,
+          "w": 10.75,
+          "h": 7.25,
+          "pivotX": 4,
+          "pivotY": -4
+        },
+        {
+          "name": "body",
+          "image": "down_body.png",
+          "x": -6,
+          "y": -10.75,
+          "w": 12,
+          "h": 10.5,
+          "pivotX": 0,
+          "pivotY": -1
+        },
+        {
+          "name": "foot_left",
+          "image": "down_foot_left.png",
+          "x": -5.75,
+          "y": -2.875,
+          "w": 5.5,
+          "h": 3.75,
+          "pivotX": -3,
+          "pivotY": -1
+        },
+        {
+          "name": "foot_right",
+          "image": "down_foot_right.png",
+          "x": 0.25,
+          "y": -2.875,
+          "w": 5.5,
+          "h": 3.75,
+          "pivotX": 3,
+          "pivotY": -1
+        },
+        {
+          "name": "ear_left",
+          "image": "down_ear_left.png",
+          "x": -9.375,
+          "y": -27.5,
+          "w": 7.875,
+          "h": 9,
+          "pivotX": -5.25,
+          "pivotY": -19.75
+        },
+        {
+          "name": "ear_right",
+          "image": "down_ear_right.png",
+          "x": 1.5,
+          "y": -27.5,
+          "w": 7.875,
+          "h": 9,
+          "pivotX": 5.25,
+          "pivotY": -19.75
+        },
+        {
+          "name": "head",
+          "image": "down_head.png",
+          "x": -9,
+          "y": -23.5,
+          "w": 18,
+          "h": 15,
+          "pivotX": 0,
+          "pivotY": -9.5
+        },
+        {
+          "name": "muzzle",
+          "image": "down_muzzle.png",
+          "x": -7.5,
+          "y": -16.25,
+          "w": 15,
+          "h": 6.5,
+          "pivotX": 0,
+          "pivotY": -13
+        },
+        {
+          "name": "nose",
+          "image": "down_nose.png",
+          "x": -1.125,
+          "y": -15,
+          "w": 2.25,
+          "h": 1.5,
+          "pivotX": 0,
+          "pivotY": -14.25
+        },
+        {
+          "name": "eyes_closed",
+          "image": "down_eyes_closed.png",
+          "x": -5.125,
+          "y": -16.125,
+          "w": 10.25,
+          "h": 1.125,
+          "pivotX": 0,
+          "pivotY": -15.5625
+        },
+        {
+          "name": "eyes_happy",
+          "image": "down_eyes_happy.png",
+          "x": -5.125,
+          "y": -16.625,
+          "w": 10.25,
+          "h": 1.5,
+          "pivotX": 0,
+          "pivotY": -15.875
+        },
+        {
+          "name": "eyes",
+          "image": "down_eyes.png",
+          "x": -5.125,
+          "y": -17.75,
+          "w": 10.25,
+          "h": 3.5,
+          "pivotX": 0,
+          "pivotY": -16
+        }
       ]
     },
     "side": {
       "parts": [
-        {"name": "tail", "image": "side_tail.png", "x": -9, "y": -9, "w": 6, "h": 5, "pivotX": -4, "pivotY": -6},
-        {"name": "foot_left", "image": "side_foot_left.png", "x": -4, "y": -2, "w": 4, "h": 2, "pivotX": -2, "pivotY": -1},
-        {"name": "body", "image": "side_body.png", "x": -5, "y": -9, "w": 10, "h": 8, "pivotX": 0, "pivotY": -1},
-        {"name": "foot_right", "image": "side_foot_right.png", "x": 1, "y": -2, "w": 4, "h": 2, "pivotX": 3, "pivotY": -1},
-        {"name": "ear_left", "image": "side_ear_left.png", "x": -1, "y": -17, "w": 4, "h": 5, "pivotX": 1, "pivotY": -12},
-        {"name": "head", "image": "side_head.png", "x": -3, "y": -15, "w": 11, "h": 10, "pivotX": 2.5, "pivotY": -5},
-        {"name": "ear_right", "image": "side_ear_right.png", "x": 2, "y": -17, "w": 4, "h": 5, "pivotX": 4, "pivotY": -12},
-        {"name": "muzzle", "image": "side_muzzle.png", "x": 1.5, "y": -11, "w": 6, "h": 6, "pivotX": 4.5, "pivotY": -8},
-        {"name": "nose", "image": "side_nose.png", "x": 6.8, "y": -10.1, "w": 1.2, "h": 1.2, "pivotX": 7.4, "pivotY": -9.5},
-        {"name": "eyes", "image": "side_eyes.png", "x": 5, "y": -12, "w": 1.5, "h": 2, "pivotX": 5.75, "pivotY": -11}
+        {
+          "name": "tail",
+          "image": "side_tail.png",
+          "x": -13.125,
+          "y": -10.75,
+          "w": 10.75,
+          "h": 8,
+          "pivotX": -3.5,
+          "pivotY": -4.5
+        },
+        {
+          "name": "foot_left",
+          "image": "side_foot_left.png",
+          "x": -5,
+          "y": -2.875,
+          "w": 5.5,
+          "h": 3.75,
+          "pivotX": -2.25,
+          "pivotY": -1
+        },
+        {
+          "name": "body",
+          "image": "side_body.png",
+          "x": -6.25,
+          "y": -10.25,
+          "w": 11.5,
+          "h": 10,
+          "pivotX": -0.5,
+          "pivotY": -1
+        },
+        {
+          "name": "foot_right",
+          "image": "side_foot_right.png",
+          "x": -0.5,
+          "y": -2.625,
+          "w": 5.5,
+          "h": 3.75,
+          "pivotX": 2.25,
+          "pivotY": -0.75
+        },
+        {
+          "name": "ear_left",
+          "image": "side_ear_left.png",
+          "x": -3.5,
+          "y": -27.25,
+          "w": 6.875,
+          "h": 8.25,
+          "pivotX": 0,
+          "pivotY": -20.25
+        },
+        {
+          "name": "head",
+          "image": "side_head.png",
+          "x": -5,
+          "y": -23.5,
+          "w": 19.25,
+          "h": 15,
+          "pivotX": 2.75,
+          "pivotY": -9.5
+        },
+        {
+          "name": "ear_right",
+          "image": "side_ear_right.png",
+          "x": 0.375,
+          "y": -27.75,
+          "w": 6.75,
+          "h": 8.25,
+          "pivotX": 3.75,
+          "pivotY": -20.75
+        },
+        {
+          "name": "muzzle",
+          "image": "side_muzzle.png",
+          "x": 0.75,
+          "y": -15,
+          "w": 12,
+          "h": 4.75,
+          "pivotX": 7,
+          "pivotY": -13
+        },
+        {
+          "name": "nose",
+          "image": "side_nose.png",
+          "x": 12,
+          "y": -15.75,
+          "w": 2,
+          "h": 1.5,
+          "pivotX": 13,
+          "pivotY": -15
+        },
+        {
+          "name": "eyes_closed",
+          "image": "side_eyes_closed.png",
+          "x": 5.375,
+          "y": -16.625,
+          "w": 2.75,
+          "h": 1.125,
+          "pivotX": 6.75,
+          "pivotY": -16.0625
+        },
+        {
+          "name": "eyes_happy",
+          "image": "side_eyes_happy.png",
+          "x": 5.375,
+          "y": -17.125,
+          "w": 2.75,
+          "h": 1.5,
+          "pivotX": 6.75,
+          "pivotY": -16.375
+        },
+        {
+          "name": "eyes",
+          "image": "side_eyes.png",
+          "x": 5.5,
+          "y": -18.125,
+          "w": 2.5,
+          "h": 3.25,
+          "pivotX": 6.75,
+          "pivotY": -16.5
+        }
+      ]
+    },
+    "up": {
+      "parts": [
+        {
+          "name": "foot_left",
+          "image": "up_foot_left.png",
+          "x": -5.75,
+          "y": -3.125,
+          "w": 5.5,
+          "h": 3.75,
+          "pivotX": -3,
+          "pivotY": -1.25
+        },
+        {
+          "name": "foot_right",
+          "image": "up_foot_right.png",
+          "x": 0.25,
+          "y": -3.125,
+          "w": 5.5,
+          "h": 3.75,
+          "pivotX": 3,
+          "pivotY": -1.25
+        },
+        {
+          "name": "body",
+          "image": "up_body.png",
+          "x": -6,
+          "y": -10.75,
+          "w": 12,
+          "h": 10.5,
+          "pivotX": 0,
+          "pivotY": -1
+        },
+        {
+          "name": "ear_left",
+          "image": "up_ear_left.png",
+          "x": -9.375,
+          "y": -27.5,
+          "w": 7.875,
+          "h": 9,
+          "pivotX": -5.25,
+          "pivotY": -19.75
+        },
+        {
+          "name": "ear_right",
+          "image": "up_ear_right.png",
+          "x": 1.5,
+          "y": -27.5,
+          "w": 7.875,
+          "h": 9,
+          "pivotX": 5.25,
+          "pivotY": -19.75
+        },
+        {
+          "name": "head",
+          "image": "up_head.png",
+          "x": -9,
+          "y": -23.5,
+          "w": 18,
+          "h": 15,
+          "pivotX": 0,
+          "pivotY": -9.5
+        },
+        {
+          "name": "tail",
+          "image": "up_tail.png",
+          "x": -3.5,
+          "y": -9,
+          "w": 7,
+          "h": 9,
+          "pivotX": 0,
+          "pivotY": -7.75
+        }
       ]
     }
   }

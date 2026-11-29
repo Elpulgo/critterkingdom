@@ -1,24 +1,6 @@
 package save
 
-import (
-	"errors"
-	"fmt"
-)
-
-// SlotCount is the number of save slots, numbered 1 to SlotCount.
-const SlotCount = 3
-
-// ErrInvalidSlot reports a slot number outside 1 to SlotCount.
-var ErrInvalidSlot = errors.New("save: slot number out of range")
-
-// SlotKey returns the store key for slot n ("slot1" to "slot3"). It returns
-// an error wrapping ErrInvalidSlot when n is not between 1 and SlotCount.
-func SlotKey(n int) (string, error) {
-	if n < 1 || n > SlotCount {
-		return "", fmt.Errorf("slot %d not in 1..%d: %w", n, SlotCount, ErrInvalidSlot)
-	}
-	return fmt.Sprintf("slot%d", n), nil
-}
+import "errors"
 
 // SlotState says what a save slot holds.
 type SlotState int

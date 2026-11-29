@@ -70,6 +70,8 @@ type Options struct {
 	// screen. Without it, a finger anywhere on the world walks the critter
 	// there.
 	TouchPad bool
+	// UIImages supplies the exported touch control artwork.
+	UIImages map[string]*ebiten.Image
 }
 
 // borderColor fills the screen around the world on very wide or tall screens.
@@ -89,18 +91,21 @@ type Game struct {
 	view             View
 }
 
-// NewGame returns a game that runs scene.
-func NewGame(scene Scene, opts Options) *Game {
+// NewGame returns a game that runs scene, or an error if touch artwork is missing.
+func NewGame(scene Scene, opts Options) (*Game, error) {
+	if err := ValidateImages(opts.UIImages, "paw_button", "joystick_ring", "joystick_knob"); err != nil {
+		return nil, err
+	}
 	g := &Game{
 		scene: scene,
-		input: inputReader{touch: touchControls{padEnabled: opts.TouchPad}},
+		input: inputReader{touch: touchControls{padEnabled: opts.TouchPad, images: opts.UIImages}},
 		unit:  1,
 		view:  viewFor(minWorldWidth, minWorldHeight),
 	}
 	if opts.Font != nil {
 		g.debug.face = NewFace(opts.Font, debugTextSize, 500)
 	}
-	return g
+	return g, nil
 }
 
 // Layout is never called, because Game implements LayoutF. It is here to

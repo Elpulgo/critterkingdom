@@ -110,13 +110,11 @@ func (m *Map) WarpAt(pos geom.Vec) (Warp, bool) {
 	return Warp{}, false
 }
 
-// loadMarkers reads the player_spawn, warp, spawn_zone, npc, enemy and item
-// objects of the objects layer into m. It returns an error naming the object
-// id for a spawn without a name or with a name already used, for a warp
-// without an area or without a target map or spawn, for a spawn_zone that
-// parseSpawnZone rejects or whose ID another zone already uses, for an npc
-// without an id or with an id already used, for an enemy without an enemy id,
-// and for an item without an item_id.
+// loadMarkers reads the player_spawn, warp, spawn_zone, npc, enemy, boss,
+// item, room, room_door, checkpoint and puzzle objects of the objects layer
+// into m. It returns an error naming the object id for any invalid marker,
+// including a puzzle object that readPiece or checkPuzzles rejects. A
+// room_door may come before its room.
 func (m *Map) loadMarkers() error {
 	layer := m.ObjectLayer(objectsLayer)
 	if layer == nil {
@@ -125,6 +123,8 @@ func (m *Map) loadMarkers() error {
 	seen := make(map[string]int)
 	seenZones := make(map[string]int)
 	seenNPC := make(map[string]int)
+	seenRooms := make(map[string]int)
+	var doors []roomDoor
 	for _, o := range layer.Objects {
 		switch o.Type {
 		case spawnType:
@@ -177,15 +177,54 @@ func (m *Map) loadMarkers() error {
 			}
 			m.enemies = append(m.enemies, e)
 
+		case bossType:
+			b, err := readBoss(o)
+			if err != nil {
+				return err
+			}
+			m.bosses = append(m.bosses, b)
 		case itemType:
 			it, err := readItem(o)
 			if err != nil {
 				return err
 			}
 			m.items = append(m.items, it)
+
+		case roomType:
+			r, err := readRoom(o, seenRooms)
+			if err != nil {
+				return err
+			}
+			m.rooms = append(m.rooms, r)
+
+		case roomDoorType:
+			d, err := readRoomDoor(o)
+			if err != nil {
+				return err
+			}
+			doors = append(doors, d)
+
+		case checkpointType:
+			c, err := readCheckpoint(o)
+			if err != nil {
+				return err
+			}
+			m.checkpoints = append(m.checkpoints, c)
+
+		default:
+			if k, ok := pieceKind(o.Type); ok {
+				p, err := readPiece(o, k, m.Cols, m.Rows, m.TileSize)
+				if err != nil {
+					return err
+				}
+				m.puzzles = append(m.puzzles, p)
+			}
 		}
 	}
-	return nil
+	if err := checkPuzzles(m.puzzles); err != nil {
+		return err
+	}
+	return m.linkDoors(doors)
 }
 
 // parseSpawnZone turns the spawn_zone object o into a SpawnZone. It returns an

@@ -6,18 +6,22 @@ import "flag"
 
 func parseOptions() options {
 	pad := flag.Bool("pad", false, "steer with a floating touch pad on the left half of a touch screen")
-	startMap := flag.String("map", defaultStartMap, "start on the named map from assets/maps, such as meadow")
+	startMap := flag.String("map", "", "start on the named map from assets/maps, such as meadow, instead of the saved map or "+defaultStartMap)
+	slot := flag.String("slot", "1", "save slot to load and autosave to: 1, 2 or 3")
 	lang := flag.String("lang", "", "language to start in: sv (Swedish, the default) or en (English)")
 	preset := flag.String("preset", "explorer", "age preset: explorer, or little-explorer for gentler and fewer enemies")
 	peaceful := flag.Bool("peaceful", false, "put every enemy to sleep, so none of them moves or attacks")
-	title := flag.Bool("title", true, "start on the title screen; -title=false starts straight in the world as the fox")
+	title := flag.Bool("title", true, "start on the title screen; -title=false starts straight in the world, playing the -slot slot")
+	arrow := flag.String("arrow", "", "helper arrow towards the next goal: on or off (default: on for little-explorer, off for explorer)")
 	flag.Parse()
 	return options{
 		touchPad: *pad,
 		startMap: *startMap,
+		slot:     slotOption(*slot),
 		lang:     *lang,
 		preset:   *preset,
 		peaceful: *peaceful,
 		title:    *title,
+		arrow:    *arrow,
 	}
 }

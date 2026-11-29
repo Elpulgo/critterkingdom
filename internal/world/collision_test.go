@@ -1,6 +1,8 @@
 package world
 
 import (
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/geom"
@@ -235,5 +237,123 @@ func TestGrid_Slide_SlidesAlongWallOnDiagonalMove(t *testing.T) {
 	boxNearHorizontalWall := geom.Rect{Min: geom.Vec{X: 4, Y: 21}, Max: geom.Vec{X: 16, Y: 31}}
 	if got, want := g.Slide(boxNearHorizontalWall, geom.Vec{X: 3, Y: 4}), (geom.Vec{X: 3, Y: 1}); got != want {
 		t.Errorf("Slide against horizontal wall = %v; want %v", got, want)
+	}
+}
+
+func TestGrid_CellMadeSolidOnAClone_BlocksTheCloneButNotTheOriginal(t *testing.T) {
+	// A corridor of three 16 px cells; the middle one is closed on the clone.
+	original := gridOf(t, "...")
+	clone := original.Clone()
+	clone.SetSolid(1, 0, true)
+
+	from, to := Cell{0, 0}, Cell{2, 0}
+	if path, ok := clone.FindPath(from, to); ok {
+		t.Errorf("clone: FindPath(%v, %v) = %v; want no path through the solid middle cell", from, to, path)
+	}
+	if _, ok := original.FindPath(from, to); !ok {
+		t.Errorf("original: FindPath(%v, %v) found no path; want the corridor still open", from, to)
+	}
+
+	// A box in the first cell, 2 px short of the middle cell, moving right 6 px.
+	box := geom.Rect{Min: geom.Vec{X: 2, Y: 4}, Max: geom.Vec{X: 14, Y: 12}}
+	delta := geom.Vec{X: 6}
+	if got, want := clone.Slide(box, delta), (geom.Vec{X: 2}); got != want {
+		t.Errorf("clone: Slide(%v, %v) = %v; want %v, flush against the middle cell", box, delta, got, want)
+	}
+	if got := original.Slide(box, delta); got != delta {
+		t.Errorf("original: Slide(%v, %v) = %v; want the whole move %v", box, delta, got, delta)
+	}
+}
+
+func TestGrid_SetSolidOutsideTheGrid_ChangesNoCell(t *testing.T) {
+	// Outside cells whose row*Cols+col would wrap onto a real cell of the
+	// 3 by 2 grid if they were not rejected.
+	outside := []Cell{{-1, 0}, {-1, 1}, {3, 0}, {3, 1}, {0, -1}, {2, 2}}
+	for _, c := range outside {
+		t.Run(fmt.Sprintf("col %d row %d", c.Col, c.Row), func(t *testing.T) {
+			g := gridOf(t, "...", "...")
+			g.SetSolid(c.Col, c.Row, true)
+			for row := range g.Rows {
+				for col := range g.Cols {
+					if g.Solid(col, row) {
+						t.Errorf("SetSolid(%d, %d, true) made cell (%d, %d) solid", c.Col, c.Row, col, row)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestGrid_SetBlocked_ALockedDoorClosesTheGapInAWallUntilItIsUnblocked(t *testing.T) {
+	// 16 px cells; the only gap in the wall is cell (3,2), x 48..64, y 32..48.
+	g := gridOf(t,
+		".......",
+		".......",
+		"###.###",
+		".......",
+		".......",
+	)
+	// The door's rectangle reaches 8 px into the wall cells on both sides of
+	// the gap, so unblocking it must not open the wall.
+	door := geom.Rect{Min: geom.Vec{X: 40, Y: 32}, Max: geom.Vec{X: 72, Y: 48}}
+	// A box just above the gap moving 10 px down enters it when it is open
+	// and stops flush at its top edge, y = 32, when it is blocked.
+	box := geom.Rect{Min: geom.Vec{X: 50, Y: 18}, Max: geom.Vec{X: 62, Y: 28}}
+	down := geom.Vec{X: 0, Y: 10}
+	from, to := Cell{0, 1}, Cell{6, 3}
+
+	g.SetBlocked(door, true)
+
+	for col := 2; col <= 4; col++ {
+		if !g.Solid(col, 2) {
+			t.Errorf("blocked: Solid(%d, 2) = false; want true", col)
+		}
+	}
+	if got, want := g.Slide(box, down), (geom.Vec{X: 0, Y: 4}); got != want {
+		t.Errorf("blocked: Slide(%v, %v) = %v; want %v", box, down, got, want)
+	}
+	if path, ok := g.FindPath(from, to); ok {
+		t.Errorf("blocked: FindPath(%v, %v) = %v; want no path", from, to, path)
+	}
+
+	g.SetBlocked(door, false)
+
+	if g.Solid(3, 2) {
+		t.Error("unblocked: Solid(3, 2) = true; want the gap open")
+	}
+	for _, col := range []int{2, 4} {
+		if !g.Solid(col, 2) {
+			t.Errorf("unblocked: Solid(%d, 2) = false; want the wall still solid", col)
+		}
+	}
+	if got := g.Slide(box, down); got != down {
+		t.Errorf("unblocked: Slide(%v, %v) = %v; want %v", box, down, got, down)
+	}
+	path, ok := g.FindPath(from, to)
+	if !ok {
+		t.Fatalf("unblocked: FindPath(%v, %v) found no path", from, to)
+	}
+	want := []Cell{{0, 1}, {1, 1}, {2, 1}, {3, 1}, {3, 2}, {3, 3}, {4, 3}, {5, 3}, {6, 3}}
+	if !slices.Equal(path, want) {
+		t.Errorf("unblocked: FindPath(%v, %v) = %v; want %v", from, to, path, want)
+	}
+}
+
+func TestGrid_Clone_KeepsBlockedCellsAndBlockingTheCopyLeavesTheOriginalAlone(t *testing.T) {
+	g := gridOf(t,
+		"....",
+		"....",
+	)
+	// Cell (0,0) and cell (3,1) are 16 px squares.
+	g.SetBlocked(geom.Rect{Max: geom.Vec{X: 16, Y: 16}}, true)
+
+	c := g.Clone()
+	c.SetBlocked(geom.Rect{Min: geom.Vec{X: 48, Y: 16}, Max: geom.Vec{X: 64, Y: 32}}, true)
+
+	if !c.Solid(0, 0) {
+		t.Error("clone: Solid(0, 0) = false; want the cell blocked before cloning still blocked")
+	}
+	if g.Solid(3, 1) {
+		t.Error("original: Solid(3, 1) = true; want a cell blocked only in the clone open")
 	}
 }
