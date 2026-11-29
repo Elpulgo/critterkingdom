@@ -163,7 +163,9 @@ trail 14 world pixels behind and ignores walls, since the critter walked
 that trail; it starts at the critter's feet when chosen, after a map change,
 a nap and a resumed save. The paw pets it only when nothing else is there to
 act on (a villager, shown item, wild critter, hungry boss, puzzle piece or
-bed wins): hearts burst above it to the `hearts` sound, with no swing.
+bed wins) and no live enemy or fighting boss stands in the aim cone in front
+(then the paw swings): hearts burst above it to the `hearts` sound, with no
+swing.
 Tapping the companion on touch does not walk to it or pet it. Of the
 abilities only the firefly's works: it lights dark maps (section 6.4). The bird's pointing at hidden things waits for a
 follow-up item "Hidden things and the find quest step" (a hidden map object,

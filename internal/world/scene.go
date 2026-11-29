@@ -1294,9 +1294,10 @@ func (s *Scene) reachTapTarget() bool {
 // block that cannot move, a mushroom of a solved puzzle, or a key door that
 // stays locked, is still what the paw acts on: nothing else happens. With no
 // piece in front it sleeps when a bed is in front of it, pets the companion
-// when pawTarget picked it (see petCompanion), or otherwise swings the
-// stick, aimed by combat.Aim along the facing at the live enemies. A swing is
-// not started while one is under way.
+// when pawTarget picked it and the stick has nothing to swing at in front
+// (see swingTargetInFront and petCompanion), or otherwise swings the stick,
+// aimed by combat.Aim along the facing at the live enemies. A swing is not
+// started while one is under way.
 func (s *Scene) paw() {
 	if s.carrying {
 		s.throw()
@@ -1335,7 +1336,7 @@ func (s *Scene) paw() {
 		s.sleep()
 		return
 	}
-	if kind == pawCompanion {
+	if kind == pawCompanion && !s.swingTargetInFront() {
 		s.petCompanion()
 		return
 	}
@@ -1350,6 +1351,27 @@ func (s *Scene) paw() {
 		}
 	}
 	s.startSwing(combat.Aim(s.player.SwingOrigin(), s.player.Facing.Dir(), targets))
+}
+
+// swingTargetInFront reports whether the stick has something to swing at in
+// front of the critter: a live enemy, or a boss still fighting (neither
+// hungry nor a friend), whose hurt-box centre is inside the aim-assist cone
+// from the swing's origin along the facing (see combat.InAimCone). The
+// companion stands a step behind on the trail, so it is in front whenever
+// the critter turns back; then the paw must still swing, not pet it.
+func (s *Scene) swingTargetInFront() bool {
+	origin, facing := s.player.SwingOrigin(), s.player.Facing.Dir()
+	for _, e := range s.enemies {
+		if !e.Defeated() && combat.InAimCone(origin, facing, rectCenter(e.HurtBox())) {
+			return true
+		}
+	}
+	for _, b := range s.bosses {
+		if !b.grub.Hungry() && !b.grub.Friend() && combat.InAimCone(origin, facing, rectCenter(b.grub.HurtBox())) {
+			return true
+		}
+	}
+	return false
 }
 
 // startSwing swings the stick along dir, with no enemy hit by it yet, and
@@ -1550,7 +1572,8 @@ const (
 	pawWild
 	// pawCompanion is the companion, which the paw pets. It is the last
 	// choice: it is only the target when no villager, item or wild critter
-	// is, and paw acts on it only when nothing else is there to act on.
+	// is, and paw acts on it only when nothing else is there to act on, not
+	// even an enemy or a fighting boss to swing at.
 	pawCompanion
 )
 

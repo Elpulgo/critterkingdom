@@ -185,6 +185,59 @@ func TestScene_AVillagerItemOrWildCritterInFrontWinsOverPettingTheCompanion(t *t
 	}
 }
 
+func TestScene_AnEnemyOrFightingBossInFrontIsSwungAtEvenWithTheCompanionBetween(t *testing.T) {
+	// The critter has turned back the way it came, so the companion, a step
+	// behind on its trail, stands 12 px in front of it, inside the paw's
+	// reach, between it and what it fights.
+	tests := []struct {
+		name string
+		// start returns the scene with the critter facing its foe.
+		start func(t *testing.T) *Scene
+	}{
+		{
+			name: "a sleeping slime",
+			start: func(t *testing.T) *Scene {
+				// The critter faces down from (24,40); the slime's hurt-box
+				// centre (24,48) is 16 px below the swing's origin (24,32).
+				s := newDummyScene(t, `,`+enemyObject(2, 24, 56, "sulky_slime"))
+				s.player.Facing = entity.FacingDown
+				return s
+			},
+		},
+		{
+			name: "the Grub with all its stars",
+			start: func(t *testing.T) *Scene {
+				// The critter faces up 16 px below the Grub's feet; the
+				// Grub's hurt-box centre is 24 px above the swing's origin.
+				s, _ := newGrubRoomScene(t)
+				s.player.Place(s.Boss().Pos.Add(geom.Vec{Y: 16}))
+				s.player.Facing = entity.FacingUp
+				return s
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := tc.start(t)
+			if err := s.SetCompanion(&frog); err != nil {
+				t.Fatalf("SetCompanion(frog): %v", err)
+			}
+			s.companion.follower.Place(s.player.Pos.Add(s.player.Facing.Dir().Scale(12)))
+
+			got := burstsStartedWhile(t, s, pawFrame, forTicks(1))
+
+			if !s.player.Swinging() {
+				t.Errorf("the critter did not swing at %s with the companion between", tc.name)
+			}
+			for _, b := range got {
+				if b.kind == burstHearts {
+					t.Errorf("a hearts burst at %v; want a swing, not petting the companion", b.pos)
+				}
+			}
+		})
+	}
+}
+
 func TestScene_OnADarkMapAFireflyCompanionLightsTheDarkAroundItAndOtherCompanionsDoNot(t *testing.T) {
 	firefly := critter.Species{ID: "firefly", Sprite: "critters/firefly", Ability: critter.AbilityLight}
 	snail := critter.Species{ID: "snail", Sprite: "critters/snail"}
