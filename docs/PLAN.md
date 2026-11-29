@@ -525,7 +525,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] Title: three slots, species and colour picker, preset names, language flags
 - [ ] "Little Explorer" (5 to 6) and "Explorer" (7 to 9) presets: arrows, hints, enemy scaling, pad or tap
 - [ ] Settings: sound, read-aloud, controls, Peaceful mode
-- [ ] Juice: sparkles, hearts, confetti, soft screen transitions; no harsh flashes
+- [x] Juice: sparkles, hearts, confetti, soft screen transitions; no harsh flashes. *Now:* an item picked up sparkles where it lay, a pot heart sends up hearts, and a fed boss and a wild critter befriended in Snack Time get hearts and sparkles; confetti falls on quest completion only; every warp and every sleep in a bed crossfades the world picture over 0.4 s (the HUD stays steady); nothing fills the screen with white or red, strobes or shakes, and the M5 white hit flash and hurt blink stay as they are, on the enemy or critter only
 - [ ] Loading screen with progress; PWA manifest and offline; orientation hint
 - [ ] Performance and size pass on a tablet (60 fps, under about 10 MB over the wire)
 - [ ] Three playtests with target-age kids; fix the top five confusions; tune enemy numbers per preset from the notes

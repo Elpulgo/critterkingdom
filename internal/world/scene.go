@@ -111,9 +111,13 @@ type Interaction struct {
 // soft: a swing that lands on an enemy flashes it white with a pop, a sound
 // and a tiny hitstop, a defeated enemy poofs into flowers and hearts, and a
 // hazard taking a petal pops on the critter with an "oof". Rewards sparkle:
-// an item picked up sparkles where it lay, a pot heart sends up hearts and a
-// befriended boss gets hearts and sparkles. Nothing flashes red and the
-// camera never shakes.
+// an item picked up sparkles where it lay, a pot heart sends up hearts, and a
+// befriended boss, or a wild critter cheered with CheerWildCritter, gets
+// hearts and sparkles. A warp or a sleep does not cut: the picture from before
+// crossfades into the new one over transitionTime, while the map or time of
+// day changes on that tick. Nothing flashes red, nothing fills the screen
+// with white, nothing strobes and the camera never shakes; the only white
+// flashes are a hit enemy and the hurt critter themselves.
 type Scene struct {
 	load    MapLoader
 	mapName string // the name m was loaded under
