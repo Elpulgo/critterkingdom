@@ -135,6 +135,7 @@ func (d *soundDevice) PlaySound(name string, _ float64) error {
 // wires it, with the overlays the stack was given and the fake sound device.
 type game struct {
 	stack  *engine.Stack
+	scene  *world.Scene
 	talk   *talker
 	pushed []engine.Overlay
 	device *soundDevice
@@ -172,7 +173,7 @@ func newGame(t *testing.T, play *session.Session) *game {
 	if err != nil {
 		t.Fatalf("NewScene(village): %v", err)
 	}
-	g := &game{device: &soundDevice{}}
+	g := &game{scene: scene, device: &soundDevice{}}
 	hud := newHUDScene(font, scene, play, nil)
 	g.stack = engine.NewStack(hud)
 	hud.overlaid = g.stack.Overlaid
@@ -384,9 +385,15 @@ func TestHUD_AnyBefriendedCritterCanBeChosenAsCompanionFromItsStickerAndSentHome
 			if got, ok := play.Companion(); !ok || got != sp.ID {
 				t.Fatalf("companion after a tap on the button = %q, %v; want %q", got, ok, sp.ID)
 			}
+			if _, ok := g.scene.CompanionPos(); !ok {
+				t.Fatal("no companion in the world after a tap on the button; want it following at once")
+			}
 			g.tick(t, button)
 			if got, ok := play.Companion(); ok {
 				t.Errorf("companion after a second tap on the button = %q; want none", got)
+			}
+			if pos, ok := g.scene.CompanionPos(); ok {
+				t.Errorf("companion in the world at %v after a second tap on the button; want it gone at once", pos)
 			}
 		})
 	}

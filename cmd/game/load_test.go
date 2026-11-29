@@ -173,3 +173,49 @@ func TestLoadPlaythrough_AnUnusableSaveIsNeverOverwrittenWithoutACopy(t *testing
 		})
 	}
 }
+
+func TestStart_ASavedCompanionIsFollowingAgainAfterAReload_AndOneThatIsNoSpeciesIsLeftHome(t *testing.T) {
+	quests, items := shippedContent(t)
+	species, err := assets.LoadCritters()
+	if err != nil {
+		t.Fatalf("LoadCritters: %v", err)
+	}
+	tests := []struct {
+		name      string
+		companion string
+		want      bool
+	}{
+		{name: "the frog follows again", companion: "frog", want: true},
+		{name: "a companion no longer in critters.json is left home", companion: "dragon", want: false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			store := save.FileStore{Dir: t.TempDir()}
+			progress := session.State{Inventory: inventory.State{
+				Stickers:  []string{tc.companion},
+				Companion: tc.companion,
+			}}
+			sg := save.SaveGame{Progress: &save.Progress{Map: "village", Session: progress}}
+			if err := save.Write(store, "slot1", sg); err != nil {
+				t.Fatalf("Write(slot1): %v", err)
+			}
+
+			// What main does at start, in its order.
+			loaded := loadPlaythrough(store, "slot1", "", quests, items)
+			loaded.session.SetSpecies(speciesIDs(species))
+			scene, err := startScene(nil, loaded, nil)
+			if err != nil {
+				t.Fatalf("startScene: %v", err)
+			}
+			showCompanion(scene, loaded.session, species)
+
+			pos, ok := scene.CompanionPos()
+			switch {
+			case ok != tc.want:
+				t.Errorf("companion in the world = %v at %v; want %v", ok, pos, tc.want)
+			case ok && pos != scene.PlayerPos():
+				t.Errorf("companion at %v; want at the critter's feet %v", pos, scene.PlayerPos())
+			}
+		})
+	}
+}

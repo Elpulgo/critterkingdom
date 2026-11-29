@@ -191,9 +191,11 @@ func (h *hudScene) openBackpack() {
 
 // chooseCompanion makes the species id the session's companion, or sends
 // the companion home when id is empty, as the sticker page's companion
-// button asks. The button is only on befriended critter species, so the
-// session refusing it is a bug, which is logged.
+// button asks, and then has the world scene show the session's companion.
+// The button is only on befriended critter species, so the session refusing
+// it is a bug, which is logged.
 func (h *hudScene) chooseCompanion(id string) {
+	defer showCompanion(h.world, h.play, h.species)
 	if id == "" {
 		h.play.ClearCompanion()
 		return

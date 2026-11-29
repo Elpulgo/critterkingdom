@@ -194,6 +194,8 @@ func main() {
 	if err := scene.AddWildCritters(species, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))); err != nil {
 		log.Fatal(err)
 	}
+	// A resumed save's companion follows from the start.
+	showCompanion(scene, play, species)
 	var atlas *guide.Atlas
 	if arrowEnabled(preset, opts.arrow) {
 		names, err := assets.MapNames()
@@ -308,6 +310,29 @@ func speciesIDs(species []critter.Species) []string {
 		ids[i] = sp.ID
 	}
 	return ids
+}
+
+// showCompanion makes the session's companion, one of species, follow the
+// critter in scene, or sends the scene's companion away when the session has
+// none. A companion id that is no species in species, as a save from older
+// game data may hold, or one the scene has no art for, is logged and leaves
+// the scene without a companion; the session is left as it is.
+func showCompanion(scene *world.Scene, play *session.Session, species []critter.Species) {
+	var sp *critter.Species
+	if id, ok := play.Companion(); ok {
+		i := slices.IndexFunc(species, func(s critter.Species) bool { return s.ID == id })
+		if i < 0 {
+			log.Printf("companion %q: not a critter species; playing without a companion", id)
+		} else {
+			sp = &species[i]
+		}
+	}
+	if err := scene.SetCompanion(sp); err != nil {
+		log.Printf("%v; playing without a companion", err)
+		// The scene keeps the companion it had on an error; it must not
+		// show one the session no longer has.
+		_ = scene.SetCompanion(nil)
+	}
 }
 
 // itemKey names the item object it on the map mapName for the session.
