@@ -242,6 +242,18 @@ func (s *Session) TalkTo(npc string) {
 	s.bus.Publish(quest.Event{Kind: quest.TalkedTo, ID: npc})
 }
 
+// DefeatEnemy publishes that the player calmed one grumpy of kind enemyID.
+// Nothing is remembered: only a defeat step current at the time counts it.
+func (s *Session) DefeatEnemy(enemyID string) {
+	s.bus.Publish(quest.Event{Kind: quest.EnemyDefeated, ID: enemyID, N: 1})
+}
+
+// ClearRoom publishes that the player cleared room roomID of grumpies.
+// Nothing is remembered: only a clear step current at the time counts it.
+func (s *Session) ClearRoom(roomID string) {
+	s.bus.Publish(quest.Event{Kind: quest.RoomCleared, ID: roomID})
+}
+
 // Befriend records that the player befriended a critter of species
 // speciesID: it unlocks the species' sticker (the sticker id is the species
 // id) and publishes Befriended. The event goes out on every call, so a
