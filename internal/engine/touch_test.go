@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -11,6 +12,12 @@ import (
 // screen is a 1000 by 600 touch screen at one screen pixel per CSS pixel.
 // Its paw button is centred at 924,524 and its gear button at 48,48.
 var screen = touchLayout{screenW: 1000, screenH: 600, unit: 1}
+
+func TestGameRejectsMissingTouchArtwork(t *testing.T) {
+	if _, err := NewGame(nil, Options{}); err == nil || !strings.Contains(err.Error(), "paw_button") {
+		t.Fatalf("got %v, want missing paw artwork", err)
+	}
+}
 
 func touchAt(id ebiten.TouchID, x, y float64) touchPoint {
 	return touchPoint{id: id, pos: geom.Vec{X: x, Y: y}}
@@ -124,8 +131,8 @@ func TestTouch_UnderAnOverlayANewFingerOnlyTaps(t *testing.T) {
 			if !in.tap || in.tapAt != tt.down.pos {
 				t.Fatalf("finger lands: tap %v at %v, want a tap at %v", in.tap, in.tapAt, tt.down.pos)
 			}
-			if in.paw || in.menu || in.pointing || !in.move.IsZero() {
-				t.Fatalf("finger lands: paw %v, menu %v, pointing %v, move %v; want none", in.paw, in.menu, in.pointing, in.move)
+			if in.paw || in.settings || in.pointing || !in.move.IsZero() {
+				t.Fatalf("finger lands: paw %v, settings %v, pointing %v, move %v; want none", in.paw, in.settings, in.pointing, in.move)
 			}
 			if in := tc.step([]touchPoint{tt.slid}, screen); in.paw || in.pointing || !in.move.IsZero() {
 				t.Fatalf("finger slides: paw %v, pointing %v, move %v; want none", in.paw, in.pointing, in.move)
@@ -142,7 +149,10 @@ func TestTouch_UnderAnOverlayANewFingerOnlyTaps(t *testing.T) {
 }
 
 func TestTouch_SwitchingThePadOffMidHoldStopsTheSteeringAndTheNextFingerPoints(t *testing.T) {
-	g := NewGame(nil, Options{})
+	g, err := NewGame(nil, Options{UIImages: touchArtwork()})
+	if err != nil {
+		t.Fatalf("NewGame: %v", err)
+	}
 	g.SetTouchPad(true)
 	tc := &g.input.touch
 
@@ -171,11 +181,11 @@ func TestTouch_SwitchingThePadOffMidHoldStopsTheSteeringAndTheNextFingerPoints(t
 // gearPress is what one device asked for on one tick, as far as the gear
 // button is concerned.
 type gearPress struct {
-	menu, paw, pointing bool
-	move                geom.Vec
+	settings, paw, pointing bool
+	move                    geom.Vec
 }
 
-func TestGear_PressingTheGearOpensTheMenuOnceAndNeverWalksTheCritter(t *testing.T) {
+func TestGear_PressingTheGearAsksForTheSettingsOnceAndNeverWalksTheCritter(t *testing.T) {
 	// The press lands on the gear at 48,48 and slides right by 0.9 of the
 	// pad's radius of 64, far enough to steer the pad or walk there.
 	down, slid := geom.Vec{X: 48, Y: 48}, geom.Vec{X: 105.6, Y: 48}
@@ -183,7 +193,7 @@ func TestGear_PressingTheGearOpensTheMenuOnceAndNeverWalksTheCritter(t *testing.
 		tc := touchControls{padEnabled: pad}
 		return func(at geom.Vec, _ bool) gearPress {
 			in := tc.step([]touchPoint{{id: 1, pos: at}}, screen)
-			return gearPress{in.menu, in.paw, in.pointing, in.move}
+			return gearPress{in.settings, in.paw, in.pointing, in.move}
 		}
 	}
 	tests := []struct {
@@ -196,14 +206,14 @@ func TestGear_PressingTheGearOpensTheMenuOnceAndNeverWalksTheCritter(t *testing.
 			var m mouseControls
 			return func(at geom.Vec, landing bool) gearPress {
 				in := m.step(true, landing, at, screen, false)
-				return gearPress{menu: in.menu, pointing: in.pointing}
+				return gearPress{settings: in.settings, pointing: in.pointing}
 			}
 		}()},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.press(down, true); got != (gearPress{menu: true}) {
-				t.Fatalf("press lands on the gear: %+v; want menu only", got)
+			if got := tt.press(down, true); got != (gearPress{settings: true}) {
+				t.Fatalf("press lands on the gear: %+v; want settings only", got)
 			}
 			if got := tt.press(down, false); got != (gearPress{}) {
 				t.Fatalf("press held on the gear: %+v; want nothing", got)
@@ -213,4 +223,14 @@ func TestGear_PressingTheGearOpensTheMenuOnceAndNeverWalksTheCritter(t *testing.
 			}
 		})
 	}
+}
+
+// touchArtwork is a stand-in for every image NewGame needs: the touch tests
+// never look at the pictures, only at what the fingers do.
+func touchArtwork() map[string]*ebiten.Image {
+	images := make(map[string]*ebiten.Image)
+	for _, name := range []string{"paw_button", "joystick_ring", "joystick_knob", gearImage} {
+		images[name] = ebiten.NewImage(1, 1)
+	}
+	return images
 }

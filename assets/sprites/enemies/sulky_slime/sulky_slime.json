@@ -1,0 +1,69 @@
+{
+  "pxPerWorldPixel": 8,
+  "views": {
+    "down": {
+      "parts": [
+        {
+          "name": "body",
+          "image": "down_body.png",
+          "x": -9,
+          "y": -17,
+          "w": 18,
+          "h": 17.5,
+          "pivotX": 0,
+          "pivotY": 0
+        },
+        {
+          "name": "shine",
+          "image": "down_shine.png",
+          "x": -6.875,
+          "y": -14.5,
+          "w": 6.25,
+          "h": 5.875,
+          "pivotX": -4.25,
+          "pivotY": -11.75
+        },
+        {
+          "name": "eyes",
+          "image": "down_eyes.png",
+          "x": -4.5,
+          "y": -8.5,
+          "w": 9,
+          "h": 3,
+          "pivotX": 0,
+          "pivotY": -7
+        },
+        {
+          "name": "brows",
+          "image": "down_brows.png",
+          "x": -6,
+          "y": -10,
+          "w": 12,
+          "h": 2.25,
+          "pivotX": 0,
+          "pivotY": -8.75
+        },
+        {
+          "name": "mouth_happy",
+          "image": "down_mouth_happy.png",
+          "x": -2.375,
+          "y": -4.625,
+          "w": 4.75,
+          "h": 1.75,
+          "pivotX": 0,
+          "pivotY": -3.75
+        },
+        {
+          "name": "mouth",
+          "image": "down_mouth.png",
+          "x": -2.125,
+          "y": -4.75,
+          "w": 4.25,
+          "h": 1.375,
+          "pivotX": 0,
+          "pivotY": -4.0625
+        }
+      ]
+    }
+  }
+}

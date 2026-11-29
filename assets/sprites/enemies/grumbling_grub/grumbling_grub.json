@@ -1,0 +1,199 @@
+{
+  "pxPerWorldPixel": 8,
+  "views": {
+    "down": {
+      "parts": [
+        {
+          "name": "segment_3",
+          "image": "down_segment_3.png",
+          "x": -9.5,
+          "y": -38.75,
+          "w": 19,
+          "h": 13.5,
+          "pivotX": 0,
+          "pivotY": -26.75
+        },
+        {
+          "name": "segment_2",
+          "image": "down_segment_2.png",
+          "x": -13,
+          "y": -34.5,
+          "w": 26,
+          "h": 16.5,
+          "pivotX": 0,
+          "pivotY": -19.5
+        },
+        {
+          "name": "segment_1",
+          "image": "down_segment_1.png",
+          "x": -16.25,
+          "y": -29.25,
+          "w": 32.5,
+          "h": 19,
+          "pivotX": 0,
+          "pivotY": -12
+        },
+        {
+          "name": "foot_back_left",
+          "image": "down_foot_back_left.png",
+          "x": -18.375,
+          "y": -8.375,
+          "w": 5.25,
+          "h": 4.75,
+          "pivotX": -15.75,
+          "pivotY": -6
+        },
+        {
+          "name": "foot_back_right",
+          "image": "down_foot_back_right.png",
+          "x": 13.125,
+          "y": -8.375,
+          "w": 5.25,
+          "h": 4.75,
+          "pivotX": 15.75,
+          "pivotY": -6
+        },
+        {
+          "name": "foot_mid_left",
+          "image": "down_foot_mid_left.png",
+          "x": -14.25,
+          "y": -5.5,
+          "w": 5.5,
+          "h": 4.5,
+          "pivotX": -11.5,
+          "pivotY": -3.25
+        },
+        {
+          "name": "foot_mid_right",
+          "image": "down_foot_mid_right.png",
+          "x": 8.75,
+          "y": -5.5,
+          "w": 5.5,
+          "h": 4.5,
+          "pivotX": 11.5,
+          "pivotY": -3.25
+        },
+        {
+          "name": "foot_left",
+          "image": "down_foot_left.png",
+          "x": -8.25,
+          "y": -3.625,
+          "w": 5.5,
+          "h": 4.25,
+          "pivotX": -5.5,
+          "pivotY": -1.5
+        },
+        {
+          "name": "foot_right",
+          "image": "down_foot_right.png",
+          "x": 2.75,
+          "y": -3.625,
+          "w": 5.5,
+          "h": 4.25,
+          "pivotX": 5.5,
+          "pivotY": -1.5
+        },
+        {
+          "name": "body",
+          "image": "down_body.png",
+          "x": -18.5,
+          "y": -20.75,
+          "w": 37,
+          "h": 20,
+          "pivotX": 0,
+          "pivotY": 0
+        },
+        {
+          "name": "feeler_left",
+          "image": "down_feeler_left.png",
+          "x": -12.5,
+          "y": -37,
+          "w": 9.5,
+          "h": 14.5,
+          "pivotX": -4.5,
+          "pivotY": -24
+        },
+        {
+          "name": "feeler_right",
+          "image": "down_feeler_right.png",
+          "x": 3,
+          "y": -37,
+          "w": 9.5,
+          "h": 14.5,
+          "pivotX": 4.5,
+          "pivotY": -24
+        },
+        {
+          "name": "head",
+          "image": "down_head.png",
+          "x": -13.5,
+          "y": -26.5,
+          "w": 27,
+          "h": 23.5,
+          "pivotX": 0,
+          "pivotY": -5
+        },
+        {
+          "name": "cheeks",
+          "image": "down_cheeks.png",
+          "x": -10.375,
+          "y": -11.75,
+          "w": 20.75,
+          "h": 2.5,
+          "pivotX": 0,
+          "pivotY": -10.5
+        },
+        {
+          "name": "eyes_closed",
+          "image": "down_eyes_closed.png",
+          "x": -5.875,
+          "y": -14.75,
+          "w": 11.75,
+          "h": 1.125,
+          "pivotX": 0,
+          "pivotY": -14.1875
+        },
+        {
+          "name": "eyes",
+          "image": "down_eyes.png",
+          "x": -6.125,
+          "y": -16.5,
+          "w": 12.25,
+          "h": 4,
+          "pivotX": 0,
+          "pivotY": -14.5
+        },
+        {
+          "name": "brows",
+          "image": "down_brows.png",
+          "x": -7.875,
+          "y": -19.875,
+          "w": 15.75,
+          "h": 2.75,
+          "pivotX": 0,
+          "pivotY": -18.5
+        },
+        {
+          "name": "mouth_happy",
+          "image": "down_mouth_happy.png",
+          "x": -3.25,
+          "y": -9.5,
+          "w": 6.5,
+          "h": 2.375,
+          "pivotX": 0,
+          "pivotY": -8.3125
+        },
+        {
+          "name": "mouth",
+          "image": "down_mouth.png",
+          "x": -3,
+          "y": -9.25,
+          "w": 6,
+          "h": 2,
+          "pivotX": 0,
+          "pivotY": -8.25
+        }
+      ]
+    }
+  }
+}

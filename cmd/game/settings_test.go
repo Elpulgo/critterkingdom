@@ -8,26 +8,6 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/settings"
 )
 
-// soundDevice stands in for the sound device (a process boundary) under a
-// real audio.Manager: it records the sound effects that reach it and the
-// volume of the looping track.
-type soundDevice struct {
-	musicVolume float64
-	sounds      []string
-}
-
-func (d *soundDevice) Ready() bool { return true }
-func (d *soundDevice) PlayMusic(_ string, volume float64) error {
-	d.musicVolume = volume
-	return nil
-}
-func (d *soundDevice) StopMusic()                    {}
-func (d *soundDevice) SetMusicVolume(volume float64) { d.musicVolume = volume }
-func (d *soundDevice) PlaySound(name string, _ float64) error {
-	d.sounds = append(d.sounds, name)
-	return nil
-}
-
 // switches records the last value given to the touch pad and Peaceful
 // switches. It stands in for engine.Game and world.Scene, which need a window
 // and map assets and show neither switch from outside; their switches are

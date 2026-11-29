@@ -23,6 +23,8 @@ type Item struct {
 	Icon string `json:"icon"`
 	// Key marks a key item, such as a quest item.
 	Key bool `json:"key"`
+	// Snack marks an item a critter may be offered in Snack Time.
+	Snack bool `json:"snack"`
 }
 
 // Catalog is the list of every item the game knows, in data file order.

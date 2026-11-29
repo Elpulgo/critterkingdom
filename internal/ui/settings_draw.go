@@ -32,6 +32,9 @@ const (
 	ringWidth = 4
 	// slashWidth is the red slash across a setting that is off.
 	slashWidth = 6
+	// settingOutline is the outline of the close button and of each
+	// setting button.
+	settingOutline = 3
 )
 
 // DrawUI draws the settings screen at the places LayoutSettings gives: a
@@ -72,7 +75,7 @@ func (s *Settings) DrawUI(screen *ebiten.Image, ui engine.UI) {
 func drawCloseButton(screen *ebiten.Image, r geom.Rect, u float64) {
 	fillRoundRect(screen, offset(r, shadowDrop*u), buttonRadius*u, dropShadow)
 	fillRoundRect(screen, r, buttonRadius*u, white)
-	strokeRoundRect(screen, r, buttonRadius*u, buttonOutline*u, warmTaupe)
+	strokeRoundRect(screen, r, buttonRadius*u, settingOutline*u, warmTaupe)
 	c := center(r)
 	drawIcon(screen, "cross", c.X, c.Y, (r.Max.X-r.Min.X)*0.32, u)
 }
@@ -91,7 +94,7 @@ func (s *Settings) drawSettingButton(screen *ebiten.Image, i int, r geom.Rect, h
 	}
 	fillRoundRect(screen, offset(r, shadowDrop*u), buttonRadius*u, dropShadow)
 	fillRoundRect(screen, r, buttonRadius*u, fill)
-	strokeRoundRect(screen, r, buttonRadius*u, buttonOutline*u, edge)
+	strokeRoundRect(screen, r, buttonRadius*u, settingOutline*u, edge)
 
 	side := r.Max.X - r.Min.X
 	c := center(r)

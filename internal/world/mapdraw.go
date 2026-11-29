@@ -3,12 +3,14 @@ package world
 import (
 	"time"
 
+	"github.com/hajimehoshi/ebiten/v2"
+
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
 
 // drawTileLayer draws the visible cells [c0, c1) by [r0, r1) of layer, picking
 // animated frames for elapsed.
-func drawTileLayer(p *pen, m *Map, layer *TileLayer, c0, r0, c1, r1 int, elapsed time.Duration) {
+func drawTileLayer(p *pen, art map[string]*ebiten.Image, m *Map, layer *TileLayer, c0, r0, c1, r1 int, elapsed time.Duration) {
 	if layer == nil {
 		return
 	}
@@ -25,19 +27,19 @@ func drawTileLayer(p *pen, m *Map, layer *TileLayer, c0, r0, c1, r1 int, elapsed
 			if ok {
 				kind = tile.Type
 			}
-			drawTileArt(p, kind, float64(col)*ts, float64(row)*ts, ts, ts, col, row)
+			drawScenery(p, art, m.Biome, kind, float64(col)*ts, float64(row)*ts, ts, ts, col, row)
 		}
 	}
 }
 
 // drawProp draws the prop object obj, picking its animated frame for elapsed.
-func drawProp(p *pen, m *Map, obj Object, elapsed time.Duration) {
+func drawProp(p *pen, art map[string]*ebiten.Image, m *Map, obj Object, elapsed time.Duration) {
 	r := obj.Rect()
 	kind := propKind(m, obj, elapsed)
 	w, h := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y
 	col := int(r.Min.X / m.TileSize)
 	row := int(r.Min.Y / m.TileSize)
-	drawTileArt(p, kind, r.Min.X, r.Min.Y, w, h, col, row)
+	drawScenery(p, art, m.Biome, kind, r.Min.X, r.Min.Y, w, h, col, row)
 }
 
 // propKind returns the type of the prop object obj at elapsed: the type of
@@ -51,6 +53,42 @@ func propKind(m *Map, obj Object, elapsed time.Duration) string {
 		return tile.Type
 	}
 	return obj.Type
+}
+
+// drawRoomDoors draws every door near view of each of rooms, shut and
+// locked while its room is locked and standing open otherwise.
+func drawRoomDoors(p *pen, art map[string]*ebiten.Image, rooms []roomState, view geom.Rect) {
+	near := view.Inset(-reach)
+	for _, r := range rooms {
+		kind := "room_door_open"
+		if r.locked {
+			kind = "room_door_locked"
+		}
+		for _, d := range r.room.Doors {
+			if rectsOverlap(d, near) {
+				drawScenery(p, art, "", kind, d.Min.X, d.Min.Y, d.Max.X-d.Min.X, d.Max.Y-d.Min.Y, 0, 0)
+			}
+		}
+	}
+}
+
+// sunflowerBox returns the rectangle the sunflower of the checkpoint area
+// fills on a map with tiles ts world pixels wide: one tile wide and two
+// tiles tall, standing on the middle of the area's bottom edge, which is its
+// feet in the draw order.
+func sunflowerBox(area geom.Rect, ts float64) geom.Rect {
+	foot := geom.Vec{X: (area.Min.X + area.Max.X) / 2, Y: area.Max.Y}
+	return geom.Rect{
+		Min: geom.Vec{X: foot.X - ts/2, Y: foot.Y - 2*ts},
+		Max: geom.Vec{X: foot.X + ts/2, Y: foot.Y},
+	}
+}
+
+// drawSunflowerAt draws the sunflower of the checkpoint area on a map with
+// tiles ts world pixels wide (see sunflowerBox).
+func drawSunflowerAt(p *pen, art map[string]*ebiten.Image, area geom.Rect, ts float64) {
+	b := sunflowerBox(area, ts)
+	drawScenery(p, art, "", "sunflower_checkpoint", b.Min.X, b.Min.Y, b.Max.X-b.Min.X, b.Max.Y-b.Min.Y, 0, 0)
 }
 
 // flatProp reports whether a prop of the given type lies flat on the floor,

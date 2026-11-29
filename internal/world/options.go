@@ -1,8 +1,13 @@
 package world
 
 import (
+	"image"
+
 	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
+	"github.com/Elpulgo/critterkingdom/internal/critter"
+	"github.com/Elpulgo/critterkingdom/internal/geom"
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // Option changes how NewScene sets up a scene.
@@ -26,8 +31,19 @@ func WithEnemyDefeated(sink func(combat.EnemyDefeated)) Option {
 	}
 }
 
+// WithRoomCleared gives the scene a sink that is called once for each room
+// of the current map visit, on the tick the last of the enemies spawned in it
+// is defeated, whether or not the room locks its doors. A room in which no
+// enemy was spawned is never cleared.
+func WithRoomCleared(sink func(RoomCleared)) Option {
+	return func(s *Scene) {
+		s.onRoomCleared = sink
+	}
+}
+
 // Audio is what the scene needs from the game's sound: the music track of
-// each map it enters, and once per tick whether the critter walked.
+// each map it enters, once per tick whether the critter walked, and the
+// sound effects of its events, such as a room's doors locking.
 type Audio interface {
 	// SetMusic asks for the map's music track, the map's music property;
 	// "" when the map has none.
@@ -35,6 +51,8 @@ type Audio interface {
 	// Tick reports one tick of dt seconds, walking true when the critter
 	// moved during it.
 	Tick(dt float64, walking bool)
+	// PlaySound plays the named sound effect once, such as "room_lock".
+	PlaySound(name string)
 }
 
 // WithAudio gives the scene a to play the music of each map it enters and to
@@ -58,6 +76,38 @@ func WithCharacters(load CharacterLoader) Option {
 	}
 }
 
+// CharacterImageLoader loads the images referenced by a character's layout.
+type CharacterImageLoader func(anim.Character) (map[string]image.Image, error)
+
+// WithCharacterImages draws the player's animated parts using their images.
+// A scene with character parts must have their images before it is drawn.
+func WithCharacterImages(load CharacterImageLoader) Option {
+	return func(s *Scene) {
+		s.loadCharacterImages = load
+	}
+}
+
+// WorldArt holds exported scenery and character artwork, decoded before scene
+// creation. Known artwork is required; map types without exported art still
+// use code-drawn placeholders.
+type WorldArt struct {
+	Images        map[string]image.Image
+	Villagers     map[string]anim.Character
+	Parts         map[string]map[string]image.Image
+	Creatures     map[string]anim.Character
+	CreatureParts map[string]map[string]image.Image
+}
+
+// WithWorldArt supplies the exported scenery and villager art.
+func WithWorldArt(art WorldArt) Option {
+	return func(s *Scene) { s.worldArt = &art }
+}
+
+// WithUIImages supplies shared UI images for world indicators and items.
+func WithUIImages(images map[string]*ebiten.Image) Option {
+	return func(s *Scene) { s.uiImages = images }
+}
+
 // WithInteraction gives the scene a sink that is called once for each
 // interaction the critter starts with a villager, on the tick it starts:
 // by paw, or when a tapped walk reaches the villager. TakeInteraction still
@@ -69,8 +119,8 @@ func WithInteraction(sink func(Interaction)) Option {
 }
 
 // WithPreset spawns every enemy with the stats of the age preset p, as
-// combat.EnemyDef.ForPreset gives them. Without it enemies have their
-// Explorer, base, stats.
+// combat.EnemyDef.ForPreset gives them, and every boss with that preset's
+// speeds. Without it enemies and bosses have their Explorer, base, stats.
 func WithPreset(p combat.Preset) Option {
 	return func(s *Scene) {
 		s.preset = p
@@ -78,10 +128,27 @@ func WithPreset(p combat.Preset) Option {
 }
 
 // WithPeaceful puts every enemy the scene spawns to sleep, so none of them
-// ever moves or hurts the critter. They can still be defeated.
+// ever moves or hurts the critter. They can still be defeated. Every boss
+// spawns already hungry, with no star row, waiting to be fed.
 func WithPeaceful() Option {
 	return func(s *Scene) {
 		s.peaceful = true
+	}
+}
+
+// BossBefriended is a boss the critter has fed and made a friend: Boss is
+// the boss id and Sticker the id of the sticker it earns.
+type BossBefriended struct {
+	Boss    string
+	Sticker string
+}
+
+// WithBossBefriended gives the scene a sink that is called once for each
+// boss the critter befriends, on the tick the paw feeds it. A boss that
+// respawns as a friend is not reported again.
+func WithBossBefriended(sink func(BossBefriended)) Option {
+	return func(s *Scene) {
+		s.onBefriend = sink
 	}
 }
 
@@ -102,19 +169,69 @@ func WithItems(shown func(mapName string, it ItemSpawn) bool, picked func(mapNam
 // WithAreaEntered gives the scene a sink that is called with the map's name
 // each time the critter arrives on a map: once for the start map in NewScene
 // and once for the target map after each warp, but not when it wakes from a
-// nap.
+// nap, nor for the start map of a scene resumed with WithStartAt.
 func WithAreaEntered(sink func(mapName string)) Option {
 	return func(s *Scene) {
 		s.onAreaEntered = sink
 	}
 }
 
-// WithMenu gives the scene a sink that is called on each tick whose
-// Input.Menu is true. That tick is skipped: the critter neither moves nor
-// paws, and nothing else in the world moves on it. Without WithMenu, or with
-// a nil sink, Input.Menu is ignored.
-func WithMenu(sink func()) Option {
+// WildEncounter is a wild critter the critter pawed. ID is the critter's
+// critter.Spawned ID, which Scene.RemoveWildCritter takes, and Species its
+// species.
+type WildEncounter struct {
+	ID      int
+	Species *critter.Species
+}
+
+// WithWildEncounter makes wild critters paw targets: a paw press with a wild
+// critter in front of the critter, and nothing nearer to act on, calls sink
+// once with that critter instead of swinging. Without it, or with a nil sink,
+// the paw passes wild critters by.
+func WithWildEncounter(sink func(WildEncounter)) Option {
 	return func(s *Scene) {
-		s.onMenu = sink
+		s.onWildEncounter = sink
+	}
+}
+
+// WithPuzzles lets the scene remember solved puzzles between visits. solved
+// is asked, each time the critter enters a map or wakes from a nap, whether
+// the puzzle puzzleID of the map mapName is already solved; such a puzzle
+// starts solved, with its doors open and its blocks on its switches.
+// onSolved is called once for each puzzle the critter solves, on the tick it
+// is solved. Without WithPuzzles, or with solved nil, every puzzle starts
+// unsolved on every visit; with onSolved nil nobody is told of a solve.
+func WithPuzzles(solved func(mapName, puzzleID string) bool, onSolved func(mapName, puzzleID string)) Option {
+	return func(s *Scene) {
+		s.puzzleSolved = solved
+		s.onSolved = onSolved
+	}
+}
+
+// WithDoors lets key doors open. opened is asked, each time the critter
+// enters a map or wakes from a nap, whether the key door with Tiled object id
+// objectID on the map mapName is already open; such a door starts open.
+// unlock is called when the critter paws a closed key door in front of it:
+// the door opens only when unlock returns true, which the game does when it
+// has taken a key for the door. Without WithDoors, or with unlock nil, key
+// doors never open; with opened nil every key door starts closed.
+func WithDoors(opened func(mapName string, objectID int) bool, unlock func(mapName string, objectID int) bool) Option {
+	return func(s *Scene) {
+		s.doorOpened = opened
+		s.doorUnlock = unlock
+	}
+}
+
+// WithStartAt resumes a saved game: NewScene puts the critter's feet at pos on
+// the start map, as Scene.Position reported them, instead of at the map's
+// first player_spawn. When the critter's feet box at pos would stick out of
+// the map or overlap a solid cell, it starts at that spawn after all. Either
+// way the critter resumed rather than arrived, so the WithAreaEntered sink is
+// not told of the start map; warps afterwards are told as usual. The critter
+// also wakes from a nap where it started.
+func WithStartAt(pos geom.Vec) Option {
+	return func(s *Scene) {
+		s.startAt = pos
+		s.resume = true
 	}
 }

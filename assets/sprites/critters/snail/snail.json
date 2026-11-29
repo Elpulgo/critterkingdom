@@ -1,0 +1,107 @@
+{
+  "pxPerWorldPixel": 8,
+  "views": {
+    "down": {
+      "parts": [
+        {
+          "name": "shell",
+          "image": "down_shell.png",
+          "x": -5.25,
+          "y": -12.5,
+          "w": 10.5,
+          "h": 10.5,
+          "pivotX": 0,
+          "pivotY": -3
+        },
+        {
+          "name": "body",
+          "image": "down_body.png",
+          "x": -5.5,
+          "y": -7.25,
+          "w": 11,
+          "h": 7.5,
+          "pivotX": 0,
+          "pivotY": -0.25
+        },
+        {
+          "name": "eyes",
+          "image": "down_eyes.png",
+          "x": -4.125,
+          "y": -11.625,
+          "w": 8.25,
+          "h": 6.75,
+          "pivotX": 0,
+          "pivotY": -5.75
+        }
+      ]
+    },
+    "side": {
+      "parts": [
+        {
+          "name": "body",
+          "image": "side_body.png",
+          "x": -7,
+          "y": -6.25,
+          "w": 14.125,
+          "h": 6.25,
+          "pivotX": 0,
+          "pivotY": -0.5
+        },
+        {
+          "name": "shell",
+          "image": "side_shell.png",
+          "x": -6,
+          "y": -10.5,
+          "w": 9,
+          "h": 9,
+          "pivotX": -1.5,
+          "pivotY": -2.5
+        },
+        {
+          "name": "eyes",
+          "image": "side_eyes.png",
+          "x": 2,
+          "y": -11.75,
+          "w": 5.375,
+          "h": 7.375,
+          "pivotX": 4.5,
+          "pivotY": -5.25
+        }
+      ]
+    },
+    "up": {
+      "parts": [
+        {
+          "name": "body",
+          "image": "up_body.png",
+          "x": -5.5,
+          "y": -3.75,
+          "w": 11,
+          "h": 4,
+          "pivotX": 0,
+          "pivotY": -0.25
+        },
+        {
+          "name": "eyes",
+          "image": "up_eyes.png",
+          "x": -4.125,
+          "y": -13.125,
+          "w": 8.25,
+          "h": 8.5,
+          "pivotX": 0,
+          "pivotY": -5.5
+        },
+        {
+          "name": "shell",
+          "image": "up_shell.png",
+          "x": -5.75,
+          "y": -12,
+          "w": 11.5,
+          "h": 11.5,
+          "pivotX": 0,
+          "pivotY": -2
+        }
+      ]
+    }
+  }
+}

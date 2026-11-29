@@ -1,6 +1,7 @@
 package world
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"time"
 
@@ -25,11 +26,20 @@ type wildCritter struct {
 // AddWildCritters makes wild critters of species appear in the spawn zones of
 // the scene's maps from the next Update on, the current map and every map a
 // warp leads to. All their randomness comes from rng. Without this call the
-// scene has no wild critters.
-func (s *Scene) AddWildCritters(species []critter.Species, rng *rand.Rand) {
+// scene has no wild critters. It returns an error if configured world art lacks
+// any species' images.
+func (s *Scene) AddWildCritters(species []critter.Species, rng *rand.Rand) error {
+	if s.scenery != nil {
+		for _, sp := range species {
+			if _, ok := s.creatureArt[sp.Sprite]; !ok {
+				return fmt.Errorf("wild critter %q: missing artwork %q", sp.ID, sp.Sprite)
+			}
+		}
+	}
 	s.species = species
 	s.rng = rng
 	s.resetWildCritters()
+	return nil
 }
 
 // resetWildCritters drops the wild critters and builds a new spawner for the
@@ -78,7 +88,7 @@ func (s *Scene) updateWildCritters(dt float64) {
 				continue // tried again next tick
 			}
 			e := entity.NewWild(pos, z.Rect, s.rng)
-			e.Walls = s.m.Collision
+			e.Walls = s.walls
 			e.Rare = sp.Rare
 			wild = append(wild, &wildCritter{Wild: e, id: sp.ID, species: sp.Species, zone: z.ID})
 		}
@@ -100,7 +110,7 @@ func (s *Scene) openPointIn(r geom.Rect) (geom.Vec, bool) {
 			X: r.Min.X + s.rng.Float64()*size.X,
 			Y: r.Min.Y + s.rng.Float64()*size.Y,
 		}
-		if s.walkable.Contains(p) && s.m.Collision.boxOpen(critterFeet(p)) {
+		if s.walkable.Contains(p) && s.walls.boxOpen(critterFeet(p)) {
 			return p, true
 		}
 	}
@@ -130,4 +140,16 @@ func (g *Grid) boxOpen(box geom.Rect) bool {
 		}
 	}
 	return true
+}
+
+// RemoveWildCritter takes the wild critter whose critter.Spawned ID is id
+// off the current map, for example when it hops off after Snack Time. It is
+// gone after the next Update, and its zone fills its place again only once
+// the zone's respawn_s of game time has passed. An unknown id, or a scene
+// without wild critters, is ignored.
+func (s *Scene) RemoveWildCritter(id int) {
+	if s.spawner == nil {
+		return
+	}
+	s.spawner.Remove(id)
 }

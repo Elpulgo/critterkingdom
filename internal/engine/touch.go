@@ -2,7 +2,6 @@ package engine
 
 import (
 	"image/color"
-	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -23,16 +22,20 @@ const (
 	// kept for the backpack and of the paw button in the bottom-right.
 	gearButtonRadius = 32
 	gearButtonMargin = 16
+	// gearIconSize is the gear picture's size inside the button, in CSS
+	// pixels.
+	gearIconSize = 48
 )
 
+// The gear button is a soft white disc behind the gear picture, brighter
+// while it is held.
 var (
-	buttonColor        = color.NRGBA{0xff, 0xff, 0xff, 0x70}
-	buttonPressedColor = color.NRGBA{0xff, 0xff, 0xff, 0xb0}
-	pawPrintColor      = color.NRGBA{0x3e, 0x27, 0x31, 0xc0}
-	padRingColor       = color.NRGBA{0xff, 0xff, 0xff, 0x90}
-	padKnobColor       = color.NRGBA{0xff, 0xff, 0xff, 0xb0}
-	padHintColor       = color.NRGBA{0xff, 0xff, 0xff, 0x40}
+	gearDiscColor        = color.NRGBA{0xff, 0xff, 0xff, 0x70}
+	gearDiscPressedColor = color.NRGBA{0xff, 0xff, 0xff, 0xb0}
 )
+
+// gearImage is the name of the gear picture in Options.UIImages.
+const gearImage = "icons/gear_64"
 
 // touchLayout places the touch controls on a screen of the given size, in
 // screen pixels. unit is the number of screen pixels per CSS pixel.
@@ -55,6 +58,15 @@ func (l touchLayout) onPawButton(p geom.Vec) bool {
 func (l touchLayout) gearCenter() geom.Vec {
 	d := (gearButtonRadius + gearButtonMargin) * l.unit
 	return geom.Vec{X: d, Y: d}
+}
+
+// GearButtonRect returns the square the gear button is drawn in, in screen
+// pixels from the screen's top-left corner, at unit screen pixels per CSS
+// pixel, so interface drawn in the same corner can keep clear of it.
+func GearButtonRect(unit float64) geom.Rect {
+	c := touchLayout{unit: unit}.gearCenter()
+	r := gearButtonRadius * unit
+	return geom.Rect{Min: geom.Vec{X: c.X - r, Y: c.Y - r}, Max: geom.Vec{X: c.X + r, Y: c.Y + r}}
 }
 
 // onGearButton reports whether a finger or click at p presses the gear
@@ -83,7 +95,7 @@ const (
 	walkFinger fingerRole = iota // the critter walks towards it
 	padFinger                    // steers with the floating touch pad
 	pawFinger                    // pressed the paw button
-	menuFinger                   // pressed the gear button
+	gearFinger                   // pressed the gear button
 	idleFinger                   // does nothing
 )
 
@@ -105,8 +117,8 @@ type touchInput struct {
 	pointing bool
 	point    geom.Vec // screen pixels
 	paw      bool
-	// menu is true on the tick a finger lands on the gear button.
-	menu bool
+	// settings is true on the tick a finger lands on the gear button.
+	settings bool
 	// tap is true on the tick a finger lands anywhere on the screen, whatever
 	// role it gets, and tapAt is where, in screen pixels. When several fingers
 	// land on the same tick, tapAt is the first of them.
@@ -116,12 +128,13 @@ type touchInput struct {
 
 // touchControls turns fingers into input: a finger on the world walks the
 // critter there, a finger on the paw button presses paw, a finger on the
-// gear button presses menu, and, when the touch pad is enabled, a finger on
+// gear button asks for the settings, and, when the touch pad is enabled, a finger on
 // the rest of the left half of the screen steers with a pad that appears
 // where it touched down. While modal, as under an overlay, a new finger only
 // taps, and the buttons and pad are hidden.
 type touchControls struct {
 	padEnabled bool
+	images     map[string]*ebiten.Image
 	// modal is true while an overlay takes the input. A finger that lands
 	// then gets no role and does nothing but tap until it lifts, even after
 	// the overlay has closed.
@@ -168,7 +181,7 @@ func (t *touchControls) step(points []touchPoint, l touchLayout) touchInput {
 			f = t.touchDown(p.pos, l)
 			t.fingers[p.id] = f
 			in.paw = in.paw || f.role == pawFinger
-			in.menu = in.menu || f.role == menuFinger
+			in.settings = in.settings || f.role == gearFinger
 			if !in.tap {
 				in.tap = true
 				in.tapAt = p.pos
@@ -201,7 +214,7 @@ func (t *touchControls) touchDown(pos geom.Vec, l touchLayout) *finger {
 	case t.modal:
 		f.role = idleFinger
 	case l.onGearButton(pos):
-		f.role = menuFinger
+		f.role = gearFinger
 	case t.used && l.onPawButton(pos):
 		f.role = pawFinger
 	case t.padEnabled && l.inPadZone(pos) && t.fingerWith(padFinger) != nil:
@@ -260,13 +273,15 @@ func (t *touchControls) draw(dst *ebiten.Image, l touchLayout, gearPressed bool)
 
 	g := l.gearCenter()
 	gr := gearButtonRadius * u
-	gclr := buttonColor
-	if gearPressed || t.fingerWith(menuFinger) != nil {
-		gclr = buttonPressedColor
+	icon := gearIconSize * l.unit
+	gclr := gearDiscColor
+	if gearPressed || t.fingerWith(gearFinger) != nil {
+		gclr = gearDiscPressedColor
 		gr *= 0.94
+		icon *= 0.94
 	}
 	vector.FillCircle(dst, float32(g.X), float32(g.Y), gr, gclr, true)
-	drawGear(dst, float32(g.X), float32(g.Y), gr)
+	DrawImageRect(dst, RequireImage(t.images, gearImage), g.X-icon/2, g.Y-icon/2, icon, icon, 1)
 
 	if !t.used {
 		return
@@ -274,68 +289,24 @@ func (t *touchControls) draw(dst *ebiten.Image, l touchLayout, gearPressed bool)
 
 	c := l.pawCenter()
 	r := pawButtonRadius * u
-	clr := buttonColor
 	if t.fingerWith(pawFinger) != nil {
-		clr = buttonPressedColor
 		r *= 0.94
 	}
-	vector.FillCircle(dst, float32(c.X), float32(c.Y), r, clr, true)
-	drawPawPrint(dst, float32(c.X), float32(c.Y), r)
+	DrawImageRect(dst, RequireImage(t.images, "paw_button"), c.X-float64(r), c.Y-float64(r), float64(2*r), float64(2*r), 0.9)
 
 	if f := t.fingerWith(padFinger); f != nil {
 		knob := f.start.Add(f.pos.Sub(f.start).ClampLen(padRadius * l.unit))
-		vector.StrokeCircle(dst, float32(f.start.X), float32(f.start.Y), padRadius*u, 3*u, padRingColor, true)
-		vector.FillCircle(dst, float32(knob.X), float32(knob.Y), padKnobRadius*u, padKnobColor, true)
+		t.drawPad(dst, f.start, knob, l.unit, 0.8)
 		return
 	}
 	if t.padEnabled {
 		h := l.padHintCenter()
-		vector.StrokeCircle(dst, float32(h.X), float32(h.Y), padRadius*u, 2*u, padHintColor, true)
-		vector.FillCircle(dst, float32(h.X), float32(h.Y), padKnobRadius*u, padHintColor, true)
+		t.drawPad(dst, h, h, l.unit, 0.35)
 	}
 }
 
-// drawPawPrint draws a paw print that fits in a circle of radius r.
-func drawPawPrint(dst *ebiten.Image, cx, cy, r float32) {
-	vector.FillCircle(dst, cx, cy+0.18*r, 0.36*r, pawPrintColor, true)
-	toes := [4][2]float32{{-0.46, -0.16}, {-0.17, -0.46}, {0.17, -0.46}, {0.46, -0.16}}
-	for _, toe := range toes {
-		vector.FillCircle(dst, cx+toe[0]*r, cy+toe[1]*r, 0.15*r, pawPrintColor, true)
-	}
-}
-
-// gearTeeth is the number of teeth on the gear picture.
-const gearTeeth = 8
-
-// drawGear draws a gear, a ring with teeth around a hole, that fits in a
-// circle of radius r.
-func drawGear(dst *ebiten.Image, cx, cy, r float32) {
-	// Every part winds the same way, except the hole, so the non-zero rule
-	// fills the teeth and ring once where they overlap and leaves the hole.
-	var p vector.Path
-	ring, hole := 0.46*r, 0.2*r
-	p.MoveTo(cx+ring, cy)
-	p.Arc(cx, cy, ring, 0, 2*math.Pi, vector.Clockwise)
-	p.Close()
-	p.MoveTo(cx+hole, cy)
-	p.Arc(cx, cy, hole, 0, -2*math.Pi, vector.CounterClockwise)
-	p.Close()
-	in, out, half := 0.36*r, 0.66*r, 0.11*r
-	for i := range gearTeeth {
-		sin, cos := math.Sincos(2 * math.Pi * float64(i) / gearTeeth)
-		s, c := float32(sin), float32(cos)
-		// at places a point a along the tooth and b across it, where b
-		// grows the way the angle does.
-		at := func(a, b float32) (float32, float32) {
-			return cx + a*c - b*s, cy + a*s + b*c
-		}
-		p.MoveTo(at(in, -half))
-		p.LineTo(at(out, -half))
-		p.LineTo(at(out, half))
-		p.LineTo(at(in, half))
-		p.Close()
-	}
-	op := &vector.DrawPathOptions{AntiAlias: true}
-	op.ColorScale.ScaleWithColor(pawPrintColor)
-	vector.FillPath(dst, &p, nil, op)
+func (t *touchControls) drawPad(dst *ebiten.Image, center, knob geom.Vec, unit, alpha float64) {
+	r, k := padRadius*unit, padKnobRadius*unit
+	DrawImageRect(dst, RequireImage(t.images, "joystick_ring"), center.X-r, center.Y-r, 2*r, 2*r, alpha)
+	DrawImageRect(dst, RequireImage(t.images, "joystick_knob"), knob.X-k, knob.Y-k, 2*k, 2*k, alpha)
 }

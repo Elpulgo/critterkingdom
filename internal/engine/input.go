@@ -22,11 +22,13 @@ type Input struct {
 	Point    geom.Vec
 	// Paw is true on the tick the paw button was pressed.
 	Paw bool
-	// Menu is true on the tick the menu button was pressed: a key, a
-	// gamepad button, or a finger or left click landing on the gear button.
-	// A finger or click on the gear neither points nor presses paw for as
-	// long as it is held.
+	// Menu is true on the tick a menu key (Esc or Tab) or gamepad menu
+	// button (Start or Y) was pressed.
 	Menu bool
+	// Settings is true on the tick a finger or left click lands on the gear
+	// button. A finger or click on the gear neither points nor presses paw
+	// for as long as it is held.
+	Settings bool
 	// Tap is true on the tick a finger lands anywhere on the screen (the
 	// world, the touch pad half, the paw button or the gear button) or the
 	// left mouse button goes down, and TapAt is where, in screen pixels. It
@@ -94,8 +96,8 @@ type inputReader struct {
 }
 
 // mouseControls turns the left mouse button into input: held on the world it
-// points, and a press that lands on the gear button presses menu and points
-// nowhere until the button is let go.
+// points, and a press that lands on the gear button asks for the settings
+// and points nowhere until the button is let go.
 type mouseControls struct {
 	// onGear is true while a press that landed on the gear button is held.
 	onGear bool
@@ -105,7 +107,7 @@ type mouseControls struct {
 type mouseInput struct {
 	pointing bool
 	point    geom.Vec // screen pixels
-	menu     bool
+	settings bool
 	tap      bool
 	tapAt    geom.Vec // screen pixels
 }
@@ -121,7 +123,7 @@ func (m *mouseControls) step(pressed, justPressed bool, pos geom.Vec, l touchLay
 		in.tapAt = pos
 		if !modal && l.onGearButton(pos) {
 			m.onGear = true
-			in.menu = true
+			in.settings = true
 		}
 	}
 	if !pressed {
@@ -147,9 +149,10 @@ func (r *inputReader) read(view View, l touchLayout) Input {
 	padMove, padPaw, padMenu := r.readGamepads()
 
 	in := Input{
-		Move: keyMove,
-		Paw:  keyPaw || padPaw || touch.paw,
-		Menu: keyMenu || padMenu || touch.menu || mouse.menu,
+		Move:     keyMove,
+		Paw:      keyPaw || padPaw || touch.paw,
+		Menu:     keyMenu || padMenu,
+		Settings: touch.settings || mouse.settings,
 	}
 	if in.Move.IsZero() {
 		in.Move = padMove

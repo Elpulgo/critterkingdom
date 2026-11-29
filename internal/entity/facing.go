@@ -50,8 +50,8 @@ func facingAlong(v geom.Vec) Facing {
 	return FacingUp
 }
 
-// dir returns the unit vector f points along, with Y growing downwards.
-func (f Facing) dir() geom.Vec {
+// Dir returns the unit vector f points along, with Y growing downwards.
+func (f Facing) Dir() geom.Vec {
 	switch f {
 	case FacingUp:
 		return geom.Vec{Y: -1}
