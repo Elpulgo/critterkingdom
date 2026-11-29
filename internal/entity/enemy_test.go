@@ -234,3 +234,63 @@ func TestEnemy_ASleepingEnemyCanStillBeDefeatedAndRunsOff(t *testing.T) {
 		t.Errorf("a second after the defeat: not gone")
 	}
 }
+
+func TestEnemy_FlashesWhiteFromAHitThatTakesHitPointsUntilHitFlashTimeHasPassed(t *testing.T) {
+	const hitAt = 2 * time.Second
+	tests := []struct {
+		name string
+		def  combat.EnemyDef
+		at   time.Duration // clock time Flash is read at
+		want float64
+	}{
+		{"on the tick of the hit", thistleDef(), hitAt, 1},
+		{"just before the flash time has passed", thistleDef(), hitAt + 99*time.Millisecond, 1},
+		{"once the flash time has passed", thistleDef(), hitAt + 100*time.Millisecond, 0},
+		{"long after the hit", thistleDef(), hitAt + time.Second, 0},
+		{"on the tick of the defeating hit", slimeDef(), hitAt, 1},
+		{"once the defeating hit's flash time has passed", slimeDef(), hitAt + 100*time.Millisecond, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clock := &fakeClock{now: hitAt}
+			e, _ := newEnemy(t, tt.def, geom.Vec{X: 100, Y: 100}, clock)
+			if !e.Hit(1) {
+				t.Fatal("Hit(1) = false, want the hit to land")
+			}
+			clock.now = tt.at
+			if got := e.Flash(); got != tt.want {
+				t.Errorf("Flash() at %v = %v, want %v", tt.at, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestEnemy_DoesNotFlashWithoutAHitThatTakesHitPoints(t *testing.T) {
+	t.Run("never hit", func(t *testing.T) {
+		e, _ := newEnemy(t, thistleDef(), geom.Vec{X: 100, Y: 100}, &fakeClock{})
+		if got := e.Flash(); got != 0 {
+			t.Errorf("Flash() = %v, want 0", got)
+		}
+	})
+	t.Run("a hit with no damage", func(t *testing.T) {
+		e, _ := newEnemy(t, thistleDef(), geom.Vec{X: 100, Y: 100}, &fakeClock{})
+		if e.Hit(0) {
+			t.Fatal("Hit(0) = true, want the hit rejected")
+		}
+		if got := e.Flash(); got != 0 {
+			t.Errorf("Flash() after Hit(0) = %v, want 0", got)
+		}
+	})
+	t.Run("a hit on an enemy already defeated", func(t *testing.T) {
+		clock := &fakeClock{}
+		e, _ := newEnemy(t, slimeDef(), geom.Vec{X: 100, Y: 100}, clock)
+		e.Hit(1)
+		clock.now = 500 * time.Millisecond
+		if e.Hit(1) {
+			t.Fatal("Hit(1) on a defeated enemy = true, want the hit rejected")
+		}
+		if got := e.Flash(); got != 0 {
+			t.Errorf("Flash() after a rejected hit = %v, want 0", got)
+		}
+	})
+}

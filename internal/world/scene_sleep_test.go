@@ -47,31 +47,31 @@ func TestScene_SleepingInTheBedTurnsDayIntoNightAndNightIntoDay(t *testing.T) {
 
 func TestScene_PawSleepsOnlyWithABedInFrontAndNoVillagerInReach(t *testing.T) {
 	tests := []struct {
-		name    string
-		objects string
-		props   string
-		want    critter.TimeOfDay
-		wantNPC string // the villager the paw talks to, or "" for none
-		wantHop bool   // whether the critter hops and greets
+		name      string
+		objects   string
+		props     string
+		want      critter.TimeOfDay
+		wantNPC   string // the villager the paw talks to, or "" for none
+		wantSwing bool   // whether the critter swings its stick
 	}{
 		{
-			name:  "bed in front sleeps without a hop",
+			name:  "bed in front sleeps without a swing",
 			props: bedInFront,
 			want:  critter.Night,
 		},
 		{
 			// (16,72)-(32,104): its nearest point is 32 px away.
-			name:    "bed out of reach hops instead",
-			props:   bedObject(10, 16, 72),
-			want:    critter.Day,
-			wantHop: true,
+			name:      "bed out of reach swings instead",
+			props:     bedObject(10, 16, 72),
+			want:      critter.Day,
+			wantSwing: true,
 		},
 		{
 			// (16,0)-(32,32): its nearest point is 8 px behind the critter.
-			name:    "bed behind the critter hops instead",
-			props:   bedObject(10, 16, 0),
-			want:    critter.Day,
-			wantHop: true,
+			name:      "bed behind the critter swings instead",
+			props:     bedObject(10, 16, 0),
+			want:      critter.Day,
+			wantSwing: true,
 		},
 		{
 			// Grandma stands at world (36,58), farther than the bed's top
@@ -96,9 +96,8 @@ func TestScene_PawSleepsOnlyWithABedInFrontAndNoVillagerInReach(t *testing.T) {
 			if in.NPC != tt.wantNPC {
 				t.Errorf("paw talked to %q; want %q", in.NPC, tt.wantNPC)
 			}
-			hopped := s.player.HopHeight() > 0 && s.greet > 0
-			if hopped != tt.wantHop {
-				t.Errorf("hop height %v, greeting %v s left; want hop and greeting %t", s.player.HopHeight(), s.greet, tt.wantHop)
+			if got := s.player.Swinging(); got != tt.wantSwing {
+				t.Errorf("swing under way = %t; want %t", got, tt.wantSwing)
 			}
 		})
 	}

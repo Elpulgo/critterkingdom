@@ -1,0 +1,127 @@
+{
+  "pxPerWorldPixel": 8,
+  "views": {
+    "down": {
+      "parts": [
+        {
+          "name": "tail",
+          "image": "down_tail.png",
+          "x": -3,
+          "y": -3.5,
+          "w": 6,
+          "h": 4.5,
+          "pivotX": 0,
+          "pivotY": -2.75
+        },
+        {
+          "name": "body",
+          "image": "down_body.png",
+          "x": -5.25,
+          "y": -11.75,
+          "w": 10.5,
+          "h": 11.875,
+          "pivotX": 0,
+          "pivotY": -0.25
+        },
+        {
+          "name": "wing",
+          "image": "down_wing.png",
+          "x": -6.75,
+          "y": -8,
+          "w": 13.5,
+          "h": 6,
+          "pivotX": 0,
+          "pivotY": -6.75
+        },
+        {
+          "name": "eyes",
+          "image": "down_eyes.png",
+          "x": -2.625,
+          "y": -8.375,
+          "w": 5.25,
+          "h": 2.25,
+          "pivotX": 0,
+          "pivotY": -7.25
+        }
+      ]
+    },
+    "side": {
+      "parts": [
+        {
+          "name": "tail",
+          "image": "side_tail.png",
+          "x": -7.375,
+          "y": -7.25,
+          "w": 5.25,
+          "h": 4.5,
+          "pivotX": -2.75,
+          "pivotY": -4
+        },
+        {
+          "name": "body",
+          "image": "side_body.png",
+          "x": -5.25,
+          "y": -11,
+          "w": 12.125,
+          "h": 11.125,
+          "pivotX": 0,
+          "pivotY": -0.25
+        },
+        {
+          "name": "wing",
+          "image": "side_wing.png",
+          "x": -4.5,
+          "y": -7.5,
+          "w": 7,
+          "h": 5,
+          "pivotX": 1,
+          "pivotY": -6
+        },
+        {
+          "name": "eyes",
+          "image": "side_eyes.png",
+          "x": 1.875,
+          "y": -8.625,
+          "w": 1.75,
+          "h": 2.25,
+          "pivotX": 2.75,
+          "pivotY": -7.5
+        }
+      ]
+    },
+    "up": {
+      "parts": [
+        {
+          "name": "body",
+          "image": "up_body.png",
+          "x": -5.25,
+          "y": -11.75,
+          "w": 10.5,
+          "h": 11.875,
+          "pivotX": 0,
+          "pivotY": -0.25
+        },
+        {
+          "name": "wing",
+          "image": "up_wing.png",
+          "x": -4.875,
+          "y": -8.25,
+          "w": 9.75,
+          "h": 6.5,
+          "pivotX": 0,
+          "pivotY": -6.75
+        },
+        {
+          "name": "tail",
+          "image": "up_tail.png",
+          "x": -3.25,
+          "y": -4,
+          "w": 6.5,
+          "h": 5,
+          "pivotX": 0,
+          "pivotY": -3.25
+        }
+      ]
+    }
+  }
+}

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image"
 	"image/color"
 	"math"
 
@@ -12,9 +13,8 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
 
-// Placeholder interface art drawn in code, in the Art Bible's colours from
-// the Endesga 32 palette, until the panel, portrait and icon art is
-// exported.
+// Colours for interface elements that are still drawn in code, in the Art
+// Bible's colours from the Endesga 32 palette.
 var (
 	panelCream    = color.NRGBA{0xea, 0xd4, 0xaa, 0xff}
 	warmTaupe     = color.NRGBA{0xc2, 0x85, 0x69, 0xff}
@@ -42,12 +42,11 @@ const (
 	choiceSize   = 24
 	choiceWeight = 600
 
-	panelRadius   = 16
-	panelOutline  = 3
-	cardRadius    = 12
-	cardOutline   = 2
-	buttonRadius  = 14
-	buttonOutline = 3
+	panelRadius  = 16
+	panelOutline = 3
+	cardRadius   = 12
+	cardOutline  = 2
+	buttonRadius = 14
 	// highlightOutline is the outline of the highlighted choice button.
 	highlightOutline = 4
 	// shadowDrop is how far the soft shadow under the panel and the buttons
@@ -59,10 +58,9 @@ const (
 	iconSize    = 40
 	buttonInset = 14
 
-	// arrowWidth and arrowHeight are the "next" arrow, drawn in the panel's
+	// arrowWidth is the width of the "next" arrow, drawn in the panel's
 	// bottom padding under the end of the text.
-	arrowWidth  = 14
-	arrowHeight = 9
+	arrowWidth = 14
 )
 
 // DrawUI draws the dialogue box at the places LayoutDialogue gives: the
@@ -81,13 +79,21 @@ func (d *Dialogue) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	choices := d.Choices()
 	l := LayoutDialogue(float64(b.Dx()), float64(b.Dy()), u, len(choices))
 
-	fillRoundRect(screen, offset(l.Box, shadowDrop*u), panelRadius*u, dropShadow)
-	fillRoundRect(screen, l.Box, panelRadius*u, panelCream)
-	strokeRoundRect(screen, l.Box, panelRadius*u, panelOutline*u, warmTaupe)
+	engine.RequireImage(d.images, "panel")
+	drawPanelImage(screen, d.panels["panel"], l.Box, 16*u)
 
-	fillRoundRect(screen, l.Portrait, cardRadius*u, portraitPeach)
-	strokeRoundRect(screen, l.Portrait, cardRadius*u, cardOutline*u, warmTaupe)
-	drawHead(screen, l.Portrait, d.Face())
+	portrait := d.portraits[d.Face()]
+	if portrait == nil {
+		portrait = d.portraits["neutral"]
+	}
+	if portrait == nil {
+		portrait = engine.RequireImage(d.portraits, "neutral")
+	}
+	bounds := portrait.Bounds()
+	var g ebiten.GeoM
+	g.Scale((l.Portrait.Max.X-l.Portrait.Min.X)/float64(bounds.Dx()), (l.Portrait.Max.Y-l.Portrait.Min.Y)/float64(bounds.Dy()))
+	g.Translate(l.Portrait.Min.X, l.Portrait.Min.Y)
+	screen.DrawImage(portrait, &ebiten.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
 
 	d.nameFace.Size = nameSize * u
 	nameTop := l.Name.Min.Y + (l.Name.Max.Y-l.Name.Min.Y-engine.LineHeight(d.nameFace))/2
@@ -98,7 +104,7 @@ func (d *Dialogue) DrawUI(screen *ebiten.Image, ui engine.UI) {
 
 	if len(choices) == 0 {
 		if d.typer != nil && d.typer.Done() {
-			drawNextArrow(screen, l, u)
+			engine.DrawImageRect(screen, engine.RequireImage(d.images, "arrow_next"), l.Text.Max.X-arrowWidth*u, l.Box.Max.Y-(boxPadding+2)*u, arrowWidth*u, arrowWidth*u, 1)
 		}
 		return
 	}
@@ -112,17 +118,26 @@ func (d *Dialogue) DrawUI(screen *ebiten.Image, ui engine.UI) {
 // one, and its text centred in the rest. The highlighted button is yellow
 // with a thick cocoa outline.
 func (d *Dialogue) drawChoice(screen *ebiten.Image, r geom.Rect, c Choice, highlighted bool, u float64) {
-	fill, edge, width := panelCream, warmTaupe, buttonOutline*u
+	button := "button"
 	if highlighted {
-		fill, edge, width = sunnyYellow, cocoa, highlightOutline*u
+		button = "button_pressed"
 	}
-	fillRoundRect(screen, offset(r, shadowDrop*u), buttonRadius*u, dropShadow)
-	fillRoundRect(screen, r, buttonRadius*u, fill)
-	strokeRoundRect(screen, r, buttonRadius*u, width, edge)
+	engine.RequireImage(d.images, button)
+	drawPanelImage(screen, d.panels[button], r, 16*u)
+	if highlighted {
+		strokeRoundRect(screen, r, buttonRadius*u, highlightOutline*u, cocoa)
+	}
 
 	left := r.Min.X + buttonInset*u
 	cy := (r.Min.Y + r.Max.Y) / 2
-	if drawIcon(screen, c.Icon, left+iconSize*u/2, cy, iconSize*u/2, u) {
+	iconDrawn := false
+	if c.Icon == "check" {
+		engine.DrawImageRect(screen, engine.RequireImage(d.images, "checkmark"), left, cy-iconSize*u/2, iconSize*u, iconSize*u, 1)
+		iconDrawn = true
+	} else {
+		iconDrawn = drawIcon(screen, c.Icon, left+iconSize*u/2, cy, iconSize*u/2, u)
+	}
+	if iconDrawn {
 		left += iconSize*u + buttonInset*u/2
 	}
 	right := r.Max.X - buttonInset*u
@@ -135,17 +150,32 @@ func (d *Dialogue) drawChoice(screen *ebiten.Image, r geom.Rect, c Choice, highl
 	engine.DrawText(screen, c.Text, d.choiceFace, (left+right)/2, top, text.AlignCenter, cocoa)
 }
 
-// drawNextArrow draws a small cocoa arrow pointing down in the panel's
-// bottom padding, under the right end of the text area.
-func drawNextArrow(screen *ebiten.Image, l DialogueLayout, u float64) {
-	cx := l.Text.Max.X - arrowWidth*u/2
-	top := l.Box.Max.Y - (boxPadding-1)*u
-	var p vector.Path
-	p.MoveTo(float32(cx-arrowWidth*u/2), float32(top))
-	p.LineTo(float32(cx+arrowWidth*u/2), float32(top))
-	p.LineTo(float32(cx), float32(top+arrowHeight*u))
-	p.Close()
-	fillPath(screen, &p, cocoa)
+type panelImage [3][3]*ebiten.Image
+
+func slicePanelImage(img *ebiten.Image) panelImage {
+	b := img.Bounds()
+	source := min(b.Dx(), b.Dy()) / 4
+	xs := []int{b.Min.X, b.Min.X + source, b.Max.X - source, b.Max.X}
+	ys := []int{b.Min.Y, b.Min.Y + source, b.Max.Y - source, b.Max.Y}
+	var result panelImage
+	for row := 0; row < 3; row++ {
+		for col := 0; col < 3; col++ {
+			result[row][col] = img.SubImage(image.Rect(xs[col], ys[row], xs[col+1], ys[row+1])).(*ebiten.Image)
+		}
+	}
+	return result
+}
+
+// drawPanelImage preserves the rounded corners when panels are stretched.
+func drawPanelImage(dst *ebiten.Image, parts panelImage, r geom.Rect, corner float64) {
+	corner = math.Min(corner, math.Min((r.Max.X-r.Min.X)/2, (r.Max.Y-r.Min.Y)/2))
+	dx := []float64{r.Min.X, r.Min.X + corner, r.Max.X - corner, r.Max.X}
+	dy := []float64{r.Min.Y, r.Min.Y + corner, r.Max.Y - corner, r.Max.Y}
+	for row := 0; row < 3; row++ {
+		for col := 0; col < 3; col++ {
+			engine.DrawImageRect(dst, parts[row][col], dx[col], dy[row], dx[col+1]-dx[col], dy[row+1]-dy[row], 1)
+		}
+	}
 }
 
 // drawHead draws a placeholder villager head centred on the portrait card

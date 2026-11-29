@@ -17,6 +17,9 @@ type PartPose struct {
 	Turn float64
 	// ScaleX and ScaleY squash the part about its pivot; 1 is its drawn size.
 	ScaleX, ScaleY float64
+	// Flash is how far the part's colours are blended toward white, from 0
+	// (its own colours) to 1 (all white), for the hurt blink.
+	Flash float64
 	// Mirrored flips the posed part about the feet (X becomes -X), for the
 	// side view drawn facing the other way.
 	Mirrored bool

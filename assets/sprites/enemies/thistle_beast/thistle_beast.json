@@ -1,0 +1,89 @@
+{
+  "pxPerWorldPixel": 8,
+  "views": {
+    "down": {
+      "parts": [
+        {
+          "name": "spikes",
+          "image": "down_spikes.png",
+          "x": -6.625,
+          "y": -20.75,
+          "w": 13.25,
+          "h": 7.625,
+          "pivotX": 0,
+          "pivotY": -12.75
+        },
+        {
+          "name": "leaf_left",
+          "image": "down_leaf_left.png",
+          "x": -11.125,
+          "y": -9.5,
+          "w": 6.75,
+          "h": 4.5,
+          "pivotX": -6,
+          "pivotY": -6.75
+        },
+        {
+          "name": "leaf_right",
+          "image": "down_leaf_right.png",
+          "x": 4.375,
+          "y": -9.5,
+          "w": 6.75,
+          "h": 4.5,
+          "pivotX": 6,
+          "pivotY": -6.75
+        },
+        {
+          "name": "body",
+          "image": "down_body.png",
+          "x": -7.75,
+          "y": -14.75,
+          "w": 15.5,
+          "h": 15.25,
+          "pivotX": 0,
+          "pivotY": 0
+        },
+        {
+          "name": "eyes",
+          "image": "down_eyes.png",
+          "x": -4,
+          "y": -9.5,
+          "w": 8,
+          "h": 3,
+          "pivotX": 0,
+          "pivotY": -8
+        },
+        {
+          "name": "brows",
+          "image": "down_brows.png",
+          "x": -5.5,
+          "y": -11,
+          "w": 11,
+          "h": 2.25,
+          "pivotX": 0,
+          "pivotY": -9.75
+        },
+        {
+          "name": "mouth_happy",
+          "image": "down_mouth_happy.png",
+          "x": -2.125,
+          "y": -5.375,
+          "w": 4.25,
+          "h": 1.625,
+          "pivotX": 0,
+          "pivotY": -4.5625
+        },
+        {
+          "name": "mouth",
+          "image": "down_mouth.png",
+          "x": -1.875,
+          "y": -5.125,
+          "w": 3.75,
+          "h": 1.375,
+          "pivotX": 0,
+          "pivotY": -4.4375
+        }
+      ]
+    }
+  }
+}

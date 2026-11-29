@@ -1,0 +1,337 @@
+{
+  "pxPerWorldPixel": 8,
+  "views": {
+    "down": {
+      "parts": [
+        {
+          "name": "tail",
+          "image": "down_tail.png",
+          "x": 2.375,
+          "y": -5.875,
+          "w": 5.875,
+          "h": 5.875,
+          "pivotX": 4,
+          "pivotY": -3.25
+        },
+        {
+          "name": "body",
+          "image": "down_body.png",
+          "x": -6,
+          "y": -10.75,
+          "w": 12,
+          "h": 10.5,
+          "pivotX": 0,
+          "pivotY": -1
+        },
+        {
+          "name": "sash",
+          "image": "down_sash.png",
+          "x": -5,
+          "y": -9.75,
+          "w": 10,
+          "h": 8.25,
+          "pivotX": -3.75,
+          "pivotY": -8.5
+        },
+        {
+          "name": "foot_left",
+          "image": "down_foot_left.png",
+          "x": -5.75,
+          "y": -2.875,
+          "w": 5.5,
+          "h": 3.75,
+          "pivotX": -3,
+          "pivotY": -1
+        },
+        {
+          "name": "foot_right",
+          "image": "down_foot_right.png",
+          "x": 0.25,
+          "y": -2.875,
+          "w": 5.5,
+          "h": 3.75,
+          "pivotX": 3,
+          "pivotY": -1
+        },
+        {
+          "name": "ear_left",
+          "image": "down_ear_left.png",
+          "x": -8.125,
+          "y": -26.5,
+          "w": 5.125,
+          "h": 6.5,
+          "pivotX": -5.5,
+          "pivotY": -21.25
+        },
+        {
+          "name": "ear_right",
+          "image": "down_ear_right.png",
+          "x": 3,
+          "y": -26.5,
+          "w": 5.125,
+          "h": 6.5,
+          "pivotX": 5.5,
+          "pivotY": -21.25
+        },
+        {
+          "name": "head",
+          "image": "down_head.png",
+          "x": -9,
+          "y": -23.5,
+          "w": 18,
+          "h": 15,
+          "pivotX": 0,
+          "pivotY": -9.5
+        },
+        {
+          "name": "eyes_closed",
+          "image": "down_eyes_closed.png",
+          "x": -5.125,
+          "y": -16.125,
+          "w": 10.25,
+          "h": 1.125,
+          "pivotX": 0,
+          "pivotY": -15.5625
+        },
+        {
+          "name": "eyes_happy",
+          "image": "down_eyes_happy.png",
+          "x": -5.125,
+          "y": -16.625,
+          "w": 10.25,
+          "h": 1.5,
+          "pivotX": 0,
+          "pivotY": -15.875
+        },
+        {
+          "name": "eyes",
+          "image": "down_eyes.png",
+          "x": -5.125,
+          "y": -17.75,
+          "w": 10.25,
+          "h": 3.5,
+          "pivotX": 0,
+          "pivotY": -16
+        },
+        {
+          "name": "glasses",
+          "image": "down_glasses.png",
+          "x": -6.625,
+          "y": -18.875,
+          "w": 13.25,
+          "h": 5.75,
+          "pivotX": 0,
+          "pivotY": -16.5
+        }
+      ]
+    },
+    "side": {
+      "parts": [
+        {
+          "name": "tail",
+          "image": "side_tail.png",
+          "x": -9,
+          "y": -6.125,
+          "w": 6.375,
+          "h": 4.875,
+          "pivotX": -3.75,
+          "pivotY": -3.75
+        },
+        {
+          "name": "foot_left",
+          "image": "side_foot_left.png",
+          "x": -5,
+          "y": -2.875,
+          "w": 5.5,
+          "h": 3.75,
+          "pivotX": -2.25,
+          "pivotY": -1
+        },
+        {
+          "name": "body",
+          "image": "side_body.png",
+          "x": -6.25,
+          "y": -10.25,
+          "w": 11.5,
+          "h": 10,
+          "pivotX": -0.5,
+          "pivotY": -1
+        },
+        {
+          "name": "sash",
+          "image": "side_sash.png",
+          "x": -3.75,
+          "y": -10.25,
+          "w": 7.75,
+          "h": 8.75,
+          "pivotX": -2.5,
+          "pivotY": -9.25
+        },
+        {
+          "name": "foot_right",
+          "image": "side_foot_right.png",
+          "x": -0.5,
+          "y": -2.625,
+          "w": 5.5,
+          "h": 3.75,
+          "pivotX": 2.25,
+          "pivotY": -0.75
+        },
+        {
+          "name": "ear_left",
+          "image": "side_ear_left.png",
+          "x": -2.75,
+          "y": -26.5,
+          "w": 4.75,
+          "h": 5.75,
+          "pivotX": -0.25,
+          "pivotY": -21.75
+        },
+        {
+          "name": "head",
+          "image": "side_head.png",
+          "x": -5,
+          "y": -23.5,
+          "w": 16.75,
+          "h": 15,
+          "pivotX": 2.75,
+          "pivotY": -9.5
+        },
+        {
+          "name": "ear_right",
+          "image": "side_ear_right.png",
+          "x": 1.375,
+          "y": -27,
+          "w": 4.625,
+          "h": 5.5,
+          "pivotX": 3.75,
+          "pivotY": -22.25
+        },
+        {
+          "name": "eyes_closed",
+          "image": "side_eyes_closed.png",
+          "x": 5.375,
+          "y": -16.625,
+          "w": 2.75,
+          "h": 1.125,
+          "pivotX": 6.75,
+          "pivotY": -16.0625
+        },
+        {
+          "name": "eyes_happy",
+          "image": "side_eyes_happy.png",
+          "x": 5.375,
+          "y": -17.125,
+          "w": 2.75,
+          "h": 1.5,
+          "pivotX": 6.75,
+          "pivotY": -16.375
+        },
+        {
+          "name": "eyes",
+          "image": "side_eyes.png",
+          "x": 5.5,
+          "y": -18.125,
+          "w": 2.5,
+          "h": 3.25,
+          "pivotX": 6.75,
+          "pivotY": -16.5
+        },
+        {
+          "name": "glasses",
+          "image": "side_glasses.png",
+          "x": 0.125,
+          "y": -19.375,
+          "w": 9.5,
+          "h": 5.75,
+          "pivotX": 6.75,
+          "pivotY": -16.5
+        }
+      ]
+    },
+    "up": {
+      "parts": [
+        {
+          "name": "foot_left",
+          "image": "up_foot_left.png",
+          "x": -5.75,
+          "y": -3.125,
+          "w": 5.5,
+          "h": 3.75,
+          "pivotX": -3,
+          "pivotY": -1.25
+        },
+        {
+          "name": "foot_right",
+          "image": "up_foot_right.png",
+          "x": 0.25,
+          "y": -3.125,
+          "w": 5.5,
+          "h": 3.75,
+          "pivotX": 3,
+          "pivotY": -1.25
+        },
+        {
+          "name": "body",
+          "image": "up_body.png",
+          "x": -6,
+          "y": -10.75,
+          "w": 12,
+          "h": 10.5,
+          "pivotX": 0,
+          "pivotY": -1
+        },
+        {
+          "name": "sash",
+          "image": "up_sash.png",
+          "x": -5,
+          "y": -9.75,
+          "w": 10,
+          "h": 8.25,
+          "pivotX": 3.75,
+          "pivotY": -8.5
+        },
+        {
+          "name": "ear_left",
+          "image": "up_ear_left.png",
+          "x": -8.125,
+          "y": -26.5,
+          "w": 5.125,
+          "h": 6.5,
+          "pivotX": -5.5,
+          "pivotY": -21.25
+        },
+        {
+          "name": "ear_right",
+          "image": "up_ear_right.png",
+          "x": 3,
+          "y": -26.5,
+          "w": 5.125,
+          "h": 6.5,
+          "pivotX": 5.5,
+          "pivotY": -21.25
+        },
+        {
+          "name": "head",
+          "image": "up_head.png",
+          "x": -9,
+          "y": -23.5,
+          "w": 18,
+          "h": 15,
+          "pivotX": 0,
+          "pivotY": -9.5
+        },
+        {
+          "name": "tail",
+          "image": "up_tail.png",
+          "x": -3.625,
+          "y": -5.25,
+          "w": 7.25,
+          "h": 6.75,
+          "pivotX": 0,
+          "pivotY": -4.25
+        }
+      ]
+    }
+  }
+}

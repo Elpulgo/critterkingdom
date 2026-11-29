@@ -124,6 +124,14 @@ func TestScene_ACritterHitToZeroPetalsWakesWhereItCameInWithFullPetalsAndTheEnem
 	if !napped {
 		t.Fatalf("no nap after 1000 ticks: %d petals, critter at %v", s.health.Petals(), s.player.Pos)
 	}
+	for range 1000 {
+		if !s.health.Napping() {
+			break
+		}
+		if err := s.Update(standFrame); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+	}
 
 	if s.player.Pos != (geom.Vec{X: 24, Y: 40}) {
 		t.Errorf("woke at %v; want at the from_village spawn the warp led to, 24,40", s.player.Pos)

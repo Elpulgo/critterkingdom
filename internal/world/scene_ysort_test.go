@@ -61,6 +61,8 @@ func drawOrderOf(s *Scene, view geom.Rect) []string {
 			got = append(got, s.npcs[a.i].ID)
 		case actorPlayer:
 			got = append(got, "critter")
+		case actorBoss:
+			got = append(got, s.bosses[a.i].id)
 		default:
 			got = append(got, fmt.Sprintf("kind %d #%d", a.kind, a.i))
 		}
@@ -86,6 +88,29 @@ func TestScene_TheCritterIsDrawnBehindATreeAboveItsBaseAndInFrontOfItBelow(t *te
 
 			if got := drawOrderOf(s, ysortView); !slices.Equal(got, tc.want) {
 				t.Errorf("draw order with the critter's feet at Y %v = %q; want %q", tc.feetY, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestScene_TheGrubIsDrawnBehindTheCritterAboveItsFeetAndInFrontOfItBelow(t *testing.T) {
+	// The critter's feet are at Y 40; the Grub stands 20 px to its right,
+	// 8 px higher or lower, inside the view.
+	cases := []struct {
+		name  string
+		grubY float64
+		want  []string
+	}{
+		{"feet above the critter's, behind it", 32, []string{"grumbling_grub", "critter"}},
+		{"feet below the critter's, in front of it", 48, []string{"critter", "grumbling_grub"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newPropScene(t, `,`+bossObject(2, 44, tc.grubY, "grumbling_grub"), ``)
+			s.player.Pos = geom.Vec{X: 24, Y: 40}
+
+			if got := drawOrderOf(s, ysortView); !slices.Equal(got, tc.want) {
+				t.Errorf("draw order with the Grub's feet at Y %v = %q; want %q", tc.grubY, got, tc.want)
 			}
 		})
 	}

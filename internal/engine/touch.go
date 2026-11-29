@@ -1,10 +1,7 @@
 package engine
 
 import (
-	"image/color"
-
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
@@ -17,15 +14,6 @@ const (
 	pawButtonMargin = 28
 	padRadius       = 64
 	padKnobRadius   = 28
-)
-
-var (
-	buttonColor        = color.NRGBA{0xff, 0xff, 0xff, 0x70}
-	buttonPressedColor = color.NRGBA{0xff, 0xff, 0xff, 0xb0}
-	pawPrintColor      = color.NRGBA{0x3e, 0x27, 0x31, 0xc0}
-	padRingColor       = color.NRGBA{0xff, 0xff, 0xff, 0x90}
-	padKnobColor       = color.NRGBA{0xff, 0xff, 0xff, 0xb0}
-	padHintColor       = color.NRGBA{0xff, 0xff, 0xff, 0x40}
 )
 
 // touchLayout places the touch controls on a screen of the given size, in
@@ -100,6 +88,7 @@ type touchInput struct {
 // new finger only taps, and the paw button and pad are hidden.
 type touchControls struct {
 	padEnabled bool
+	images     map[string]*ebiten.Image
 	// modal is true while an overlay takes the input. A finger that lands
 	// then gets no role and does nothing but tap until it lifts, even after
 	// the overlay has closed.
@@ -218,32 +207,24 @@ func (t *touchControls) draw(dst *ebiten.Image, l touchLayout) {
 
 	c := l.pawCenter()
 	r := pawButtonRadius * u
-	clr := buttonColor
 	if t.fingerWith(pawFinger) != nil {
-		clr = buttonPressedColor
 		r *= 0.94
 	}
-	vector.FillCircle(dst, float32(c.X), float32(c.Y), r, clr, true)
-	drawPawPrint(dst, float32(c.X), float32(c.Y), r)
+	DrawImageRect(dst, RequireImage(t.images, "paw_button"), c.X-float64(r), c.Y-float64(r), float64(2*r), float64(2*r), 0.9)
 
 	if f := t.fingerWith(padFinger); f != nil {
 		knob := f.start.Add(f.pos.Sub(f.start).ClampLen(padRadius * l.unit))
-		vector.StrokeCircle(dst, float32(f.start.X), float32(f.start.Y), padRadius*u, 3*u, padRingColor, true)
-		vector.FillCircle(dst, float32(knob.X), float32(knob.Y), padKnobRadius*u, padKnobColor, true)
+		t.drawPad(dst, f.start, knob, l.unit, 0.8)
 		return
 	}
 	if t.padEnabled {
 		h := l.padHintCenter()
-		vector.StrokeCircle(dst, float32(h.X), float32(h.Y), padRadius*u, 2*u, padHintColor, true)
-		vector.FillCircle(dst, float32(h.X), float32(h.Y), padKnobRadius*u, padHintColor, true)
+		t.drawPad(dst, h, h, l.unit, 0.35)
 	}
 }
 
-// drawPawPrint draws a paw print that fits in a circle of radius r.
-func drawPawPrint(dst *ebiten.Image, cx, cy, r float32) {
-	vector.FillCircle(dst, cx, cy+0.18*r, 0.36*r, pawPrintColor, true)
-	toes := [4][2]float32{{-0.46, -0.16}, {-0.17, -0.46}, {0.17, -0.46}, {0.46, -0.16}}
-	for _, toe := range toes {
-		vector.FillCircle(dst, cx+toe[0]*r, cy+toe[1]*r, 0.15*r, pawPrintColor, true)
-	}
+func (t *touchControls) drawPad(dst *ebiten.Image, center, knob geom.Vec, unit, alpha float64) {
+	r, k := padRadius*unit, padKnobRadius*unit
+	DrawImageRect(dst, RequireImage(t.images, "joystick_ring"), center.X-r, center.Y-r, 2*r, 2*r, alpha)
+	DrawImageRect(dst, RequireImage(t.images, "joystick_knob"), knob.X-k, knob.Y-k, 2*k, 2*k, alpha)
 }

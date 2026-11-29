@@ -156,6 +156,10 @@ func newGame(t *testing.T, play *session.Session) *game {
 	if err != nil {
 		t.Fatalf("LoadItems: %v", err)
 	}
+	portraits, uiImages, err := loadInterfaceImages()
+	if err != nil {
+		t.Fatalf("loadInterfaceImages: %v", err)
+	}
 	scene, err := world.NewScene(font, assets.LoadMap, "village")
 	if err != nil {
 		t.Fatalf("NewScene(village): %v", err)
@@ -171,6 +175,7 @@ func newGame(t *testing.T, play *session.Session) *game {
 	hud.items = items
 	hud.sound = audio.NewManager(g.device)
 	g.talk = &talker{font: font, dialogues: dialogues, session: play, stack: g.stack,
+		portraits: portraits, images: uiImages,
 		conditions: conditions{timeOfDay: func() critter.TimeOfDay { return critter.Day }, quests: play}}
 	return g
 }
