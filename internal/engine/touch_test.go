@@ -9,7 +9,7 @@ import (
 )
 
 // screen is a 1000 by 600 touch screen at one screen pixel per CSS pixel.
-// Its paw button is centred at 924,524.
+// Its paw button is centred at 924,524 and its gear button at 48,48.
 var screen = touchLayout{screenW: 1000, screenH: 600, unit: 1}
 
 func touchAt(id ebiten.TouchID, x, y float64) touchPoint {
@@ -111,6 +111,7 @@ func TestTouch_UnderAnOverlayANewFingerOnlyTaps(t *testing.T) {
 		{"on the paw button", touchAt(2, 924, 524), touchAt(2, 924, 524)},
 		{"on the pad half", touchAt(2, 100, 500), touchAt(2, 157.6, 500)},
 		{"on the world", touchAt(2, 600, 200), touchAt(2, 620, 200)},
+		{"on the gear button", touchAt(2, 48, 48), touchAt(2, 105.6, 48)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -123,8 +124,8 @@ func TestTouch_UnderAnOverlayANewFingerOnlyTaps(t *testing.T) {
 			if !in.tap || in.tapAt != tt.down.pos {
 				t.Fatalf("finger lands: tap %v at %v, want a tap at %v", in.tap, in.tapAt, tt.down.pos)
 			}
-			if in.paw || in.pointing || !in.move.IsZero() {
-				t.Fatalf("finger lands: paw %v, pointing %v, move %v; want none", in.paw, in.pointing, in.move)
+			if in.paw || in.menu || in.pointing || !in.move.IsZero() {
+				t.Fatalf("finger lands: paw %v, menu %v, pointing %v, move %v; want none", in.paw, in.menu, in.pointing, in.move)
 			}
 			if in := tc.step([]touchPoint{tt.slid}, screen); in.paw || in.pointing || !in.move.IsZero() {
 				t.Fatalf("finger slides: paw %v, pointing %v, move %v; want none", in.paw, in.pointing, in.move)
@@ -164,5 +165,52 @@ func TestTouch_SwitchingThePadOffMidHoldStopsTheSteeringAndTheNextFingerPoints(t
 	next := touchAt(2, 100, 500)
 	if in := tc.step([]touchPoint{next}, screen); !in.move.IsZero() || !in.pointing || in.point != next.pos {
 		t.Fatalf("next finger on the left half: move %v, pointing %v at %v; want it to walk to %v", in.move, in.pointing, in.point, next.pos)
+	}
+}
+
+// gearPress is what one device asked for on one tick, as far as the gear
+// button is concerned.
+type gearPress struct {
+	menu, paw, pointing bool
+	move                geom.Vec
+}
+
+func TestGear_PressingTheGearOpensTheMenuOnceAndNeverWalksTheCritter(t *testing.T) {
+	// The press lands on the gear at 48,48 and slides right by 0.9 of the
+	// pad's radius of 64, far enough to steer the pad or walk there.
+	down, slid := geom.Vec{X: 48, Y: 48}, geom.Vec{X: 105.6, Y: 48}
+	fingerOn := func(pad bool) func(at geom.Vec, landing bool) gearPress {
+		tc := touchControls{padEnabled: pad}
+		return func(at geom.Vec, _ bool) gearPress {
+			in := tc.step([]touchPoint{{id: 1, pos: at}}, screen)
+			return gearPress{in.menu, in.paw, in.pointing, in.move}
+		}
+	}
+	tests := []struct {
+		name  string
+		press func(at geom.Vec, landing bool) gearPress
+	}{
+		{"a finger with the pad off", fingerOn(false)},
+		{"a finger with the pad on, although the gear lies in the pad's half", fingerOn(true)},
+		{"a left click", func() func(at geom.Vec, landing bool) gearPress {
+			var m mouseControls
+			return func(at geom.Vec, landing bool) gearPress {
+				in := m.step(true, landing, at, screen, false)
+				return gearPress{menu: in.menu, pointing: in.pointing}
+			}
+		}()},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.press(down, true); got != (gearPress{menu: true}) {
+				t.Fatalf("press lands on the gear: %+v; want menu only", got)
+			}
+			if got := tt.press(down, false); got != (gearPress{}) {
+				t.Fatalf("press held on the gear: %+v; want nothing", got)
+			}
+			if got := tt.press(slid, false); got != (gearPress{}) {
+				t.Fatalf("press held and slid off the gear: %+v; want nothing", got)
+			}
+		})
 	}
 }

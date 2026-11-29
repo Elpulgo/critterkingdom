@@ -177,7 +177,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.scene.DrawUI(screen, UI{View: g.view, Unit: g.unit})
 	// An overlay pushed during the last Update hides the controls at once.
 	g.input.touch.modal = g.overlaid()
-	g.input.touch.draw(screen, g.touchLayout())
+	g.input.touch.draw(screen, g.touchLayout(), g.input.mouse.onGear)
 	if debugEnabled {
 		g.debug.draw(screen, g)
 	}

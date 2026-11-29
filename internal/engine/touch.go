@@ -2,6 +2,7 @@ package engine
 
 import (
 	"image/color"
+	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -17,6 +18,11 @@ const (
 	pawButtonMargin = 28
 	padRadius       = 64
 	padKnobRadius   = 28
+	// The gear button, which opens the settings, sits in the top-left
+	// corner: 64 CSS pixels across, clear of the top-right corner that is
+	// kept for the backpack and of the paw button in the bottom-right.
+	gearButtonRadius = 32
+	gearButtonMargin = 16
 )
 
 var (
@@ -46,6 +52,18 @@ func (l touchLayout) onPawButton(p geom.Vec) bool {
 	return p.Sub(l.pawCenter()).Len() <= (pawButtonRadius+pawButtonMargin/2)*l.unit
 }
 
+func (l touchLayout) gearCenter() geom.Vec {
+	d := (gearButtonRadius + gearButtonMargin) * l.unit
+	return geom.Vec{X: d, Y: d}
+}
+
+// onGearButton reports whether a finger or click at p presses the gear
+// button. Like the paw button's, the hit area reaches a little past the
+// drawn button.
+func (l touchLayout) onGearButton(p geom.Vec) bool {
+	return p.Sub(l.gearCenter()).Len() <= (gearButtonRadius+gearButtonMargin/2)*l.unit
+}
+
 // inPadZone reports whether a finger at p starts the floating touch pad.
 func (l touchLayout) inPadZone(p geom.Vec) bool {
 	return p.X < l.screenW/2
@@ -65,6 +83,7 @@ const (
 	walkFinger fingerRole = iota // the critter walks towards it
 	padFinger                    // steers with the floating touch pad
 	pawFinger                    // pressed the paw button
+	menuFinger                   // pressed the gear button
 	idleFinger                   // does nothing
 )
 
@@ -86,6 +105,8 @@ type touchInput struct {
 	pointing bool
 	point    geom.Vec // screen pixels
 	paw      bool
+	// menu is true on the tick a finger lands on the gear button.
+	menu bool
 	// tap is true on the tick a finger lands anywhere on the screen, whatever
 	// role it gets, and tapAt is where, in screen pixels. When several fingers
 	// land on the same tick, tapAt is the first of them.
@@ -94,18 +115,20 @@ type touchInput struct {
 }
 
 // touchControls turns fingers into input: a finger on the world walks the
-// critter there, a finger on the paw button presses paw, and, when the touch
-// pad is enabled, a finger on the left half of the screen steers with a pad
-// that appears where it touched down. While modal, as under an overlay, a
-// new finger only taps, and the paw button and pad are hidden.
+// critter there, a finger on the paw button presses paw, a finger on the
+// gear button presses menu, and, when the touch pad is enabled, a finger on
+// the rest of the left half of the screen steers with a pad that appears
+// where it touched down. While modal, as under an overlay, a new finger only
+// taps, and the buttons and pad are hidden.
 type touchControls struct {
 	padEnabled bool
 	// modal is true while an overlay takes the input. A finger that lands
 	// then gets no role and does nothing but tap until it lifts, even after
 	// the overlay has closed.
 	modal bool
-	// used becomes true at the first touch. Only then are the buttons drawn
-	// and pressable, so desktop players never see them.
+	// used becomes true at the first touch. Only then are the paw button and
+	// pad drawn and pressable, so desktop players never see them. The gear
+	// button is for mouse players too, so it is always shown.
 	used    bool
 	fingers map[ebiten.TouchID]*finger
 	seq     int
@@ -145,6 +168,7 @@ func (t *touchControls) step(points []touchPoint, l touchLayout) touchInput {
 			f = t.touchDown(p.pos, l)
 			t.fingers[p.id] = f
 			in.paw = in.paw || f.role == pawFinger
+			in.menu = in.menu || f.role == menuFinger
 			if !in.tap {
 				in.tap = true
 				in.tapAt = p.pos
@@ -176,6 +200,8 @@ func (t *touchControls) touchDown(pos geom.Vec, l touchLayout) *finger {
 	switch {
 	case t.modal:
 		f.role = idleFinger
+	case l.onGearButton(pos):
+		f.role = menuFinger
 	case t.used && l.onPawButton(pos):
 		f.role = pawFinger
 	case t.padEnabled && l.inPadZone(pos) && t.fingerWith(padFinger) != nil:
@@ -223,13 +249,28 @@ func hasTouch(points []touchPoint, id ebiten.TouchID) bool {
 	return false
 }
 
-// draw draws the paw button and the touch pad, once the screen has been
-// touched and unless the controls are modal.
-func (t *touchControls) draw(dst *ebiten.Image, l touchLayout) {
-	if !t.used || t.modal {
+// draw draws the gear button and, once the screen has been touched, the paw
+// button and the touch pad, unless the controls are modal. gearPressed is
+// true while the mouse holds the gear button down.
+func (t *touchControls) draw(dst *ebiten.Image, l touchLayout, gearPressed bool) {
+	if t.modal {
 		return
 	}
 	u := float32(l.unit)
+
+	g := l.gearCenter()
+	gr := gearButtonRadius * u
+	gclr := buttonColor
+	if gearPressed || t.fingerWith(menuFinger) != nil {
+		gclr = buttonPressedColor
+		gr *= 0.94
+	}
+	vector.FillCircle(dst, float32(g.X), float32(g.Y), gr, gclr, true)
+	drawGear(dst, float32(g.X), float32(g.Y), gr)
+
+	if !t.used {
+		return
+	}
 
 	c := l.pawCenter()
 	r := pawButtonRadius * u
@@ -261,4 +302,40 @@ func drawPawPrint(dst *ebiten.Image, cx, cy, r float32) {
 	for _, toe := range toes {
 		vector.FillCircle(dst, cx+toe[0]*r, cy+toe[1]*r, 0.15*r, pawPrintColor, true)
 	}
+}
+
+// gearTeeth is the number of teeth on the gear picture.
+const gearTeeth = 8
+
+// drawGear draws a gear, a ring with teeth around a hole, that fits in a
+// circle of radius r.
+func drawGear(dst *ebiten.Image, cx, cy, r float32) {
+	// Every part winds the same way, except the hole, so the non-zero rule
+	// fills the teeth and ring once where they overlap and leaves the hole.
+	var p vector.Path
+	ring, hole := 0.46*r, 0.2*r
+	p.MoveTo(cx+ring, cy)
+	p.Arc(cx, cy, ring, 0, 2*math.Pi, vector.Clockwise)
+	p.Close()
+	p.MoveTo(cx+hole, cy)
+	p.Arc(cx, cy, hole, 0, -2*math.Pi, vector.CounterClockwise)
+	p.Close()
+	in, out, half := 0.36*r, 0.66*r, 0.11*r
+	for i := range gearTeeth {
+		sin, cos := math.Sincos(2 * math.Pi * float64(i) / gearTeeth)
+		s, c := float32(sin), float32(cos)
+		// at places a point a along the tooth and b across it, where b
+		// grows the way the angle does.
+		at := func(a, b float32) (float32, float32) {
+			return cx + a*c - b*s, cy + a*s + b*c
+		}
+		p.MoveTo(at(in, -half))
+		p.LineTo(at(out, -half))
+		p.LineTo(at(out, half))
+		p.LineTo(at(in, half))
+		p.Close()
+	}
+	op := &vector.DrawPathOptions{AntiAlias: true}
+	op.ColorScale.ScaleWithColor(pawPrintColor)
+	vector.FillPath(dst, &p, nil, op)
 }

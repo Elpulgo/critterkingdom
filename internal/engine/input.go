@@ -22,13 +22,16 @@ type Input struct {
 	Point    geom.Vec
 	// Paw is true on the tick the paw button was pressed.
 	Paw bool
-	// Menu is true on the tick the menu button was pressed.
+	// Menu is true on the tick the menu button was pressed: a key, a
+	// gamepad button, or a finger or left click landing on the gear button.
+	// A finger or click on the gear neither points nor presses paw for as
+	// long as it is held.
 	Menu bool
 	// Tap is true on the tick a finger lands anywhere on the screen (the
-	// world, the touch pad half or the paw button) or the left mouse button
-	// goes down, and TapAt is where, in screen pixels. It ignores what the
-	// finger does after that, so interface such as a dialogue box can treat
-	// any touch as a tap. While the scene has an overlay up, tapping is all
+	// world, the touch pad half, the paw button or the gear button) or the
+	// left mouse button goes down, and TapAt is where, in screen pixels. It
+	// ignores what the finger does after that, so interface such as a
+	// dialogue box can treat any touch as a tap. While the scene has an overlay up, tapping is all
 	// a new finger does: it neither presses paw nor steers nor points.
 	Tap   bool
 	TapAt geom.Vec
@@ -86,20 +89,67 @@ func keyDirection(up, down, left, right bool) geom.Vec {
 // inputReader reads every input device once per tick.
 type inputReader struct {
 	touch    touchControls
+	mouse    mouseControls
 	gamepads []ebiten.GamepadID
+}
+
+// mouseControls turns the left mouse button into input: held on the world it
+// points, and a press that lands on the gear button presses menu and points
+// nowhere until the button is let go.
+type mouseControls struct {
+	// onGear is true while a press that landed on the gear button is held.
+	onGear bool
+}
+
+// mouseInput is what the left mouse button asked for during one tick.
+type mouseInput struct {
+	pointing bool
+	point    geom.Vec // screen pixels
+	menu     bool
+	tap      bool
+	tapAt    geom.Vec // screen pixels
+}
+
+// step advances the mouse by one tick. pressed is whether the left button is
+// held, justPressed whether it went down this tick, and pos where the cursor
+// is, in screen pixels. While modal the gear button is hidden, so a press
+// there only taps.
+func (m *mouseControls) step(pressed, justPressed bool, pos geom.Vec, l touchLayout, modal bool) mouseInput {
+	var in mouseInput
+	if justPressed {
+		in.tap = true
+		in.tapAt = pos
+		if !modal && l.onGearButton(pos) {
+			m.onGear = true
+			in.menu = true
+		}
+	}
+	if !pressed {
+		m.onGear = false
+	}
+	if pressed && !m.onGear {
+		in.pointing = true
+		in.point = pos
+	}
+	return in
 }
 
 // read returns this tick's input. The keyboard wins over a gamepad, which
 // wins over the touch pad. A finger on the world wins over the mouse.
 func (r *inputReader) read(view View, l touchLayout) Input {
 	touch := r.touch.update(l)
+	cx, cy := ebiten.CursorPositionF()
+	mouse := r.mouse.step(
+		ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft),
+		inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft),
+		geom.Vec{X: cx, Y: cy}, l, r.touch.modal)
 	keyMove, keyPaw, keyMenu := readKeys()
 	padMove, padPaw, padMenu := r.readGamepads()
 
 	in := Input{
 		Move: keyMove,
 		Paw:  keyPaw || padPaw || touch.paw,
-		Menu: keyMenu || padMenu,
+		Menu: keyMenu || padMenu || touch.menu || mouse.menu,
 	}
 	if in.Move.IsZero() {
 		in.Move = padMove
@@ -112,19 +162,18 @@ func (r *inputReader) read(view View, l touchLayout) Input {
 	case touch.pointing:
 		in.Pointing = true
 		in.Point = view.ScreenToView(touch.point.X, touch.point.Y)
-	case ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft):
+	case mouse.pointing:
 		in.Pointing = true
-		in.Point = view.ScreenToView(ebiten.CursorPositionF())
+		in.Point = view.ScreenToView(mouse.point.X, mouse.point.Y)
 	}
 
 	switch {
 	case touch.tap:
 		in.Tap = true
 		in.TapAt = touch.tapAt
-	case inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft):
-		x, y := ebiten.CursorPositionF()
+	case mouse.tap:
 		in.Tap = true
-		in.TapAt = geom.Vec{X: x, Y: y}
+		in.TapAt = mouse.tapAt
 	}
 	return in
 }
