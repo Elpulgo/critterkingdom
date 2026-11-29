@@ -934,6 +934,34 @@ func (s *Scene) TimeOfDay() critter.TimeOfDay {
 	return s.timeOfDay
 }
 
+// MapName returns the name of the map the critter is on, as the map loader
+// knows it, for example "village".
+func (s *Scene) MapName() string {
+	return s.mapName
+}
+
+// PlayerPos returns where the critter's feet are, in world pixels.
+func (s *Scene) PlayerPos() geom.Vec {
+	return s.player.Pos
+}
+
+// ViewRect returns the part of the map the camera showed on the last tick,
+// in world pixels. It is empty before the first Update.
+func (s *Scene) ViewRect() geom.Rect {
+	return geom.Rect{Min: s.camera, Max: s.camera.Add(s.viewSize)}
+}
+
+// NPCPos returns where the feet of the villager id are now on the current
+// map, in world pixels, and false when no villager of the map has that id.
+func (s *Scene) NPCPos(id string) (geom.Vec, bool) {
+	for _, n := range s.npcs {
+		if n.ID == id {
+			return n.Pos, true
+		}
+	}
+	return geom.Vec{}, false
+}
+
 // pickVillager returns the index in s.npcs of the villager the paw would
 // interact with now, and false when there is none.
 func (s *Scene) pickVillager() (int, bool) {

@@ -61,12 +61,28 @@ func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventor
 		s.picked[k] = true
 	}
 	s.log.Listen(s.bus, func(c quest.Change) {
+		if c.Kind == quest.Completed {
+			s.giveReward(c.Reward)
+		}
 		for _, fn := range s.onChanges {
 			fn(c)
 		}
 		s.savePoint()
 	})
 	return s
+}
+
+// giveReward puts a finished quest's reward into the inventory: 1 of the
+// reward item and the reward sticker, each skipped when empty. An item not in
+// the catalog is skipped too (content lint rejects such a quest file), so the
+// sticker and the completion are never lost.
+func (s *Session) giveReward(r quest.Reward) {
+	if r.Item != "" {
+		_ = s.inv.Add(r.Item, 1)
+	}
+	if r.Sticker != "" {
+		s.inv.UnlockSticker(r.Sticker)
+	}
 }
 
 // Log returns the playthrough's quest log.
@@ -79,7 +95,8 @@ func (s *Session) Inventory() *inventory.Inventory { return s.inv }
 func (s *Session) Bus() *quest.Bus { return s.bus }
 
 // OnChange adds fn to the functions told about every quest.Change the log
-// reports from now on, after the ones added before it.
+// reports from now on, after the ones added before it. On a Completed change
+// the quest's reward is already in the inventory when fn runs.
 func (s *Session) OnChange(fn func(quest.Change)) {
 	s.onChanges = append(s.onChanges, fn)
 }

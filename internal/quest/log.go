@@ -202,6 +202,53 @@ func (l *Log) Active() []string {
 	return ids
 }
 
+// Entry is where one quest of the log stands, for presentation.
+type Entry struct {
+	// Definition is the quest's definition. Its Steps slice is shared with
+	// the log and must not be modified.
+	Definition Definition
+	Status     Status
+	// Step is the index of the current step: 0 for a not-started quest, the
+	// last step for a done one.
+	Step int
+	// Count and Of are that step's counter and how many it needs (1 on a step
+	// that is not counted). A done quest has its last step full (Count == Of).
+	Count, Of int
+}
+
+// Entries lists every quest of the log in definition order, whatever its
+// status. The returned slice is new on every call. A definition without
+// steps, which Parse never returns, lists with Of 0.
+func (l *Log) Entries() []Entry {
+	entries := make([]Entry, len(l.defs))
+	for i, d := range l.defs {
+		p := l.state[i]
+		e := Entry{Definition: d, Status: p.status, Step: p.step, Count: p.count}
+		if len(d.Steps) > 0 {
+			if p.status == Done {
+				e.Step = len(d.Steps) - 1
+			}
+			e.Of = d.Steps[e.Step].need()
+			if p.status == Done {
+				e.Count = e.Of
+			}
+		}
+		entries[i] = e
+	}
+	return entries
+}
+
+// Definition returns the definition of quest id, and false when the log has
+// no quest with that id. Its Steps slice is shared with the log and must not
+// be modified.
+func (l *Log) Definition(id string) (Definition, bool) {
+	i, ok := l.index[id]
+	if !ok {
+		return Definition{}, false
+	}
+	return l.defs[i], true
+}
+
 // Listen subscribes the log to bus: every published event goes through
 // Handle, and each Change it reports is passed to onChange in the order
 // Handle returns them. onChange may be nil when nobody needs the changes.
