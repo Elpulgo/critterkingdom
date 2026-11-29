@@ -141,7 +141,7 @@ type game struct {
 }
 
 // newGame builds the game over play in the village, with the shipped font,
-// dialogues and items.
+// dialogues, items, critter species and their stickers.
 func newGame(t *testing.T, play *session.Session) *game {
 	t.Helper()
 	font, err := assets.LoadFont()
@@ -160,6 +160,14 @@ func newGame(t *testing.T, play *session.Session) *game {
 	if err != nil {
 		t.Fatalf("loadInterfaceImages: %v", err)
 	}
+	species, err := assets.LoadCritters()
+	if err != nil {
+		t.Fatalf("LoadCritters: %v", err)
+	}
+	stickers, err := loadStickerImages(species)
+	if err != nil {
+		t.Fatalf("loadStickerImages: %v", err)
+	}
 	scene, err := world.NewScene(font, assets.LoadMap, "village")
 	if err != nil {
 		t.Fatalf("NewScene(village): %v", err)
@@ -173,6 +181,8 @@ func newGame(t *testing.T, play *session.Session) *game {
 		g.stack.Push(o)
 	}
 	hud.items = items
+	hud.species = species
+	hud.stickers = stickers
 	hud.sound = audio.NewManager(g.device)
 	g.talk = &talker{font: font, dialogues: dialogues, session: play, stack: g.stack,
 		portraits: portraits, images: uiImages,
@@ -307,5 +317,35 @@ func TestHUD_TwoQuestsFinishedByOneTalkAreCelebratedOneAfterTheOther(t *testing.
 	}
 	if want := []string{"quest_done", "quest_done"}; !slices.Equal(g.device.sounds, want) {
 		t.Errorf("sounds played = %q; want %q, once per celebration", g.device.sounds, want)
+	}
+}
+
+func TestHUD_ABefriendedCritterShowsUpInTheStickerBookTheBackpackOpens(t *testing.T) {
+	defs, err := assets.LoadQuests()
+	if err != nil {
+		t.Fatalf("LoadQuests: %v", err)
+	}
+	items, err := assets.LoadItems()
+	if err != nil {
+		t.Fatalf("LoadItems: %v", err)
+	}
+	play := session.New(defs, items)
+	g := newGame(t, play)
+
+	play.Befriend("frog")
+	g.tick(t, engine.Input{Menu: true})
+
+	if len(g.pushed) != 1 {
+		t.Fatalf("overlays pushed = %d; want the backpack once", len(g.pushed))
+	}
+	b, ok := g.pushed[0].(*ui.Backpack)
+	if !ok {
+		t.Fatalf("pushed %T; want *ui.Backpack", g.pushed[0])
+	}
+	if b.Book() == nil {
+		t.Fatal("the backpack has no sticker book")
+	}
+	if got := b.Book().Progress(); got != "1/5" {
+		t.Errorf("sticker book progress = %q; want %q", got, "1/5")
 	}
 }

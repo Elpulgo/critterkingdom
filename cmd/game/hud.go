@@ -7,6 +7,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/Elpulgo/critterkingdom/internal/combat"
+	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/guide"
@@ -56,6 +57,12 @@ type hudScene struct {
 	// items is the item catalog the celebration finds the reward's picture
 	// in; nil shows only the sticker.
 	items *inventory.Catalog
+	// species are the critter species the backpack's sticker page lists,
+	// in critters.json order, and stickers their sticker images by species
+	// id. Without species, or without items to find the liked snacks in,
+	// the backpack has no sticker page.
+	species  []critter.Species
+	stickers map[string]*ebiten.Image
 	// sound plays the fanfare when a celebration opens; nil plays nothing.
 	sound fanfare
 	// confetti drives the celebrations' confetti.
@@ -158,13 +165,22 @@ func (h *hudScene) Update(f engine.Frame) error {
 }
 
 // openBackpack pushes the backpack with the quest page of the quests as they
-// are now; the world is paused while it is open, so the page does not change.
+// are now and, when the hud has species, the sticker page of the session's
+// stickers and companion; the world is paused while it is open, so the pages
+// do not change.
 func (h *hudScene) openBackpack() {
 	if h.push == nil {
 		return
 	}
-	rows := ui.QuestPageRows(h.play.Log().Entries(), i18n.Language())
-	h.push(ui.NewBackpack(h.font, rows, i18n.T))
+	lang := i18n.Language()
+	rows := ui.QuestPageRows(h.play.Log().Entries(), lang)
+	b := ui.NewBackpack(h.font, rows, i18n.T)
+	if len(h.species) > 0 && h.items != nil {
+		companion, _ := h.play.Companion()
+		book := ui.NewStickerBook(h.species, h.play.Inventory().HasSticker, companion, h.items, lang)
+		b.WithStickers(book, h.stickers)
+	}
+	h.push(b)
 }
 
 // celebrate pushes the celebration of the oldest quest in the queue, plays

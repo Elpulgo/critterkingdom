@@ -96,6 +96,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	stickers, err := loadStickerImages(species)
+	if err != nil {
+		log.Fatal(err)
+	}
 	slotKey, err := save.SlotKey(opts.slot)
 	if err != nil {
 		// parseOptions already turned a bad slot into slot 1.
@@ -205,6 +209,8 @@ func main() {
 	hud.overlaid = talk.stack.Overlaid
 	hud.push = talk.stack.Push
 	hud.items = items
+	hud.species = species
+	hud.stickers = stickers
 	hud.sound = sound
 	talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
 	snack.stack, snack.scene = talk.stack, scene
@@ -278,6 +284,20 @@ func loadInterfaceImages() (map[string]map[string]*ebiten.Image, map[string]*ebi
 		}
 	}
 	return portraits, uiImages, nil
+}
+
+// loadStickerImages loads the sticker image of each of species, by species
+// id.
+func loadStickerImages(species []critter.Species) (map[string]*ebiten.Image, error) {
+	data, err := assets.LoadStickerImages(species)
+	if err != nil {
+		return nil, err
+	}
+	stickers := make(map[string]*ebiten.Image, len(data))
+	for id, img := range data {
+		stickers[id] = ebiten.NewImageFromImage(img)
+	}
+	return stickers, nil
 }
 
 // speciesIDs returns the ids of species in their order, the critter species
