@@ -15,6 +15,8 @@ const (
 	// burstPoof is the burst of flowers and hearts a defeated enemy poofs
 	// into.
 	burstPoof
+	// burstHearts is the fan of hearts that rises above a petted companion.
+	burstHearts
 )
 
 // The shape of each burst: how many particles fly out, how far, in world
@@ -27,6 +29,10 @@ const (
 	poofCount    = 8
 	poofDistance = 14.0
 	poofLife     = 0.6
+
+	heartsCount    = 5
+	heartsDistance = 10.0
+	heartsLife     = 0.8
 )
 
 // particleKind is what a particle of a burst looks like.
@@ -89,7 +95,9 @@ func (fx *effects) reset() {
 // of a burst fly out from its position at evenly spaced angles, the first
 // straight to the right, slowing as they go, and fade from opaque to clear
 // over the burst's life. A pop's particles are dots; a poof's alternate
-// flower and heart, starting with a flower.
+// flower and heart, starting with a flower. A hearts burst's particles are
+// all hearts and fly out only upwards, fanned evenly from up and to the right
+// to up and to the left.
 func (fx *effects) particles() []particle {
 	var out []particle
 	for _, b := range fx.bursts {
@@ -97,18 +105,27 @@ func (fx *effects) particles() []particle {
 		// Easing out: fast at first, coming to rest at the full distance.
 		spread := 1 - (1-t)*(1-t)
 		count, dist := popCount, popDistance
-		if b.kind == burstPoof {
+		switch b.kind {
+		case burstPoof:
 			count, dist = poofCount, poofDistance
+		case burstHearts:
+			count, dist = heartsCount, heartsDistance
 		}
 		for i := range count {
 			kind := particleDot
-			if b.kind == burstPoof {
+			angle := 2 * math.Pi * float64(i) / float64(count)
+			switch b.kind {
+			case burstPoof:
 				kind = particleFlower
 				if i%2 == 1 {
 					kind = particleHeart
 				}
+			case burstHearts:
+				kind = particleHeart
+				// Y grows downwards, so negative angles point up.
+				angle = -math.Pi * float64(i+1) / float64(count+1)
 			}
-			sin, cos := math.Sincos(2 * math.Pi * float64(i) / float64(count))
+			sin, cos := math.Sincos(angle)
 			out = append(out, particle{
 				kind:  kind,
 				pos:   b.pos.Add(geom.Vec{X: cos, Y: sin}.Scale(dist * spread)),
@@ -121,8 +138,11 @@ func (fx *effects) particles() []particle {
 
 // life is how many seconds the burst lasts.
 func (b burst) life() float64 {
-	if b.kind == burstPoof {
+	switch b.kind {
+	case burstPoof:
 		return poofLife
+	case burstHearts:
+		return heartsLife
 	}
 	return popLife
 }

@@ -9,6 +9,15 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
 
+const (
+	// heartsSound is the sound effect played when the paw pets the
+	// companion.
+	heartsSound = "hearts"
+	// heartsLift is how far above the companion's feet its hearts burst
+	// starts, in world pixels: just over its head.
+	heartsLift = 16
+)
+
 // companion is the befriended critter that walks a step behind the critter:
 // its species and the follower that moves it, and, when the scene renders,
 // the animator that plays its idle and walk.
@@ -50,6 +59,13 @@ func (s *Scene) CompanionPos() (geom.Vec, bool) {
 		return geom.Vec{}, false
 	}
 	return s.companion.follower.Pos, true
+}
+
+// petCompanion starts a burst of hearts above the companion and plays
+// heartsSound. The paw calls it only when there is a companion.
+func (s *Scene) petCompanion() {
+	s.fx.add(burstHearts, s.companion.follower.Pos.Sub(geom.Vec{Y: heartsLift}))
+	s.playSound(heartsSound)
 }
 
 // placeCompanion puts the companion, if any, at the critter's feet with an

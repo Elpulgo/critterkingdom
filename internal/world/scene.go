@@ -100,7 +100,7 @@ type Interaction struct {
 // collides with solid scenery, talks to the villager or picks up the item in
 // front of it, with WithWildEncounter reports the wild critter in front of it,
 // feeds the hungry boss in reach, sleeps in the bed in front of
-// it, or otherwise swings its stick at the map's enemies and its boss when
+// it, pets the companion in front of it, or otherwise swings its stick at the map's enemies and its boss when
 // the paw button is pressed, picks up the items it walks over, moves to
 // another map when it walks into a warp, and meets the map's enemies and its
 // boss. Enemy or boss hazards that take its last petal make it nap: after
@@ -1195,15 +1195,17 @@ func (s *Scene) reachTapTarget() bool {
 // it faces, lights a mushroom, lifts a pot or asks to unlock a key door. A
 // block that cannot move, a mushroom of a solved puzzle, or a key door that
 // stays locked, is still what the paw acts on: nothing else happens. With no
-// piece in front it sleeps when a bed is in front of it, or otherwise swings
-// the stick, aimed by combat.Aim along the facing at the live enemies. A
-// swing is not started while one is under way.
+// piece in front it sleeps when a bed is in front of it, pets the companion
+// when pawTarget picked it (see petCompanion), or otherwise swings the
+// stick, aimed by combat.Aim along the facing at the live enemies. A swing is
+// not started while one is under way.
 func (s *Scene) paw() {
 	if s.carrying {
 		s.throw()
 		return
 	}
-	switch kind, i := s.pawTarget(); kind {
+	kind, i := s.pawTarget()
+	switch kind {
 	case pawVillager:
 		s.interact(s.npcs[i])
 		return
@@ -1233,6 +1235,10 @@ func (s *Scene) paw() {
 	}
 	if s.bedInReach() {
 		s.sleep()
+		return
+	}
+	if kind == pawCompanion {
+		s.petCompanion()
 		return
 	}
 	if s.player.Swinging() {
@@ -1439,15 +1445,34 @@ const (
 	pawVillager
 	pawItem
 	pawWild
+	// pawCompanion is the companion, which the paw pets. It is the last
+	// choice: it is only the target when no villager, item or wild critter
+	// is, and paw acts on it only when nothing else is there to act on.
+	pawCompanion
 )
 
 // pawTarget returns what the paw would act on now, picked with
 // entity.PickInteractable among the villagers, the shown items and, with
 // WithWildEncounter, the wild critters; on equal distance a villager wins
-// over an item and an item over a wild critter. i is the index of the target
-// in s.npcs, in the map's items or in s.wild, by kind; kind is pawNothing
-// when there is nothing.
+// over an item and an item over a wild critter. When none of them qualifies
+// it is the companion, if there is one and entity.PickInteractable picks it.
+// i is the index of the target in s.npcs, in the map's items or in s.wild, by
+// kind, and 0 for the companion; kind is pawNothing when there is nothing.
 func (s *Scene) pawTarget() (kind pawKind, i int) {
+	if kind, i := s.pawTargetBesidesCompanion(); kind != pawNothing {
+		return kind, i
+	}
+	if s.companion != nil {
+		if _, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, []geom.Vec{s.companion.follower.Pos}); ok {
+			return pawCompanion, 0
+		}
+	}
+	return pawNothing, 0
+}
+
+// pawTargetBesidesCompanion is pawTarget among the villagers, the shown items
+// and the wild critters only.
+func (s *Scene) pawTargetBesidesCompanion() (kind pawKind, i int) {
 	feet := make([]geom.Vec, 0, len(s.npcs)+len(s.m.items)+len(s.wild))
 	var kinds []pawKind // the kind of each candidate in feet
 	var index []int     // its index in s.npcs, s.m.items or s.wild

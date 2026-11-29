@@ -1,9 +1,11 @@
 package world
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/critter"
+	"github.com/Elpulgo/critterkingdom/internal/entity"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
 
@@ -125,5 +127,104 @@ func TestScene_TheCompanionWakesFromANapAtTheCrittersFeet(t *testing.T) {
 
 	if got, ok := s.CompanionPos(); !ok || got != napEntrance {
 		t.Errorf("companion on waking at %v, %v; want at the wake position %v", got, ok, napEntrance)
+	}
+}
+
+// standBeforeTheCompanion sets frog as s's companion, puts it at at and the
+// critter at (24,40) facing right.
+func standBeforeTheCompanion(t *testing.T, s *Scene, at geom.Vec) {
+	t.Helper()
+	if err := s.SetCompanion(&frog); err != nil {
+		t.Fatalf("SetCompanion(frog): %v", err)
+	}
+	s.player.Place(geom.Vec{X: 24, Y: 40})
+	s.player.Facing = entity.FacingRight
+	s.companion.follower.Place(at)
+}
+
+func TestScene_PettingTheCompanionGivesHeartsAboveItInsteadOfASwing(t *testing.T) {
+	a := &recordingAudio{}
+	s := newAudioScene(t, map[string][]byte{"meadow": roomMap(6, 4, "meadow", villageStart, ``)}, "meadow", a)
+	// The companion stands 12 px in front of the critter.
+	standBeforeTheCompanion(t, s, geom.Vec{X: 36, Y: 40})
+
+	if err := s.Update(pawFrame); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	if want := []burst{{kind: burstHearts, pos: geom.Vec{X: 36, Y: 24}}}; !slices.Equal(burstsUnderWay(s), want) {
+		t.Errorf("bursts after the paw = %+v; want one hearts burst 16 px above the companion's feet: %+v", burstsUnderWay(s), want)
+	}
+	for _, pt := range s.fx.particles() {
+		if pt.kind != particleHeart {
+			t.Errorf("particle %+v in the burst; want only hearts", pt)
+		}
+	}
+	if want := []string{"hearts"}; !slices.Equal(a.sounds, want) {
+		t.Errorf("sounds played = %q; want %q", a.sounds, want)
+	}
+	if s.player.Swinging() {
+		t.Errorf("the critter swung its stick; want petting instead of a swing")
+	}
+}
+
+func TestScene_AVillagerItemOrWildCritterInFrontWinsOverPettingTheCompanion(t *testing.T) {
+	// The critter stands at (24,40) facing right; the companion is at
+	// (36,49) and the other target at (36,31): both 15 px away, 12 ahead and
+	// 9 to the side.
+	other := geom.Vec{X: 36, Y: 31}
+	tests := []struct {
+		name string
+		// start starts the glade with the other target in it and returns a
+		// check that the paw acted on that target.
+		start func(t *testing.T) (*Scene, func() bool)
+	}{
+		{
+			name: "villager",
+			start: func(t *testing.T) (*Scene, func() bool) {
+				// Grandma at Tiled (288,248) is at world (36,31).
+				s := newGladeScene(t, `,`+pointNPC(2, "grandma_hedgehog", 288, 248))
+				return s, func() bool {
+					in, ok := s.TakeInteraction()
+					return ok && in.NPC == "grandma_hedgehog"
+				}
+			},
+		},
+		{
+			name: "shown item",
+			start: func(t *testing.T) (*Scene, func() bool) {
+				rec := &pickupRecorder{}
+				s := newGladeScene(t, `,`+itemObject(2, other.X, other.Y, "berry"), WithItems(rec.shown, rec.picked))
+				return s, func() bool { return len(rec.got) == 1 }
+			},
+		},
+		{
+			name: "wild critter",
+			start: func(t *testing.T) (*Scene, func() bool) {
+				var met []WildEncounter
+				s := newGladeScene(t, ``, WithWildEncounter(func(e WildEncounter) { met = append(met, e) }))
+				s.wild[0].Pos = other
+				return s, func() bool { return len(met) == 1 }
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s, actedOn := tc.start(t)
+			standBeforeTheCompanion(t, s, geom.Vec{X: 36, Y: 49})
+
+			if err := s.Update(pawFrame); err != nil {
+				t.Fatalf("Update: %v", err)
+			}
+
+			if !actedOn() {
+				t.Errorf("the paw did not act on the %s", tc.name)
+			}
+			for _, b := range s.fx.bursts {
+				if b.kind == burstHearts {
+					t.Errorf("a hearts burst at %v; want no petting when a %s is in front", b.pos, tc.name)
+				}
+			}
+		})
 	}
 }

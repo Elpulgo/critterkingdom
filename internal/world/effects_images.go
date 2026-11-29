@@ -85,9 +85,10 @@ const (
 	fxReach = fxFlowerSize / 2
 )
 
-// drawEffects draws the particles of the pops and poofs under way that are
-// near view: a pop's dots in white, a poof's flowers with the flower image
-// and its hearts in petalPink, each faded by its particle's alpha.
+// drawEffects draws the particles of the pops, poofs and hearts bursts under
+// way that are near view: a pop's dots in white, a poof's flowers with the
+// flower image and every heart in petalPink, each faded by its particle's
+// alpha.
 func (s *Scene) drawEffects(view geom.Rect) {
 	near := view.Inset(-fxReach)
 	for _, pt := range s.fx.particles() {
