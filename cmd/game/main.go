@@ -110,17 +110,25 @@ func main() {
 	// scene is filled in once it exists; the autosaver reads its position
 	// only when it flushes, after a tick, never while NewScene runs.
 	var scene *world.Scene
-	// presetName is the picked age preset's name the autosaver writes to the
-	// slot, "" while none is picked; it starts as the slot's saved one.
-	presetName := loaded.preset
+	// presets applies a preset during play and holds the name the
+	// autosaver writes to the slot, "" while none is picked; it starts as
+	// the slot's saved one. Its scene, game and HUD are filled in once they
+	// exist.
+	presets := &presetApplier{
+		arrow:         opts.arrow,
+		loadAtlas:     loadAtlas,
+		markSavePoint: func() {},
+		name:          loaded.preset,
+	}
 	var autosaver *save.Autosaver
 	markSavePoint := func() {}
 	if loaded.autosave {
 		autosaver = newSlotAutosaver(store, slotKey, loaded.critter, play,
 			func() (string, geom.Vec) { return scene.Position() },
-			func() string { return presetName })
+			func() string { return presets.name })
 		markSavePoint = autosaver.MarkDirty
 	}
+	presets.markSavePoint = markSavePoint
 	play.OnSavePoint(markSavePoint)
 	preset := combat.PresetExplorer
 	if opts.preset != "" {
@@ -192,17 +200,7 @@ func main() {
 	if err := scene.AddWildCritters(species, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))); err != nil {
 		log.Fatal(err)
 	}
-	var atlas *guide.Atlas
-	if arrowEnabled(preset, opts.arrow) {
-		names, err := assets.MapNames()
-		if err != nil {
-			log.Fatal(err)
-		}
-		if atlas, err = guide.NewAtlas(assets.LoadMap, names); err != nil {
-			log.Fatal(err)
-		}
-	}
-	hud := newHUDScene(font, scene, play, atlas)
+	hud := newHUDScene(font, scene, play, nil)
 	talk.stack = engine.NewStack(hud)
 	hud.overlaid = talk.stack.Overlaid
 	hud.push = talk.stack.Push
@@ -222,6 +220,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	presets.scene, presets.game, presets.hud = scene, game, hud
+	// The start option's preset is already the scene's (world.WithPreset)
+	// and is not saved to the slot; only its helper arrow is turned on here.
+	presets.showArrow(arrowEnabled(preset, opts.arrow))
 
 	ebiten.SetWindowTitle("Critter Kingdom")
 	ebiten.SetWindowSize(1280, 720)
@@ -280,6 +282,15 @@ func loadInterfaceImages() (map[string]map[string]*ebiten.Image, map[string]*ebi
 		}
 	}
 	return portraits, uiImages, nil
+}
+
+// loadAtlas builds the helper arrow's atlas of every shipped map.
+func loadAtlas() (*guide.Atlas, error) {
+	names, err := assets.MapNames()
+	if err != nil {
+		return nil, err
+	}
+	return guide.NewAtlas(assets.LoadMap, names)
 }
 
 // itemKey names the item object it on the map mapName for the session.
