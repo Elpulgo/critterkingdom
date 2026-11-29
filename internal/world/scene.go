@@ -1735,13 +1735,18 @@ func (s *Scene) nap() error {
 }
 
 // Lights returns the light sources of the current map: on a dark map the
-// lantern the critter carries, centred on its body at the camera's focus; on
-// any other map none.
+// lantern the critter carries, centred on its body at the camera's focus, and
+// the light of a companion that lights the dark (see companionLight); on any
+// other map none.
 func (s *Scene) Lights() []Light {
 	if !s.m.Dark {
 		return nil
 	}
-	return []Light{{Pos: s.player.Pos.Sub(geom.Vec{Y: focusLift}), Radius: lanternRadius}}
+	lights := []Light{{Pos: s.player.Pos.Sub(geom.Vec{Y: focusLift}), Radius: lanternRadius}}
+	if l, ok := s.companionLight(); ok {
+		lights = append(lights, l)
+	}
+	return lights
 }
 
 // NightTint reports whether the world is drawn tinted blue: at night on any

@@ -16,6 +16,12 @@ const (
 	// heartsLift is how far above the companion's feet its hearts burst
 	// starts, in world pixels: just over its head.
 	heartsLift = 16
+	// companionLightRadius is how far the light of a companion whose ability
+	// is critter.AbilityLight reaches on dark maps, in world pixels.
+	companionLightRadius = 40
+	// companionBodyLift raises a companion's light from its feet to the
+	// middle of its body, as focusLift does for the critter's lantern.
+	companionBodyLift = 8
 )
 
 // companion is the befriended critter that walks a step behind the critter:
@@ -66,6 +72,17 @@ func (s *Scene) CompanionPos() (geom.Vec, bool) {
 func (s *Scene) petCompanion() {
 	s.fx.add(burstHearts, s.companion.follower.Pos.Sub(geom.Vec{Y: heartsLift}))
 	s.playSound(heartsSound)
+}
+
+// companionLight returns the light a companion whose ability is
+// critter.AbilityLight gives off, centred on its body, and false when there
+// is no companion or it has another ability.
+func (s *Scene) companionLight() (Light, bool) {
+	c := s.companion
+	if c == nil || c.species.Ability != critter.AbilityLight {
+		return Light{}, false
+	}
+	return Light{Pos: c.follower.Pos.Sub(geom.Vec{Y: companionBodyLift}), Radius: companionLightRadius}, true
 }
 
 // placeCompanion puts the companion, if any, at the critter's feet with an

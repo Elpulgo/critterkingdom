@@ -228,3 +228,46 @@ func TestScene_AVillagerItemOrWildCritterInFrontWinsOverPettingTheCompanion(t *t
 		})
 	}
 }
+
+func TestScene_OnADarkMapAFireflyCompanionLightsTheDarkAroundItAndOtherCompanionsDoNot(t *testing.T) {
+	firefly := critter.Species{ID: "firefly", Sprite: "critters/firefly", Ability: critter.AbilityLight}
+	snail := critter.Species{ID: "snail", Sprite: "critters/snail"}
+	// After a second walking west from the cave's spawn at 24,40 the
+	// critter's feet stop at the west edge, 6,40, with the companion 14 px
+	// behind at 20,40. Both lights sit 8 above the feet.
+	lantern := Light{Pos: geom.Vec{X: 6, Y: 32}, Radius: 56}
+	fireflyLight := Light{Pos: geom.Vec{X: 20, Y: 32}, Radius: 40}
+	tests := []struct {
+		name      string
+		startMap  string
+		companion *critter.Species
+		want      []Light
+	}{
+		{"firefly on a dark map", "dark_cave", &firefly, []Light{lantern, fireflyLight}},
+		{"snail on a dark map", "dark_cave", &snail, []Light{lantern}},
+		{"no companion on a dark map", "dark_cave", nil, []Light{lantern}},
+		{"firefly on a lit map", "lit_meadow", &firefly, nil},
+		{"snail on a lit map", "lit_meadow", &snail, nil},
+		{"no companion on a lit map", "lit_meadow", nil, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, err := NewScene(nil, sceneLoader("house", "from_village"), tt.startMap)
+			if err != nil {
+				t.Fatalf("NewScene(%s): %v", tt.startMap, err)
+			}
+			if err := s.SetCompanion(tt.companion); err != nil {
+				t.Fatalf("SetCompanion: %v", err)
+			}
+			for range 60 {
+				if err := s.Update(walkFrame(geom.Vec{X: -1})); err != nil {
+					t.Fatalf("Update: %v", err)
+				}
+			}
+
+			if got := s.Lights(); !slices.Equal(got, tt.want) {
+				t.Errorf("Lights() = %v; want %v", got, tt.want)
+			}
+		})
+	}
+}
