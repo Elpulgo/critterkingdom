@@ -49,6 +49,8 @@ func TestLayoutStickerGrid_EveryStickerIsAFingerSizedTargetInsideThePanelBelowTh
 		cssW, cssH float64
 		unit       float64
 	}{
+		{"smallest screen at unit 1", 320, 180, 1},
+		{"smallest screen at unit 2", 320, 180, 2},
 		{"phone at unit 1", 568, 320, 1},
 		{"phone at unit 2", 568, 320, 2},
 		{"tablet at unit 1", 1024, 768, 1},

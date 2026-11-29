@@ -34,7 +34,10 @@ const (
 	closeIcon = 40
 	// tabIcon is the picture on a page tab.
 	tabIcon = 40
-	// stickerInset is the gap between a sticker's cell and its image.
+	// stickerCard is the gap between a sticker's cell and its card, so the
+	// cards stay apart where LayoutStickerGrid lets the cells touch, and
+	// stickerInset the gap between the card and the sticker image.
+	stickerCard  = 3
 	stickerInset = 6
 )
 
@@ -125,10 +128,12 @@ func (b *Backpack) drawTabs(screen *ebiten.Image, l BackpackLayout, u float64) {
 }
 
 // drawStickers draws the sticker page's grid: a card per entry that fits,
-// with its sticker image, dark as a silhouette while it is locked.
+// a little inside its cell, with its sticker image, dark as a silhouette
+// while it is locked.
 func (b *Backpack) drawStickers(screen *ebiten.Image, screenW, screenH, u float64) {
 	entries := b.book.Entries()
-	for i, r := range LayoutStickerGrid(screenW, screenH, u, len(entries)) {
+	for i, cell := range LayoutStickerGrid(screenW, screenH, u, len(entries)) {
+		r := cell.Inset(stickerCard * u)
 		fillRoundRect(screen, r, cardRadius*u, white)
 		strokeRoundRect(screen, r, cardRadius*u, cardOutline*u, warmTaupe)
 		img := b.stickers[entries[i].ID]

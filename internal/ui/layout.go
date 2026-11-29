@@ -116,6 +116,10 @@ const (
 	// between the two tabs and between the tabs and the close button.
 	backpackTab    = 64
 	backpackTabGap = 8
+	// backpackMinWidth is the narrowest panel, room for the sticker page's
+	// five stickers side by side at stickerCellMin. On a screen too narrow
+	// for it with backpackMargin, the margin shrinks, down to none.
+	backpackMinWidth = 5 * stickerCellMin
 )
 
 // BackpackLayout is where the parts of the backpack go, in screen pixels.
@@ -148,6 +152,7 @@ func LayoutBackpack(screenW, screenH, unit float64, rows int) BackpackLayout {
 		u = 1
 	}
 	w := math.Min(screenW-2*backpackMargin*u, backpackMaxWidth*u)
+	w = math.Max(w, math.Min(screenW, backpackMinWidth*u))
 	h := math.Min(screenH-2*backpackMargin*u, backpackMaxHeight*u)
 	panel := geom.Rect{Min: geom.Vec{X: (screenW - w) / 2, Y: (screenH - h) / 2}}
 	panel.Max = geom.Vec{X: panel.Min.X + w, Y: panel.Min.Y + h}
@@ -207,9 +212,12 @@ const (
 // stickers stickers, first to last in reading order, on a screen screenW by
 // screenH screen pixels with unit screen pixels per CSS pixel. The grid fills
 // the panel LayoutBackpack gives below its header, centred across it, with
-// the column count that makes the cells biggest, up to stickerCellMax. Cells
-// are never smaller than stickerCellMin; when the stickers do not all fit at
-// that size, only the cells that fit are laid out.
+// the column count that makes the cells biggest, up to stickerCellMax, and
+// stickerCellGap between them. Cells are never smaller than stickerCellMin.
+// When the stickers do not all fit that way, as on a 320 by 180 CSS pixel
+// screen, the grid spans the panel's whole width, without its padding, and
+// the cells touch; DrawUI still draws their cards apart. When even then they
+// do not all fit, only the cells that fit are laid out.
 func LayoutStickerGrid(screenW, screenH, unit float64, stickers int) []geom.Rect {
 	u := unit
 	if u <= 0 {
@@ -220,32 +228,49 @@ func LayoutStickerGrid(screenW, screenH, unit float64, stickers int) []geom.Rect
 	}
 	l := LayoutBackpack(screenW, screenH, u, 0)
 	inner := l.Panel.Inset(backpackPadding * u)
-	area := geom.Rect{
+	padded := geom.Rect{
 		Min: geom.Vec{X: inner.Min.X, Y: l.Title.Max.Y + stickerCellGap*u},
 		Max: inner.Max,
 	}
+	cells := stickerGrid(padded, stickerCellGap*u, u, stickers)
+	if len(cells) == stickers {
+		return cells
+	}
+	compact := geom.Rect{
+		Min: geom.Vec{X: l.Panel.Min.X, Y: l.Title.Max.Y},
+		Max: l.Panel.Max,
+	}
+	return stickerGrid(compact, 0, u, stickers)
+}
+
+// stickerGrid lays out up to n cells in area, gap screen pixels apart, as
+// LayoutStickerGrid describes: the biggest cells up to stickerCellMax, and
+// at stickerCellMin only those that fit when the n cells do not.
+func stickerGrid(area geom.Rect, gap, u float64, n int) []geom.Rect {
 	w, h := area.Max.X-area.Min.X, area.Max.Y-area.Min.Y
-	gap := stickerCellGap * u
 
 	// The column count that gives the biggest cells; on a tie the one with
 	// more columns, so the grid is wide rather than tall.
 	side, cols := 0.0, 1
-	for c := 1; c <= stickers; c++ {
-		r := (stickers + c - 1) / c
+	for c := 1; c <= n; c++ {
+		r := (n + c - 1) / c
 		s := math.Min((w-float64(c-1)*gap)/float64(c), (h-float64(r-1)*gap)/float64(r))
 		s = math.Min(s, stickerCellMax*u)
 		if s >= side {
 			side, cols = s, c
 		}
 	}
-	rows := (stickers + cols - 1) / cols
+	rows := (n + cols - 1) / cols
 	if side < stickerCellMin*u {
 		side = stickerCellMin * u
 		cols = max(1, int((w+gap)/(side+gap)))
-		rows = int((h + gap) / (side + gap))
+		rows = max(0, int((h+gap)/(side+gap)))
 	}
 
-	n := min(stickers, cols*rows)
+	n = min(n, cols*rows)
+	if n == 0 {
+		return nil
+	}
 	used := min(cols, n)
 	left := area.Min.X + (w-(float64(used)*side+float64(used-1)*gap))/2
 	cells := make([]geom.Rect, 0, n)
