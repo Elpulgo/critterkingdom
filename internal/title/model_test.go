@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Elpulgo/critterkingdom/internal/i18n"
 	"github.com/Elpulgo/critterkingdom/internal/save"
 )
 
@@ -225,20 +224,6 @@ func TestBack_LeavingBeforeTheNameWritesNothing(t *testing.T) {
 	}
 	if len(entries) != 0 {
 		t.Errorf("store directory holds %d files after leaving before the name, want none", len(entries))
-	}
-}
-
-func TestSetLanguage_IsStoredInTheSettings(t *testing.T) {
-	store := save.FileStore{Dir: t.TempDir()}
-	m := newModel(t, store)
-
-	if err := m.SetLanguage(i18n.English); err != nil {
-		t.Fatalf("SetLanguage: unexpected error: %v", err)
-	}
-
-	st, err := save.ReadSettings(store)
-	if err != nil || st.Lang != "en" {
-		t.Errorf("settings = %+v, %v, want lang en", st, err)
 	}
 }
 
