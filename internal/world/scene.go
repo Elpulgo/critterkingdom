@@ -110,8 +110,10 @@ type Interaction struct {
 // paw feeds it, then stays a friend for as long as the scene runs. Hits are
 // soft: a swing that lands on an enemy flashes it white with a pop, a sound
 // and a tiny hitstop, a defeated enemy poofs into flowers and hearts, and a
-// hazard taking a petal pops on the critter with an "oof". Nothing flashes
-// red and the camera never shakes.
+// hazard taking a petal pops on the critter with an "oof". Rewards sparkle:
+// an item picked up sparkles where it lay, a pot heart sends up hearts and a
+// befriended boss gets hearts and sparkles. Nothing flashes red and the
+// camera never shakes.
 type Scene struct {
 	load    MapLoader
 	mapName string // the name m was loaded under
@@ -183,8 +185,8 @@ type Scene struct {
 	friends map[string]bool
 	// onBefriend, when set, is told of each boss as it is befriended.
 	onBefriend func(BossBefriended)
-	// fx holds the pops and poofs under way; setMap and waking from a nap
-	// clear it.
+	// fx holds the pops, poofs, sparkles and hearts under way; setMap and
+	// waking from a nap clear it.
 	fx effects
 	// swingHit holds the enemies the swing under way has already hit, so
 	// each takes at most one hit per swing.
@@ -672,11 +674,13 @@ func (s *Scene) followWarp() error {
 // (see startSwing, updateEnemies and hurtCritter), each at most once per
 // tick. Each enemy a swing hits and the critter, when a hazard takes a petal,
 // get a pop of particles, and each defeated enemy a poof of flowers and
-// hearts; they age by f.DT every tick. On the tick a swing hits at least one
-// enemy a hitstop of hitstopTime starts: for the ticks it lasts the world
-// step is skipped, so the game clock, the critter, its swing, the enemies,
-// bosses, villagers and wild critters hold still, while the pops and poofs
-// keep ageing, the audio hears a tick without walking and the camera follows
+// hearts. Each item picked up sparkles where it lay, each pot heart picked
+// up sends up hearts, and a boss befriended by a paw gets both (see pickUp,
+// pickUpRevealed and feedBoss). Every burst ages by f.DT every tick. On the
+// tick a swing hits at least one enemy a hitstop of hitstopTime starts: for
+// the ticks it lasts the world step is skipped, so the game clock, the
+// critter, its swing, the enemies, bosses, villagers and wild critters hold
+// still, while the bursts keep ageing, the audio hears a tick without walking and the camera follows
 // the view size. A paw press during the hitstop is acted on in the first tick
 // after it, and the pointer's press state is left as it was, so a press made
 // during the hitstop still counts as one afterwards. It returns an error when
@@ -1295,8 +1299,8 @@ func (s *Scene) revealedShown(r potContent) bool {
 // pickUpRevealed picks up every shown heart or item a lifted pot left behind
 // that the critter's feet are within entity.PickupReach of, in the order
 // the pots were lifted. A heart restores one petal, never above the maximum,
-// and is used up even at full petals; an item goes to the picked sink as
-// pickUp hands it.
+// is used up even at full petals and sends up a hearts burst where it lay;
+// an item goes to the picked sink, with its sparkle, as pickUp hands it.
 func (s *Scene) pickUpRevealed() {
 	for i := range s.revealed {
 		r := &s.revealed[i]
@@ -1306,6 +1310,7 @@ func (s *Scene) pickUpRevealed() {
 		r.gone = true
 		if r.heart {
 			s.health.Heal(1)
+			s.fx.add(burstHearts, r.item.Pos)
 		} else {
 			s.pickUp(r.item)
 		}
@@ -1493,14 +1498,15 @@ func (s *Scene) pickUpUnderfoot() {
 	}
 }
 
-// pickUp marks it taken for the rest of this visit to the map and hands it
-// to the picked sink.
+// pickUp marks it taken for the rest of this visit to the map, hands it to
+// the picked sink and starts a sparkle burst where it lay.
 func (s *Scene) pickUp(it ItemSpawn) {
 	if s.taken == nil {
 		s.taken = make(map[int]bool)
 	}
 	s.taken[it.ObjectID] = true
 	s.itemPicked(s.mapName, it)
+	s.fx.add(burstSparkle, it.Pos)
 }
 
 // interact starts an interaction with n, replacing one not yet taken, and
@@ -1609,8 +1615,9 @@ func (s *Scene) updateBosses(swinging bool) {
 
 // feedBoss gives a berry to the nearest hungry boss whose feet are within
 // entity.InteractReach of the critter's, which makes it a friend, remembers
-// it in s.friends and tells the befriend sink once. It needs no berry from
-// any inventory. It returns false when no hungry boss is in reach.
+// it in s.friends, tells the befriend sink once and sends up a hearts burst
+// and a sparkle burst from the middle of its hurt-box. It needs no berry
+// from any inventory. It returns false when no hungry boss is in reach.
 func (s *Scene) feedBoss() bool {
 	var near *boss
 	best := 0.0
@@ -1628,6 +1635,9 @@ func (s *Scene) feedBoss() bool {
 		return false
 	}
 	s.friends[near.id] = true
+	middle := rectCenter(near.grub.HurtBox())
+	s.fx.add(burstHearts, middle)
+	s.fx.add(burstSparkle, middle)
 	if s.onBefriend != nil {
 		s.onBefriend(BossBefriended{Boss: near.id, Sticker: near.id})
 	}
