@@ -51,9 +51,9 @@ type Species struct {
 	// time.
 	ActiveAt []TimeOfDay `json:"activeAt"`
 	// Likes is the item id of the snack that befriends it.
-	Likes   string `json:"likes"`
-	Rarity  Rarity `json:"rarity"`
-	Sprite  string `json:"sprite"`
+	Likes  string `json:"likes"`
+	Rarity Rarity `json:"rarity"`
+	Sprite string `json:"sprite"`
 	// Ability is one of AbilityLight, AbilityPoint and AbilityFetch, or empty.
 	Ability string `json:"ability"`
 	Fact    Text   `json:"fact"`
