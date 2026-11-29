@@ -116,8 +116,8 @@ so 1 px in the drawing is 1 pixel in the exported PNG). UI art is measured in
 ## Shapes
 
 - **Build everything from simple shapes**: circles, ellipses and rounded
-  rectangles or rounded triangles, just like the placeholder critter's parts in
-  `internal/world/art.go`.
+  rectangles or rounded triangles, just like the style sheet's fox and the
+  playable critters built from it.
 - **Proportions**: big heads (about half the character's total height, roughly
   16 world pixels / 128 px across in a 32 by 32 box), compact round bodies
   (about 10 world pixels / 80 px across), small paws and feet at the bottom
@@ -595,6 +595,10 @@ and the hedgehog are recoloured copies of the fox with their own ears and tail
 | `bunny.svg` | 768 by 256 px | `#ead4aa` / `#c28569`, long ears, puff tail | as the fox | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` (the muzzle and nose are drawn inside `head`) | `body`, `head`, `ear_left`, `ear_right`, `tail` |
 | `hedgehog.svg` | 768 by 256 px | `#b86f50` / `#733e39`, cream face | as the fox, plus `spines` | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` (the muzzle and nose are drawn inside `head`) | `body`, `head`, `ear_left`, `ear_right`, `tail`, `spines` |
 
+The coat column is each species' first coat, the one its PNGs are drawn
+in; the game makes the other coats from them (see
+[Coats recolour the fur parts](#export)).
+
 The fox's muzzle and nose are their own parts because its rig,
 `assets/data/rigs/fox.json`, bobs them on its walk. The bunny's and
 hedgehog's rigs, `assets/data/rigs/bunny.json` and `hedgehog.json`, name no
@@ -701,21 +705,35 @@ worried brows and a tear, and a little frown.
 - A sticker or portrait becomes one PNG of its page at the mirrored path,
   `assets/sprites/stickers/<id>.png` or
   `assets/sprites/portraits/<id>_<face>.png`.
-- **The PNGs and part JSON are not committed.** Only the SVG sources are in
-  the repo. A human with Inkscape 1.x runs `make art` (see the checklist
-  below).
-- **The game still draws placeholders.** The player critter is built from
-  parts placed by its hand-written part sheet
-  `assets/sprites/critters/<id>/<id>.json` (fox, bunny or hedgehog), but
-  every part, like the villagers,
-  wild critters and enemies, is still a shape drawn in code in
-  `internal/world/art.go`. The dialogue box draws a placeholder head in code
-  instead of the portraits, and nothing in the game shows a sticker yet.
-  Follow-up work loads the exported art after a human has exported it.
-- **Exporting `fox.svg` replaces the hand-written `fox.json`.** The drawing
-  has every part the hand-written sheet and the rig `assets/data/rigs/fox.json`
-  name, so the rig works unchanged with the exported sheet. The same goes for
-  `bunny.svg` and `hedgehog.svg` and their hand-written sheets and rigs.
+- **The PNGs and part JSON are committed.** `make art` exported them from
+  the SVG sources, and a human with Inkscape 1.x runs it again after changing
+  a drawing (see the checklist below).
+- **The game draws the exported parts.** The playable critters, villagers,
+  wild critters, enemies and the boss are built from their part PNGs, placed
+  by their exported part sheets; no character is a shape drawn in code. The
+  bunny's and hedgehog's sheets, `assets/sprites/critters/bunny/bunny.json`
+  and `hedgehog/hedgehog.json`, are exported from `bunny.svg` and
+  `hedgehog.svg` like the fox's, not written by hand, and the rigs
+  `assets/data/rigs/fox.json`, `bunny.json` and `hedgehog.json` name only
+  parts those sheets have. The dialogue box shows the villagers' portraits;
+  the quest celebration still draws a placeholder head in code, and nothing
+  in the game shows a sticker yet.
+- **Coats recolour the fur parts.** A playable critter is drawn in the coat
+  of the table above, its species' first coat; the title also offers grey,
+  pink and yellow (the coats are listed in `internal/avatar`). For another
+  coat the game recolours the fur parts' PNGs once, when it loads them:
+  `body`, `head`, `ear_left`, `ear_right`, `tail`, `foot_left`, `foot_right`
+  and `spines`. A pixel close to the blend from the drawing's fill colour to
+  its outline colour becomes the same blend of the coat's fill and outline,
+  with its alpha kept. The fox's fur shade `#d77643` (its feet, far ear, ear
+  backs and a band on its tail) counts as fur too, part way along that
+  blend. Every other colour keeps its pixels: the eyes, the fox's cream belly,
+  `#e4a672` highlight and pink inner ears, and the hedgehog's cream face, dark
+  spines and peach and taupe feet. The `eyes`,
+  `eyes_closed`, `eyes_happy`, `muzzle` and `nose` parts are never
+  recoloured. So keep a playable critter's fur in its fill, its outline and
+  blends between them; a new fur shade off that blend stays as drawn in
+  every coat unless `internal/avatar` lists it.
 
 ### Lint
 
@@ -777,6 +795,12 @@ grumpy-not-scary; the checklist below is for that.
       `INKSCAPE=/path/to/inkscape` when it is not on `PATH`).
 - [ ] Run the game and check that the fox stands, blinks and walks with its
       exported parts.
+- [ ] Pick every coat of the fox, the bunny and the hedgehog on the title
+      and play a little with each: the fur and outline take the coat's
+      colours with no stray unrecoloured pixels, and the eyes, muzzle, nose,
+      cream belly or face and the hedgehog's spines keep theirs. If a coat
+      looks wrong, the fallback is one coat per species with the title's
+      colour step hidden.
 - [ ] Check the part PNGs and JSON in `assets/sprites/critters/<name>/`,
       `assets/sprites/npcs/<name>/` and `assets/sprites/enemies/<name>/`: one
       PNG for every part in the tables above, spare parts included, nothing
