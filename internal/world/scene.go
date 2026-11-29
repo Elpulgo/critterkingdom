@@ -260,6 +260,11 @@ type Scene struct {
 	// nil.
 	doorOpened func(mapName string, objectID int) bool
 	doorUnlock func(mapName string, objectID int) bool
+	// gateHolds, brambleCut and onBrambleCut are the sinks of WithGates;
+	// any may be nil.
+	gateHolds    func(itemID string) bool
+	brambleCut   func(mapName string, objectID int) bool
+	onBrambleCut func(mapName string, objectID int)
 
 	// pushTime is how long the critter has been steered, without a break,
 	// against the block on pushCell while facing pushFacing.
@@ -630,10 +635,19 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 }
 
 // boardStart returns how the board of m, loaded as name, starts: with the key
-// doors the doorOpened sink remembers open and the puzzles the puzzleSolved
-// sink remembers solved.
+// doors the doorOpened sink remembers open, the puzzles the puzzleSolved
+// sink remembers solved, the brambles the brambleCut sink remembers cut, and
+// wading when the gateHolds sink says the critter carries the Splash Boots.
 func (s *Scene) boardStart(name string, m *Map) BoardStart {
 	var start BoardStart
+	if s.brambleCut != nil {
+		for _, p := range m.Puzzles() {
+			if p.Kind == Bramble && s.brambleCut(name, p.ObjectID) {
+				start.CutBrambles = append(start.CutBrambles, p.ObjectID)
+			}
+		}
+	}
+	start.Wading = s.carries(SplashBootsItem)
 	if s.doorOpened != nil {
 		for _, p := range m.Puzzles() {
 			if p.Kind == Door && p.Key && s.doorOpened(name, p.ObjectID) {
@@ -657,8 +671,9 @@ func (s *Scene) boardStart(name string, m *Map) BoardStart {
 }
 
 // buildBoard builds the puzzle board of the current map, starting with the
-// puzzles the solved sink of WithPuzzles reports for it already solved and
-// the key doors the opened sink of WithDoors reports open, makes the board's
+// puzzles the solved sink of WithPuzzles reports for it already solved, the
+// key doors the opened sink of WithDoors reports open, and the brambles and
+// shallow water as WithGates has them (see boardStart), makes the board's
 // grid the scene's walls, forgets a push under way, drops a carried or flying
 // pot, forgets what lifted pots left behind and hands any puzzle solved by the map's own layout to
 // the onSolved sink. Whoever calls it gives the new walls to everything that
@@ -823,6 +838,7 @@ func (s *Scene) Update(f engine.Frame) error {
 	}
 	s.pickUpUnderfoot()
 	s.pickUpRevealed()
+	s.wadeWhenBooted()
 	s.updateWildCritters(f.DT)
 	if s.tapTarget != nil && !s.reachTapTarget() {
 		if _, walking := s.player.Target(); !walking {
@@ -1003,9 +1019,9 @@ func (s *Scene) push(c Cell, f entity.Facing) bool {
 }
 
 // pawPiece is a puzzle piece the paw can act on: a push block on the cell it
-// stands on now, a mushroom, a standing pot or a closed key door. It covers
-// the cells from at to last, both inclusive; only a door covers more than
-// one.
+// stands on now, a mushroom, a standing pot, a closed key door or a standing
+// bramble. It covers the cells from at to last, both inclusive; only a door
+// covers more than one.
 type pawPiece struct {
 	kind     PieceKind
 	objectID int
@@ -1036,6 +1052,11 @@ func (s *Scene) pieceInFront() (pawPiece, bool) {
 	for _, d := range s.board.doors {
 		if d.piece.Key && !d.open {
 			pieces = append(pieces, pawPiece{kind: Door, objectID: d.piece.ObjectID, at: d.piece.Min, last: d.piece.Max})
+		}
+	}
+	for _, br := range s.board.brambles {
+		if !br.cut {
+			pieces = append(pieces, pawPiece{kind: Bramble, objectID: br.piece.ObjectID, at: br.piece.Min, last: br.piece.Min})
 		}
 	}
 	if len(pieces) == 0 {
@@ -1281,9 +1302,11 @@ func (s *Scene) reachTapTarget() bool {
 // sink. With none of them in reach it feeds a hungry boss within
 // entity.InteractReach. When there is none of these it acts on the puzzle
 // piece in front of it (see pieceInFront): it pushes a block one cell the way
-// it faces, lights a mushroom, lifts a pot or asks to unlock a key door. A
-// block that cannot move, a mushroom of a solved puzzle, or a key door that
-// stays locked, is still what the paw acts on: nothing else happens. With no
+// it faces, lights a mushroom, lifts a pot, asks to unlock a key door or
+// cuts a bramble when the critter carries the Snippers. A block that cannot
+// move, a mushroom of a solved puzzle, a key door that stays locked, or a
+// bramble without the Snippers, is still what the paw acts on: nothing else
+// happens. With no
 // piece in front it sleeps when a bed is in front of it, or otherwise swings
 // the stick, aimed by combat.Aim along the facing at the live enemies. A
 // swing is not started while one is under way.
@@ -1317,6 +1340,8 @@ func (s *Scene) paw() {
 			s.lift(p.objectID, p.at)
 		case Door:
 			s.unlock(p.objectID)
+		case Bramble:
+			s.cut(p.objectID)
 		}
 		return
 	}
@@ -1418,6 +1443,35 @@ func (s *Scene) unlock(objectID int) {
 	if s.board.Unlock(objectID) {
 		s.planned = false
 	}
+}
+
+// carries reports whether the gateHolds sink of WithGates says the critter
+// carries the catalog item itemID; without the sink it carries nothing.
+func (s *Scene) carries(itemID string) bool {
+	return s.gateHolds != nil && s.gateHolds(itemID)
+}
+
+// cut cuts the standing bramble with object id objectID when the critter
+// carries the Snippers, and tells the onBrambleCut sink of WithGates.
+// Without the Snippers the bramble stays standing.
+func (s *Scene) cut(objectID int) {
+	if !s.carries(SnippersItem) || !s.board.Cut(objectID) {
+		return
+	}
+	s.planned = false
+	if s.onBrambleCut != nil {
+		s.onBrambleCut(s.mapName, objectID)
+	}
+}
+
+// wadeWhenBooted opens the shallow water of the current map once the critter
+// carries the Splash Boots; open water stays open for the life of the board.
+func (s *Scene) wadeWhenBooted() {
+	if len(s.board.water) == 0 || s.board.Wading() || !s.carries(SplashBootsItem) {
+		return
+	}
+	s.board.Wade()
+	s.planned = false
 }
 
 // throw throws the carried pot from the critter's feet the way it faces; the
@@ -2030,12 +2084,12 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 }
 
 // appendPieces adds the puzzle pieces near view to s.actors. Flower
-// switches, step tiles and open doors lie flat and go behind everything
-// else, wherever they are. Blocks, where they stand now, mushrooms,
-// paintings, standing pots, closed doors and the hearts and items lifted pots
-// left behind stand up, with their feet at the bottom edge of their cells.
-// A lifted pot is not among them; the pot in flight is, with its feet at the
-// point it flies at.
+// switches, step tiles, open doors and shallow water lie flat and go behind
+// everything else, wherever they are. Blocks, where they stand now,
+// mushrooms, paintings, standing pots, closed doors, standing brambles and
+// the hearts and items lifted pots left behind stand up, with their feet at
+// the bottom edge of their cells. A lifted pot and a cut bramble are not
+// among them; the pot in flight is, with its feet at the point it flies at.
 func (s *Scene) appendPieces(view geom.Rect) {
 	if s.board == nil || s.walls == nil || s.walls.TileSize <= 0 {
 		return
@@ -2055,7 +2109,11 @@ func (s *Scene) appendPieces(view geom.Rect) {
 			if !s.board.PotStanding(p.ObjectID) {
 				continue
 			}
-		case FlowerSwitch, StepTile:
+		case Bramble:
+			if !s.board.BrambleStanding(p.ObjectID) {
+				continue
+			}
+		case FlowerSwitch, StepTile, ShallowWater:
 			y = math.Inf(-1)
 		case Door:
 			if s.board.DoorOpen(p.ObjectID) {
@@ -2092,7 +2150,8 @@ func cellsRect(first, last Cell, t float64) geom.Rect {
 // drawPiece draws puzzle piece p, other than a push block, as the board has
 // it now: a switch on while a block stands on it, a mushroom lit or not, a
 // painting with the colours of its puzzle's mushrooms in order, a step tile
-// pressed or not, a standing pot, and a door open or closed.
+// pressed or not, a standing pot, a door open or closed, a standing bramble
+// in its props/bramble art, and shallow water.
 func (s *Scene) drawPiece(p PuzzlePiece) {
 	t := s.walls.TileSize
 	r := cellsRect(p.Min, p.Max, t)
@@ -2111,6 +2170,10 @@ func (s *Scene) drawPiece(p PuzzlePiece) {
 		drawPot(&s.pen, x+t/2, r.Max.Y-2)
 	case Door:
 		drawGate(&s.pen, x, y, r.Max.X-x, r.Max.Y-y, p.Key, s.board.DoorOpen(p.ObjectID))
+	case Bramble:
+		drawScenery(&s.pen, s.scenery, "", brambleType, x, y, t, t, p.Min.Col, p.Min.Row)
+	case ShallowWater:
+		drawShallowWater(&s.pen, x, y, r.Max.X-x, r.Max.Y-y)
 	}
 }
 

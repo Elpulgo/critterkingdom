@@ -248,6 +248,38 @@ func WithDoors(opened func(mapName string, objectID int) bool, unlock func(mapNa
 	}
 }
 
+// Catalog item ids of the gating items the scene asks the holds sink of
+// WithGates about.
+const (
+	// SnippersItem is the item that cuts brambles.
+	SnippersItem = "snippers"
+	// SplashBootsItem is the item that lets the critter wade through
+	// shallow water.
+	SplashBootsItem = "splash_boots"
+)
+
+// WithGates lets brambles be cut and shallow water be waded. holds is asked
+// whether the critter carries the catalog item itemID, SnippersItem or
+// SplashBootsItem. A paw with a standing bramble in front cuts it only when
+// holds(SnippersItem) says yes; the Snippers are not used up, and onCut is
+// then called once with the map's name and the bramble's Tiled object id.
+// Shallow water opens when the critter enters a map or wakes from a nap
+// while holds(SplashBootsItem) says yes, and on the first tick on the map
+// it says yes, such as the tick the boots are picked up; it then stays open
+// until the critter leaves the map. cut is asked, each time the critter
+// enters a map or wakes from a nap, whether the bramble with Tiled object id
+// objectID on the map mapName is already cut; such a bramble starts cut and
+// is not reported to onCut again. Without WithGates, or with holds nil,
+// brambles and shallow water always block; with cut nil every bramble
+// starts standing, and with onCut nil nobody is told of a cut.
+func WithGates(holds func(itemID string) bool, cut func(mapName string, objectID int) bool, onCut func(mapName string, objectID int)) Option {
+	return func(s *Scene) {
+		s.gateHolds = holds
+		s.brambleCut = cut
+		s.onBrambleCut = onCut
+	}
+}
+
 // WithStartAt resumes a saved game: NewScene puts the critter's feet at pos on
 // the start map, as Scene.Position reported them, instead of at the map's
 // first player_spawn. When the critter's feet box at pos would stick out of

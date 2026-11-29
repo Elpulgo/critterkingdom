@@ -382,6 +382,17 @@ func drawGate(p *pen, x, y, w, h float64, key, open bool) {
 	p.polygon(ink, cx-0.7, cy-0.5, cx+0.7, cy-0.5, cx+1, cy+2, cx-1, cy+2)
 }
 
+// drawShallowWater draws shallow water lying flat over the w by h rectangle
+// at x, y: a light, see-through blue with one pale ripple per cell row. It
+// is a placeholder until the outdoor tileset has a shallow-water tile.
+func drawShallowWater(p *pen, x, y, w, h float64) {
+	p.rect(x, y, w, h, fade(mix(waterDeep, white, 0.45), 0.7))
+	ripple := fade(white, 0.45)
+	for ry := y + 5; ry < y+h-2; ry += 16 {
+		p.rect(x+3, ry, w-6, 0.6, ripple)
+	}
+}
+
 // mix returns the opaque colour f of the way from a to b.
 func mix(a, b color.NRGBA, f float64) color.NRGBA {
 	lerp := func(x, y uint8) uint8 {
