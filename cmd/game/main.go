@@ -182,14 +182,21 @@ func main() {
 		log.Print(err)
 	}
 	if opts.title {
-		// The title's settings error is the one already logged above.
-		titleScene, _ := title.NewScene(font, store, i18n.T, sound, func(slot int, c save.Critter) {
+		titleScene, err := title.NewScene(font, store, i18n.T, sound, func(slot int, c save.Critter) {
 			hud, err := plays.start(slot, c)
 			if err != nil {
 				log.Fatal(err)
 			}
 			stack.SetBase(hud)
-		}, title.WithNamePrompt(namePrompt()))
+		},
+			title.WithImages(uiImages),
+			title.WithCritters(assets.LoadCharacter, assets.LoadCharacterImages),
+			title.WithNamePrompt(namePrompt()))
+		// A title comes back with an error only for missing art; a settings
+		// error comes with the title, and is the one already logged above.
+		if titleScene == nil {
+			log.Fatal(err)
+		}
 		stack.SetBase(titleScene)
 	} else {
 		hud, err := plays.start(skipSlot, save.Critter{})

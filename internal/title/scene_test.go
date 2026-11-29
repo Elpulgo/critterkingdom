@@ -1,6 +1,9 @@
 package title_test
 
 import (
+	"maps"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -40,11 +43,36 @@ func newScene(t *testing.T, store save.Store, lookup func(string) string, opts .
 		t.Fatalf("LoadFont: %v", err)
 	}
 	got := &started{}
+	opts = append([]title.Option{title.WithImages(uiImages(t)), title.WithCritters(assets.LoadCharacter, assets.LoadCharacterImages)}, opts...)
 	s, err := title.NewScene(font, store, lookup, nil, got.start, opts...)
 	if err != nil {
 		t.Fatalf("NewScene: %v", err)
 	}
 	return s, got
+}
+
+// loadUIImages decodes the game's interface images once for all the tests.
+var loadUIImages = sync.OnceValues(func() (map[string]*ebiten.Image, error) {
+	images, err := assets.LoadUIImages()
+	if err != nil {
+		return nil, err
+	}
+	ready := make(map[string]*ebiten.Image, len(images))
+	for name, img := range images {
+		ready[name] = ebiten.NewImageFromImage(img)
+	}
+	return ready, nil
+})
+
+// uiImages returns a copy of the game's interface images, as the game
+// gives them to the title.
+func uiImages(t *testing.T) map[string]*ebiten.Image {
+	t.Helper()
+	images, err := loadUIImages()
+	if err != nil {
+		t.Fatalf("LoadUIImages: %v", err)
+	}
+	return maps.Clone(images)
 }
 
 // useStrings installs the game's string tables, starting in Swedish, for
@@ -260,5 +288,25 @@ func TestScene_EveryTextItShowsIsInBothStringTables(t *testing.T) {
 				t.Errorf("the title shows %q, which has no text in %s.json", key, lang)
 			}
 		}
+	}
+}
+
+func TestScene_ATitleMissingOneOfItsImagesIsRefusedWithThatImagesName(t *testing.T) {
+	font, err := assets.LoadFont()
+	if err != nil {
+		t.Fatalf("LoadFont: %v", err)
+	}
+	for _, name := range []string{"panel", "button", "button_pressed", "logo", "icons/flag_sv_64", "icons/flag_en_64", "arrow_next"} {
+		t.Run(name, func(t *testing.T) {
+			images := uiImages(t)
+			delete(images, name)
+
+			s, err := title.NewScene(font, save.FileStore{Dir: t.TempDir()}, i18n.T, nil, func(int, save.Critter) {},
+				title.WithImages(images), title.WithCritters(assets.LoadCharacter, assets.LoadCharacterImages))
+
+			if s != nil || err == nil || !strings.Contains(err.Error(), `"`+name+`"`) {
+				t.Fatalf("NewScene without %q gave scene %v and error %v; want no scene and an error naming it", name, s != nil, err)
+			}
+		})
 	}
 }

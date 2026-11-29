@@ -1,18 +1,25 @@
 package title
 
 import (
+	"errors"
+	"fmt"
+	"image"
 	"log"
+	"slices"
 	"unicode"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
+	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/avatar"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
 	"github.com/Elpulgo/critterkingdom/internal/save"
+	"github.com/Elpulgo/critterkingdom/internal/ui"
+	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
 // TapSound is the sound effect a title button plays when it is pressed.
@@ -70,6 +77,23 @@ type Scene struct {
 	started bool
 
 	logoFace, headingFace, labelFace, nameFace *text.GoTextFace
+
+	// images are the interface images given with WithImages, and panel,
+	// button and buttonPressed the panel and button images cut for
+	// stretching.
+	images                       map[string]*ebiten.Image
+	panel, button, buttonPressed ui.NineSlice
+
+	// loadCharacter and loadImages are the loaders given with WithCritters.
+	// characters holds each playable species' character and parts its
+	// part images as exported, both loaded by NewScene, and previews the
+	// coat-swapped images ready to draw, made the first time a species and
+	// coat is drawn, keyed by previewKey.
+	loadCharacter world.CharacterLoader
+	loadImages    world.CharacterImageLoader
+	characters    map[string]anim.Character
+	parts         map[string]map[string]image.Image
+	previews      map[string]map[string]*ebiten.Image
 }
 
 // A Scene is a base scene of the stack.
@@ -87,13 +111,34 @@ func WithNamePrompt(ask func(message string) (name string, ok bool)) Option {
 	return func(s *Scene) { s.askName = ask }
 }
 
+// WithImages gives the title the interface images it draws, as
+// assets.LoadUIImages loads them: the panel, button and pressed button
+// images, the logo, the Swedish and English flags and the "next" arrow,
+// which turned round is the back arrow and on Continue the play arrow.
+func WithImages(images map[string]*ebiten.Image) Option {
+	return func(s *Scene) { s.images = images }
+}
+
+// WithCritters gives the title the loaders of the playable critters'
+// characters and part images, assets.LoadCharacter and
+// assets.LoadCharacterImages in the game. The critters on Continue, the
+// slots and the species buttons are drawn from them as the world draws the
+// critter, in their coats.
+func WithCritters(load world.CharacterLoader, loadImages world.CharacterImageLoader) Option {
+	return func(s *Scene) { s.loadCharacter, s.loadImages = load, loadImages }
+}
+
 // NewScene returns the title over the slots and settings in store. font is
 // the game's font and text looks up string-table keys in the player's
 // language, i18n.T in the game. sounds plays TapSound and may be nil. start
-// is called once a game should start.
+// is called once a game should start. The title's art is required: opts
+// must hold WithImages and WithCritters.
 //
-// Settings that cannot be read are replaced by the defaults and the error is
-// returned for logging; the scene is usable either way.
+// A title whose art is incomplete is refused: NewScene returns nil and an
+// error naming the missing image, or the species whose character or part
+// images do not load. Settings that cannot be read are replaced by the
+// defaults and the error is returned for logging with the scene, which is
+// usable.
 func NewScene(font *text.GoTextFaceSource, store save.Store, text func(key string) string, sounds Sounds, start func(slot int, c save.Critter), opts ...Option) (*Scene, error) {
 	m, err := New(store)
 	s := &Scene{
@@ -110,8 +155,80 @@ func NewScene(font *text.GoTextFaceSource, store save.Store, text func(key strin
 	for _, opt := range opts {
 		opt(s)
 	}
+	if artErr := s.prepareArt(); artErr != nil {
+		return nil, fmt.Errorf("title: %w", artErr)
+	}
 	return s, err
 }
+
+// prepareArt checks that every image the title draws is there, cuts the
+// panel and button images for stretching, and loads every playable
+// species' character and part images, readying each in its first coat.
+func (s *Scene) prepareArt() error {
+	if err := engine.ValidateImages(s.images, titleImages...); err != nil {
+		return err
+	}
+	for _, c := range []struct {
+		name string
+		dst  *ui.NineSlice
+	}{{panelImage, &s.panel}, {buttonImage, &s.button}, {buttonPressedImage, &s.buttonPressed}} {
+		n, err := ui.NewNineSlice(s.images[c.name])
+		if err != nil {
+			return fmt.Errorf("image %q: %w", c.name, err)
+		}
+		*c.dst = n
+	}
+	if s.loadCharacter == nil || s.loadImages == nil {
+		return errors.New("no critter art: WithCritters is required")
+	}
+	s.characters = make(map[string]anim.Character)
+	s.parts = make(map[string]map[string]image.Image)
+	s.previews = make(map[string]map[string]*ebiten.Image)
+	for _, species := range avatar.Species() {
+		character, err := s.loadCharacter(species)
+		if err != nil {
+			return fmt.Errorf("critter %q: %w", species, err)
+		}
+		parts, err := s.loadImages(character)
+		if err != nil {
+			return fmt.Errorf("critter %q images: %w", species, err)
+		}
+		coat := avatar.Coat(species, "").ID
+		ready, err := world.CritterImages(character.Layout, parts, species, coat)
+		if err != nil {
+			return fmt.Errorf("critter %q: %w", species, err)
+		}
+		s.characters[species], s.parts[species] = character, parts
+		s.previews[previewKey(species, coat)] = ready
+	}
+	return nil
+}
+
+// preview returns the character of species and its part images in the coat
+// coatID, ready to draw; the images are made the first time. An unknown
+// species is the fox and an unknown coat the species' first coat. The
+// images are nil when they cannot be made, which NewScene's check of the
+// first coats rules out.
+func (s *Scene) preview(species, coatID string) (anim.Character, map[string]*ebiten.Image) {
+	if !slices.Contains(avatar.Species(), species) {
+		species = avatar.Fox
+	}
+	coat := avatar.Coat(species, coatID).ID
+	key := previewKey(species, coat)
+	images, ok := s.previews[key]
+	if !ok {
+		var err error
+		if images, err = world.CritterImages(s.characters[species].Layout, s.parts[species], species, coat); err != nil {
+			log.Printf("title: critter %q in coat %q: %v", species, coat, err)
+		}
+		// A failure is kept too, so it is logged once.
+		s.previews[key] = images
+	}
+	return s.characters[species], images
+}
+
+// previewKey is the key of a species' coat in Scene.previews.
+func previewKey(species, coat string) string { return species + "/" + coat }
 
 // Modal reports true: the title takes all the input, so the touch controls
 // stay away while it is up.
