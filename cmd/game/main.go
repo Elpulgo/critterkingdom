@@ -14,6 +14,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/audio"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
+	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
 	"github.com/Elpulgo/critterkingdom/internal/save"
@@ -109,12 +110,15 @@ func main() {
 	// scene is filled in once it exists; the autosaver reads its position
 	// only when it flushes, after a tick, never while NewScene runs.
 	var scene *world.Scene
+	// presetName is the picked age preset's name the autosaver writes to the
+	// slot, "" while none is picked; it starts as the slot's saved one.
+	presetName := loaded.preset
 	var autosaver *save.Autosaver
 	markSavePoint := func() {}
 	if loaded.autosave {
-		autosaver = save.NewAutosaver(store, slotKey, func() save.SaveGame {
-			return save.Capture(loaded.critter, play, scene.Position)
-		})
+		autosaver = newSlotAutosaver(store, slotKey, loaded.critter, play,
+			func() (string, geom.Vec) { return scene.Position() },
+			func() string { return presetName })
 		markSavePoint = autosaver.MarkDirty
 	}
 	play.OnSavePoint(markSavePoint)

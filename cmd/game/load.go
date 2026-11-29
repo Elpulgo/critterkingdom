@@ -23,6 +23,10 @@ type playthrough struct {
 	// critter is the slot's critter, written back unchanged on every
 	// autosave; the zero value for a new game.
 	critter save.Critter
+	// preset is the age preset saved in the slot, by its combat.Preset name,
+	// as the save holds it; "" for an empty slot, an unusable save, or a save
+	// in which no preset has been picked yet.
+	preset string
 	// startMap is the map the game starts on.
 	startMap string
 	// startAt is the saved feet position on startMap; it holds only when
@@ -103,6 +107,7 @@ func readSlot(store save.Store, key string, quests []quest.Definition, items *in
 	}
 	if sg.Progress == nil {
 		p.critter = sg.Critter
+		p.preset = sg.Preset
 		p.autosave = true
 		return p
 	}
@@ -113,6 +118,7 @@ func readSlot(store save.Store, key string, quests []quest.Definition, items *in
 	}
 	p.session = play
 	p.critter = sg.Critter
+	p.preset = sg.Preset
 	p.startMap = sg.Progress.Map
 	p.startAt = geom.Vec{X: sg.Progress.X, Y: sg.Progress.Y}
 	p.resume = true

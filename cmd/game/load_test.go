@@ -173,3 +173,92 @@ func TestLoadPlaythrough_AnUnusableSaveIsNeverOverwrittenWithoutACopy(t *testing
 		})
 	}
 }
+
+func TestLoadPlaythrough_TheSlotsPickedPresetComesBackOnLoad_AndSurvivesTheNextAutosave(t *testing.T) {
+	quests, items := shippedContent(t)
+	pip := save.Critter{Name: "Pip", Species: "fox", Colour: "red"}
+
+	tests := []struct {
+		name  string
+		saved save.SaveGame
+	}{
+		{
+			name:  "a game in progress",
+			saved: save.SaveGame{Critter: pip, Progress: &save.Progress{Map: "meadow", X: 312.5, Y: 148, Session: hatAndBerries}, Preset: "little-explorer"},
+		},
+		{
+			name:  "a save with only a critter",
+			saved: save.SaveGame{Critter: pip, Preset: "little-explorer"},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			store := save.FileStore{Dir: t.TempDir()}
+			if err := save.Write(store, "slot1", tc.saved); err != nil {
+				t.Fatalf("Write(slot1): %v", err)
+			}
+
+			first := loadPlaythrough(store, "slot1", "", quests, items)
+			if first.preset != "little-explorer" {
+				t.Fatalf("preset after loading = %q, want %q", first.preset, "little-explorer")
+			}
+			autosaver := newSlotAutosaver(store, "slot1", first.critter, first.session,
+				func() (string, geom.Vec) { return "meadow", geom.Vec{X: 312.5, Y: 148} },
+				func() string { return first.preset })
+			autosaver.MarkDirty()
+			if err := autosaver.Flush(); err != nil {
+				t.Fatalf("Flush: %v", err)
+			}
+			again := loadPlaythrough(store, "slot1", "", quests, items)
+
+			if again.preset != "little-explorer" {
+				t.Errorf("preset after an autosave = %q, want %q", again.preset, "little-explorer")
+			}
+			if again.startMap != "meadow" || again.startAt != (geom.Vec{X: 312.5, Y: 148}) || !again.resume {
+				t.Errorf("start after an autosave = %q at %+v (resume %v), want meadow at (312.5, 148) resumed", again.startMap, again.startAt, again.resume)
+			}
+			if got := again.session.Snapshot(); !reflect.DeepEqual(got, first.session.Snapshot()) {
+				t.Errorf("session after an autosave = %+v, want %+v", got, first.session.Snapshot())
+			}
+		})
+	}
+}
+
+func TestLoadPlaythrough_ASlotWithNoPickedPresetLoadsWithNone(t *testing.T) {
+	quests, items := shippedContent(t)
+	tests := []struct {
+		name string
+		data []byte // nil leaves the slot empty
+	}{
+		{name: "an empty slot"},
+		{name: "a version 1 save from before presets", data: []byte(`{"version":1,"name":"Pip","species":"fox","colour":"red"}`)},
+		{
+			name: "a version 2 save from before presets",
+			data: []byte(`{"version":2,"critter":{"name":"Pip","species":"fox","colour":"red"},` +
+				`"progress":{"map":"meadow","x":1,"y":2,"session":{"quests":{"quests":{}},"inventory":{"items":{}},"picked":[]}}}`),
+		},
+		{
+			// The save is moved aside and a new game starts, so its preset
+			// must not carry over to the new game.
+			name: "a save the items refuse, even with a preset in it",
+			data: []byte(`{"version":2,"critter":{"name":"Pip"},"preset":"little-explorer",` +
+				`"progress":{"map":"meadow","x":1,"y":2,"session":{"quests":{"quests":{}},"inventory":{"items":{"golden_acorn":1}},"picked":[]}}}`),
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			store := save.FileStore{Dir: t.TempDir()}
+			if tc.data != nil {
+				if err := store.Save("slot1", tc.data); err != nil {
+					t.Fatalf("Save(slot1): %v", err)
+				}
+			}
+
+			got := loadPlaythrough(store, "slot1", "", quests, items)
+
+			if got.preset != "" {
+				t.Errorf("preset = %q, want none picked", got.preset)
+			}
+		})
+	}
+}
