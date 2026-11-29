@@ -71,6 +71,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	potDrops, err := assets.LoadPotDrops()
+	if err != nil {
+		log.Fatal(err)
+	}
 	dialogues, err := assets.LoadDialogues()
 	if err != nil {
 		log.Fatal(err)
@@ -165,6 +169,7 @@ func main() {
 				}
 			},
 		),
+		world.WithPots(potDrops),
 		world.WithAreaEntered(func(mapName string) {
 			play.EnterArea(mapName)
 			markSavePoint()

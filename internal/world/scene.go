@@ -200,8 +200,8 @@ type Scene struct {
 	itemPicked func(mapName string, it ItemSpawn)
 	taken      map[int]bool
 	// dropRNG and dropPicked are the generator and sink of WithDrops; with
-	// dropRNG nil no drops are rolled. drops holds what defeated enemies left
-	// on the current map since the critter entered it.
+	// dropRNG nil no drops are rolled. drops holds what defeated enemies and
+	// broken pots left on the current map since the critter entered it.
 	dropRNG    *rand.Rand
 	dropPicked func(itemID string)
 	drops      []groundDrop

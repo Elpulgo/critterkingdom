@@ -35,6 +35,8 @@ type content struct {
 	items    map[string]inventory.Item
 	critters []critter.Species
 	enemies  []combat.EnemyDef
+	// potDrops is the drop table every breakable pot rolls.
+	potDrops []combat.Drop
 	// maps holds the villagers placed on each embedded map, keyed by map
 	// name.
 	maps map[string][]world.NPCSpawn
@@ -67,6 +69,9 @@ func loadContent(t *testing.T) content {
 	}
 	if c.enemies, err = assets.LoadEnemies(); err != nil {
 		t.Fatalf("LoadEnemies: %v", err)
+	}
+	if c.potDrops, err = assets.LoadPotDrops(); err != nil {
+		t.Fatalf("LoadPotDrops: %v", err)
 	}
 	names, err := assets.MapNames()
 	if err != nil {
@@ -165,6 +170,7 @@ func lintedFiles(t *testing.T) map[string]bool {
 		"critters.json":        true, // assets.LoadCritters
 		"data/items.json":      true, // assets.LoadItems
 		"data/enemies.json":    true, // assets.LoadEnemies
+		"data/pots.json":       true, // assets.LoadPotDrops
 		"data/strings/sv.json": true, // assets.LoadStringTables
 		"data/strings/en.json": true,
 	}

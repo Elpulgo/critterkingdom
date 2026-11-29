@@ -17,7 +17,8 @@ const (
 	pickupSound      = "pickup"
 )
 
-// groundDrop is one thing a defeated enemy left behind on the current map:
+// groundDrop is one thing a defeated enemy or a broken pot left behind on the
+// current map:
 // its item id and where it lies, in world pixels.
 type groundDrop struct {
 	itemID string
