@@ -3,6 +3,7 @@ package combat_test
 import (
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/combat"
@@ -50,5 +51,44 @@ func TestRollDrops_AnEmptyTableDropsNothingAndLeavesTheGeneratorUntouched(t *tes
 		if got, want := rng.Float64(), rand.New(rand.NewPCG(1, 0)).Float64(); got != want {
 			t.Errorf("after RollDrops(%v) the next draw is %v, want the first draw %v", table, got, want)
 		}
+	}
+}
+
+func TestParsePotDrops_ABrokenDropIsRefusedNamingTheDrop(t *testing.T) {
+	tests := []struct {
+		name string
+		drop string
+		want []string
+	}{
+		{"chance of 0", `{"item": "berry", "chance": 0}`, []string{"pots", "drop 1", `"berry"`, "chance"}},
+		{"chance above 1", `{"item": "berry", "chance": 1.01}`, []string{"pots", "drop 1", `"berry"`, "chance"}},
+		{"empty item", `{"item": "", "chance": 0.2}`, []string{"pots", "drop 1", "empty item"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			data := `{"drops": [{"item": "heart", "chance": 0.5}, ` + tc.drop + `]}`
+
+			drops, err := combat.ParsePotDrops([]byte(data))
+
+			if err == nil {
+				t.Fatalf("ParsePotDrops(%s) = %v, nil; want an error", data, drops)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error %q does not name %s", err, w)
+				}
+			}
+		})
+	}
+}
+
+func TestParsePotDrops_AValidTableIsReturnedInOrder(t *testing.T) {
+	drops, err := combat.ParsePotDrops([]byte(`{"drops": [{"item": "heart", "chance": 0.5}, {"item": "berry", "chance": 1}]}`))
+	if err != nil {
+		t.Fatalf("ParsePotDrops: %v", err)
+	}
+	want := []combat.Drop{{Item: "heart", Chance: 0.5}, {Item: "berry", Chance: 1}}
+	if !slices.Equal(drops, want) {
+		t.Errorf("ParsePotDrops = %v, want %v", drops, want)
 	}
 }

@@ -8,7 +8,7 @@ import "embed"
 // maps/*.tmj (village, house, meadow, dark_test, testroom with one of each
 // enemy, and grubroom with the Grumbling Grub), which internal/assets.MapNames
 // lists, the item catalog data/items.json, the enemy definitions
-// data/enemies.json, the string tables data/strings/sv.json and
+// data/enemies.json, the pot drop table data/pots.json, the string tables data/strings/sv.json and
 // data/strings/en.json, critters.json, the fox's character data
 // data/rigs/fox.json with its exported part sheet and PNGs in
 // sprites/critters/fox/, villager parts and portraits in sprites/, scenery
