@@ -155,6 +155,16 @@ func main() {
 				}
 			},
 		),
+		// One generator, seeded once from the runtime's random source, rolls
+		// every drop table for the whole run.
+		world.WithDrops(
+			rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
+			func(itemID string) {
+				if err := play.CollectDrop(itemID); err != nil {
+					log.Printf("pick up dropped %q: %v", itemID, err)
+				}
+			},
+		),
 		world.WithAreaEntered(func(mapName string) {
 			play.EnterArea(mapName)
 			markSavePoint()
