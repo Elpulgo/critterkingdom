@@ -202,3 +202,13 @@ func WithDrops(rng *rand.Rand, picked func(itemID string)) Option {
 		s.dropPicked = picked
 	}
 }
+
+// WithPots gives the scene the drop table every breakable pot rolls when a
+// swing breaks it, with the WithDrops generator; each dropped item lies at the
+// pot's centre like an enemy's drops. Without WithPots, or without
+// WithDrops, pots still stand, block their cell and break, but drop nothing.
+func WithPots(drops []combat.Drop) Option {
+	return func(s *Scene) {
+		s.potDrops = drops
+	}
+}

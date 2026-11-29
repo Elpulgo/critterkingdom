@@ -205,6 +205,10 @@ type Scene struct {
 	dropRNG    *rand.Rand
 	dropPicked func(itemID string)
 	drops      []groundDrop
+	// potDrops is the WithPots drop table, and pots the state of each of the
+	// current map's pots on this visit, in the order of Map.Pots.
+	potDrops []combat.Drop
+	pots     []potState
 	// onAreaEntered, when set, is told the name of each map the critter
 	// arrives on.
 	onAreaEntered func(mapName string)
@@ -448,14 +452,15 @@ func (s *Scene) validateVillagerArt(m *Map) error {
 
 // setMap makes m, loaded as name, the scene's map, with the critter entering
 // it at entrance and enemies and bosses as its enemies and bosses. Its
-// collision grid stops them and the villagers, its rooms start open and not
-// cleared, none of its checkpoints is touched yet, and its music track is
+// collision grid stops them and the villagers, its pots stand whole and
+// solid, its rooms start open and not cleared, none of its checkpoints is touched yet, and its music track is
 // asked for. It tells the area sink that the critter arrived on name when
 // arrived is true.
 func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy, bosses []boss, arrived bool) {
 	size := m.Size()
 	s.mapName = name
 	s.resetRooms(m, enemies) // before s.m changes: it opens the old map's doors
+	s.resetPots(m)           // likewise for the old map's pots
 	s.m = m
 	if s.audio != nil {
 		s.audio.SetMusic(m.Music)
@@ -533,7 +538,8 @@ func (s *Scene) followWarp() error {
 // when its feet end the tick inside a warp, and picks up every shown item and
 // ground drop its feet are then within entity.PickupReach of. A swing under
 // way hits every enemy its box touches, once per swing, and a sulking boss it touches (see
-// updateBosses), and the critter's animator
+// updateBosses), breaks every whole pot it touches (see breakPots), and the
+// critter's animator
 // shows the swing until it ends. Enemy and boss hazards touching the critter
 // take its petals, after which the animator shows the hurt action for the
 // invulnerability second (a swing takes its place while under way). From the
@@ -597,6 +603,7 @@ func (s *Scene) Update(f engine.Frame) error {
 	}
 	s.updateEnemies(swinging)
 	s.updateBosses(swinging)
+	s.breakPots(swinging)
 	s.updateRooms()
 	s.touchCheckpoint()
 	if s.health.Napping() {
@@ -1128,8 +1135,8 @@ func (s *Scene) NightTint() bool {
 	return s.timeOfDay == critter.Night && !s.m.Dark
 }
 
-// DrawWorld draws the ground and decor layers, room doors, props, checkpoint
-// sunflowers, items, ground drops, villagers, wild critters, enemies and
+// DrawWorld draws the ground and decor layers, room doors, props, whole pots,
+// checkpoint sunflowers, items, ground drops, villagers, wild critters, enemies and
 // bosses back to front by the Y of their feet (see drawOrder), then the
 // enemies' spores, the bosses' glow-blobs and the above layer. Night tint
 // and map darkness are drawn over the world.
@@ -1148,6 +1155,8 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 		switch a.kind {
 		case actorProp:
 			drawProp(&s.pen, s.scenery, s.m, props.Objects[a.i], elapsed)
+		case actorPot:
+			s.drawPot(s.pots[a.i].pot)
 		case actorCheckpoint:
 			drawSunflowerAt(&s.pen, s.scenery, s.checkpoint.areas[a.i], s.m.TileSize)
 		case actorPlayer:
@@ -1202,21 +1211,23 @@ const (
 	actorItem
 	actorCheckpoint
 	actorDrop
+	actorPot
 )
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
-// s.wild, s.enemies, s.bosses, the objects of the props layer, the map's
-// items, checkpoint areas or s.drops, and the Y of its feet.
+// s.wild, s.enemies, s.bosses, the objects of the props layer, s.pots, the
+// map's items, checkpoint areas or s.drops, and the Y of its feet.
 type actor struct {
 	kind actorKind
 	i    int
 	y    float64
 }
 
-// drawOrder returns props, checkpoint sunflowers, shown items, ground drops,
-// villagers, wild critters, enemies and bosses near view and the critter,
-// ordered by the Y of their feet. Flat props go behind everything else; at
-// the same Y items and drops draw over props and sunflowers, characters over
+// drawOrder returns props, whole pots, checkpoint sunflowers, shown items,
+// ground drops, villagers, wild critters, enemies and bosses near view and the
+// critter, ordered by the Y of their feet (a pot's is the bottom of its cell).
+// Flat props go behind everything else; at the same Y items and drops draw
+// over props, pots and sunflowers, characters over
 // them, and the critter over other characters. The returned slice is reused
 // by the next call.
 func (s *Scene) drawOrder(view geom.Rect) []actor {
@@ -1235,6 +1246,11 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 				y = math.Inf(-1) // under everything, wherever it stands
 			}
 			s.actors = append(s.actors, actor{kind: actorProp, i: i, y: y})
+		}
+	}
+	for i, p := range s.pots {
+		if !p.broken && rectsOverlap(p.pot.Cell, view.Inset(-reach)) {
+			s.actors = append(s.actors, actor{kind: actorPot, i: i, y: p.pot.Cell.Max.Y})
 		}
 	}
 	for i, a := range s.checkpoint.areas {
