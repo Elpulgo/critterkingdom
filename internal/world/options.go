@@ -2,6 +2,7 @@ package world
 
 import (
 	"image"
+	"math/rand/v2"
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
@@ -186,5 +187,18 @@ func WithStartAt(pos geom.Vec) Option {
 	return func(s *Scene) {
 		s.startAt = pos
 		s.resume = true
+	}
+}
+
+// WithDrops lets defeated enemies leave things behind: on the tick an enemy
+// is defeated, its definition's drop table is rolled with rng (see
+// combat.RollDrops) and each dropped item lies where the enemy stood until
+// the critter walks over it or leaves the map. A heart restores one petal;
+// every other item id is handed to picked, once, when the critter walks over
+// it. Without WithDrops, or with a nil rng, nothing is rolled or shown.
+func WithDrops(rng *rand.Rand, picked func(itemID string)) Option {
+	return func(s *Scene) {
+		s.dropRNG = rng
+		s.dropPicked = picked
 	}
 }

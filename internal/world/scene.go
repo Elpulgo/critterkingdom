@@ -199,6 +199,12 @@ type Scene struct {
 	itemShown  func(mapName string, it ItemSpawn) bool
 	itemPicked func(mapName string, it ItemSpawn)
 	taken      map[int]bool
+	// dropRNG and dropPicked are the generator and sink of WithDrops; with
+	// dropRNG nil no drops are rolled. drops holds what defeated enemies left
+	// on the current map since the critter entered it.
+	dropRNG    *rand.Rand
+	dropPicked func(itemID string)
+	drops      []groundDrop
 	// onAreaEntered, when set, is told the name of each map the critter
 	// arrives on.
 	onAreaEntered func(mapName string)
@@ -304,7 +310,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 	}
 	if rendering || s.uiImages != nil {
-		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/berry_64", "icons/hat_64", "icons/star_64", "icons/stick_64", "icons/speech_32"); err != nil {
+		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/berry_64", "icons/hat_64", "icons/star_64", "icons/stick_64", "icons/speech_32", "icons/heart_64"); err != nil {
 			return nil, fmt.Errorf("world UI art: %w", err)
 		}
 	}
@@ -482,6 +488,8 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 		}
 	}
 	clear(s.taken)
+	clear(s.drops)
+	s.drops = s.drops[:0]
 	if arrived && s.onAreaEntered != nil {
 		s.onAreaEntered(name)
 	}
@@ -522,9 +530,9 @@ func (s *Scene) followWarp() error {
 // camera by one tick, starts an interaction when the critter reaches a
 // villager it was tapped towards, swings at an enemy it was tapped towards
 // once in reach until the enemy is defeated, moves the critter to another map
-// when its feet end the tick inside a warp, and picks up every shown item its
-// feet are then within entity.PickupReach of. A swing under way hits every
-// enemy its box touches, once per swing, and a sulking boss it touches (see
+// when its feet end the tick inside a warp, and picks up every shown item and
+// ground drop its feet are then within entity.PickupReach of. A swing under
+// way hits every enemy its box touches, once per swing, and a sulking boss it touches (see
 // updateBosses), and the critter's animator
 // shows the swing until it ends. Enemy and boss hazards touching the critter
 // take its petals, after which the animator shows the hurt action for the
@@ -565,6 +573,7 @@ func (s *Scene) Update(f engine.Frame) error {
 		return err
 	}
 	s.pickUpUnderfoot()
+	s.pickUpDrops()
 	s.updateWildCritters(f.DT)
 	if s.tapTarget != nil && !s.reachTapTarget() {
 		if _, walking := s.player.Target(); !walking {
@@ -966,7 +975,8 @@ func (s *Scene) TakeInteraction() (Interaction, bool) {
 // swing has not hit it yet, lets each hazard that touches the critter's
 // hurt-box hit it for the enemy's damage, recording the time of a hit that
 // takes petals for the hurt action, and of one that takes the last petal for
-// the nap, and drops the enemies that have run off after their defeat.
+// the nap, rolls the drops of each enemy on the tick it is defeated (see
+// rollDrops), and drops the enemies that have run off after their defeat.
 func (s *Scene) updateEnemies(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
@@ -974,8 +984,12 @@ func (s *Scene) updateEnemies(swinging bool) {
 	for _, e := range s.enemies {
 		e.Update(s.player.Pos, s.walkable)
 		if swinging && !slices.Contains(s.swingHit, e) && combat.Overlap(e.HurtBox(), swing) {
+			wasDefeated := e.Defeated()
 			if e.Hit(swingDamage) {
 				s.swingHit = append(s.swingHit, e)
+			}
+			if !wasDefeated && e.Defeated() {
+				s.rollDrops(e.Def().Drops, e.Pos)
 			}
 		}
 		for _, h := range e.Hazards() {
@@ -1115,10 +1129,10 @@ func (s *Scene) NightTint() bool {
 }
 
 // DrawWorld draws the ground and decor layers, room doors, props, checkpoint
-// sunflowers, items, villagers, wild critters, enemies and bosses back to
-// front by the Y of their feet (see drawOrder), then the enemies' spores, the
-// bosses' glow-blobs and the above layer. Night tint and map darkness are
-// drawn over the world.
+// sunflowers, items, ground drops, villagers, wild critters, enemies and
+// bosses back to front by the Y of their feet (see drawOrder), then the
+// enemies' spores, the bosses' glow-blobs and the above layer. Night tint
+// and map darkness are drawn over the world.
 func (s *Scene) DrawWorld(c engine.Canvas) {
 	c.Image.Fill(ink)
 	s.pen.begin(c, s.camera)
@@ -1158,7 +1172,10 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 			s.drawGrub(s.bosses[a.i].grub)
 		case actorItem:
 			it := s.m.items[a.i]
-			s.drawItem(it)
+			s.drawItem(it.ItemID, it.Pos)
+		case actorDrop:
+			d := s.drops[a.i]
+			s.drawItem(d.itemID, d.pos)
 		}
 	}
 	s.drawSpores(view)
@@ -1184,22 +1201,24 @@ const (
 	actorBoss
 	actorItem
 	actorCheckpoint
+	actorDrop
 )
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
 // s.wild, s.enemies, s.bosses, the objects of the props layer, the map's
-// items or checkpoint areas, and the Y of its feet.
+// items, checkpoint areas or s.drops, and the Y of its feet.
 type actor struct {
 	kind actorKind
 	i    int
 	y    float64
 }
 
-// drawOrder returns props, checkpoint sunflowers, shown items, villagers,
-// wild critters, enemies and bosses near view and the critter, ordered by the
-// Y of their feet. Flat props go behind everything else; at the same Y items
-// draw over props and sunflowers, characters over them, and the critter over
-// other characters. The returned slice is reused by the next call.
+// drawOrder returns props, checkpoint sunflowers, shown items, ground drops,
+// villagers, wild critters, enemies and bosses near view and the critter,
+// ordered by the Y of their feet. Flat props go behind everything else; at
+// the same Y items and drops draw over props and sunflowers, characters over
+// them, and the critter over other characters. The returned slice is reused
+// by the next call.
 func (s *Scene) drawOrder(view geom.Rect) []actor {
 	s.actors = s.actors[:0]
 	// Props go in first and the critter last, so the stable sort draws
@@ -1227,6 +1246,11 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 	for i, it := range s.m.items {
 		if nearItem.Contains(it.Pos) && s.itemAvailable(it) {
 			s.actors = append(s.actors, actor{kind: actorItem, i: i, y: it.Pos.Y})
+		}
+	}
+	for i, d := range s.drops {
+		if nearItem.Contains(d.pos) {
+			s.actors = append(s.actors, actor{kind: actorDrop, i: i, y: d.pos.Y})
 		}
 	}
 	for i, n := range s.npcs {

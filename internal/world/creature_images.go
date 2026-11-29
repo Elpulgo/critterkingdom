@@ -153,13 +153,18 @@ func drawWorldImage(p *pen, img *ebiten.Image, x, y, w, h float64) {
 	p.c.Image.DrawImage(img, &ebiten.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
 }
 
-func (s *Scene) drawItem(it ItemSpawn) {
+// drawItem draws the item itemID lying with its feet at pos: a known item
+// with its icon, a heart drop with icons/heart_64, and any other item as a
+// pulsing star.
+func (s *Scene) drawItem(itemID string, pos geom.Vec) {
 	key := ""
-	switch it.ItemID {
+	switch itemID {
 	case "berry":
 		key = "icons/berry_64"
 	case "grandmas_hat":
 		key = "icons/hat_64"
+	case heartDrop:
+		key = "icons/heart_64"
 	}
 	size := 12.0
 	if key == "" {
@@ -167,11 +172,11 @@ func (s *Scene) drawItem(it ItemSpawn) {
 		size = 8 * (0.75 + 0.25*math.Sin(sparklePace*s.elapsed))
 	}
 	img := engine.RequireImage(s.uiImages, key)
-	s.pen.ellipse(it.Pos.X, it.Pos.Y+1, 4, 1.5, shadow)
+	s.pen.ellipse(pos.X, pos.Y+1, 4, 1.5, shadow)
 	if key == "icons/star_64" {
-		drawWorldImage(&s.pen, img, it.Pos.X-size/2, it.Pos.Y-3-size/2, size, size)
+		drawWorldImage(&s.pen, img, pos.X-size/2, pos.Y-3-size/2, size, size)
 	} else {
-		drawWorldImage(&s.pen, img, it.Pos.X-6, it.Pos.Y-11, size, size)
+		drawWorldImage(&s.pen, img, pos.X-6, pos.Y-11, size, size)
 	}
 }
 
