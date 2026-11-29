@@ -72,7 +72,8 @@ it starts again, so a reload carries on where you left off. Pick the slot
 on the title: Continue plays the slot played last, and a filled slot plays
 that slot. With the title skipped, `-slot 1`, `-slot 2` or `-slot 3` on the
 desktop and `?slot=1` to `?slot=3` in the browser pick it; without one, or
-with anything else, the game uses slot 1.
+with anything else, the game uses slot 1. With the title shown, `-slot` and
+`?slot=` change nothing, and the game logs one line saying it ignored them.
 
 It saves after every quest step, when a quest is accepted, when a new
 sticker is unlocked and when the critter walks onto another map. A save
@@ -81,30 +82,38 @@ items already picked up from the maps, the solved puzzles and the unlocked
 key doors. Time of day, petals, enemies, wild critters and the pieces of
 unsolved puzzles are not saved.
 
-Desktop saves are JSON files in `critterkingdom/saves` under the user
-config directory, one per slot (`slot1.json` to `slot3.json`); on Linux that
-is `~/.config/critterkingdom/saves`, on a Mac
+The store keeps every record under a key. Desktop saves are JSON files
+named `<key>.json` in `critterkingdom/saves` under the user config
+directory; on Linux that is `~/.config/critterkingdom/saves`, on a Mac
 `~/Library/Application Support/critterkingdom/saves`. The browser keeps
-them in localStorage under `critterkingdom.save.slot1` to
-`critterkingdom.save.slot3`, so clearing the site's data deletes them.
+them in localStorage under `critterkingdom.save.<key>`, so clearing the
+site's data deletes them.
+
+| Key | Desktop file | What it holds |
+|---|---|---|
+| `slot1`, `slot2`, `slot3` | `slot1.json` to `slot3.json` | One save slot: the critter (name, species and coat id, such as `"species":"bunny","colour":"pink"`; empty for a slot first played with the title skipped) and, once the first autosave has run, the progress above |
+| `settings` | `settings.json` | The device's choices, such as `{"version":1,"lang":"en","lastSlot":2}`: the language picked with a flag on the title (empty until one is) and the slot played last (0 for none) |
+| `slot1-broken` to `slot3-broken` | `slot1-broken.json` to `slot3-broken.json` | A byte-for-byte copy of a slot's save the game could not read, kept before it starts a new game in that slot |
+
+A new critter made on the title is written to its slot, with no progress
+yet, when its name is confirmed, before the world starts; its first autosave
+adds the progress. Continue and a filled slot resume that slot's map, spot,
+quests and inventory with its critter; a slot with a critter but no progress
+starts a new game on the start map with that critter. Continue opens the
+slot played last, or the first filled slot when that one is not filled, and
+is not shown when no slot is filled.
 
 `-map` still starts on the map you name, at its usual spawn point, but keeps
-the slot's quests and inventory. If a slot holds a save the game cannot
-read, it keeps a copy under `slot<N>-broken` (`slot1-broken.json`, or
-`critterkingdom.save.slot1-broken`) and starts a new game in the slot. A
-save from a newer version of the game is left alone, and that run does not
-save at all. When the store cannot be opened (private browsing, for example)
-the game logs why and keeps saves in memory until it quits.
-
-A new critter made on the title is written to its slot, with no progress yet,
-when its name is confirmed, before the world starts; its first autosave adds
-the progress. A slot the title cannot read is shown but cannot be picked.
-Beside the slots the store keeps the device's choices under the key
-`settings` (`settings.json`, or `critterkingdom.save.settings`):
-`{"version":1,"lang":"en","lastSlot":2}`, the language picked with a flag
-on the title (empty until one is) and the slot played last (0 for none).
-Continue opens that slot, or the first filled slot when it is not filled,
-and is not shown when no slot is filled.
+the slot's quests and inventory. A slot the title cannot read (a damaged
+save, or one from a newer version of the game) is shown with a warning mark
+and cannot be picked. When the slot a run starts in holds a save the game
+cannot use (a damaged save, which only `-title=false` can start in, or a
+save whose quests or items the game data refuses), it keeps a copy under
+`slot<N>-broken` and starts a new game in the slot. A save from a newer
+version is left alone, and a run started in it with `-title=false` does not
+save at all.
+When the store cannot be opened (private browsing, for example) the game
+logs why and keeps saves in memory until it quits.
 
 ## Playing on a tablet during development
 
@@ -145,7 +154,8 @@ with Move and press it with Paw; the menu buttons (Esc, Tab, Start and Y)
 step one screen back. "Type a name" asks for the name in the browser's own
 text box (`window.prompt`), which brings up the on-screen keyboard on a
 tablet; OK confirms the name and Cancel goes back to the preset names. On the
-desktop it reads the keyboard instead: Backspace takes a letter off, and
+desktop, and in a browser page without `window.prompt`, it reads the
+keyboard instead: Backspace takes a letter off, and
 Enter or pressing the button again confirms the name. A name keeps at most
 12 letters, and an empty one becomes Pip.
 
@@ -357,8 +367,22 @@ roofs and doors, and the dialogue close cross are still drawn in code, as are
 dynamic lighting and shadows. Replaced character, scenery and interface
 artwork requires its PNGs; the old shape fallbacks are removed.
 
+The player critter's coat is not drawn separately: each species' PNGs are
+drawn in its first coat (the fox orange, the bunny cream, the hedgehog
+brown), and for another coat picked on the title (grey, pink or yellow) the
+game recolours the fur parts' images once, when it loads them. A fur pixel
+on the blend from the art's fur colour to its outline colour becomes the same
+blend of the coat's fur and outline colours, keeping its alpha; every other
+pixel, such as the eyes, a cream belly or the hedgehog's dark spines, keeps
+its colour. The fur parts are `body`, `head`, the ears, `tail`, the feet and
+`spines`; the eyes, muzzle and nose are never recoloured. The title's critter
+pictures use the same recoloured images. The coats are listed in
+`internal/avatar`.
+
 A character's own data file, `assets/data/rigs/<id>.json`, picks its motions,
-sizes and speeds. Making another player selectable still requires game work. Its
+sizes and speeds. The playable species are the fox, bunny and hedgehog listed
+in `internal/avatar`; making another one selectable needs a rig, a part
+sheet and an entry there. The rig's
 `sprite` names the part sheet (`"critters/fox"` reads
 `sprites/critters/fox/fox.json`), and its `animations` have an `idle` and a
 `walk` list. Each entry is a shared motion with `parts` (the part names it
