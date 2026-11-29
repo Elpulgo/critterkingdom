@@ -12,13 +12,13 @@ import (
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/audio"
-	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
 	"github.com/Elpulgo/critterkingdom/internal/save"
 	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/title"
+	"github.com/Elpulgo/critterkingdom/internal/ui"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
@@ -40,8 +40,9 @@ type options struct {
 	// lang is the language to start in, "sv" or "en". An empty or unknown
 	// value keeps Swedish.
 	lang string
-	// preset names the age preset, "explorer" or "little-explorer". An empty
-	// or unknown value keeps Explorer.
+	// preset names the age preset, "explorer" or "little-explorer"; "" when
+	// not given, so the slot's saved preset applies, or the picker asks for
+	// one. An unknown value gives Explorer.
 	preset string
 	// peaceful puts every enemy to sleep.
 	peaceful bool
@@ -113,12 +114,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	preset := combat.PresetExplorer
-	if opts.preset != "" {
-		if preset, err = combat.ParsePreset(opts.preset); err != nil {
-			log.Printf("preset: %v; starting on explorer", err)
-		}
-	}
 	// The manager holds the start map's music until the audio device is
 	// ready: at once on the desktop, after the first tap in the browser.
 	sound := audio.NewManager(audio.NewEbitenBackend(assets.LoadMusic, assets.LoadSound))
@@ -128,7 +123,6 @@ func main() {
 	snack := &snacker{font: font, catalog: items, sounds: sound}
 	sceneOpts := []world.Option{
 		world.WithEnemies(enemies),
-		world.WithPreset(preset),
 		world.WithInteraction(talk.interact),
 		world.WithWildEncounter(snack.encounter),
 		world.WithCharacters(assets.LoadCharacter),
@@ -145,20 +139,18 @@ func main() {
 	if opts.peaceful {
 		sceneOpts = append(sceneOpts, world.WithPeaceful())
 	}
-	var atlas *guide.Atlas
-	if arrowEnabled(preset, opts.arrow) {
-		names, err := assets.MapNames()
-		if err != nil {
-			log.Fatal(err)
-		}
-		if atlas, err = guide.NewAtlas(assets.LoadMap, names); err != nil {
-			log.Fatal(err)
-		}
-	}
 	// The stack's base is the title, or the first playthrough's HUD when
 	// the title is skipped; both are set below, before the first tick.
 	stack := engine.NewStack(nil)
 	run := &autosavingStack{Stack: stack}
+	game, err := engine.NewGame(run, engine.Options{
+		Font:     font,
+		TouchPad: opts.touchPad,
+		UIImages: uiImages,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
 	plays := &playthroughs{
 		font:     font,
 		store:    store,
@@ -169,8 +161,17 @@ func main() {
 		species:  species,
 		// One generator, seeded once from the runtime's random source,
 		// drives every wild critter for the whole run.
-		wild:  rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
-		atlas: atlas,
+		wild:   rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
+		preset: opts.preset,
+		arrow:  opts.arrow,
+		game:   game,
+		newPicker: func() *ui.PresetPicker {
+			picker := ui.NewPresetPicker(font, nil, i18n.T)
+			if err := picker.SetImages(uiImages); err != nil {
+				log.Fatal(err)
+			}
+			return picker
+		},
 		sound: sound,
 		talk:  talk,
 		snack: snack,
@@ -183,11 +184,9 @@ func main() {
 	}
 	if opts.title {
 		titleScene, err := title.NewScene(font, store, i18n.T, sound, func(slot int, c save.Critter) {
-			hud, err := plays.start(slot, c)
-			if err != nil {
+			if err := plays.play(slot, c); err != nil {
 				log.Fatal(err)
 			}
-			stack.SetBase(hud)
 		},
 			title.WithImages(uiImages),
 			title.WithCritters(assets.LoadCharacter, assets.LoadCharacterImages),
@@ -198,19 +197,7 @@ func main() {
 			log.Fatal(err)
 		}
 		stack.SetBase(titleScene)
-	} else {
-		hud, err := plays.start(skipSlot, save.Critter{})
-		if err != nil {
-			log.Fatal(err)
-		}
-		stack.SetBase(hud)
-	}
-	game, err := engine.NewGame(run, engine.Options{
-		Font:     font,
-		TouchPad: opts.touchPad,
-		UIImages: uiImages,
-	})
-	if err != nil {
+	} else if err := plays.play(skipSlot, save.Critter{}); err != nil {
 		log.Fatal(err)
 	}
 
@@ -271,6 +258,15 @@ func loadInterfaceImages() (map[string]map[string]*ebiten.Image, map[string]*ebi
 		}
 	}
 	return portraits, uiImages, nil
+}
+
+// loadAtlas builds the helper arrow's atlas of every shipped map.
+func loadAtlas() (*guide.Atlas, error) {
+	names, err := assets.MapNames()
+	if err != nil {
+		return nil, err
+	}
+	return guide.NewAtlas(assets.LoadMap, names)
 }
 
 // itemKey names the item object it on the map mapName for the session.

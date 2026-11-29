@@ -20,14 +20,14 @@ and `make audio`, which also needs ffmpeg with libvorbis.
 ```sh
 make run              # play on the desktop
 make run TAGS=debug   # with the debug overlay, F3 hides it
-make run ARGS=-pad    # with the touch pad instead of tap-to-walk
+make run ARGS=-pad    # with the touch pad instead of tap-to-walk (Explorer only)
 make run ARGS=-lang=en # in English instead of Swedish
 make run ARGS='-map meadow'  # start on another map from assets/maps
 make run ARGS='-map dark_test'  # start on the dark test map, lit by the lantern
 make run ARGS='-map testroom'  # start in the test room with one of each enemy
 make run ARGS='-map grubroom'  # the Grumbling Grub's boss room, to boss music; swing at it while it sulks
 make run ARGS='-map puzzle_test'  # start on the puzzle test map, one room per puzzle
-make run ARGS='-preset little-explorer'  # gentler, fewer enemies (default explorer)
+make run ARGS='-preset little-explorer'  # play on Little Explorer and save it to the slot (default: the slot's saved preset, else ask)
 make run ARGS=-peaceful  # every enemy sleeps and never attacks
 make run ARGS=-arrow=on  # helper arrow to the next goal (default on for little-explorer only)
 make run ARGS='-map testroom -peaceful'  # swing at sleeping enemies as test dummies
@@ -65,6 +65,35 @@ somewhere or pick something up; when the goal is on another map it points
 to the door or path that leads there. It hides while the backpack, a
 dialogue or a celebration is open.
 
+## Age presets
+
+The game has two age presets, Little Explorer for 5 to 6 and Explorer for 7
+to 9. The first time a save slot starts, a picker asks "Who is playing?"
+with two big buttons, Little Explorer on the left and Explorer on the right.
+Tap one, or move the highlight left or right and press paw. The world waits
+under the picker, and it cannot be closed without a pick: Menu and taps
+outside the buttons do nothing.
+
+The pick is saved in the slot, so each slot has its own preset, and the next
+start in that slot uses it without asking. A slot saved before presets
+existed, or holding a saved value that is not a preset, gets the picker on
+its next start. `-preset explorer` or `-preset little-explorer` on the
+desktop, and `?preset=explorer` or `?preset=little-explorer` in the
+browser, skip the picker and play on that preset; it replaces the slot's
+saved preset at the next autosave. An unknown preset name gives Explorer,
+which is then saved too. Until the title screen and settings screen arrive,
+the start option is the only way to change a slot's preset.
+
+| | Little Explorer | Explorer |
+|---|---|---|
+| Enemies | Gentler (`littleExplorer` in `assets/data/enemies.json`), and enemies marked `explorer_only` are left out | The base values, every enemy |
+| Helper arrow | On | Off |
+| Touch controls | Tap-to-walk, even with `-pad` or `?pad=1` | Left as they are: tap-to-walk, or the pad with `-pad` or `?pad=1` |
+| Hints | More | Fewer |
+
+`-arrow` and `?arrow=` still turn the helper arrow on or off whatever the
+preset. The hint level is only recorded for now: no hint reads it yet.
+
 ## Saving
 
 The game autosaves into one of three save slots and resumes that slot when
@@ -76,10 +105,11 @@ with anything else, the game uses slot 1. With the title shown, `-slot` and
 `?slot=` change nothing, and the game logs one line saying it ignored them.
 
 It saves after every quest step, when a quest is accepted, when a new
-sticker is unlocked and when the critter walks onto another map. A save
-holds the map, where the critter stands, the quests, the inventory, the
-items already picked up from the maps, the solved puzzles and the unlocked
-key doors. Time of day, petals, enemies, wild critters and the pieces of
+sticker is unlocked, when the critter walks onto another map and when the
+age preset is picked or given as a start option. A save holds the map,
+where the critter stands, the quests, the inventory, the items already
+picked up from the maps, the solved puzzles, the unlocked key doors and the
+age preset. Time of day, petals, enemies, wild critters and the pieces of
 unsolved puzzles are not saved.
 
 The store keeps every record under a key. Desktop saves are JSON files
@@ -124,14 +154,16 @@ logs why and keeps saves in memory until it quits.
    trailing slash, because `/web/index.html` gets wasmserve's plain page
    instead of the game's.
 4. Add `?pad=1` to the address to steer with a pad on the left half of the
-   screen instead of tapping where to walk.
+   screen instead of tapping where to walk. Little Explorer always uses
+   tap-to-walk.
 5. Add `?lang=en` to play in English instead of Swedish, or both at once:
    `?pad=1&lang=en`. Without it the title's flags pick the language, and the
    game remembers the choice.
-6. Add `?preset=little-explorer` for the gentler Little Explorer enemies
-   and the helper arrow, and `?peaceful=1` to put every enemy to sleep, for
-   example `?preset=little-explorer&peaceful=1`. An unknown preset name
-   keeps Explorer.
+6. Add `?preset=little-explorer` or `?preset=explorer` to skip the preset
+   picker and play on that preset, which is then saved to the slot (see
+   [Age presets](#age-presets)), and `?peaceful=1` to put every enemy to
+   sleep, for example `?preset=little-explorer&peaceful=1`. An unknown
+   preset name gives Explorer.
 7. Add `?arrow=1` or `?arrow=0` to show or hide the helper arrow whatever
    the preset.
 8. Add `?title=0` to skip the title and start in the world, and with it

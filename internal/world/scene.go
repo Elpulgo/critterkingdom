@@ -417,6 +417,20 @@ func (s *Scene) now() time.Duration {
 	return time.Duration(math.Round(s.elapsed * float64(time.Second)))
 }
 
+// SetPreset changes the age preset during play. It applies from the next
+// spawn, on entering a map or waking from a nap: enemies and bosses spawned
+// then get p's stats, and on Little Explorer the explorer_only enemies are
+// left out. Enemies and bosses already on the map keep the stats they have.
+func (s *Scene) SetPreset(p combat.Preset) {
+	s.preset = p
+}
+
+// Preset returns the age preset the next spawn uses: the one given with
+// WithPreset or, after that, with SetPreset.
+func (s *Scene) Preset() combat.Preset {
+	return s.preset
+}
+
 // spawnEnemies builds the enemies of m's enemy objects, each at its start
 // position with full hit points and the stats of the scene's preset, reading
 // the scene's clock, and asleep in Peaceful mode. On Little Explorer it leaves

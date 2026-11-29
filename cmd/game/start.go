@@ -9,11 +9,12 @@ import (
 
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
-	"github.com/Elpulgo/critterkingdom/internal/guide"
+	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/quest"
 	"github.com/Elpulgo/critterkingdom/internal/save"
 	"github.com/Elpulgo/critterkingdom/internal/session"
+	"github.com/Elpulgo/critterkingdom/internal/ui"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
@@ -34,8 +35,14 @@ type playthroughs struct {
 	// species are the wild critters, spawned with the generator wild.
 	species []critter.Species
 	wild    *rand.Rand
-	// atlas finds the helper arrow's target; nil shows no arrow.
-	atlas *guide.Atlas
+	// preset is the -preset / ?preset= start option, "" when not given, and
+	// arrow the -arrow / ?arrow= one; see choosePreset and arrowEnabled.
+	preset string
+	arrow  string
+	// game runs the stack; a preset turns its touch pad off or on.
+	game *engine.Game
+	// newPicker returns the preset picker pushed when a slot has no preset.
+	newPicker func() *ui.PresetPicker
 	// sound plays the HUD's fanfare; nil plays nothing.
 	sound fanfare
 	// talk and snack get the playthrough's session and scene.
@@ -45,6 +52,25 @@ type playthroughs struct {
 	// which gets the playthrough's autosaver.
 	stack *engine.Stack
 	run   *autosavingStack
+
+	// startPreset sets the preset of the playthrough start last built going;
+	// see play.
+	startPreset func()
+}
+
+// play starts the playthrough saved in save slot slot with start, sets it as
+// the stack's base, and then sets its preset going: the start option's or
+// the slot's saved preset is applied, or, when the slot has none, the
+// preset picker is pushed over the paused world. The picker is pushed only
+// after the base is set, since setting the base drops every overlay.
+func (p *playthroughs) play(slot int, chosen save.Critter) error {
+	hud, err := p.start(slot, chosen)
+	if err != nil {
+		return err
+	}
+	p.stack.SetBase(hud)
+	p.startPreset()
+	return nil
 }
 
 // start loads the playthrough saved in save slot slot with loadPlaythrough
@@ -69,18 +95,35 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	// scene is filled in once it exists; the autosaver reads its position
 	// only when it flushes, after a tick, never while NewScene runs.
 	var scene *world.Scene
+	// presets applies a preset during play and holds the name the
+	// autosaver writes to the slot, "" while none is picked; it starts as
+	// the slot's saved one. Its scene, game and HUD are filled in once they
+	// exist.
+	presets := &presetApplier{
+		stack:         p.stack,
+		game:          p.game,
+		arrow:         p.arrow,
+		loadAtlas:     loadAtlas,
+		markSavePoint: func() {},
+		name:          loaded.preset,
+	}
 	var autosaver *save.Autosaver
 	markSavePoint := func() {}
 	if loaded.autosave {
-		autosaver = save.NewAutosaver(p.store, key, func() save.SaveGame {
-			return save.Capture(loaded.critter, play, scene.Position)
-		})
+		autosaver = newSlotAutosaver(p.store, key, loaded.critter, play,
+			func() (string, geom.Vec) { return scene.Position() },
+			func() string { return presets.name })
 		markSavePoint = autosaver.MarkDirty
 	}
+	presets.markSavePoint = markSavePoint
 	play.OnSavePoint(markSavePoint)
+	// The start's preset: the start option's, else the slot's saved one,
+	// else ask is true and the scene starts on Explorer under the picker.
+	preset, ask := choosePreset(p.preset, loaded.preset)
 	p.talk.session = play
 	p.snack.session = play
 	opts := append(slices.Clip(p.opts),
+		world.WithPreset(preset),
 		world.WithCritter(c.Species, c.Colour),
 		world.WithItems(
 			shownItems(play),
@@ -118,7 +161,8 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	if err := scene.AddWildCritters(p.species, p.wild); err != nil {
 		return nil, err
 	}
-	hud := newHUDScene(p.font, scene, play, p.atlas)
+	// The HUD starts with no arrow; the preset turns it on.
+	hud := newHUDScene(p.font, scene, play, nil)
 	hud.overlaid = p.stack.Overlaid
 	hud.push = p.stack.Push
 	hud.items = p.items
@@ -127,5 +171,7 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	p.talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
 	p.snack.stack, p.snack.scene = p.stack, scene
 	p.run.autosaver = autosaver
+	presets.scene, presets.hud = scene, hud
+	p.startPreset = func() { presets.start(preset, ask, p.newPicker) }
 	return hud, nil
 }
