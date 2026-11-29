@@ -372,7 +372,7 @@ their custom properties:
 | `pot` | `holds` (string, optional: `heart` or an item id) | Lifted by the paw and thrown with the next paw. What it hides is left on its cell; a heart restores one petal |
 | `door` | `key` (bool) or `puzzle` (string) | Closes off the cells it covers. A `key` door opens when the critter paws it with a `key` picked up, and uses the key up; a `puzzle` door opens when its puzzle is solved |
 | `bramble` | none | A gate on its cell. The critter cuts it by pawing it while carrying the `snippers`, which are not used up, and a cut bramble stays cut |
-| `shallow_water` | none | A gate on every cell it covers. It opens while the critter carries the `splash_boots`, also on the tick they are picked up, and stays open until the critter leaves the map |
+| `shallow_water` | none | A gate on every cell it covers. It is open whenever the critter carries the `splash_boots`: from entering the map, and from the tick they are picked up. Once open it does not close while the critter is on the map |
 
 Blocks, mushrooms, standing pots, closed doors, standing brambles and shallow
 water the critter cannot wade yet are solid; switches, step tiles, paintings,
