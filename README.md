@@ -18,13 +18,13 @@ and `make audio`, which also needs ffmpeg with libvorbis.
 ```sh
 make run              # play on the desktop
 make run TAGS=debug   # with the debug overlay, F3 hides it
-make run ARGS=-pad    # with the touch pad instead of tap-to-walk
+make run ARGS=-pad    # with the touch pad instead of tap-to-walk, for this run
 make run ARGS=-lang=en # in English instead of Swedish
 make run ARGS='-map meadow'  # start on another map from assets/maps
 make run ARGS='-map dark_test'  # start on the dark test map, lit by the lantern
 make run ARGS='-map testroom'  # start in the test room with one of each enemy
 make run ARGS='-preset little-explorer'  # gentler, fewer enemies (default explorer)
-make run ARGS=-peaceful  # every enemy sleeps and never attacks
+make run ARGS=-peaceful  # every enemy sleeps and never attacks, for this run
 make serve            # play in a browser at http://localhost:8080/web/
 make test             # run the tests
 make check            # what CI runs: gofmt, go mod tidy, vet and tests
@@ -38,6 +38,13 @@ Without make, use `go run ./cmd/game` and `go tool wasmserve ./cmd/game`.
 In the browser, add `?preset=little-explorer` or `?peaceful=1` to the
 address for the same as `-preset little-explorer` and `-peaceful`.
 
+The touch pad and Peaceful mode are normally chosen in the game's settings
+(see [Settings](#settings)). `-pad` and `-peaceful`, or `?pad=` and
+`?peaceful=` in the address, override the stored choice for one run only and
+do not change it: `-pad=false`, or any value other than `1` in the address,
+turns the setting off for that run. Leave the flag out to use the stored
+choice.
+
 ## Playing on a tablet during development
 
 1. Run `make serve` on your computer.
@@ -47,13 +54,15 @@ address for the same as `-preset little-explorer` and `-peaceful`.
    trailing slash, because `/web/index.html` gets wasmserve's plain page
    instead of the game's.
 4. Add `?pad=1` to the address to steer with a pad on the left half of the
-   screen instead of tapping where to walk.
+   screen instead of tapping where to walk, for that run. To keep the pad,
+   choose it in the settings instead (the gear button at the top left).
 5. Add `?lang=en` to play in English instead of Swedish, or both at once:
    `?pad=1&lang=en`.
 6. Add `?preset=little-explorer` for the gentler Little Explorer enemies,
-   and `?peaceful=1` to put every enemy to sleep, for example
+   and `?peaceful=1` to put every enemy to sleep for that run, for example
    `?preset=little-explorer&peaceful=1`. An unknown preset name keeps
-   Explorer.
+   Explorer. Peaceful mode can also be turned on and off in the settings,
+   which the tablet remembers.
 
 Every reload rebuilds the game, so edit, save and reload the tablet.
 
@@ -61,13 +70,44 @@ Every reload rebuilds the game, so edit, save and reload the tablet.
 
 | Input | Move | Paw, say hello |
 |---|---|---|
-| Touch | Tap where to walk, or hold and lead the critter. It walks around anything in the way, and if you tap something solid or out of reach it walks as near as it can get. With `?pad=1`, drag on the left half. | The paw button at the bottom right, shown after the first touch |
+| Touch | Tap where to walk, or hold and lead the critter. It walks around anything in the way, and if you tap something solid or out of reach it walks as near as it can get. With the pad chosen in the settings (or `?pad=1`), drag on the left half. | The paw button at the bottom right, shown after the first touch |
 | Keyboard | Arrows or WASD | Space, Enter or E |
 | Gamepad | Left stick or d-pad | A, the bottom face button |
 | Mouse | Click where to walk, or hold and lead, the same as touch | |
 
-Esc, Tab, Start and Y are the menu buttons. Nothing opens yet. In a debug
-build, F3 shows and hides the overlay.
+The gear button in the top-left corner opens the settings, with a tap or a
+click. Esc, Tab, Start and Y are the menu buttons and open the settings too,
+for now: once the backpack exists they will open it instead, and the gear
+stays the way to the settings. In a debug build, F3 shows and hides the
+overlay.
+
+## Settings
+
+The settings screen has four big picture buttons and no text. Tap or click a
+button to switch it, or move left and right with the arrows, WASD, stick or
+d-pad to highlight one and press paw to switch it. A setting that is on is
+bright with a green check; one that is off is grey with a red slash. The
+controls button always shows the picture of the current choice. Sound,
+controls and Peaceful mode change the game at once:
+
+| Button | Picture | What it does | Default |
+|---|---|---|---|
+| Sound | A speaker | Off silences the music and every sound effect; on brings the music back where it is | On |
+| Read-aloud | A speech bubble | Nothing yet; it will turn reading the text aloud on and off | On |
+| Controls | A joystick (pad) or a finger tapping (tap) | Switches between tap-to-walk and the touch pad on the left half of the screen | Tap |
+| Peaceful mode | A sleeping face | On puts every enemy on the current map to sleep at once, and enemies on later maps appear asleep; off wakes the sleeping ones, and later enemies appear awake | Off |
+
+The read-aloud button is only a stored switch: it changes nothing until
+issue #44 lands.
+
+The close button (a red cross), Esc, Tab, Start, Y or a tap outside the
+panel closes the screen. The game stores the settings at every change and
+loads them at start, so they survive a reload. They belong to the device,
+not to a save slot: in the browser they are kept in localStorage under
+`critterkingdom.save.settings`, and on the desktop in `settings.json` in
+`critterkingdom/saves` in the user's config folder. If they cannot be read,
+the game starts with the defaults; if they cannot be stored, as in some
+private browsing windows, the choices last until the game closes.
 
 ## Maps
 

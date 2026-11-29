@@ -376,7 +376,8 @@ which the quest log listens on. The other events come with their systems.
 - Browser check: `make serve` runs wasmserve, pinned as a Go tool in
   `go.mod`, and serves http://localhost:8080/web/, rebuilding the game on
   every reload. Test on a real tablet over the LAN from milestone 0 onwards;
-  `?pad=1` turns on the touch pad.
+  `?pad=1` turns on the touch pad for that run, over the choice stored in
+  the settings.
 - CI (GitHub Actions): `make check`, desktop builds for Linux, Windows and
   macOS, `make web`, and on main a deploy of `build/web` to GitHub Pages.
 
@@ -497,7 +498,10 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 
 - [ ] Title: three slots, species and colour picker, preset names, language flags
 - [ ] "Little Explorer" (5 to 6) and "Explorer" (7 to 9) presets: arrows, hints, enemy scaling, pad or tap
-- [ ] Settings: sound, read-aloud, controls, Peaceful mode
+- [x] Settings: sound, read-aloud, controls, Peaceful mode. A gear button in
+  the top-left corner opens four picture buttons; the choices are stored per
+  device and come back after a reload. The read-aloud button is only a
+  stored switch: it changes nothing until issue #44 lands.
 - [ ] Juice: sparkles, hearts, confetti, soft screen transitions; no harsh flashes
 - [ ] Loading screen with progress; PWA manifest and offline; orientation hint
 - [ ] Performance and size pass on a tablet (60 fps, under about 10 MB over the wire)
