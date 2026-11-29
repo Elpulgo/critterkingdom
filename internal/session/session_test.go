@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/inventory"
@@ -225,5 +226,75 @@ func TestSession_BefriendingMovesTheQuestsBefriendStepOnEvenForAnAlreadyBefriend
 	want := []quest.Change{{Quest: "frog_friend", Kind: quest.StepAdvanced, Step: 1, Count: 0, Of: 1}}
 	if !reflect.DeepEqual(changes, want) {
 		t.Errorf("changes after befriending the frog with the quest active = %+v, want %+v", changes, want)
+	}
+}
+
+// finishBerryPie starts berry_pie and plays its steps: five berries picked
+// and a talk with the baker.
+func finishBerryPie(t *testing.T, s *session.Session) {
+	t.Helper()
+	if err := s.Log().Start("berry_pie"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	for id := 1; id <= 5; id++ {
+		if err := s.Collect(session.ItemKey{Map: "meadow", ObjectID: id}, "berry"); err != nil {
+			t.Fatalf("Collect berry %d: %v", id, err)
+		}
+	}
+	s.TalkTo("baker_badger")
+}
+
+func TestSession_FinishingAQuestGivesItsRewardOnce_BeforeListenersHearOfIt(t *testing.T) {
+	s := newSession(t, berryPieJSON)
+	type seen struct {
+		cookies int
+		sticker bool
+	}
+	var atCompletion []seen
+	s.OnChange(func(c quest.Change) {
+		if c.Kind == quest.Completed {
+			atCompletion = append(atCompletion, seen{s.Inventory().Count("cookie"), s.Inventory().HasSticker("pie_helper")})
+		}
+	})
+
+	finishBerryPie(t, s)
+	// Talking to the baker again after the quest is done gives nothing more.
+	s.TalkTo("baker_badger")
+
+	if want := []seen{{cookies: 1, sticker: true}}; !slices.Equal(atCompletion, want) {
+		t.Errorf("inventory seen by the listener on Completed = %+v, want %+v", atCompletion, want)
+	}
+	if got := s.Inventory().Count("cookie"); got != 1 {
+		t.Errorf("cookies held = %d, want 1", got)
+	}
+	if got, want := s.Inventory().Stickers(), []string{"pie_helper"}; !slices.Equal(got, want) {
+		t.Errorf("Stickers() = %v, want %v", got, want)
+	}
+}
+
+func TestSession_ARewardItemNotInTheCatalog_StillUnlocksTheStickerAndCompletes(t *testing.T) {
+	// berry_pie with a reward item the catalog does not know.
+	acornPieJSON := strings.Replace(berryPieJSON, `"item": "cookie"`, `"item": "acorn"`, 1)
+	s := newSession(t, acornPieJSON)
+	var completed []string
+	s.OnChange(func(c quest.Change) {
+		if c.Kind == quest.Completed {
+			completed = append(completed, c.Quest)
+		}
+	})
+
+	finishBerryPie(t, s)
+
+	if want := []string{"berry_pie"}; !slices.Equal(completed, want) {
+		t.Errorf("Completed changes heard = %v, want %v", completed, want)
+	}
+	if got := s.Log().Status("berry_pie"); got != quest.Done {
+		t.Errorf("Status = %v, want Done", got)
+	}
+	if !s.Inventory().HasSticker("pie_helper") {
+		t.Errorf("sticker pie_helper not unlocked")
+	}
+	if got := s.Inventory().Count("acorn"); got != 0 {
+		t.Errorf("acorns held = %d, want 0", got)
 	}
 }

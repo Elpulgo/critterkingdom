@@ -40,9 +40,23 @@ const (
 	// swingDamage is how many hit points a swing of the stick takes off each
 	// enemy it hits.
 	swingDamage = 1
+	// swingSound is the sound effect played on the tick a swing starts.
+	swingSound = "swing"
+	// hitSound is the sound effect played on a tick a swing hits at least
+	// one enemy.
+	hitSound = "hit_pop"
+	// poofSound is the sound effect played on a tick a swing defeats at
+	// least one enemy, as well as hitSound.
+	poofSound = "poof"
+	// hurtSound is the critter's "oof", played on a tick a hazard takes a
+	// petal.
+	hurtSound = "hurt"
 	// napTime is how long the critter sleeps where it lost its last petal
 	// before it wakes at a checkpoint or the map's entrance, in game time.
 	napTime = 1500 * time.Millisecond
+	// hitstopTime is how long the world holds still after a swing lands, in
+	// real tick time: three 1/60 s ticks.
+	hitstopTime = 50 * time.Millisecond
 	// bedProp is the type of the props the critter sleeps in.
 	bedProp = "bed"
 )
@@ -90,7 +104,11 @@ type Interaction struct {
 // napTime it wakes at the last checkpoint touched on this map, or else at the
 // spot it entered, with full petals. Enemies in cleared rooms stay gone; other
 // enemies and bosses reset. A boss with no stars left waits hungry until the
-// paw feeds it, then stays a friend for as long as the scene runs.
+// paw feeds it, then stays a friend for as long as the scene runs. Hits are
+// soft: a swing that lands on an enemy flashes it white with a pop, a sound
+// and a tiny hitstop, a defeated enemy poofs into flowers and hearts, and a
+// hazard taking a petal pops on the critter with an "oof". Nothing flashes
+// red and the camera never shakes.
 type Scene struct {
 	load     MapLoader
 	mapName  string // the name m was loaded under
@@ -155,9 +173,17 @@ type Scene struct {
 	friends map[string]bool
 	// onBefriend, when set, is told of each boss as it is befriended.
 	onBefriend func(BossBefriended)
+	// fx holds the pops and poofs under way; setMap and waking from a nap
+	// clear it.
+	fx effects
 	// swingHit holds the enemies the swing under way has already hit, so
 	// each takes at most one hit per swing.
 	swingHit []*entity.Enemy
+	// hitstop is how much of the hitstop started by a landed swing is left;
+	// while it is above zero Update skips the world step. pawHeld remembers a
+	// paw press made during the hitstop for the first tick after it.
+	hitstop time.Duration
+	pawHeld bool
 	// audio hears each map's music track and every tick's walking; nil
 	// without WithAudio.
 	audio Audio
@@ -465,6 +491,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	s.entrance = entrance
 	s.enemies = enemies
 	s.bosses = bosses
+	s.fx.reset()
 	s.resetWildCritters()
 	// A tapped villager or enemy belongs to the map before.
 	s.tapTarget = nil
@@ -537,10 +564,27 @@ func (s *Scene) followWarp() error {
 // showing the nap action, with move, pointer and paw input ignored and no
 // swing hitting; then it wakes at its last checkpoint or the map's entrance.
 // Cleared rooms stay cleared, while other rooms and bosses reset. The scene's
-// audio, if any, hears whether the critter walked this tick. It returns an
+// audio, if any, hears whether the critter walked this tick, and plays the
+// sounds of a swing starting, a swing hitting or defeating enemies and a
+// hazard taking a petal (see startSwing, updateEnemies and hurtCritter),
+// each at most once per tick. Each enemy a swing hits and the critter, when a
+// hazard takes a petal, get a pop of particles, and each defeated enemy a
+// poof of flowers and hearts; they age by f.DT every tick. On the tick a swing
+// hits at least one enemy a hitstop of hitstopTime starts: for the ticks it
+// lasts the world step is skipped, so the game clock, the critter, its swing,
+// the enemies, bosses, villagers and wild critters hold still, while the pops
+// and poofs keep ageing, the audio hears a tick without walking and the camera
+// follows the view size. A paw press during the hitstop is acted on in the
+// first tick after it, and the pointer's press state is left as it was, so a
+// press made during the hitstop still counts as one afterwards. It returns an
 // error when that warp's target map or spawn does not exist, or the map has
 // an enemy without a definition or an unknown boss.
 func (s *Scene) Update(f engine.Frame) error {
+	s.fx.update(f.DT)
+	if s.hitstop > 0 {
+		s.holdStill(f)
+		return nil
+	}
 	s.elapsed += f.DT
 	in := f.Input
 	pressed := in.Pointing && !s.wasPointing
@@ -556,10 +600,11 @@ func (s *Scene) Update(f engine.Frame) error {
 		move = geom.Vec{}
 	} else {
 		chasing = s.steer(in, pressed)
-		if in.Paw {
+		if in.Paw || s.pawHeld {
 			s.paw()
 		}
 	}
+	s.pawHeld = false
 	// The swing box is live on every tick a swing is under way at the start
 	// of, the tick it starts and the tick it ends included, unless the
 	// critter is napping.
@@ -612,10 +657,31 @@ func (s *Scene) Update(f engine.Frame) error {
 	s.action, s.actionTime = s.pickAction()
 	s.animator.SetAction(s.action, s.actionTime)
 
-	s.viewSize = geom.Vec{X: float64(f.View.W), Y: float64(f.View.H)}
-	focus := s.player.Pos.Sub(geom.Vec{Y: focusLift})
-	s.camera = engine.SmoothCameraFor(focus, f.View.W, f.View.H, s.bounds, f.View.Scale)
+	s.follow(f.View)
 	return nil
+}
+
+// holdStill is a tick of the hitstop: it counts the hitstop down by f.DT,
+// remembers a paw press for after it, tells the audio of a tick without
+// walking and keeps the camera on the critter for the view's size. Nothing
+// else in the world moves, the game clock included.
+func (s *Scene) holdStill(f engine.Frame) {
+	s.hitstop -= time.Duration(math.Round(f.DT * float64(time.Second)))
+	if f.Input.Paw {
+		s.pawHeld = true
+	}
+	if s.audio != nil {
+		s.audio.Tick(f.DT, false)
+	}
+	s.follow(f.View)
+}
+
+// follow sets the view size to view's and moves the camera toward the
+// critter's body.
+func (s *Scene) follow(view engine.View) {
+	s.viewSize = geom.Vec{X: float64(view.W), Y: float64(view.H)}
+	focus := s.player.Pos.Sub(geom.Vec{Y: focusLift})
+	s.camera = engine.SmoothCameraFor(focus, view.W, view.H, s.bounds, view.Scale)
 }
 
 // pickAction returns the action the animator shows on top of idle and walk,
@@ -833,11 +899,12 @@ func (s *Scene) paw() {
 	s.startSwing(combat.Aim(s.player.SwingOrigin(), s.player.Facing.Dir(), targets))
 }
 
-// startSwing swings the stick along dir, with no enemy hit by it yet, unless
-// a swing is under way.
+// startSwing swings the stick along dir, with no enemy hit by it yet, and
+// plays swingSound, unless a swing is under way.
 func (s *Scene) startSwing(dir geom.Vec) {
 	if s.player.Swing(dir) {
 		s.swingHit = s.swingHit[:0]
+		s.playSound(swingSound)
 	}
 }
 
@@ -874,6 +941,34 @@ func (s *Scene) sleep() {
 // changed only by sleeping in a bed.
 func (s *Scene) TimeOfDay() critter.TimeOfDay {
 	return s.timeOfDay
+}
+
+// MapName returns the name of the map the critter is on, as the map loader
+// knows it, for example "village".
+func (s *Scene) MapName() string {
+	return s.mapName
+}
+
+// PlayerPos returns where the critter's feet are, in world pixels.
+func (s *Scene) PlayerPos() geom.Vec {
+	return s.player.Pos
+}
+
+// ViewRect returns the part of the map the camera showed on the last tick,
+// in world pixels. It is empty before the first Update.
+func (s *Scene) ViewRect() geom.Rect {
+	return geom.Rect{Min: s.camera, Max: s.camera.Add(s.viewSize)}
+}
+
+// NPCPos returns where the feet of the villager id are now on the current
+// map, in world pixels, and false when no villager of the map has that id.
+func (s *Scene) NPCPos(id string) (geom.Vec, bool) {
+	for _, n := range s.npcs {
+		if n.ID == id {
+			return n.Pos, true
+		}
+	}
+	return geom.Vec{}, false
 }
 
 // pickVillager returns the index in s.npcs of the villager the paw would
@@ -991,26 +1086,31 @@ func (s *Scene) TakeInteraction() (Interaction, bool) {
 // updateEnemies steps every enemy toward the critter, hits each enemy whose
 // hurt-box the swing box touches for 1 damage when swinging is true and the
 // swing has not hit it yet, lets each hazard that touches the critter's
-// hurt-box hit it for the enemy's damage, recording the time of a hit that
-// takes petals for the hurt action, and of one that takes the last petal for
-// the nap, and drops the enemies that have run off after their defeat.
+// hurt-box hit it for the enemy's damage (see hurtCritter), and drops the
+// enemies that have run off after their defeat. On a tick the swing hits at
+// least one enemy it plays hitSound once, and poofSound once as well when at
+// least one of them is defeated, and starts a hitstop of hitstopTime.
 func (s *Scene) updateEnemies(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
+	hit, defeated := false, false
 	kept := s.enemies[:0]
 	for _, e := range s.enemies {
 		e.Update(s.player.Pos, s.walkable)
 		if swinging && !slices.Contains(s.swingHit, e) && combat.Overlap(e.HurtBox(), swing) {
 			if e.Hit(swingDamage) {
 				s.swingHit = append(s.swingHit, e)
+				hit = true
+				s.fx.add(burstPop, rectCenter(e.HurtBox()))
+				if e.Defeated() {
+					defeated = true
+					s.fx.add(burstPoof, rectCenter(e.Box()))
+				}
 			}
 		}
 		for _, h := range e.Hazards() {
-			if combat.Overlap(h, hurt) && s.health.Hit(e.Def().Damage) {
-				s.hurt, s.hurtAt = true, s.now()
-				if s.health.Napping() {
-					s.napAt = s.now()
-				}
+			if combat.Overlap(h, hurt) {
+				s.hurtCritter(e.Def().Damage)
 			}
 		}
 		if !e.Gone() {
@@ -1019,15 +1119,37 @@ func (s *Scene) updateEnemies(swinging bool) {
 	}
 	clear(s.enemies[len(kept):])
 	s.enemies = kept
+	if hit {
+		s.playSound(hitSound)
+		s.hitstop = hitstopTime
+	}
+	if defeated {
+		s.playSound(poofSound)
+	}
+}
+
+// hurtCritter lets a hazard hit the critter for damage. A hit that takes
+// petals records its time for the hurt action, and plays hurtSound; one that
+// takes the last petal also records its time for the nap. During the
+// invulnerability second after a hit the hazard does nothing, so hurtSound
+// plays at most once per tick.
+func (s *Scene) hurtCritter(damage int) {
+	if !s.health.Hit(damage) {
+		return
+	}
+	s.hurt, s.hurtAt = true, s.now()
+	s.fx.add(burstPop, rectCenter(s.player.HurtBox()))
+	if s.health.Napping() {
+		s.napAt = s.now()
+	}
+	s.playSound(hurtSound)
 }
 
 // updateBosses steps every boss toward the critter, hits each boss whose
 // hurt-box the swing box touches for swingDamage when swinging is true (a
 // boss takes a hit only while it sulks, and the hit ends the sulk, so a
 // swing lands at most once), and lets each hazard touching the critter's
-// hurt-box hit it for combat.GrubDamage, recording a hit that takes
-// petals for the hurt action, and of one that takes the last petal for the
-// nap.
+// hurt-box hit it for combat.GrubDamage (see hurtCritter).
 func (s *Scene) updateBosses(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
@@ -1037,11 +1159,8 @@ func (s *Scene) updateBosses(swinging bool) {
 			b.grub.Hit(swingDamage)
 		}
 		for _, h := range b.grub.Hazards() {
-			if combat.Overlap(h, hurt) && s.health.Hit(combat.GrubDamage) {
-				s.hurt, s.hurtAt = true, s.now()
-				if s.health.Napping() {
-					s.napAt = s.now()
-				}
+			if combat.Overlap(h, hurt) {
+				s.hurtCritter(combat.GrubDamage)
 			}
 		}
 	}
@@ -1120,6 +1239,7 @@ func (s *Scene) nap() error {
 	s.tapTarget = nil
 	s.enemies = s.napRooms(enemies)
 	s.bosses = bosses
+	s.fx.reset()
 	s.health.Wake()
 	s.awaitRelease = true
 	return nil
@@ -1144,8 +1264,8 @@ func (s *Scene) NightTint() bool {
 // DrawWorld draws the ground and decor layers, room doors, props, checkpoint
 // sunflowers, items, villagers, wild critters, enemies and bosses back to
 // front by the Y of their feet (see drawOrder), then the enemies' spores, the
-// bosses' glow-blobs and the above layer. Night tint and map darkness are
-// drawn over the world.
+// bosses' glow-blobs, the pops and poofs under way (see drawEffects) and the
+// above layer. Night tint and map darkness are drawn over the world.
 func (s *Scene) DrawWorld(c engine.Canvas) {
 	c.Image.Fill(ink)
 	s.pen.begin(c, s.camera)
@@ -1190,6 +1310,7 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 	}
 	s.drawSpores(view)
 	s.drawGlowBlobs(view)
+	s.drawEffects(view)
 	drawTileLayer(&s.pen, s.scenery, s.m, s.m.TileLayer("above"), c0, r0, c1, r1, elapsed)
 	if s.NightTint() {
 		s.pen.rect(view.Min.X, view.Min.Y, s.viewSize.X, s.viewSize.Y, nightTint)

@@ -102,14 +102,14 @@ func TestSnapshot_IsNotChangedByLaterPlay(t *testing.T) {
 	snap := s.Snapshot()
 
 	mustCollect(t, s, session.ItemKey{Map: "meadow", ObjectID: 5}, "berry")
-	s.Inventory().UnlockSticker("hat_hero")
+	s.Inventory().UnlockSticker("pie_helper")
 
 	want := session.State{
 		Quests: quest.State{Quests: map[string]quest.QuestState{
 			"berry_pie":   {Status: "active", Step: 0, Count: 2},
 			"missing_hat": {Status: "done"},
 		}},
-		Inventory: inventory.State{Items: map[string]int{"berry": 2, "grandmas_hat": 1}},
+		Inventory: inventory.State{Items: map[string]int{"berry": 2, "cookie": 1, "grandmas_hat": 1}, Stickers: []string{"hat_hero"}},
 		Picked:    []session.ItemKey{{Map: "meadow", ObjectID: 3}, {Map: "meadow", ObjectID: 9}, {Map: "meadow", ObjectID: 12}},
 	}
 	if !reflect.DeepEqual(snap, want) {
@@ -126,7 +126,7 @@ func TestState_SurvivesAJSONRoundTrip(t *testing.T) {
 		t.Fatalf("Marshal: %v", err)
 	}
 	const wantJSON = `{"quests":{"quests":{"berry_pie":{"status":"active","count":2},"missing_hat":{"status":"done"}}},` +
-		`"inventory":{"items":{"berry":2,"grandmas_hat":1},"stickers":null,"companion":"","weapons":null},` +
+		`"inventory":{"items":{"berry":2,"cookie":1,"grandmas_hat":1},"stickers":["hat_hero"],"companion":"","weapons":null},` +
 		`"picked":[{"map":"meadow","object":3},{"map":"meadow","object":9},{"map":"meadow","object":12}]}`
 	if string(data) != wantJSON {
 		t.Errorf("JSON = %s\nwant   %s", data, wantJSON)

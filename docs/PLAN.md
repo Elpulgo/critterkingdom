@@ -475,9 +475,9 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 ### M3 Quests: "Can you help me?" (2 to 3 weeks)
 
 - [x] Quest definitions, runtime state, event bus, tests for every step type
-- [ ] World items (berries, hat), pickup, inventory with icons. *Now:* Grandma's hat and five berries lie in the meadow, and walking over or pawing one picks it up into the inventory; showing the inventory with icons in the backpack is left
-- [ ] HUD tracker with icon and counter; helper arrow; quest page in the backpack
-- [ ] Rewards and completion fanfare
+- [ ] World items (berries, hat), pickup, inventory with icons. *Now:* Grandma's hat and five berries lie in the meadow, and walking over or pawing one picks it up into the inventory; the backpack opens with its quest page, and an inventory page there that shows the carried items with icons is left
+- [x] HUD tracker with icon and counter; helper arrow; quest page in the backpack. *Now:* the icons (berry, hat, footsteps, speech, cookie, sticker, backpack, checkmark, a star for unknown names) are placeholders drawn in code until the exported UI icons are loaded; the arrow knows targets for talk, deliver, go-to and collect steps only
+- [x] Rewards and completion fanfare. *Now:* both quests reward a cookie, which goes into the inventory, and a sticker id (`hat_hero`, `pie_helper`) that is unlocked with no sticker art or book to show it yet; the portrait is the placeholder head with a happy face
 - [x] Save and load with three slots, autosave, localStorage and file stores. *Now:* the slot is chosen with `-slot` or `?slot=` and loaded at start; the slot picker and the "Continue" button come with the title screen in M7
 
 **Done when** "The Missing Hat" and "Berry Pie" play start to finish and survive a page reload.
@@ -501,7 +501,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] Drops (hearts, snacks), slow petal regrowth, Big Petal item
 - [ ] Companion assist: nips at enemies, cannot be hurt, cheers
 - [ ] Age-preset scaling and Peaceful mode
-- [ ] Hit feedback: white flash, pop particles, poof into flowers, soft sounds, a tiny hitstop
+- [x] Hit feedback: white flash, pop particles, poof into flowers, soft sounds, a tiny hitstop
 - [ ] Quest step types "defeat N" and "clear a room"; the "Slimes in the Berry Patch" quest at the meadow's edge
 
 **Done when** a 7-year-old clears the meadow slimes and asks for more, and a 5-year-old on Little Explorer naps at most once.
