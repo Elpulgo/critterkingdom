@@ -26,6 +26,7 @@
   "npc.baker_badger.name": "Bagare Grävling",
   "npc.mayor_owl.name": "Borgmästare Uggla",
   "npc.grandma_hedgehog.name": "Mormor Igelkott",
+  "npc.pip_mouse.name": "Musen Pip",
   "baker.chat.1": "Hej! Jag har bakat bullar hela morgonen.",
   "baker.chat.2": "Vill du känna hur gott de luktar?",
   "baker.yes.1": "Mmm, kanel och socker! Kom tillbaka snart.",
@@ -46,5 +47,7 @@
   "grandma.hat.accepted": "Tack, lilla vän! Ängen ligger strax utanför byn.",
   "grandma.hat.looking": "Min hatt är någonstans på ängen. Titta i gräset!",
   "grandma.hat.found.1": "Min hatt! Du hittade den!",
-  "grandma.hat.found.2": "Tack så mycket, lilla vän."
+  "grandma.hat.found.2": "Tack så mycket, lilla vän.",
+  "pip.chat.1": "H-hej! Jag heter Pip. Jag tycker om att sitta här vid dammen.",
+  "pip.chat.2": "Grodorna vid dammen sjunger så fina sånger."
 }

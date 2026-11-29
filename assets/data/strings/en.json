@@ -26,6 +26,7 @@
   "npc.baker_badger.name": "Baker Badger",
   "npc.mayor_owl.name": "Mayor Owl",
   "npc.grandma_hedgehog.name": "Grandma Hedgehog",
+  "npc.pip_mouse.name": "Pip the Mouse",
   "baker.chat.1": "Hello! I have been baking buns all morning.",
   "baker.chat.2": "Would you like to smell them?",
   "baker.yes.1": "Mmm, cinnamon and sugar! Come back soon.",
@@ -46,5 +47,7 @@
   "grandma.hat.accepted": "Thank you, little friend! The meadow is just outside the village.",
   "grandma.hat.looking": "My hat is somewhere on the meadow. Look in the grass!",
   "grandma.hat.found.1": "My hat! You found it!",
-  "grandma.hat.found.2": "Thank you so much, little friend."
+  "grandma.hat.found.2": "Thank you so much, little friend.",
+  "pip.chat.1": "H-hello! I'm Pip. I like to sit here by the pond.",
+  "pip.chat.2": "The frogs by the pond sing the nicest songs."
 }

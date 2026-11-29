@@ -221,7 +221,7 @@ func TestEmbeddedMaps_MusicIsEmptyOrAShippedLoop(t *testing.T) {
 	}
 }
 
-func TestEmbeddedMaps_VillageHasGrandmaHedgehogBakerBadgerAndMayorOwl(t *testing.T) {
+func TestEmbeddedMaps_VillageHasGrandmaHedgehogBakerBadgerMayorOwlAndPipMouse(t *testing.T) {
 	m, err := assets.LoadMap("village")
 	if err != nil {
 		t.Fatalf("LoadMap(village): %v", err)
@@ -231,7 +231,7 @@ func TestEmbeddedMaps_VillageHasGrandmaHedgehogBakerBadgerAndMayorOwl(t *testing
 		got = append(got, n.ID)
 	}
 	sort.Strings(got)
-	want := []string{"baker_badger", "grandma_hedgehog", "mayor_owl"}
+	want := []string{"baker_badger", "grandma_hedgehog", "mayor_owl", "pip_mouse"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("village villagers = %v; want %v", got, want)
 	}

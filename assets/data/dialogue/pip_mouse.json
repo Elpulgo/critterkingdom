@@ -1,0 +1,12 @@
+{
+  "npc": "pip_mouse",
+  "nodes": {
+    "start": {
+      "if": [],
+      "lines": [
+        {"text": "pip.chat.1", "face": "neutral"},
+        {"text": "pip.chat.2", "face": "happy"}
+      ]
+    }
+  }
+}
