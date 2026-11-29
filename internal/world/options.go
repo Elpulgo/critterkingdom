@@ -83,9 +83,9 @@ func WithCharacters(load CharacterLoader) Option {
 // save.Critter: NewScene loads that species' character, and the images
 // WithCharacterImages loads are that character's. An unknown species gives
 // the fox, and an unknown coat the species' first coat, as avatar.Coat does.
-// The coat is kept for recolouring the exported part images; until then the
-// images are drawn as exported. Without WithCritter the critter is the fox in
-// its first coat.
+// The fur parts of the loaded images are drawn in the coat, recoloured once
+// by avatar.RecolourParts; the species' first coat draws them as exported.
+// Without WithCritter the critter is the fox in its first coat.
 func WithCritter(species, coat string) Option {
 	return func(s *Scene) {
 		if !slices.Contains(avatar.Species(), species) {

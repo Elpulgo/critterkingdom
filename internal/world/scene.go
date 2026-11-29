@@ -347,6 +347,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		if err != nil {
 			return nil, fmt.Errorf("critter character %q images: %w", s.look.species, err)
 		}
+		images = avatar.RecolourParts(character.Layout, images, s.look.species, s.look.coat.ID)
 		s.characterImages = make(map[string]*ebiten.Image, len(images))
 		for _, view := range []string{anim.ViewDown, anim.ViewUp, anim.ViewSide} {
 			for _, part := range character.Layout.View(view).Parts {
