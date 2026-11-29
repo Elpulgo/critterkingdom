@@ -3,6 +3,8 @@ package save
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -109,5 +111,58 @@ func TestDecode_ReportsASaveFromANewerVersionAsErrNewerVersionAndNotCorrupt(t *t
 	}
 	if errors.Is(err, ErrCorrupt) {
 		t.Errorf("Decode(%s) error = %v, must not match ErrCorrupt", data, err)
+	}
+}
+
+func TestSaveGame_ThePickedPresetSurvivesASaveAndALoad(t *testing.T) {
+	sg := gameInProgress()
+	sg.Preset = "little-explorer"
+
+	data, err := Encode(sg)
+	if err != nil {
+		t.Fatalf("Encode unexpected error: %v", err)
+	}
+	if !strings.Contains(string(data), `"preset":"little-explorer"`) {
+		t.Errorf("Encode(save with preset) = %s, want it to hold \"preset\":\"little-explorer\"", data)
+	}
+
+	got, err := Decode(data)
+	if err != nil {
+		t.Fatalf("Decode(%s) unexpected error: %v", data, err)
+	}
+	want := gameInProgress()
+	want.Preset = "little-explorer"
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Decode(Encode(sg)) = %+v\nwith progress %+v,\nwant %+v\nwith progress %+v",
+			got, got.Progress, want, want.Progress)
+	}
+}
+
+func TestSaveGame_ASaveFromBeforePresetsLoadsAsNotPickedYet(t *testing.T) {
+	tests := []struct {
+		name string
+		data string
+	}{
+		{"version 1 save", `{"version":1,"name":"Pip","species":"fox","colour":"red"}`},
+		{"version 2 save without preset", `{"version":2,"critter":{"name":"Pip","species":"fox","colour":"red"},"progress":{"map":"meadow","x":1,"y":2,"session":{}}}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Decode([]byte(tt.data))
+			if err != nil {
+				t.Fatalf("Decode(%s) unexpected error: %v", tt.data, err)
+			}
+			if got.Preset != "" {
+				t.Errorf("Decode(%s).Preset = %q, want \"\"", tt.data, got.Preset)
+			}
+		})
+	}
+
+	data, err := Encode(SaveGame{Critter: Critter{Name: "Pip", Species: "fox", Colour: "red"}})
+	if err != nil {
+		t.Fatalf("Encode unexpected error: %v", err)
+	}
+	if strings.Contains(string(data), `"preset"`) {
+		t.Errorf("Encode(save with no preset picked) = %s, want no \"preset\" key", data)
 	}
 }

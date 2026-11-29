@@ -129,3 +129,127 @@ func TestStack_APressThatClosesAnOverlayDoesNotWalkTheCritterUntilPressedAgain(t
 		t.Errorf("critter after a new press = %q; want it walking towards %v", got, there)
 	}
 }
+
+// titleLike stands in for a base scene such as the title, which is built in
+// another package: it is modal while modal is set, records whether it was
+// updated, drawn, and whether it saw the pointer held, and calls onTap on a
+// tap.
+type titleLike struct {
+	modal          bool
+	onTap          func()
+	updated, drawn int
+	pointing       []bool
+}
+
+func (s *titleLike) Update(f engine.Frame) error {
+	s.updated++
+	s.pointing = append(s.pointing, f.Input.Pointing)
+	if f.Input.Tap && s.onTap != nil {
+		s.onTap()
+	}
+	return nil
+}
+func (s *titleLike) DrawWorld(engine.Canvas)         { s.drawn++ }
+func (s *titleLike) DrawUI(*ebiten.Image, engine.UI) { s.drawn++ }
+func (s *titleLike) Modal() bool                     { return s.modal }
+
+func TestStack_SetBaseHandsUpdateAndDrawingToTheNewBaseOnlyAndDropsOverlays(t *testing.T) {
+	old := &titleLike{}
+	stack := engine.NewStack(old)
+	overlay := &tapToClose{}
+	stack.Push(overlay)
+	next := &titleLike{}
+
+	stack.SetBase(next)
+	update(t, stack, tick(engine.Input{Tap: true}))
+	stack.DrawWorld(engine.Canvas{})
+	stack.DrawUI(nil, engine.UI{})
+
+	if old.updated != 0 || old.drawn != 0 {
+		t.Errorf("old base was updated %d and drawn %d times after SetBase; want 0", old.updated, old.drawn)
+	}
+	if next.updated != 1 || next.drawn != 2 {
+		t.Errorf("new base was updated %d and drawn %d times; want 1 and 2", next.updated, next.drawn)
+	}
+	if overlay.done {
+		t.Errorf("the overlay dropped by SetBase still got the tap")
+	}
+	if stack.Overlaid() {
+		t.Errorf("Overlaid() after SetBase to a plain base = true; want the overlay dropped")
+	}
+}
+
+func TestStack_AHeldPressThatSwappedTheBaseDoesNotReachTheNewBaseUntilLetGo(t *testing.T) {
+	next := &titleLike{}
+	var stack *engine.Stack
+	title := &titleLike{modal: true, onTap: func() { stack.SetBase(next) }}
+	stack = engine.NewStack(title)
+	there := geom.Vec{X: 80, Y: 40}
+
+	// The press lands on the title, which starts the game, and is held.
+	update(t, stack, tick(engine.Input{Tap: true, Pointing: true, Point: there}))
+	for range 3 {
+		update(t, stack, tick(engine.Input{Pointing: true, Point: there}))
+	}
+	// Let go and press again.
+	update(t, stack, tick(engine.Input{}))
+	update(t, stack, tick(engine.Input{Tap: true, Pointing: true, Point: there}))
+
+	want := []bool{false, false, false, false, true}
+	if !slices.Equal(next.pointing, want) {
+		t.Errorf("Pointing seen by the new base = %v; want %v", next.pointing, want)
+	}
+}
+
+func TestStack_AModalBaseReportsOverlaidSoTheTouchControlsStayAway(t *testing.T) {
+	title := &titleLike{modal: true}
+	stack := engine.NewStack(title)
+	if !stack.Overlaid() {
+		t.Errorf("Overlaid() with a modal base and no overlays = false; want true")
+	}
+
+	title.modal = false
+	if stack.Overlaid() {
+		t.Errorf("Overlaid() with a base that stopped being modal = true; want false")
+	}
+
+	stack.SetBase(newRoomScene(t))
+	if stack.Overlaid() {
+		t.Errorf("Overlaid() with the world scene as base = true; want false")
+	}
+}
+
+func TestStack_AnOverlayThatSetsANewBaseIsDroppedWithoutPanicking(t *testing.T) {
+	next := &titleLike{}
+	stack := engine.NewStack(&titleLike{})
+	stack.Push(&swapOnTap{stack: stack, next: next})
+
+	update(t, stack, tick(engine.Input{Tap: true}))
+	update(t, stack, tick(engine.Input{}))
+
+	if stack.Overlaid() {
+		t.Errorf("Overlaid() after an overlay set a plain base = true; want false")
+	}
+	if next.updated != 1 {
+		t.Errorf("new base was updated %d times; want 1", next.updated)
+	}
+}
+
+// swapOnTap is an overlay that sets a new base on a tap and reports Done at
+// once, as a menu that starts another scene might.
+type swapOnTap struct {
+	stack *engine.Stack
+	next  engine.Scene
+	done  bool
+}
+
+func (o *swapOnTap) Update(f engine.Frame) error {
+	if f.Input.Tap {
+		o.stack.SetBase(o.next)
+		o.done = true
+	}
+	return nil
+}
+func (o *swapOnTap) DrawWorld(engine.Canvas)         {}
+func (o *swapOnTap) DrawUI(*ebiten.Image, engine.UI) {}
+func (o *swapOnTap) Done() bool                      { return o.done }

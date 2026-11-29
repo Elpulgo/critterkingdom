@@ -15,6 +15,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
+	"github.com/Elpulgo/critterkingdom/internal/avatar"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
@@ -31,9 +32,10 @@ const (
 	// focusLift raises the camera's focus from the critter's feet to the
 	// middle of its body.
 	focusLift = 8
-	// playerCharacter is the id of the critter's character data, loaded
-	// with the scene's CharacterLoader.
-	playerCharacter = "fox"
+	// playerCharacter is the species the critter is when NewScene gets no
+	// WithCritter option, in that species' first coat. It is also the id of
+	// the character data loaded with the scene's CharacterLoader.
+	playerCharacter = avatar.Fox
 	// lanternRadius is how far the lantern the critter carries on dark maps
 	// reaches, in world pixels.
 	lanternRadius = 56
@@ -138,8 +140,9 @@ type Scene struct {
 	pen      pen
 	elapsed  float64 // total elapsed seconds, for tile animations and the clock
 
-	// loadCharacter loads the critter's character in NewScene, and animator
-	// plays its idle and walk, with the action chosen each tick on top.
+	// loadCharacter loads the character of look's species in NewScene, and
+	// animator plays its idle and walk, with the action chosen each tick on
+	// top. look is the critter's species and coat, set by WithCritter.
 	loadCharacter       CharacterLoader
 	animator            *anim.Animator
 	loadCharacterImages CharacterImageLoader
@@ -150,6 +153,7 @@ type Scene struct {
 	villagerAnim        []*anim.Animator
 	creatureArt         map[string]characterArt
 	uiImages            map[string]*ebiten.Image
+	look                critterLook
 	// action is the animation the animator shows on top of idle and walk
 	// this tick (anim.AnimNap, anim.AnimSwing, anim.AnimHurt or "" for none),
 	// actionTime how many seconds into it.
@@ -343,6 +347,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		enemyDefs:  make(map[string]combat.EnemyDef),
 		friends:    make(map[string]bool),
 		titleAlpha: 1,
+		look:       critterLook{species: playerCharacter, coat: avatar.Coat(playerCharacter, "")},
 		timeOfDay:  critter.Day,
 		titleFace:  engine.NewFace(font, titleTextSize, titleWeight),
 	}
@@ -353,8 +358,8 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 	}
 	var character anim.Character
 	if s.loadCharacter != nil {
-		if character, err = s.loadCharacter(playerCharacter); err != nil {
-			return nil, fmt.Errorf("critter character %q: %w", playerCharacter, err)
+		if character, err = s.loadCharacter(s.look.species); err != nil {
+			return nil, fmt.Errorf("critter character %q: %w", s.look.species, err)
 		}
 	}
 	if s.loadCharacterImages != nil {
@@ -363,19 +368,10 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 		images, err := s.loadCharacterImages(character)
 		if err != nil {
-			return nil, fmt.Errorf("critter character %q images: %w", playerCharacter, err)
+			return nil, fmt.Errorf("critter character %q images: %w", s.look.species, err)
 		}
-		s.characterImages = make(map[string]*ebiten.Image, len(images))
-		for _, view := range []string{anim.ViewDown, anim.ViewUp, anim.ViewSide} {
-			for _, part := range character.Layout.View(view).Parts {
-				img, ok := images[part.Image]
-				if !ok || img == nil || img.Bounds().Empty() {
-					return nil, fmt.Errorf("critter character %q: missing image %q", playerCharacter, part.Image)
-				}
-				if _, exists := s.characterImages[part.Image]; !exists {
-					s.characterImages[part.Image] = ebiten.NewImageFromImage(img)
-				}
-			}
+		if s.characterImages, err = CritterImages(character.Layout, images, s.look.species, s.look.coat.ID); err != nil {
+			return nil, fmt.Errorf("critter character %q: %w", s.look.species, err)
 		}
 	}
 	s.animator = anim.NewAnimator(character)
@@ -386,7 +382,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 		s.worldArt = nil
 		if s.loadCharacter == nil || s.characterImages == nil {
-			return nil, fmt.Errorf("critter character %q: images are required", playerCharacter)
+			return nil, fmt.Errorf("critter character %q: images are required", s.look.species)
 		}
 	}
 	if rendering || s.uiImages != nil {
@@ -442,6 +438,20 @@ func (s *Scene) Position() (mapName string, pos geom.Vec) {
 // rounded to the nanosecond.
 func (s *Scene) now() time.Duration {
 	return time.Duration(math.Round(s.elapsed * float64(time.Second)))
+}
+
+// SetPreset changes the age preset during play. It applies from the next
+// spawn, on entering a map or waking from a nap: enemies and bosses spawned
+// then get p's stats, and on Little Explorer the explorer_only enemies are
+// left out. Enemies and bosses already on the map keep the stats they have.
+func (s *Scene) SetPreset(p combat.Preset) {
+	s.preset = p
+}
+
+// Preset returns the age preset the next spawn uses: the one given with
+// WithPreset or, after that, with SetPreset.
+func (s *Scene) Preset() combat.Preset {
+	return s.preset
 }
 
 // spawnEnemies builds the enemies of m's enemy objects, each at its start
