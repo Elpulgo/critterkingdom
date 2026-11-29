@@ -32,13 +32,28 @@ const (
 	questCheck   = 20
 	// closeIcon is the close button's cross.
 	closeIcon = 40
+	// tabIcon is the picture on a page tab.
+	tabIcon = 40
+	// stickerInset is the gap between a sticker's cell and its image.
+	stickerInset = 6
 )
 
+// tabIcons are the pictures on the page tabs, in the order of
+// BackpackLayout.Tabs.
+var tabIcons = [2]string{"speech", "sticker"}
+
+// silhouette is the colour scale that turns a locked sticker into a dark
+// silhouette. Alpha is kept, so the sticker's shape still reads.
+var silhouette = [3]float32{0.24, 0.2, 0.3}
+
 // DrawUI draws the backpack at the places LayoutBackpack gives: the world
-// dimmed, the panel with the page title and the close button, and a row per
-// quest that fits. A row is a card with, from the left, a checkmark when the
-// quest is done, the quest's title, and the step pictures, each with a small
-// checkmark when the step is finished.
+// dimmed, the panel with the page title and the close button and, with a
+// sticker book, the two page tabs. The quest page has a row per quest that
+// fits. A row is a card with, from the left, a checkmark when the quest is
+// done, the quest's title, and the step pictures, each with a small
+// checkmark when the step is finished. The sticker page has the book's
+// progress at the end of the header and a grid from LayoutStickerGrid, with
+// a dark silhouette for each sticker not unlocked yet.
 func (b *Backpack) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if b.done {
 		return
@@ -55,15 +70,81 @@ func (b *Backpack) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	fillRoundRect(screen, l.Panel, panelRadius*u, panelCream)
 	strokeRoundRect(screen, l.Panel, panelRadius*u, panelOutline*u, warmTaupe)
 
-	b.titleFace.Size = backpackTitleSize * u
-	titleTop := l.Title.Min.Y + (l.Title.Max.Y-l.Title.Min.Y-engine.LineHeight(b.titleFace))/2
-	engine.DrawText(screen, b.Title(), b.titleFace, l.Title.Min.X, titleTop, text.AlignStart, cocoa)
+	title := l.Title
+	if b.book != nil {
+		title = l.TabbedTitle
+		b.drawTabs(screen, l, u)
+	}
+	b.drawTitle(screen, title, u)
 
 	closeC := l.Close.Min.Add(l.Close.Max).Scale(0.5)
 	drawIcon(screen, "cross", closeC.X, closeC.Y, closeIcon*u/2, u)
 
+	if b.page == stickerPage {
+		b.drawStickers(screen, float64(sb.Dx()), float64(sb.Dy()), u)
+		return
+	}
 	for i, r := range l.Rows {
 		b.drawRow(screen, r, b.rows[i], u)
+	}
+}
+
+// drawTitle draws the page title in r and, on the sticker page, the book's
+// progress at r's right end. A title too wide for its room is drawn smaller
+// to fit.
+func (b *Backpack) drawTitle(screen *ebiten.Image, r geom.Rect, u float64) {
+	b.titleFace.Size = backpackTitleSize * u
+	top := r.Min.Y + (r.Max.Y-r.Min.Y-engine.LineHeight(b.titleFace))/2
+	right := r.Max.X
+	if b.page == stickerPage {
+		progress := b.book.Progress()
+		engine.DrawText(screen, progress, b.titleFace, right, top, text.AlignEnd, cocoa)
+		right -= text.Advance(progress, b.titleFace) + backpackPadding*u
+	}
+	title := b.Title()
+	if w := text.Advance(title, b.titleFace); w > right-r.Min.X && right > r.Min.X {
+		b.titleFace.Size *= (right - r.Min.X) / w
+		top = r.Min.Y + (r.Max.Y-r.Min.Y-engine.LineHeight(b.titleFace))/2
+	}
+	engine.DrawText(screen, title, b.titleFace, r.Min.X, top, text.AlignStart, cocoa)
+}
+
+// drawTabs draws the two page tabs, the shown page's as a white card and
+// the other as a plain outline.
+func (b *Backpack) drawTabs(screen *ebiten.Image, l BackpackLayout, u float64) {
+	for i, r := range l.Tabs {
+		if backpackPage(i) == b.page {
+			fillRoundRect(screen, r, cardRadius*u, white)
+			strokeRoundRect(screen, r, cardRadius*u, highlightOutline*u, warmTaupe)
+		} else {
+			strokeRoundRect(screen, r, cardRadius*u, cardOutline*u, warmTaupe)
+		}
+		c := r.Min.Add(r.Max).Scale(0.5)
+		drawIcon(screen, tabIcons[i], c.X, c.Y, tabIcon*u/2, u)
+	}
+}
+
+// drawStickers draws the sticker page's grid: a card per entry that fits,
+// with its sticker image, dark as a silhouette while it is locked.
+func (b *Backpack) drawStickers(screen *ebiten.Image, screenW, screenH, u float64) {
+	entries := b.book.Entries()
+	for i, r := range LayoutStickerGrid(screenW, screenH, u, len(entries)) {
+		fillRoundRect(screen, r, cardRadius*u, white)
+		strokeRoundRect(screen, r, cardRadius*u, cardOutline*u, warmTaupe)
+		img := b.stickers[entries[i].ID]
+		if img == nil || img.Bounds().Empty() {
+			continue
+		}
+		in := r.Inset(stickerInset * u)
+		side := min(in.Max.X-in.Min.X, in.Max.Y-in.Min.Y)
+		bounds := img.Bounds()
+		op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+		op.GeoM.Scale(side/float64(bounds.Dx()), side/float64(bounds.Dy()))
+		op.GeoM.Translate(in.Min.X+(in.Max.X-in.Min.X-side)/2, in.Min.Y+(in.Max.Y-in.Min.Y-side)/2)
+		if !entries[i].Unlocked {
+			op.ColorScale.Scale(silhouette[0], silhouette[1], silhouette[2], 1)
+		}
+		screen.DrawImage(img, op)
 	}
 }
 

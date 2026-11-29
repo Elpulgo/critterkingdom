@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/Elpulgo/critterkingdom/internal/engine"
@@ -58,19 +59,37 @@ func QuestPageRows(entries []quest.Entry, lang i18n.Lang) []QuestPageRow {
 
 // Backpack is the overlay that shows the backpack's quest page: a panel
 // with the page title and one row per started quest, from QuestPageRows.
+// Given a sticker book with WithStickers, it also has a sticker page, and two
+// tabs in the header switch between the pages; it always opens on the quest
+// page.
 //
 // Menu, a tap on the close button or a tap outside the panel closes it. A
-// tap inside the panel does nothing, so a child tapping at a picture does not
-// lose the page. Paw, Move and Pointing are ignored.
+// tap on a tab shows its page; any other tap inside the panel does nothing,
+// so a child tapping at a picture does not lose the page. Paw, Move and
+// Pointing are ignored.
 type Backpack struct {
 	rows []QuestPageRow
 	text func(key string) string
+	// book is the sticker page's content, and stickers its images by
+	// species id; without a book there is no sticker page and no tabs.
+	book     *StickerBook
+	stickers map[string]*ebiten.Image
+	// page is the page shown.
+	page backpackPage
 	// titleFace and rowFace draw the page title and the quest titles;
 	// DrawUI sizes them to the unit.
 	titleFace *text.GoTextFace
 	rowFace   *text.GoTextFace
 	done      bool
 }
+
+// backpackPage is one of the backpack's pages.
+type backpackPage int
+
+const (
+	questPage backpackPage = iota
+	stickerPage
+)
 
 // A Backpack is an overlay on the scene stack.
 var _ engine.Overlay = (*Backpack)(nil)
@@ -87,8 +106,26 @@ func NewBackpack(font *text.GoTextFaceSource, rows []QuestPageRow, text func(key
 	}
 }
 
-// Title returns the page title.
+// WithStickers gives the backpack its sticker page, showing book with the
+// sticker images, by species id, such as those of assets.LoadStickerImages.
+// A nil book adds no page. It returns b.
+func (b *Backpack) WithStickers(book *StickerBook, images map[string]*ebiten.Image) *Backpack {
+	b.book = book
+	b.stickers = images
+	return b
+}
+
+// Book returns the sticker page's book, and nil when the backpack has no
+// sticker page.
+func (b *Backpack) Book() *StickerBook {
+	return b.book
+}
+
+// Title returns the title of the page shown.
 func (b *Backpack) Title() string {
+	if b.page == stickerPage {
+		return b.text("ui.backpack.stickers")
+	}
 	return b.text("ui.backpack.quests")
 }
 
@@ -103,7 +140,8 @@ func (b *Backpack) Done() bool {
 }
 
 // Update closes the backpack on Menu, or on a tap on the close button or
-// outside the panel, placed as LayoutBackpack gives for this frame's screen.
+// outside the panel, and with a sticker book shows the page of a tapped tab;
+// all are placed as LayoutBackpack gives for this frame's screen.
 func (b *Backpack) Update(f engine.Frame) error {
 	if b.done {
 		return nil
@@ -115,6 +153,14 @@ func (b *Backpack) Update(f engine.Frame) error {
 	}
 	if in.Tap {
 		l := LayoutBackpack(f.ScreenW, f.ScreenH, f.Unit, len(b.rows))
+		if b.book != nil {
+			for i, page := range []backpackPage{questPage, stickerPage} {
+				if l.Tabs[i].Contains(in.TapAt) {
+					b.page = page
+					return nil
+				}
+			}
+		}
 		if l.Close.Contains(in.TapAt) || !l.Panel.Contains(in.TapAt) {
 			b.done = true
 		}

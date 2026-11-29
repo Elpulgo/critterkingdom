@@ -111,6 +111,11 @@ const (
 	// gap between the header and the first row and between two rows.
 	questRowHeight = 64
 	questRowGap    = 8
+	// backpackTab is the side of a page tab in the header, the smallest
+	// touch target small fingers hit reliably, and backpackTabGap the gap
+	// between the two tabs and between the tabs and the close button.
+	backpackTab    = 64
+	backpackTabGap = 8
 )
 
 // BackpackLayout is where the parts of the backpack go, in screen pixels.
@@ -122,6 +127,13 @@ type BackpackLayout struct {
 	Close geom.Rect
 	// Title is the row for the page title, left of the close button.
 	Title geom.Rect
+	// Tabs are the page tabs in the header, left of the close button: the
+	// quest page's first, then the sticker page's. A backpack without a
+	// sticker book shows no tabs.
+	Tabs [2]geom.Rect
+	// TabbedTitle is the row for the page title when the tabs are shown,
+	// left of them.
+	TabbedTitle geom.Rect
 	// Rows are the quest rows under the header, first to last. Only rows
 	// that fit in the panel are laid out.
 	Rows []geom.Rect
@@ -151,6 +163,19 @@ func LayoutBackpack(screenW, screenH, unit float64, rows int) BackpackLayout {
 	}
 
 	l := BackpackLayout{Panel: panel, Close: closeBtn, Title: title}
+	right := closeBtn.Min.X
+	for i := len(l.Tabs) - 1; i >= 0; i-- {
+		right -= backpackTabGap * u
+		l.Tabs[i] = geom.Rect{
+			Min: geom.Vec{X: right - backpackTab*u, Y: inner.Min.Y},
+			Max: geom.Vec{X: right, Y: inner.Min.Y + backpackTab*u},
+		}
+		right -= backpackTab * u
+	}
+	l.TabbedTitle = geom.Rect{
+		Min: inner.Min,
+		Max: geom.Vec{X: math.Max(inner.Min.X, l.Tabs[0].Min.X-backpackPadding*u), Y: title.Max.Y},
+	}
 	top := title.Max.Y + questRowGap*u
 	for range rows {
 		bottom := top + questRowHeight*u
@@ -164,6 +189,72 @@ func LayoutBackpack(screenW, screenH, unit float64, rows int) BackpackLayout {
 		top = bottom + questRowGap*u
 	}
 	return l
+}
+
+// Sticker grid sizes, in CSS pixels. They are multiplied by the unit.
+const (
+	// stickerCellMin is the smallest side of a sticker's cell, the smallest
+	// touch target small fingers hit reliably, and stickerCellMax the
+	// largest, so a few stickers do not fill a tablet.
+	stickerCellMin = 64
+	stickerCellMax = 120
+	// stickerCellGap is the gap between two cells, and between the header
+	// and the first row.
+	stickerCellGap = 8
+)
+
+// LayoutStickerGrid places the cells of the backpack's sticker page for
+// stickers stickers, first to last in reading order, on a screen screenW by
+// screenH screen pixels with unit screen pixels per CSS pixel. The grid fills
+// the panel LayoutBackpack gives below its header, centred across it, with
+// the column count that makes the cells biggest, up to stickerCellMax. Cells
+// are never smaller than stickerCellMin; when the stickers do not all fit at
+// that size, only the cells that fit are laid out.
+func LayoutStickerGrid(screenW, screenH, unit float64, stickers int) []geom.Rect {
+	u := unit
+	if u <= 0 {
+		u = 1
+	}
+	if stickers <= 0 {
+		return nil
+	}
+	l := LayoutBackpack(screenW, screenH, u, 0)
+	inner := l.Panel.Inset(backpackPadding * u)
+	area := geom.Rect{
+		Min: geom.Vec{X: inner.Min.X, Y: l.Title.Max.Y + stickerCellGap*u},
+		Max: inner.Max,
+	}
+	w, h := area.Max.X-area.Min.X, area.Max.Y-area.Min.Y
+	gap := stickerCellGap * u
+
+	// The column count that gives the biggest cells; on a tie the one with
+	// more columns, so the grid is wide rather than tall.
+	side, cols := 0.0, 1
+	for c := 1; c <= stickers; c++ {
+		r := (stickers + c - 1) / c
+		s := math.Min((w-float64(c-1)*gap)/float64(c), (h-float64(r-1)*gap)/float64(r))
+		s = math.Min(s, stickerCellMax*u)
+		if s >= side {
+			side, cols = s, c
+		}
+	}
+	rows := (stickers + cols - 1) / cols
+	if side < stickerCellMin*u {
+		side = stickerCellMin * u
+		cols = max(1, int((w+gap)/(side+gap)))
+		rows = int((h + gap) / (side + gap))
+	}
+
+	n := min(stickers, cols*rows)
+	used := min(cols, n)
+	left := area.Min.X + (w-(float64(used)*side+float64(used-1)*gap))/2
+	cells := make([]geom.Rect, 0, n)
+	for i := range n {
+		x := left + float64(i%cols)*(side+gap)
+		y := area.Min.Y + float64(i/cols)*(side+gap)
+		cells = append(cells, geom.Rect{Min: geom.Vec{X: x, Y: y}, Max: geom.Vec{X: x + side, Y: y + side}})
+	}
+	return cells
 }
 
 // Backpack button sizes, in CSS pixels. They are multiplied by the unit.

@@ -128,3 +128,46 @@ func TestBackpack_ClosesOnMenuTheCloseButtonOrATapOutsideButNotATapInside(t *tes
 		})
 	}
 }
+
+func TestBackpack_TheTabsSwitchBetweenTheQuestAndStickerPagesWithoutClosingIt(t *testing.T) {
+	const quests, stickers = 0, 1
+	tests := []struct {
+		name     string
+		withBook bool
+		taps     []int
+		want     string
+	}{
+		{"it opens on the quest page", true, nil, "ui.backpack.quests"},
+		{"a tap on the stickers tab shows the sticker page", true, []int{stickers}, "ui.backpack.stickers"},
+		{"a tap on the quests tab goes back to the quest page", true, []int{stickers, quests}, "ui.backpack.quests"},
+		{"without a sticker book a tap where the stickers tab would be keeps the quest page", false, []int{stickers}, "ui.backpack.quests"},
+	}
+	font, err := assets.LoadFont()
+	if err != nil {
+		t.Fatalf("LoadFont: %v", err)
+	}
+	l := ui.LayoutBackpack(screenW, screenH, unit, 0)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			b := ui.NewBackpack(font, nil, keys)
+			if tc.withBook {
+				b.WithStickers(stickerBook(t, []string{"frog"}, "", i18n.English), nil)
+			}
+
+			for _, tab := range tc.taps {
+				at := l.Tabs[tab].Min.Add(l.Tabs[tab].Max).Scale(0.5)
+				f := engine.Frame{Input: tapAt(at), DT: 1.0 / 60, ScreenW: screenW, ScreenH: screenH, Unit: unit}
+				if err := b.Update(f); err != nil {
+					t.Fatalf("Update: %v", err)
+				}
+				if b.Done() {
+					t.Fatalf("the backpack closed on a tap on tab %d", tab)
+				}
+			}
+
+			if got := b.Title(); got != tc.want {
+				t.Errorf("Title = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

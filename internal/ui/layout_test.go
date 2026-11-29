@@ -42,3 +42,46 @@ func TestLayoutDialogue_ChoiceButtonsAreBigTouchTargetsOnScreenAndApart(t *testi
 		})
 	}
 }
+
+func TestLayoutStickerGrid_EveryStickerIsAFingerSizedTargetInsideThePanelBelowTheHeader(t *testing.T) {
+	cases := []struct {
+		name       string
+		cssW, cssH float64
+		unit       float64
+	}{
+		{"phone at unit 1", 568, 320, 1},
+		{"phone at unit 2", 568, 320, 2},
+		{"tablet at unit 1", 1024, 768, 1},
+		{"tablet at unit 2", 1024, 768, 2},
+	}
+	const stickers = 5
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			screenW, screenH := tc.cssW*tc.unit, tc.cssH*tc.unit
+			least := 64 * tc.unit
+			l := ui.LayoutBackpack(screenW, screenH, tc.unit, 0)
+
+			cells := ui.LayoutStickerGrid(screenW, screenH, tc.unit, stickers)
+
+			if len(cells) != stickers {
+				t.Fatalf("got %d cells, want %d", len(cells), stickers)
+			}
+			for i, r := range cells {
+				if w, h := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y; w < least || h < least {
+					t.Errorf("cell %d is %.0fx%.0f screen px, want at least %.0f each way", i, w, h, least)
+				}
+				if r.Min.X < l.Panel.Min.X || r.Max.X > l.Panel.Max.X || r.Max.Y > l.Panel.Max.Y {
+					t.Errorf("cell %d at %v is outside the panel %v", i, r, l.Panel)
+				}
+				if r.Min.Y < l.Title.Max.Y {
+					t.Errorf("cell %d at %v reaches into the header, which ends at y %.0f", i, r, l.Title.Max.Y)
+				}
+				for j, o := range cells[:i] {
+					if r.Min.X < o.Max.X && o.Min.X < r.Max.X && r.Min.Y < o.Max.Y && o.Min.Y < r.Max.Y {
+						t.Errorf("cells %d %v and %d %v overlap", j, o, i, r)
+					}
+				}
+			}
+		})
+	}
+}
