@@ -13,6 +13,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/audio"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
+	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
@@ -106,6 +107,7 @@ func main() {
 	}
 	loaded := loadPlaythrough(store, slotKey, opts.startMap, quests, items)
 	play := loaded.session
+	play.SetSpecies(speciesIDs(species))
 	// scene is filled in once it exists; the autosaver reads its position
 	// only when it flushes, after a tick, never while NewScene runs.
 	var scene *world.Scene
@@ -276,6 +278,16 @@ func loadInterfaceImages() (map[string]map[string]*ebiten.Image, map[string]*ebi
 		}
 	}
 	return portraits, uiImages, nil
+}
+
+// speciesIDs returns the ids of species in their order, the critter species
+// the session lets become the companion.
+func speciesIDs(species []critter.Species) []string {
+	ids := make([]string, len(species))
+	for i, sp := range species {
+		ids[i] = sp.ID
+	}
+	return ids
 }
 
 // itemKey names the item object it on the map mapName for the session.
