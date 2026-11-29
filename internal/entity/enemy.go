@@ -62,16 +62,32 @@ func (e *Enemy) HP() int {
 	return e.hp
 }
 
-// Sleep puts the enemy to sleep for good: from now on it stands still, Idle,
-// with no hazards, however close the critter comes. It can still be hit and
+// Sleep puts the enemy to sleep until Wake: it stands still, Idle, with no
+// hazards, however close the critter comes. It can still be hit and
 // defeated, and then runs off like an awake enemy.
 func (e *Enemy) Sleep() {
 	e.asleep = true
 	e.action = combat.Action{}
 }
 
-// Asleep reports whether the enemy has been put to sleep and not yet
-// defeated: a defeated enemy runs off awake.
+// Wake wakes a sleeping enemy: from its next Update it acts and hurts again.
+// Its behaviour starts afresh, so it has to notice the critter and telegraph
+// before it attacks, whatever it was doing when it fell asleep. Wake does
+// nothing to an enemy that is awake or defeated.
+func (e *Enemy) Wake() {
+	if !e.Asleep() {
+		return
+	}
+	e.asleep = false
+	// The definition built a behaviour in NewEnemy, so building it again
+	// cannot fail; should it, the old behaviour carries on.
+	if b, err := combat.NewBehaviour(e.def, e.clock); err == nil {
+		e.behaviour = b
+	}
+}
+
+// Asleep reports whether the enemy has been put to sleep and neither woken
+// nor defeated since: a defeated enemy runs off awake.
 func (e *Enemy) Asleep() bool {
 	return e.asleep && !e.defeated
 }

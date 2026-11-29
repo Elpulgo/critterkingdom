@@ -234,3 +234,65 @@ func TestEnemy_ASleepingEnemyCanStillBeDefeatedAndRunsOff(t *testing.T) {
 		t.Errorf("a second after the defeat: not gone")
 	}
 }
+
+func TestEnemy_AWokenEnemyHurtsAgainButOnlyAfterAFreshTelegraph(t *testing.T) {
+	clock := &fakeClock{}
+	start := geom.Vec{X: 100, Y: 100}
+	critter := geom.Vec{X: 96, Y: 100} // on the slime, within its notice range
+	e, _ := newEnemy(t, slimeDef(), start, clock)
+	tick := func(i int) {
+		clock.now = time.Duration(i) * time.Second / 60
+		e.Update(critter, enemyArea)
+	}
+
+	// Awake, the slime notices the critter at once and is 0.3 s into its
+	// 0.6 s telegraph when it falls asleep for 5 s.
+	for i := 0; i <= 18; i++ {
+		tick(i)
+	}
+	e.Sleep()
+	for i := 19; i <= 318; i++ {
+		tick(i)
+	}
+
+	e.Wake()
+	if e.Asleep() {
+		t.Fatal("asleep after Wake")
+	}
+	// Woken at tick 319 (5.317 s), it telegraphs afresh: no hazard before
+	// 0.6 s have passed, tick 355, and a hop that hurts within 2 s.
+	firstHazard := 0
+	for i := 319; i <= 439 && firstHazard == 0; i++ {
+		tick(i)
+		if len(e.Hazards()) > 0 {
+			firstHazard = i
+		}
+	}
+	if firstHazard == 0 {
+		t.Fatal("no hazard in the 2 s after Wake; want the slime to hop at the critter")
+	}
+	if firstHazard < 355 {
+		t.Errorf("first hazard at tick %d; want tick 355 or later, after a fresh 0.6 s telegraph", firstHazard)
+	}
+}
+
+func TestEnemy_WakeLeavesADefeatedEnemyDefeatedAndRunningOff(t *testing.T) {
+	clock := &fakeClock{}
+	critter := geom.Vec{X: 70, Y: 100}
+	e, _ := newEnemy(t, slimeDef(), geom.Vec{X: 100, Y: 100}, clock)
+	e.Sleep()
+	if !e.Hit(1) || !e.Defeated() {
+		t.Fatal("the sleeping slime was not defeated by a hit of 1")
+	}
+
+	e.Wake()
+
+	clock.now = 500 * time.Millisecond
+	e.Update(critter, enemyArea)
+	if !e.Defeated() || e.HP() != 0 || len(e.Hazards()) != 0 {
+		t.Fatalf("after Wake: defeated %v, HP %d, hazards %v; want still defeated, HP 0, no hazards", e.Defeated(), e.HP(), e.Hazards())
+	}
+	if !near(e.Pos, geom.Vec{X: 130, Y: 100}) {
+		t.Errorf("half a second after the defeat: Pos %v, want (130, 100), running off", e.Pos)
+	}
+}
