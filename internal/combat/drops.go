@@ -26,7 +26,7 @@ type potTable struct {
 }
 
 // ParsePotDrops parses a pots.json file, {"drops": [...]}, and returns the
-// drop table every breakable pot rolls. A drop with an empty item or a chance
+// drop table a pot without holds rolls. A drop with an empty item or a chance
 // outside (0, 1] is an error naming the drop, as for an enemy's drops. An
 // empty table is allowed: such pots drop nothing.
 func ParsePotDrops(data []byte) ([]Drop, error) {

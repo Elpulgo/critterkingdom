@@ -8,7 +8,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 )
 
-// LoadPotDrops loads the drop table every breakable pot rolls from the
+// LoadPotDrops loads the drop table a pot without holds rolls from the
 // embedded data/pots.json.
 func LoadPotDrops() ([]combat.Drop, error) {
 	b, err := fs.ReadFile(embedded.FS, "data/pots.json")

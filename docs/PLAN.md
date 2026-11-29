@@ -186,15 +186,16 @@ tuned for small hands.
 rewards. Hearts dropped by enemies and pots restore one. Outside fights petals
 regrow slowly (about one every 20 seconds), so nobody gets stuck weak.
 *Now:* each enemy rolls its `drops` from `enemies.json` on the tick it is
-defeated, and each pot rolls the one shared table in `assets/data/pots.json`
-when it breaks; every entry is rolled on its own, so one defeat can leave a
-heart and a berry. Drops lie at the enemy's feet or the pot's centre until the
-critter leaves the map (they stay through a nap) and are picked up by walking
-over them. A heart heals one petal on touch and is used up even at full
-petals; any other drop goes into the inventory and counts toward collect
-steps, like a berry picked up from the map. A pot is a `pot` object in the
-objects layer: solid until one swing breaks it, whole again each time the
-critter comes onto the map. Petals regrow one per 20 seconds of game time
+defeated, and each puzzle pot without `holds` rolls the one shared table in
+`assets/data/pots.json` when the critter lifts it; every entry is rolled on
+its own, so one defeat can leave a heart and a berry. An enemy's drops lie at
+its feet until the critter leaves the map (they stay through a nap); a pot's
+lie on its cell and start over with the pot on entering the map or after a
+nap, as a pot's `holds` does. Drops are picked up by walking over them. A
+heart heals one petal on touch and is used up even at full petals; any other
+drop goes into the inventory and counts toward collect steps, like a berry
+picked up from the map. A pot with `holds` hides exactly that and rolls
+nothing. Petals regrow one per 20 seconds of game time
 outside a fight; in a fight or a nap the time so far is held, and time spent
 at full petals is not banked. The critter is in a fight while a boss on the
 map shows its star row, while its feet are in a room whose doors are locked,
@@ -205,8 +206,7 @@ save without a new saved field; collecting a Big Petal raises it at once, and
 the new petal starts empty. The HUD shows one full or empty petal per
 maximum petal in a row at the top-left, also during a nap. Not yet: the only
 Big Petal lies on `testroom` and no quest rewards one; pots stand only on
-`testroom` and are not puzzle pieces yet (M6); the current petal count is not
-saved, so a loaded game starts with full petals; the Grub drops nothing.
+`testroom` and `puzzle_test`; the current petal count is not saved, so a loaded game starts with full petals; the Grub drops nothing.
 
 **Enemies for v1** (grumpy, never monstrous; each has exactly one trick):
 
@@ -258,8 +258,8 @@ Peaceful mode the Grub starts already hungry, with no star row, and one paw
 press befriends it.
 
 **Data and code**: enemy stats, speed, telegraph time, drops and which
-behaviour they use live in `enemies.json`; the pots' drop table lives in
-`pots.json`. The behaviours themselves (hop
+behaviour they use live in `enemies.json`; the drop table of a pot without
+`holds` lives in `pots.json`. The behaviours themselves (hop
 toward, charge, stationary puff, roll, fly in a wave) and each boss are code.
 *Now:* the Grumbling Grub is code, not an `enemies.json` entry: its phase
 script (roll wind-up, roll, spit wind-up, spit, sulk, then round again) is a

@@ -35,7 +35,7 @@ type content struct {
 	items    map[string]inventory.Item
 	critters []critter.Species
 	enemies  []combat.EnemyDef
-	// potDrops is the drop table every breakable pot rolls.
+	// potDrops is the drop table a pot without holds rolls.
 	potDrops []combat.Drop
 	// maps holds the villagers placed on each embedded map, keyed by map
 	// name.

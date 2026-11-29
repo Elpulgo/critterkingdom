@@ -240,7 +240,7 @@ their custom properties:
 | `mushroom` | `puzzle` (string), `order` (int), `colour` (string: `red`, `blue`, `yellow`, `green` or `purple`) | Lit by the paw. Lit in `order` it solves the puzzle. A wrong one puts out every mushroom of the puzzle, unless it is the first in the `order`: then it stays lit as the start of a new try |
 | `painting` | `puzzle` (string) | Shows the colours of its puzzle's mushrooms from left to right in `order` |
 | `step_tile` | `puzzle` (string), `order` (int) | Pressed by walking onto it, drawn with as many dots as its `order`. Pressed in `order` it solves the puzzle. A wrong one lets up every tile of the puzzle, unless it is the first in the `order`: then it stays pressed as the start of a new try |
-| `pot` | `holds` (string, optional: `heart` or an item id) | Lifted by the paw and thrown with the next paw. What it hides is left on its cell; a heart restores one petal |
+| `pot` | `holds` (string, optional: `heart` or an item id) | Lifted by the paw and thrown with the next paw. What it hides is left on its cell; a heart restores one petal. A pot without `holds` rolls the shared drop table in `assets/data/pots.json` when it is lifted and leaves what it rolls on its cell |
 | `door` | `key` (bool) or `puzzle` (string) | Closes off the cells it covers. A `key` door opens when the critter paws it with a `key` picked up, and uses the key up; a `puzzle` door opens when its puzzle is solved |
 
 Blocks, mushrooms, standing pots and closed doors are solid; switches, step
@@ -254,15 +254,17 @@ switches, mushrooms and step tiles; a `push_block`'s puzzle has no switch; a
 `painting`'s puzzle has no mushroom; a `door` has no area, has both or
 neither of `key` and `puzzle`, or names a puzzle no switch, mushroom or step
 tile has; or two solid pieces share a cell. `make test` also checks the real
-maps: each pot holds `heart` or an item in `assets/data/items.json`, and no
+maps: each pot's `holds`, if set, is `heart` or an item in
+`assets/data/items.json` (a pot without one rolls `pots.json`), and no
 piece stands on a solid cell of the collision layer or on a player spawn.
 
 Solved puzzles, opened key doors and collected keys are remembered, and kept
 in the save. A puzzle that is not solved yet, and every pot, starts over
 each time the critter enters the map or wakes from a nap, so a block pushed
 into a corner comes back. The `puzzle_test` map has one room of each:
-a block and a switch, three mushrooms and a painting, step tiles, pots of
-which one hides the key, and a room behind a key door.
+a block and a switch, three mushrooms and a painting, step tiles, three
+pots (one hides the key, one a heart, and one without `holds` rolls
+`pots.json`), and a room behind a key door.
 
 In a debug build (`make run TAGS=debug`) the overlay outlines every spawn
 zone of the current map in red, next to the outline of where you may walk,
