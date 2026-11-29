@@ -291,6 +291,23 @@ type Scene struct {
 	// tinted; it starts as critter.Day and flips each time the critter sleeps.
 	timeOfDay critter.TimeOfDay
 	mask      lightMask // darkness drawn over dark maps
+	// transition is the crossfade from the picture before the last warp to
+	// the world now; snapshot holds that picture, drawn once on the warp tick
+	// into an image reused until the canvas size changes. shot is the shape
+	// of the canvas DrawWorld last drew on, which the snapshot is drawn at;
+	// before the first DrawWorld it is empty and nothing is captured.
+	transition transition
+	snapshot   *ebiten.Image
+	shot       canvasShape
+}
+
+// canvasShape is the size of a canvas's image, in screen pixels, how many
+// screen pixels a world pixel covers and where the view's top-left corner
+// lands relative to the image's top-left corner.
+type canvasShape struct {
+	w, h       int
+	scale      float64
+	offX, offY float64
 }
 
 // NewScene returns a world scene on the map startMap, loaded with load, with
@@ -620,7 +637,8 @@ func (s *Scene) reportSolved() {
 }
 
 // followWarp moves the critter to the target spawn of the warp its feet are
-// in, if any, on the warp's target map, with that map's enemies and bosses.
+// in, if any, on the warp's target map, with that map's enemies and bosses,
+// and starts a crossfade from the old map's picture (see startCrossfade).
 // It returns the error from ResolveWarp when the target map or spawn does not
 // exist, and an error naming the map when one of its enemies has no
 // definition or one of its bosses is unknown.
@@ -644,10 +662,32 @@ func (s *Scene) followWarp() error {
 	if err != nil {
 		return fmt.Errorf("warp to map %q: %w", w.TargetMap, err)
 	}
+	s.startCrossfade()
 	s.setMap(w.TargetMap, m, pos, enemies, bosses, true)
 	s.awaitRelease = true
 	s.planned = false
 	return nil
+}
+
+// startCrossfade draws the world as it looks now into the snapshot and
+// starts the transition, which fades that picture out over the world drawn
+// from then on. The snapshot is the world alone, without an earlier
+// snapshot on top, so a crossfade started mid-fade starts over from the old
+// world. With no canvas drawn on yet nothing is captured and the crossfade
+// draws nothing, though the transition still runs.
+func (s *Scene) startCrossfade() {
+	s.transition.start()
+	sh := s.shot
+	if sh.w < 1 || sh.h < 1 {
+		return
+	}
+	if s.snapshot == nil || s.snapshot.Bounds().Dx() != sh.w || s.snapshot.Bounds().Dy() != sh.h {
+		if s.snapshot != nil {
+			s.snapshot.Deallocate()
+		}
+		s.snapshot = ebiten.NewImage(sh.w, sh.h)
+	}
+	s.drawWorld(engine.Canvas{Image: s.snapshot, Scale: sh.scale, OffX: sh.offX, OffY: sh.offY})
 }
 
 // Update moves the critter, the villagers, the enemies, the bosses and the
@@ -676,18 +716,20 @@ func (s *Scene) followWarp() error {
 // get a pop of particles, and each defeated enemy a poof of flowers and
 // hearts. Each item picked up sparkles where it lay, each pot heart picked
 // up sends up hearts, and a boss befriended by a paw gets both (see pickUp,
-// pickUpRevealed and feedBoss). Every burst ages by f.DT every tick. On the
-// tick a swing hits at least one enemy a hitstop of hitstopTime starts: for
-// the ticks it lasts the world step is skipped, so the game clock, the
-// critter, its swing, the enemies, bosses, villagers and wild critters hold
-// still, while the bursts keep ageing, the audio hears a tick without walking and the camera follows
-// the view size. A paw press during the hitstop is acted on in the first tick
+// pickUpRevealed and feedBoss). Every burst ages by f.DT every tick, and so
+// does the crossfade a warp starts (see followWarp). On the tick a swing hits
+// at least one enemy a hitstop of hitstopTime starts: for the ticks it lasts
+// the world step is skipped, so the game clock, the critter, its swing, the
+// enemies, bosses, villagers and wild critters hold still, while the bursts
+// and the crossfade keep ageing, the audio hears a tick without walking and
+// the camera follows the view size. A paw press during the hitstop is acted on in the first tick
 // after it, and the pointer's press state is left as it was, so a press made
 // during the hitstop still counts as one afterwards. It returns an error when
 // that warp's target map or spawn does not exist, or the map has an enemy
 // without a definition or an unknown boss.
 func (s *Scene) Update(f engine.Frame) error {
 	s.fx.update(f.DT)
+	s.transition.update(f.DT)
 	if s.hitstop > 0 {
 		s.holdStill(f)
 		return nil
@@ -1733,8 +1775,26 @@ func (s *Scene) NightTint() bool {
 // villagers, wild critters, enemies and bosses back to front by the Y of
 // their feet (see drawOrder), then the enemies' spores, the bosses'
 // glow-blobs, the pops and poofs under way (see drawEffects) and the above
-// layer. Night tint and map darkness are drawn over the world.
+// layer. Night tint and map darkness are drawn over the world, and while a
+// crossfade is under way the picture from before the last warp is drawn over
+// all of it, as opaque as the transition says. DrawWorld remembers the shape
+// of c for the next warp's snapshot.
 func (s *Scene) DrawWorld(c engine.Canvas) {
+	b := c.Image.Bounds()
+	s.shot = canvasShape{w: b.Dx(), h: b.Dy(), scale: c.Scale, offX: c.OffX - float64(b.Min.X), offY: c.OffY - float64(b.Min.Y)}
+	s.drawWorld(c)
+	a := s.transition.alpha()
+	if a <= 0 || s.snapshot == nil || s.snapshot.Bounds().Size() != b.Size() {
+		return
+	}
+	var op ebiten.DrawImageOptions
+	op.GeoM.Translate(float64(b.Min.X), float64(b.Min.Y))
+	op.ColorScale.ScaleAlpha(float32(a))
+	c.Image.DrawImage(s.snapshot, &op)
+}
+
+// drawWorld draws the world on c as DrawWorld says, without the crossfade.
+func (s *Scene) drawWorld(c engine.Canvas) {
 	c.Image.Fill(ink)
 	s.pen.begin(c, s.camera)
 	view := geom.Rect{Min: s.camera, Max: s.camera.Add(s.viewSize)}

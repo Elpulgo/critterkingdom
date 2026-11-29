@@ -3,8 +3,10 @@ package world
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
@@ -192,6 +194,34 @@ func TestScene_WalkingIntoAWarpLoadsTheTargetMapAtTheTargetSpawn(t *testing.T) {
 	}
 	if s.player.Pos != (geom.Vec{X: 74, Y: 32}) {
 		t.Errorf("after walking south in the house: at %v; want stopped on the house's wall, 74,32", s.player.Pos)
+	}
+}
+
+func TestScene_WalkingIntoAWarpCrossfadesFromTheOldMapForFourTenthsOfASecond(t *testing.T) {
+	s := newVillageScene(t, sceneLoader("house", "from_village"))
+	still := walkFrame(geom.Vec{})
+
+	update(t, s, still, 30)
+	if got := s.transition.alpha(); got != 0 {
+		t.Errorf("before any warp: crossfade alpha %v; want none, 0", got)
+	}
+
+	updateUntilMap(t, s, "house", walkFrame(geom.Vec{X: 1}))
+	if got := s.transition.alpha(); got != 1 {
+		t.Errorf("on the warp tick: crossfade alpha %v; want the old map fully shown, 1", got)
+	}
+
+	// A hitstop holds the world still but not the crossfade.
+	s.hitstop = time.Second
+	update(t, s, still, 12)
+	if got := s.transition.alpha(); math.Abs(got-0.5) > 1e-9 {
+		t.Errorf("0.2 s after the warp, in a hitstop: crossfade alpha %v; want half gone, 0.5", got)
+	}
+
+	s.hitstop = 0
+	update(t, s, still, 12)
+	if got := s.transition.alpha(); got != 0 {
+		t.Errorf("0.4 s after the warp: crossfade alpha %v; want it over, 0", got)
 	}
 }
 
