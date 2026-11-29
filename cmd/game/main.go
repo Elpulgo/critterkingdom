@@ -12,6 +12,7 @@ import (
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/audio"
+	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/guide"
@@ -355,6 +356,20 @@ func bossOptions(play *session.Session, sound fanfare) []world.Option {
 			if sound != nil {
 				sound.PlaySound(befriendSound)
 			}
+		}),
+	}
+}
+
+// fightOptions returns the scene options that report the fights in a scene to
+// play: each defeated enemy to play.DefeatEnemy and each cleared room to
+// play.ClearRoom, so they count towards play's defeat and clear quest steps.
+func fightOptions(play *session.Session) []world.Option {
+	return []world.Option{
+		world.WithEnemyDefeated(func(ev combat.EnemyDefeated) {
+			play.DefeatEnemy(ev.EnemyID)
+		}),
+		world.WithRoomCleared(func(ev world.RoomCleared) {
+			play.ClearRoom(ev.Room)
 		}),
 	}
 }
