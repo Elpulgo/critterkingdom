@@ -488,7 +488,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] World items (berries, hat), pickup, inventory with icons. *Now:* Grandma's hat and five berries lie in the meadow, and walking over or pawing one picks it up into the inventory; the backpack opens with its quest page, and an inventory page there that shows the carried items with icons is left
 - [x] HUD tracker with icon and counter; helper arrow; quest page in the backpack. *Now:* the icons (berry, hat, footsteps, speech, cookie, sticker, backpack, checkmark, a star for unknown names) are placeholders drawn in code until the exported UI icons are loaded; the arrow knows targets for talk, deliver, go-to and collect steps only
 - [x] Rewards and completion fanfare. *Now:* both quests reward a cookie, which goes into the inventory, and a sticker id (`hat_hero`, `pie_helper`) that is unlocked with no sticker art or book to show it yet; the portrait is the placeholder head with a happy face
-- [x] Save and load with three slots, autosave, localStorage and file stores. *Now:* the slot is chosen with `-slot` or `?slot=` and loaded at start; the slot picker and the "Continue" button come with the title screen in M7
+- [x] Save and load with three slots, autosave, localStorage and file stores. *Now:* the title screen (M7) picks the slot: Continue resumes the slot played last and a filled slot resumes that slot; `-slot` or `?slot=` picks it only when the title is skipped with `-title=false` or `?title=0`, and with the title shown it is ignored with a log line
 
 **Done when** "The Missing Hat" and "Berry Pie" play start to finish and survive a page reload.
 
@@ -529,7 +529,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 
 ### M7 Kid-proofing and polish: "Ready for the sofa" (2 to 3 weeks)
 
-- [x] Title: three slots, species and colour picker, preset names, language flags. *Now:* the title writes a new critter (species, coat, name) to its slot and the chosen language and last played slot to the settings, and Continue or a filled slot restores only that critter and starts on the start map; restoring the map, position, quests and inventory waits for save slots and autosave (M3, #46)
+- [x] Title: three slots, species and colour picker, preset names, language flags. *Now:* Continue and a filled slot resume that slot's map, position, quests and inventory with its critter, through the same loading and autosave as `-title=false`; a new critter (species, coat, name) is written to its slot when its name is confirmed and starts on the start map, and the chosen language and last played slot go to the settings. A coat other than the species' first is the species' exported PNGs with the fur parts recoloured, and no one has checked every coat on screen yet. In the browser a typed name is asked with `window.prompt`; an in-game letter grid is a follow-up, and erasing a slot waits for Settings behind a parent gate (#47)
 - [ ] "Little Explorer" (5 to 6) and "Explorer" (7 to 9) presets: arrows, hints, enemy scaling, pad or tap
 - [ ] Settings: sound, read-aloud, controls, Peaceful mode
 - [ ] Juice: sparkles, hearts, confetti, soft screen transitions; no harsh flashes
