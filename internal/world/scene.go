@@ -45,6 +45,12 @@ const (
 	napTime = 1500 * time.Millisecond
 	// bedProp is the type of the props the critter sleeps in.
 	bedProp = "bed"
+	// fightRange is how near, in world pixels, an awake, undefeated enemy's
+	// feet must be to the critter's for the critter to be in a fight.
+	fightRange = 96
+	// fightCooldown is how long after the critter last lost a petal it is
+	// still in a fight, in game time.
+	fightCooldown = 5 * time.Second
 )
 
 const (
@@ -130,8 +136,11 @@ type Scene struct {
 	napAt time.Duration
 
 	// clock returns elapsed as game time; health and every enemy read it.
-	clock     combat.Clock
-	health    *combat.Health
+	clock  combat.Clock
+	health *combat.Health
+	// regrowth regrows health's petals while the critter is out of a fight
+	// (see fighting).
+	regrowth  *combat.Regrowth
 	enemyDefs map[string]combat.EnemyDef
 	// preset scales every enemy spawnEnemies builds.
 	preset combat.Preset
@@ -275,6 +284,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 	for _, opt := range opts {
 		opt(s)
 	}
+	s.regrowth = combat.NewRegrowth(s.health)
 	var character anim.Character
 	if s.loadCharacter != nil {
 		if character, err = s.loadCharacter(playerCharacter); err != nil {
@@ -546,11 +556,15 @@ func (s *Scene) followWarp() error {
 // tick they take the last one the critter naps where it is for napTime,
 // showing the nap action, with move, pointer and paw input ignored and no
 // swing hitting; then it wakes at its last checkpoint or the map's entrance.
-// Cleared rooms stay cleared, while other rooms and bosses reset. The scene's
-// audio, if any, hears whether the critter walked this tick. It returns an
-// error when that warp's target map or spawn does not exist, or the map has
-// an enemy without a definition or an unknown boss.
+// Cleared rooms stay cleared, while other rooms and bosses reset. Out of a
+// fight (see fighting) the tick's game time counts toward regrowing a petal,
+// one per combat.RegrowEvery up to the maximum; in a fight or a nap the time
+// counted so far is kept. The scene's audio, if any, hears whether the
+// critter walked this tick. It returns an error when that warp's target map
+// or spawn does not exist, or the map has an enemy without a definition or an
+// unknown boss.
 func (s *Scene) Update(f engine.Frame) error {
+	before := s.now()
 	s.elapsed += f.DT
 	in := f.Input
 	pressed := in.Pointing && !s.wasPointing
@@ -611,6 +625,7 @@ func (s *Scene) Update(f engine.Frame) error {
 			return err
 		}
 	}
+	s.regrowth.Update(s.now()-before, s.fighting())
 	if s.player.Moved() {
 		s.walked += f.DT
 	}
@@ -1000,11 +1015,8 @@ func (s *Scene) updateEnemies(swinging bool) {
 			}
 		}
 		for _, h := range e.Hazards() {
-			if combat.Overlap(h, hurt) && s.health.Hit(e.Def().Damage) {
-				s.hurt, s.hurtAt = true, s.now()
-				if s.health.Napping() {
-					s.napAt = s.now()
-				}
+			if combat.Overlap(h, hurt) {
+				s.hitCritter(e.Def().Damage)
 			}
 		}
 		if !e.Gone() {
@@ -1031,14 +1043,48 @@ func (s *Scene) updateBosses(swinging bool) {
 			b.grub.Hit(swingDamage)
 		}
 		for _, h := range b.grub.Hazards() {
-			if combat.Overlap(h, hurt) && s.health.Hit(combat.GrubDamage) {
-				s.hurt, s.hurtAt = true, s.now()
-				if s.health.Napping() {
-					s.napAt = s.now()
-				}
+			if combat.Overlap(h, hurt) {
+				s.hitCritter(combat.GrubDamage)
 			}
 		}
 	}
+}
+
+// hitCritter lets a hazard hit the critter for damage. A hit that takes
+// petals records its time for the hurt action and the fight cooldown (see
+// fighting), and one that takes the last petal records it for the nap.
+func (s *Scene) hitCritter(damage int) {
+	if !s.health.Hit(damage) {
+		return
+	}
+	s.hurt, s.hurtAt = true, s.now()
+	if s.health.Napping() {
+		s.napAt = s.now()
+	}
+}
+
+// fighting reports whether the critter is in a fight, which keeps its petals
+// from regrowing: a boss on the map is fighting (BossStars is ok), the
+// critter's feet are in a room whose doors are locked, an awake, undefeated
+// enemy's feet are within fightRange of the critter's, or less than
+// fightCooldown has passed since the critter last lost a petal. Sleeping
+// enemies, as in Peaceful mode, and defeated ones running off never count.
+func (s *Scene) fighting() bool {
+	if _, _, ok := s.BossStars(); ok {
+		return true
+	}
+	if s.inLockedRoom() {
+		return true
+	}
+	if s.hurt && s.now()-s.hurtAt < fightCooldown {
+		return true
+	}
+	for _, e := range s.enemies {
+		if !e.Asleep() && !e.Defeated() && e.Pos.Sub(s.player.Pos).Len() <= fightRange {
+			return true
+		}
+	}
+	return false
 }
 
 // feedBoss gives a berry to the nearest hungry boss whose feet are within
