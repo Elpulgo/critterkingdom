@@ -1,5 +1,13 @@
 {
   "ui.title": "Critter Kingdom",
+  "ui.title.continue": "Spela!",
+  "ui.title.pick_species": "Vem är du?",
+  "ui.title.pick_colour": "Vilken färg?",
+  "ui.title.pick_name": "Vad heter du?",
+  "ui.title.type_name": "Skriv ett namn",
+  "ui.title.species.fox": "Räv",
+  "ui.title.species.bunny": "Kanin",
+  "ui.title.species.hedgehog": "Igelkott",
   "ui.greeting": "Hej!",
   "ui.yes": "Ja!",
   "ui.no": "Nej",

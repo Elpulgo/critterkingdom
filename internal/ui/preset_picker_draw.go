@@ -48,7 +48,7 @@ func (p *PresetPicker) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if p.panels == nil {
 		panic("ui: PresetPicker drawn before SetImages")
 	}
-	drawPanelImage(screen, p.panels["panel"], l.Panel, 16*u)
+	p.panels["panel"].Draw(screen, l.Panel, 16*u, 1)
 
 	p.titleFace.Size = pickerTitleSize * u
 	fitText(p.Title(), p.titleFace, l.Title.Max.X-l.Title.Min.X)
@@ -67,7 +67,7 @@ func (p *PresetPicker) drawButton(screen *ebiten.Image, r geom.Rect, name string
 	if highlighted {
 		button = "button_pressed"
 	}
-	drawPanelImage(screen, p.panels[button], r, 16*u)
+	p.panels[button].Draw(screen, r, 16*u, 1)
 	if highlighted {
 		strokeRoundRect(screen, r, buttonRadius*u, highlightOutline*u, cocoa)
 	}

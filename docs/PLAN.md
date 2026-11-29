@@ -315,10 +315,12 @@ critterkingdom/
                        dialogue actions                                     [pure Go]
     puzzle/            ordered-sequence solve rule for mushrooms and step tiles  [pure Go]
     critter/           species data, spawn zones, befriend rules            [pure Go]
+    avatar/            playable species, coat colours, preset names, name rule  [pure Go]
     inventory/         items, stickers, companion, weapons                  [pure Go]
     save/              SaveGame struct, versioning, Store interface (localStorage on js, file on desktop)
     i18n/              string tables sv/en, T(key)
     tts/               read-aloud: speechSynthesis on js, no-op elsewhere
+    title/             title scene: Continue, three slots, species, coat and name steps, language flags
     ui/                dialogue box, HUD, backpack, sticker book, virtual pad and paw button (from engine/), 9-slice, buttons
     minigame/          snack time, follow the bounce
     audio/             music and sfx manager, volume, unlock
@@ -348,6 +350,11 @@ from `internal/minigame`; the right snack calls `Session.Befriend`, which
 unlocks the species' sticker and publishes `Befriended`. The World scene also
 has `WithEnemyDefeated` and `WithRoomCleared` sinks, but nothing publishes
 `EnemyDefeated` or `RoomCleared` on the bus yet.
+There is no Boot scene yet: the game starts on the Title scene
+(`internal/title`), a modal base scene that keeps the touch controls away,
+and once a slot is picked `cmd/game` starts its playthrough and swaps the
+World scene, built with `world.WithCritter`, in with `engine.Stack.SetBase`;
+`-title=false` (`?title=0` in the browser) starts straight in the World.
 
 ### 4.3 Key technical decisions
 
@@ -481,7 +488,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] World items (berries, hat), pickup, inventory with icons. *Now:* Grandma's hat and five berries lie in the meadow, and walking over or pawing one picks it up into the inventory; the backpack opens with its quest page, and an inventory page there that shows the carried items with icons is left
 - [x] HUD tracker with icon and counter; helper arrow; quest page in the backpack. *Now:* the icons (berry, hat, footsteps, speech, cookie, sticker, backpack, checkmark, a star for unknown names) are placeholders drawn in code until the exported UI icons are loaded; the arrow knows targets for talk, deliver, go-to and collect steps only
 - [x] Rewards and completion fanfare. *Now:* both quests reward a cookie, which goes into the inventory, and a sticker id (`hat_hero`, `pie_helper`) that is unlocked with no sticker art or book to show it yet; the portrait is the placeholder head with a happy face
-- [x] Save and load with three slots, autosave, localStorage and file stores. *Now:* the slot is chosen with `-slot` or `?slot=` and loaded at start; the slot picker and the "Continue" button come with the title screen in M7
+- [x] Save and load with three slots, autosave, localStorage and file stores. *Now:* the title screen (M7) picks the slot: Continue resumes the slot played last and a filled slot resumes that slot; `-slot` or `?slot=` picks it only when the title is skipped with `-title=false` or `?title=0`, and with the title shown it is ignored with a log line
 
 **Done when** "The Missing Hat" and "Berry Pie" play start to finish and survive a page reload.
 
@@ -522,8 +529,8 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 
 ### M7 Kid-proofing and polish: "Ready for the sofa" (2 to 3 weeks)
 
-- [ ] Title: three slots, species and colour picker, preset names, language flags
-- [ ] "Little Explorer" (5 to 6) and "Explorer" (7 to 9) presets: arrows, hints, enemy scaling, pad or tap. *Now:* `internal/preset` says what each preset turns on; a picker asks on a slot's first start, the pick is saved per slot, and `-preset` or `?preset=` overrides and replaces it. Little Explorer turns on the helper arrow and tap-to-walk, Explorer leaves the controls alone; the hint level is recorded but no hint reads it yet. Putting the picker on the title screen and in settings waits for #51 and #47
+- [x] Title: three slots, species and colour picker, preset names, language flags. *Now:* Continue and a filled slot resume that slot's map, position, quests and inventory with its critter, through the same loading and autosave as `-title=false`; a new critter (species, coat, name) is written to its slot when its name is confirmed and starts on the start map, and the chosen language and last played slot go to the settings. A coat other than the species' first is the species' exported PNGs with the fur parts recoloured, and no one has checked every coat on screen yet. In the browser a typed name is asked with `window.prompt`; an in-game letter grid is a follow-up, and erasing a slot waits for Settings behind a parent gate (#47)
+- [ ] "Little Explorer" (5 to 6) and "Explorer" (7 to 9) presets: arrows, hints, enemy scaling, pad or tap. *Now:* `internal/preset` says what each preset turns on; a picker asks on a slot's first start, the pick is saved per slot, and `-preset` or `?preset=` overrides and replaces it. Little Explorer turns on the helper arrow and tap-to-walk, Explorer leaves the controls alone; the hint level is recorded but no hint reads it yet. The picker comes up over the world, not on the title screen, and changing the preset in settings waits for #47
 - [ ] Settings: sound, read-aloud, controls, Peaceful mode
 - [ ] Juice: sparkles, hearts, confetti, soft screen transitions; no harsh flashes
 - [ ] Loading screen with progress; PWA manifest and offline; orientation hint

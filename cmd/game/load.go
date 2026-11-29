@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"strconv"
 
@@ -36,6 +37,24 @@ type playthrough struct {
 	// autosave is false when writing to the slot could lose a save the game
 	// could not keep a copy of, or when there is no store.
 	autosave bool
+}
+
+// startSlot returns the save slot the game starts in when the title is
+// skipped: the slot -slot or ?slot= names, through slotOption, or slot 1
+// when neither is given. With the title shown the title picks the slot, so
+// it returns 0, and when -slot or ?slot= was given anyway also an error
+// naming it as ignored, for one log line.
+func startSlot(opts options) (int, error) {
+	if opts.title {
+		if opts.slotGiven {
+			return 0, fmt.Errorf("slot %q: ignored, as the title screen picks the slot; -title=false or ?title=0 starts in it", opts.slot)
+		}
+		return 0, nil
+	}
+	if !opts.slotGiven {
+		return 1, nil
+	}
+	return slotOption(opts.slot), nil
 }
 
 // slotOption returns the save slot named by raw, the -slot flag or the

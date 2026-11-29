@@ -29,7 +29,7 @@ type PresetPicker struct {
 	picked    bool
 	pick      combat.Preset
 
-	panels map[string]panelImage
+	panels map[string]NineSlice
 }
 
 // A PresetPicker is an overlay on the scene stack.
@@ -60,13 +60,13 @@ func (p *PresetPicker) SetImages(images map[string]*ebiten.Image) error {
 	if err := engine.ValidateImages(images, names...); err != nil {
 		return err
 	}
-	panels := make(map[string]panelImage, len(names))
+	panels := make(map[string]NineSlice, len(names))
 	for _, name := range names {
-		bounds := images[name].Bounds()
-		if bounds.Dx() < 4 || bounds.Dy() < 4 {
-			return fmt.Errorf("image %q too small for nine-slicing: %v", name, bounds)
+		n, err := NewNineSlice(images[name])
+		if err != nil {
+			return fmt.Errorf("image %q: %w", name, err)
 		}
-		panels[name] = slicePanelImage(images[name])
+		panels[name] = n
 	}
 	p.panels = panels
 	return nil
