@@ -113,8 +113,9 @@ func lintSnacks(c content, report func(string, ...any)) {
 }
 
 // lintSpecies reports a species whose liked snack is not an item or is an
-// item not marked as a snack, whose name or fact lacks text in a language, or
-// that has no sticker image for the sticker book.
+// item not marked as a snack, whose name or fact lacks text in a language,
+// whose habitat has no habitat.<id> string in a language for the sticker
+// book, or that has no sticker image for the sticker book.
 func lintSpecies(c content, sp critter.Species, report func(string, ...any)) {
 	where := "species " + sp.ID
 	if c.stickers[sp.ID] == nil {
@@ -131,6 +132,9 @@ func lintSpecies(c content, sp critter.Species, report func(string, ...any)) {
 		}
 		if sp.Fact[string(lang)] == "" {
 			report("%s: fact has no %s text", where, lang)
+		}
+		if key := "habitat." + sp.Habitat; c.strings[lang][key] == "" {
+			report("%s: habitat %q has no %s string %s", where, sp.Habitat, lang, key)
 		}
 	}
 }
@@ -356,6 +360,14 @@ func TestLint_ACritterOrEnemyNamingSomethingThatDoesNotExistIsReported(t *testin
 			name:     "critter fact without English",
 			breakRef: func(sp *critter.Species, _ *combat.EnemyDef) { delete(sp.Fact, "en") },
 			want:     []string{`species frog: fact has no en text`},
+		},
+		{
+			name:     "critter habitat without a string in either language",
+			breakRef: func(sp *critter.Species, _ *combat.EnemyDef) { sp.Habitat = "forest" },
+			want: []string{
+				`species frog: habitat "forest" has no en string habitat.forest`,
+				`species frog: habitat "forest" has no sv string habitat.forest`,
+			},
 		},
 		{
 			name:     "enemy name without Swedish",
