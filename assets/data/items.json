@@ -3,5 +3,7 @@
   {"id": "cookie",       "name": {"en": "Cookie",        "sv": "Kaka"},         "icon": "cookie", "snack": true},
   {"id": "nut",          "name": {"en": "Nut",           "sv": "Nöt"},          "icon": "nut",    "snack": true},
   {"id": "grandmas_hat", "name": {"en": "Grandma's Hat", "sv": "Mormors hatt"}, "icon": "hat", "key": true},
-  {"id": "key",          "name": {"en": "Key",           "sv": "Nyckel"},       "icon": "key", "key": true}
+  {"id": "key",          "name": {"en": "Key",           "sv": "Nyckel"},       "icon": "key", "key": true},
+  {"id": "snippers",     "name": {"en": "Snippers",      "sv": "Sekatör"},      "icon": "snippers", "key": true},
+  {"id": "splash_boots", "name": {"en": "Splash Boots",  "sv": "Plaskstövlar"}, "icon": "boots", "key": true}
 ]

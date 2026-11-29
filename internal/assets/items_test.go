@@ -20,7 +20,7 @@ func TestLoadItems_ShippedCatalogNamesEveryItemInBothLanguagesWithAnIcon(t *test
 			t.Errorf("item %q = %+v; want en and sv names and an icon", it.ID, it)
 		}
 	}
-	want := []string{"berry", "cookie", "nut", "grandmas_hat", "key"}
+	want := []string{"berry", "cookie", "nut", "grandmas_hat", "key", "snippers", "splash_boots"}
 	if len(ids) != len(want) {
 		t.Fatalf("item ids = %v; want %v", ids, want)
 	}
