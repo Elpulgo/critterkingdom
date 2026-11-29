@@ -410,7 +410,8 @@ World scene, built with `world.WithCritter`, in with `engine.Stack.SetBase`;
 - Browser check: `make serve` runs wasmserve, pinned as a Go tool in
   `go.mod`, and serves http://localhost:8080/web/, rebuilding the game on
   every reload. Test on a real tablet over the LAN from milestone 0 onwards;
-  `?pad=1` turns on the touch pad.
+  `?pad=1` turns on the touch pad for that run, over the choice stored in
+  the settings.
 - CI (GitHub Actions): `make check`, desktop builds for Linux, Windows and
   macOS, `make web`, and on main a deploy of `build/web` to GitHub Pages.
 
@@ -531,7 +532,10 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 
 - [x] Title: three slots, species and colour picker, preset names, language flags. *Now:* Continue and a filled slot resume that slot's map, position, quests and inventory with its critter, through the same loading and autosave as `-title=false`; a new critter (species, coat, name) is written to its slot when its name is confirmed and starts on the start map, and the chosen language and last played slot go to the settings. A coat other than the species' first is the species' exported PNGs with the fur parts recoloured, and no one has checked every coat on screen yet. In the browser a typed name is asked with `window.prompt`; an in-game letter grid is a follow-up, and erasing a slot waits for Settings behind a parent gate (#47)
 - [ ] "Little Explorer" (5 to 6) and "Explorer" (7 to 9) presets: arrows, hints, enemy scaling, pad or tap. *Now:* `internal/preset` says what each preset turns on; a picker asks on a slot's first start, the pick is saved per slot, and `-preset` or `?preset=` overrides and replaces it. Little Explorer turns on the helper arrow and tap-to-walk, Explorer leaves the controls alone; the hint level is recorded but no hint reads it yet. The picker comes up over the world, not on the title screen, and changing the preset in settings waits for #47
-- [ ] Settings: sound, read-aloud, controls, Peaceful mode
+- [x] Settings: sound, read-aloud, controls, Peaceful mode. A gear button in
+  the top-left corner opens four picture buttons; the choices are stored per
+  device and come back after a reload. The read-aloud button is only a
+  stored switch: it changes nothing until issue #44 lands.
 - [x] Juice: sparkles, hearts, confetti, soft screen transitions; no harsh flashes. *Now:* an item picked up sparkles where it lay, a pot heart sends up hearts, and a fed boss and a wild critter befriended in Snack Time get hearts and sparkles; confetti falls on quest completion only; every warp and every sleep in a bed crossfades the world picture over 0.4 s (the HUD stays steady); nothing fills the screen with white or red, strobes or shakes, and the M5 white hit flash and hurt blink stay as they are, on the enemy or critter only
 - [ ] Loading screen with progress; PWA manifest and offline; orientation hint
 - [ ] Performance and size pass on a tablet (60 fps, under about 10 MB over the wire)

@@ -93,7 +93,7 @@ type Game struct {
 
 // NewGame returns a game that runs scene, or an error if touch artwork is missing.
 func NewGame(scene Scene, opts Options) (*Game, error) {
-	if err := ValidateImages(opts.UIImages, "paw_button", "joystick_ring", "joystick_knob"); err != nil {
+	if err := ValidateImages(opts.UIImages, "paw_button", "joystick_ring", "joystick_knob", gearImage); err != nil {
 		return nil, err
 	}
 	g := &Game{
@@ -189,7 +189,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.scene.DrawUI(screen, UI{View: g.view, Unit: g.unit})
 	// An overlay pushed during the last Update hides the controls at once.
 	g.input.touch.modal = g.overlaid()
-	g.input.touch.draw(screen, g.touchLayout())
+	g.input.touch.draw(screen, g.touchLayout(), g.input.mouse.onGear)
 	if debugEnabled {
 		g.debug.draw(screen, g)
 	}

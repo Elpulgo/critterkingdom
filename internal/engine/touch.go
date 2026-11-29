@@ -1,7 +1,10 @@
 package engine
 
 import (
+	"image/color"
+
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
@@ -14,7 +17,25 @@ const (
 	pawButtonMargin = 28
 	padRadius       = 64
 	padKnobRadius   = 28
+	// The gear button, which opens the settings, sits in the top-left
+	// corner: 64 CSS pixels across, clear of the top-right corner that is
+	// kept for the backpack and of the paw button in the bottom-right.
+	gearButtonRadius = 32
+	gearButtonMargin = 16
+	// gearIconSize is the gear picture's size inside the button, in CSS
+	// pixels.
+	gearIconSize = 48
 )
+
+// The gear button is a soft white disc behind the gear picture, brighter
+// while it is held.
+var (
+	gearDiscColor        = color.NRGBA{0xff, 0xff, 0xff, 0x70}
+	gearDiscPressedColor = color.NRGBA{0xff, 0xff, 0xff, 0xb0}
+)
+
+// gearImage is the name of the gear picture in Options.UIImages.
+const gearImage = "icons/gear_64"
 
 // touchLayout places the touch controls on a screen of the given size, in
 // screen pixels. unit is the number of screen pixels per CSS pixel.
@@ -32,6 +53,27 @@ func (l touchLayout) pawCenter() geom.Vec {
 // area reaches a little past the drawn button, because small fingers miss.
 func (l touchLayout) onPawButton(p geom.Vec) bool {
 	return p.Sub(l.pawCenter()).Len() <= (pawButtonRadius+pawButtonMargin/2)*l.unit
+}
+
+func (l touchLayout) gearCenter() geom.Vec {
+	d := (gearButtonRadius + gearButtonMargin) * l.unit
+	return geom.Vec{X: d, Y: d}
+}
+
+// GearButtonRect returns the square the gear button is drawn in, in screen
+// pixels from the screen's top-left corner, at unit screen pixels per CSS
+// pixel, so interface drawn in the same corner can keep clear of it.
+func GearButtonRect(unit float64) geom.Rect {
+	c := touchLayout{unit: unit}.gearCenter()
+	r := gearButtonRadius * unit
+	return geom.Rect{Min: geom.Vec{X: c.X - r, Y: c.Y - r}, Max: geom.Vec{X: c.X + r, Y: c.Y + r}}
+}
+
+// onGearButton reports whether a finger or click at p presses the gear
+// button. Like the paw button's, the hit area reaches a little past the
+// drawn button.
+func (l touchLayout) onGearButton(p geom.Vec) bool {
+	return p.Sub(l.gearCenter()).Len() <= (gearButtonRadius+gearButtonMargin/2)*l.unit
 }
 
 // inPadZone reports whether a finger at p starts the floating touch pad.
@@ -53,6 +95,7 @@ const (
 	walkFinger fingerRole = iota // the critter walks towards it
 	padFinger                    // steers with the floating touch pad
 	pawFinger                    // pressed the paw button
+	gearFinger                   // pressed the gear button
 	idleFinger                   // does nothing
 )
 
@@ -74,6 +117,8 @@ type touchInput struct {
 	pointing bool
 	point    geom.Vec // screen pixels
 	paw      bool
+	// settings is true on the tick a finger lands on the gear button.
+	settings bool
 	// tap is true on the tick a finger lands anywhere on the screen, whatever
 	// role it gets, and tapAt is where, in screen pixels. When several fingers
 	// land on the same tick, tapAt is the first of them.
@@ -82,10 +127,11 @@ type touchInput struct {
 }
 
 // touchControls turns fingers into input: a finger on the world walks the
-// critter there, a finger on the paw button presses paw, and, when the touch
-// pad is enabled, a finger on the left half of the screen steers with a pad
-// that appears where it touched down. While modal, as under an overlay, a
-// new finger only taps, and the paw button and pad are hidden.
+// critter there, a finger on the paw button presses paw, a finger on the
+// gear button asks for the settings, and, when the touch pad is enabled, a finger on
+// the rest of the left half of the screen steers with a pad that appears
+// where it touched down. While modal, as under an overlay, a new finger only
+// taps, and the buttons and pad are hidden.
 type touchControls struct {
 	padEnabled bool
 	images     map[string]*ebiten.Image
@@ -93,8 +139,9 @@ type touchControls struct {
 	// then gets no role and does nothing but tap until it lifts, even after
 	// the overlay has closed.
 	modal bool
-	// used becomes true at the first touch. Only then are the buttons drawn
-	// and pressable, so desktop players never see them.
+	// used becomes true at the first touch. Only then are the paw button and
+	// pad drawn and pressable, so desktop players never see them. The gear
+	// button is for mouse players too, so it is always shown.
 	used    bool
 	fingers map[ebiten.TouchID]*finger
 	seq     int
@@ -134,6 +181,7 @@ func (t *touchControls) step(points []touchPoint, l touchLayout) touchInput {
 			f = t.touchDown(p.pos, l)
 			t.fingers[p.id] = f
 			in.paw = in.paw || f.role == pawFinger
+			in.settings = in.settings || f.role == gearFinger
 			if !in.tap {
 				in.tap = true
 				in.tapAt = p.pos
@@ -165,6 +213,8 @@ func (t *touchControls) touchDown(pos geom.Vec, l touchLayout) *finger {
 	switch {
 	case t.modal:
 		f.role = idleFinger
+	case l.onGearButton(pos):
+		f.role = gearFinger
 	case t.used && l.onPawButton(pos):
 		f.role = pawFinger
 	case t.padEnabled && l.inPadZone(pos) && t.fingerWith(padFinger) != nil:
@@ -212,13 +262,30 @@ func hasTouch(points []touchPoint, id ebiten.TouchID) bool {
 	return false
 }
 
-// draw draws the paw button and the touch pad, once the screen has been
-// touched and unless the controls are modal.
-func (t *touchControls) draw(dst *ebiten.Image, l touchLayout) {
-	if !t.used || t.modal {
+// draw draws the gear button and, once the screen has been touched, the paw
+// button and the touch pad, unless the controls are modal. gearPressed is
+// true while the mouse holds the gear button down.
+func (t *touchControls) draw(dst *ebiten.Image, l touchLayout, gearPressed bool) {
+	if t.modal {
 		return
 	}
 	u := float32(l.unit)
+
+	g := l.gearCenter()
+	gr := gearButtonRadius * u
+	icon := gearIconSize * l.unit
+	gclr := gearDiscColor
+	if gearPressed || t.fingerWith(gearFinger) != nil {
+		gclr = gearDiscPressedColor
+		gr *= 0.94
+		icon *= 0.94
+	}
+	vector.FillCircle(dst, float32(g.X), float32(g.Y), gr, gclr, true)
+	DrawImageRect(dst, RequireImage(t.images, gearImage), g.X-icon/2, g.Y-icon/2, icon, icon, 1)
+
+	if !t.used {
+		return
+	}
 
 	c := l.pawCenter()
 	r := pawButtonRadius * u

@@ -487,6 +487,40 @@ func (s *Scene) spawnEnemies(m *Map) ([]*entity.Enemy, error) {
 	return enemies, nil
 }
 
+// SetPeaceful turns Peaceful mode on or off while the scene runs. On puts
+// every enemy on the current map to sleep at once; off wakes them, and a
+// woken enemy notices and telegraphs afresh before it attacks. Defeated
+// enemies keep running off either way. Enemies of every map entered later,
+// and those rebuilt by a nap, spawn asleep when Peaceful is on and awake
+// when it is off. On also turns every boss on the current map that is still
+// fighting into a hungry one where it stands, star row and hazards gone, so
+// one paw befriends it; off leaves a hungry boss hungry until it is next
+// built, on entering its map or after a nap. A room already locked stays
+// locked until its enemies are defeated, and no room locks while Peaceful is
+// on.
+func (s *Scene) SetPeaceful(on bool) {
+	s.peaceful = on
+	for _, e := range s.enemies {
+		if on {
+			e.Sleep()
+		} else {
+			e.Wake()
+		}
+	}
+	if !on {
+		return
+	}
+	for i := range s.bosses {
+		b := &s.bosses[i]
+		if b.grub.Friend() || b.grub.Hungry() {
+			continue
+		}
+		g := entity.NewHungryGrub(b.grub.Pos, s.clock)
+		g.Walls = s.walls
+		b.grub = g
+	}
+}
+
 // boss is one boss of the current map: its boss id and the Grub that plays
 // it.
 type boss struct {

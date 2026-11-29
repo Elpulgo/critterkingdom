@@ -62,6 +62,10 @@ type Manager struct {
 
 	// failed holds names that already failed, so each is logged once.
 	failed map[string]bool
+
+	// muted silences everything without touching the channel volumes: the
+	// track keeps looping at volume 0 and sound effects are dropped.
+	muted bool
 }
 
 // NewManager returns a Manager over b with the default volumes and no music.
@@ -101,6 +105,19 @@ func (m *Manager) SetSoundVolume(v float64) {
 	m.sound = clamp(v, 1)
 }
 
+// Muted reports whether the manager is muted.
+func (m *Manager) Muted() bool { return m.muted }
+
+// SetMuted turns all sound off or back on. While muted the playing track
+// keeps looping at volume 0, so unmuting brings it back at master × music
+// without a restart, music asked for meanwhile starts at volume 0, and sound
+// effects and footsteps are dropped, not queued. The channel volumes are left
+// as they are.
+func (m *Manager) SetMuted(muted bool) {
+	m.muted = muted
+	m.updateMusicVolume()
+}
+
 // SetMusic asks for track to loop. The track already playing carries on
 // without a restart, and an empty name changes nothing. While the backend is
 // not ready the track is remembered and starts on the first Tick after it
@@ -114,9 +131,10 @@ func (m *Manager) SetMusic(track string) {
 }
 
 // PlaySound plays the named sound effect at master × sound volume. While the
-// backend is not ready the sound is dropped, not queued.
+// backend is not ready or the manager is muted the sound is dropped, not
+// queued.
 func (m *Manager) PlaySound(name string) {
-	if !m.backend.Ready() {
+	if m.muted || !m.backend.Ready() {
 		return
 	}
 	if err := m.backend.PlaySound(name, m.master*m.sound); err != nil {
@@ -145,7 +163,7 @@ func (m *Manager) startWantedMusic() {
 	if m.wanted == m.playing || !m.backend.Ready() {
 		return
 	}
-	if err := m.backend.PlayMusic(m.wanted, m.master*m.music); err != nil {
+	if err := m.backend.PlayMusic(m.wanted, m.musicVolume()); err != nil {
 		m.logOnce("music", m.wanted, err)
 		m.wanted = m.playing
 		return
@@ -155,8 +173,17 @@ func (m *Manager) startWantedMusic() {
 
 func (m *Manager) updateMusicVolume() {
 	if m.playing != "" {
-		m.backend.SetMusicVolume(m.master * m.music)
+		m.backend.SetMusicVolume(m.musicVolume())
 	}
+}
+
+// musicVolume is the final volume of the track: master × music, or 0 while
+// muted.
+func (m *Manager) musicVolume() float64 {
+	if m.muted {
+		return 0
+	}
+	return m.master * m.music
 }
 
 func (m *Manager) logOnce(kind, name string, err error) {

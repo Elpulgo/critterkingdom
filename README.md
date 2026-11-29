@@ -20,7 +20,7 @@ and `make audio`, which also needs ffmpeg with libvorbis.
 ```sh
 make run              # play on the desktop
 make run TAGS=debug   # with the debug overlay, F3 hides it
-make run ARGS=-pad    # with the touch pad instead of tap-to-walk (Explorer only)
+make run ARGS=-pad    # with the touch pad instead of tap-to-walk, for this run (Explorer only)
 make run ARGS=-lang=en # in English instead of Swedish
 make run ARGS='-map meadow'  # start on another map from assets/maps
 make run ARGS='-map dark_test'  # start on the dark test map, lit by the lantern
@@ -28,7 +28,7 @@ make run ARGS='-map testroom'  # start in the test room with one of each enemy
 make run ARGS='-map grubroom'  # the Grumbling Grub's boss room, to boss music; swing at it while it sulks
 make run ARGS='-map puzzle_test'  # start on the puzzle test map, one room per puzzle
 make run ARGS='-preset little-explorer'  # play on Little Explorer and save it to the slot (default: the slot's saved preset, else ask)
-make run ARGS=-peaceful  # every enemy sleeps and never attacks
+make run ARGS=-peaceful  # every enemy sleeps and never attacks, for this run
 make run ARGS=-arrow=on  # helper arrow to the next goal (default on for little-explorer only)
 make run ARGS='-map testroom -peaceful'  # swing at sleeping enemies as test dummies
 make run ARGS=-title=false  # skip the title, start in the world in save slot 1
@@ -57,13 +57,20 @@ orange coat when it holds none; the saved language still applies.
 
 The helper arrow points from the edge of the screen towards the next goal,
 and bobs over the goal once it is in view. It moves out from under the
-tracker and the backpack button, still pointing at the goal. It is on for Little Explorer and
-off for Explorer; `-arrow=on` or `-arrow=off` (`?arrow=1` or `?arrow=0`)
+tracker, the backpack button and the gear button, still pointing at the
+goal. It is on for Little Explorer and off for Explorer; `-arrow=on` or `-arrow=off` (`?arrow=1` or `?arrow=0`)
 turns it on or off whatever the preset. It shows for the top step of the
 tracker when that step is to talk to someone, bring them something, go
 somewhere or pick something up; when the goal is on another map it points
-to the door or path that leads there. It hides while the backpack, a
-dialogue or a celebration is open.
+to the door or path that leads there. It hides while the backpack, the
+settings, a dialogue or a celebration is open.
+
+The touch pad and Peaceful mode are normally chosen in the game's settings
+(see [Settings](#settings)). `-pad` and `-peaceful`, or `?pad=` and
+`?peaceful=` in the address, override the stored choice for one run only and
+do not change it: `-pad=false`, or any value other than `1` in the address,
+turns the setting off for that run. Leave the flag out to use the stored
+choice.
 
 ## Age presets
 
@@ -123,6 +130,7 @@ site's data deletes them.
 |---|---|---|
 | `slot1`, `slot2`, `slot3` | `slot1.json` to `slot3.json` | One save slot: the critter (name, species and coat id, such as `"species":"bunny","colour":"pink"`; empty for a slot first played with the title skipped) and, once the first autosave has run, the progress above |
 | `settings` | `settings.json` | The device's choices, such as `{"version":1,"lang":"en","lastSlot":2}`: the language picked with a flag on the title (empty until one is) and the slot played last (0 for none) |
+| `preferences` | `preferences.json` | The settings screen's choices: sound, read-aloud, controls and Peaceful mode (see [Settings](#settings)) |
 | `slot1-broken` to `slot3-broken` | `slot1-broken.json` to `slot3-broken.json` | A byte-for-byte copy of a slot's save the game could not read, kept before it starts a new game in that slot |
 
 A new critter made on the title is written to its slot, with no progress
@@ -154,16 +162,18 @@ logs why and keeps saves in memory until it quits.
    trailing slash, because `/web/index.html` gets wasmserve's plain page
    instead of the game's.
 4. Add `?pad=1` to the address to steer with a pad on the left half of the
-   screen instead of tapping where to walk. Little Explorer always uses
-   tap-to-walk.
+   screen instead of tapping where to walk, for that run. To keep the pad,
+   choose it in the settings instead (the gear button at the top left).
+   Little Explorer starts in tap-to-walk either way.
 5. Add `?lang=en` to play in English instead of Swedish, or both at once:
    `?pad=1&lang=en`. Without it the title's flags pick the language, and the
    game remembers the choice.
 6. Add `?preset=little-explorer` or `?preset=explorer` to skip the preset
    picker and play on that preset, which is then saved to the slot (see
    [Age presets](#age-presets)), and `?peaceful=1` to put every enemy to
-   sleep, for example `?preset=little-explorer&peaceful=1`. An unknown
-   preset name gives Explorer.
+   sleep for that run, for example `?preset=little-explorer&peaceful=1`. An
+   unknown preset name gives Explorer. Peaceful mode can also be turned on
+   and off in the settings, which the tablet remembers.
 7. Add `?arrow=1` or `?arrow=0` to show or hide the helper arrow whatever
    the preset.
 8. Add `?title=0` to skip the title and start in the world, and with it
@@ -176,7 +186,7 @@ Every reload rebuilds the game, so edit, save and reload the tablet.
 
 | Input | Move | Paw: talk, act, Snack Time or swing | Backpack |
 |---|---|---|---|
-| Touch | Tap where to walk, or hold and lead the critter. It walks around anything in the way, and if you tap something solid or out of reach it walks as near as it can get. Tap a villager to walk up and talk, or tap an enemy to walk straight up to it and swing until it is defeated. With `?pad=1`, drag on the left half. | The paw button at the bottom right, shown after the first touch | The backpack button at the top right |
+| Touch | Tap where to walk, or hold and lead the critter. It walks around anything in the way, and if you tap something solid or out of reach it walks as near as it can get. Tap a villager to walk up and talk, or tap an enemy to walk straight up to it and swing until it is defeated. With the pad chosen in the settings (or `?pad=1`), drag on the left half. | The paw button at the bottom right, shown after the first touch | The backpack button at the top right |
 | Keyboard | Arrows or WASD | Space, Enter or E | Esc or Tab |
 | Gamepad | Left stick or d-pad | A, the bottom face button | Start or Y |
 | Mouse | Click where to walk, or hold and lead, the same as touch | | Click the backpack button at the top right |
@@ -228,11 +238,43 @@ blinking critter themselves.
 The backpack opens on its quest page: one row per quest you have started,
 with a picture for each step and a checkmark on each step done. The same
 menu button, its close button or a tap outside it closes it again. While
-you play, the top left shows the step to do next of each quest underway,
-as a picture with a count such as 2/5 when the step needs more than one.
+you play, the top left, below the gear button, shows the step to do next of
+each quest underway, as a picture with a count such as 2/5 when the step
+needs more than one.
 When you finish a quest, a fanfare plays and confetti falls over the
-giver's happy face and your reward; tap or paw after a moment to go on. In a
+giver's happy face and your reward; tap or paw after a moment to go on.
+
+The gear button in the top-left corner opens the settings, with a tap or a
+click. It is the only way in: Esc, Tab, Start and Y open the backpack. In a
 debug build, F3 shows and hides the overlay.
+
+## Settings
+
+The settings screen has four big picture buttons and no text. Tap or click a
+button to switch it, or move left and right with the arrows, WASD, stick or
+d-pad to highlight one and press paw to switch it. A setting that is on is
+bright with a green check; one that is off is grey with a red slash. The
+controls button always shows the picture of the current choice. Sound,
+controls and Peaceful mode change the game at once:
+
+| Button | Picture | What it does | Default |
+|---|---|---|---|
+| Sound | A speaker | Off silences the music and every sound effect; on brings the music back where it is | On |
+| Read-aloud | A speech bubble | Nothing yet; it will turn reading the text aloud on and off | On |
+| Controls | A joystick (pad) or a finger tapping (tap) | Switches between tap-to-walk and the touch pad on the left half of the screen | Tap |
+| Peaceful mode | A sleeping face | On puts every enemy on the current map to sleep at once, and enemies on later maps appear asleep; off wakes the sleeping ones, and later enemies appear awake. On also makes a boss still fighting on the current map hungry where it stands, so one paw befriends it; off leaves a hungry boss hungry until the critter comes back or naps | Off |
+
+The read-aloud button is only a stored switch: it changes nothing until
+issue #44 lands.
+
+The close button (a red cross), Esc, Tab, Start, Y or a tap outside the
+panel closes the screen. The game stores the settings at every change and
+loads them at start, so they survive a reload. They belong to the device,
+not to a save slot: in the browser they are kept in localStorage under
+`critterkingdom.save.preferences`, and on the desktop in `preferences.json` in
+`critterkingdom/saves` in the user's config folder. If they cannot be read,
+the game starts with the defaults; if they cannot be stored, as in some
+private browsing windows, the choices last until the game closes.
 
 ## Maps
 

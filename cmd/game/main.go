@@ -17,6 +17,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
 	"github.com/Elpulgo/critterkingdom/internal/save"
 	"github.com/Elpulgo/critterkingdom/internal/session"
+	"github.com/Elpulgo/critterkingdom/internal/settings"
 	"github.com/Elpulgo/critterkingdom/internal/title"
 	"github.com/Elpulgo/critterkingdom/internal/ui"
 	"github.com/Elpulgo/critterkingdom/internal/world"
@@ -25,8 +26,10 @@ import (
 // options are the settings given at start: flags on the desktop, the page's
 // query string in the browser.
 type options struct {
-	// touchPad turns on the floating touch pad.
-	touchPad bool
+	// touchPad, when given, picks the floating touch pad (true) or
+	// tap-to-walk (false) for this run over the stored setting; nil when the
+	// flag was not given.
+	touchPad *bool
 	// startMap names the map the game starts on, such as "village"; "" when
 	// not given, so the saved map or defaultStartMap applies.
 	startMap string
@@ -44,8 +47,9 @@ type options struct {
 	// not given, so the slot's saved preset applies, or the picker asks for
 	// one. An unknown value gives Explorer.
 	preset string
-	// peaceful puts every enemy to sleep.
-	peaceful bool
+	// peaceful, when given, turns Peaceful mode on or off for this run over
+	// the stored setting; nil when the flag was not given.
+	peaceful *bool
 	// arrow forces the helper arrow on with "on" or "1" and off with "off"
 	// or "0". Empty or anything else leaves it to the preset.
 	arrow string
@@ -73,13 +77,13 @@ func main() {
 	}
 	i18n.Use(strs)
 	store := openStore(save.DefaultStore)
-	settings, err := save.ReadSettings(store)
+	saved, err := save.ReadSettings(store)
 	if err != nil {
 		log.Printf("%v; using the default settings", err)
 	}
 	// A -lang or ?lang= start option wins for this run only; it is not
 	// written to the settings.
-	lang, err := startLanguage(opts.lang, settings.Lang)
+	lang, err := startLanguage(opts.lang, saved.Lang)
 	if err != nil {
 		log.Print(err)
 	}
@@ -117,6 +121,12 @@ func main() {
 	// The manager holds the start map's music until the audio device is
 	// ready: at once on the desktop, after the first tap in the browser.
 	sound := audio.NewManager(audio.NewEbitenBackend(assets.LoadMusic, assets.LoadSound))
+	live := loadSettings(store, opts)
+	// Muted before the title or the scene asks for music, so a muted game
+	// never makes a sound. The game and the scene are attached once a
+	// playthrough starts.
+	live.sound = sound
+	sound.SetMuted(!live.Sound)
 	// The talker and the snacker get the playthrough's session, the stack
 	// and the scene once a playthrough starts.
 	talk := &talker{font: font, dialogues: dialogues, portraits: portraits, images: uiImages}
@@ -136,7 +146,9 @@ func main() {
 			sound.PlaySound(befriendSound)
 		}),
 	}
-	if opts.peaceful {
+	// Built in Peaceful mode when it starts on, so the start map's bosses are
+	// built hungry, as on every later map.
+	if live.Peaceful {
 		sceneOpts = append(sceneOpts, world.WithPeaceful())
 	}
 	// The stack's base is the title, or the first playthrough's HUD when
@@ -145,7 +157,7 @@ func main() {
 	run := &autosavingStack{Stack: stack}
 	game, err := engine.NewGame(run, engine.Options{
 		Font:     font,
-		TouchPad: opts.touchPad,
+		TouchPad: live.Controls == settings.ControlsPad,
 		UIImages: uiImages,
 	})
 	if err != nil {
@@ -172,11 +184,12 @@ func main() {
 			}
 			return picker
 		},
-		sound: sound,
-		talk:  talk,
-		snack: snack,
-		stack: stack,
-		run:   run,
+		sound:    sound,
+		settings: live,
+		talk:     talk,
+		snack:    snack,
+		stack:    stack,
+		run:      run,
 	}
 	skipSlot, err := startSlot(opts)
 	if err != nil {
@@ -207,6 +220,22 @@ func main() {
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// loadSettings reads the device's settings from store and lays the start
+// flags in opts over them. A nil store, one that could not be opened such as
+// localStorage in private browsing, is logged and the settings last for this
+// run only; unreadable settings are logged and the defaults are used. The
+// parts of the game to apply changes to are filled in once they exist.
+func loadSettings(store save.Store, opts options) *liveSettings {
+	if store == nil {
+		log.Printf("settings: no save store; settings last for this run only")
+	}
+	s, stored, err := startSettings(store, opts)
+	if err != nil {
+		log.Printf("settings: %v; using the defaults", err)
+	}
+	return &liveSettings{Settings: s, stored: stored, store: store}
 }
 
 // shownItems returns whether the item it on the map mapName lies there to be

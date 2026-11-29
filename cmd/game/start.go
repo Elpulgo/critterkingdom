@@ -45,6 +45,9 @@ type playthroughs struct {
 	newPicker func() *ui.PresetPicker
 	// sound plays the HUD's fanfare; nil plays nothing.
 	sound fanfare
+	// settings are the live device settings, which the gear button opens
+	// and which follow the playthrough's scene.
+	settings *liveSettings
 	// talk and snack get the playthrough's session and scene.
 	talk  *talker
 	snack *snacker
@@ -53,23 +56,25 @@ type playthroughs struct {
 	stack *engine.Stack
 	run   *autosavingStack
 
-	// startPreset sets the preset of the playthrough start last built going;
-	// see play.
-	startPreset func()
+	// begin sets the playthrough start last built going; see play.
+	begin func()
 }
 
 // play starts the playthrough saved in save slot slot with start, sets it as
-// the stack's base, and then sets its preset going: the start option's or
-// the slot's saved preset is applied, or, when the slot has none, the
-// preset picker is pushed over the paused world. The picker is pushed only
-// after the base is set, since setting the base drops every overlay.
+// the stack's base, and then sets it going: the live settings are applied to
+// its scene, the gear button opens the settings over it, and the start
+// option's or the slot's saved preset is applied, or, when the slot has
+// none, the preset picker is pushed over the paused world. The preset comes
+// after the settings, so Little Explorer's tap-to-walk wins at start. The
+// picker is pushed only after the base is set, since setting the base drops
+// every overlay.
 func (p *playthroughs) play(slot int, chosen save.Critter) error {
 	hud, err := p.start(slot, chosen)
 	if err != nil {
 		return err
 	}
 	p.stack.SetBase(hud)
-	p.startPreset()
+	p.begin()
 	return nil
 }
 
@@ -172,6 +177,14 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	p.snack.stack, p.snack.scene = p.stack, scene
 	p.run.autosaver = autosaver
 	presets.scene, presets.hud = scene, hud
-	p.startPreset = func() { presets.start(preset, ask, p.newPicker) }
+	p.begin = func() {
+		// The hud only updates with no overlay up, so the settings never
+		// open over a dialogue.
+		hud.openSettings = func() {
+			p.stack.Push(ui.NewSettings(p.font, p.settings.Settings, p.settings.change))
+		}
+		p.settings.attach(p.settings.sound, p.game, scene)
+		presets.start(preset, ask, p.newPicker)
+	}
 	return hud, nil
 }
