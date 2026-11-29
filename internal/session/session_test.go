@@ -386,3 +386,102 @@ func TestSession_ARewardItemNotInTheCatalog_StillUnlocksTheStickerAndCompletes(t
 		t.Errorf("acorns held = %d, want 0", got)
 	}
 }
+
+// shippedSpecies are the critter species ids of critters.json, the ones the
+// game registers with SetSpecies.
+var shippedSpecies = []string{"firefly", "frog", "snail", "bird", "squirrel"}
+
+func TestSession_OnlyABefriendedCritterSpeciesCanBecomeTheCompanion(t *testing.T) {
+	tests := []struct {
+		name     string
+		species  []string // registered with SetSpecies; nil leaves it uncalled
+		stickers []string // unlocked before choosing
+		before   string   // companion chosen before the tested choice
+		choose   string
+		wantErr  error
+		want     string // companion after the tested choice
+	}{
+		{
+			name:     "a befriended species becomes the companion",
+			species:  shippedSpecies,
+			stickers: []string{"frog", "snail"},
+			before:   "frog",
+			choose:   "snail",
+			want:     "snail",
+		},
+		{
+			name:     "a species not befriended yet is refused",
+			species:  shippedSpecies,
+			stickers: []string{"frog"},
+			before:   "frog",
+			choose:   "snail",
+			wantErr:  session.ErrNotBefriended,
+			want:     "frog",
+		},
+		{
+			name:     "the befriended boss is no critter species and is refused",
+			species:  shippedSpecies,
+			stickers: []string{"frog", "grumbling_grub"},
+			before:   "frog",
+			choose:   "grumbling_grub",
+			wantErr:  session.ErrUnknownSpecies,
+			want:     "frog",
+		},
+		{
+			name:     "a session told no species refuses even a befriended critter",
+			stickers: []string{"frog"},
+			choose:   "frog",
+			wantErr:  session.ErrUnknownSpecies,
+			want:     "",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSession(t)
+			if tc.species != nil {
+				s.SetSpecies(tc.species)
+			}
+			for _, id := range tc.stickers {
+				s.UnlockSticker(id)
+			}
+			if tc.before != "" {
+				if err := s.SetCompanion(tc.before); err != nil {
+					t.Fatalf("SetCompanion(%q) before the test: %v", tc.before, err)
+				}
+			}
+
+			err := s.SetCompanion(tc.choose)
+			if tc.wantErr == nil && err != nil {
+				t.Errorf("SetCompanion(%q) = %v, want nil", tc.choose, err)
+			}
+			if tc.wantErr != nil && !errors.Is(err, tc.wantErr) {
+				t.Errorf("SetCompanion(%q) = %v, want an error wrapping %v", tc.choose, err, tc.wantErr)
+			}
+			if got, ok := s.Companion(); got != tc.want || ok != (tc.want != "") {
+				t.Errorf("Companion() = %q, %v; want %q, %v", got, ok, tc.want, tc.want != "")
+			}
+		})
+	}
+}
+
+func TestSession_TheChosenCompanionSurvivesSnapshotAndRestore(t *testing.T) {
+	catalog, defs := stateCatalog(t)
+	s := session.New(defs, catalog)
+	s.SetSpecies(shippedSpecies)
+	s.Befriend("frog")
+	if err := s.SetCompanion("frog"); err != nil {
+		t.Fatalf("SetCompanion(frog): %v", err)
+	}
+
+	state := s.Snapshot()
+	if state.Inventory.Companion != "frog" {
+		t.Fatalf("Snapshot().Inventory.Companion = %q, want \"frog\"", state.Inventory.Companion)
+	}
+	r, err := session.Restore(defs, catalog, state)
+	if err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+	if got, ok := r.Companion(); got != "frog" || !ok {
+		t.Errorf("restored Companion() = %q, %v; want \"frog\", true", got, ok)
+	}
+}

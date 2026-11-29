@@ -19,6 +19,15 @@ import (
 // that was already picked up this playthrough.
 var ErrAlreadyPicked = errors.New("item already picked up")
 
+// ErrUnknownSpecies is wrapped by the error SetCompanion returns for an id
+// that is not one of the species SetSpecies registered, such as a quest or
+// boss sticker.
+var ErrUnknownSpecies = errors.New("not a critter species")
+
+// ErrNotBefriended is wrapped by the error SetCompanion returns for a species
+// whose sticker is not unlocked yet.
+var ErrNotBefriended = errors.New("critter not befriended")
+
 // ItemKey names one item object on one map: the map's name and the object's
 // id in that map's objects layer.
 type ItemKey struct {
@@ -46,6 +55,7 @@ type Session struct {
 	picked    map[ItemKey]bool
 	solved    map[PuzzleKey]bool
 	opened    map[ItemKey]bool // key doors, by map and door object id
+	species   map[string]bool  // ids of the critter species, from SetSpecies
 	onChanges []func(quest.Change)
 	onSaves   []func()
 }
@@ -127,7 +137,8 @@ func (s *Session) OnChange(fn func(quest.Change)) {
 // OnSavePoint adds fn to the functions called at every save point from now
 // on, after the ones added before it. A save point is reached once per
 // quest.Change the log reports (after the OnChange functions), once per quest
-// started through Do, and once per sticker UnlockSticker newly unlocks; each
+// started through Do, once per sticker UnlockSticker newly unlocks, and once
+// per change of companion through SetCompanion or ClearCompanion; each
 // time after the change is in place, so a Snapshot taken in fn shows it.
 func (s *Session) OnSavePoint(fn func()) {
 	s.onSaves = append(s.onSaves, fn)
@@ -234,6 +245,53 @@ func (s *Session) Befriend(speciesID string) (newSticker bool) {
 	newSticker = s.UnlockSticker(speciesID)
 	s.bus.Publish(quest.Event{Kind: quest.Befriended, ID: speciesID})
 	return newSticker
+}
+
+// SetSpecies registers ids as the critter species of the game, replacing any
+// earlier list. Only a registered species can become the companion; a
+// session never told any species refuses every companion.
+func (s *Session) SetSpecies(ids []string) {
+	s.species = make(map[string]bool, len(ids))
+	for _, id := range ids {
+		s.species[id] = true
+	}
+}
+
+// SetCompanion makes the befriended species speciesID the companion. An id
+// that is not a registered species (wrapping ErrUnknownSpecies) or a species
+// whose sticker is not unlocked (wrapping ErrNotBefriended) is an error and
+// changes nothing. It reaches a save point only when the companion changes;
+// choosing the current companion again changes nothing.
+func (s *Session) SetCompanion(speciesID string) error {
+	if !s.species[speciesID] {
+		return fmt.Errorf("companion %q: %w", speciesID, ErrUnknownSpecies)
+	}
+	if !s.inv.HasSticker(speciesID) {
+		return fmt.Errorf("companion %q: %w", speciesID, ErrNotBefriended)
+	}
+	if current, _ := s.inv.Companion(); current == speciesID {
+		return nil
+	}
+	s.inv.SetCompanion(speciesID)
+	s.savePoint()
+	return nil
+}
+
+// ClearCompanion sends the companion home, leaving the player without one.
+// It reaches a save point only when there was a companion.
+func (s *Session) ClearCompanion() {
+	if _, ok := s.inv.Companion(); !ok {
+		return
+	}
+	s.inv.ClearCompanion()
+	s.savePoint()
+}
+
+// Companion returns the companion's species id, and false when there is
+// none. A restored save's companion is reported as saved, even when it is no
+// registered species.
+func (s *Session) Companion() (string, bool) {
+	return s.inv.Companion()
 }
 
 // Picked returns the keys of the map items picked up this playthrough,
