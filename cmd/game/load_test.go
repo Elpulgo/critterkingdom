@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
@@ -169,6 +170,38 @@ func TestLoadPlaythrough_AnUnusableSaveIsNeverOverwrittenWithoutACopy(t *testing
 				t.Errorf("slot1-broken = %q, %v; want %q", broken, err, tc.data)
 			case !tc.wantBroken && tc.setup == nil && !errors.Is(err, save.ErrNotFound):
 				t.Errorf("slot1-broken = %q, %v; want no copy", broken, err)
+			}
+		})
+	}
+}
+
+func TestStartSlot_TheSlotOptionChoosesTheSlotOnlyWhenTheTitleIsSkipped(t *testing.T) {
+	tests := []struct {
+		name string
+		opts options
+		// want is the slot the run starts in, 0 when the title picks it.
+		want int
+		// ignored is true when a log line should name the slot option as
+		// ignored.
+		ignored bool
+	}{
+		{name: "title skipped without -slot starts slot 1", opts: options{title: false, slot: "1"}, want: 1},
+		{name: "title skipped with -slot 3 starts slot 3", opts: options{title: false, slot: "3", slotGiven: true}, want: 3},
+		{name: "title shown without -slot leaves the slot to the title and logs nothing", opts: options{title: true, slot: "1"}, want: 0},
+		{name: "title shown with -slot 3 leaves the slot to the title and logs it as ignored", opts: options{title: true, slot: "3", slotGiven: true}, want: 0, ignored: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := startSlot(tc.opts)
+			if got != tc.want {
+				t.Errorf("startSlot(%+v) = %d; want slot %d", tc.opts, got, tc.want)
+			}
+			if tc.ignored {
+				if err == nil || !strings.Contains(err.Error(), `"3"`) || !strings.Contains(err.Error(), "ignored") {
+					t.Errorf("startSlot(%+v) error = %v; want one line naming slot \"3\" as ignored", tc.opts, err)
+				}
+			} else if err != nil {
+				t.Errorf("startSlot(%+v) error = %v; want nothing to log", tc.opts, err)
 			}
 		})
 	}

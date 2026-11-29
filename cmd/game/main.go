@@ -30,9 +30,13 @@ type options struct {
 	// startMap names the map the game starts on, such as "village"; "" when
 	// not given, so the saved map or defaultStartMap applies.
 	startMap string
-	// slot is the save slot, 1 to save.SlotCount, the game loads at start
-	// when the title is skipped.
-	slot int
+	// slot is the -slot flag or the ?slot= query value as given, naming
+	// the save slot the game loads at start when the title is skipped; see
+	// startSlot.
+	slot string
+	// slotGiven is true when -slot or ?slot= was given at all, as the
+	// flag's default alone cannot tell.
+	slotGiven bool
 	// lang is the language to start in, "sv" or "en". An empty or unknown
 	// value keeps Swedish.
 	lang string
@@ -173,6 +177,10 @@ func main() {
 		stack: stack,
 		run:   run,
 	}
+	skipSlot, err := startSlot(opts)
+	if err != nil {
+		log.Print(err)
+	}
 	if opts.title {
 		// The title's settings error is the one already logged above.
 		titleScene, _ := title.NewScene(font, store, i18n.T, sound, func(slot int, c save.Critter) {
@@ -184,7 +192,7 @@ func main() {
 		}, title.WithNamePrompt(namePrompt()))
 		stack.SetBase(titleScene)
 	} else {
-		hud, err := plays.start(opts.slot, save.Critter{})
+		hud, err := plays.start(skipSlot, save.Critter{})
 		if err != nil {
 			log.Fatal(err)
 		}

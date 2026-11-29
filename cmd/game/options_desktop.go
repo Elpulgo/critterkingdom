@@ -14,14 +14,21 @@ func parseOptions() options {
 	title := flag.Bool("title", true, "start on the title screen; -title=false starts straight in the world, playing the -slot slot")
 	arrow := flag.String("arrow", "", "helper arrow towards the next goal: on or off (default: on for little-explorer, off for explorer)")
 	flag.Parse()
+	slotGiven := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "slot" {
+			slotGiven = true
+		}
+	})
 	return options{
-		touchPad: *pad,
-		startMap: *startMap,
-		slot:     slotOption(*slot),
-		lang:     *lang,
-		preset:   *preset,
-		peaceful: *peaceful,
-		title:    *title,
-		arrow:    *arrow,
+		touchPad:  *pad,
+		startMap:  *startMap,
+		slot:      *slot,
+		slotGiven: slotGiven,
+		lang:      *lang,
+		preset:    *preset,
+		peaceful:  *peaceful,
+		title:     *title,
+		arrow:     *arrow,
 	}
 }

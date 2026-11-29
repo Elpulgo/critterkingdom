@@ -14,10 +14,9 @@ func parseOptions() options {
 		touchPad: params.Call("get", "pad").String() == "1",
 		peaceful: params.Call("get", "peaceful").String() == "1",
 		title:    params.Call("get", "title").String() != "0",
-		slot:     1,
 	}
 	if slot := params.Call("get", "slot"); !slot.IsNull() {
-		opts.slot = slotOption(slot.String())
+		opts.slot, opts.slotGiven = slot.String(), true
 	}
 	if lang := params.Call("get", "lang"); !lang.IsNull() {
 		opts.lang = lang.String()
