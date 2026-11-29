@@ -66,11 +66,6 @@ func tick(t *testing.T, s *ui.Settings, in engine.Input) {
 	}
 }
 
-// centre is the middle of r.
-func centre(r geom.Rect) geom.Vec {
-	return geom.Vec{X: (r.Min.X + r.Max.X) / 2, Y: (r.Min.Y + r.Max.Y) / 2}
-}
-
 func TestSettings_TappingAButtonFlipsOnlyItsOwnSettingAndReportsIt(t *testing.T) {
 	cases := []struct {
 		name   string

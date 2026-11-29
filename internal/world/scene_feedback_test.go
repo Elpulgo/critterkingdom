@@ -494,3 +494,176 @@ func TestScene_NeitherBeingHitNorLandingASwingShakesTheCamera(t *testing.T) {
 		})
 	}
 }
+
+// burstsStartedWhile updates s with f for as long as more reports true, and
+// returns the kind and position of every burst started on those ticks, in
+// the order they started. A burst starts with age 0 on its tick, as the
+// bursts already under way are aged before anything new is added.
+func burstsStartedWhile(t *testing.T, s *Scene, f engine.Frame, more func() bool) []burst {
+	t.Helper()
+	var got []burst
+	for tick := 0; more(); tick++ {
+		if tick == 600 {
+			t.Fatal("still updating after 600 ticks")
+		}
+		if err := s.Update(f); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+		for _, b := range s.fx.bursts {
+			if b.age == 0 {
+				got = append(got, burst{kind: b.kind, pos: b.pos})
+			}
+		}
+	}
+	return got
+}
+
+// forTicks returns a condition for burstsStartedWhile that holds n times.
+func forTicks(n int) func() bool {
+	return func() bool {
+		n--
+		return n >= 0
+	}
+}
+
+func TestScene_PickingUpAnItemSparklesOnceWhereItLayAndAnItemNotPickedUpDoesNot(t *testing.T) {
+	// The critter starts at (24,40) facing down and stands, or paws once, for
+	// a second, longer than the half second a sparkle burst lasts.
+	alwaysShown := WithItems(func(string, ItemSpawn) bool { return true }, func(string, ItemSpawn) {})
+	tests := []struct {
+		name  string
+		item  string
+		opts  []Option
+		first engine.Frame
+		want  []burst
+	}{
+		{
+			// The sink keeps showing the berry, but it is taken for the visit.
+			name:  "a berry underfoot, still shown after it is taken, sparkles once",
+			item:  itemObject(5, 28, 40, "berry"),
+			opts:  []Option{alwaysShown},
+			first: standFrame,
+			want:  []burst{{kind: burstSparkle, pos: geom.Vec{X: 28, Y: 40}}},
+		},
+		{
+			name:  "a cookie pawed 20 px in front sparkles where it lay",
+			item:  itemObject(5, 24, 60, "cookie"),
+			opts:  []Option{alwaysShown},
+			first: pawFrame,
+			want:  []burst{{kind: burstSparkle, pos: geom.Vec{X: 24, Y: 60}}},
+		},
+		{
+			name:  "a berry underfoot the sink does not show",
+			item:  itemObject(5, 28, 40, "berry"),
+			opts:  []Option{WithItems(func(string, ItemSpawn) bool { return false }, func(string, ItemSpawn) {})},
+			first: standFrame,
+		},
+		{
+			// 16 px east, twice entity.PickupReach.
+			name:  "a berry out of reach",
+			item:  itemObject(5, 40, 40, "berry"),
+			opts:  []Option{alwaysShown},
+			first: standFrame,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			load := mapsLoader(map[string][]byte{
+				"arena": roomMap(6, 5, "arena", villageStart+`,`+tt.item, ``),
+			})
+			s, err := NewScene(nil, load, "arena", tt.opts...)
+			if err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+
+			got := burstsStartedWhile(t, s, tt.first, forTicks(1))
+			got = append(got, burstsStartedWhile(t, s, standFrame, forTicks(60))...)
+
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("bursts started = %+v; want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestScene_AnItemALiftedPotLeftSparklesWhereItLayAndAHeartSendsUpHeartsInstead(t *testing.T) {
+	// The middle of the pot's cell, where what it holds lies, is (56,24).
+	// The critter walks over it to x 80 and back to x 44.
+	tests := []struct {
+		holds string
+		want  []burst
+	}{
+		{"key", []burst{{kind: burstSparkle, pos: geom.Vec{X: 56, Y: 24}}}},
+		{"heart", []burst{{kind: burstHearts, pos: geom.Vec{X: 56, Y: 24}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.holds, func(t *testing.T) {
+			var rec pickupRecorder
+			s, err := NewScene(nil, potRoom(tt.holds), "room", WithItems(rec.shown, rec.picked))
+			if err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+			s.health.Hit(1)
+
+			liftPot(t, s, geom.Vec{X: 1})
+			got := burstsStartedWhile(t, s, walkFrame(geom.Vec{X: 1}), func() bool { return s.player.Pos.X < 80 })
+			got = append(got, burstsStartedWhile(t, s, walkFrame(geom.Vec{X: -1}), func() bool { return s.player.Pos.X > 44 })...)
+
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("bursts started walking over the %s and back = %+v; want %+v", tt.holds, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestScene_FeedingTheHungryBossSendsUpHeartsAndSparklesOnItOnce(t *testing.T) {
+	// The critter spawns at (24,40), on top of the Grub at (28,40), hungry
+	// in Peaceful mode. The Grub's sprite box is (12,8)-(44,40) and its
+	// hurt-box shrinks it evenly, so both are centred on (28,24).
+	load := mapsLoader(map[string][]byte{
+		"arena": roomMap(8, 4, "arena", villageStart+`,`+bossObject(2, 28, 40, "grumbling_grub"), ``),
+	})
+	s, err := NewScene(nil, load, "arena", WithPeaceful())
+	if err != nil {
+		t.Fatalf("NewScene: %v", err)
+	}
+
+	fed := burstsStartedWhile(t, s, pawFrame, forTicks(1))
+	// A second's more paw presses at the befriended Grub.
+	var later []burst
+	for range 30 {
+		later = append(later, burstsStartedWhile(t, s, pawFrame, forTicks(1))...)
+		later = append(later, burstsStartedWhile(t, s, standFrame, forTicks(1))...)
+	}
+
+	want := []burst{
+		{kind: burstHearts, pos: geom.Vec{X: 28, Y: 24}},
+		{kind: burstSparkle, pos: geom.Vec{X: 28, Y: 24}},
+	}
+	if !s.Boss().Friend() {
+		t.Fatal("the Grub is not a friend after the paw")
+	}
+	if !slices.Equal(fed, want) {
+		t.Errorf("bursts started on the paw that befriends the Grub = %+v; want %+v", fed, want)
+	}
+	if len(later) != 0 {
+		t.Errorf("bursts started by paws at the befriended Grub = %+v; want none", later)
+	}
+}
+
+func TestScene_APawBesideABossThatIsNotHungrySendsUpNoHeartsOrSparkles(t *testing.T) {
+	s, _ := newGrubRoomScene(t)
+	s.player.Place(s.Boss().Pos.Add(geom.Vec{Y: 16}))
+
+	got := burstsStartedWhile(t, s, pawFrame, forTicks(1))
+
+	if s.Boss().Friend() {
+		t.Fatal("the Grub with all its stars became a friend")
+	}
+	for _, b := range got {
+		if b.kind == burstHearts || b.kind == burstSparkle {
+			t.Errorf("bursts started = %+v; want no hearts or sparkles beside a Grub that still has its stars", got)
+			break
+		}
+	}
+}

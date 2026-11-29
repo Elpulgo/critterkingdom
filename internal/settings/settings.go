@@ -14,8 +14,9 @@ import (
 
 // StoreKey is the key the settings are kept under in a save.Store. It
 // follows the store's key rule (a-z, 0-9, '-', '_') and differs from every
-// save slot key.
-const StoreKey = "settings"
+// save slot key and from save.SettingsKey, where the title keeps the
+// language and the slot played last.
+const StoreKey = "preferences"
 
 // ErrCorrupt reports stored settings that could not be decoded.
 var ErrCorrupt = errors.New("settings: corrupt settings data")

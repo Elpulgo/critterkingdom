@@ -123,6 +123,7 @@ func LoadUIImages() (map[string]image.Image, error) {
 		"star_full", "star_empty", "icons/berry_64", "icons/hat_64",
 		"icons/key_64",
 		"icons/star_64", "icons/stick_64", "icons/speech_32", "icons/gear_64",
+		"logo", "icons/flag_sv_64", "icons/flag_en_64",
 	} {
 		img, err := readPNG("sprites/ui/" + name + ".png")
 		if err != nil {

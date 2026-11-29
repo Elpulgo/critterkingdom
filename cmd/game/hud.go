@@ -14,6 +14,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
 	"github.com/Elpulgo/critterkingdom/internal/inventory"
+	"github.com/Elpulgo/critterkingdom/internal/preset"
 	"github.com/Elpulgo/critterkingdom/internal/quest"
 	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/ui"
@@ -118,16 +119,23 @@ const (
 )
 
 // arrowEnabled reports whether the helper arrow is shown: forced on by the
-// start option "on" or "1" and off by "off" or "0", and otherwise on for the
-// little-explorer preset and off for explorer.
-func arrowEnabled(preset combat.Preset, option string) bool {
+// start option "on" or "1" and off by "off" or "0", and otherwise as the
+// preset p's profile says: on for little-explorer and off for explorer.
+func arrowEnabled(p combat.Preset, option string) bool {
 	switch option {
 	case "on", "1":
 		return true
 	case "off", "0":
 		return false
 	}
-	return preset == combat.PresetLittleExplorer
+	return preset.For(p).HelperArrow
+}
+
+// setArrow shows the helper arrow, finding its target with atlas, or hides
+// it when atlas is nil. It can be called during play and takes effect from
+// the next draw.
+func (h *hudScene) setArrow(atlas *guide.Atlas) {
+	h.atlas = atlas
 }
 
 // Update opens the celebration of the oldest quest finished and not

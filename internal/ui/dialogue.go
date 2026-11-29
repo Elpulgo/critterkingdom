@@ -55,7 +55,7 @@ type Dialogue struct {
 	highlight int
 	portraits map[string]*ebiten.Image
 	images    map[string]*ebiten.Image
-	panels    map[string]panelImage
+	panels    map[string]NineSlice
 }
 
 // A Dialogue is an overlay on the scene stack.
@@ -91,17 +91,16 @@ func (d *Dialogue) SetImages(images map[string]*ebiten.Image) error {
 	if err := engine.ValidateImages(images, "panel", "button", "button_pressed", "checkmark", "arrow_next"); err != nil {
 		return err
 	}
+	panels := make(map[string]NineSlice)
 	for _, name := range []string{"panel", "button", "button_pressed"} {
-		bounds := images[name].Bounds()
-		if bounds.Dx() < 4 || bounds.Dy() < 4 {
-			return fmt.Errorf("image %q too small for nine-slicing: %v", name, bounds)
+		n, err := NewNineSlice(images[name])
+		if err != nil {
+			return fmt.Errorf("image %q: %w", name, err)
 		}
+		panels[name] = n
 	}
 	d.images = images
-	d.panels = make(map[string]panelImage)
-	for _, name := range []string{"panel", "button", "button_pressed"} {
-		d.panels[name] = slicePanelImage(images[name])
-	}
+	d.panels = panels
 	return nil
 }
 

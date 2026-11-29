@@ -153,3 +153,19 @@ func (s *Scene) RemoveWildCritter(id int) {
 	}
 	s.spawner.Remove(id)
 }
+
+// CheerWildCritter sends up a hearts burst and a sparkle burst at the feet of
+// the wild critter on the current map whose critter.Spawned ID is id, for
+// example when Snack Time closes with it befriended. The bursts age with the
+// scene's own updates, so while the scene is paused under an overlay they
+// play once it runs again. An id with no wild critter on the map, or a scene
+// without wild critters, is ignored.
+func (s *Scene) CheerWildCritter(id int) {
+	for _, w := range s.wild {
+		if w.id == id {
+			s.fx.add(burstHearts, w.Pos)
+			s.fx.add(burstSparkle, w.Pos)
+			return
+		}
+	}
+}

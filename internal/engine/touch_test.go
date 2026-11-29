@@ -234,3 +234,53 @@ func touchArtwork() map[string]*ebiten.Image {
 	}
 	return images
 }
+
+// padGame returns a game made with the touch pad on, as -pad or ?pad=1 starts
+// it, whose touch screen is the 1000 by 600 screen.
+func padGame(t *testing.T) *Game {
+	t.Helper()
+	g, err := NewGame(nil, Options{TouchPad: true, UIImages: touchArtwork()})
+	if err != nil {
+		t.Fatalf("NewGame: %v", err)
+	}
+	g.screenW, g.screenH, g.unit = 1000, 600, 1
+	return g
+}
+
+func TestGame_WithThePadTurnedOffDuringPlayATouchInThePadZoneWalksThere_AndTurnedOnAgainItSteers(t *testing.T) {
+	// The finger touches down at 100,500 on the pad half and slides right by
+	// 0.9 of the pad's radius of 64.
+	down, slid := touchAt(1, 100, 500), touchAt(1, 157.6, 500)
+	g := padGame(t)
+	tc := &g.input.touch
+
+	g.SetTouchPad(false)
+	tc.step([]touchPoint{down}, g.touchLayout())
+	in := tc.step([]touchPoint{slid}, g.touchLayout())
+	if !in.pointing || in.point != slid.pos || !in.move.IsZero() {
+		t.Fatalf("pad off: pointing %v at %v, move %v; want pointing at %v and no move", in.pointing, in.point, in.move, slid.pos)
+	}
+	tc.step(nil, g.touchLayout())
+
+	g.SetTouchPad(true)
+	tc.step([]touchPoint{down}, g.touchLayout())
+	in = tc.step([]touchPoint{slid}, g.touchLayout())
+	if in.pointing || in.move != (geom.Vec{X: 1}) {
+		t.Fatalf("pad on again: pointing %v, move %v; want move %v and no pointing", in.pointing, in.move, geom.Vec{X: 1})
+	}
+}
+
+func TestGame_AFingerSteeringWithThePadStopsWhenThePadIsTurnedOff(t *testing.T) {
+	down, slid := touchAt(1, 100, 500), touchAt(1, 157.6, 500)
+	g := padGame(t)
+	tc := &g.input.touch
+	tc.step([]touchPoint{down}, g.touchLayout())
+	if in := tc.step([]touchPoint{slid}, g.touchLayout()); in.move != (geom.Vec{X: 1}) {
+		t.Fatalf("before the pad is turned off: move %v; want %v", in.move, geom.Vec{X: 1})
+	}
+
+	g.SetTouchPad(false)
+	if in := tc.step([]touchPoint{slid}, g.touchLayout()); in.pointing || !in.move.IsZero() {
+		t.Fatalf("finger held after the pad is turned off: pointing %v, move %v; want neither", in.pointing, in.move)
+	}
+}

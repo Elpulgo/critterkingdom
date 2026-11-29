@@ -45,6 +45,10 @@ type SaveGame struct {
 	// written before progress was saved. It is a pointer so SaveGame stays
 	// comparable with ==.
 	Progress *Progress `json:"progress,omitempty"`
+	// Preset is the age preset picked for this slot, by its combat.Preset
+	// name ("explorer" or "little-explorer"). It is "" when none has been
+	// picked yet, which is also how saves from before presets decode.
+	Preset string `json:"preset,omitempty"`
 }
 
 // Encode serialises sg as JSON with Version set to CurrentVersion.
