@@ -349,3 +349,45 @@ func TestHUD_ABefriendedCritterShowsUpInTheStickerBookTheBackpackOpens(t *testin
 		t.Errorf("sticker book progress = %q; want %q", got, "1/5")
 	}
 }
+
+func TestHUD_AnyBefriendedCritterCanBeChosenAsCompanionFromItsStickerAndSentHomeAgain(t *testing.T) {
+	defs, err := assets.LoadQuests()
+	if err != nil {
+		t.Fatalf("LoadQuests: %v", err)
+	}
+	items, err := assets.LoadItems()
+	if err != nil {
+		t.Fatalf("LoadItems: %v", err)
+	}
+	species, err := assets.LoadCritters()
+	if err != nil {
+		t.Fatalf("LoadCritters: %v", err)
+	}
+	const w, h = 1280, 720
+	tap := func(r geom.Rect) engine.Input {
+		return engine.Input{Tap: true, TapAt: r.Min.Add(r.Max).Scale(0.5)}
+	}
+	cells := ui.LayoutStickerGrid(w, h, 1, len(species))
+	button := tap(ui.LayoutStickerDetail(w, h, 1).Companion)
+	for i, sp := range species {
+		t.Run(sp.ID, func(t *testing.T) {
+			play := session.New(defs, items)
+			play.SetSpecies(speciesIDs(species))
+			g := newGame(t, play)
+			play.Befriend(sp.ID)
+
+			g.tick(t, engine.Input{Menu: true})
+			g.tick(t, tap(ui.LayoutTabbedBackpack(w, h, 1, 0).Tabs[1]))
+			g.tick(t, tap(cells[i]))
+			g.tick(t, button)
+
+			if got, ok := play.Companion(); !ok || got != sp.ID {
+				t.Fatalf("companion after a tap on the button = %q, %v; want %q", got, ok, sp.ID)
+			}
+			g.tick(t, button)
+			if got, ok := play.Companion(); ok {
+				t.Errorf("companion after a second tap on the button = %q; want none", got)
+			}
+		})
+	}
+}

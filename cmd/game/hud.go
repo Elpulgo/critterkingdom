@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"math/rand/v2"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -171,7 +172,8 @@ func (h *hudScene) Update(f engine.Frame) error {
 // openBackpack pushes the backpack with the quest page of the quests as they
 // are now and, when the hud has species, the sticker page of the session's
 // stickers and companion; the world is paused while it is open, so the pages
-// do not change.
+// do not change. The sticker page's companion button chooses the companion
+// in the session, through chooseCompanion.
 func (h *hudScene) openBackpack() {
 	if h.push == nil {
 		return
@@ -182,9 +184,23 @@ func (h *hudScene) openBackpack() {
 	if len(h.species) > 0 && h.items != nil {
 		companion, _ := h.play.Companion()
 		book := ui.NewStickerBook(h.species, h.play.Inventory().HasSticker, companion, h.items, lang)
-		b.WithStickers(book, h.stickers).WithSpeaker(h.speaker)
+		b.WithStickers(book, h.stickers).WithSpeaker(h.speaker).WithChooser(h.chooseCompanion)
 	}
 	h.push(b)
+}
+
+// chooseCompanion makes the species id the session's companion, or sends
+// the companion home when id is empty, as the sticker page's companion
+// button asks. The button is only on befriended critter species, so the
+// session refusing it is a bug, which is logged.
+func (h *hudScene) chooseCompanion(id string) {
+	if id == "" {
+		h.play.ClearCompanion()
+		return
+	}
+	if err := h.play.SetCompanion(id); err != nil {
+		log.Printf("sticker book: %v", err)
+	}
 }
 
 // celebrate pushes the celebration of the oldest quest in the queue, plays
