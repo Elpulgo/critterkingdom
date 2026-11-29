@@ -283,6 +283,9 @@ type Scene struct {
 	// zones, and wild holds the entity of each, in zone order.
 	spawner *critter.Spawner
 	wild    []*wildCritter
+	// companion is the befriended critter following the critter a step
+	// behind, or nil; see SetCompanion.
+	companion *companion
 	// actors is reused by drawOrder for the things DrawWorld draws.
 	actors []actor
 	// timeOfDay decides which species are about and whether the world is
@@ -526,6 +529,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	s.buildBoard()
 	s.player.Walls = s.walls
 	s.player.Place(entrance)
+	s.placeCompanion()
 	s.entrance = entrance
 	s.enemies = enemies
 	for _, e := range enemies {
@@ -655,7 +659,8 @@ func (s *Scene) followWarp() error {
 // block the critter has been steered against for pushHold seconds unless it
 // carries a pot or naps, presses the step tile its feet moved onto, tells the
 // onSolved sink of each puzzle solved, moves the critter to another map when
-// its feet end the tick inside a warp, and picks up every shown item, and
+// its feet end the tick inside a warp, moves the companion, if any, a step
+// behind the critter where it then stands (see SetCompanion), and picks up every shown item, and
 // every shown heart or item a lifted pot left behind, its feet are then
 // within entity.PickupReach of. A swing under way hits every enemy its box
 // touches, once per swing, and a sulking boss it touches (see updateBosses),
@@ -726,6 +731,7 @@ func (s *Scene) Update(f engine.Frame) error {
 	if err := s.followWarp(); err != nil {
 		return err
 	}
+	s.updateCompanion(f.DT)
 	s.pickUpUnderfoot()
 	s.pickUpRevealed()
 	s.updateWildCritters(f.DT)
@@ -1686,6 +1692,7 @@ func (s *Scene) nap() error {
 		w.Walls = s.walls
 	}
 	s.player.Place(s.wakePoint())
+	s.placeCompanion()
 	// A tapped villager is no longer walked to after a nap.
 	s.tapTarget = nil
 	s.enemies = s.napRooms(enemies)
@@ -1719,8 +1726,8 @@ func (s *Scene) NightTint() bool {
 }
 
 // DrawWorld draws the ground and decor layers, room doors, props, checkpoint
-// sunflowers, items, puzzle pieces, the critter with the pot it carries,
-// villagers, wild critters, enemies and bosses back to front by the Y of
+// sunflowers, items, puzzle pieces, the critter with the pot it carries, its
+// companion, villagers, wild critters, enemies and bosses back to front by the Y of
 // their feet (see drawOrder), then the enemies' spores, the bosses'
 // glow-blobs, the pops and poofs under way (see drawEffects) and the above
 // layer. Night tint and map darkness are drawn over the world.
@@ -1743,6 +1750,8 @@ func (s *Scene) DrawWorld(c engine.Canvas) {
 			drawSunflowerAt(&s.pen, s.scenery, s.checkpoint.areas[a.i], s.m.TileSize)
 		case actorPlayer:
 			s.drawPlayer()
+		case actorCompanion:
+			s.drawCompanion()
 		case actorVillager:
 			n := s.npcs[a.i]
 			if art, ok := s.villagerArt[n.ID]; ok {
@@ -1822,13 +1831,15 @@ const (
 	actorThrown
 	// actorCarried is the pot the critter carries over its head.
 	actorCarried
+	// actorCompanion is the befriended critter following the critter.
+	actorCompanion
 )
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
 // s.wild, s.enemies, s.bosses, the objects of the props layer, the map's
 // items, checkpoint areas or puzzle pieces, the board's blocks or s.revealed
-// (none for the critter and the pots it carries or threw), and the Y of its
-// feet.
+// (none for the critter, its companion and the pots it carries or threw),
+// and the Y of its feet.
 type actor struct {
 	kind actorKind
 	i    int
@@ -1836,14 +1847,14 @@ type actor struct {
 }
 
 // drawOrder returns props, checkpoint sunflowers, shown items, puzzle pieces,
-// villagers, wild critters, enemies and bosses near view and the critter,
-// ordered by the Y of their feet, so whatever stands lower in the view
+// villagers, wild critters, enemies and bosses near view, the companion and
+// the critter, ordered by the Y of their feet, so whatever stands lower in the view
 // overlaps whatever stands behind it. A prop's feet are the bottom edge of
 // its rectangle, and a flat prop such as a rug goes behind everything else;
 // an item's feet are its position. Puzzle pieces are placed as appendPieces
 // says. At the same Y an item is drawn over a prop or sunflower, a piece over
-// those, a character over all of them, and the critter over the other
-// characters. The pot the critter carries comes right after the critter.
+// those, a character over all of them, the companion over the other
+// characters and the critter over the companion. The pot the critter carries comes right after the critter.
 // The returned slice is reused by the next call.
 func (s *Scene) drawOrder(view geom.Rect) []actor {
 	s.actors = s.actors[:0]
@@ -1895,6 +1906,9 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 		if rectsOverlap(b.grub.Box(), nearBoss) {
 			s.actors = append(s.actors, actor{kind: actorBoss, i: i, y: b.grub.Pos.Y})
 		}
+	}
+	if s.companion != nil {
+		s.actors = append(s.actors, actor{kind: actorCompanion, y: s.companion.follower.Pos.Y})
 	}
 	s.actors = append(s.actors, actor{kind: actorPlayer, y: s.player.Pos.Y})
 	if s.carrying {
