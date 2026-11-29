@@ -180,3 +180,24 @@ func TestParsePreset_AcceptsTheTwoPresetNamesAndRejectsOthers(t *testing.T) {
 		})
 	}
 }
+
+func TestPreset_NameIsTheStartOptionNameAndParsesBackToTheSamePreset(t *testing.T) {
+	tests := []struct {
+		preset combat.Preset
+		want   string
+	}{
+		{combat.PresetExplorer, "explorer"},
+		{combat.PresetLittleExplorer, "little-explorer"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.want, func(t *testing.T) {
+			if got := tc.preset.Name(); got != tc.want {
+				t.Fatalf("Name() = %q; want %q", got, tc.want)
+			}
+			got, err := combat.ParsePreset(tc.preset.Name())
+			if err != nil || got != tc.preset {
+				t.Errorf("ParsePreset(%q) = %v, %v; want %v, no error", tc.preset.Name(), got, err, tc.preset)
+			}
+		})
+	}
+}
