@@ -52,6 +52,10 @@ const defaultStartMap = "village"
 // befriendSound is the sound effect played when the critter befriends a boss.
 const befriendSound = "befriend"
 
+// bossSnack is the item the critter feeds a hungry boss, taken from the
+// inventory when the player holds one.
+const bossSnack = "berry"
+
 func main() {
 	opts := parseOptions()
 	font, err := assets.LoadFont()
@@ -176,12 +180,8 @@ func main() {
 		world.WithWorldArt(worldArt),
 		world.WithUIImages(uiImages),
 		world.WithAudio(sound),
-		// Befriending a boss plays its sound; unlocking its sticker in the
-		// session's inventory is a follow-up (#49).
-		world.WithBossBefriended(func(world.BossBefriended) {
-			sound.PlaySound(befriendSound)
-		}),
 	}
+	sceneOpts = append(sceneOpts, bossOptions(play, sound)...)
 	if opts.peaceful {
 		sceneOpts = append(sceneOpts, world.WithPeaceful())
 	}
@@ -332,6 +332,22 @@ func showCompanion(scene *world.Scene, play *session.Session, species []critter.
 		// The scene keeps the companion it had on an error; it must not
 		// show one the session no longer has.
 		_ = scene.SetCompanion(nil)
+	}
+}
+
+// bossOptions returns the scene options that befriend a boss in play:
+// feeding it takes a bossSnack when the player holds one, and is no less a
+// befriending without, and befriending it unlocks its sticker, reaching a
+// save point, and plays befriendSound on sound.
+func bossOptions(play *session.Session, sound *audio.Manager) []world.Option {
+	return []world.Option{
+		world.WithBossFed(func() bool {
+			return play.Spend(bossSnack)
+		}),
+		world.WithBossBefriended(func(ev world.BossBefriended) {
+			play.UnlockSticker(ev.Sticker)
+			sound.PlaySound(befriendSound)
+		}),
 	}
 }
 
