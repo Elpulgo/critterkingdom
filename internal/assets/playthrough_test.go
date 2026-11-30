@@ -184,3 +184,42 @@ func TestPlaythrough_SayingYesToMayorOwlStartsTheSleepyTreeAndAGivenGlowSeedCoun
 		t.Errorf("sleepy_tree progress after one Glow Seed = step %d, %d of %d (ok %v), want step 0, 1 of 4", step, count, of, ok)
 	}
 }
+
+func TestPlaythrough_BeaverWoodcuttersFixTheBridgeTakesTheThreeMeadowPlanksAndOpensTheBridge(t *testing.T) {
+	p := newPlaythrough(t)
+	const beaver = "beaver_woodcutter"
+
+	wantOpening(t, beaver, p.talk(t, beaver), "beaver.bridge.offer.1")
+	if got := p.s.Log().Status("fix_bridge"); got != quest.Active {
+		t.Fatalf("fix_bridge after saying yes = %v, want Active", got)
+	}
+	wantOpening(t, beaver, p.talk(t, beaver), "beaver.bridge.looking")
+
+	if n := p.collectAll(t, "plank"); n != 3 {
+		t.Fatalf("the meadow holds %d plank objects, want 3", n)
+	}
+	wantOpening(t, beaver, p.talk(t, beaver), "beaver.bridge.found.1")
+	if got := p.s.Log().Status("fix_bridge"); got != quest.Done {
+		t.Fatalf("fix_bridge after handing over the planks = %v, want Done", got)
+	}
+	wantOpening(t, beaver, p.talk(t, beaver), "beaver.chat.1")
+
+	if got := p.s.Inventory().Count("plank"); got != 0 {
+		t.Errorf("planks held = %d, want 0, all three handed to the Beaver", got)
+	}
+	want := []quest.Change{{Quest: "fix_bridge", Kind: quest.Completed, Step: 1, Count: 3, Of: 3}}
+	if !reflect.DeepEqual(p.completed, want) {
+		t.Errorf("Completed changes = %+v, want %+v", p.completed, want)
+	}
+	// The game opens a quest gate once its quest is done
+	// (cmd/game's gateOpen); the meadow's one quest gate is the bridge.
+	var bridges []world.Gate
+	for _, g := range p.meadow.Gates() {
+		if g.Needs == world.GateNeedsQuest {
+			bridges = append(bridges, g)
+		}
+	}
+	if len(bridges) != 1 || bridges[0].Quest != "fix_bridge" {
+		t.Fatalf("meadow quest gates = %+v, want one, opened by fix_bridge", bridges)
+	}
+}
