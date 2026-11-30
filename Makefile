@@ -17,8 +17,11 @@ FFMPEG ?= ffmpeg
 
 WEB_OUT := build/web
 LDFLAGS := -s -w
+# The size budget check: every file of the browser bundle gzipped, against
+# the budget in tools/size/budget.
+SIZE = $(GO) run ./tools/size -dir $(WEB_OUT)
 
-.PHONY: help run build serve web art audio test check clean
+.PHONY: help run build serve web size art audio test check clean
 
 help: ## List the commands
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN { FS = ":.*## " } { printf "  make %-6s %s\n", $$1, $$2 }'
@@ -33,7 +36,7 @@ serve: ## Serve the browser build, rebuilt on every reload
 	@echo "Open http://localhost:$(PORT)/web/ here, or this computer's IP address instead of localhost on a tablet."
 	$(GO) tool wasmserve -http :$(PORT) -tags '$(TAGS)' ./cmd/game
 
-web: ## Build the browser bundle into build/web
+web: ## Build the browser bundle into build/web and check its size
 	@mkdir -p $(WEB_OUT)
 	GOOS=js GOARCH=wasm $(GO) build -tags '$(TAGS)' -trimpath -ldflags '$(LDFLAGS)' -o $(WEB_OUT)/main.wasm ./cmd/game
 	cp -R web/. $(WEB_OUT)/
@@ -41,6 +44,10 @@ web: ## Build the browser bundle into build/web
 	cp "$$($(GO) env GOROOT)/lib/wasm/wasm_exec.js" $(WEB_OUT)/
 	sed "s/__WASM_SIZE__/$$(wc -c < $(WEB_OUT)/main.wasm | tr -d ' ')/" web/index.html > $(WEB_OUT)/index.html
 	@echo "$(WEB_OUT)/main.wasm is $$(wc -c < $(WEB_OUT)/main.wasm | tr -d ' ') bytes"
+	$(SIZE)
+
+size: ## Check build/web against the 10 MB gzip budget (fails over it)
+	$(SIZE)
 
 art: ## Export changed drawings in assets-src/ to PNG and part JSON (needs Inkscape)
 	$(GO) run ./tools/art -inkscape '$(INKSCAPE)' $(ART_ARGS)
