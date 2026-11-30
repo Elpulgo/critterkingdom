@@ -97,7 +97,3 @@ Each drawing needs its manifest row (`assets-src/art_test.go`, `ui_art_test.go`)
 
 - Befriended bosses are not saved (#46): after a reload a beaten boss fights again and gives nothing. Seeds are safe (inventory is saved); confirm in the playtest whether the re-fight confuses children.
 - Whether a flying Buzzy Bee slides along walls like other enemies (simplest) or crosses them; decide while building task 7.
-
-## Review feedback: 2. Woods map content
-
-- 🔴 `assets/maps/woods.tmj`: 236 of 384 cells are solid in the `collision` layer but show bare grass with no prop, decor or above tile; the engine never draws `collision`, so 61% of the map is an invisible wall. Fill the solid mass with visible scenery (tree/bush props, or `tree`/`tree_top` in `decor`/`above`) so the walkable area and the two corridors read as gaps between trees, like every other shipped map.
