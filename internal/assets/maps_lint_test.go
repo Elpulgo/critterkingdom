@@ -292,7 +292,16 @@ func TestEmbeddedMaps_MeadowAndTestRoomHoldEveryEnemyAndStartAScene(t *testing.T
 	if err != nil {
 		t.Fatalf("LoadEnemies: %v", err)
 	}
-	for _, name := range []string{"meadow", "testroom"} {
+	cases := []struct {
+		name string
+		want []string
+	}{
+		// The meadow's three slimes are the ones "Slimes in the Berry Patch" asks for.
+		{"meadow", []string{"grumpy_mushroom", "sulky_slime", "sulky_slime", "sulky_slime", "thistle_beast"}},
+		{"testroom", []string{"grumpy_mushroom", "sulky_slime", "thistle_beast"}},
+	}
+	for _, tc := range cases {
+		name := tc.name
 		t.Run(name, func(t *testing.T) {
 			m, err := assets.LoadMap(name)
 			if err != nil {
@@ -303,9 +312,8 @@ func TestEmbeddedMaps_MeadowAndTestRoomHoldEveryEnemyAndStartAScene(t *testing.T
 				ids = append(ids, e.EnemyID)
 			}
 			sort.Strings(ids)
-			want := []string{"grumpy_mushroom", "sulky_slime", "thistle_beast"}
-			if !reflect.DeepEqual(ids, want) {
-				t.Errorf("enemies = %v; want one of each, %v", ids, want)
+			if !reflect.DeepEqual(ids, tc.want) {
+				t.Errorf("enemies = %v; want %v", ids, tc.want)
 			}
 			if _, err := world.NewScene(nil, assets.LoadMap, name, world.WithEnemies(defs)); err != nil {
 				t.Errorf("NewScene(%s) with the embedded enemies: %v", name, err)
@@ -316,7 +324,7 @@ func TestEmbeddedMaps_MeadowAndTestRoomHoldEveryEnemyAndStartAScene(t *testing.T
 
 func TestEmbeddedMaps_OnLittleExplorerTheMeadowKeepsItsSlimeAndTheTestRoomItsSlimeAndMushroom(t *testing.T) {
 	want := map[string][]string{
-		"meadow":   {"sulky_slime"},
+		"meadow":   {"sulky_slime", "sulky_slime", "sulky_slime"},
 		"testroom": {"grumpy_mushroom", "sulky_slime"},
 	}
 	for name, wantIDs := range want {

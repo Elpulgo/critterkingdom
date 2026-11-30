@@ -173,12 +173,63 @@ func TestPlaythrough_BakerBadgersBerryPiePlaysFromTheOfferToDone(t *testing.T) {
 	if got := p.s.Log().Status("berry_pie"); got != quest.Done {
 		t.Fatalf("berry_pie after handing in = %v, want Done", got)
 	}
-	wantOpening(t, baker, p.talk(t, baker), "baker.chat.1")
+	wantOpening(t, baker, p.talk(t, baker), "baker.slimes.offer.1")
 
 	if got := p.s.Inventory().Count("berry"); got != 5 {
 		t.Errorf("berries held = %d, want 5", got)
 	}
 	want := []quest.Change{{Quest: "berry_pie", Kind: quest.Completed, Step: 1, Count: 1, Of: 1, Reward: quest.Reward{Sticker: "pie_helper", Item: "cookie"}}}
+	if !reflect.DeepEqual(p.completed, want) {
+		t.Errorf("Completed changes = %+v, want %+v", p.completed, want)
+	}
+}
+
+func TestPlaythrough_BakerBadgersSlimesInTheBerryPatchPlaysFromTheOfferToDone(t *testing.T) {
+	p := newPlaythrough(t)
+	const baker, slimes = "baker_badger", "slimes_in_the_berry_patch"
+
+	// Berry Pie comes first: the slime quest is only offered once it is done.
+	p.talk(t, baker)
+	p.collectAll(t, "berry")
+	p.talk(t, baker)
+	if got := p.s.Log().Status("berry_pie"); got != quest.Done {
+		t.Fatalf("berry_pie after handing in = %v, want Done", got)
+	}
+
+	wantOpening(t, baker, p.talk(t, baker), "baker.slimes.offer.1")
+	if got := p.s.Log().Status(slimes); got != quest.Active {
+		t.Fatalf("%s after saying yes = %v, want Active", slimes, got)
+	}
+	wantOpening(t, baker, p.talk(t, baker), "baker.slimes.looking")
+
+	n := 0
+	for _, e := range p.meadow.Enemies() {
+		if e.EnemyID != "sulky_slime" {
+			continue
+		}
+		p.s.DefeatEnemy(e.EnemyID)
+		n++
+		if n == 2 {
+			if step, count, of, _ := p.s.Log().Progress(slimes); step != 0 || count != 2 || of != 3 {
+				t.Fatalf("after two slimes progress = step %d, %d/%d; want step 0, 2/3", step, count, of)
+			}
+			wantOpening(t, baker, p.talk(t, baker), "baker.slimes.looking")
+		}
+	}
+	if n != 3 {
+		t.Fatalf("the meadow holds %d sulky_slime objects, want 3", n)
+	}
+
+	wantOpening(t, baker, p.talk(t, baker), "baker.slimes.done.1")
+	if got := p.s.Log().Status(slimes); got != quest.Done {
+		t.Fatalf("%s after handing in = %v, want Done", slimes, got)
+	}
+	wantOpening(t, baker, p.talk(t, baker), "baker.chat.1")
+
+	want := []quest.Change{
+		{Quest: "berry_pie", Kind: quest.Completed, Step: 1, Count: 1, Of: 1, Reward: quest.Reward{Sticker: "pie_helper", Item: "cookie"}},
+		{Quest: slimes, Kind: quest.Completed, Step: 1, Count: 1, Of: 1, Reward: quest.Reward{Sticker: "slime_calmer", Item: "cookie"}},
+	}
 	if !reflect.DeepEqual(p.completed, want) {
 		t.Errorf("Completed changes = %+v, want %+v", p.completed, want)
 	}

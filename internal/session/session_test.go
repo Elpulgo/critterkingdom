@@ -395,6 +395,96 @@ func TestSession_SolvingAPuzzleAdvancesItsQuestStepOnceAndIsRemembered(t *testin
 	}
 }
 
+const slimeHuntJSON = `{
+	"id": "slime_hunt",
+	"giver": "baker_badger",
+	"title": {"en": "Slime Hunt", "sv": "Slemjakt"},
+	"steps": [
+		{"type": "defeat", "enemy": "sulky_slime", "count": 3, "icon": "stick"},
+		{"type": "talk", "npc": "baker_badger", "icon": "speech"}
+	],
+	"reward": {"sticker": "slime_calmer", "item": "cookie"}
+}`
+
+func TestSession_OnlyDefeatsOfTheNamedEnemyWhileTheQuestIsActiveCountTowardsTheDefeatStep(t *testing.T) {
+	s := newSession(t, slimeHuntJSON)
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+	saves := 0
+	s.OnSavePoint(func() { saves++ })
+	// defeat plays one DefeatEnemy and checks the changes and save points
+	// it caused.
+	defeat := func(what, enemy string, want []quest.Change) {
+		t.Helper()
+		changes, saves = nil, 0
+		s.DefeatEnemy(enemy)
+		if !reflect.DeepEqual(changes, want) {
+			t.Fatalf("%s: changes = %+v, want %+v", what, changes, want)
+		}
+		if saves != len(want) {
+			t.Fatalf("%s: %d save points, want %d", what, saves, len(want))
+		}
+	}
+
+	defeat("a slime calmed before the quest starts", "sulky_slime", nil)
+	if err := s.Log().Start("slime_hunt"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defeat("a mushroom calmed", "grumpy_mushroom", nil)
+	defeat("first slime", "sulky_slime", []quest.Change{{Quest: "slime_hunt", Kind: quest.Progressed, Step: 0, Count: 1, Of: 3}})
+	defeat("second slime", "sulky_slime", []quest.Change{{Quest: "slime_hunt", Kind: quest.Progressed, Step: 0, Count: 2, Of: 3}})
+	// The third slime finishes the step: the quest moves to talking to the
+	// baker.
+	defeat("third slime", "sulky_slime", []quest.Change{{Quest: "slime_hunt", Kind: quest.StepAdvanced, Step: 1, Count: 0, Of: 1}})
+
+	s.TalkTo("baker_badger")
+	defeat("a slime calmed after the quest is done", "sulky_slime", nil)
+	if got := s.Log().Status("slime_hunt"); got != quest.Done {
+		t.Errorf("Status = %v, want Done", got)
+	}
+	if got := s.Inventory().Count("cookie"); got != 1 {
+		t.Errorf("cookies held = %d, want 1", got)
+	}
+	if got, want := s.Inventory().Stickers(), []string{"slime_calmer"}; !slices.Equal(got, want) {
+		t.Errorf("Stickers() = %v, want %v", got, want)
+	}
+}
+
+const cellarSweepJSON = `{
+	"id": "cellar_sweep",
+	"giver": "baker_badger",
+	"title": {"en": "Cellar Sweep", "sv": "Källarstädning"},
+	"steps": [
+		{"type": "clear", "room": "cellar", "icon": "stick"},
+		{"type": "talk", "npc": "baker_badger", "icon": "speech"}
+	]
+}`
+
+func TestSession_ClearingTheNamedRoomAdvancesTheClearStep_AnotherRoomDoesNot(t *testing.T) {
+	s := newSession(t, cellarSweepJSON)
+	if err := s.Log().Start("cellar_sweep"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+	saves := 0
+	s.OnSavePoint(func() { saves++ })
+
+	s.ClearRoom("attic")
+	if len(changes) != 0 || saves != 0 {
+		t.Fatalf("ClearRoom(attic): changes = %+v and %d save points, want none", changes, saves)
+	}
+
+	s.ClearRoom("cellar")
+	want := []quest.Change{{Quest: "cellar_sweep", Kind: quest.StepAdvanced, Step: 1, Count: 0, Of: 1}}
+	if !reflect.DeepEqual(changes, want) {
+		t.Errorf("ClearRoom(cellar): changes = %+v, want %+v", changes, want)
+	}
+	if saves != 1 {
+		t.Errorf("ClearRoom(cellar): %d save points, want 1", saves)
+	}
+}
+
 // finishBerryPie starts berry_pie and plays its steps: five berries picked
 // and a talk with the baker.
 func finishBerryPie(t *testing.T, s *session.Session) {
