@@ -45,11 +45,12 @@ PR 0 turns the hard-coded Grub in `world.Scene` (`grumblingGrub` const, `boss{gr
 | 12 | Woods critters, hat wearing, music (user) | Not in this work: Woods critters are a separate M8 item, hat wearing gets its own spec, dungeons reuse the `cave` loop and bosses the `boss` loop. | Keep this spec to what the route needs. |
 | 13 | Boss snack (user) | All bosses eat a berry (`bossSnack`). | One rule for children to learn. |
 | 14 | Art and audio export in the sandbox (user) | The sandbox has no Inkscape or ffmpeg. Write the SVG sources and synth definitions as specified, and commit simple placeholder exports (PNG + part JSON, OGG) at the paths and sizes `make art` / `make audio` would produce, so the game loads and every test passes. The user re-runs `make art` and `make audio` on a Mac to replace them. A missing real export is not a reason to mark a task incomplete; a missing SVG source or placeholder is. | Lets the loop run unattended; real exports are one command later. |
+| 15 | `GrubSize` (32) vs ART-BIBLE's boss box (48) | The Grub keeps `combat.GrubSize` at 32; its behaviour and box are unchanged. The boss box is per-boss, not a shared constant: each boss's `Box`/`HurtBox` are methods of its own type behind the new `bossActor` interface, sized from that boss's own combat package constant. A later boss (Bristlecone, task 4) is free to use 48, as ART-BIBLE calls for, by sizing its own box the same way the Grub does, without touching the Grub or the registry. | Keeps the Grub's behaviour exactly as today while letting every later boss pick the ART-BIBLE size. |
 
 ## Tasks
 
 PR 0 (boss seam)
-- [ ] 1. Boss interface and registry in `internal/world`; Grub registered under `grumbling_grub`; creature art loaded for every registered boss sprite; unknown boss id still a load error.
+- [x] 1. Boss interface and registry in `internal/world`; Grub registered under `grumbling_grub`; creature art loaded for every registered boss sprite; unknown boss id still a load error.
   - Test: none new — refactor; existing `scene_boss_test.go`, `cmd/game/boss_test.go`, Glow Cave tests must pass unchanged.
 
 PR 1 (Woods + Bramble Thicket)
@@ -96,4 +97,3 @@ Each drawing needs its manifest row (`assets-src/art_test.go`, `ui_art_test.go`)
 
 - Befriended bosses are not saved (#46): after a reload a beaten boss fights again and gives nothing. Seeds are safe (inventory is saved); confirm in the playtest whether the re-fight confuses children.
 - Whether a flying Buzzy Bee slides along walls like other enemies (simplest) or crosses them; decide while building task 7.
-- `GrubSize` is 32 in code while ART-BIBLE says the boss box is 48; pick one for the new bosses in task 1.

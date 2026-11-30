@@ -99,6 +99,11 @@ func enemyImagePose(poses []anim.PartPose, feet geom.Vec, id string, phase comba
 	return feet, face
 }
 
+// drawBoss draws b with the draw function its bossKind registered.
+func (s *Scene) drawBoss(b boss) {
+	bossKinds[b.id].draw(s, b.actor)
+}
+
 func (s *Scene) drawGrub(g *entity.Grub) {
 	art, ok := s.creatureArt["enemies/grumbling_grub"]
 	if !ok {
