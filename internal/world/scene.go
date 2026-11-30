@@ -61,6 +61,12 @@ const (
 	hitstopTime = 50 * time.Millisecond
 	// bedProp is the type of the props the critter sleeps in.
 	bedProp = "bed"
+	// fightRange is how near, in world pixels, an awake, undefeated enemy's
+	// feet must be to the critter's for the critter to be in a fight.
+	fightRange = 96
+	// fightCooldown is how long after the critter last lost a petal it is
+	// still in a fight, in game time.
+	fightCooldown = 5 * time.Second
 	// pushHold is how long, in seconds of game time, the critter must be
 	// steered against a block without a break before the block moves.
 	pushHold = 0.3
@@ -169,8 +175,11 @@ type Scene struct {
 	napAt time.Duration
 
 	// clock returns elapsed as game time; health and every enemy read it.
-	clock     combat.Clock
-	health    *combat.Health
+	clock  combat.Clock
+	health *combat.Health
+	// regrowth regrows health's petals while the critter is out of a fight
+	// (see fighting).
+	regrowth  *combat.Regrowth
 	enemyDefs map[string]combat.EnemyDef
 	// preset scales every enemy spawnEnemies builds.
 	preset combat.Preset
@@ -252,6 +261,15 @@ type Scene struct {
 	itemShown  func(mapName string, it ItemSpawn) bool
 	itemPicked func(mapName string, it ItemSpawn)
 	taken      map[int]bool
+	// dropRNG and dropPicked are the generator and sink of WithDrops; with
+	// dropRNG nil no drops are rolled. drops holds what defeated enemies left
+	// on the current map since the critter entered it.
+	dropRNG    *rand.Rand
+	dropPicked func(itemID string)
+	drops      []groundDrop
+	// potDrops is the WithPots drop table, rolled for a pot without holds
+	// when it is lifted (see lift).
+	potDrops []combat.Drop
 	// onAreaEntered, when set, is told the name of each map the critter
 	// arrives on.
 	onAreaEntered func(mapName string)
@@ -377,6 +395,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 	for _, opt := range opts {
 		opt(s)
 	}
+	s.regrowth = combat.NewRegrowth(s.health)
 	var character anim.Character
 	if s.loadCharacter != nil {
 		if character, err = s.loadCharacter(s.look.species); err != nil {
@@ -407,7 +426,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 	}
 	if rendering || s.uiImages != nil {
-		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/berry_64", "icons/hat_64", "icons/key_64", "icons/star_64", "icons/stick_64", "icons/speech_32"); err != nil {
+		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/berry_64", "icons/hat_64", "icons/key_64", "icons/star_64", "icons/stick_64", "icons/speech_32", "icons/heart_64", "petal_full", "petal_empty"); err != nil {
 			return nil, fmt.Errorf("world UI art: %w", err)
 		}
 	}
@@ -447,6 +466,20 @@ func walkableArea(size geom.Vec) geom.Rect {
 // cell solid too.
 func fits(g *Grid, size, p geom.Vec) bool {
 	return walkableArea(size).Contains(p) && g.boxOpen(critterFeet(p))
+}
+
+// Petals returns how many petals the critter has now and the most it can
+// hold.
+func (s *Scene) Petals() (petals, maxPetals int) {
+	return s.health.Petals(), s.health.Max()
+}
+
+// GrowMaxPetals raises the critter's petal maximum by one, as a collected
+// Big Petal does, without changing how many petals it has: the new petal
+// starts empty and regrows like any other. It returns false, changing
+// nothing, when the maximum is already combat.MaxPetals.
+func (s *Scene) GrowMaxPetals() bool {
+	return s.health.GrowMax()
 }
 
 // Position returns the name of the map the critter is on and where its feet
@@ -647,6 +680,8 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 		}
 	}
 	clear(s.taken)
+	clear(s.drops)
+	s.drops = s.drops[:0]
 	if arrived && s.onAreaEntered != nil {
 		s.onAreaEntered(name)
 	}
@@ -779,9 +814,10 @@ func (s *Scene) startCrossfade() {
 // carries a pot or naps, presses the step tile its feet moved onto, tells the
 // onSolved sink of each puzzle solved, moves the critter to another map when
 // its feet end the tick inside a warp, moves the companion, if any, a step
-// behind the critter where it then stands (see SetCompanion), and picks up every shown item, and
-// every shown heart or item a lifted pot left behind, its feet are then
-// within entity.PickupReach of. A swing under way hits every enemy its box
+// behind the critter where it then stands (see SetCompanion), and picks up
+// every shown item, every shown heart or item a lifted pot left behind, and
+// every ground drop its feet are then within entity.PickupReach of. A swing
+// under way hits every enemy its box
 // touches, once per swing, and a sulking boss it touches (see updateBosses),
 // and the critter's animator shows the swing until it ends. Enemy and boss
 // hazards touching the critter take its petals, after which the animator
@@ -790,7 +826,10 @@ func (s *Scene) startCrossfade() {
 // naps where it is for napTime, showing the nap action, with move, pointer
 // and paw input ignored and no swing hitting; then it wakes at its last
 // checkpoint or the map's entrance. Cleared rooms stay cleared, while other
-// rooms, bosses and unsolved puzzles reset. The scene's audio, if any, hears
+// rooms, bosses and unsolved puzzles reset. Out of a fight (see fighting)
+// the tick's game time counts toward regrowing a petal, one per
+// combat.RegrowEvery up to the maximum; in a fight or a nap the time counted
+// so far is kept. The scene's audio, if any, hears
 // whether the critter walked this tick, and plays the sounds of a swing
 // starting, a swing hitting or defeating enemies and a hazard taking a petal
 // (see startSwing, updateEnemies and hurtCritter), each at most once per
@@ -820,6 +859,7 @@ func (s *Scene) Update(f engine.Frame) error {
 		s.holdStill(f)
 		return nil
 	}
+	before := s.now()
 	s.elapsed += f.DT
 	in := f.Input
 	from, onGrid := s.feetCell()
@@ -861,6 +901,7 @@ func (s *Scene) Update(f engine.Frame) error {
 	s.updateCompanion(f.DT)
 	s.pickUpUnderfoot()
 	s.pickUpRevealed()
+	s.pickUpDrops()
 	s.wadeWhenBooted()
 	s.updateWildCritters(f.DT)
 	if s.tapTarget != nil && !s.reachTapTarget() {
@@ -894,6 +935,7 @@ func (s *Scene) Update(f engine.Frame) error {
 			return err
 		}
 	}
+	s.regrowth.Update(s.now()-before, s.fighting())
 	if s.player.Moved() {
 		s.walked += f.DT
 	}
@@ -1424,8 +1466,10 @@ func (s *Scene) startSwing(dir geom.Vec) {
 }
 
 // lift lifts the standing pot with object id objectID, on cell c: the cell
-// opens, the critter carries the pot, and what it hid, if anything, is left
-// on the cell.
+// opens, the critter carries the pot, and what it hid is left on the cell. A
+// pot with holds hid exactly that; a pot without holds rolls the WithPots
+// drop table with the WithDrops generator and leaves each item rolled, and
+// nothing without either option.
 func (s *Scene) lift(objectID int, c Cell) {
 	holds, ok := s.board.Lift(objectID)
 	if !ok {
@@ -1433,12 +1477,23 @@ func (s *Scene) lift(objectID int, c Cell) {
 	}
 	s.carrying = true
 	s.planned = false
+	t := s.walls.TileSize
+	pos := geom.Vec{X: (float64(c.Col) + 0.5) * t, Y: (float64(c.Row) + 0.5) * t}
 	if holds == "" {
+		if s.dropRNG == nil {
+			return
+		}
+		for _, id := range combat.RollDrops(s.potDrops, s.dropRNG) {
+			s.revealed = append(s.revealed, potContent{
+				item:   ItemSpawn{ObjectID: objectID, ItemID: id, Pos: pos},
+				heart:  id == heartDrop,
+				rolled: true,
+			})
+		}
 		return
 	}
-	t := s.walls.TileSize
 	s.revealed = append(s.revealed, potContent{
-		item:  ItemSpawn{ObjectID: objectID, ItemID: holds, Pos: geom.Vec{X: (float64(c.Col) + 0.5) * t, Y: (float64(c.Row) + 0.5) * t}},
+		item:  ItemSpawn{ObjectID: objectID, ItemID: holds, Pos: pos},
 		heart: holds == heartHolds,
 	})
 }
@@ -1448,27 +1503,33 @@ const heartHolds = "heart"
 
 // potContent is what a lifted pot left on its cell: a heart, or a catalog
 // item as an ItemSpawn with the pot's object id and the middle of its cell.
-// gone is set once the critter has picked it up.
+// rolled is set when it came from the WithPots drop table rather than the
+// pot's holds, and gone once the critter has picked it up.
 type potContent struct {
-	item  ItemSpawn
-	heart bool
-	gone  bool
+	item   ItemSpawn
+	heart  bool
+	rolled bool
+	gone   bool
 }
 
-// revealedShown reports whether r lies on its cell now: a heart until it is
-// picked up, an item only while itemAvailable says so for its ItemSpawn.
+// revealedShown reports whether r lies on its cell now: a heart or a rolled
+// item until it is picked up, an item from holds only while itemAvailable
+// says so for its ItemSpawn.
 func (s *Scene) revealedShown(r potContent) bool {
 	if r.gone {
 		return false
 	}
-	return r.heart || s.itemAvailable(r.item)
+	return r.heart || r.rolled || s.itemAvailable(r.item)
 }
 
 // pickUpRevealed picks up every shown heart or item a lifted pot left behind
 // that the critter's feet are within entity.PickupReach of, in the order
 // the pots were lifted. A heart restores one petal, never above the maximum,
 // is used up even at full petals and sends up a hearts burst where it lay;
-// an item goes to the picked sink, with its sparkle, as pickUp hands it.
+// an item from holds goes to the picked sink, with its sparkle, as pickUp
+// hands it. What the pot rolled is picked up like a ground drop: a heart
+// also plays heartPickupSound, and an item goes to the WithDrops picked sink,
+// plays pickupSound and sparkles.
 func (s *Scene) pickUpRevealed() {
 	for i := range s.revealed {
 		r := &s.revealed[i]
@@ -1476,10 +1537,20 @@ func (s *Scene) pickUpRevealed() {
 			continue
 		}
 		r.gone = true
-		if r.heart {
+		switch {
+		case r.heart:
 			s.health.Heal(1)
 			s.fx.add(burstHearts, r.item.Pos)
-		} else {
+			if r.rolled {
+				s.playSound(heartPickupSound)
+			}
+		case r.rolled:
+			if s.dropPicked != nil {
+				s.dropPicked(r.item.ItemID)
+			}
+			s.playSound(pickupSound)
+			s.fx.add(burstSparkle, r.item.Pos)
+		default:
 			s.pickUp(r.item)
 		}
 	}
@@ -1755,7 +1826,8 @@ func (s *Scene) TakeInteraction() (Interaction, bool) {
 // hurt-box the swing box touches for 1 damage when swinging is true and the
 // swing has not hit it yet, lets each hazard that touches the critter's
 // hurt-box hit it for the enemy's damage (see hurtCritter), and drops the
-// enemies that have run off after their defeat. On a tick the swing hits at
+// enemies that have run off after their defeat, rolling the drops of each
+// enemy on the tick it is defeated (see rollDrops). On a tick the swing hits at
 // least one enemy it plays hitSound once, and poofSound once as well when at
 // least one of them is defeated, and starts a hitstop of hitstopTime.
 func (s *Scene) updateEnemies(swinging bool) {
@@ -1767,6 +1839,7 @@ func (s *Scene) updateEnemies(swinging bool) {
 	for _, e := range s.enemies {
 		e.Update(s.player.Pos, s.walkable)
 		if swinging && !slices.Contains(s.swingHit, e) && combat.Overlap(e.HurtBox(), swing) {
+			wasDefeated := e.Defeated()
 			if e.Hit(swingDamage) {
 				s.swingHit = append(s.swingHit, e)
 				hit = true
@@ -1776,6 +1849,9 @@ func (s *Scene) updateEnemies(swinging bool) {
 					s.tickDefeats = append(s.tickDefeats, e)
 					s.fx.add(burstPoof, rectCenter(e.Box()))
 				}
+			}
+			if !wasDefeated && e.Defeated() {
+				s.rollDrops(e.Def().Drops, e.Pos)
 			}
 		}
 		for _, h := range e.Hazards() {
@@ -1799,7 +1875,8 @@ func (s *Scene) updateEnemies(swinging bool) {
 }
 
 // hurtCritter lets a hazard hit the critter for damage. A hit that takes
-// petals records its time for the hurt action, and plays hurtSound; one that
+// petals records its time for the hurt action and the fight cooldown (see
+// fighting), and plays hurtSound; one that
 // takes the last petal also records its time for the nap. During the
 // invulnerability second after a hit the hazard does nothing, so hurtSound
 // plays at most once per tick.
@@ -1834,6 +1911,30 @@ func (s *Scene) updateBosses(swinging bool) {
 			}
 		}
 	}
+}
+
+// fighting reports whether the critter is in a fight, which keeps its petals
+// from regrowing: a boss on the map is fighting (BossStars is ok), the
+// critter's feet are in a room whose doors are locked, an awake, undefeated
+// enemy's feet are within fightRange of the critter's, or less than
+// fightCooldown has passed since the critter last lost a petal. Sleeping
+// enemies, as in Peaceful mode, and defeated ones running off never count.
+func (s *Scene) fighting() bool {
+	if _, _, ok := s.BossStars(); ok {
+		return true
+	}
+	if s.inLockedRoom() {
+		return true
+	}
+	if s.hurt && s.now()-s.hurtAt < fightCooldown {
+		return true
+	}
+	for _, e := range s.enemies {
+		if !e.Asleep() && !e.Defeated() && e.Pos.Sub(s.player.Pos).Len() <= fightRange {
+			return true
+		}
+	}
+	return false
 }
 
 // feedBoss gives a berry to the nearest hungry boss whose feet are within
@@ -1966,9 +2067,9 @@ func (s *Scene) NightTint() bool {
 }
 
 // DrawWorld draws the ground and decor layers, room doors, props, checkpoint
-// sunflowers, items, puzzle pieces, the critter with the pot it carries, its
-// companion, villagers, wild critters, enemies and bosses back to front by
-// the Y of their feet (see drawOrder), then the enemies' spores, the bosses'
+// sunflowers, items, ground drops, puzzle pieces, the critter with the pot it
+// carries, its companion, villagers, wild critters, enemies and bosses back to
+// front by the Y of their feet (see drawOrder), then the enemies' spores, the bosses'
 // glow-blobs, the pops and poofs under way (see drawEffects) and the above
 // layer. Night tint and map darkness are drawn over the world, and while a
 // crossfade is under way the picture from before the last warp or sleep is
@@ -2030,7 +2131,7 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 			s.drawGrub(s.bosses[a.i].grub)
 		case actorItem:
 			it := s.m.items[a.i]
-			s.drawItem(it)
+			s.drawItem(it.ItemID, it.Pos)
 		case actorPiece:
 			s.drawPiece(s.m.puzzles[a.i])
 		case actorBlock:
@@ -2042,7 +2143,7 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 			if r.heart {
 				drawHeartItem(&s.pen, r.item.Pos.X, r.item.Pos.Y)
 			} else {
-				s.drawItem(r.item)
+				s.drawItem(r.item.ItemID, r.item.Pos)
 			}
 		case actorThrown:
 			// The pot leaves the critter's paws at carrying height and
@@ -2052,6 +2153,9 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 			drawPot(&s.pen, tp.pos.X, tp.pos.Y-carryLift*(1-tp.flown/throwRange))
 		case actorCarried:
 			drawPot(&s.pen, s.player.Pos.X, s.player.Pos.Y-carryLift)
+		case actorDrop:
+			d := s.drops[a.i]
+			s.drawItem(d.itemID, d.pos)
 		}
 	}
 	s.drawSpores(view)
@@ -2089,30 +2193,33 @@ const (
 	actorThrown
 	// actorCarried is the pot the critter carries over its head.
 	actorCarried
+	// actorDrop is a ground drop a defeated enemy left.
+	actorDrop
 	// actorCompanion is the befriended critter following the critter.
 	actorCompanion
 )
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
 // s.wild, s.enemies, s.bosses, the objects of the props layer, the map's
-// items, checkpoint areas or puzzle pieces, the board's blocks or s.revealed
-// (none for the critter, its companion and the pots it carries or threw),
-// and the Y of its feet.
+// items, checkpoint areas or puzzle pieces, the board's blocks, s.revealed
+// or s.drops (none for the critter, its companion and the pots it carries or
+// threw), and the Y of its feet.
 type actor struct {
 	kind actorKind
 	i    int
 	y    float64
 }
 
-// drawOrder returns props, checkpoint sunflowers, shown items, puzzle pieces,
-// villagers, wild critters, enemies and bosses near view, the companion and
-// the critter, ordered by the Y of their feet, so whatever stands lower in the view
-// overlaps whatever stands behind it. A prop's feet are the bottom edge of
-// its rectangle, and a flat prop such as a rug goes behind everything else;
-// an item's feet are its position. Puzzle pieces are placed as appendPieces
-// says. At the same Y an item is drawn over a prop or sunflower, a piece over
-// those, a character over all of them, the companion over the other
-// characters and the critter over the companion. The pot the critter carries comes right after the critter.
+// drawOrder returns props, checkpoint sunflowers, shown items, ground drops,
+// puzzle pieces, villagers, wild critters, enemies and bosses near view, the
+// companion and the critter, ordered by the Y of their feet, so whatever
+// stands lower in the view overlaps whatever stands behind it. A prop's feet
+// are the bottom edge of its rectangle, and a flat prop such as a rug goes
+// behind everything else; an item's or a ground drop's feet are its position.
+// Puzzle pieces are placed as appendPieces says. At the same Y an item or a
+// drop is drawn over a prop or sunflower, a piece over those, a character over
+// all of them, the companion over the other characters and the critter over
+// the companion. The pot the critter carries comes right after the critter.
 // The returned slice is reused by the next call.
 func (s *Scene) drawOrder(view geom.Rect) []actor {
 	s.actors = s.actors[:0]
@@ -2141,6 +2248,11 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 	for i, it := range s.m.items {
 		if nearItem.Contains(it.Pos) && s.itemAvailable(it) {
 			s.actors = append(s.actors, actor{kind: actorItem, i: i, y: it.Pos.Y})
+		}
+	}
+	for i, d := range s.drops {
+		if nearItem.Contains(d.pos) {
+			s.actors = append(s.actors, actor{kind: actorDrop, i: i, y: d.pos.Y})
 		}
 	}
 	s.appendPieces(view)
@@ -2381,14 +2493,15 @@ func (s *Scene) drawWild(w *wildCritter) {
 	}
 }
 
-// DrawUI draws the title, the boss's row of stars while a boss is fighting
-// (see BossStars and bossStarsAlpha) and, unless the critter is napping, the
-// speech icon over the villager the paw would talk to at full screen
-// resolution.
+// DrawUI draws the title, the critter's petal row (also during a nap), the
+// boss's row of stars while a boss is fighting (see BossStars and
+// bossStarsAlpha) and, unless the critter is napping, the speech icon over
+// the villager the paw would talk to at full screen resolution.
 func (s *Scene) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if s.titleAlpha > 0 {
 		s.drawTitle(screen, ui)
 	}
+	s.drawPetals(screen, ui)
 	if alpha := s.bossStarsAlpha(); alpha > 0 {
 		left, total, _ := s.BossStars()
 		s.drawBossStars(screen, ui, left, total, alpha)

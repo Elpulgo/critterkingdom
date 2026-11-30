@@ -77,6 +77,47 @@ func TestBossStarRow_FiveEqualStarsSitSideBySideCentredAtTheTopOfTheView(t *test
 	}
 }
 
+func TestPetalRow_OneEqualBoxPerMaximumPetalLeftToRightFromTheTopLeft(t *testing.T) {
+	// 12 px petals 2 px apart, 4 px from the top and left edges of the view.
+	for _, tc := range []struct {
+		name      string
+		maxPetals int
+		right     float64 // where the last petal ends: 4 + max*12 + (max-1)*2
+	}{
+		{"starting maximum", 3, 44},
+		{"largest maximum", 5, 72},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			row := petalRow(tc.maxPetals)
+			if len(row) != tc.maxPetals {
+				t.Fatalf("petalRow(%d) has %d petals; want %d", tc.maxPetals, len(row), tc.maxPetals)
+			}
+			if row[0].Min.X != 4 || row[len(row)-1].Max.X != tc.right {
+				t.Errorf("row spans X %v..%v; want 4..%v", row[0].Min.X, row[len(row)-1].Max.X, tc.right)
+			}
+			for i, r := range row {
+				if size := r.Max.Sub(r.Min); size.X != 12 || size.Y != 12 {
+					t.Errorf("petal %d is %vx%v; want 12x12", i, size.X, size.Y)
+				}
+				if r.Min.Y != 4 {
+					t.Errorf("petal %d top = %v; want 4, at the top of the view", i, r.Min.Y)
+				}
+				if r.Min.X < 0 || r.Max.X > 320 {
+					t.Errorf("petal %d spans X %v..%v; want it inside a view 0..320", i, r.Min.X, r.Max.X)
+				}
+				if i > 0 && r.Min.X < row[i-1].Max.X {
+					t.Errorf("petal %d starts at X %v, over petal %d ending at %v", i, r.Min.X, i-1, row[i-1].Max.X)
+				}
+			}
+			// Both rows sit at the top of the view: the petals must end
+			// before the boss's stars start, even in the narrowest view.
+			if stars := bossStarRow(240, 5); row[len(row)-1].Max.X >= stars[0].Min.X {
+				t.Errorf("petal row ends at X %v, over the boss stars starting at %v in a 240 view", row[len(row)-1].Max.X, stars[0].Min.X)
+			}
+		})
+	}
+}
+
 func TestStickDir_TheStickSweeps120DegreesAcrossTheSwingAndLeftMirrorsRight(t *testing.T) {
 	const s, c = 0.8660254037844386, 0.5 // sin 60 and cos 60 degrees
 	down, up := geom.Vec{Y: 1}, geom.Vec{Y: -1}

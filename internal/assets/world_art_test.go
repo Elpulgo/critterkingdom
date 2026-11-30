@@ -14,6 +14,17 @@ import (
 
 func renderOptions(t *testing.T, art world.WorldArt) []world.Option {
 	t.Helper()
+	return []world.Option{
+		world.WithCharacters(assets.LoadCharacter),
+		world.WithCharacterImages(assets.LoadCharacterImages),
+		world.WithWorldArt(art),
+		world.WithUIImages(shippedUIImages(t)),
+	}
+}
+
+// shippedUIImages loads the shipped UI images as Ebitengine images.
+func shippedUIImages(t *testing.T) map[string]*ebiten.Image {
+	t.Helper()
 	images, err := assets.LoadUIImages()
 	if err != nil {
 		t.Fatal(err)
@@ -22,12 +33,7 @@ func renderOptions(t *testing.T, art world.WorldArt) []world.Option {
 	for name, img := range images {
 		ui[name] = ebiten.NewImageFromImage(img)
 	}
-	return []world.Option{
-		world.WithCharacters(assets.LoadCharacter),
-		world.WithCharacterImages(assets.LoadCharacterImages),
-		world.WithWorldArt(art),
-		world.WithUIImages(ui),
-	}
+	return ui
 }
 
 func TestWorldArtCoversShippedVillagersAndMaps(t *testing.T) {
@@ -139,5 +145,13 @@ func TestMissingRequiredArtworkIsReported(t *testing.T) {
 	}
 	if _, err := world.NewScene(nil, assets.LoadMap, "village", world.WithUIImages(map[string]*ebiten.Image{})); err == nil || !strings.Contains(err.Error(), "star_full") {
 		t.Fatalf("got %v, want missing UI artwork", err)
+	}
+	// The HUD's petal row needs both petal images.
+	for _, missing := range []string{"petal_full", "petal_empty"} {
+		ui := shippedUIImages(t)
+		delete(ui, missing)
+		if _, err := world.NewScene(nil, assets.LoadMap, "village", world.WithUIImages(ui)); err == nil || !strings.Contains(err.Error(), missing) {
+			t.Errorf("without %s: got %v, want a missing UI artwork error naming it", missing, err)
+		}
 	}
 }

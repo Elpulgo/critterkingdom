@@ -270,6 +270,17 @@ func (s *Scene) wakePoint() geom.Vec {
 	return s.entrance
 }
 
+// inLockedRoom reports whether the critter's feet are inside a room of the
+// current map whose doors are locked now.
+func (s *Scene) inLockedRoom() bool {
+	for _, r := range s.rooms {
+		if r.locked && holds(r.room.Rect, s.player.Pos) {
+			return true
+		}
+	}
+	return false
+}
+
 // holds reports whether pos lies inside r: the min edges are inside, the max
 // edges are not, as for a warp.
 func holds(r geom.Rect, pos geom.Vec) bool {

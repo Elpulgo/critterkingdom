@@ -15,9 +15,9 @@ import (
 // langs are the languages every text must have.
 var langs = []i18n.Lang{i18n.Swedish, i18n.English}
 
-// nonInventoryPickups are the things an enemy may drop that are not items in
-// the backpack catalog, such as a heart that refills health on touch. Add to
-// it only when a new kind of pickup lands.
+// nonInventoryPickups are the things an enemy or a pot may drop that are not
+// items in the backpack catalog, such as a heart that refills health on
+// touch. Add to it only when a new kind of pickup lands.
 var nonInventoryPickups = map[string]bool{"heart": true}
 
 // snackChoices is how many snack icons Snack Time shows, so the catalog must
@@ -43,6 +43,9 @@ func lint(c content) []string {
 	}
 	for _, e := range c.enemies {
 		lintEnemy(c, e, report)
+	}
+	for _, d := range c.potDrops {
+		checkDrop(c, "pots", d, report)
 	}
 	for name, spawns := range c.maps {
 		for _, s := range spawns {
@@ -147,15 +150,21 @@ func lintSpecies(c content, sp critter.Species, report func(string, ...any)) {
 func lintEnemy(c content, e combat.EnemyDef, report func(string, ...any)) {
 	where := "enemy " + e.ID
 	for _, d := range e.Drops {
-		if _, ok := c.items[d.Item]; !ok && !nonInventoryPickups[d.Item] {
-			report("%s: drop %q is neither in the item catalog nor a non-inventory pickup", where, d.Item)
-		}
+		checkDrop(c, where, d, report)
 	}
 	name := map[i18n.Lang]string{i18n.Swedish: e.Name.SV, i18n.English: e.Name.EN}
 	for _, lang := range langs {
 		if name[lang] == "" {
 			report("%s: name has no %s text", where, lang)
 		}
+	}
+}
+
+// checkDrop reports the drop d when it is neither an item nor a
+// non-inventory pickup.
+func checkDrop(c content, where string, d combat.Drop, report func(string, ...any)) {
+	if _, ok := c.items[d.Item]; !ok && !nonInventoryPickups[d.Item] {
+		report("%s: drop %q is neither in the item catalog nor a non-inventory pickup", where, d.Item)
 	}
 }
 
@@ -330,7 +339,9 @@ func TestLint_ACritterOrEnemyNamingSomethingThatDoesNotExistIsReported(t *testin
 	tests := []struct {
 		name     string
 		breakRef func(sp *critter.Species, e *combat.EnemyDef)
-		want     []string
+		// breakPots, when set, breaks the pot drop table instead.
+		breakPots func(pots []combat.Drop)
+		want      []string
 	}{
 		{
 			name:     "critter liking an item missing from the catalog",
@@ -355,6 +366,13 @@ func TestLint_ACritterOrEnemyNamingSomethingThatDoesNotExistIsReported(t *testin
 				e.Drops = []combat.Drop{{Item: "heart", Chance: 1}}
 			},
 			want: nil,
+		},
+		{
+			name:      "pot dropping an unknown item",
+			breakPots: func(pots []combat.Drop) { pots[0].Item = "acorn" },
+			want: []string{
+				`pots: drop "acorn" is neither in the item catalog nor a non-inventory pickup`,
+			},
 		},
 		{
 			name:     "critter name without Swedish",
@@ -403,7 +421,12 @@ func TestLint_ACritterOrEnemyNamingSomethingThatDoesNotExistIsReported(t *testin
 			if si < 0 || ei < 0 {
 				t.Fatal("the shipped data has no frog species or sulky_slime enemy to break")
 			}
-			tc.breakRef(&c.critters[si], &c.enemies[ei])
+			if tc.breakRef != nil {
+				tc.breakRef(&c.critters[si], &c.enemies[ei])
+			}
+			if tc.breakPots != nil {
+				tc.breakPots(c.potDrops)
+			}
 
 			if got := lint(c); !slices.Equal(got, tc.want) {
 				t.Errorf("lint() =\n%q\nwant\n%q", got, tc.want)

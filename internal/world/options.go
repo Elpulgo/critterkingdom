@@ -2,6 +2,7 @@ package world
 
 import (
 	"image"
+	"math/rand/v2"
 	"slices"
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
@@ -301,5 +302,42 @@ func WithStartAt(pos geom.Vec) Option {
 	return func(s *Scene) {
 		s.startAt = pos
 		s.resume = true
+	}
+}
+
+// WithDrops lets defeated enemies leave things behind: on the tick an enemy
+// is defeated, its definition's drop table is rolled with rng (see
+// combat.RollDrops) and each dropped item lies where the enemy stood until
+// the critter walks over it or leaves the map. A heart restores one petal;
+// every other item id is handed to picked, once, when the critter walks over
+// it. Without WithDrops, or with a nil rng, nothing is rolled or shown.
+func WithDrops(rng *rand.Rand, picked func(itemID string)) Option {
+	return func(s *Scene) {
+		s.dropRNG = rng
+		s.dropPicked = picked
+	}
+}
+
+// WithPots gives the scene the drop table a pot without holds rolls when the
+// critter lifts it, with the WithDrops generator; each item rolled lies on
+// the pot's cell, where a pot's holds would be (see Scene.lift). Without
+// WithPots, or without WithDrops, a pot without holds hides nothing.
+func WithPots(drops []combat.Drop) Option {
+	return func(s *Scene) {
+		s.potDrops = drops
+	}
+}
+
+// WithMaxPetals starts the critter with a petal maximum of n, and as many
+// petals, n clamped to combat.StartPetals..combat.MaxPetals. Without it the
+// critter starts with combat.StartPetals.
+func WithMaxPetals(n int) Option {
+	return func(s *Scene) {
+		n = min(max(n, combat.StartPetals), combat.MaxPetals)
+		s.health = combat.NewHealth(s.clock)
+		for s.health.Max() < n {
+			s.health.GrowMax()
+		}
+		s.health.Heal(n)
 	}
 }

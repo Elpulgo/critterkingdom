@@ -10,7 +10,7 @@
   "tilewidth": 128,
   "tileheight": 128,
   "nextlayerid": 7,
-  "nextobjectid": 5,
+  "nextobjectid": 8,
   "properties": [
     {
       "name": "biome",
@@ -1032,6 +1032,46 @@
               "name": "enemy",
               "type": "string",
               "value": "grumpy_mushroom"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "name": "",
+          "type": "pot",
+          "x": 448,
+          "y": 1216,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true
+        },
+        {
+          "id": 6,
+          "name": "",
+          "type": "pot",
+          "x": 1600,
+          "y": 1216,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true
+        },
+        {
+          "id": 7,
+          "name": "big_petal",
+          "type": "item",
+          "x": 1280,
+          "y": 1216,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "item_id",
+              "type": "string",
+              "value": "big_petal"
             }
           ]
         }
