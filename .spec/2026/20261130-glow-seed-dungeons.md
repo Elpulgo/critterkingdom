@@ -56,7 +56,7 @@ PR 0 (boss seam)
 PR 1 (Woods + Bramble Thicket)
 - [x] 2. Woods map content: path from the bridge, Thistle Beasts in the open, `snippers` item (no quest), brambles in front of the Thicket warp, a `shallow_water` crossing toward Pebble Beach; PLAN M8 dungeon count fixed. (blocked by: 1)
   - Test: the Thicket warp is unreachable without the Snippers and reachable after pawing the brambles (integration, real map via `internal/assets`).
-- [x] 3. Rolling Pinecone enemy (`roll` behaviour: telegraph, roll in a line, dizzy; hits land only while dizzy). (blocked by: 1)
+- [ ] 3. Rolling Pinecone enemy (`roll` behaviour: telegraph, roll in a line, dizzy; hits land only while dizzy). (blocked by: 1)
   - Test: rolls only after a wind-up of at least 0.6 s and stops dizzy at a wall or after its max roll (unit, fake clock).
   - Test: a hit outside the dizzy window does nothing; two hits while dizzy defeat it (unit).
 - [ ] 4. Bramble Thicket map (shady, not dark), Bristlecone boss (roll at you, bump a wall, dizzy = vulnerable, shed pinecone hazards), rewards per Decision 10. (blocked by: 2, 3)
@@ -97,3 +97,7 @@ Each drawing needs its manifest row (`assets-src/art_test.go`, `ui_art_test.go`)
 
 - Befriended bosses are not saved (#46): after a reload a beaten boss fights again and gives nothing. Seeds are safe (inventory is saved); confirm in the playtest whether the re-fight confuses children.
 - Whether a flying Buzzy Bee slides along walls like other enemies (simplest) or crosses them; decide while building task 7.
+
+## Review feedback: 3. Rolling Pinecone enemy (`roll` behaviour: telegraph, roll in a line, dizzy; hits land only while dizzy).
+
+- 🔴 `internal/entity/enemy.go` `Hit` (with `Sleep`/`Update`): a sleeping Rolling Pinecone can never be hit. `Sleep()` zeroes `e.action` but the roll's `reported` phase is frozen (Update returns before Step while asleep), so `Vulnerable()` stays false (Idle when spawned asleep under Peaceful, or Telegraph/Attack when Peaceful is toggled mid-roll). This breaks `Enemy.Sleep`'s contract ("it can still be hit and defeated") and can leave a locked room unclearable under Peaceful. Fix: skip the vulnerability gate while asleep (or make `e.action.Phase` the single source of truth, e.g. `Vulnerable(phase Phase) bool`, dropping `roll.reported`). Add a regression test: a pinecone put to sleep before it notices the critter (and ideally one put to sleep mid-roll) takes two hits and is defeated — e.g. table `TestEnemy_ASleepingEnemyCanStillBeDefeatedAndRunsOff` over `thistleDef()` and `pineconeDef()`; it must go red without the fix.
