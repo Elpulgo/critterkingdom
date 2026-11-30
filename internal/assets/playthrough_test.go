@@ -184,6 +184,89 @@ func TestPlaythrough_BakerBadgersBerryPiePlaysFromTheOfferToDone(t *testing.T) {
 	}
 }
 
+func TestPlaythrough_SayingYesToMayorOwlStartsTheSleepyTreeAndAGivenGlowSeedCountsOneOfFour(t *testing.T) {
+	p := newPlaythrough(t)
+	const mayor = "mayor_owl"
+
+	wantOpening(t, mayor, p.talk(t, mayor), "mayor.tree.offer.1")
+	if got := p.s.Log().Status("sleepy_tree"); got != quest.Active {
+		t.Fatalf("sleepy_tree after saying yes = %v, want Active", got)
+	}
+	def, _ := p.s.Log().Definition("sleepy_tree")
+	if !def.Main {
+		t.Errorf("sleepy_tree is a side quest, want the main quest")
+	}
+	wantOpening(t, mayor, p.talk(t, mayor), "mayor.tree.looking")
+
+	if err := p.s.Give("glow_seed"); err != nil {
+		t.Fatalf("Give(glow_seed): %v", err)
+	}
+	step, count, of, ok := p.s.Log().Progress("sleepy_tree")
+	if !ok || step != 0 || count != 1 || of != 4 {
+		t.Errorf("sleepy_tree progress after one Glow Seed = step %d, %d of %d (ok %v), want step 0, 1 of 4", step, count, of, ok)
+	}
+}
+
+func TestPlaythrough_AGlowSeedFromTheCaveBeforeMeetingMayorOwlCountsOnceTheSleepyTreeStarts(t *testing.T) {
+	p := newPlaythrough(t)
+	// The Grub hands over the only Glow Seed so far before The Sleepy Tree
+	// is accepted.
+	if err := p.s.Give("glow_seed"); err != nil {
+		t.Fatalf("Give(glow_seed): %v", err)
+	}
+
+	wantOpening(t, "mayor_owl", p.talk(t, "mayor_owl"), "mayor.tree.offer.1")
+	if step, count, of, ok := p.s.Log().Progress("sleepy_tree"); !ok || step != 0 || count != 1 || of != 4 {
+		t.Fatalf("sleepy_tree after saying yes holding one Glow Seed = step %d, %d of %d (ok %v), want step 0, 1 of 4", step, count, of, ok)
+	}
+
+	if err := p.s.Give("glow_seed"); err != nil {
+		t.Fatalf("Give(glow_seed): %v", err)
+	}
+	if step, count, _, _ := p.s.Log().Progress("sleepy_tree"); step != 0 || count != 2 {
+		t.Errorf("sleepy_tree after a second Glow Seed = step %d, %d of 4, want step 0, 2 of 4", step, count)
+	}
+}
+
+func TestPlaythrough_BeaverWoodcuttersFixTheBridgeTakesTheThreeMeadowPlanksAndOpensTheBridge(t *testing.T) {
+	p := newPlaythrough(t)
+	const beaver = "beaver_woodcutter"
+
+	wantOpening(t, beaver, p.talk(t, beaver), "beaver.bridge.offer.1")
+	if got := p.s.Log().Status("fix_bridge"); got != quest.Active {
+		t.Fatalf("fix_bridge after saying yes = %v, want Active", got)
+	}
+	wantOpening(t, beaver, p.talk(t, beaver), "beaver.bridge.looking")
+
+	if n := p.collectAll(t, "plank"); n != 3 {
+		t.Fatalf("the meadow holds %d plank objects, want 3", n)
+	}
+	wantOpening(t, beaver, p.talk(t, beaver), "beaver.bridge.found.1")
+	if got := p.s.Log().Status("fix_bridge"); got != quest.Done {
+		t.Fatalf("fix_bridge after handing over the planks = %v, want Done", got)
+	}
+	wantOpening(t, beaver, p.talk(t, beaver), "beaver.chat.1")
+
+	if got := p.s.Inventory().Count("plank"); got != 0 {
+		t.Errorf("planks held = %d, want 0, all three handed to the Beaver", got)
+	}
+	want := []quest.Change{{Quest: "fix_bridge", Kind: quest.Completed, Step: 1, Count: 3, Of: 3}}
+	if !reflect.DeepEqual(p.completed, want) {
+		t.Errorf("Completed changes = %+v, want %+v", p.completed, want)
+	}
+	// The game opens a quest gate once its quest is done
+	// (cmd/game's gateOpen); the meadow's one quest gate is the bridge.
+	var bridges []world.Gate
+	for _, g := range p.meadow.Gates() {
+		if g.Needs == world.GateNeedsQuest {
+			bridges = append(bridges, g)
+		}
+	}
+	if len(bridges) != 1 || bridges[0].Quest != "fix_bridge" {
+		t.Fatalf("meadow quest gates = %+v, want one, opened by fix_bridge", bridges)
+	}
+}
+
 func TestPlaythrough_BakerBadgersSlimesInTheBerryPatchPlaysFromTheOfferToDone(t *testing.T) {
 	p := newPlaythrough(t)
 	const baker, slimes = "baker_badger", "slimes_in_the_berry_patch"
@@ -261,7 +344,7 @@ func TestPlaythrough_PipsScaredMouseIsHandedInOnlyAtNightWithTheBefriendedFirefl
 	wantStep(0)
 
 	p.timeOfDay = "night"
-	p.s.Befriend("firefly")
+	p.s.Befriend("firefly", nil, "")
 	wantStep(1)
 
 	wantOpening(t, pip, p.talk(t, pip), "pip.dark.bring.1")

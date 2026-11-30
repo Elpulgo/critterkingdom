@@ -32,7 +32,7 @@ func TestLoadDialogues_TheFourVillagersCanEachStartAConversationWhenNoConditionH
 		npcs = append(npcs, npc)
 	}
 	slices.Sort(npcs)
-	want := []string{"baker_badger", "grandma_hedgehog", "mayor_owl", "pip_mouse"}
+	want := []string{"baker_badger", "beaver_woodcutter", "grandma_hedgehog", "mayor_owl", "pip_mouse"}
 	if !slices.Equal(npcs, want) {
 		t.Fatalf("LoadDialogues() npcs = %q; want %q", npcs, want)
 	}

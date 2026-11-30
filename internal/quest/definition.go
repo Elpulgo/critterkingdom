@@ -71,6 +71,11 @@ type Step struct {
 	Time string `json:"time,omitempty"`
 	// Icon is the HUD icon shown for the step.
 	Icon string `json:"icon,omitempty"`
+	// CountHeld makes a collect step that is a quest's first step count the
+	// items the player already holds when the quest is accepted (see
+	// Log.StartHolding), so an item picked up before the quest started is
+	// not lost to it. Only a first collect step may set it.
+	CountHeld bool `json:"count_held,omitempty"`
 }
 
 // Reward is what finishing a quest gives; both parts are optional.
@@ -103,9 +108,9 @@ const (
 // Parse reads one quest file and checks it for the mistakes it can show on
 // its own: a missing id, no steps, an unknown step type, a step missing an id
 // field its type needs, a negative count, a count on a step type that is not
-// counted, a companion or time on a step that is not a talk step, and a time
-// other than "day" or "night". An omitted count on a collect, deliver or
-// defeat step becomes 1.
+// counted, a companion or time on a step that is not a talk step, a time
+// other than "day" or "night", and count_held on any step but a first collect
+// step. An omitted count on a collect, deliver or defeat step becomes 1.
 func Parse(data []byte) (Definition, error) {
 	var def Definition
 	if err := json.Unmarshal(data, &def); err != nil {
@@ -120,6 +125,9 @@ func Parse(data []byte) (Definition, error) {
 	for i := range def.Steps {
 		if err := def.Steps[i].normalize(); err != nil {
 			return Definition{}, fmt.Errorf("quest %q step %d: %w", def.ID, i, err)
+		}
+		if s := def.Steps[i]; s.CountHeld && (s.Type != Collect || i > 0) {
+			return Definition{}, fmt.Errorf("quest %q step %d: count_held is only for a quest's first step, and only a collect step", def.ID, i)
 		}
 	}
 	return def, nil

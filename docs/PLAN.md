@@ -122,7 +122,7 @@ Example quests for the vertical slice:
 | Slimes in the Berry Patch | Baker Badger | first fights: defeat three slimes at the meadow's edge |
 | Scared Little Mouse | Pip the mouse | befriend the firefly at night, companion ability (light) |
 | Fix the Bridge | Beaver Woodcutter | deliver three planks, area gating |
-| The Sleepy Tree (main) | Owl Teacher | collect four Glow Seeds, one per mini-dungeon |
+| The Sleepy Tree (main) | Mayor Owl | collect four Glow Seeds, one per mini-dungeon |
 
 ### 2.5 Wild critters and the Sticker Book (the Pokémon Go part)
 
@@ -260,9 +260,10 @@ Big Petal lies on `testroom` and no quest rewards one; pots stand only on
 phases (roll across the room, spit slow glow-blobs, sulk when tired). It only
 takes hits while sulking. Its health is a row of five big stars, not a number.
 When beaten, it turns out it was only hungry: you give it a berry, it becomes a
-friend and a sticker. *Now:* the Grub is built and stands in the boss test
-room `grubroom` (`make run ARGS='-map grubroom'`), to the bouncy `boss` music
-loop. Each hit while it sulks takes exactly one star, whatever the weapon, and
+friend and a sticker. *Now:* the Grub is built and stands in the last room
+of `glow_cave` and in the boss test room `grubroom` (`make run ARGS='-map
+grubroom'`), where it plays to the bouncy `boss` music loop; the cave keeps
+its `cave` loop throughout. Each hit while it sulks takes exactly one star, whatever the weapon, and
 ends the sulk, so the next roll winds up and the fight takes five sulks; hits
 outside the sulk do nothing. The stick's swing hits it through
 `entity.Grub.Hit` when the swing box touches its hurt-box, but aim assist and
@@ -272,14 +273,27 @@ paw press next to it feeds and befriends it. Feeding calls the
 inventory with `Session.Spend` when the player has one; without a berry the
 Grub is befriended anyway, so nobody gets stuck. The sticker is then reported
 as a befriended event to the `world.WithBossBefriended` sink, where `cmd/game`
-unlocks it in the session with `Session.UnlockSticker` (a save point) and
-plays the befriend sound. The sticker is not in the sticker book, which lists
+calls `Session.Befriend` with the sticker and the boss's rewards and plays
+the befriend sound. The first time, while the sticker is new, `Befriend`
+unlocks it and hands over the Grub's rewards (a Glow Seed, the Glow Hat and
+the Sturdy Stick) together at one save point, and the `chest` sound follows;
+befriending it again, after a reload for example, finds the sticker already
+unlocked and gives nothing. The sticker is not in the sticker book, which lists
 the critter species only (section 2.5). The Grub itself is remembered as a
 friend only while the game runs (saving is #46).
 
 **Weapons**: the Stick (start), then the Sturdy Stick (Glow Cave reward, two
 damage), then the Sparkle Wand (M8, shoots a slow sparkle for enemies that are
-hard to reach). The newest one is always used.
+hard to reach). The newest one is always used. *Now:* the Sturdy Stick comes
+from the Grub, the first time it is befriended, through `Session.Befriend`,
+which grants it like `Session.GrantWeapon`: a weapon not owned yet becomes
+the one in use, and one already owned changes nothing, so a repeated reward
+never swaps back to an older weapon. On each swing the scene asks
+`world.WithSwingDamage`, where `cmd/game` answers with
+`combat.WeaponDamage` of the inventory's weapon in use: 1 for the Stick,
+2 for the Sturdy Stick, and 1 for no weapon or an id it does not know, so
+the Sturdy Stick calms a Thistle Beast with one swing. The Grub still loses
+exactly one star per sulking hit. The Sparkle Wand does not exist yet.
 
 **Companion in fights**: your companion follows a step behind, cannot be hurt,
 and helps on its own: it nips at nearby enemies for small damage every few
@@ -624,7 +638,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [x] Darkness with a light radius (firefly companion or lantern) using a light-mask image
 - [ ] Rooms that lock until cleared; sunflower checkpoint
 - [x] Boss: the Grumbling Grub with three telegraphed phases, star health bar, berry ending and sticker
-- [ ] Glow Cave map (five rooms), Glow Seed, Sturdy Stick, main quest skeleton; "Fix the Bridge" opens the Woods
+- [x] Glow Cave map (five rooms), Glow Seed, Sturdy Stick, main quest skeleton; "Fix the Bridge" opens the Woods. *Now:* `glow_cave` is one dark map of five rooms (an entrance with a heart pot, a slime room that locks, a push-block room, a thistle and mushroom room that locks, and the Grub's room), with the sunflower checkpoint in the passage before the Grub. It opens from a gap in the meadow's east border behind a `light` gate, for a firefly companion or a held lantern. The Grub's first befriending gives a Glow Seed, the Glow Hat and the Sturdy Stick (see section 2.7). "The Sleepy Tree" is offered by Mayor Owl: collect four Glow Seeds, then talk to Mayor Owl again; a Glow Seed already held when the quest is accepted counts towards the four. "Fix the Bridge" is offered by the Beaver Woodcutter beside the broken bridge in the meadow's north border: collect the three planks lying nearby and hand them over by talking to the Beaver again, and the bridge's `quest` gate opens the way to `woods`. What is still a stub: only one Glow Seed exists, so "The Sleepy Tree" cannot be finished and has no ending or reward yet; the Glow Hat is only held in the inventory: no backpack page lists items yet, and it cannot be worn; the lantern item opens the cave but nothing gives it yet; and `woods` is an empty map with a way back, no critters, enemies, brambles or quests (M8). Not yet tried with a 6-year-old (issue #7)
 
 **Done when** a 6-year-old finishes the cave with at most one hint from an adult and beats the Grub within three tries.
 
@@ -812,12 +826,18 @@ only face down). Small critters: 5 to 10. Enemies: about 12. The boss: about
    cell, cut by the Snippers) and `shallow_water` (a rectangle, waded with
    the Splash Boots); switches, mushrooms,
    paintings, step tiles and puzzle doors name their puzzle with `puzzle`,
-   and a block may). An `item` with `quest` is only shown while that quest
+   and a block may), and `gate` rectangles with `needs` (`light` or
+   `quest`) and, for `needs: quest`, `quest` naming the quest whose end
+   opens it. A closed gate is solid and drawn as a rock pile (light) or a
+   broken bridge (quest) with a lantern or plank picture above it; it never
+   closes on a critter standing in it. An `item` with `quest` is only shown while that quest
    is active, and a picked item stays gone for the rest of the playthrough. Map
    properties: `music`, `biome`, `dark`. *Now:* a dark map is covered by a
    light mask with a lantern light on the critter, and a firefly companion
-   adds its own light of radius 40 around itself; the lantern item still
-   comes later. `EnteredArea` uses the map name, sent when the
+   adds its own light of radius 40 around itself. The `lantern` item (a key
+   item) opens a `light` gate, as a firefly companion does, but changes
+   nothing about the light itself, and nothing in the game gives it yet.
+   `EnteredArea` uses the map name, sent when the
    critter arrives on a map, until `trigger` objects exist. The
    loader divides Tiled's positions by 8, so the game works in world pixels.
 8. Turn on "Repeat last export on save" in Tiled so the `.tmj` in
@@ -1040,6 +1060,7 @@ a legitimate shortcut.
 | 2026-11-29 | The age preset is stored per save slot as `preset` in the save (`"explorer"` or `"little-explorer"`); `""` or a value that is not a preset shows the picker on the next start. A `-preset` or `?preset=` start option wins over the saved preset and replaces it | A preset for the whole device; a start option only | Siblings share a tablet but each has a slot, and a saved pick is not asked again. The field is additive, so older saves load as "not picked yet" with no version bump and get the picker |
 | 2026-11-29 | A changed preset applies to enemies from the next spawn (map entry or nap); enemies already on the map keep their stats | Rescale the enemies on the map at once | Spawning is the only place enemy stats and `explorer_only` apply, and changing a fight midway would be confusing |
 | 2026-11-28 | Solved puzzles, opened key doors and collected keys are remembered for the playthrough; unsolved puzzles and pots start over on entering a map or napping | Everything starts over on every visit; every piece's state is kept | A solved room must stay solved and a spent key must never leave a door locked, while starting an unsolved room over is how a block pushed into a corner is freed, and pots standing again keep their hearts coming. The save keeps the solved puzzles and unlocked key doors with the inventory and picked items, so a reload never finds a key spent on a door that is locked again |
+| 2026-11-30 | A quest's first step may be a collect step with `"count_held": true`: on accept it counts the items already held, capped at its count, and moves on when that fills it. Only "The Sleepy Tree" uses it, for Glow Seeds | Count only pickups made while the step is current, as every other collect step does; hand out the Grub's seed only once the quest is active | The Grub gives its Glow Seed once, guarded by its sticker, and a child may beat the cave before talking to Mayor Owl. Without counting held seeds, that seed could never count and the main quest could never be finished. The inventory is read once, at the accept, and an `ItemCollected` only counts while the quest is active, so no seed counts twice. Other collect steps keep counting only new pickups, so berries picked earlier do not finish Berry Pie on the spot |
 | 2026-11-29 | Cut brambles stay cut; shallow water opens while the boots are carried | Brambles grow back on every visit; water that closes again when the boots are not carried | What opens the way stays open, as with key doors, and the save keeps the cut brambles. The Splash Boots are a key item that is never used up, so the water needs no saved state: it opens whenever the boots are carried, also on the tick they are picked up, and never closes on a critter standing in it |
 
 ## Appendix A: data format sketches
@@ -1098,6 +1119,12 @@ A quest:
 An optional `"main": true` marks a main quest; without it a quest is a side
 quest. At most one main and two side quests are active at once, and starting
 one more of a full kind is refused.
+
+An optional `"count_held": true` on a quest's first step, which must then be
+a collect step, makes that step count the items already held when the quest
+is accepted, up to its count, as "The Sleepy Tree" does for Glow Seeds.
+Without it a collect step counts only items picked up while it is the
+current step. `count_held` anywhere else stops the quest from loading.
 
 A talk step may also name the companion that must follow the player and the
 time of day (`"day"` or `"night"`) it counts in; other step types take

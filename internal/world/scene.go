@@ -39,9 +39,9 @@ const (
 	// lanternRadius is how far the lantern the critter carries on dark maps
 	// reaches, in world pixels.
 	lanternRadius = 56
-	// swingDamage is how many hit points a swing of the stick takes off each
-	// enemy it hits.
-	swingDamage = 1
+	// defaultSwingDamage is how many hit points a swing takes off each enemy
+	// it hits when the scene has no WithSwingDamage option.
+	defaultSwingDamage = 1
 	// swingSound is the sound effect played on the tick a swing starts.
 	swingSound = "swing"
 	// hitSound is the sound effect played on a tick a swing hits at least
@@ -185,8 +185,11 @@ type Scene struct {
 	preset combat.Preset
 	// peaceful puts every enemy spawnEnemies builds to sleep.
 	peaceful bool
-	onDefeat func(combat.EnemyDefeated)
-	enemies  []*entity.Enemy
+	// swingDamage, when set, is asked on each swing how many hit points it
+	// takes off each enemy it hits.
+	swingDamage func() int
+	onDefeat    func(combat.EnemyDefeated)
+	enemies     []*entity.Enemy
 	// rooms is the state of each of the map's rooms on this visit, in the
 	// order of Map.Rooms.
 	rooms []roomState
@@ -281,6 +284,11 @@ type Scene struct {
 	// nil.
 	doorOpened func(mapName string, objectID int) bool
 	doorUnlock func(mapName string, objectID int) bool
+	// gateOpen is the answer of WithOpenGates, or nil; gates is the state of
+	// each gate of the current map on the current walls, in the order of
+	// Map.Gates.
+	gateOpen func(mapName string, g Gate) bool
+	gates    []gateState
 	// gateHolds, brambleCut and onBrambleCut are the sinks of WithGates;
 	// any may be nil.
 	gateHolds    func(itemID string) bool
@@ -630,9 +638,11 @@ func (s *Scene) validateVillagerArt(m *Map) error {
 // it at entrance and enemies and bosses as its enemies and bosses: its size
 // bounds the critter, the enemies and the camera, a new puzzle board is built
 // for it and the board's walls stop them, the bosses and the villagers, its
-// rooms start open and not cleared, none of its checkpoints is touched yet,
-// its npc objects replace the villagers of the map before, the companion's
-// wait before its next nip starts over, and its music track is asked for. It tells the area sink that the critter arrived on
+// rooms start open and not cleared, its gates close where the game says they
+// are closed and the critter is not standing, none of its checkpoints is
+// touched yet, its npc objects replace the villagers of the map before, the
+// companion's wait before its next nip starts over, and its music track is
+// asked for. It tells the area sink that the critter arrived on
 // name when arrived is true.
 func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy, bosses []boss, arrived bool) {
 	size := m.Size()
@@ -647,6 +657,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	s.buildBoard()
 	s.player.Walls = s.walls
 	s.player.Place(entrance)
+	s.updateGates()
 	s.placeCompanion()
 	s.nipper.Reset()
 	s.entrance = entrance
@@ -729,11 +740,13 @@ func (s *Scene) boardStart(name string, m *Map) BoardStart {
 // shallow water as WithGates has them (see boardStart), makes the board's
 // grid the scene's walls, forgets a push under way, drops a carried or flying
 // pot, forgets what lifted pots left behind and hands any puzzle solved by the map's own layout to
-// the onSolved sink. Whoever calls it gives the new walls to everything that
-// walks.
+// the onSolved sink. The map's gates start open on the new walls; whoever
+// calls it gives the new walls to everything that walks and then closes the
+// gates the game says are closed with updateGates.
 func (s *Scene) buildBoard() {
 	s.board = NewBoard(s.m, s.boardStart(s.mapName, s.m))
 	s.walls = s.board.Walls()
+	s.resetGates()
 	s.pushTime = 0
 	s.carrying = false
 	s.thrown = nil
@@ -885,6 +898,7 @@ func (s *Scene) Update(f engine.Frame) error {
 	// of, the tick it starts and the tick it ends included, unless the
 	// critter is napping.
 	swinging := s.player.Swinging() && !napping
+	s.updateGates()
 	s.player.Update(f.DT, move, s.walkable)
 	s.flyThrown(f.DT)
 	if napping {
@@ -1823,24 +1837,26 @@ func (s *Scene) TakeInteraction() (Interaction, bool) {
 }
 
 // updateEnemies steps every enemy toward the critter, hits each enemy whose
-// hurt-box the swing box touches for 1 damage when swinging is true and the
-// swing has not hit it yet, lets each hazard that touches the critter's
-// hurt-box hit it for the enemy's damage (see hurtCritter), and drops the
-// enemies that have run off after their defeat, rolling the drops of each
-// enemy on the tick it is defeated (see rollDrops). On a tick the swing hits at
+// hurt-box the swing box touches for the swing's damage (see
+// currentSwingDamage) when swinging is true and the swing has not hit it yet,
+// lets each hazard that touches the critter's hurt-box hit it for the enemy's
+// damage (see hurtCritter), and drops the enemies that have run off after
+// their defeat, rolling the drops of each enemy on the tick it is defeated
+// (see rollDrops). On a tick the swing hits at
 // least one enemy it plays hitSound once, and poofSound once as well when at
 // least one of them is defeated, and starts a hitstop of hitstopTime.
 func (s *Scene) updateEnemies(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
 	hit, defeated := false, false
+	damage := s.currentSwingDamage()
 	s.tickDefeats = s.tickDefeats[:0]
 	kept := s.enemies[:0]
 	for _, e := range s.enemies {
 		e.Update(s.player.Pos, s.walkable)
 		if swinging && !slices.Contains(s.swingHit, e) && combat.Overlap(e.HurtBox(), swing) {
 			wasDefeated := e.Defeated()
-			if e.Hit(swingDamage) {
+			if e.Hit(damage) {
 				s.swingHit = append(s.swingHit, e)
 				hit = true
 				s.fx.add(burstPop, rectCenter(e.HurtBox()))
@@ -1874,6 +1890,16 @@ func (s *Scene) updateEnemies(swinging bool) {
 	}
 }
 
+// currentSwingDamage returns how many hit points a swing takes off each
+// enemy it hits: the WithSwingDamage answer, asked now so a weapon granted
+// mid-visit applies at once, else defaultSwingDamage.
+func (s *Scene) currentSwingDamage() int {
+	if s.swingDamage == nil {
+		return defaultSwingDamage
+	}
+	return s.swingDamage()
+}
+
 // hurtCritter lets a hazard hit the critter for damage. A hit that takes
 // petals records its time for the hurt action and the fight cooldown (see
 // fighting), and plays hurtSound; one that
@@ -1893,9 +1919,10 @@ func (s *Scene) hurtCritter(damage int) {
 }
 
 // updateBosses steps every boss toward the critter, hits each boss whose
-// hurt-box the swing box touches for swingDamage when swinging is true (a
-// boss takes a hit only while it sulks, and the hit ends the sulk, so a
-// swing lands at most once), and lets each hazard touching the critter's
+// hurt-box the swing box touches for the swing's damage when swinging is
+// true (a boss takes a hit only while it sulks, loses exactly one star
+// whatever the damage, and the hit ends the sulk, so a swing lands at most
+// once), and lets each hazard touching the critter's
 // hurt-box hit it for combat.GrubDamage (see hurtCritter).
 func (s *Scene) updateBosses(swinging bool) {
 	hurt := s.player.HurtBox()
@@ -1903,7 +1930,7 @@ func (s *Scene) updateBosses(swinging bool) {
 	for _, b := range s.bosses {
 		b.grub.Update(s.player.Pos, s.walkable)
 		if swinging && combat.Overlap(b.grub.HurtBox(), swing) {
-			b.grub.Hit(swingDamage)
+			b.grub.Hit(s.currentSwingDamage())
 		}
 		for _, h := range b.grub.Hazards() {
 			if combat.Overlap(h, hurt) {
@@ -2027,6 +2054,7 @@ func (s *Scene) nap() error {
 		w.Walls = s.walls
 	}
 	s.player.Place(s.wakePoint())
+	s.updateGates()
 	s.placeCompanion()
 	s.nipper.Reset()
 	// A tapped villager is no longer walked to after a nap.
@@ -2067,9 +2095,10 @@ func (s *Scene) NightTint() bool {
 }
 
 // DrawWorld draws the ground and decor layers, room doors, props, checkpoint
-// sunflowers, items, ground drops, puzzle pieces, the critter with the pot it
-// carries, its companion, villagers, wild critters, enemies and bosses back to
-// front by the Y of their feet (see drawOrder), then the enemies' spores, the bosses'
+// sunflowers, items, ground drops, puzzle pieces, closed gates, the critter
+// with the pot it carries, its companion, villagers, wild critters, enemies and
+// bosses back to front by the Y of their feet (see drawOrder), then the
+// enemies' spores, the bosses'
 // glow-blobs, the pops and poofs under way (see drawEffects) and the above
 // layer. Night tint and map darkness are drawn over the world, and while a
 // crossfade is under way the picture from before the last warp or sleep is
@@ -2153,6 +2182,8 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 			drawPot(&s.pen, tp.pos.X, tp.pos.Y-carryLift*(1-tp.flown/throwRange))
 		case actorCarried:
 			drawPot(&s.pen, s.player.Pos.X, s.player.Pos.Y-carryLift)
+		case actorGate:
+			drawClosedGate(&s.pen, s.gates[a.i].gate)
 		case actorDrop:
 			d := s.drops[a.i]
 			s.drawItem(d.itemID, d.pos)
@@ -2197,6 +2228,8 @@ const (
 	actorDrop
 	// actorCompanion is the befriended critter following the critter.
 	actorCompanion
+	// actorGate is a closed gate.
+	actorGate
 )
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
@@ -2211,15 +2244,16 @@ type actor struct {
 }
 
 // drawOrder returns props, checkpoint sunflowers, shown items, ground drops,
-// puzzle pieces, villagers, wild critters, enemies and bosses near view, the
-// companion and the critter, ordered by the Y of their feet, so whatever
-// stands lower in the view overlaps whatever stands behind it. A prop's feet
-// are the bottom edge of its rectangle, and a flat prop such as a rug goes
-// behind everything else; an item's or a ground drop's feet are its position.
-// Puzzle pieces are placed as appendPieces says. At the same Y an item or a
-// drop is drawn over a prop or sunflower, a piece over those, a character over
-// all of them, the companion over the other characters and the critter over
-// the companion. The pot the critter carries comes right after the critter.
+// puzzle pieces, closed gates, villagers, wild critters, enemies and bosses
+// near view, the companion and the critter, ordered by the Y of their feet, so
+// whatever stands lower in the view overlaps whatever stands behind it. A
+// prop's feet are the bottom edge of its rectangle, and a flat prop such as a
+// rug goes behind everything else; an item's or a ground drop's feet are its
+// position. Puzzle pieces are placed as appendPieces says. At the same Y an
+// item or a drop is drawn over a prop or sunflower, a piece over those, a
+// character over all of them, the companion over the other characters and the
+// critter over the companion. The pot the critter carries comes right after
+// the critter.
 // The returned slice is reused by the next call.
 func (s *Scene) drawOrder(view geom.Rect) []actor {
 	s.actors = s.actors[:0]
@@ -2256,6 +2290,12 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 		}
 	}
 	s.appendPieces(view)
+	nearGate := view.Inset(-reach - gateNeedIcon)
+	for i, g := range s.gates {
+		if g.closed && rectsOverlap(g.gate.Rect, nearGate) {
+			s.actors = append(s.actors, actor{kind: actorGate, i: i, y: g.gate.Rect.Max.Y})
+		}
+	}
 	for i, n := range s.npcs {
 		s.actors = append(s.actors, actor{kind: actorVillager, i: i, y: n.Pos.Y})
 	}

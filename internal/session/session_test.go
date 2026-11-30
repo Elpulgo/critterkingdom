@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/quest"
 	"github.com/Elpulgo/critterkingdom/internal/session"
@@ -16,7 +17,9 @@ const catalogJSON = `[
 	{"id": "berry", "name": {"en": "Berry", "sv": "Bär"}, "icon": "berry"},
 	{"id": "cookie", "name": {"en": "Cookie", "sv": "Kaka"}, "icon": "cookie"},
 	{"id": "grandmas_hat", "name": {"en": "Grandma's Hat", "sv": "Mormors hatt"}, "icon": "hat", "key": true},
-	{"id": "key", "name": {"en": "Key", "sv": "Nyckel"}, "icon": "key", "key": true}
+	{"id": "key", "name": {"en": "Key", "sv": "Nyckel"}, "icon": "key", "key": true},
+	{"id": "plank", "name": {"en": "Plank", "sv": "Planka"}, "icon": "plank", "key": true},
+	{"id": "glow_seed", "name": {"en": "Glow Seed", "sv": "Lysfrö"}, "icon": "glow_seed", "key": true}
 ]`
 
 const berryPieJSON = `{
@@ -51,6 +54,27 @@ const gardenGateJSON = `{
 		{"type": "talk", "npc": "gardener_mole", "icon": "speech"}
 	],
 	"reward": {"sticker": "gate_opener"}
+}`
+
+const fixBridgeJSON = `{
+	"id": "fix_bridge",
+	"giver": "beaver_woodcutter",
+	"title": {"en": "Fix the Bridge", "sv": "Laga bron"},
+	"steps": [
+		{"type": "collect", "item": "plank", "count": 3, "icon": "plank"},
+		{"type": "deliver", "item": "plank", "count": 3, "npc": "beaver_woodcutter", "icon": "plank"}
+	]
+}`
+
+const sleepyTreeJSON = `{
+	"id": "sleepy_tree",
+	"giver": "mayor_owl",
+	"main": true,
+	"title": {"en": "The Sleepy Tree", "sv": "Det sömniga trädet"},
+	"steps": [
+		{"type": "collect", "item": "glow_seed", "count": 4, "icon": "glow_seed"},
+		{"type": "talk", "npc": "mayor_owl", "icon": "speech"}
+	]
 }`
 
 // newSession returns a session over the given quest files and catalogJSON.
@@ -255,7 +279,7 @@ func TestSession_BefriendingUnlocksTheSpeciesStickerOnceAndReportsWhetherItWasNe
 	s.Bus().Subscribe(func(e quest.Event) { events = append(events, e) })
 	befriended := quest.Event{Kind: quest.Befriended, ID: "frog"}
 
-	if !s.Befriend("frog") {
+	if !s.Befriend("frog", nil, "") {
 		t.Errorf("first Befriend(frog) = false, want true (a new sticker)")
 	}
 	if !s.Inventory().HasSticker("frog") {
@@ -265,7 +289,7 @@ func TestSession_BefriendingUnlocksTheSpeciesStickerOnceAndReportsWhetherItWasNe
 		t.Errorf("events after first Befriend = %+v, want %+v", events, want)
 	}
 
-	if s.Befriend("frog") {
+	if s.Befriend("frog", nil, "") {
 		t.Errorf("second Befriend(frog) = true, want false (sticker already unlocked)")
 	}
 	if got, want := s.Inventory().Stickers(), []string{"frog"}; !slices.Equal(got, want) {
@@ -283,13 +307,13 @@ func TestSession_BefriendingMovesTheQuestsBefriendStepOnEvenForAnAlreadyBefriend
 
 	// Befriended before the quest starts: the step that comes later must
 	// still be able to move on when the frog is befriended again.
-	s.Befriend("frog")
+	s.Befriend("frog", nil, "")
 	if err := s.Log().Start("frog_friend"); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	changes = nil
 
-	s.Befriend("frog")
+	s.Befriend("frog", nil, "")
 
 	want := []quest.Change{{Quest: "frog_friend", Kind: quest.StepAdvanced, Step: 1, Count: 0, Of: 1}}
 	if !reflect.DeepEqual(changes, want) {
@@ -636,7 +660,7 @@ func TestSession_TheChosenCompanionSurvivesSnapshotAndRestore(t *testing.T) {
 	catalog, defs := stateCatalog(t)
 	s := session.New(defs, catalog)
 	s.SetSpecies(shippedSpecies)
-	s.Befriend("frog")
+	s.Befriend("frog", nil, "")
 	if err := s.SetCompanion("frog"); err != nil {
 		t.Fatalf("SetCompanion(frog): %v", err)
 	}
@@ -651,6 +675,150 @@ func TestSession_TheChosenCompanionSurvivesSnapshotAndRestore(t *testing.T) {
 	}
 	if got, ok := r.Companion(); got != "frog" || !ok {
 		t.Errorf("restored Companion() = %q, %v; want \"frog\", true", got, ok)
+	}
+}
+
+// swingDamage is the damage the swing does with the newest weapon s owns.
+func swingDamage(s *session.Session) int {
+	weapon, _ := s.Inventory().Weapon()
+	return combat.WeaponDamage(weapon)
+}
+
+func TestSession_TheNewestWeaponIsAlwaysTheOneUsed(t *testing.T) {
+	s := newSession(t)
+	if got := swingDamage(s); got != 1 {
+		t.Fatalf("swing damage with no weapon = %d; want 1", got)
+	}
+
+	s.GrantWeapon("stick")
+	if got := swingDamage(s); got != 1 {
+		t.Errorf("swing damage with the stick = %d; want 1", got)
+	}
+
+	s.GrantWeapon("sturdy_stick")
+	if got := swingDamage(s); got != 2 {
+		t.Errorf("swing damage after the Sturdy Stick = %d; want 2", got)
+	}
+
+	s.GrantWeapon("stick")
+	if got := swingDamage(s); got != 2 {
+		t.Errorf("swing damage after granting the stick again = %d; want 2, the Sturdy Stick still in use", got)
+	}
+	if got, want := s.Inventory().Weapons(), []string{"stick", "sturdy_stick"}; !slices.Equal(got, want) {
+		t.Errorf("Weapons() = %v; want %v", got, want)
+	}
+}
+
+func TestSession_ANewWeaponReachesOneSavePointAndAnOwnedOneNone(t *testing.T) {
+	s := newSession(t)
+	// Each save point keeps what a save taken right then would hold.
+	var saves []session.State
+	s.OnSavePoint(func() { saves = append(saves, s.Snapshot()) })
+
+	s.GrantWeapon("sturdy_stick")
+	if len(saves) != 1 {
+		t.Fatalf("a new weapon reached %d save points; want 1", len(saves))
+	}
+	if got, want := saves[0].Inventory.Weapons, []string{"sturdy_stick"}; !slices.Equal(got, want) {
+		t.Errorf("the save point saw weapons %v; want %v", got, want)
+	}
+
+	saves = nil
+	s.GrantWeapon("sturdy_stick")
+	if len(saves) != 0 {
+		t.Errorf("granting an owned weapon reached %d save points; want none", len(saves))
+	}
+}
+
+// collectPlanks picks up n planks from meadow objects 1 to n.
+func collectPlanks(t *testing.T, s *session.Session, n int) {
+	t.Helper()
+	for i := 1; i <= n; i++ {
+		if err := s.Collect(session.ItemKey{Map: "meadow", ObjectID: i}, "plank"); err != nil {
+			t.Fatalf("Collect plank %d: %v", i, err)
+		}
+	}
+}
+
+func TestSession_TalkingToTheReceiverHandsOverTheDeliveryAndFinishesTheStep(t *testing.T) {
+	s := newSession(t, fixBridgeJSON)
+	startFixBridge(t, s)
+	// The first three finish the collect step; the fourth is a spare that
+	// must stay in the backpack.
+	collectPlanks(t, s, 4)
+	if step, _, _, _ := s.Log().Progress("fix_bridge"); step != 1 {
+		t.Fatalf("Progress step after collecting = %d; want 1, the deliver step", step)
+	}
+
+	s.TalkTo("beaver_woodcutter")
+
+	if got := s.Inventory().Count("plank"); got != 1 {
+		t.Errorf("planks held after handing over = %d; want 1, the step's three taken", got)
+	}
+	if got := s.Log().Status("fix_bridge"); got != quest.Done {
+		t.Errorf("Status(fix_bridge) = %v; want Done", got)
+	}
+}
+
+func TestSession_TalkingHandsOverNothingUnlessTheReceiverIsWaitingForTheFullCount(t *testing.T) {
+	tests := []struct {
+		name string
+		// setup leaves s holding planks with the quest at some step.
+		setup    func(t *testing.T, s *session.Session)
+		talkTo   string
+		want     int // planks held after the talk
+		wantStep int // fix_bridge's step after the talk
+	}{
+		{
+			name: "two of three held",
+			setup: func(t *testing.T, s *session.Session) {
+				startFixBridge(t, s)
+				collectPlanks(t, s, 3)
+				if !s.Spend("plank") {
+					t.Fatal("Spend(plank) = false")
+				}
+			},
+			talkTo:   "beaver_woodcutter",
+			want:     2,
+			wantStep: 1,
+		},
+		{
+			name: "another villager",
+			setup: func(t *testing.T, s *session.Session) {
+				startFixBridge(t, s)
+				collectPlanks(t, s, 3)
+			},
+			talkTo:   "grandma_hedgehog",
+			want:     3,
+			wantStep: 1,
+		},
+		{
+			name: "the deliver step is not current yet",
+			setup: func(t *testing.T, s *session.Session) {
+				// Picked up before the quest, so the collect step is still
+				// at 0 of 3 with three planks held.
+				collectPlanks(t, s, 3)
+				startFixBridge(t, s)
+			},
+			talkTo:   "beaver_woodcutter",
+			want:     3,
+			wantStep: 0,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSession(t, fixBridgeJSON)
+			tc.setup(t, s)
+
+			s.TalkTo(tc.talkTo)
+
+			if got := s.Inventory().Count("plank"); got != tc.want {
+				t.Errorf("planks held after talking to %s = %d; want %d", tc.talkTo, got, tc.want)
+			}
+			if step, _, _, ok := s.Log().Progress("fix_bridge"); !ok || step != tc.wantStep {
+				t.Errorf("Progress(fix_bridge) = step %d, active %v; want step %d, still active", step, ok, tc.wantStep)
+			}
+		})
 	}
 }
 
@@ -684,7 +852,7 @@ func TestSession_TalkingFinishesAStepNeedingTheFireflyAtNightOnlyWithTheFireflyA
 		t.Run(tc.name, func(t *testing.T) {
 			s := newSession(t, fireflyLightJSON)
 			s.SetSpecies(shippedSpecies)
-			s.Befriend("firefly")
+			s.Befriend("firefly", nil, "")
 			if err := s.SetCompanion("firefly"); err != nil {
 				t.Fatalf("SetCompanion(firefly): %v", err)
 			}
@@ -704,5 +872,104 @@ func TestSession_TalkingFinishesAStepNeedingTheFireflyAtNightOnlyWithTheFireflyA
 				t.Errorf("Status after talking to Pip = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// startFixBridge starts the fix_bridge quest.
+func startFixBridge(t *testing.T, s *session.Session) {
+	t.Helper()
+	if err := s.Log().Start("fix_bridge"); err != nil {
+		t.Fatalf("Start(fix_bridge): %v", err)
+	}
+}
+
+func TestSession_AGivenGlowSeedCountsTowardsTheActiveCollectStep(t *testing.T) {
+	s := newSession(t, sleepyTreeJSON)
+	if err := s.Log().Start("sleepy_tree"); err != nil {
+		t.Fatalf("Start(sleepy_tree): %v", err)
+	}
+
+	if err := s.Give("glow_seed"); err != nil {
+		t.Fatalf("Give(glow_seed): %v", err)
+	}
+
+	if step, count, of, _ := s.Log().Progress("sleepy_tree"); step != 0 || count != 1 || of != 4 {
+		t.Errorf("Progress(sleepy_tree) = step %d, %d/%d; want step 0, 1/4", step, count, of)
+	}
+	if got := s.Inventory().Count("glow_seed"); got != 1 {
+		t.Errorf("glow seeds held = %d; want 1", got)
+	}
+}
+
+func TestSession_AGivenItemIsSavedEvenWhenNoQuestIsWaitingForIt(t *testing.T) {
+	// sleepy_tree is not started, so no quest change comes with the seed.
+	s := newSession(t, sleepyTreeJSON)
+	// Each save point keeps what a save taken right then would hold.
+	var saves []session.State
+	s.OnSavePoint(func() { saves = append(saves, s.Snapshot()) })
+
+	if err := s.Give("glow_seed"); err != nil {
+		t.Fatalf("Give(glow_seed): %v", err)
+	}
+
+	if len(saves) != 1 {
+		t.Fatalf("Give reached %d save points; want 1", len(saves))
+	}
+	if got := saves[0].Inventory.Items["glow_seed"]; got != 1 {
+		t.Errorf("the save point saw %d glow seeds; want 1", got)
+	}
+}
+
+func TestSession_GivingAnItemNotInTheCatalog_ChangesNothing(t *testing.T) {
+	s := newSession(t, sleepyTreeJSON)
+	if err := s.Log().Start("sleepy_tree"); err != nil {
+		t.Fatalf("Start(sleepy_tree): %v", err)
+	}
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+	saves := 0
+	s.OnSavePoint(func() { saves++ })
+
+	if err := s.Give("acorn"); !errors.Is(err, inventory.ErrUnknownItem) {
+		t.Errorf("Give(acorn) = %v; want ErrUnknownItem", err)
+	}
+
+	if len(changes) != 0 {
+		t.Errorf("changes = %+v; want none", changes)
+	}
+	if saves != 0 {
+		t.Errorf("Give(acorn) reached %d save points; want none", saves)
+	}
+	if got := s.Inventory().Items(); len(got) != 0 {
+		t.Errorf("Items() = %v; want none", got)
+	}
+}
+
+func TestSession_ABossRewardIsInPlaceWithItsStickerAtEverySavePointAndCountsForTheQuest(t *testing.T) {
+	s := newSession(t, sleepyTreeJSON)
+	if err := s.Log().Start("sleepy_tree"); err != nil {
+		t.Fatalf("Start(sleepy_tree): %v", err)
+	}
+	// Each save point keeps what a save taken right then would hold.
+	var saves []session.State
+	s.OnSavePoint(func() { saves = append(saves, s.Snapshot()) })
+
+	if !s.Befriend("grumbling_grub", []string{"glow_seed", "cookie"}, "sturdy_stick") {
+		t.Fatal("Befriend = false for a new sticker; want true")
+	}
+
+	if step, count, of, _ := s.Log().Progress("sleepy_tree"); step != 0 || count != 1 || of != 4 {
+		t.Errorf("Progress(sleepy_tree) = step %d, %d/%d; want step 0, 1/4", step, count, of)
+	}
+	// One for the collect step's progress, one for the befriending.
+	if len(saves) != 2 {
+		t.Fatalf("save points = %d; want 2", len(saves))
+	}
+	for i, st := range saves {
+		inv := st.Inventory
+		if !slices.Equal(inv.Stickers, []string{"grumbling_grub"}) || inv.Items["glow_seed"] != 1 ||
+			inv.Items["cookie"] != 1 || !slices.Equal(inv.Weapons, []string{"sturdy_stick"}) {
+			t.Errorf("save point %d holds %+v; want the sticker, a glow seed, a cookie and the sturdy stick", i, inv)
+		}
 	}
 }

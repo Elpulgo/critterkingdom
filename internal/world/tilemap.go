@@ -53,6 +53,7 @@ type Map struct {
 	bosses       []BossMarker
 	items        []ItemSpawn
 	puzzles      []PuzzlePiece
+	gates        []Gate
 }
 
 // Size returns the map's dimensions in world pixels.

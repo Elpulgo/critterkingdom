@@ -10,7 +10,7 @@
   "tilewidth": 128,
   "tileheight": 128,
   "nextlayerid": 7,
-  "nextobjectid": 166,
+  "nextobjectid": 180,
   "properties": [
     {
       "name": "biome",
@@ -149,6 +149,8 @@
         1,
         1,
         1,
+        2,
+        2,
         1,
         1,
         1,
@@ -187,6 +189,8 @@
         1,
         1,
         1,
+        2,
+        2,
         1,
         1,
         1,
@@ -225,6 +229,8 @@
         1,
         1,
         1,
+        2,
+        2,
         1,
         1,
         1,
@@ -430,6 +436,8 @@
         1,
         1,
         1,
+        2,
+        2,
         1,
         1,
         1,
@@ -468,16 +476,8 @@
         1,
         1,
         1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
+        2,
+        2,
         1,
         1,
         1,
@@ -1443,7 +1443,7 @@
         0,
         0,
         0,
-        7,
+        0,
         0,
         0,
         7,
@@ -3205,34 +3205,12 @@
           "visible": true
         },
         {
-          "id": 61,
-          "name": "bush",
-          "type": "bush",
-          "gid": 8,
-          "x": 3840,
-          "y": 128,
-          "width": 128,
-          "height": 128,
-          "visible": true
-        },
-        {
           "id": 62,
           "name": "bush",
           "type": "bush",
           "gid": 8,
           "x": 3840,
           "y": 3840,
-          "width": 128,
-          "height": 128,
-          "visible": true
-        },
-        {
-          "id": 63,
-          "name": "bush",
-          "type": "bush",
-          "gid": 8,
-          "x": 3968,
-          "y": 128,
           "width": 128,
           "height": 128,
           "visible": true
@@ -3568,33 +3546,11 @@
           "visible": true
         },
         {
-          "id": 94,
-          "name": "bush",
-          "type": "bush",
-          "gid": 8,
-          "x": 4992,
-          "y": 1024,
-          "width": 128,
-          "height": 128,
-          "visible": true
-        },
-        {
           "id": 95,
           "name": "bush",
           "type": "bush",
           "gid": 8,
           "x": 0,
-          "y": 1152,
-          "width": 128,
-          "height": 128,
-          "visible": true
-        },
-        {
-          "id": 96,
-          "name": "bush",
-          "type": "bush",
-          "gid": 8,
-          "x": 4992,
           "y": 1152,
           "width": 128,
           "height": 128,
@@ -4157,6 +4113,50 @@
           "gid": 10,
           "x": 4352,
           "y": 3072,
+          "width": 128,
+          "height": 128,
+          "visible": true
+        },
+        {
+          "id": 164,
+          "name": "bush",
+          "type": "bush",
+          "gid": 8,
+          "x": 4864,
+          "y": 896,
+          "width": 128,
+          "height": 128,
+          "visible": true
+        },
+        {
+          "id": 165,
+          "name": "bush",
+          "type": "bush",
+          "gid": 8,
+          "x": 4864,
+          "y": 1280,
+          "width": 128,
+          "height": 128,
+          "visible": true
+        },
+        {
+          "id": 169,
+          "name": "bush",
+          "type": "bush",
+          "gid": 8,
+          "x": 3712,
+          "y": 256,
+          "width": 128,
+          "height": 128,
+          "visible": true
+        },
+        {
+          "id": 170,
+          "name": "bush",
+          "type": "bush",
+          "gid": 8,
+          "x": 4096,
+          "y": 256,
           "width": 128,
           "height": 128,
           "visible": true
@@ -5456,10 +5456,10 @@
         0,
         0,
         0,
+        12,
         0,
         0,
-        0,
-        0,
+        12,
         0,
         0,
         0,
@@ -5665,47 +5665,7 @@
         0,
         0,
         0,
-        0,
         12,
-        12,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        12,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
         12,
         12,
         0,
@@ -5715,7 +5675,7 @@
         0,
         0,
         0,
-        0,
+        12,
         0,
         0,
         0,
@@ -5773,6 +5733,20 @@
         0,
         0,
         0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        12,
         12,
         0,
         0,
@@ -5786,6 +5760,32 @@
         0,
         0,
         0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        12,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        12,
         12,
         12,
         0,
@@ -6702,7 +6702,7 @@
           ]
         },
         {
-          "id": 164,
+          "id": 178,
           "name": "sulky_slime",
           "type": "enemy",
           "x": 2112,
@@ -6720,7 +6720,7 @@
           ]
         },
         {
-          "id": 165,
+          "id": 179,
           "name": "sulky_slime",
           "type": "enemy",
           "x": 2880,
@@ -6918,6 +6918,197 @@
               "name": "quest",
               "type": "string",
               "value": "berry_pie"
+            }
+          ]
+        },
+        {
+          "id": 166,
+          "name": "cave_mouth",
+          "type": "gate",
+          "x": 4736,
+          "y": 896,
+          "width": 128,
+          "height": 256,
+          "visible": true,
+          "properties": [
+            {
+              "name": "needs",
+              "type": "string",
+              "value": "light"
+            }
+          ]
+        },
+        {
+          "id": 167,
+          "name": "to_glow_cave",
+          "type": "warp",
+          "x": 4864,
+          "y": 896,
+          "width": 128,
+          "height": 256,
+          "visible": true,
+          "properties": [
+            {
+              "name": "target_map",
+              "type": "string",
+              "value": "glow_cave"
+            },
+            {
+              "name": "target_spawn",
+              "type": "string",
+              "value": "from_meadow"
+            }
+          ]
+        },
+        {
+          "id": 168,
+          "name": "from_cave",
+          "type": "player_spawn",
+          "x": 4544,
+          "y": 1024,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true
+        },
+        {
+          "id": 171,
+          "name": "broken_bridge",
+          "type": "gate",
+          "x": 3840,
+          "y": 256,
+          "width": 256,
+          "height": 128,
+          "visible": true,
+          "properties": [
+            {
+              "name": "needs",
+              "type": "string",
+              "value": "quest"
+            },
+            {
+              "name": "quest",
+              "type": "string",
+              "value": "fix_bridge"
+            }
+          ]
+        },
+        {
+          "id": 172,
+          "name": "to_woods",
+          "type": "warp",
+          "x": 3840,
+          "y": 128,
+          "width": 256,
+          "height": 128,
+          "visible": true,
+          "properties": [
+            {
+              "name": "target_map",
+              "type": "string",
+              "value": "woods"
+            },
+            {
+              "name": "target_spawn",
+              "type": "string",
+              "value": "from_meadow"
+            }
+          ]
+        },
+        {
+          "id": 173,
+          "name": "from_woods",
+          "type": "player_spawn",
+          "x": 3968,
+          "y": 576,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true
+        },
+        {
+          "id": 174,
+          "name": "beaver_woodcutter",
+          "type": "npc",
+          "x": 4224,
+          "y": 256,
+          "width": 384,
+          "height": 384,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "beaver_woodcutter"
+            }
+          ]
+        },
+        {
+          "id": 175,
+          "name": "plank",
+          "type": "item",
+          "x": 3520,
+          "y": 320,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "item_id",
+              "type": "string",
+              "value": "plank"
+            },
+            {
+              "name": "quest",
+              "type": "string",
+              "value": "fix_bridge"
+            }
+          ]
+        },
+        {
+          "id": 176,
+          "name": "plank",
+          "type": "item",
+          "x": 3776,
+          "y": 832,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "item_id",
+              "type": "string",
+              "value": "plank"
+            },
+            {
+              "name": "quest",
+              "type": "string",
+              "value": "fix_bridge"
+            }
+          ]
+        },
+        {
+          "id": 177,
+          "name": "plank",
+          "type": "item",
+          "x": 4672,
+          "y": 704,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "item_id",
+              "type": "string",
+              "value": "plank"
+            },
+            {
+              "name": "quest",
+              "type": "string",
+              "value": "fix_bridge"
             }
           ]
         }

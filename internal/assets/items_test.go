@@ -20,7 +20,7 @@ func TestLoadItems_ShippedCatalogNamesEveryItemInBothLanguagesWithAnIcon(t *test
 			t.Errorf("item %q = %+v; want en and sv names and an icon", it.ID, it)
 		}
 	}
-	want := []string{"berry", "cookie", "nut", "grandmas_hat", "key", "big_petal", "snippers", "splash_boots"}
+	want := []string{"berry", "cookie", "nut", "grandmas_hat", "key", "lantern", "glow_seed", "glow_hat", "plank", "big_petal", "snippers", "splash_boots"}
 	if len(ids) != len(want) {
 		t.Fatalf("item ids = %v; want %v", ids, want)
 	}
@@ -46,6 +46,24 @@ func TestLoadItems_ShippedCatalogNamesEveryItemInBothLanguagesWithAnIcon(t *test
 	wantKey := inventory.Item{ID: "key", Name: inventory.Name{EN: "Key", SV: "Nyckel"}, Icon: "key", Key: true}
 	if !ok || key != wantKey {
 		t.Errorf("Item(key) = %+v, %v; want %+v, true", key, ok, wantKey)
+	}
+
+	lantern, ok := c.Item("lantern")
+	wantLantern := inventory.Item{ID: "lantern", Name: inventory.Name{EN: "Lantern", SV: "Lykta"}, Icon: "lantern", Key: true}
+	if !ok || lantern != wantLantern {
+		t.Errorf("Item(lantern) = %+v, %v; want %+v, true", lantern, ok, wantLantern)
+	}
+
+	seed, ok := c.Item("glow_seed")
+	wantSeed := inventory.Item{ID: "glow_seed", Name: inventory.Name{EN: "Glow Seed", SV: "Lysfrö"}, Icon: "glow_seed", Key: true}
+	if !ok || seed != wantSeed {
+		t.Errorf("Item(glow_seed) = %+v, %v; want %+v, true", seed, ok, wantSeed)
+	}
+
+	glowHat, ok := c.Item("glow_hat")
+	wantGlowHat := inventory.Item{ID: "glow_hat", Name: inventory.Name{EN: "Glow Hat", SV: "Lyshatt"}, Icon: "hat"}
+	if !ok || glowHat != wantGlowHat {
+		t.Errorf("Item(glow_hat) = %+v, %v; want %+v, true", glowHat, ok, wantGlowHat)
 	}
 
 	petal, ok := c.Item("big_petal")

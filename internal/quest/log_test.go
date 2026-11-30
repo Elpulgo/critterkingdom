@@ -543,6 +543,55 @@ func TestLog_Definition_ReturnsTheQuestsDefinitionAndFalseForAnUnknownID(t *test
 	}
 }
 
+func TestLog_StartHolding_AFirstCollectStepWithCountHeldCountsWhatIsAlreadyHeld(t *testing.T) {
+	seeds := func(countHeld bool) quest.Definition {
+		return quest.Definition{ID: "tree", Steps: []quest.Step{
+			{Type: quest.Collect, Item: "seed", Count: 4, CountHeld: countHeld},
+			afterwards,
+		}}
+	}
+	tests := []struct {
+		name      string
+		countHeld bool
+		held      int
+		want      progress
+		changes   []quest.Change
+	}{
+		{name: "nothing held starts at zero", countHeld: true, held: 0,
+			want: progress{step: 0, count: 0, of: 4, ok: true}},
+		{name: "one seed held starts at one of four", countHeld: true, held: 1,
+			want:    progress{step: 0, count: 1, of: 4, ok: true},
+			changes: []quest.Change{{Quest: "tree", Kind: quest.Progressed, Step: 0, Count: 1, Of: 4}}},
+		{name: "more seeds held than needed finish the step", countHeld: true, held: 6,
+			want:    progress{step: 1, count: 0, of: 1, ok: true},
+			changes: []quest.Change{{Quest: "tree", Kind: quest.StepAdvanced, Step: 1, Count: 0, Of: 1}}},
+		{name: "a step without count_held ignores what is held", countHeld: false, held: 3,
+			want: progress{step: 0, count: 0, of: 4, ok: true}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			l := quest.NewLog([]quest.Definition{seeds(tc.countHeld)})
+			held := func(item string) int {
+				if item == "seed" {
+					return tc.held
+				}
+				return 0
+			}
+
+			changes, err := l.StartHolding("tree", held)
+			if err != nil {
+				t.Fatalf("StartHolding: %v", err)
+			}
+			if got := progressOf(l, "tree"); got != tc.want {
+				t.Errorf("progress = %+v; want %+v", got, tc.want)
+			}
+			if !reflect.DeepEqual(changes, tc.changes) {
+				t.Errorf("changes = %+v; want %+v", changes, tc.changes)
+			}
+		})
+	}
+}
+
 func TestLog_TalkStepNeedingACompanionAndATime_MovesOnlyWhenBothMatch(t *testing.T) {
 	withFireflyAtNight := quest.Step{Type: quest.Talk, NPC: "pip_mouse", Companion: "firefly", Time: "night"}
 	plainTalk := quest.Step{Type: quest.Talk, NPC: "pip_mouse"}

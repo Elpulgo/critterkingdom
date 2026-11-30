@@ -24,6 +24,14 @@ func TestLoadQuests_LoadsTheMissingHatQuestFromTheEmbeddedFiles(t *testing.T) {
 		},
 		Reward: quest.Reward{Sticker: "pie_helper", Item: "cookie"},
 	}, {
+		ID:    "fix_bridge",
+		Giver: "beaver_woodcutter",
+		Title: quest.Text{"en": "Fix the Bridge", "sv": "Laga bron"},
+		Steps: []quest.Step{
+			{Type: quest.Collect, Item: "plank", Count: 3, Icon: "plank"},
+			{Type: quest.Deliver, Item: "plank", Count: 3, NPC: "beaver_woodcutter", Icon: "plank"},
+		},
+	}, {
 		ID:    "missing_hat",
 		Giver: "grandma_hedgehog",
 		Title: quest.Text{"en": "The Missing Hat", "sv": "Den försvunna hatten"},
@@ -42,6 +50,15 @@ func TestLoadQuests_LoadsTheMissingHatQuestFromTheEmbeddedFiles(t *testing.T) {
 			{Type: quest.Talk, NPC: "pip_mouse", Companion: "firefly", Time: "night", Icon: "speech"},
 		},
 		Reward: quest.Reward{Sticker: "mouse_friend", Item: "cookie"},
+	}, {
+		ID:    "sleepy_tree",
+		Giver: "mayor_owl",
+		Main:  true,
+		Title: quest.Text{"en": "The Sleepy Tree", "sv": "Det sömniga trädet"},
+		Steps: []quest.Step{
+			{Type: quest.Collect, Item: "glow_seed", Count: 4, Icon: "glow_seed", CountHeld: true},
+			{Type: quest.Talk, NPC: "mayor_owl", Icon: "speech"},
+		},
 	}, {
 		ID:    "slimes_in_the_berry_patch",
 		Giver: "baker_badger",

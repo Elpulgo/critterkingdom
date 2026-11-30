@@ -160,8 +160,8 @@ func TestSession_CompanionConditionHoldsOnlyForTheCritterFollowingThePlayer(t *t
 		t.Run(tc.name, func(t *testing.T) {
 			s := newSession(t, missingHatJSON)
 			s.SetSpecies(shippedSpecies)
-			s.Befriend("firefly")
-			s.Befriend("frog")
+			s.Befriend("firefly", nil, "")
+			s.Befriend("frog", nil, "")
 			if tc.companion != "" {
 				if err := s.SetCompanion(tc.companion); err != nil {
 					t.Fatalf("SetCompanion(%q): %v", tc.companion, err)

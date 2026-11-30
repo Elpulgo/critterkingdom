@@ -479,6 +479,11 @@ func TestLint_AVillagerPlacedOnAMapThatTheGameCannotShowTalkingIsReported(t *tes
 			if !slices.ContainsFunc(c.maps["village"], func(s world.NPCSpawn) bool { return s.ID == "mayor_owl" }) {
 				t.Fatal("the shipped village does not place mayor_owl to break")
 			}
+			// Mayor Owl also gives The Sleepy Tree; leave out the quests that
+			// name them so only the map rule under test reports.
+			c.quests = slices.DeleteFunc(c.quests, func(q quest.Definition) bool {
+				return q.Giver == "mayor_owl" || slices.ContainsFunc(q.Steps, func(s quest.Step) bool { return s.NPC == "mayor_owl" })
+			})
 			tc.breakRef(&c)
 
 			if got := lint(c); !slices.Equal(got, []string{want}) {

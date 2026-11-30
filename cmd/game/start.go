@@ -8,6 +8,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
+	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
@@ -194,6 +195,8 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 			play.EnterArea(mapName)
 			markSavePoint()
 		}),
+		world.WithSwingDamage(swingDamage(play)),
+		world.WithOpenGates(gateOpen(play, p.species)),
 	)
 	opts = append(opts, bossOptions(play, p.sound)...)
 	opts = append(opts, fightOptions(play)...)
@@ -230,4 +233,14 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 		presets.start(preset, ask, p.newPicker)
 	}
 	return hud, nil
+}
+
+// swingDamage returns the function the scene asks on each swing for its
+// damage: that of the newest weapon play's inventory owns, read anew each
+// time so a weapon granted during play applies at once.
+func swingDamage(play *session.Session) func() int {
+	return func() int {
+		weapon, _ := play.Inventory().Weapon()
+		return combat.WeaponDamage(weapon)
+	}
 }

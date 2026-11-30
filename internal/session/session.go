@@ -99,16 +99,20 @@ func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventor
 	for _, k := range state.Cut {
 		s.cut[k] = true
 	}
-	s.log.Listen(s.bus, func(c quest.Change) {
-		if c.Kind == quest.Completed {
-			s.giveReward(c.Reward)
-		}
-		for _, fn := range s.onChanges {
-			fn(c)
-		}
-		s.savePoint()
-	})
+	s.log.Listen(s.bus, s.changed)
 	return s
+}
+
+// changed handles one way a quest moved: on Completed it hands out the
+// reward, then it tells every OnChange function and reaches a save point.
+func (s *Session) changed(c quest.Change) {
+	if c.Kind == quest.Completed {
+		s.giveReward(c.Reward)
+	}
+	for _, fn := range s.onChanges {
+		fn(c)
+	}
+	s.savePoint()
 }
 
 // giveReward puts a finished quest's reward into the inventory: 1 of the
@@ -144,6 +148,9 @@ func (s *Session) OnChange(fn func(quest.Change)) {
 // on, after the ones added before it. A save point is reached once per
 // quest.Change the log reports (after the OnChange functions), once per quest
 // started through Do, once per sticker UnlockSticker newly unlocks, once per
+// weapon GrantWeapon newly grants, once per item Give hands over (after any
+// quest.Change it causes), once per sticker Befriend newly unlocks
+// together with its rewards (after any quest.Change they cause), once per
 // bramble CutBramble newly cuts, and once per change of companion through
 // SetCompanion or ClearCompanion; each
 // time after the change is in place, so a Snapshot taken in fn shows it.
@@ -182,6 +189,20 @@ func (s *Session) Collect(key ItemKey, itemID string) error {
 	}
 	s.picked[key] = true
 	s.bus.Publish(quest.Event{Kind: quest.ItemCollected, ID: itemID, N: 1})
+	return nil
+}
+
+// Give hands the player 1 of the catalog item itemID that comes from no map
+// object, such as a boss reward: it adds the item to the inventory, publishes
+// ItemCollected so an active collect step for it moves on, and reaches a save
+// point. An item id not in the catalog (wrapping inventory.ErrUnknownItem) is
+// an error and changes nothing.
+func (s *Session) Give(itemID string) error {
+	if err := s.inv.Add(itemID, 1); err != nil {
+		return fmt.Errorf("give: %w", err)
+	}
+	s.bus.Publish(quest.Event{Kind: quest.ItemCollected, ID: itemID, N: 1})
+	s.savePoint()
 	return nil
 }
 
@@ -267,16 +288,40 @@ func (s *Session) Spend(itemID string) bool {
 	return s.inv.Remove(itemID, 1) == nil
 }
 
+// GrantWeapon gives the player the weapon id. A weapon not owned yet becomes
+// the one in use, the newest owned, and reaches a save point; a weapon already
+// owned changes nothing and reaches none, so a repeated reward never swaps
+// back to an older weapon.
+func (s *Session) GrantWeapon(id string) {
+	if s.inv.HasWeapon(id) {
+		return
+	}
+	s.inv.GrantWeapon(id)
+	s.savePoint()
+}
+
 // EnterArea publishes that the player arrived in area id.
 func (s *Session) EnterArea(id string) {
 	s.bus.Publish(quest.Event{Kind: quest.EnteredArea, ID: id})
 }
 
-// TalkTo publishes that the player talked to the NPC npc. The event carries
-// the current companion's species id (empty when there is none) and the time
-// of day from the source set with SetTimeOfDay (empty when none is set), so
-// a talk step needing a companion or a time can check them.
+// TalkTo publishes that the player talked to the NPC npc. First it hands
+// over what npc is waiting for: for each active quest, in definition order,
+// whose current step is a deliver to npc, it takes the step's count of the
+// item out of the inventory and publishes ItemDelivered with that count, so
+// the step is done. Holding fewer than the count hands over nothing for that
+// step and leaves it where it was. TalkedTo goes out last, on every call; it
+// carries the current companion's species id (empty when there is none) and
+// the time of day from the source set with SetTimeOfDay (empty when none is
+// set), so a talk step needing a companion or a time can check them.
 func (s *Session) TalkTo(npc string) {
+	for _, id := range s.log.Active() {
+		item, n, ok := s.deliveryFor(id, npc)
+		if !ok || s.inv.Remove(item, n) != nil {
+			continue
+		}
+		s.bus.Publish(quest.Event{Kind: quest.ItemDelivered, ID: item, To: npc, N: n})
+	}
 	companion, _ := s.inv.Companion()
 	var timeOfDay string
 	if s.timeOfDay != nil {
@@ -304,15 +349,58 @@ func (s *Session) ClearRoom(roomID string) {
 	s.bus.Publish(quest.Event{Kind: quest.RoomCleared, ID: roomID})
 }
 
-// Befriend records that the player befriended a critter of species
-// speciesID: it unlocks the species' sticker (the sticker id is the species
-// id) and publishes Befriended. The event goes out on every call, so a
-// befriend step started after the first befriending can still move on; the
-// sticker is unlocked once, through UnlockSticker, so a new one reaches a
-// save point. It returns true only when the sticker is new.
-func (s *Session) Befriend(speciesID string) (newSticker bool) {
-	newSticker = s.UnlockSticker(speciesID)
-	s.bus.Publish(quest.Event{Kind: quest.Befriended, ID: speciesID})
+// deliveryFor returns the item and how many of it npc is waiting for when
+// the current step of quest id is a deliver to npc, and false when the quest
+// is not active or its current step is anything else.
+func (s *Session) deliveryFor(id, npc string) (item string, n int, ok bool) {
+	i, _, of, ok := s.log.Progress(id)
+	if !ok {
+		return "", 0, false
+	}
+	d, _ := s.log.Definition(id)
+	step := d.Steps[i]
+	if step.Type != quest.Deliver || step.NPC != npc {
+		return "", 0, false
+	}
+	return step.Item, of, true
+}
+
+// Befriend records that the player befriended the critter whose sticker id
+// is sticker, a critter species (the sticker id is the species id) or a
+// boss, and hands over what befriending it gives with the sticker: 1 of each
+// catalog item in items, and weapon when not empty. Only when the sticker is
+// new does it return true, put the sticker, the items and the weapon in
+// place together and reach exactly one save point, so a save never holds the
+// sticker without the rewards; a sticker already unlocked adds nothing and
+// reaches no save point, so the rewards come once. Each item publishes
+// ItemCollected, so an active collect step counts it, before that save point
+// (a quest.Change it causes reaches its own, with every reward already in
+// place). An item not in the catalog is skipped, so the sticker and the
+// other rewards are never lost. A weapon not owned yet becomes the one in
+// use; one already owned changes nothing, as with GrantWeapon.
+//
+// Befriended is published on every call, after that save point, so a
+// befriend step started after the first befriending can still move on. A
+// befriend step names a critter species, so for a boss the event moves no
+// quest.
+func (s *Session) Befriend(sticker string, items []string, weapon string) (newSticker bool) {
+	if s.inv.UnlockSticker(sticker) {
+		newSticker = true
+		var given []string
+		for _, id := range items {
+			if s.inv.Add(id, 1) == nil {
+				given = append(given, id)
+			}
+		}
+		if weapon != "" {
+			s.inv.GrantWeapon(weapon)
+		}
+		for _, id := range given {
+			s.bus.Publish(quest.Event{Kind: quest.ItemCollected, ID: id, N: 1})
+		}
+		s.savePoint()
+	}
+	s.bus.Publish(quest.Event{Kind: quest.Befriended, ID: sticker})
 	return newSticker
 }
 
