@@ -695,10 +695,12 @@ func TestEmbeddedMaps_EveryItemIsKnownBelongsToAnExistingQuestAndCanBeWalkedTo(t
 			if w, ok := m.WarpAt(it.Pos); ok {
 				t.Errorf("map %s: item object %d (%s) at %v is inside the warp to %s/%s, so walking to it warps away", name, it.ObjectID, it.ItemID, it.Pos, w.TargetMap, w.TargetSpawn)
 			}
+			// Every gate is closed, as in a new game, so no item lies where
+			// only an open gate leads.
 			for _, s := range spawns {
-				reached := openCellsReachableFrom(m, int(s.pos.X/m.TileSize), int(s.pos.Y/m.TileSize))
+				reached := openCellsReachableWithGatesClosed(m, int(s.pos.X/m.TileSize), int(s.pos.Y/m.TileSize))
 				if !reached[[2]int{col, row}] {
-					t.Errorf("map %s: item object %d (%s) at %v cannot be walked to from spawn %q", name, it.ObjectID, it.ItemID, it.Pos, s.name)
+					t.Errorf("map %s: item object %d (%s) at %v cannot be walked to from spawn %q with every gate closed", name, it.ObjectID, it.ItemID, it.Pos, s.name)
 				}
 			}
 		}
@@ -753,9 +755,32 @@ func enemyDefsByID(t *testing.T) map[string]combat.EnemyDef {
 // stepping up, down, left and right, and returns the cells it reaches. A
 // solid start cell reaches nothing.
 func openCellsReachableFrom(m *world.Map, col, row int) map[[2]int]bool {
+	return cellsReachableFrom(m, col, row, nil)
+}
+
+// openCellsReachableWithGatesClosed is openCellsReachableFrom with every cell
+// a gate of m covers taken as solid too.
+func openCellsReachableWithGatesClosed(m *world.Map, col, row int) map[[2]int]bool {
+	gated := make(map[[2]int]bool)
+	for _, g := range m.Gates() {
+		c0, r0 := int(math.Floor(g.Rect.Min.X/m.TileSize)), int(math.Floor(g.Rect.Min.Y/m.TileSize))
+		c1, r1 := int(math.Ceil(g.Rect.Max.X/m.TileSize)), int(math.Ceil(g.Rect.Max.Y/m.TileSize))
+		for r := r0; r < r1; r++ {
+			for c := c0; c < c1; c++ {
+				gated[[2]int{c, r}] = true
+			}
+		}
+	}
+	return cellsReachableFrom(m, col, row, gated)
+}
+
+// cellsReachableFrom flood-fills the cells of m that are neither solid nor in
+// blocked from (col, row), stepping up, down, left and right, and returns the
+// cells it reaches. A start cell that is solid or blocked reaches nothing.
+func cellsReachableFrom(m *world.Map, col, row int, blocked map[[2]int]bool) map[[2]int]bool {
 	reached := make(map[[2]int]bool)
 	open := func(c, r int) bool {
-		return c >= 0 && c < m.Cols && r >= 0 && r < m.Rows && !m.Collision.Solid(c, r)
+		return c >= 0 && c < m.Cols && r >= 0 && r < m.Rows && !m.Collision.Solid(c, r) && !blocked[[2]int{c, r}]
 	}
 	if !open(col, row) {
 		return reached
