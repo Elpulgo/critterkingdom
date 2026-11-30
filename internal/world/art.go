@@ -18,13 +18,18 @@ var (
 	cocoa       = color.NRGBA{0x3e, 0x27, 0x31, 0xff}
 	shadow      = color.NRGBA{0x00, 0x00, 0x00, 0x3c}
 	white       = color.NRGBA{0xff, 0xff, 0xff, 0xff}
-	debugColor  = color.NRGBA{0xfe, 0xe7, 0x61, 0xff}
 	missingTile = color.NRGBA{0xff, 0x00, 0xff, 0xff}
-	zoneDebug   = color.NRGBA{0xff, 0x00, 0x44, 0xff}
 	sparkle     = color.NRGBA{0xfe, 0xe7, 0x61, 0xff}
 	// nightTint is the art bible's night tint, deep water blue at 40%
 	// opacity, laid over the world at night.
 	nightTint = color.NRGBA{0x12, 0x4e, 0x89, 0x66}
+)
+
+// Colours of the debug overlay's marks, boxed into a color.Color once here so
+// drawing the marks every frame does not box them again.
+var (
+	debugColor color.Color = color.NRGBA{0xfe, 0xe7, 0x61, 0xff}
+	zoneDebug  color.Color = color.NRGBA{0xff, 0x00, 0x44, 0xff}
 )
 
 const (

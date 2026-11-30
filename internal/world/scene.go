@@ -2670,7 +2670,9 @@ func (s *Scene) DebugLines() []string {
 func (s *Scene) DrawDebug(c engine.Canvas) {
 	k := float32(c.Scale)
 	s.strokeWorldRect(c, s.walkable, debugColor)
-	for _, z := range s.m.SpawnZones() {
+	// The map's own zones, not the copy SpawnZones makes, so a frame with
+	// the overlay up does not allocate one.
+	for _, z := range s.m.zones {
 		s.strokeWorldRect(c, z.Rect, zoneDebug)
 	}
 
