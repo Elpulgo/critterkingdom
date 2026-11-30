@@ -170,7 +170,8 @@ Tapping the companion on touch does not walk to it or pet it. Of the
 abilities only the firefly's works: it lights dark maps (section 6.4). The bird's pointing at hidden things waits for a
 follow-up item "Hidden things and the find quest step" (a hidden map object,
 saved finds, a `HiddenFound` event and hot/cold hints), and the frog's
-fetching waits for #30, which brings shallow water; only the constants
+fetching is not built yet, though #30 has now brought the shallow water it
+needs; only the constants
 `critter.AbilityPoint` and `critter.AbilityFetch` exist. Nothing feeds the
 spawner's companion condition yet, and no species uses it. Left for a human
 on GitHub: a note on #44 about the `ui.Speaker` seam, a note on #30 about
