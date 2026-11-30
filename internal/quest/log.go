@@ -253,7 +253,12 @@ type Entry struct {
 // status. The returned slice is new on every call. A definition without
 // steps, which Parse never returns, lists with Of 0.
 func (l *Log) Entries() []Entry {
-	entries := make([]Entry, len(l.defs))
+	return l.AppendEntries(make([]Entry, 0, len(l.defs)))
+}
+
+// AppendEntries appends the entries Entries lists to dst and returns the
+// extended slice, so a caller reading them every frame can reuse one buffer.
+func (l *Log) AppendEntries(dst []Entry) []Entry {
 	for i, d := range l.defs {
 		p := l.state[i]
 		e := Entry{Definition: d, Status: p.status, Step: p.step, Count: p.count}
@@ -266,9 +271,9 @@ func (l *Log) Entries() []Entry {
 				e.Count = e.Of
 			}
 		}
-		entries[i] = e
+		dst = append(dst, e)
 	}
-	return entries
+	return dst
 }
 
 // Definition returns the definition of quest id, and false when the log has
