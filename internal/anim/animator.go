@@ -61,11 +61,24 @@ func (a *Animator) SetAction(name string, t float64) {
 // 1 minus walk's weight and walk motions by walk's weight; each blink plays
 // only while its animation's weight is at least half. The action set by
 // SetAction, if any, is added on top at full weight. Mirroring is left to the
-// caller.
+// caller. The poses are a new slice; see AppendPose to reuse one.
 func (a *Animator) Pose(view string) []PartPose {
-	poses := restPoses(a.character.Layout.View(view))
+	v := a.character.Layout.View(view)
+	return a.AppendPose(make([]PartPose, 0, len(v.Parts)), view)
+}
+
+// AppendPose appends the poses Pose returns for the named view to dst and
+// returns the extended slice, as the strconv Append functions do. Each pose
+// appended is written in full, so whatever dst's backing array held before
+// carries nothing over. With enough spare capacity in dst it allocates
+// nothing, so a caller that poses every frame can pass the same buffer back
+// as buf[:0].
+func (a *Animator) AppendPose(dst []PartPose, view string) []PartPose {
+	start := len(dst)
+	dst = appendRestPoses(dst, a.character.Layout.View(view))
+	poses := dst[start:]
 	a.character.Idle.addTo(poses, a.idleTime, 1-a.weight)
 	a.character.Walk.addTo(poses, a.walkTime, a.weight)
 	a.character.action(a.action).addTo(poses, a.actionTime, 1)
-	return poses
+	return dst
 }

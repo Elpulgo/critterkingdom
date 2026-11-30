@@ -179,20 +179,32 @@ func (l Layout) hasPart(name string) bool {
 // Pose returns where every part of the view sits at time t (seconds into the
 // animation), in the view's drawing order. Each motion moves the parts it
 // names that the view has, or every part when it names none. The same t
-// always gives the same pose.
+// always gives the same pose. The poses are a new slice; see AppendPose to
+// reuse one.
 func (a Animation) Pose(v View, t float64) []PartPose {
-	poses := restPoses(v)
-	a.addTo(poses, t, 1)
-	return poses
+	return a.AppendPose(make([]PartPose, 0, len(v.Parts)), v, t)
 }
 
-// restPoses returns every part of the view where it is drawn, unmoved.
-func restPoses(v View) []PartPose {
-	poses := make([]PartPose, len(v.Parts))
-	for i, p := range v.Parts {
-		poses[i] = restPose(p)
+// AppendPose appends the poses Pose returns for v at time t to dst and
+// returns the extended slice, as the strconv Append functions do. Each pose
+// appended is written in full, so whatever dst's backing array held before
+// carries nothing over. With enough spare capacity in dst it allocates
+// nothing, so a caller that poses every frame can pass the same buffer back
+// as buf[:0].
+func (a Animation) AppendPose(dst []PartPose, v View, t float64) []PartPose {
+	start := len(dst)
+	dst = appendRestPoses(dst, v)
+	a.addTo(dst[start:], t, 1)
+	return dst
+}
+
+// appendRestPoses appends every part of the view where it is drawn, unmoved,
+// to dst.
+func appendRestPoses(dst []PartPose, v View) []PartPose {
+	for _, p := range v.Parts {
+		dst = append(dst, restPose(p))
 	}
-	return poses
+	return dst
 }
 
 // addTo adds the animation at time t, scaled by weight, to poses.
