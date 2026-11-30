@@ -122,7 +122,7 @@ Example quests for the vertical slice:
 | Slimes in the Berry Patch | Baker Badger | first fights: defeat three slimes at the meadow's edge |
 | Scared Little Mouse | Pip the mouse | befriend the firefly at night, companion ability (light) |
 | Fix the Bridge | Beaver Woodcutter | deliver three planks, area gating |
-| The Sleepy Tree (main) | Owl Teacher | collect four Glow Seeds, one per mini-dungeon |
+| The Sleepy Tree (main) | Mayor Owl | collect four Glow Seeds, one per mini-dungeon |
 
 ### 2.5 Wild critters and the Sticker Book (the Pokémon Go part)
 
