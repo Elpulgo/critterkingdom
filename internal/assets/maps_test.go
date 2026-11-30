@@ -2,6 +2,7 @@ package assets_test
 
 import (
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
@@ -45,21 +46,29 @@ func TestLoadMap_LoadsMeadowWithPlayerSpawnOnOpenGroundInsideMap(t *testing.T) {
 			spawns = append(spawns, obj)
 		}
 	}
-	if len(spawns) != 1 {
-		t.Fatalf("player_spawn count = %d; want 1", len(spawns))
+	// One spawn for the way in from the village and one for the way back out
+	// of the Glow Cave.
+	var names []string
+	for _, spawn := range spawns {
+		names = append(names, spawn.Name)
 	}
-	spawn := spawns[0]
-	if !spawn.Point {
-		t.Errorf("player_spawn Point = false; want true")
+	sort.Strings(names)
+	if want := []string{"from_cave", "from_village"}; !reflect.DeepEqual(names, want) {
+		t.Fatalf("player_spawn names = %v; want %v", names, want)
 	}
 	size := m.Size()
-	if spawn.X <= 0 || spawn.X >= size.X || spawn.Y <= 0 || spawn.Y >= size.Y {
-		t.Fatalf("player_spawn at (%v, %v) is outside map bounds (0,0)..(%v,%v)", spawn.X, spawn.Y, size.X, size.Y)
-	}
-	col := int(spawn.X / m.TileSize)
-	row := int(spawn.Y / m.TileSize)
-	if m.Collision.Solid(col, row) {
-		t.Errorf("player_spawn cell (%d, %d) is solid; want open ground", col, row)
+	for _, spawn := range spawns {
+		if !spawn.Point {
+			t.Errorf("player_spawn %s Point = false; want true", spawn.Name)
+		}
+		if spawn.X <= 0 || spawn.X >= size.X || spawn.Y <= 0 || spawn.Y >= size.Y {
+			t.Fatalf("player_spawn %s at (%v, %v) is outside map bounds (0,0)..(%v,%v)", spawn.Name, spawn.X, spawn.Y, size.X, size.Y)
+		}
+		col := int(spawn.X / m.TileSize)
+		row := int(spawn.Y / m.TileSize)
+		if m.Collision.Solid(col, row) {
+			t.Errorf("player_spawn %s cell (%d, %d) is solid; want open ground", spawn.Name, col, row)
+		}
 	}
 
 	// Every border cell around the meadow is solid.

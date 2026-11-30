@@ -10,7 +10,7 @@
   "tilewidth": 128,
   "tileheight": 128,
   "nextlayerid": 7,
-  "nextobjectid": 21,
+  "nextobjectid": 22,
   "properties": [
     {
       "name": "biome",
@@ -5717,6 +5717,28 @@
           ],
           "id": 20,
           "visible": true
+        },
+        {
+          "id": 21,
+          "name": "to_meadow",
+          "type": "warp",
+          "x": 896,
+          "y": 2944,
+          "width": 256,
+          "height": 256,
+          "visible": true,
+          "properties": [
+            {
+              "name": "target_map",
+              "type": "string",
+              "value": "meadow"
+            },
+            {
+              "name": "target_spawn",
+              "type": "string",
+              "value": "from_cave"
+            }
+          ]
         }
       ]
     }

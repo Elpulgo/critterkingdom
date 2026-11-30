@@ -218,10 +218,10 @@ func TestEmbeddedMaps_VillageJoinsTheHouseAndTheMeadowBothWays(t *testing.T) {
 	}
 	want := map[string][]string{
 		"dark_test":   {},
-		"glow_cave":   {},
+		"glow_cave":   {"meadow/from_cave"},
 		"grubroom":    {},
 		"house":       {"village/from_house"},
-		"meadow":      {"village/from_meadow"},
+		"meadow":      {"glow_cave/from_meadow", "village/from_meadow"},
 		"puzzle_test": {},
 		"testroom":    {},
 		"village":     {"house/from_village", "meadow/from_village"},
