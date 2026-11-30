@@ -27,6 +27,7 @@ make run ARGS='-map dark_test'  # start on the dark test map, lit by the lantern
 make run ARGS='-map testroom'  # start in the test room with one of each enemy
 make run ARGS='-map grubroom'  # the Grumbling Grub's boss room, to boss music; swing at it while it sulks
 make run ARGS='-map puzzle_test'  # start on the puzzle test map, one room per puzzle
+make run ARGS='-map glow_cave'  # start in the dark Glow Cave: five rooms, two that lock, a sunflower and the Grub
 make run ARGS='-preset little-explorer'  # play on Little Explorer and save it to the slot (default: the slot's saved preset, else ask)
 make run ARGS=-peaceful  # every enemy sleeps and never attacks, for this run
 make run ARGS=-arrow=on  # helper arrow to the next goal (default on for little-explorer only)
@@ -241,6 +242,9 @@ menu button, its close button or a tap outside it closes it again. While
 you play, the top left, below the gear button, shows the step to do next of
 each quest underway, as a picture with a count such as 2/5 when the step
 needs more than one.
+A step that asks you to bring items to a villager, such as the three planks
+for the Beaver Woodcutter, is done by talking to that villager while holding
+all of them: they are handed over at once, and with fewer nothing is.
 When you finish a quest, a fanfare plays and confetti falls over the
 giver's happy face and your reward; tap or paw after a moment to go on.
 
@@ -384,6 +388,23 @@ neither of `key` and `puzzle`, or names a puzzle no switch, mushroom or step
 tile has; or two solid pieces share a cell. `make test` also checks the real
 maps: each pot holds `heart` or an item in `assets/data/items.json`, and no
 piece stands on a solid cell of the collision layer or on a player spawn.
+
+A gate is a rectangle of type `gate` in the `objects` layer that blocks the
+way until the game says it is open, with these custom properties:
+
+| Property | Type | Needed | Meaning |
+|---|---|---|---|
+| `needs` | string | yes | What opens it: `light` opens for a companion that lights the dark (the firefly) or a `lantern` in the inventory; `quest` opens once the quest named by `quest` is done |
+| `quest` | string | with `needs: quest` | The id of the quest whose end opens the gate |
+
+While closed, every tile the gate covers is solid, and the game draws a
+rock pile (`light`) or a broken bridge (`quest`) over it, with a lantern or
+a plank above it to show what opens it. The game asks again every moment,
+so a gate opens or closes as soon as the companion changes or the quest is
+done, but it never closes while the critter stands in it. A gate without
+area, with any other `needs`, or with `needs: quest` and no `quest` stops
+the map from loading. On the meadow a `light` gate closes the way into
+`glow_cave`, and a `quest` gate for `fix_bridge` the bridge to `woods`.
 
 Solved puzzles, opened key doors and collected keys are remembered, and kept
 in the save. A puzzle that is not solved yet, and every pot, starts over
