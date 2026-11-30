@@ -145,7 +145,7 @@ Example quests for the vertical slice:
 Stickers tab (the backpack still opens on its quest page). It lists the
 critter species of `assets/critters.json` only, in that order, so its
 progress in the header reads "n/5"; quest and boss stickers (`hat_hero`,
-`pie_helper`, `grumbling_grub`) are unlocked and saved but not in the book
+`pie_helper`, `slime_calmer`, `grumbling_grub`) are unlocked and saved but not in the book
 yet, and there are no stickers on the house wall. A befriended critter shows
 its sticker; the others show a dark silhouette. Tapping a filled-in sticker
 opens its detail view: the sticker, the name, the habitat icon and word, the
@@ -387,9 +387,11 @@ which the quest log listens on. A solved puzzle reaches the session the same
 way and is published once as `PuzzleSolved`. A paw at a wild critter goes to
 the `WithWildEncounter` sink, where `cmd/game` pushes the Snack Time overlay
 from `internal/minigame`; the right snack calls `Session.Befriend`, which
-unlocks the species' sticker and publishes `Befriended`. The World scene also
-has `WithEnemyDefeated` and `WithRoomCleared` sinks, but nothing publishes
-`EnemyDefeated` or `RoomCleared` on the bus yet. The companion flows the
+unlocks the species' sticker and publishes `Befriended`. Fights take the
+same route: `cmd/game` connects the World scene's `WithEnemyDefeated` and
+`WithRoomCleared` sinks to `Session.DefeatEnemy` and `Session.ClearRoom`,
+which publish each defeated enemy as `EnemyDefeated` and each cleared room
+as `RoomCleared`. The companion flows the
 other way: the button on the sticker page of the backpack calls
 `Session.SetCompanion` (or `Session.ClearCompanion`), and `cmd/game` then
 hands the session's companion species to the World scene with
@@ -533,7 +535,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [x] Quest definitions, runtime state, event bus, tests for every step type
 - [ ] World items (berries, hat), pickup, inventory with icons. *Now:* Grandma's hat and five berries lie in the meadow, and walking over or pawing one picks it up into the inventory; the backpack opens with its quest page, and an inventory page there that shows the carried items with icons is left
 - [x] HUD tracker with icon and counter; helper arrow; quest page in the backpack. *Now:* the icons (berry, hat, footsteps, speech, cookie, sticker, backpack, checkmark, a star for unknown names) are placeholders drawn in code until the exported UI icons are loaded; the arrow knows targets for talk, deliver, go-to and collect steps only
-- [x] Rewards and completion fanfare. *Now:* both quests reward a cookie, which goes into the inventory, and a sticker id (`hat_hero`, `pie_helper`) that is unlocked and saved but not in the sticker book yet, which lists the critter species only; the portrait is the placeholder head with a happy face
+- [x] Rewards and completion fanfare. *Now:* all three quests reward a cookie, which goes into the inventory, and a sticker id (`hat_hero`, `pie_helper`, `slime_calmer`) that is unlocked and saved but not in the sticker book yet, which lists the critter species only; the portrait is the placeholder head with a happy face
 - [x] Save and load with three slots, autosave, localStorage and file stores. *Now:* the title screen (M7) picks the slot: Continue resumes the slot played last and a filled slot resumes that slot; `-slot` or `?slot=` picks it only when the title is skipped with `-title=false` or `?title=0`, and with the title shown it is ignored with a log line
 
 **Done when** "The Missing Hat" and "Berry Pie" play start to finish and survive a page reload.
@@ -558,7 +560,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] Companion assist: nips at enemies, cannot be hurt, cheers
 - [ ] Age-preset scaling and Peaceful mode
 - [x] Hit feedback: white flash, pop particles, poof into flowers, soft sounds, a tiny hitstop
-- [ ] Quest step types "defeat N" and "clear a room"; the "Slimes in the Berry Patch" quest at the meadow's edge
+- [x] Quest step types "defeat N" and "clear a room"; the "Slimes in the Berry Patch" quest at the meadow's edge. *Now:* Baker Badger offers the quest once Berry Pie is done, and calming the three Sulky Slimes at the meadow's north edge, then telling him, finishes it; no shipped quest uses a clear step yet, so a cleared room only counts for a quest that has one; the helper arrow has no target for defeat or clear steps, and the defeat step's stick icon shows the star until the UI icons are loaded
 
 **Done when** a 7-year-old clears the meadow slimes and asks for more, and a 5-year-old on Little Explorer naps at most once.
 
