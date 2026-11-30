@@ -1,10 +1,10 @@
 # M8: three Glow Seed mini-dungeons and The Sleepy Tree's ending
 
 **Ticket:** N/A
-**Branch:** spec/m8-glow-seed-dungeons (one implementation branch per PR below)
+**Branch:** spec/m8-glow-seed-dungeons
 **Author:** Oscar Larsson
 **Created:** 2026-11-30
-**Status:** design questions answered 2026-11-30 (Decisions 6 to 13); awaiting approval.
+**Status:** approved 2026-11-30; in progress (afk).
 
 ## Goal
 
@@ -44,6 +44,7 @@ PR 0 turns the hard-coded Grub in `world.Scene` (`grumblingGrub` const, `boss{gr
 | 11 | Quest reward (user) | Sticker `tree_waker` + item `leaf_crown` (a hat, held only, like the Glow Hat); the Big Tree wakes with confetti and a happy Mayor Owl line. | Quest reward already takes one sticker and one item. |
 | 12 | Woods critters, hat wearing, music (user) | Not in this work: Woods critters are a separate M8 item, hat wearing gets its own spec, dungeons reuse the `cave` loop and bosses the `boss` loop. | Keep this spec to what the route needs. |
 | 13 | Boss snack (user) | All bosses eat a berry (`bossSnack`). | One rule for children to learn. |
+| 14 | Art and audio export in the sandbox (user) | The sandbox has no Inkscape or ffmpeg. Write the SVG sources and synth definitions as specified, and commit simple placeholder exports (PNG + part JSON, OGG) at the paths and sizes `make art` / `make audio` would produce, so the game loads and every test passes. The user re-runs `make art` and `make audio` on a Mac to replace them. A missing real export is not a reason to mark a task incomplete; a missing SVG source or placeholder is. | Lets the loop run unattended; real exports are one command later. |
 
 ## Tasks
 
