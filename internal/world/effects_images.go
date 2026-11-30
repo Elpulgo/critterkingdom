@@ -93,7 +93,8 @@ const (
 // by its particle's alpha.
 func (s *Scene) drawEffects(view geom.Rect) {
 	near := view.Inset(-fxReach)
-	for _, pt := range s.fx.particles() {
+	s.particles = s.fx.appendParticles(s.particles[:0])
+	for _, pt := range s.particles {
 		if !near.Contains(pt.pos) {
 			continue
 		}

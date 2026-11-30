@@ -353,6 +353,20 @@ type Scene struct {
 	// lights is the slice Lights fills and returns on a dark map, reused by
 	// the next call so asking for the lights every frame makes no new slice.
 	lights []Light
+	// pawFeet and pawCands are reused by pawTargetBesidesCompanion, which
+	// DrawUI asks every frame, for the candidates it picks the paw's target
+	// from: the feet of each and its kind and index.
+	pawFeet  []geom.Vec
+	pawCands []pawCandidate
+	// colours is reused by paintingColours for the colours of the painting
+	// being drawn.
+	colours []color.NRGBA
+	// particles is reused by drawEffects for the particles of the bursts
+	// under way.
+	particles []particle
+	// hudRow is reused by DrawUI for the boxes of the petal row and the
+	// boss's star row, one row at a time.
+	hudRow []geom.Rect
 	// timeOfDay decides which species are about and whether the world is
 	// tinted; it starts as critter.Day and flips each time the critter sleeps.
 	timeOfDay critter.TimeOfDay
@@ -1755,23 +1769,29 @@ func (s *Scene) pawTarget() (kind pawKind, i int) {
 		return kind, i
 	}
 	if s.companion != nil {
-		if _, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, []geom.Vec{s.companion.follower.Pos}); ok {
+		feet := [1]geom.Vec{s.companion.follower.Pos}
+		if _, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, feet[:]); ok {
 			return pawCompanion, 0
 		}
 	}
 	return pawNothing, 0
 }
 
+// pawCandidate is one thing the paw could act on: its kind and its index in
+// s.npcs, s.m.items or s.wild.
+type pawCandidate struct {
+	kind pawKind
+	i    int
+}
+
 // pawTargetBesidesCompanion is pawTarget among the villagers, the shown items
-// and the wild critters only.
+// and the wild critters only. It gathers the candidates in s.pawFeet and
+// s.pawCands, so asking every frame makes no new slices.
 func (s *Scene) pawTargetBesidesCompanion() (kind pawKind, i int) {
-	feet := make([]geom.Vec, 0, len(s.npcs)+len(s.m.items)+len(s.wild))
-	var kinds []pawKind // the kind of each candidate in feet
-	var index []int     // its index in s.npcs, s.m.items or s.wild
+	s.pawFeet, s.pawCands = s.pawFeet[:0], s.pawCands[:0]
 	add := func(k pawKind, j int, pos geom.Vec) {
-		feet = append(feet, pos)
-		kinds = append(kinds, k)
-		index = append(index, j)
+		s.pawFeet = append(s.pawFeet, pos)
+		s.pawCands = append(s.pawCands, pawCandidate{kind: k, i: j})
 	}
 	for j, n := range s.npcs {
 		add(pawVillager, j, n.Pos)
@@ -1786,14 +1806,14 @@ func (s *Scene) pawTargetBesidesCompanion() (kind pawKind, i int) {
 			add(pawWild, j, w.Pos)
 		}
 	}
-	if len(feet) == 0 {
+	if len(s.pawFeet) == 0 {
 		return pawNothing, 0
 	}
-	k, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, feet)
+	k, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, s.pawFeet)
 	if !ok {
 		return pawNothing, 0
 	}
-	return kinds[k], index[k]
+	return s.pawCands[k].kind, s.pawCands[k].i
 }
 
 // itemAvailable reports whether it, an item of the current map, lies there
@@ -2441,18 +2461,19 @@ func (s *Scene) drawPiece(p PuzzlePiece) {
 
 // paintingColours returns the colours of the mushrooms of puzzle id in their
 // order, the first first. The loader has checked that their orders run
-// 1..n.
+// 1..n. The returned slice is s.colours, reused by the next call.
 func (s *Scene) paintingColours(id string) []color.NRGBA {
-	var colours []color.NRGBA
+	colours := s.colours[:0]
 	for _, op := range s.board.ordered {
 		if op.piece.Kind != Mushroom || op.piece.Puzzle != id {
 			continue
 		}
-		if n := op.piece.Order; n > len(colours) {
-			colours = append(colours, make([]color.NRGBA, n-len(colours))...)
+		for len(colours) < op.piece.Order {
+			colours = append(colours, color.NRGBA{})
 		}
 		colours[op.piece.Order-1] = puzzleColour(op.piece.Colour)
 	}
+	s.colours = colours
 	return colours
 }
 

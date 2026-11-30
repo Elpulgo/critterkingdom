@@ -112,7 +112,13 @@ func (fx *effects) reset() {
 // flower. A hearts burst's hearts start side by side, centred on its
 // position, and rise straight up.
 func (fx *effects) particles() []particle {
-	var out []particle
+	return fx.appendParticles(nil)
+}
+
+// appendParticles appends the particles particles returns to dst and returns
+// the extended slice, so a caller drawing them every frame can reuse one
+// buffer.
+func (fx *effects) appendParticles(out []particle) []particle {
 	for _, b := range fx.bursts {
 		t := math.Min(1, b.age/b.life())
 		// Easing out: fast at first, coming to rest at the full distance.

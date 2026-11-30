@@ -103,8 +103,8 @@ func posedPartsTop(poses []anim.PartPose) float64 {
 		if pp.Name == "eyes_closed" || pp.Name == "eyes_happy" {
 			continue
 		}
-		for _, x := range []float64{pp.Box.Min.X, pp.Box.Max.X} {
-			for _, y := range []float64{pp.Box.Min.Y, pp.Box.Max.Y} {
+		for _, x := range [2]float64{pp.Box.Min.X, pp.Box.Max.X} {
+			for _, y := range [2]float64{pp.Box.Min.Y, pp.Box.Max.Y} {
 				top = math.Min(top, pp.Apply(geom.Vec{X: x, Y: y}).Y)
 			}
 		}

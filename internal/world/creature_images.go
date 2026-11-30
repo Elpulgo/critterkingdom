@@ -205,7 +205,8 @@ func (s *Scene) drawItem(itemID string, pos geom.Vec) {
 }
 
 func (s *Scene) drawBossStars(screen *ebiten.Image, ui engine.UI, left, total int, alpha float64) {
-	for i, r := range bossStarRow(float64(ui.View.W), total) {
+	s.hudRow = appendBossStarRow(s.hudRow[:0], float64(ui.View.W), total)
+	for i, r := range s.hudRow {
 		name := "star_empty"
 		if i < left {
 			name = "star_full"
@@ -220,7 +221,8 @@ func (s *Scene) drawBossStars(screen *ebiten.Image, ui engine.UI, left, total in
 // petal the critter has and petal_empty for the rest up to its maximum.
 func (s *Scene) drawPetals(screen *ebiten.Image, ui engine.UI) {
 	petals, maxPetals := s.Petals()
-	for i, r := range petalRow(maxPetals) {
+	s.hudRow = appendPetalRow(s.hudRow[:0], maxPetals)
+	for i, r := range s.hudRow {
 		name := "petal_empty"
 		if i < petals {
 			name = "petal_full"
