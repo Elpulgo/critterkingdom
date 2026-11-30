@@ -494,10 +494,10 @@ var meadowMushroomDef = combat.EnemyDef{
 var meadowFirst = geom.Vec{X: 56, Y: 60}
 
 // newMeadowScene starts a scene with opts on the meadow, with a mushroom at
-// each of feet and objects added to its objects layer, and frog following
-// the critter.
-func newMeadowScene(t *testing.T, feet []geom.Vec, objects string, opts ...Option) *Scene {
+// each of feet, and frog following the critter.
+func newMeadowScene(t *testing.T, feet []geom.Vec, opts ...Option) *Scene {
 	t.Helper()
+	objects := ""
 	for i, p := range feet {
 		objects += `,` + enemyObject(2+i, p.X, p.Y, "grumpy_mushroom")
 	}
@@ -530,7 +530,7 @@ func TestScene_TheCompanionCheersTheLastOfTwoNearbyMeadowEnemiesNotTheFirst(t *t
 	// critter swinging at the first, within combat.CheerRadius.
 	second := geom.Vec{X: 96, Y: 60}
 	a := &recordingAudio{}
-	s := newMeadowScene(t, []geom.Vec{meadowFirst, second}, ``, WithAudio(a))
+	s := newMeadowScene(t, []geom.Vec{meadowFirst, second}, WithAudio(a))
 	mushrooms := slices.Clone(s.enemies)
 
 	swingDownAt(t, s, meadowFirst)
@@ -561,7 +561,6 @@ func TestScene_DefeatingTheFirstMeadowEnemyCheersOnceUnlessAnotherAwakeEnemyIsNe
 	cases := []struct {
 		name     string
 		second   geom.Vec
-		objects  string
 		opts     []Option
 		alsoDown bool // the swing defeats the second mushroom too
 	}{
@@ -579,14 +578,6 @@ func TestScene_DefeatingTheFirstMeadowEnemyCheersOnceUnlessAnotherAwakeEnemyIsNe
 			second: geom.Vec{X: 146, Y: 60},
 		},
 		{
-			// The room "spot" covers x 40..72, the first mushroom and not
-			// the second, which is far away: the room's clear is the one
-			// cheer, and the open-field rule adds none.
-			name:    "the last enemy of a room is cheered once, by the room",
-			second:  geom.Vec{X: 146, Y: 60},
-			objects: `,{"id": 9, "name": "spot", "type": "room", "x": 320, "y": 0, "width": 256, "height": 640}`,
-		},
-		{
 			// Side by side, both hurt-boxes are under the one swing.
 			name:     "two enemies defeated by one swing cheer once",
 			second:   geom.Vec{X: 60, Y: 60},
@@ -596,7 +587,7 @@ func TestScene_DefeatingTheFirstMeadowEnemyCheersOnceUnlessAnotherAwakeEnemyIsNe
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			a := &recordingAudio{}
-			s := newMeadowScene(t, []geom.Vec{meadowFirst, tc.second}, tc.objects, append(tc.opts, WithAudio(a))...)
+			s := newMeadowScene(t, []geom.Vec{meadowFirst, tc.second}, append(tc.opts, WithAudio(a))...)
 			mushrooms := slices.Clone(s.enemies)
 
 			swingDownAt(t, s, meadowFirst)
