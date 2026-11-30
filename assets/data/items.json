@@ -4,5 +4,7 @@
   {"id": "nut",          "name": {"en": "Nut",           "sv": "Nöt"},          "icon": "nut",    "snack": true},
   {"id": "grandmas_hat", "name": {"en": "Grandma's Hat", "sv": "Mormors hatt"}, "icon": "hat", "key": true},
   {"id": "key",          "name": {"en": "Key",           "sv": "Nyckel"},       "icon": "key", "key": true},
-  {"id": "lantern",      "name": {"en": "Lantern",       "sv": "Lykta"},        "icon": "lantern", "key": true}
+  {"id": "lantern",      "name": {"en": "Lantern",       "sv": "Lykta"},        "icon": "lantern", "key": true},
+  {"id": "glow_seed",    "name": {"en": "Glow Seed",     "sv": "Lysfrö"},       "icon": "glow_seed", "key": true},
+  {"id": "glow_hat",     "name": {"en": "Glow Hat",      "sv": "Lyshatt"},      "icon": "hat"}
 ]
