@@ -10,7 +10,9 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/save"
+	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
@@ -115,6 +117,61 @@ func TestStartPlaythrough_TheTitlesSlotResumesThatSlotAndAutosavesOnlyToIt(t *te
 			}
 			if after, err := store.Load("slot1"); err != nil || !bytes.Equal(after, slot1Before) {
 				t.Errorf("slot1 = %q, %v; want it unchanged as %q", after, err, slot1Before)
+			}
+		})
+	}
+}
+
+func TestStartPlaythrough_ASavedCompanionIsFollowingAgain_AndOneThatIsNoSpeciesIsLeftHome(t *testing.T) {
+	quests, items := shippedContent(t)
+	species, err := assets.LoadCritters()
+	if err != nil {
+		t.Fatalf("LoadCritters: %v", err)
+	}
+	tests := []struct {
+		name      string
+		companion string
+		want      bool
+	}{
+		{name: "the frog follows again", companion: "frog", want: true},
+		{name: "a companion no longer in critters.json is left home", companion: "dragon", want: false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			store := save.FileStore{Dir: t.TempDir()}
+			progress := session.State{Inventory: inventory.State{
+				Stickers:  []string{tc.companion},
+				Companion: tc.companion,
+			}}
+			sg := save.SaveGame{Progress: &save.Progress{Map: "village", Session: progress}}
+			if err := save.Write(store, "slot1", sg); err != nil {
+				t.Fatalf("Write(slot1): %v", err)
+			}
+			stack := engine.NewStack(nil)
+			plays := &playthroughs{
+				store:   store,
+				quests:  quests,
+				items:   items,
+				species: species,
+				wild:    rand.New(rand.NewPCG(1, 2)),
+				talk:    &talker{},
+				snack:   &snacker{},
+				stack:   stack,
+				run:     &autosavingStack{Stack: stack},
+			}
+
+			base, err := plays.start(1, save.Critter{})
+			if err != nil {
+				t.Fatalf("start(1): %v", err)
+			}
+			scene := base.(*hudScene).world
+
+			pos, ok := scene.CompanionPos()
+			switch {
+			case ok != tc.want:
+				t.Errorf("companion in the world = %v at %v; want %v", ok, pos, tc.want)
+			case ok && pos != scene.PlayerPos():
+				t.Errorf("companion at %v; want at the critter's feet %v", pos, scene.PlayerPos())
 			}
 		})
 	}

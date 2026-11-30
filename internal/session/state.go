@@ -9,9 +9,9 @@ import (
 
 // State is the saveable state of a playthrough: where the quests stand, what
 // the player carries, which map items were picked up, and which puzzles were
-// solved and key doors unlocked. It is a plain JSON value meant to be
-// embedded in a save game (solved and opened are left out while empty, so a
-// save from before they existed reads as none of either):
+// solved, key doors unlocked and brambles cut. It is a plain JSON value meant
+// to be embedded in a save game (solved, opened and cut are left out while
+// empty, so a save from before they existed reads as none of them):
 //
 //	{"quests": {"quests": {"berry_pie": {"status": "active", "count": 2}}},
 //	 "inventory": {"items": {"berry": 2}, "stickers": null, "companion": "", "weapons": null},
@@ -26,6 +26,8 @@ type State struct {
 	// Opened lists the unlocked key doors, sorted by map name and door
 	// object id.
 	Opened []ItemKey `json:"opened,omitempty"`
+	// Cut lists the cut brambles, sorted by map name and bramble object id.
+	Cut []ItemKey `json:"cut,omitempty"`
 }
 
 // Snapshot returns the session's saveable state as a copy: later changes to
@@ -37,6 +39,7 @@ func (s *Session) Snapshot() State {
 		Picked:    s.Picked(),
 		Solved:    s.solvedKeys(),
 		Opened:    s.openedKeys(),
+		Cut:       s.cutKeys(),
 	}
 }
 
@@ -45,7 +48,8 @@ func (s *Session) Snapshot() State {
 // bus. It refuses a state the game data cannot hold — an unknown quest
 // status, a quest step or counter out of range, an item id not in the catalog
 // or a negative item count — and then returns no session. A picked item,
-// solved puzzle or opened door listed more than once is kept once. The session copies state, so later changes to
+// solved puzzle, opened door or cut bramble listed more than once is kept
+// once. The session copies state, so later changes to
 // state do not show in it.
 func Restore(defs []quest.Definition, catalog *inventory.Catalog, state State) (*Session, error) {
 	log, err := quest.Restore(defs, state.Quests)

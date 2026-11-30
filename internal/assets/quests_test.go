@@ -33,6 +33,15 @@ func TestLoadQuests_LoadsTheMissingHatQuestFromTheEmbeddedFiles(t *testing.T) {
 			{Type: quest.Talk, NPC: "grandma_hedgehog", Icon: "speech"},
 		},
 		Reward: quest.Reward{Sticker: "hat_hero", Item: "cookie"},
+	}, {
+		ID:    "scared_mouse",
+		Giver: "pip_mouse",
+		Title: quest.Text{"en": "Scared Little Mouse", "sv": "Den rädda lilla musen"},
+		Steps: []quest.Step{
+			{Type: quest.Befriend, Critter: "firefly", Icon: "sticker"},
+			{Type: quest.Talk, NPC: "pip_mouse", Companion: "firefly", Time: "night", Icon: "speech"},
+		},
+		Reward: quest.Reward{Sticker: "mouse_friend", Item: "cookie"},
 	}}
 	if !reflect.DeepEqual(defs, want) {
 		t.Errorf("LoadQuests() =\n%+v\nwant\n%+v", defs, want)

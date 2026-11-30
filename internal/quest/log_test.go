@@ -542,3 +542,40 @@ func TestLog_Definition_ReturnsTheQuestsDefinitionAndFalseForAnUnknownID(t *test
 		t.Errorf("Definition(no_such_quest) = %+v, %v; want zero value, false", got, ok)
 	}
 }
+
+func TestLog_TalkStepNeedingACompanionAndATime_MovesOnlyWhenBothMatch(t *testing.T) {
+	withFireflyAtNight := quest.Step{Type: quest.Talk, NPC: "pip_mouse", Companion: "firefly", Time: "night"}
+	plainTalk := quest.Step{Type: quest.Talk, NPC: "pip_mouse"}
+	tests := []struct {
+		name  string
+		step  quest.Step
+		event quest.Event
+		moves bool
+	}{
+		{"firefly at night", withFireflyAtNight, quest.Event{Kind: quest.TalkedTo, ID: "pip_mouse", Companion: "firefly", Time: "night"}, true},
+		{"another companion at night", withFireflyAtNight, quest.Event{Kind: quest.TalkedTo, ID: "pip_mouse", Companion: "frog", Time: "night"}, false},
+		{"no companion at night", withFireflyAtNight, quest.Event{Kind: quest.TalkedTo, ID: "pip_mouse", Time: "night"}, false},
+		{"firefly by day", withFireflyAtNight, quest.Event{Kind: quest.TalkedTo, ID: "pip_mouse", Companion: "firefly", Time: "day"}, false},
+		{"firefly at an unknown time", withFireflyAtNight, quest.Event{Kind: quest.TalkedTo, ID: "pip_mouse", Companion: "firefly"}, false},
+		{"firefly at night to someone else", withFireflyAtNight, quest.Event{Kind: quest.TalkedTo, ID: "mayor_owl", Companion: "firefly", Time: "night"}, false},
+		{"plain talk with a companion by day", plainTalk, quest.Event{Kind: quest.TalkedTo, ID: "pip_mouse", Companion: "frog", Time: "day"}, true},
+		{"plain talk alone at night", plainTalk, quest.Event{Kind: quest.TalkedTo, ID: "pip_mouse", Time: "night"}, true},
+		{"plain talk with nothing known", plainTalk, quest.Event{Kind: quest.TalkedTo, ID: "pip_mouse"}, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			defs := []quest.Definition{{ID: "q", Steps: []quest.Step{tc.step, afterwards}}}
+			l := startedLog(t, defs, "q")
+
+			l.Handle(tc.event)
+
+			want := progress{0, 0, 1, true}
+			if tc.moves {
+				want = progress{1, 0, 1, true}
+			}
+			if got := progressOf(l, "q"); got != want {
+				t.Errorf("after %+v Progress = %+v, want %+v", tc.event, got, want)
+			}
+		})
+	}
+}

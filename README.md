@@ -27,6 +27,7 @@ make run ARGS='-map dark_test'  # start on the dark test map, lit by the lantern
 make run ARGS='-map testroom'  # start in the test room with one of each enemy
 make run ARGS='-map grubroom'  # the Grumbling Grub's boss room, to boss music; swing at it while it sulks
 make run ARGS='-map puzzle_test'  # start on the puzzle test map, one room per puzzle
+make run ARGS='-map gate_test'  # start on the gate test map: Snippers cut the bramble, Splash Boots wade the shallow water
 make run ARGS='-preset little-explorer'  # play on Little Explorer and save it to the slot (default: the slot's saved preset, else ask)
 make run ARGS=-peaceful  # every enemy sleeps and never attacks, for this run
 make run ARGS=-arrow=on  # helper arrow to the next goal (default on for little-explorer only)
@@ -356,30 +357,34 @@ no `locks_doors`; and a checkpoint without area all stop the map from
 loading.
 
 Puzzle pieces are objects in the `objects` layer too. A piece stands on the
-cell under the middle of its rectangle; a door covers every cell its
-rectangle touches. Pieces of one puzzle share the same `puzzle` id, and a
-door with that id opens when the puzzle is solved. These are the types and
+cell under the middle of its rectangle; a door and shallow water cover every
+cell their rectangle touches. Pieces of one puzzle share the same `puzzle`
+id, and a door with that id opens when the puzzle is solved. These are the types and
 their custom properties:
 
 | Type | Properties | What it is |
 |---|---|---|
-| `push_block` | `puzzle` (string, optional) | A block the critter pushes one cell at a time. It stops at a wall, the map's edge, another block, a mushroom, a standing pot or a closed door, and it may stand on a switch or a step tile. With `puzzle`, it starts on that puzzle's switches when the puzzle is already solved |
+| `push_block` | `puzzle` (string, optional) | A block the critter pushes one cell at a time. It stops at a wall, the map's edge, another block, a mushroom, a standing pot, a closed door, a standing bramble or shallow water the critter cannot wade yet, and it may stand on a switch or a step tile. With `puzzle`, it starts on that puzzle's switches when the puzzle is already solved |
 | `flower_switch` | `puzzle` (string) | Pressed while a block stands on it. The puzzle is solved when all its switches are pressed at once, and stays solved |
 | `mushroom` | `puzzle` (string), `order` (int), `colour` (string: `red`, `blue`, `yellow`, `green` or `purple`) | Lit by the paw. Lit in `order` it solves the puzzle. A wrong one puts out every mushroom of the puzzle, unless it is the first in the `order`: then it stays lit as the start of a new try |
 | `painting` | `puzzle` (string) | Shows the colours of its puzzle's mushrooms from left to right in `order` |
 | `step_tile` | `puzzle` (string), `order` (int) | Pressed by walking onto it, drawn with as many dots as its `order`. Pressed in `order` it solves the puzzle. A wrong one lets up every tile of the puzzle, unless it is the first in the `order`: then it stays pressed as the start of a new try |
 | `pot` | `holds` (string, optional: `heart` or an item id) | Lifted by the paw and thrown with the next paw. What it hides is left on its cell; a heart restores one petal. A pot without `holds` rolls the shared drop table in `assets/data/pots.json` when it is lifted and leaves what it rolls on its cell |
 | `door` | `key` (bool) or `puzzle` (string) | Closes off the cells it covers. A `key` door opens when the critter paws it with a `key` picked up, and uses the key up; a `puzzle` door opens when its puzzle is solved |
+| `bramble` | none | A gate on its cell. The critter cuts it by pawing it while carrying the `snippers`, which are not used up, and a cut bramble stays cut |
+| `shallow_water` | none | A gate on every cell it covers. It is open whenever the critter carries the `splash_boots`: from entering the map, and from the tick they are picked up. Once open it does not close while the critter is on the map |
 
-Blocks, mushrooms, standing pots and closed doors are solid; switches, step
-tiles, paintings and open doors are not. The map stops loading, with an
-error naming the object id, when a piece lies outside the map; a
+Blocks, mushrooms, standing pots, closed doors, standing brambles and shallow
+water the critter cannot wade yet are solid; switches, step tiles, paintings,
+open doors, cut brambles and waded water are not. The map stops loading,
+with an error naming the object id, when a piece lies outside the map; a
 `flower_switch`, `mushroom`,
 `painting` or `step_tile` has no `puzzle`; an `order` is not a whole number of
 at least 1, or the orders of one puzzle repeat or skip a number; a `mushroom`
 has no known `colour` or one already used in its puzzle; one puzzle mixes
 switches, mushrooms and step tiles; a `push_block`'s puzzle has no switch; a
-`painting`'s puzzle has no mushroom; a `door` has no area, has both or
+`painting`'s puzzle has no mushroom; a `shallow_water` has no area; a
+`door` has no area, has both or
 neither of `key` and `puzzle`, or names a puzzle no switch, mushroom or step
 tile has; or two solid pieces share a cell. `make test` also checks the real
 maps: each pot's `holds`, if set, is `heart` or an item in
@@ -393,6 +398,16 @@ into a corner comes back. The `puzzle_test` map has one room of each:
 a block and a switch, three mushrooms and a painting, step tiles, three
 pots (one hides the key, one a heart, and one without `holds` rolls
 `pots.json`), and a room behind a key door.
+
+Brambles and shallow water are gates for the gating items. A bramble blocks
+the way until the critter paws it with the Snippers, and a cut bramble is
+remembered and kept in the save like an opened key door. Shallow water blocks
+the way until the critter carries the Splash Boots; it needs no saved state,
+since the boots are never used up. The `gate_test` map has a hall with the
+Snippers and the Splash Boots in it and two passages out of it, one closed by
+a bramble and one by shallow water, each leading to a room. For now the items
+lie only on `gate_test`, they show a placeholder star instead of an icon, and
+shallow water is a flat light-blue placeholder drawn in code.
 
 In a debug build (`make run TAGS=debug`) the overlay outlines every spawn
 zone of the current map in red, next to the outline of where you may walk,

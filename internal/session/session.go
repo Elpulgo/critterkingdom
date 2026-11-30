@@ -19,6 +19,15 @@ import (
 // that was already picked up this playthrough.
 var ErrAlreadyPicked = errors.New("item already picked up")
 
+// ErrUnknownSpecies is wrapped by the error SetCompanion returns for an id
+// that is not one of the species SetSpecies registered, such as a quest or
+// boss sticker.
+var ErrUnknownSpecies = errors.New("not a critter species")
+
+// ErrNotBefriended is wrapped by the error SetCompanion returns for a species
+// whose sticker is not unlocked yet.
+var ErrNotBefriended = errors.New("critter not befriended")
+
 // ItemKey names one item object on one map: the map's name and the object's
 // id in that map's objects layer.
 type ItemKey struct {
@@ -46,21 +55,24 @@ type Session struct {
 	picked    map[ItemKey]bool
 	solved    map[PuzzleKey]bool
 	opened    map[ItemKey]bool // key doors, by map and door object id
+	cut       map[ItemKey]bool // brambles, by map and bramble object id
+	species   map[string]bool  // ids of the critter species, from SetSpecies
+	timeOfDay func() string    // the current time of day, from SetTimeOfDay
 	onChanges []func(quest.Change)
 	onSaves   []func()
 }
 
 // New returns a fresh playthrough over the quest definitions defs and the
 // item catalog: every quest not started, an empty inventory, nothing picked
-// up, no puzzle solved, no key door opened, and the quest log listening on
-// the session's bus.
+// up, no puzzle solved, no key door opened, no bramble cut, and the quest log
+// listening on the session's bus.
 func New(defs []quest.Definition, catalog *inventory.Catalog) *Session {
 	return newSession(defs, quest.NewLog(defs), inventory.New(catalog), State{})
 }
 
 // newSession returns a session over the quest definitions defs holding log,
-// inv and the picked map items, solved puzzles and opened key doors of
-// state, with the quest log listening on a new bus.
+// inv and the picked map items, solved puzzles, opened key doors and cut
+// brambles of state, with the quest log listening on a new bus.
 func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventory, state State) *Session {
 	s := &Session{
 		log:    log,
@@ -70,6 +82,7 @@ func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventor
 		picked: make(map[ItemKey]bool, len(state.Picked)),
 		solved: make(map[PuzzleKey]bool, len(state.Solved)),
 		opened: make(map[ItemKey]bool, len(state.Opened)),
+		cut:    make(map[ItemKey]bool, len(state.Cut)),
 	}
 	for _, d := range defs {
 		s.quests[d.ID] = true
@@ -82,6 +95,9 @@ func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventor
 	}
 	for _, k := range state.Opened {
 		s.opened[k] = true
+	}
+	for _, k := range state.Cut {
+		s.cut[k] = true
 	}
 	s.log.Listen(s.bus, func(c quest.Change) {
 		if c.Kind == quest.Completed {
@@ -127,7 +143,9 @@ func (s *Session) OnChange(fn func(quest.Change)) {
 // OnSavePoint adds fn to the functions called at every save point from now
 // on, after the ones added before it. A save point is reached once per
 // quest.Change the log reports (after the OnChange functions), once per quest
-// started through Do, and once per sticker UnlockSticker newly unlocks; each
+// started through Do, once per sticker UnlockSticker newly unlocks, once per
+// bramble CutBramble newly cuts, and once per change of companion through
+// SetCompanion or ClearCompanion; each
 // time after the change is in place, so a Snapshot taken in fn shows it.
 func (s *Session) OnSavePoint(fn func()) {
 	s.onSaves = append(s.onSaves, fn)
@@ -227,14 +245,51 @@ func (s *Session) DoorOpened(key ItemKey) bool {
 	return s.opened[key]
 }
 
+// CutBramble remembers the bramble key as cut for the playthrough and, the
+// first time only, reaches a save point. Cutting it again changes nothing.
+func (s *Session) CutBramble(key ItemKey) {
+	if s.cut[key] {
+		return
+	}
+	s.cut[key] = true
+	s.savePoint()
+}
+
+// BrambleCut reports whether the bramble key was cut this playthrough.
+func (s *Session) BrambleCut(key ItemKey) bool {
+	return s.cut[key]
+}
+
+// Spend takes one of the item itemID out of the inventory and returns true.
+// When the player holds none, or itemID is not in the catalog, it returns
+// false and changes nothing. Spending reaches no save point of its own.
+func (s *Session) Spend(itemID string) bool {
+	return s.inv.Remove(itemID, 1) == nil
+}
+
 // EnterArea publishes that the player arrived in area id.
 func (s *Session) EnterArea(id string) {
 	s.bus.Publish(quest.Event{Kind: quest.EnteredArea, ID: id})
 }
 
-// TalkTo publishes that the player talked to the NPC npc.
+// TalkTo publishes that the player talked to the NPC npc. The event carries
+// the current companion's species id (empty when there is none) and the time
+// of day from the source set with SetTimeOfDay (empty when none is set), so
+// a talk step needing a companion or a time can check them.
 func (s *Session) TalkTo(npc string) {
-	s.bus.Publish(quest.Event{Kind: quest.TalkedTo, ID: npc})
+	companion, _ := s.inv.Companion()
+	var timeOfDay string
+	if s.timeOfDay != nil {
+		timeOfDay = s.timeOfDay()
+	}
+	s.bus.Publish(quest.Event{Kind: quest.TalkedTo, ID: npc, Companion: companion, Time: timeOfDay})
+}
+
+// SetTimeOfDay sets where TalkTo reads the current time of day from: source
+// returns "day" or "night". The time of day is not part of the saved state;
+// the scene owns it and hands it over here.
+func (s *Session) SetTimeOfDay(source func() string) {
+	s.timeOfDay = source
 }
 
 // Befriend records that the player befriended a critter of species
@@ -247,6 +302,53 @@ func (s *Session) Befriend(speciesID string) (newSticker bool) {
 	newSticker = s.UnlockSticker(speciesID)
 	s.bus.Publish(quest.Event{Kind: quest.Befriended, ID: speciesID})
 	return newSticker
+}
+
+// SetSpecies registers ids as the critter species of the game, replacing any
+// earlier list. Only a registered species can become the companion; a
+// session never told any species refuses every companion.
+func (s *Session) SetSpecies(ids []string) {
+	s.species = make(map[string]bool, len(ids))
+	for _, id := range ids {
+		s.species[id] = true
+	}
+}
+
+// SetCompanion makes the befriended species speciesID the companion. An id
+// that is not a registered species (wrapping ErrUnknownSpecies) or a species
+// whose sticker is not unlocked (wrapping ErrNotBefriended) is an error and
+// changes nothing. It reaches a save point only when the companion changes;
+// choosing the current companion again changes nothing.
+func (s *Session) SetCompanion(speciesID string) error {
+	if !s.species[speciesID] {
+		return fmt.Errorf("companion %q: %w", speciesID, ErrUnknownSpecies)
+	}
+	if !s.inv.HasSticker(speciesID) {
+		return fmt.Errorf("companion %q: %w", speciesID, ErrNotBefriended)
+	}
+	if current, _ := s.inv.Companion(); current == speciesID {
+		return nil
+	}
+	s.inv.SetCompanion(speciesID)
+	s.savePoint()
+	return nil
+}
+
+// ClearCompanion sends the companion home, leaving the player without one.
+// It reaches a save point only when there was a companion.
+func (s *Session) ClearCompanion() {
+	if _, ok := s.inv.Companion(); !ok {
+		return
+	}
+	s.inv.ClearCompanion()
+	s.savePoint()
+}
+
+// Companion returns the companion's species id, and false when there is
+// none. A restored save's companion is reported as saved, even when it is no
+// registered species.
+func (s *Session) Companion() (string, bool) {
+	return s.inv.Companion()
 }
 
 // Picked returns the keys of the map items picked up this playthrough,
@@ -291,4 +393,13 @@ func (s *Session) openedKeys() []ItemKey {
 		return nil
 	}
 	return sortedItemKeys(s.opened)
+}
+
+// cutKeys returns the brambles cut this playthrough, sorted by map name and
+// then bramble object id, or nil when none is.
+func (s *Session) cutKeys() []ItemKey {
+	if len(s.cut) == 0 {
+		return nil
+	}
+	return sortedItemKeys(s.cut)
 }

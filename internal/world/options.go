@@ -179,6 +179,16 @@ func WithBossBefriended(sink func(BossBefriended)) Option {
 	}
 }
 
+// WithBossFed gives the scene a function it calls once on the tick the paw
+// feeds a hungry boss, before the WithBossBefriended sink, to take the snack
+// the boss eats. The boss is befriended whatever take returns: false only
+// means there was no snack to take. Without it a boss is fed for free.
+func WithBossFed(take func() bool) Option {
+	return func(s *Scene) {
+		s.onBossFed = take
+	}
+}
+
 // WithItems lets the scene show the item objects of its maps and pick them
 // up. shown is asked, every tick, whether the item it, on the map mapName,
 // lies there now; an item it says no to is neither drawn nor picked up.
@@ -246,6 +256,38 @@ func WithDoors(opened func(mapName string, objectID int) bool, unlock func(mapNa
 	return func(s *Scene) {
 		s.doorOpened = opened
 		s.doorUnlock = unlock
+	}
+}
+
+// Catalog item ids of the gating items the scene asks the holds sink of
+// WithGates about.
+const (
+	// SnippersItem is the item that cuts brambles.
+	SnippersItem = "snippers"
+	// SplashBootsItem is the item that lets the critter wade through
+	// shallow water.
+	SplashBootsItem = "splash_boots"
+)
+
+// WithGates lets brambles be cut and shallow water be waded. holds is asked
+// whether the critter carries the catalog item itemID, SnippersItem or
+// SplashBootsItem. A paw with a standing bramble in front cuts it only when
+// holds(SnippersItem) says yes; the Snippers are not used up, and onCut is
+// then called once with the map's name and the bramble's Tiled object id.
+// Shallow water opens when the critter enters a map or wakes from a nap
+// while holds(SplashBootsItem) says yes, and on the first tick on the map
+// it says yes, such as the tick the boots are picked up; it then stays open
+// until the critter leaves the map. cut is asked, each time the critter
+// enters a map or wakes from a nap, whether the bramble with Tiled object id
+// objectID on the map mapName is already cut; such a bramble starts cut and
+// is not reported to onCut again. Without WithGates, or with holds nil,
+// brambles and shallow water always block; with cut nil every bramble
+// starts standing, and with onCut nil nobody is told of a cut.
+func WithGates(holds func(itemID string) bool, cut func(mapName string, objectID int) bool, onCut func(mapName string, objectID int)) Option {
+	return func(s *Scene) {
+		s.gateHolds = holds
+		s.brambleCut = cut
+		s.onBrambleCut = onCut
 	}
 }
 

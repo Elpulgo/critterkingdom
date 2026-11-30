@@ -141,6 +141,43 @@ Example quests for the vertical slice:
   habitat icon, favourite snack and a fun fact read aloud. Progress "5/20".
 - Any befriended critter can be chosen as companion.
 
+*Now:* the Sticker Book is the second page of the backpack, opened with its
+Stickers tab (the backpack still opens on its quest page). It lists the
+critter species of `assets/critters.json` only, in that order, so its
+progress in the header reads "n/5"; quest and boss stickers (`hat_hero`,
+`pie_helper`, `mouse_friend`, `grumbling_grub`) are unlocked and saved but
+not in the book yet, and there are no stickers on the house wall. A befriended critter shows
+its sticker; the others show a dark silhouette. Tapping a filled-in sticker
+opens its detail view: the sticker, the name, the habitat icon and word, the
+favourite snack's icon and name, and the fun fact. Tapping a silhouette opens
+a hint with the habitat icon and word and the favourite snack's icon, with
+"?" for the name and no fact. A back button or the menu button returns to
+the grid. The detail view hands "name. fact" to the `ui.Speaker` seam, but
+`cmd/game` passes no speaker, so nothing is read aloud until #44 wires its
+voice into the sticker view's `ui.Speaker` (one line in `cmd/game`). A big
+"Follow me" button in a befriended critter's detail view makes it the
+companion (`Session.SetCompanion`, saved in the inventory), the same button
+reads "Stay home" on the current companion and sends it home, and a heart
+badge marks the companion's sticker. The companion walks the critter's own
+trail 14 world pixels behind and ignores walls, since the critter walked
+that trail; it starts at the critter's feet when chosen, after a map change,
+a nap and a resumed save. The paw pets it only when nothing else is there to
+act on (a villager, shown item, wild critter, hungry boss, puzzle piece or
+bed wins) and no live enemy or fighting boss stands in the aim cone in front
+(then the paw swings): hearts burst above it to the `hearts` sound, with no
+swing.
+Tapping the companion on touch does not walk to it or pet it. Of the
+abilities only the firefly's works: it lights dark maps (section 6.4). The bird's pointing at hidden things waits for a
+follow-up item "Hidden things and the find quest step" (a hidden map object,
+saved finds, a `HiddenFound` event and hot/cold hints), and the frog's
+fetching is not built yet, though #30 has now brought the shallow water it
+needs; only the constants
+`critter.AbilityPoint` and `critter.AbilityFetch` exist. Nothing feeds the
+spawner's companion condition yet, and no species uses it. Left for a human
+on GitHub: a note on #44 about the `ui.Speaker` seam, a note on #30 about
+the frog's fetching, and opening the "Hidden things and the find quest step"
+item.
+
 ### 2.6 Exploring and puzzles (the Zelda part)
 
 - **Gating items** open regions in classic Zelda fashion: Snippers (cut
@@ -229,11 +266,15 @@ ends the sulk, so the next roll winds up and the fight takes five sulks; hits
 outside the sulk do nothing. The stick's swing hits it through
 `entity.Grub.Hit` when the swing box touches its hurt-box, but aim assist and
 tapping to fight do not target it yet. At zero stars it sits hungry, and a
-paw press next to it befriends it. The sticker is reported as a befriended
-event to the `world.WithBossBefriended` sink, where `cmd/game` plays the
-befriend sound. Feeding does not take a berry out of the session's inventory
-yet, and the sink does not unlock the sticker in it yet (follow-ups on #49).
-The Grub is remembered as a friend only while the game runs (saving is #46).
+paw press next to it feeds and befriends it. Feeding calls the
+`world.WithBossFed` hook, where `cmd/game` takes one berry from the session's
+inventory with `Session.Spend` when the player has one; without a berry the
+Grub is befriended anyway, so nobody gets stuck. The sticker is then reported
+as a befriended event to the `world.WithBossBefriended` sink, where `cmd/game`
+unlocks it in the session with `Session.UnlockSticker` (a save point) and
+plays the befriend sound. The sticker is not in the sticker book, which lists
+the critter species only (section 2.5). The Grub itself is remembered as a
+friend only while the game runs (saving is #46).
 
 **Weapons**: the Stick (start), then the Sturdy Stick (Glow Cave reward, two
 damage), then the Sparkle Wand (M8, shoots a slow sparkle for enemies that are
@@ -242,7 +283,27 @@ hard to reach). The newest one is always used.
 **Companion in fights**: your companion follows a step behind, cannot be hurt,
 and helps on its own: it nips at nearby enemies for small damage every few
 seconds, and its ability still applies (the firefly lights the room). It
-cheers when you win.
+cheers when you win. *Now:* the four tuning values are named constants in
+`internal/combat/nip.go`: `NipDamage` 1 (hit point per nip), `NipInterval`
+3 s, `NipRadius` 40 px (from the companion's feet to an enemy's hurt-box
+centre, the radius included) and `CheerRadius` 80 px (twice `NipRadius`). A
+pure `combat.Nipper` on the scene's clock picks the nearest awake enemy
+within `NipRadius`; the first nip comes 3 s after an enemy comes near, then
+one every 3 s while one stays near, and the wait starts over when none is
+near, on entering a map, on waking from a nap and when a companion is
+chosen. No nip lands while the critter naps. A nip is a real hit through
+`entity.Enemy.Hit`, with the pop and `hit_pop` sound, a poof on the last hit
+point and no hitstop, so it can defeat an enemy and clear a room. As design
+choices the companion does not nip bosses (any hit on the sulking Grub takes
+a whole star and ends the sulk, which is the child's moment), and it leaves
+enemies asleep in Peaceful mode alone until they wake. It cannot be hurt
+because it has no health and no hurt-box: no enemy or boss hazard acts on
+it. It cheers (a sparkle burst above it, the `sparkle` sound and a hop of at
+most 6 px for 1 s) at three moments: when a room is cleared, when a boss is
+befriended, and when the last nearby open-field enemy is defeated, that is
+an enemy in no room within `CheerRadius` of the critter with no other awake
+enemy left within that radius. Playtests that find it too strong should
+raise `NipInterval`, not reach for fractional hit points.
 
 **Where fights happen**: never inside the village. A few slimes at the
 meadow's edges, more in the woods, and rooms in the cave. Some cave rooms lock
@@ -370,9 +431,22 @@ which the quest log listens on. A solved puzzle reaches the session the same
 way and is published once as `PuzzleSolved`. A paw at a wild critter goes to
 the `WithWildEncounter` sink, where `cmd/game` pushes the Snack Time overlay
 from `internal/minigame`; the right snack calls `Session.Befriend`, which
-unlocks the species' sticker and publishes `Befriended`. The World scene also
+unlocks the species' sticker and publishes `Befriended`. `Session.TalkTo`
+stamps the current companion's species and the time of day on every
+`TalkedTo`: `cmd/game` hands the scene's `TimeOfDay` to the session with
+`Session.SetTimeOfDay`, and the time of day is not saved. A quest talk step
+may name an optional `companion` and an optional `time` (`day` or `night`)
+and then only moves on a talk with that companion and at that time. The
+session also answers the `{"companion": id}` dialogue condition, which holds
+while that species is the companion; `cmd/game` answers `{"time": ...}`
+itself and passes every other condition to the session. The World scene also
 has `WithEnemyDefeated` and `WithRoomCleared` sinks, but nothing publishes
-`EnemyDefeated` or `RoomCleared` on the bus yet.
+`EnemyDefeated` or `RoomCleared` on the bus yet. The companion flows the
+other way: the button on the sticker page of the backpack calls
+`Session.SetCompanion` (or `Session.ClearCompanion`), and `cmd/game` then
+hands the session's companion species to the World scene with
+`Scene.SetCompanion`, as it also does when a playthrough starts with the
+loaded session.
 There is no Boot scene yet: the game starts on the Title scene
 (`internal/title`), a modal base scene that keeps the touch controls away,
 and once a slot is picked `cmd/game` starts its playthrough and swaps the
@@ -511,7 +585,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [x] Quest definitions, runtime state, event bus, tests for every step type
 - [ ] World items (berries, hat), pickup, inventory with icons. *Now:* Grandma's hat and five berries lie in the meadow, and walking over or pawing one picks it up into the inventory; the backpack opens with its quest page, and an inventory page there that shows the carried items with icons is left
 - [x] HUD tracker with icon and counter; helper arrow; quest page in the backpack. *Now:* the icons (berry, hat, footsteps, speech, cookie, sticker, backpack, checkmark, a star for unknown names) are placeholders drawn in code until the exported UI icons are loaded; the arrow knows targets for talk, deliver, go-to and collect steps only
-- [x] Rewards and completion fanfare. *Now:* both quests reward a cookie, which goes into the inventory, and a sticker id (`hat_hero`, `pie_helper`) that is unlocked with no sticker art or book to show it yet; the portrait is the placeholder head with a happy face
+- [x] Rewards and completion fanfare. *Now:* every quest (these two and M4's "Scared Little Mouse") rewards a cookie, which goes into the inventory, and a sticker id (`hat_hero`, `pie_helper`, `mouse_friend`) that is unlocked and saved but not in the sticker book yet, which lists the critter species only; the portrait is the placeholder head with a happy face
 - [x] Save and load with three slots, autosave, localStorage and file stores. *Now:* the title screen (M7) picks the slot: Continue resumes the slot played last and a filled slot resumes that slot; `-slot` or `?slot=` picks it only when the title is skipped with `-title=false` or `?title=0`, and with the title shown it is ignored with a log line
 
 **Done when** "The Missing Hat" and "Berry Pie" play start to finish and survive a page reload.
@@ -521,8 +595,8 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [ ] Spawn zones with weights, conditions (night, flag, companion), respawn timers, daily visitor
 - [x] Critter AI: idle, hop, notice the player
 - [x] Snack Time mini-game
-- [ ] Sticker Book UI; companion follows (trail) and can be petted
-- [ ] Five critters with their parts and stickers; the "Scared Little Mouse" quest
+- [x] Sticker Book UI; companion follows (trail) and can be petted. *Now:* the book is the backpack's Stickers page and lists the five critter species only; the spoken fact waits for #44, and of the companion abilities only the firefly's light works (the bird's pointing waits for a "Hidden things and the find quest step" item, the frog's fetching for #30); see the "Now" note in section 2.5
+- [x] Five critters with their parts and stickers; the "Scared Little Mouse" quest. *Now:* Pip the mouse stands in the village east of the pond, by day and by night, and offers the side quest `scared_mouse`: befriend the firefly, then talk to Pip again. That talk only counts at night with the firefly as the companion; by day, or without the firefly, Pip says what is missing. The reward is a cookie and the `mouse_friend` sticker, which is unlocked and saved but not in the sticker book, like the other quest stickers
 - [x] Sleep in bed to change time of day; night tint
 
 **Done when** all five critters can be befriended, show up in the book, and one follows you.
@@ -533,7 +607,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [x] Player swing (three directions, mirrored), hurt and nap animations; paw logic (interact first, swing otherwise); tap-an-enemy on touch
 - [ ] Enemy framework: `enemies.json`, behaviour state machines with telegraphs; Sulky Slime, Thistle Beast, Grumpy Mushroom
 - [x] Drops (hearts, snacks), slow petal regrowth, Big Petal item
-- [ ] Companion assist: nips at enemies, cannot be hurt, cheers
+- [x] Companion assist: nips at enemies, cannot be hurt, cheers. *Now:* it nips the nearest awake enemy within 40 px of it for 1 hit point, the first nip 3 s after the enemy comes near, never bosses or enemies asleep in Peaceful mode; nothing can hurt it; it cheers when a room is cleared, a boss is befriended or the last nearby open-field enemy is defeated, with no screen shake or flash; the tuning constants are in `internal/combat/nip.go`; see the "Now" note on "Companion in fights" in section 2.7
 - [ ] Age-preset scaling and Peaceful mode
 - [x] Hit feedback: white flash, pop particles, poof into flowers, soft sounds, a tiny hitstop
 - [ ] Quest step types "defeat N" and "clear a room"; the "Slimes in the Berry Patch" quest at the meadow's edge
@@ -542,7 +616,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 
 ### M6 Exploring and puzzles: "The Glow Cave" (3 to 4 weeks)
 
-- [ ] Gating items: Snippers (brambles), Splash Boots (shallow water)
+- [ ] Gating items: Snippers (brambles), Splash Boots (shallow water). *Now:* a `bramble` object blocks its cell until the critter paws it while carrying the Snippers, which are not used up, and a cut bramble stays cut for the playthrough and in the save; a `shallow_water` rectangle blocks its cells until the critter carries the Splash Boots, and opens on the tick they are picked up. Both items lie only on the `gate_test` map (`-map gate_test`) for now; handing them out in the real game waits for the Woods and Beach maps. The items have no icons yet (they show the fallback star), shallow water is a flat code-drawn placeholder with no tile art, and there is no hint or sound when the critter meets a gate without the item
 - [x] Puzzle pieces: push block, flower switch, mushrooms in order, key and door, pots
 - [x] Darkness with a light radius (firefly companion or lantern) using a light-mask image
 - [ ] Rooms that lock until cleared; sunflower checkpoint
@@ -731,13 +805,16 @@ only face down). Small critters: 5 to 10. Enemies: about 12. The boss: about
    with `item_id` and optional `quest`, `trigger` with `event`, and the
    puzzle objects `push_block`, `flower_switch`, `mushroom` with `order` and
    `colour`, `painting`, `step_tile` with `order`, `pot` with optional
-   `holds`, and `door` with `key` or `puzzle`; switches, mushrooms,
+   `holds`, `door` with `key` or `puzzle`, and the gates `bramble` (one
+   cell, cut by the Snippers) and `shallow_water` (a rectangle, waded with
+   the Splash Boots); switches, mushrooms,
    paintings, step tiles and puzzle doors name their puzzle with `puzzle`,
    and a block may). An `item` with `quest` is only shown while that quest
    is active, and a picked item stays gone for the rest of the playthrough. Map
    properties: `music`, `biome`, `dark`. *Now:* a dark map is covered by a
-   light mask with a lantern light on the critter; the firefly light and the
-   lantern item come later. `EnteredArea` uses the map name, sent when the
+   light mask with a lantern light on the critter, and a firefly companion
+   adds its own light of radius 40 around itself; the lantern item still
+   comes later. `EnteredArea` uses the map name, sent when the
    critter arrives on a map, until `trigger` objects exist. The
    loader divides Tiled's positions by 8, so the game works in world pixels.
 8. Turn on "Repeat last export on save" in Tiled so the `.tmj` in
@@ -960,6 +1037,7 @@ a legitimate shortcut.
 | 2026-11-29 | The age preset is stored per save slot as `preset` in the save (`"explorer"` or `"little-explorer"`); `""` or a value that is not a preset shows the picker on the next start. A `-preset` or `?preset=` start option wins over the saved preset and replaces it | A preset for the whole device; a start option only | Siblings share a tablet but each has a slot, and a saved pick is not asked again. The field is additive, so older saves load as "not picked yet" with no version bump and get the picker |
 | 2026-11-29 | A changed preset applies to enemies from the next spawn (map entry or nap); enemies already on the map keep their stats | Rescale the enemies on the map at once | Spawning is the only place enemy stats and `explorer_only` apply, and changing a fight midway would be confusing |
 | 2026-11-28 | Solved puzzles, opened key doors and collected keys are remembered for the playthrough; unsolved puzzles and pots start over on entering a map or napping | Everything starts over on every visit; every piece's state is kept | A solved room must stay solved and a spent key must never leave a door locked, while starting an unsolved room over is how a block pushed into a corner is freed, and pots standing again keep their hearts coming. The save keeps the solved puzzles and unlocked key doors with the inventory and picked items, so a reload never finds a key spent on a door that is locked again |
+| 2026-11-29 | Cut brambles stay cut; shallow water opens while the boots are carried | Brambles grow back on every visit; water that closes again when the boots are not carried | What opens the way stays open, as with key doors, and the save keeps the cut brambles. The Splash Boots are a key item that is never used up, so the water needs no saved state: it opens whenever the boots are carried, also on the tick they are picked up, and never closes on a critter standing in it |
 
 ## Appendix A: data format sketches
 
@@ -1018,6 +1096,11 @@ An optional `"main": true` marks a main quest; without it a quest is a side
 quest. At most one main and two side quests are active at once, and starting
 one more of a full kind is refused.
 
+A talk step may also name the companion that must follow the player and the
+time of day (`"day"` or `"night"`) it counts in; other step types take
+neither. "Scared Little Mouse" ends with
+`{"type": "talk", "npc": "pip_mouse", "companion": "firefly", "time": "night", "icon": "speech"}`.
+
 A fight step inside a quest: `{"type": "defeat", "enemy": "sulky_slime", "count": 3, "icon": "stick"}`
 
 A dialogue file:
@@ -1066,9 +1149,9 @@ Rules of a dialogue file (`internal/dialogue`):
   flags.
 - The game answers a `{"time": "day"}` or `{"time": "night"}` condition: it
   holds when it names the current time of day, and any other `time` value is
-  an error, so a typo fails loudly instead of never matching. Other conditions, such as quest
-  conditions, do not hold until their system is wired in.
-  flags; `internal/session` interprets them.
+  an error, so a typo fails loudly instead of never matching. Every other
+  condition, such as a quest or companion condition, goes to
+  `internal/session`, which interprets it.
 
 Conditions and actions (`internal/session`):
 
@@ -1079,10 +1162,14 @@ Conditions and actions (`internal/session`):
 - `"step": n` may only go with `"is": "active"`, and then the condition holds
   only while the quest is on step `n`, counted from 0. Grandma Hedgehog's
   hand-in node uses `{"quest": "missing_hat", "is": "active", "step": 2}`.
+- The condition `{"companion": id}` holds while the critter species `id` is
+  the companion following the player, and not with another companion or
+  none. Pip's hand-in node uses it with `{"time": "night"}`.
 - The action `{"startQuest": id}` starts the quest. Starting a quest that is
   unknown, active, done or whose kind is full is an error.
 - An unknown key, an unknown `is` value, a quest id that has no quest file,
-  or `step` with anything but `active` is an error naming the JSON.
+  `step` with anything but `active`, an empty `companion`, or `companion`
+  together with `quest`, `is` or `step` is an error naming the JSON.
 
 A string table (`strings/sv.json`):
 

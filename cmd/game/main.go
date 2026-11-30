@@ -12,6 +12,7 @@ import (
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/audio"
+	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
@@ -64,6 +65,10 @@ const defaultStartMap = "village"
 
 // befriendSound is the sound effect played when the critter befriends a boss.
 const befriendSound = "befriend"
+
+// bossSnack is the item the critter feeds a hungry boss, taken from the
+// inventory when the player holds one.
+const bossSnack = "berry"
 
 func main() {
 	opts := parseOptions()
@@ -122,6 +127,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	stickers, err := loadStickerImages(species)
+	if err != nil {
+		log.Fatal(err)
+	}
 	// The manager holds the start map's music until the audio device is
 	// ready: at once on the desktop, after the first tap in the browser.
 	sound := audio.NewManager(audio.NewEbitenBackend(assets.LoadMusic, assets.LoadSound))
@@ -145,11 +154,6 @@ func main() {
 		world.WithWorldArt(worldArt),
 		world.WithUIImages(uiImages),
 		world.WithAudio(sound),
-		// Befriending a boss plays its sound; unlocking its sticker in the
-		// session's inventory is a follow-up (#49).
-		world.WithBossBefriended(func(world.BossBefriended) {
-			sound.PlaySound(befriendSound)
-		}),
 	}
 	// Built in Peaceful mode when it starts on, so the start map's bosses are
 	// built hungry, as on every later map.
@@ -176,6 +180,7 @@ func main() {
 		items:    items,
 		opts:     sceneOpts,
 		species:  species,
+		stickers: stickers,
 		// One generator, seeded once from the runtime's random source,
 		// drives every wild critter for the whole run.
 		wild: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
@@ -296,6 +301,71 @@ func loadInterfaceImages() (map[string]map[string]*ebiten.Image, map[string]*ebi
 		}
 	}
 	return portraits, uiImages, nil
+}
+
+// loadStickerImages loads the sticker image of each of species, by species
+// id.
+func loadStickerImages(species []critter.Species) (map[string]*ebiten.Image, error) {
+	data, err := assets.LoadStickerImages(species)
+	if err != nil {
+		return nil, err
+	}
+	stickers := make(map[string]*ebiten.Image, len(data))
+	for id, img := range data {
+		stickers[id] = ebiten.NewImageFromImage(img)
+	}
+	return stickers, nil
+}
+
+// speciesIDs returns the ids of species in their order, the critter species
+// the session lets become the companion.
+func speciesIDs(species []critter.Species) []string {
+	ids := make([]string, len(species))
+	for i, sp := range species {
+		ids[i] = sp.ID
+	}
+	return ids
+}
+
+// showCompanion makes the session's companion, one of species, follow the
+// critter in scene, or sends the scene's companion away when the session has
+// none. A companion id that is no species in species, as a save from older
+// game data may hold, or one the scene has no art for, is logged and leaves
+// the scene without a companion; the session is left as it is.
+func showCompanion(scene *world.Scene, play *session.Session, species []critter.Species) {
+	var sp *critter.Species
+	if id, ok := play.Companion(); ok {
+		i := slices.IndexFunc(species, func(s critter.Species) bool { return s.ID == id })
+		if i < 0 {
+			log.Printf("companion %q: not a critter species; playing without a companion", id)
+		} else {
+			sp = &species[i]
+		}
+	}
+	if err := scene.SetCompanion(sp); err != nil {
+		log.Printf("%v; playing without a companion", err)
+		// The scene keeps the companion it had on an error; it must not
+		// show one the session no longer has.
+		_ = scene.SetCompanion(nil)
+	}
+}
+
+// bossOptions returns the scene options that befriend a boss in play:
+// feeding it takes a bossSnack when the player holds one, and is no less a
+// befriending without, and befriending it unlocks its sticker, reaching a
+// save point, and plays befriendSound on sound, which may be nil.
+func bossOptions(play *session.Session, sound fanfare) []world.Option {
+	return []world.Option{
+		world.WithBossFed(func() bool {
+			return play.Spend(bossSnack)
+		}),
+		world.WithBossBefriended(func(ev world.BossBefriended) {
+			play.UnlockSticker(ev.Sticker)
+			if sound != nil {
+				sound.PlaySound(befriendSound)
+			}
+		}),
+	}
 }
 
 // loadAtlas builds the helper arrow's atlas of every shipped map.
