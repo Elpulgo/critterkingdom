@@ -72,14 +72,13 @@ func (s *Scene) updateWildCritters(dt float64) {
 	}
 	s.spawner.Update(critter.World{TimeOfDay: s.timeOfDay})
 
-	byID := make(map[int]*wildCritter, len(s.wild))
-	for _, w := range s.wild {
-		byID[w.id] = w
-	}
-	var wild []*wildCritter
-	for _, z := range s.m.SpawnZones() {
-		for _, sp := range s.spawner.Present(z.ID) {
-			if w, ok := byID[sp.ID]; ok {
+	// The next list is built in the spare buffer from the current one, which
+	// then becomes the spare, so a steady tick allocates nothing.
+	wild := s.spareWild[:0]
+	for _, z := range s.m.zones {
+		s.present = s.spawner.AppendPresent(s.present[:0], z.ID)
+		for _, sp := range s.present {
+			if w := wildByID(s.wild, sp.ID); w != nil {
 				wild = append(wild, w)
 				continue
 			}
@@ -93,11 +92,24 @@ func (s *Scene) updateWildCritters(dt float64) {
 			wild = append(wild, &wildCritter{Wild: e, id: sp.ID, species: sp.Species, zone: z.ID})
 		}
 	}
+	// The old list keeps no critter the spawner has dropped alive.
+	clear(s.wild)
+	s.spareWild = s.wild[:0]
 	s.wild = wild
 
 	for _, w := range s.wild {
 		w.Update(dt, s.player.Pos)
 	}
+}
+
+// wildByID returns the critter in wild whose critter.Spawned ID is id, or nil.
+func wildByID(wild []*wildCritter, id int) *wildCritter {
+	for _, w := range wild {
+		if w.id == id {
+			return w
+		}
+	}
+	return nil
 }
 
 // openPointIn draws up to placeTries random points inside r and returns the

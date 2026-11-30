@@ -325,8 +325,12 @@ type Scene struct {
 	rng     *rand.Rand
 	// spawner decides which critters are present in the current map's
 	// zones, and wild holds the entity of each, in zone order.
-	spawner *critter.Spawner
-	wild    []*wildCritter
+	// updateWildCritters builds the next wild in spareWild, swapping the two
+	// each tick, and lists a zone's critters in present.
+	spawner   *critter.Spawner
+	wild      []*wildCritter
+	spareWild []*wildCritter
+	present   []critter.Spawned
 	// companion is the befriended critter following the critter a step
 	// behind, or nil; see SetCompanion.
 	companion *companion
