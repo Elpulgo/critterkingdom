@@ -47,7 +47,7 @@ func (s *snacker) encounter(e world.WildEncounter) {
 	s.stack.Push(minigame.NewSnackTime(s.font, e.Species, snacks, s.sounds, func(out critter.Outcome) {
 		switch out {
 		case critter.Befriended:
-			s.session.Befriend(e.Species.ID)
+			s.session.Befriend(e.Species.ID, nil, "")
 			// The scene is paused under the overlay, so the cheer plays
 			// once Snack Time closes.
 			s.scene.CheerWildCritter(e.ID)

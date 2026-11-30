@@ -378,7 +378,7 @@ func TestHUD_ABefriendedCritterShowsUpInTheStickerBookTheBackpackOpens(t *testin
 	play := session.New(defs, items)
 	g := newGame(t, play)
 
-	play.Befriend("frog")
+	play.Befriend("frog", nil, "")
 	g.tick(t, engine.Input{Menu: true})
 
 	if len(g.pushed) != 1 {
@@ -420,7 +420,7 @@ func TestHUD_AnyBefriendedCritterCanBeChosenAsCompanionFromItsStickerAndSentHome
 			play := session.New(defs, items)
 			play.SetSpecies(speciesIDs(species))
 			g := newGame(t, play)
-			play.Befriend(sp.ID)
+			play.Befriend(sp.ID, nil, "")
 
 			g.tick(t, engine.Input{Menu: true})
 			g.tick(t, tap(ui.LayoutTabbedBackpack(w, h, 1, 0).Tabs[1]))

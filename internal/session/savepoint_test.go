@@ -109,7 +109,7 @@ func TestSession_BefriendingANewSpeciesReachesASavePointThatKeepsItsSticker(t *t
 	var saves []session.State
 	s.OnSavePoint(func() { saves = append(saves, s.Snapshot()) })
 
-	s.Befriend("frog")
+	s.Befriend("frog", nil, "")
 	if len(saves) != 1 {
 		t.Fatalf("befriending the frog reached %d save points, want 1", len(saves))
 	}
@@ -118,7 +118,7 @@ func TestSession_BefriendingANewSpeciesReachesASavePointThatKeepsItsSticker(t *t
 	}
 
 	saves = nil
-	s.Befriend("frog")
+	s.Befriend("frog", nil, "")
 	if len(saves) != 0 {
 		t.Errorf("befriending the frog again, with no quest waiting, reached %d save points, want 0", len(saves))
 	}
@@ -127,8 +127,8 @@ func TestSession_BefriendingANewSpeciesReachesASavePointThatKeepsItsSticker(t *t
 func TestSession_ChangingTheCompanionIsASavePoint_RepeatingTheChoiceIsNot(t *testing.T) {
 	s := newSession(t)
 	s.SetSpecies(shippedSpecies)
-	s.Befriend("frog")
-	s.Befriend("snail")
+	s.Befriend("frog", nil, "")
+	s.Befriend("snail", nil, "")
 	var saves []session.State
 	s.OnSavePoint(func() { saves = append(saves, s.Snapshot()) })
 

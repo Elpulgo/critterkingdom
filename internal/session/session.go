@@ -139,7 +139,7 @@ func (s *Session) OnChange(fn func(quest.Change)) {
 // quest.Change the log reports (after the OnChange functions), once per quest
 // started through Do, once per sticker UnlockSticker newly unlocks, once per
 // weapon GrantWeapon newly grants, once per item Give hands over (after any
-// quest.Change it causes), once per boss sticker BefriendBoss newly unlocks
+// quest.Change it causes), once per sticker Befriend newly unlocks
 // together with its rewards (after any quest.Change they cause), and once
 // per change of companion through SetCompanion or ClearCompanion; each
 // time after the change is in place, so a Snapshot taken in fn shows it.
@@ -160,37 +160,6 @@ func (s *Session) savePoint() {
 func (s *Session) UnlockSticker(id string) bool {
 	if !s.inv.UnlockSticker(id) {
 		return false
-	}
-	s.savePoint()
-	return true
-}
-
-// BefriendBoss unlocks the boss sticker and hands over its rewards with it:
-// 1 of each catalog item in items, and the weapon when not empty. Only when
-// the sticker is new does it return true and reach exactly one save point,
-// once the sticker, the items and the weapon are all in place, so a save
-// never holds the sticker without the rewards; a sticker already unlocked
-// changes nothing and returns false, so the rewards come once. Each item
-// publishes ItemCollected, so an active collect step counts it, before that
-// save point (a quest.Change it causes reaches its own, with every reward
-// already in place). An item not in the catalog is skipped, so the sticker
-// and the other rewards are never lost. A weapon not owned yet becomes the
-// one in use; one already owned changes nothing, as with GrantWeapon.
-func (s *Session) BefriendBoss(sticker string, items []string, weapon string) bool {
-	if !s.inv.UnlockSticker(sticker) {
-		return false
-	}
-	var given []string
-	for _, id := range items {
-		if s.inv.Add(id, 1) == nil {
-			given = append(given, id)
-		}
-	}
-	if weapon != "" {
-		s.inv.GrantWeapon(weapon)
-	}
-	for _, id := range given {
-		s.bus.Publish(quest.Event{Kind: quest.ItemCollected, ID: id, N: 1})
 	}
 	s.savePoint()
 	return true
@@ -330,15 +299,42 @@ func (s *Session) deliveryFor(id, npc string) (item string, n int, ok bool) {
 	return step.Item, of, true
 }
 
-// Befriend records that the player befriended a critter of species
-// speciesID: it unlocks the species' sticker (the sticker id is the species
-// id) and publishes Befriended. The event goes out on every call, so a
-// befriend step started after the first befriending can still move on; the
-// sticker is unlocked once, through UnlockSticker, so a new one reaches a
-// save point. It returns true only when the sticker is new.
-func (s *Session) Befriend(speciesID string) (newSticker bool) {
-	newSticker = s.UnlockSticker(speciesID)
-	s.bus.Publish(quest.Event{Kind: quest.Befriended, ID: speciesID})
+// Befriend records that the player befriended the critter whose sticker id
+// is sticker, a critter species (the sticker id is the species id) or a
+// boss, and hands over what befriending it gives with the sticker: 1 of each
+// catalog item in items, and weapon when not empty. Only when the sticker is
+// new does it return true, put the sticker, the items and the weapon in
+// place together and reach exactly one save point, so a save never holds the
+// sticker without the rewards; a sticker already unlocked adds nothing and
+// reaches no save point, so the rewards come once. Each item publishes
+// ItemCollected, so an active collect step counts it, before that save point
+// (a quest.Change it causes reaches its own, with every reward already in
+// place). An item not in the catalog is skipped, so the sticker and the
+// other rewards are never lost. A weapon not owned yet becomes the one in
+// use; one already owned changes nothing, as with GrantWeapon.
+//
+// Befriended is published on every call, after that save point, so a
+// befriend step started after the first befriending can still move on. A
+// befriend step names a critter species, so for a boss the event moves no
+// quest.
+func (s *Session) Befriend(sticker string, items []string, weapon string) (newSticker bool) {
+	if s.inv.UnlockSticker(sticker) {
+		newSticker = true
+		var given []string
+		for _, id := range items {
+			if s.inv.Add(id, 1) == nil {
+				given = append(given, id)
+			}
+		}
+		if weapon != "" {
+			s.inv.GrantWeapon(weapon)
+		}
+		for _, id := range given {
+			s.bus.Publish(quest.Event{Kind: quest.ItemCollected, ID: id, N: 1})
+		}
+		s.savePoint()
+	}
+	s.bus.Publish(quest.Event{Kind: quest.Befriended, ID: sticker})
 	return newSticker
 }
 

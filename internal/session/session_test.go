@@ -223,7 +223,7 @@ func TestSession_BefriendingUnlocksTheSpeciesStickerOnceAndReportsWhetherItWasNe
 	s.Bus().Subscribe(func(e quest.Event) { events = append(events, e) })
 	befriended := quest.Event{Kind: quest.Befriended, ID: "frog"}
 
-	if !s.Befriend("frog") {
+	if !s.Befriend("frog", nil, "") {
 		t.Errorf("first Befriend(frog) = false, want true (a new sticker)")
 	}
 	if !s.Inventory().HasSticker("frog") {
@@ -233,7 +233,7 @@ func TestSession_BefriendingUnlocksTheSpeciesStickerOnceAndReportsWhetherItWasNe
 		t.Errorf("events after first Befriend = %+v, want %+v", events, want)
 	}
 
-	if s.Befriend("frog") {
+	if s.Befriend("frog", nil, "") {
 		t.Errorf("second Befriend(frog) = true, want false (sticker already unlocked)")
 	}
 	if got, want := s.Inventory().Stickers(), []string{"frog"}; !slices.Equal(got, want) {
@@ -251,13 +251,13 @@ func TestSession_BefriendingMovesTheQuestsBefriendStepOnEvenForAnAlreadyBefriend
 
 	// Befriended before the quest starts: the step that comes later must
 	// still be able to move on when the frog is befriended again.
-	s.Befriend("frog")
+	s.Befriend("frog", nil, "")
 	if err := s.Log().Start("frog_friend"); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	changes = nil
 
-	s.Befriend("frog")
+	s.Befriend("frog", nil, "")
 
 	want := []quest.Change{{Quest: "frog_friend", Kind: quest.StepAdvanced, Step: 1, Count: 0, Of: 1}}
 	if !reflect.DeepEqual(changes, want) {
@@ -514,7 +514,7 @@ func TestSession_TheChosenCompanionSurvivesSnapshotAndRestore(t *testing.T) {
 	catalog, defs := stateCatalog(t)
 	s := session.New(defs, catalog)
 	s.SetSpecies(shippedSpecies)
-	s.Befriend("frog")
+	s.Befriend("frog", nil, "")
 	if err := s.SetCompanion("frog"); err != nil {
 		t.Fatalf("SetCompanion(frog): %v", err)
 	}
@@ -755,8 +755,8 @@ func TestSession_ABossRewardIsInPlaceWithItsStickerAtEverySavePointAndCountsForT
 	var saves []session.State
 	s.OnSavePoint(func() { saves = append(saves, s.Snapshot()) })
 
-	if !s.BefriendBoss("grumbling_grub", []string{"glow_seed", "cookie"}, "sturdy_stick") {
-		t.Fatal("BefriendBoss = false for a new sticker; want true")
+	if !s.Befriend("grumbling_grub", []string{"glow_seed", "cookie"}, "sturdy_stick") {
+		t.Fatal("Befriend = false for a new sticker; want true")
 	}
 
 	if step, count, of, _ := s.Log().Progress("sleepy_tree"); step != 0 || count != 1 || of != 4 {

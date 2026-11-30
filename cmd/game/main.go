@@ -372,7 +372,7 @@ func bossOptions(play *session.Session, sound fanfare) []world.Option {
 		}),
 		world.WithBossBefriended(func(ev world.BossBefriended) {
 			reward, hasReward := bossRewards[ev.Boss]
-			newSticker := play.BefriendBoss(ev.Sticker, reward.items, reward.weapon)
+			newSticker := play.Befriend(ev.Sticker, reward.items, reward.weapon)
 			if sound == nil {
 				return
 			}
