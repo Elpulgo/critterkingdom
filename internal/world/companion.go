@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
+	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/entity"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
@@ -26,7 +27,8 @@ const (
 
 // companion is the befriended critter that walks a step behind the critter:
 // its species and the follower that moves it, and, when the scene renders,
-// the animator that plays its idle and walk.
+// the animator that plays its idle and walk. It has no health and no
+// hurt-box on purpose: no enemy or boss hazard can ever act on it.
 type companion struct {
 	species  *critter.Species
 	follower *entity.Follower
@@ -37,10 +39,12 @@ type companion struct {
 // behind, standing at the critter's feet to begin with; nil sends the
 // companion away. Choosing the species already following changes nothing. It
 // returns an error, and keeps the companion it had, when the scene renders
-// with world art that lacks sp's sprite.
+// with world art that lacks sp's sprite. A new companion starts its wait
+// before the first nip afresh.
 func (s *Scene) SetCompanion(sp *critter.Species) error {
 	if sp == nil {
 		s.companion = nil
+		s.nipper.Reset()
 		return nil
 	}
 	if s.companion != nil && s.companion.species.ID == sp.ID {
@@ -55,6 +59,7 @@ func (s *Scene) SetCompanion(sp *critter.Species) error {
 		c.animator = anim.NewAnimator(art.character)
 	}
 	s.companion = c
+	s.nipper.Reset()
 	return nil
 }
 
@@ -104,6 +109,42 @@ func (s *Scene) updateCompanion(dt float64) {
 	c.follower.Update(s.player.Pos)
 	if c.animator != nil {
 		c.animator.Update(dt, c.follower.Pos != before)
+	}
+}
+
+// updateCompanionAssist lets the companion, if any, nip an enemy while the
+// critter is awake. The candidates are the live, awake enemies of the map,
+// by the centre of their hurt-box; bosses never are. When the scene's nipper
+// says a nip is due, the enemy it picks is hit for combat.NipDamage through
+// entity.Enemy.Hit, so a nip that takes the last hit point defeats the enemy
+// and reports it like a swing does. The nipped enemy pops and hitSound
+// plays; a defeated one also poofs and poofSound plays. A nip starts no
+// hitstop.
+func (s *Scene) updateCompanionAssist() {
+	if s.companion == nil || s.health.Napping() {
+		return
+	}
+	s.nipCentres, s.nipEnemies = s.nipCentres[:0], s.nipEnemies[:0]
+	for _, e := range s.enemies {
+		if e.Defeated() || e.Asleep() {
+			continue
+		}
+		s.nipCentres = append(s.nipCentres, rectCenter(e.HurtBox()))
+		s.nipEnemies = append(s.nipEnemies, e)
+	}
+	i, ok := s.nipper.Step(s.companion.follower.Pos, s.nipCentres)
+	if !ok {
+		return
+	}
+	e := s.nipEnemies[i]
+	if !e.Hit(combat.NipDamage) {
+		return
+	}
+	s.fx.add(burstPop, rectCenter(e.HurtBox()))
+	s.playSound(hitSound)
+	if e.Defeated() {
+		s.fx.add(burstPoof, rectCenter(e.Box()))
+		s.playSound(poofSound)
 	}
 }
 

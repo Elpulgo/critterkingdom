@@ -299,6 +299,12 @@ type Scene struct {
 	// companion is the befriended critter following the critter a step
 	// behind, or nil; see SetCompanion.
 	companion *companion
+	// nipper decides when the companion nips an enemy and which, on the
+	// scene's clock; nipCentres and nipEnemies are reused by
+	// updateCompanionAssist for the candidates it hands the nipper.
+	nipper     *combat.Nipper
+	nipCentres []geom.Vec
+	nipEnemies []*entity.Enemy
 	// actors is reused by drawOrder for the things DrawWorld draws.
 	actors []actor
 	// timeOfDay decides which species are about and whether the world is
@@ -359,6 +365,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 	}
 	s.clock = s.now
 	s.health = combat.NewHealth(s.clock)
+	s.nipper = combat.NewNipper(s.clock)
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -583,8 +590,8 @@ func (s *Scene) validateVillagerArt(m *Map) error {
 // bounds the critter, the enemies and the camera, a new puzzle board is built
 // for it and the board's walls stop them, the bosses and the villagers, its
 // rooms start open and not cleared, none of its checkpoints is touched yet,
-// its npc objects replace the villagers of the map before, and its music
-// track is asked for. It tells the area sink that the critter arrived on
+// its npc objects replace the villagers of the map before, the companion's
+// wait before its next nip starts over, and its music track is asked for. It tells the area sink that the critter arrived on
 // name when arrived is true.
 func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity.Enemy, bosses []boss, arrived bool) {
 	size := m.Size()
@@ -600,6 +607,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	s.player.Walls = s.walls
 	s.player.Place(entrance)
 	s.placeCompanion()
+	s.nipper.Reset()
 	s.entrance = entrance
 	s.enemies = enemies
 	for _, e := range enemies {
@@ -770,7 +778,10 @@ func (s *Scene) startCrossfade() {
 // (see startSwing, updateEnemies and hurtCritter), each at most once per
 // tick. Each enemy a swing hits and the critter, when a hazard takes a petal,
 // get a pop of particles, and each defeated enemy a poof of flowers and
-// hearts. Each item picked up sparkles where it lay, each pot heart picked
+// hearts. While the critter is awake the companion, if any, nips the
+// nearest awake enemy near it every combat.NipInterval, with the pop and
+// sounds of a swing hit but no hitstop (see updateCompanionAssist); no
+// hazard ever acts on the companion. Each item picked up sparkles where it lay, each pot heart picked
 // up sends up hearts, and a boss befriended by a paw gets both (see pickUp,
 // pickUpRevealed and feedBoss). Every burst ages by f.DT every tick, and so
 // does the crossfade a warp or a sleep starts (see followWarp and sleep). On
@@ -855,6 +866,7 @@ func (s *Scene) Update(f engine.Frame) error {
 	}
 	s.updateEnemies(swinging)
 	s.updateBosses(swinging)
+	s.updateCompanionAssist()
 	s.updateRooms()
 	s.touchCheckpoint()
 	if s.health.Napping() {
@@ -1828,8 +1840,8 @@ func (s *Scene) BossStars() (left, total int, ok bool) {
 // else at the entrance, with full petals. Cleared rooms stay cleared; other
 // rooms open and take their fresh enemies. Every boss is rebuilt, and a
 // befriended one stays a friend. The map's puzzle board is rebuilt too, so
-// unsolved puzzles start over. Pointer walking waits for a release after the
-// nap.
+// unsolved puzzles start over, and so does the companion's wait before its
+// next nip. Pointer walking waits for a release after the nap.
 func (s *Scene) nap() error {
 	if s.now()-s.napAt < napTime {
 		s.player.Place(s.player.Pos)
@@ -1855,6 +1867,7 @@ func (s *Scene) nap() error {
 	}
 	s.player.Place(s.wakePoint())
 	s.placeCompanion()
+	s.nipper.Reset()
 	// A tapped villager is no longer walked to after a nap.
 	s.tapTarget = nil
 	s.enemies = s.napRooms(enemies)
