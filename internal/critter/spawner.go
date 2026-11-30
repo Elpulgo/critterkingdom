@@ -148,6 +148,19 @@ func (s *Spawner) Present(zoneID string) []Spawned {
 	return nil
 }
 
+// AppendPresent appends the critters in the zone, in the order they
+// appeared, to dst and returns the extended slice; it appends nothing for an
+// unknown zone. Passing a reused buffer as buf[:0] lists them without
+// allocating once the buffer is large enough.
+func (s *Spawner) AppendPresent(dst []Spawned, zoneID string) []Spawned {
+	for i := range s.zones {
+		if s.zones[i].ID == zoneID {
+			return append(dst, s.zones[i].present...)
+		}
+	}
+	return dst
+}
+
 // Remove takes the critter with the given id away, for example when it hops
 // off after Snack Time. Its slot stays empty until the zone's RespawnAfter
 // of game time has passed. An unknown id is ignored.
