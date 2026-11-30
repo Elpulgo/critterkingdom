@@ -2,11 +2,14 @@ package world
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
+	"github.com/Elpulgo/critterkingdom/internal/session"
 )
 
 // bossObject returns a boss object of the boss bossID standing at the world
@@ -433,5 +436,64 @@ func TestScene_TheStarRowStaysHiddenWhileTheTitleShowsAndIsFullOnceTheTitleHasFa
 	}
 	if got := s.bossStarsAlpha(); got != 1 {
 		t.Errorf("star row strength once the title has faded = %v; want 1", got)
+	}
+}
+
+func TestScene_FeedingTheGrubTakesABerryWhenThereIsOneAndBefriendsItEvenWithout(t *testing.T) {
+	catalog, err := inventory.ParseCatalog([]byte(`[
+		{"id": "berry", "name": {"en": "Berry", "sv": "Bär"}, "icon": "berry"}
+	]`))
+	if err != nil {
+		t.Fatalf("ParseCatalog: %v", err)
+	}
+	for _, tc := range []struct {
+		name          string
+		berries, left int
+	}{
+		{name: "two berries leave one", berries: 2, left: 1},
+		{name: "no berry still befriends", berries: 0, left: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			play := session.New(nil, catalog)
+			if tc.berries > 0 {
+				if err := play.Inventory().Add("berry", tc.berries); err != nil {
+					t.Fatalf("Add berry: %v", err)
+				}
+			}
+			// The critter spawns at (24,40), on top of the hungry Grub at
+			// (28,40).
+			load := mapsLoader(map[string][]byte{
+				"arena": roomMap(8, 4, "arena", villageStart+`,`+bossObject(2, 28, 40, "grumbling_grub"), ``),
+			})
+			var calls []string
+			s, err := NewScene(nil, load, "arena", WithPeaceful(),
+				WithBossFed(func() bool {
+					calls = append(calls, "fed")
+					return play.Spend("berry")
+				}),
+				WithBossBefriended(func(BossBefriended) {
+					calls = append(calls, "befriended")
+				}))
+			if err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+
+			if err := s.Update(pawFrame); err != nil {
+				t.Fatalf("Update: %v", err)
+			}
+			if err := s.Update(pawFrame); err != nil {
+				t.Fatalf("Update: %v", err)
+			}
+
+			if want := []string{"fed", "befriended"}; !slices.Equal(calls, want) {
+				t.Errorf("calls after two paw presses = %v, want %v", calls, want)
+			}
+			if got := play.Inventory().Count("berry"); got != tc.left {
+				t.Errorf("berries after feeding = %d, want %d", got, tc.left)
+			}
+			if !s.Boss().Friend() {
+				t.Error("the Grub is not a friend after the paw")
+			}
+		})
 	}
 }

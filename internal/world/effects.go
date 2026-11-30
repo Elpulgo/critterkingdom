@@ -19,7 +19,7 @@ const (
 	// gets something.
 	burstSparkle
 	// burstHearts is the row of hearts that rises where the critter makes a
-	// friend or picks up a heart.
+	// friend, picks up a heart or pets its companion.
 	burstHearts
 )
 

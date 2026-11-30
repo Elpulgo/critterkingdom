@@ -123,3 +123,37 @@ func TestSession_BefriendingANewSpeciesReachesASavePointThatKeepsItsSticker(t *t
 		t.Errorf("befriending the frog again, with no quest waiting, reached %d save points, want 0", len(saves))
 	}
 }
+
+func TestSession_ChangingTheCompanionIsASavePoint_RepeatingTheChoiceIsNot(t *testing.T) {
+	s := newSession(t)
+	s.SetSpecies(shippedSpecies)
+	s.Befriend("frog")
+	s.Befriend("snail")
+	var saves []session.State
+	s.OnSavePoint(func() { saves = append(saves, s.Snapshot()) })
+
+	steps := []struct {
+		name      string
+		do        func()
+		wantSaves int
+		wantSeen  string // companion the save point sees, when one is reached
+	}{
+		{"choosing the frog", func() { _ = s.SetCompanion("frog") }, 1, "frog"},
+		{"choosing the frog again", func() { _ = s.SetCompanion("frog") }, 0, ""},
+		{"switching to the snail", func() { _ = s.SetCompanion("snail") }, 1, "snail"},
+		{"a refused choice", func() { _ = s.SetCompanion("squirrel") }, 0, ""},
+		{"sending the snail home", s.ClearCompanion, 1, ""},
+		{"clearing with no companion", s.ClearCompanion, 0, ""},
+	}
+	for _, st := range steps {
+		saves = nil
+		st.do()
+		if len(saves) != st.wantSaves {
+			t.Errorf("%s reached %d save points, want %d", st.name, len(saves), st.wantSaves)
+			continue
+		}
+		if st.wantSaves > 0 && saves[0].Inventory.Companion != st.wantSeen {
+			t.Errorf("save point after %s sees companion %q, want %q", st.name, saves[0].Inventory.Companion, st.wantSeen)
+		}
+	}
+}

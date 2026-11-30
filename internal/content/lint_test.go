@@ -113,9 +113,14 @@ func lintSnacks(c content, report func(string, ...any)) {
 }
 
 // lintSpecies reports a species whose liked snack is not an item or is an
-// item not marked as a snack, or whose name or fact lacks text in a language.
+// item not marked as a snack, whose name or fact lacks text in a language,
+// whose habitat has no habitat.<id> string in a language for the sticker
+// book, or that has no sticker image for the sticker book.
 func lintSpecies(c content, sp critter.Species, report func(string, ...any)) {
 	where := "species " + sp.ID
+	if c.stickers[sp.ID] == nil {
+		report("%s: no sticker image sprites/stickers/%s.png", where, sp.ID)
+	}
 	if it, ok := c.items[sp.Likes]; !ok {
 		report("%s: likes %q is not in the item catalog", where, sp.Likes)
 	} else if !it.Snack {
@@ -127,6 +132,9 @@ func lintSpecies(c content, sp critter.Species, report func(string, ...any)) {
 		}
 		if sp.Fact[string(lang)] == "" {
 			report("%s: fact has no %s text", where, lang)
+		}
+		if key := "habitat." + sp.Habitat; c.strings[lang][key] == "" {
+			report("%s: habitat %q has no %s string %s", where, sp.Habitat, lang, key)
 		}
 	}
 }
@@ -354,6 +362,14 @@ func TestLint_ACritterOrEnemyNamingSomethingThatDoesNotExistIsReported(t *testin
 			want:     []string{`species frog: fact has no en text`},
 		},
 		{
+			name:     "critter habitat without a string in either language",
+			breakRef: func(sp *critter.Species, _ *combat.EnemyDef) { sp.Habitat = "forest" },
+			want: []string{
+				`species frog: habitat "forest" has no en string habitat.forest`,
+				`species frog: habitat "forest" has no sv string habitat.forest`,
+			},
+		},
+		{
 			name:     "enemy name without Swedish",
 			breakRef: func(_ *critter.Species, e *combat.EnemyDef) { e.Name.SV = "" },
 			want:     []string{`enemy sulky_slime: name has no sv text`},
@@ -378,6 +394,25 @@ func TestLint_ACritterOrEnemyNamingSomethingThatDoesNotExistIsReported(t *testin
 				t.Errorf("lint() =\n%q\nwant\n%q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestLint_ASpeciesWithoutAStickerImageIsReported(t *testing.T) {
+	c := loadContent(t)
+	si := slices.IndexFunc(c.critters, func(sp critter.Species) bool { return sp.ID == "frog" })
+	if si < 0 {
+		t.Fatal("the shipped data has no frog species to copy")
+	}
+	// A copy of the frog under a new id has valid texts and snack, and no
+	// sticker image is exported for it.
+	mole := c.critters[si]
+	mole.ID = "mole"
+	c.critters = append(c.critters, mole)
+	c.stickers = loadStickers(c.critters)
+
+	want := []string{`species mole: no sticker image sprites/stickers/mole.png`}
+	if got := lint(c); !slices.Equal(got, want) {
+		t.Errorf("lint() =\n%q\nwant\n%q", got, want)
 	}
 }
 

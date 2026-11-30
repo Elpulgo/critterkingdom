@@ -716,8 +716,8 @@ worried brows and a tear, and a little frown.
   `hedgehog.svg` like the fox's, not written by hand, and the rigs
   `assets/data/rigs/fox.json`, `bunny.json` and `hedgehog.json` name only
   parts those sheets have. The dialogue box shows the villagers' portraits;
-  the quest celebration still draws a placeholder head in code, and nothing
-  in the game shows a sticker yet.
+  the quest celebration still draws a placeholder head in code; the
+  backpack's Sticker Book shows the exported stickers.
 - **Coats recolour the fur parts.** A playable critter is drawn in the coat
   of the table above, its species' first coat; the title also offers grey,
   pink and yellow (the coats are listed in `internal/avatar`). For another

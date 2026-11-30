@@ -22,24 +22,32 @@ func Aim(origin, facing geom.Vec, enemies []geom.Vec) geom.Vec {
 		return geom.Vec{}
 	}
 
-	minDot := math.Cos(AimHalfAngle) - 1e-9
 	best := f
 	bestDist := math.Inf(1)
 	for _, enemy := range enemies {
+		if !InAimCone(origin, f, enemy) {
+			continue
+		}
 		to := enemy.Sub(origin)
-		dist := to.Len()
-		if dist == 0 || dist > AimRange {
-			continue
-		}
-		dir := to.Normalized()
-		dot := dir.X*f.X + dir.Y*f.Y
-		if dot < minDot {
-			continue
-		}
-		if dist < bestDist {
+		if dist := to.Len(); dist < bestDist {
 			bestDist = dist
-			best = dir
+			best = to.Normalized()
 		}
 	}
 	return best
+}
+
+// InAimCone reports whether p lies inside the aim-assist cone in front of
+// origin along facing: no farther than AimRange from origin and no more than
+// AimHalfAngle off facing. origin itself is outside the cone, and a zero
+// facing has no cone.
+func InAimCone(origin, facing, p geom.Vec) bool {
+	f := facing.Normalized()
+	to := p.Sub(origin)
+	dist := to.Len()
+	if f.IsZero() || dist == 0 || dist > AimRange {
+		return false
+	}
+	dir := to.Normalized()
+	return dir.X*f.X+dir.Y*f.Y >= math.Cos(AimHalfAngle)-1e-9
 }
