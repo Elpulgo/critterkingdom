@@ -277,10 +277,11 @@ func holds(r geom.Rect, pos geom.Vec) bool {
 }
 
 // updateRooms clears each room whose enemies have all been defeated, opening
-// its doors with the unlock chime if they were locked and telling the
-// RoomCleared sink, and locks the doors of each room the critter has walked
-// into (see shouldLock) by blocking them in the map's collision grid, with
-// the lock chime. A cleared room stays cleared for the rest of the visit.
+// its doors with the unlock chime if they were locked, telling the
+// RoomCleared sink and cheering the companion, and locks the doors of each
+// room the critter has walked into (see shouldLock) by blocking them in the
+// map's collision grid, with the lock chime. A cleared room stays cleared
+// for the rest of the visit.
 func (s *Scene) updateRooms() {
 	box := s.player.Box()
 	for i := range s.rooms {
@@ -298,6 +299,7 @@ func (s *Scene) updateRooms() {
 			if s.onRoomCleared != nil {
 				s.onRoomCleared(RoomCleared{Room: r.room.ID})
 			}
+			s.cheerCompanion()
 			continue
 		}
 		if !r.locked && s.shouldLock(r, box) {

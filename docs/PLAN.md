@@ -261,7 +261,27 @@ hard to reach). The newest one is always used.
 **Companion in fights**: your companion follows a step behind, cannot be hurt,
 and helps on its own: it nips at nearby enemies for small damage every few
 seconds, and its ability still applies (the firefly lights the room). It
-cheers when you win.
+cheers when you win. *Now:* the four tuning values are named constants in
+`internal/combat/nip.go`: `NipDamage` 1 (hit point per nip), `NipInterval`
+3 s, `NipRadius` 40 px (from the companion's feet to an enemy's hurt-box
+centre, the radius included) and `CheerRadius` 80 px (twice `NipRadius`). A
+pure `combat.Nipper` on the scene's clock picks the nearest awake enemy
+within `NipRadius`; the first nip comes 3 s after an enemy comes near, then
+one every 3 s while one stays near, and the wait starts over when none is
+near, on entering a map, on waking from a nap and when a companion is
+chosen. No nip lands while the critter naps. A nip is a real hit through
+`entity.Enemy.Hit`, with the pop and `hit_pop` sound, a poof on the last hit
+point and no hitstop, so it can defeat an enemy and clear a room. As design
+choices the companion does not nip bosses (any hit on the sulking Grub takes
+a whole star and ends the sulk, which is the child's moment), and it leaves
+enemies asleep in Peaceful mode alone until they wake. It cannot be hurt
+because it has no health and no hurt-box: no enemy or boss hazard acts on
+it. It cheers (a sparkle burst above it, the `sparkle` sound and a hop of at
+most 6 px for 1 s) at three moments: when a room is cleared, when a boss is
+befriended, and when the last nearby open-field enemy is defeated, that is
+an enemy in no room within `CheerRadius` of the critter with no other awake
+enemy left within that radius. Playtests that find it too strong should
+raise `NipInterval`, not reach for fractional hit points.
 
 **Where fights happen**: never inside the village. A few slimes at the
 meadow's edges, more in the woods, and rooms in the cave. Some cave rooms lock
@@ -564,7 +584,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [x] Player swing (three directions, mirrored), hurt and nap animations; paw logic (interact first, swing otherwise); tap-an-enemy on touch
 - [ ] Enemy framework: `enemies.json`, behaviour state machines with telegraphs; Sulky Slime, Thistle Beast, Grumpy Mushroom
 - [ ] Drops (hearts, snacks), slow petal regrowth, Big Petal item
-- [ ] Companion assist: nips at enemies, cannot be hurt, cheers
+- [x] Companion assist: nips at enemies, cannot be hurt, cheers. *Now:* it nips the nearest awake enemy within 40 px of it for 1 hit point, the first nip 3 s after the enemy comes near, never bosses or enemies asleep in Peaceful mode; nothing can hurt it; it cheers when a room is cleared, a boss is befriended or the last nearby open-field enemy is defeated, with no screen shake or flash; the tuning constants are in `internal/combat/nip.go`; see the "Now" note on "Companion in fights" in section 2.7
 - [ ] Age-preset scaling and Peaceful mode
 - [x] Hit feedback: white flash, pop particles, poof into flowers, soft sounds, a tiny hitstop
 - [ ] Quest step types "defeat N" and "clear a room"; the "Slimes in the Berry Patch" quest at the meadow's edge
