@@ -93,16 +93,20 @@ func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventor
 	for _, k := range state.Opened {
 		s.opened[k] = true
 	}
-	s.log.Listen(s.bus, func(c quest.Change) {
-		if c.Kind == quest.Completed {
-			s.giveReward(c.Reward)
-		}
-		for _, fn := range s.onChanges {
-			fn(c)
-		}
-		s.savePoint()
-	})
+	s.log.Listen(s.bus, s.changed)
 	return s
+}
+
+// changed handles one way a quest moved: on Completed it hands out the
+// reward, then it tells every OnChange function and reaches a save point.
+func (s *Session) changed(c quest.Change) {
+	if c.Kind == quest.Completed {
+		s.giveReward(c.Reward)
+	}
+	for _, fn := range s.onChanges {
+		fn(c)
+	}
+	s.savePoint()
 }
 
 // giveReward puts a finished quest's reward into the inventory: 1 of the

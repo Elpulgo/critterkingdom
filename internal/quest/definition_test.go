@@ -134,6 +134,8 @@ func TestParse_RejectsInvalidQuests(t *testing.T) {
 		{"clear without room", quest1(`{"type": "clear"}`), []string{"step 1", "room"}},
 		{"negative count", quest1(`{"type": "collect", "item": "berry", "count": -2}`), []string{"step 1", "negative count"}},
 		{"count on uncounted step", quest1(`{"type": "goto", "target": "pond", "count": 2}`), []string{"step 1", "count"}},
+		{"count_held on a collect step that is not the first", quest1(`{"type": "collect", "item": "berry", "count_held": true}`), []string{"step 1", "count_held"}},
+		{"count_held on a first step that is not a collect step", `{"id": "q", "steps": [{"type": "talk", "npc": "mole", "count_held": true}]}`, []string{"step 0", "count_held"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

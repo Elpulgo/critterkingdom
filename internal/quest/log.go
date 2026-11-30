@@ -102,6 +102,31 @@ func (l *Log) Start(id string) error {
 	return nil
 }
 
+// StartHolding starts quest id as Start does. When its first step is a
+// collect step with CountHeld, that step then counts what the player already
+// holds: held(item) is added to its counter, capped at the step's count, and
+// the quest moves on as an ItemCollected of that many would move it. The
+// returned changes hold that one move, and are empty when nothing is held or
+// the first step does not count held items. held is asked once, at the
+// accept, so an item collected afterwards is counted by its own
+// ItemCollected and never twice. On an error nothing changes and held is not
+// asked.
+func (l *Log) StartHolding(id string, held func(item string) int) ([]Change, error) {
+	if err := l.Start(id); err != nil {
+		return nil, err
+	}
+	i := l.index[id]
+	first := l.defs[i].Steps[0]
+	if first.Type != Collect || !first.CountHeld {
+		return nil, nil
+	}
+	n := held(first.Item)
+	if n <= 0 {
+		return nil, nil
+	}
+	return []Change{l.count(i, n)}, nil
+}
+
 // CanStart reports whether Start(id) would succeed now.
 func (l *Log) CanStart(id string) bool {
 	_, err := l.startable(id)
@@ -149,25 +174,33 @@ func (l *Log) Handle(e Event) []Change {
 		if p.status != Active {
 			continue
 		}
-		step := d.Steps[p.step]
-		if !step.matches(e) {
+		if !d.Steps[p.step].matches(e) {
 			continue
 		}
-		need := step.need()
-		p.count = min(p.count+e.amount(), need)
-		switch {
-		case p.count < need:
-			changes = append(changes, Change{Quest: d.ID, Kind: Progressed, Step: p.step, Count: p.count, Of: need})
-		case p.step+1 < len(d.Steps):
-			p.step++
-			p.count = 0
-			changes = append(changes, Change{Quest: d.ID, Kind: StepAdvanced, Step: p.step, Count: 0, Of: d.Steps[p.step].need()})
-		default:
-			p.status = Done
-			changes = append(changes, Change{Quest: d.ID, Kind: Completed, Step: p.step, Count: need, Of: need, Reward: d.Reward})
-		}
+		changes = append(changes, l.count(i, e.amount()))
 	}
 	return changes
+}
+
+// count adds amount to the counter of the current step of the active quest
+// at index i, capped at what the step needs, and moves the quest on when the
+// step is full. It returns how the quest moved.
+func (l *Log) count(i, amount int) Change {
+	d, p := l.defs[i], &l.state[i]
+	step := d.Steps[p.step]
+	need := step.need()
+	p.count = min(p.count+amount, need)
+	switch {
+	case p.count < need:
+		return Change{Quest: d.ID, Kind: Progressed, Step: p.step, Count: p.count, Of: need}
+	case p.step+1 < len(d.Steps):
+		p.step++
+		p.count = 0
+		return Change{Quest: d.ID, Kind: StepAdvanced, Step: p.step, Count: 0, Of: d.Steps[p.step].need()}
+	default:
+		p.status = Done
+		return Change{Quest: d.ID, Kind: Completed, Step: p.step, Count: need, Of: need, Reward: d.Reward}
+	}
 }
 
 // Status reports where quest id stands. An unknown id is NotStarted.

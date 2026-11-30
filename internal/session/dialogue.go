@@ -91,10 +91,13 @@ func (s *Session) Holds(c dialogue.Condition) (bool, error) {
 }
 
 // Do runs the dialogue action a. The one action is {"startQuest": id}, which
-// starts the quest and then reaches a save point (see OnSavePoint); when the
-// quest log refuses (an unknown, active or done
-// quest, or one whose kind is at its cap) the error from quest.Log.Start is
-// returned, wrapped. An unknown key or a missing "startQuest" is an error.
+// starts the quest and then reaches a save point (see OnSavePoint). A quest
+// whose first step is a collect step with count_held then counts the items
+// already held (see quest.Log.StartHolding), and that move is handled like
+// one the bus reports: told to the OnChange functions, with its own save
+// point. When the quest log refuses (an unknown, active or done quest, or
+// one whose kind is at its cap) the error from quest.Log.StartHolding is
+// returned, wrapped, and nothing changes. An unknown key or a missing "startQuest" is an error.
 // Every error names the action's JSON.
 func (s *Session) Do(a dialogue.Action) error {
 	var sq startQuestAction
@@ -104,10 +107,14 @@ func (s *Session) Do(a dialogue.Action) error {
 	if sq.StartQuest == nil {
 		return fmt.Errorf("action %s: no \"startQuest\"", a)
 	}
-	if err := s.log.Start(*sq.StartQuest); err != nil {
+	changes, err := s.log.StartHolding(*sq.StartQuest, s.inv.Count)
+	if err != nil {
 		return fmt.Errorf("action %s: %w", a, err)
 	}
 	s.savePoint()
+	for _, c := range changes {
+		s.changed(c)
+	}
 	return nil
 }
 
