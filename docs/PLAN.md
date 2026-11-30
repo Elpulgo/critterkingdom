@@ -145,8 +145,8 @@ Example quests for the vertical slice:
 Stickers tab (the backpack still opens on its quest page). It lists the
 critter species of `assets/critters.json` only, in that order, so its
 progress in the header reads "n/5"; quest and boss stickers (`hat_hero`,
-`pie_helper`, `grumbling_grub`) are unlocked and saved but not in the book
-yet, and there are no stickers on the house wall. A befriended critter shows
+`pie_helper`, `mouse_friend`, `grumbling_grub`) are unlocked and saved but
+not in the book yet, and there are no stickers on the house wall. A befriended critter shows
 its sticker; the others show a dark silhouette. Tapping a filled-in sticker
 opens its detail view: the sticker, the name, the habitat icon and word, the
 favourite snack's icon and name, and the fun fact. Tapping a silhouette opens
@@ -387,7 +387,15 @@ which the quest log listens on. A solved puzzle reaches the session the same
 way and is published once as `PuzzleSolved`. A paw at a wild critter goes to
 the `WithWildEncounter` sink, where `cmd/game` pushes the Snack Time overlay
 from `internal/minigame`; the right snack calls `Session.Befriend`, which
-unlocks the species' sticker and publishes `Befriended`. The World scene also
+unlocks the species' sticker and publishes `Befriended`. `Session.TalkTo`
+stamps the current companion's species and the time of day on every
+`TalkedTo`: `cmd/game` hands the scene's `TimeOfDay` to the session with
+`Session.SetTimeOfDay`, and the time of day is not saved. A quest talk step
+may name an optional `companion` and an optional `time` (`day` or `night`)
+and then only moves on a talk with that companion and at that time. The
+session also answers the `{"companion": id}` dialogue condition, which holds
+while that species is the companion; `cmd/game` answers `{"time": ...}`
+itself and passes every other condition to the session. The World scene also
 has `WithEnemyDefeated` and `WithRoomCleared` sinks, but nothing publishes
 `EnemyDefeated` or `RoomCleared` on the bus yet. The companion flows the
 other way: the button on the sticker page of the backpack calls
@@ -533,7 +541,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [x] Quest definitions, runtime state, event bus, tests for every step type
 - [ ] World items (berries, hat), pickup, inventory with icons. *Now:* Grandma's hat and five berries lie in the meadow, and walking over or pawing one picks it up into the inventory; the backpack opens with its quest page, and an inventory page there that shows the carried items with icons is left
 - [x] HUD tracker with icon and counter; helper arrow; quest page in the backpack. *Now:* the icons (berry, hat, footsteps, speech, cookie, sticker, backpack, checkmark, a star for unknown names) are placeholders drawn in code until the exported UI icons are loaded; the arrow knows targets for talk, deliver, go-to and collect steps only
-- [x] Rewards and completion fanfare. *Now:* both quests reward a cookie, which goes into the inventory, and a sticker id (`hat_hero`, `pie_helper`) that is unlocked and saved but not in the sticker book yet, which lists the critter species only; the portrait is the placeholder head with a happy face
+- [x] Rewards and completion fanfare. *Now:* every quest (these two and M4's "Scared Little Mouse") rewards a cookie, which goes into the inventory, and a sticker id (`hat_hero`, `pie_helper`, `mouse_friend`) that is unlocked and saved but not in the sticker book yet, which lists the critter species only; the portrait is the placeholder head with a happy face
 - [x] Save and load with three slots, autosave, localStorage and file stores. *Now:* the title screen (M7) picks the slot: Continue resumes the slot played last and a filled slot resumes that slot; `-slot` or `?slot=` picks it only when the title is skipped with `-title=false` or `?title=0`, and with the title shown it is ignored with a log line
 
 **Done when** "The Missing Hat" and "Berry Pie" play start to finish and survive a page reload.
@@ -544,7 +552,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [x] Critter AI: idle, hop, notice the player
 - [x] Snack Time mini-game
 - [x] Sticker Book UI; companion follows (trail) and can be petted. *Now:* the book is the backpack's Stickers page and lists the five critter species only; the spoken fact waits for #44, and of the companion abilities only the firefly's light works (the bird's pointing waits for a "Hidden things and the find quest step" item, the frog's fetching for #30); see the "Now" note in section 2.5
-- [ ] Five critters with their parts and stickers; the "Scared Little Mouse" quest
+- [x] Five critters with their parts and stickers; the "Scared Little Mouse" quest. *Now:* Pip the mouse stands in the village east of the pond, by day and by night, and offers the side quest `scared_mouse`: befriend the firefly, then talk to Pip again. That talk only counts at night with the firefly as the companion; by day, or without the firefly, Pip says what is missing. The reward is a cookie and the `mouse_friend` sticker, which is unlocked and saved but not in the sticker book, like the other quest stickers
 - [x] Sleep in bed to change time of day; night tint
 
 **Done when** all five critters can be befriended, show up in the book, and one follows you.
@@ -1041,6 +1049,11 @@ An optional `"main": true` marks a main quest; without it a quest is a side
 quest. At most one main and two side quests are active at once, and starting
 one more of a full kind is refused.
 
+A talk step may also name the companion that must follow the player and the
+time of day (`"day"` or `"night"`) it counts in; other step types take
+neither. "Scared Little Mouse" ends with
+`{"type": "talk", "npc": "pip_mouse", "companion": "firefly", "time": "night", "icon": "speech"}`.
+
 A fight step inside a quest: `{"type": "defeat", "enemy": "sulky_slime", "count": 3, "icon": "stick"}`
 
 A dialogue file:
@@ -1089,9 +1102,9 @@ Rules of a dialogue file (`internal/dialogue`):
   flags.
 - The game answers a `{"time": "day"}` or `{"time": "night"}` condition: it
   holds when it names the current time of day, and any other `time` value is
-  an error, so a typo fails loudly instead of never matching. Other conditions, such as quest
-  conditions, do not hold until their system is wired in.
-  flags; `internal/session` interprets them.
+  an error, so a typo fails loudly instead of never matching. Every other
+  condition, such as a quest or companion condition, goes to
+  `internal/session`, which interprets it.
 
 Conditions and actions (`internal/session`):
 
@@ -1102,10 +1115,14 @@ Conditions and actions (`internal/session`):
 - `"step": n` may only go with `"is": "active"`, and then the condition holds
   only while the quest is on step `n`, counted from 0. Grandma Hedgehog's
   hand-in node uses `{"quest": "missing_hat", "is": "active", "step": 2}`.
+- The condition `{"companion": id}` holds while the critter species `id` is
+  the companion following the player, and not with another companion or
+  none. Pip's hand-in node uses it with `{"time": "night"}`.
 - The action `{"startQuest": id}` starts the quest. Starting a quest that is
   unknown, active, done or whose kind is full is an error.
 - An unknown key, an unknown `is` value, a quest id that has no quest file,
-  or `step` with anything but `active` is an error naming the JSON.
+  `step` with anything but `active`, an empty `companion`, or `companion`
+  together with `quest`, `is` or `step` is an error naming the JSON.
 
 A string table (`strings/sv.json`):
 
