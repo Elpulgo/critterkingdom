@@ -67,10 +67,12 @@ func TestScene_TheCompanionArrivesWithTheCritterOnTheNextMap(t *testing.T) {
 
 func TestScene_TheCompanionWakesFromANapAtTheCrittersFeet(t *testing.T) {
 	s := newNapScene(t)
+	// The companion joins once the last petal is lost: before that it would
+	// nip away the slime that has to take the petals.
+	standUntilLastPetal(t, s)
 	if err := s.SetCompanion(&frog); err != nil {
 		t.Fatalf("SetCompanion(frog): %v", err)
 	}
-	standUntilLastPetal(t, s)
 
 	for tick := 0; s.health.Napping(); tick++ {
 		if tick == 200 {
