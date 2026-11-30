@@ -32,6 +32,58 @@ func TestSceneryKeyMapsAnimationAndBiomes(t *testing.T) {
 	}
 }
 
+// Grass, cave paths, floors and flowers vary with the cell they sit on.
+func TestSceneryKeyVariesPatternedTilesByCell(t *testing.T) {
+	for _, tc := range []struct {
+		biome, kind string
+		col, row    int
+		want        string
+	}{
+		{"village", "grass", 0, 0, "tile/outdoor/0"},
+		{"village", "grass", 3, 0, "tile/outdoor/3"},
+		{"village", "grass", 2, 1, "tile/outdoor/1"},
+		{"village", "path", 2, 1, "tile/outdoor/4"},
+		{"cave", "path", 2, 0, "tile/cave/2"},
+		{"cave", "path", 1, 1, "tile/cave/1"},
+		{"house", "floor", 1, 0, "tile/indoor/1"},
+		{"village", "flower", 0, 1, "decor/flower_pink"},
+	} {
+		if got := sceneryKey(tc.biome, tc.kind, tc.col, tc.row); got != tc.want {
+			t.Errorf("%s %s at (%d,%d): got %q, want %q", tc.biome, tc.kind, tc.col, tc.row, got, tc.want)
+		}
+	}
+}
+
+// sceneryKey runs for every visible tile every frame, so it must not
+// allocate.
+func TestLookingUpATileImageAllocatesNothing(t *testing.T) {
+	for _, tc := range []struct{ biome, kind string }{
+		{"village", "grass"},
+		{"cave", "path"},
+		{"village", "path"},
+		{"village", "water_2"},
+		{"house", "floor"},
+		{"house", "wall"},
+		{"cave", "wall"},
+		{"village", "wall"},
+		{"village", "flower"},
+		{"house", "bed"},
+	} {
+		t.Run(tc.biome+"/"+tc.kind, func(t *testing.T) {
+			col := 0
+			allocs := testing.AllocsPerRun(100, func() {
+				col++
+				if sceneryKey(tc.biome, tc.kind, col, 7) == "" {
+					t.Fatal("no key")
+				}
+			})
+			if allocs != 0 {
+				t.Errorf("got %v allocations per lookup, want 0", allocs)
+			}
+		})
+	}
+}
+
 func TestWorldArtRejectsMissingVillagerPart(t *testing.T) {
 	layout, err := anim.ParseLayout([]byte(`{"views":{"down":{"parts":[{"name":"head","image":"head.png"}]}}}`))
 	if err != nil {
