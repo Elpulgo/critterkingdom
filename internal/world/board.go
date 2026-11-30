@@ -16,6 +16,12 @@ type BoardStart struct {
 	// OpenDoors lists the Tiled object ids of doors already opened, such as
 	// key doors unlocked earlier. Such a door starts open.
 	OpenDoors []int
+	// CutBrambles lists the Tiled object ids of brambles already cut. Such a
+	// bramble starts cut.
+	CutBrambles []int
+	// Wading reports whether the critter can wade from the start, so every
+	// shallow-water cell starts as the map's own grid has it.
+	Wading bool
 }
 
 // Board holds the live state of the puzzle pieces of one map, and its own
@@ -25,8 +31,8 @@ type BoardStart struct {
 type Board struct {
 	// base is the map's own collision grid; it is never changed.
 	base *Grid
-	// walls is base plus every block, mushroom, standing pot and closed
-	// door.
+	// walls is base plus every block, mushroom, standing pot, closed door,
+	// standing bramble and, until wading, shallow-water cell.
 	walls      *Grid
 	cols, rows int
 
@@ -37,6 +43,11 @@ type Board struct {
 	switchPuzzles []string
 	doors         []door
 	pots          []pot
+	brambles      []bramble
+	// water lists the shallow-water pieces; wading reports whether they are
+	// open.
+	water  []PuzzlePiece
+	wading bool
 	// ordered lists the mushrooms and step tiles in layer order, each with
 	// the solve order of its puzzle.
 	ordered []orderedPiece
@@ -65,6 +76,12 @@ type pot struct {
 	lifted bool
 }
 
+// bramble is a bramble and whether it has been cut.
+type bramble struct {
+	piece PuzzlePiece
+	cut   bool
+}
+
 // door is a door and whether it is open.
 type door struct {
 	piece PuzzlePiece
@@ -72,8 +89,9 @@ type door struct {
 }
 
 // NewBoard builds the board of map m: blocks on their cells, pots standing,
-// doors closed except those start lists, every puzzle unsolved except those
-// start lists. A switch puzzle whose
+// doors closed and brambles standing except those start lists, shallow water
+// closed unless start says the critter wades, every puzzle unsolved except
+// those start lists. A switch puzzle whose
 // switches all carry a block in the map's own layout is solved, and reported
 // through TakeSolved, from the start.
 func NewBoard(m *Map, start BoardStart) *Board {
@@ -108,7 +126,13 @@ func NewBoard(m *Map, start BoardStart) *Board {
 			b.walls.SetSolid(p.Min.Col, p.Min.Row, true)
 		case Door:
 			b.doors = append(b.doors, door{piece: p})
-			b.setDoorCells(p, true)
+			b.setAreaCells(p, true)
+		case Bramble:
+			b.brambles = append(b.brambles, bramble{piece: p})
+			b.walls.SetSolid(p.Min.Col, p.Min.Row, true)
+		case ShallowWater:
+			b.water = append(b.water, p)
+			b.setAreaCells(p, true)
 		}
 		if p.Kind.solves() {
 			puzzles[p.Puzzle] = true
@@ -143,6 +167,12 @@ func NewBoard(m *Map, start BoardStart) *Board {
 		if i := b.doorIndex(id); i >= 0 {
 			b.openDoor(i)
 		}
+	}
+	for _, id := range start.CutBrambles {
+		b.Cut(id)
+	}
+	if start.Wading {
+		b.Wade()
 	}
 	b.checkSwitches()
 	b.openSolvedDoors()
@@ -183,9 +213,11 @@ func (b *Board) onSwitch(c Cell, id string) bool {
 }
 
 // Walls returns the board's collision grid: the map's own grid with every
-// block, every mushroom, every standing pot and every closed door solid; switches and step tiles
-// are not solid. It changes as blocks move and doors open; the map's grid is
-// never changed.
+// block, every mushroom, every standing pot, every closed door, every
+// standing bramble and, until the critter wades, every shallow-water cell
+// solid; switches and step tiles are not solid. It changes as blocks move,
+// doors open, brambles are cut and wading begins; the map's grid is never
+// changed.
 func (b *Board) Walls() *Grid {
 	return b.walls
 }
@@ -204,7 +236,8 @@ func (b *Board) BlockCell(objectID int) (Cell, bool) {
 // Push moves the block standing on from one cell the way dir points and
 // reports whether it moved. Nothing moves when from holds no block, or the
 // cell behind the block is outside the map, solid in the map's own grid, or
-// holds another block, a mushroom, a standing pot or a closed door. A block
+// holds another block, a mushroom, a standing pot, a closed door, a standing
+// bramble or shallow water the critter cannot wade yet. A block
 // may come to rest on a switch, a step tile or the cell of a lifted pot; a switch puzzle whose switches all carry a
 // block is then solved and its doors open.
 func (b *Board) Push(from Cell, dir entity.Facing) bool {
@@ -353,6 +386,59 @@ func (b *Board) Unlock(objectID int) bool {
 	return true
 }
 
+// Cut cuts the standing bramble with Tiled object id objectID and reports
+// true: its cell goes back to what the map's own grid says and stays so for
+// the life of the board. A bramble already cut, or an id that is no
+// bramble, returns false and changes nothing. Cut does not check for the
+// Snippers; whoever calls it has.
+func (b *Board) Cut(objectID int) bool {
+	for i := range b.brambles {
+		br := &b.brambles[i]
+		if br.piece.ObjectID != objectID {
+			continue
+		}
+		if br.cut {
+			return false
+		}
+		br.cut = true
+		c := br.piece.Min
+		b.walls.SetSolid(c.Col, c.Row, b.base.Solid(c.Col, c.Row))
+		return true
+	}
+	return false
+}
+
+// BrambleStanding reports whether the bramble with Tiled object id objectID
+// still stands. It is false for a cut bramble and for an id that is no
+// bramble.
+func (b *Board) BrambleStanding(objectID int) bool {
+	for _, br := range b.brambles {
+		if br.piece.ObjectID == objectID {
+			return !br.cut
+		}
+	}
+	return false
+}
+
+// Wade lets the critter wade: every shallow-water cell goes back to what the
+// map's own grid says, so a cell that is also solid there stays solid. Once
+// wading the board stays so for its life; a second call changes nothing.
+// Wade does not check for the Splash Boots; whoever calls it has.
+func (b *Board) Wade() {
+	if b.wading {
+		return
+	}
+	b.wading = true
+	for _, p := range b.water {
+		b.setAreaCells(p, false)
+	}
+}
+
+// Wading reports whether the critter can wade, so shallow water is open.
+func (b *Board) Wading() bool {
+	return b.wading
+}
+
 // TakeSolved returns the puzzle ids solved since the last call, in the order
 // they were solved, and forgets them, so each id is returned once. Puzzles
 // listed in BoardStart.Solved are never returned.
@@ -430,12 +516,12 @@ func (b *Board) openDoor(i int) {
 		return
 	}
 	d.open = true
-	b.setDoorCells(d.piece, false)
+	b.setAreaCells(d.piece, false)
 }
 
-// setDoorCells makes every cell of door p solid when closed is true, and
-// otherwise gives each back what the map's own grid says.
-func (b *Board) setDoorCells(p PuzzlePiece, closed bool) {
+// setAreaCells makes every cell of door or shallow water p solid when closed
+// is true, and otherwise gives each back what the map's own grid says.
+func (b *Board) setAreaCells(p PuzzlePiece, closed bool) {
 	for row := p.Min.Row; row <= p.Max.Row; row++ {
 		for col := p.Min.Col; col <= p.Max.Col; col++ {
 			b.walls.SetSolid(col, row, closed || b.base.Solid(col, row))

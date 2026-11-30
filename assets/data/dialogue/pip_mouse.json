@@ -1,0 +1,62 @@
+{
+  "npc": "pip_mouse",
+  "nodes": {
+    "dark_thanks": {
+      "if": [
+        {"quest": "scared_mouse", "is": "active", "step": 1},
+        {"companion": "firefly"},
+        {"time": "night"}
+      ],
+      "lines": [
+        {"text": "pip.dark.thanks.1", "face": "happy"},
+        {"text": "pip.dark.thanks.2", "face": "happy"}
+      ]
+    },
+    "dark_wait": {
+      "if": [
+        {"quest": "scared_mouse", "is": "active", "step": 1},
+        {"companion": "firefly"}
+      ],
+      "lines": [
+        {"text": "pip.dark.wait", "face": "neutral"}
+      ]
+    },
+    "dark_bring": {
+      "if": [{"quest": "scared_mouse", "is": "active", "step": 1}],
+      "lines": [
+        {"text": "pip.dark.bring.1", "face": "happy"},
+        {"text": "pip.dark.bring.2", "face": "neutral"}
+      ]
+    },
+    "dark_looking": {
+      "if": [{"quest": "scared_mouse", "is": "active"}],
+      "lines": [
+        {"text": "pip.dark.looking.1", "face": "neutral"},
+        {"text": "pip.dark.looking.2", "face": "neutral"}
+      ]
+    },
+    "dark_offer": {
+      "if": [{"quest": "scared_mouse", "is": "available"}],
+      "lines": [
+        {"text": "pip.dark.offer.1", "face": "sad"},
+        {"text": "pip.dark.offer.2", "face": "neutral"}
+      ],
+      "choices": [
+        {"text": "ui.yes",   "icon": "check", "do": [{"startQuest": "scared_mouse"}], "goto": "dark_accepted"},
+        {"text": "ui.later", "icon": "cross", "goto": "end"}
+      ]
+    },
+    "dark_accepted": {
+      "lines": [
+        {"text": "pip.dark.accepted", "face": "happy"}
+      ]
+    },
+    "start": {
+      "if": [],
+      "lines": [
+        {"text": "pip.chat.1", "face": "neutral"},
+        {"text": "pip.chat.2", "face": "happy"}
+      ]
+    }
+  }
+}

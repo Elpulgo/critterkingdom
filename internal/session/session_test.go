@@ -183,6 +183,62 @@ func TestSession_QuestItemIsShownOnlyWhileItsQuestIsActiveAndUntilPicked(t *test
 	check("quest done", shown{false, false, true})
 }
 
+func TestSession_DroppedBerryCountsTowardTheCollectStepAndIsCarried(t *testing.T) {
+	s := newSession(t, berryPieJSON)
+	if err := s.Log().Start("berry_pie"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+
+	if err := s.CollectDrop("berry"); err != nil {
+		t.Fatalf("CollectDrop(berry): %v", err)
+	}
+
+	want := []quest.Change{{Quest: "berry_pie", Kind: quest.Progressed, Step: 0, Count: 1, Of: 5}}
+	if !reflect.DeepEqual(changes, want) {
+		t.Errorf("changes = %+v, want %+v", changes, want)
+	}
+	if step, count, of, _ := s.Log().Progress("berry_pie"); step != 0 || count != 1 || of != 5 {
+		t.Errorf("Progress = step %d, %d/%d; want step 0, 1/5", step, count, of)
+	}
+	if got := s.Inventory().Count("berry"); got != 1 {
+		t.Errorf("berries held = %d, want 1", got)
+	}
+	snap := s.Snapshot()
+	if got := snap.Inventory.Items["berry"]; got != 1 {
+		t.Errorf("snapshot berries = %d, want 1", got)
+	}
+	if got := snap.Quests.Quests["berry_pie"].Count; got != 1 {
+		t.Errorf("snapshot berry_pie count = %d, want 1", got)
+	}
+	// A drop is not a map object: nothing is remembered as picked.
+	if len(snap.Picked) != 0 {
+		t.Errorf("snapshot picked = %v, want none", snap.Picked)
+	}
+}
+
+func TestSession_UnknownDropIsRefusedAndChangesNothing(t *testing.T) {
+	s := newSession(t, berryPieJSON)
+	if err := s.Log().Start("berry_pie"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+	before := s.Snapshot()
+
+	if err := s.CollectDrop("acorn"); !errors.Is(err, inventory.ErrUnknownItem) {
+		t.Errorf("CollectDrop(acorn) = %v, want ErrUnknownItem", err)
+	}
+
+	if len(changes) != 0 {
+		t.Errorf("changes = %+v, want none", changes)
+	}
+	if after := s.Snapshot(); !reflect.DeepEqual(after, before) {
+		t.Errorf("snapshot after refused drop = %+v, want unchanged %+v", after, before)
+	}
+}
+
 const frogFriendJSON = `{
 	"id": "frog_friend",
 	"giver": "grandma_hedgehog",
@@ -595,5 +651,58 @@ func TestSession_TheChosenCompanionSurvivesSnapshotAndRestore(t *testing.T) {
 	}
 	if got, ok := r.Companion(); got != "frog" || !ok {
 		t.Errorf("restored Companion() = %q, %v; want \"frog\", true", got, ok)
+	}
+}
+
+// fireflyLightJSON ends in a talk step that only counts at night with the
+// firefly as the companion.
+const fireflyLightJSON = `{
+	"id": "firefly_light",
+	"giver": "pip_mouse",
+	"title": {"en": "Firefly Light", "sv": "Eldflugeljus"},
+	"steps": [
+		{"type": "talk", "npc": "pip_mouse", "companion": "firefly", "time": "night", "icon": "speech"}
+	],
+	"reward": {"item": "cookie"}
+}`
+
+func TestSession_TalkingFinishesAStepNeedingTheFireflyAtNightOnlyWithTheFireflyAlongAtNight(t *testing.T) {
+	night := func() string { return "night" }
+	day := func() string { return "day" }
+	tests := []struct {
+		name      string
+		timeOfDay func() string // nil leaves SetTimeOfDay uncalled
+		sendHome  bool          // ClearCompanion before talking
+		want      quest.Status
+	}{
+		{"the firefly along at night", night, false, quest.Done},
+		{"the firefly along by day", day, false, quest.Active},
+		{"the firefly sent home at night", night, true, quest.Active},
+		{"the firefly along with no time of day known", nil, false, quest.Active},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSession(t, fireflyLightJSON)
+			s.SetSpecies(shippedSpecies)
+			s.Befriend("firefly")
+			if err := s.SetCompanion("firefly"); err != nil {
+				t.Fatalf("SetCompanion(firefly): %v", err)
+			}
+			if tc.sendHome {
+				s.ClearCompanion()
+			}
+			if tc.timeOfDay != nil {
+				s.SetTimeOfDay(tc.timeOfDay)
+			}
+			if err := s.Log().Start("firefly_light"); err != nil {
+				t.Fatalf("Start: %v", err)
+			}
+
+			s.TalkTo("pip_mouse")
+
+			if got := s.Log().Status("firefly_light"); got != tc.want {
+				t.Errorf("Status after talking to Pip = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

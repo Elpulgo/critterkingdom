@@ -62,6 +62,13 @@ type Step struct {
 	Critter string `json:"critter,omitempty"`
 	// Room is the room of a puzzle or clear step.
 	Room string `json:"room,omitempty"`
+	// Companion is the critter species that must be the player's companion
+	// for a talk step to count. Empty means any companion or none. Only a
+	// talk step may name one.
+	Companion string `json:"companion,omitempty"`
+	// Time is the time of day, "day" or "night", a talk step only counts
+	// in. Empty means any time. Only a talk step may name one.
+	Time string `json:"time,omitempty"`
 	// Icon is the HUD icon shown for the step.
 	Icon string `json:"icon,omitempty"`
 }
@@ -86,11 +93,19 @@ type Definition struct {
 	Reward Reward `json:"reward"`
 }
 
+// The times of day a talk step's "time" can name. They are the same values
+// as the critter package's times of day.
+const (
+	day   = "day"
+	night = "night"
+)
+
 // Parse reads one quest file and checks it for the mistakes it can show on
 // its own: a missing id, no steps, an unknown step type, a step missing an id
-// field its type needs, a negative count, and a count on a step type that is
-// not counted. An omitted count on a collect, deliver or defeat step becomes
-// 1.
+// field its type needs, a negative count, a count on a step type that is not
+// counted, a companion or time on a step that is not a talk step, and a time
+// other than "day" or "night". An omitted count on a collect, deliver or
+// defeat step becomes 1.
 func Parse(data []byte) (Definition, error) {
 	var def Definition
 	if err := json.Unmarshal(data, &def); err != nil {
@@ -146,6 +161,17 @@ func (s *Step) normalize() error {
 		if f.value == "" {
 			return fmt.Errorf("%s step missing %s", s.Type, f.name)
 		}
+	}
+	if s.Type != Talk {
+		if s.Companion != "" {
+			return fmt.Errorf("%s step does not take a companion", s.Type)
+		}
+		if s.Time != "" {
+			return fmt.Errorf("%s step does not take a time", s.Type)
+		}
+	}
+	if s.Time != "" && s.Time != day && s.Time != night {
+		return fmt.Errorf("%s step has unknown time %q, want %q or %q", s.Type, s.Time, day, night)
 	}
 	switch {
 	case s.Count < 0:

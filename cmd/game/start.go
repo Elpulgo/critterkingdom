@@ -39,6 +39,8 @@ type playthroughs struct {
 	species  []critter.Species
 	stickers map[string]*ebiten.Image
 	wild     *rand.Rand
+	// drops rolls what defeated enemies and lifted pots drop.
+	drops *rand.Rand
 	// preset is the -preset / ?preset= start option, "" when not given, and
 	// arrow the -arrow / ?arrow= one; see choosePreset and arrowEnabled.
 	preset string
@@ -133,6 +135,14 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	preset, ask := choosePreset(p.preset, loaded.preset)
 	p.talk.session = play
 	p.snack.session = play
+	// collected is told of every item the session took in from the scene; a
+	// Big Petal raises the critter's petal maximum at once. The scene exists
+	// by the time the critter can pick anything up.
+	collected := func(itemID string) {
+		if itemID == bigPetal {
+			scene.GrowMaxPetals()
+		}
+	}
 	opts := append(slices.Clip(p.opts),
 		world.WithPreset(preset),
 		world.WithCritter(c.Species, c.Colour),
@@ -141,9 +151,18 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 			func(mapName string, it world.ItemSpawn) {
 				if err := play.Collect(itemKey(mapName, it), it.ItemID); err != nil {
 					log.Printf("pick up %q (object %d on %s): %v", it.ItemID, it.ObjectID, mapName, err)
+					return
 				}
+				collected(it.ItemID)
 			},
 		),
+		world.WithDrops(p.drops, func(itemID string) {
+			if err := play.CollectDrop(itemID); err != nil {
+				log.Printf("pick up dropped %q: %v", itemID, err)
+				return
+			}
+			collected(itemID)
+		}),
 		world.WithPuzzles(
 			func(mapName, puzzleID string) bool {
 				return play.PuzzleSolved(session.PuzzleKey{Map: mapName, ID: puzzleID})
@@ -158,6 +177,17 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 			},
 			func(mapName string, objectID int) bool {
 				return play.UnlockDoor(session.ItemKey{Map: mapName, ObjectID: objectID})
+			},
+		),
+		world.WithGates(
+			func(itemID string) bool {
+				return play.Inventory().Has(itemID, 1)
+			},
+			func(mapName string, objectID int) bool {
+				return play.BrambleCut(session.ItemKey{Map: mapName, ObjectID: objectID})
+			},
+			func(mapName string, objectID int) {
+				play.CutBramble(session.ItemKey{Map: mapName, ObjectID: objectID})
 			},
 		),
 		world.WithAreaEntered(func(mapName string) {
@@ -186,6 +216,7 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	hud.sound = p.sound
 	p.talk.stack = p.stack
 	p.talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
+	play.SetTimeOfDay(func() string { return string(scene.TimeOfDay()) })
 	p.snack.stack, p.snack.scene = p.stack, scene
 	p.run.autosaver = autosaver
 	presets.scene, presets.hud = scene, hud

@@ -111,13 +111,8 @@ func (d EnemyDef) validate() error {
 	if d.TelegraphSeconds < MinTelegraph.Seconds() {
 		return fmt.Errorf("telegraphSeconds %v is below the minimum %v", d.TelegraphSeconds, MinTelegraph.Seconds())
 	}
-	for i, dr := range d.Drops {
-		if dr.Item == "" {
-			return fmt.Errorf("drop %d: empty item", i)
-		}
-		if dr.Chance <= 0 || dr.Chance > 1 {
-			return fmt.Errorf("drop %d %q: chance %v is outside (0, 1]", i, dr.Item, dr.Chance)
-		}
+	if err := validateDrops(d.Drops); err != nil {
+		return err
 	}
 	if d.LittleExplorer != nil {
 		le := d.ForPreset(PresetLittleExplorer)

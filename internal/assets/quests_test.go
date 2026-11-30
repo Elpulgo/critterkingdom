@@ -34,6 +34,15 @@ func TestLoadQuests_LoadsTheMissingHatQuestFromTheEmbeddedFiles(t *testing.T) {
 		},
 		Reward: quest.Reward{Sticker: "hat_hero", Item: "cookie"},
 	}, {
+		ID:    "scared_mouse",
+		Giver: "pip_mouse",
+		Title: quest.Text{"en": "Scared Little Mouse", "sv": "Den rädda lilla musen"},
+		Steps: []quest.Step{
+			{Type: quest.Befriend, Critter: "firefly", Icon: "sticker"},
+			{Type: quest.Talk, NPC: "pip_mouse", Companion: "firefly", Time: "night", Icon: "speech"},
+		},
+		Reward: quest.Reward{Sticker: "mouse_friend", Item: "cookie"},
+	}, {
 		ID:    "slimes_in_the_berry_patch",
 		Giver: "baker_badger",
 		Title: quest.Text{"en": "Slimes in the Berry Patch", "sv": "Surt Slem i bärlandet"},

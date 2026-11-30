@@ -154,6 +154,38 @@ func TestEmbeddedMaps_EverySpawnZoneHasASpeciesThatComesOutByDay(t *testing.T) {
 	}
 }
 
+func TestEmbeddedMaps_EverySpeciesCanBeMetOnTheVillageOrTheMeadowByDayOrByNight(t *testing.T) {
+	species, err := assets.LoadCritters()
+	if err != nil {
+		t.Fatalf("LoadCritters: %v", err)
+	}
+	if len(species) == 0 {
+		t.Fatal("LoadCritters returned no species")
+	}
+	// The playable world: the maps the critter can walk to from the start.
+	habitats := map[string]bool{}
+	for _, name := range []string{"village", "meadow"} {
+		m, err := assets.LoadMap(name)
+		if err != nil {
+			t.Fatalf("LoadMap(%s): %v", name, err)
+		}
+		for _, z := range m.SpawnZones() {
+			habitats[z.Habitat] = true
+		}
+	}
+	for i := range species {
+		sp := &species[i]
+		if !habitats[sp.Habitat] {
+			t.Errorf("species %s lives in habitat %q, but neither village nor meadow has a spawn zone of it, so it can never be met", sp.ID, sp.Habitat)
+		}
+		// Quest flags, companions and the daily visitor do not reach the
+		// spawner yet, so only the time of day can let a species out.
+		if !sp.Active(critter.World{TimeOfDay: critter.Day}) && !sp.Active(critter.World{TimeOfDay: critter.Night}) {
+			t.Errorf("species %s is about neither by day nor by night, so it can never be met", sp.ID)
+		}
+	}
+}
+
 func TestEmbeddedMaps_VillagersStartOnOpenGroundAndWanderInsideTheMapClearOfWarps(t *testing.T) {
 	for name, m := range loadEmbeddedMaps(t) {
 		size := m.Size()
@@ -189,7 +221,7 @@ func TestEmbeddedMaps_MusicIsEmptyOrAShippedLoop(t *testing.T) {
 	}
 }
 
-func TestEmbeddedMaps_VillageHasGrandmaHedgehogBakerBadgerAndMayorOwl(t *testing.T) {
+func TestEmbeddedMaps_VillageHasGrandmaHedgehogBakerBadgerMayorOwlAndPipMouse(t *testing.T) {
 	m, err := assets.LoadMap("village")
 	if err != nil {
 		t.Fatalf("LoadMap(village): %v", err)
@@ -199,7 +231,7 @@ func TestEmbeddedMaps_VillageHasGrandmaHedgehogBakerBadgerAndMayorOwl(t *testing
 		got = append(got, n.ID)
 	}
 	sort.Strings(got)
-	want := []string{"baker_badger", "grandma_hedgehog", "mayor_owl"}
+	want := []string{"baker_badger", "grandma_hedgehog", "mayor_owl", "pip_mouse"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("village villagers = %v; want %v", got, want)
 	}
@@ -218,6 +250,7 @@ func TestEmbeddedMaps_VillageJoinsTheHouseAndTheMeadowBothWays(t *testing.T) {
 	}
 	want := map[string][]string{
 		"dark_test":   {},
+		"gate_test":   {},
 		"grubroom":    {},
 		"house":       {"village/from_house"},
 		"meadow":      {"village/from_meadow"},

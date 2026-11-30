@@ -6,12 +6,17 @@ import (
 	"log"
 	"strconv"
 
+	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/quest"
 	"github.com/Elpulgo/critterkingdom/internal/save"
 	"github.com/Elpulgo/critterkingdom/internal/session"
 )
+
+// bigPetal is the catalog id of the Big Petal, the key item that raises the
+// critter's petal maximum by one for each held.
+const bigPetal = "big_petal"
 
 // brokenSuffix is added to a slot's key to name where an unreadable save in
 // that slot is kept, such as "slot1-broken".
@@ -143,6 +148,14 @@ func readSlot(store save.Store, key string, quests []quest.Definition, items *in
 	p.resume = true
 	p.autosave = true
 	return p
+}
+
+// startPetals returns the petal maximum the critter of play starts with:
+// combat.StartPetals plus one for each Big Petal in its inventory. The
+// maximum is not saved on its own; it follows from the saved inventory.
+// world.WithMaxPetals caps it at combat.MaxPetals.
+func startPetals(play *session.Session) int {
+	return combat.StartPetals + play.Inventory().Count(bigPetal)
 }
 
 // keepBroken logs why the save data under key could not be used and copies
