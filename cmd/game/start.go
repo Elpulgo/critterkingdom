@@ -166,6 +166,7 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 			markSavePoint()
 		}),
 		world.WithSwingDamage(swingDamage(play)),
+		world.WithGates(gateOpen(play, p.species)),
 	)
 	opts = append(opts, bossOptions(play, p.sound)...)
 	scene, err = startScene(p.font, loaded, opts)
