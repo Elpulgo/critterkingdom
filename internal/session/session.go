@@ -138,7 +138,8 @@ func (s *Session) OnChange(fn func(quest.Change)) {
 // on, after the ones added before it. A save point is reached once per
 // quest.Change the log reports (after the OnChange functions), once per quest
 // started through Do, once per sticker UnlockSticker newly unlocks, once per
-// weapon GrantWeapon newly grants, and once per change of companion through
+// weapon GrantWeapon newly grants, once per item Give hands over (after any
+// quest.Change it causes), and once per change of companion through
 // SetCompanion or ClearCompanion; each
 // time after the change is in place, so a Snapshot taken in fn shows it.
 func (s *Session) OnSavePoint(fn func()) {
@@ -176,6 +177,20 @@ func (s *Session) Collect(key ItemKey, itemID string) error {
 	}
 	s.picked[key] = true
 	s.bus.Publish(quest.Event{Kind: quest.ItemCollected, ID: itemID, N: 1})
+	return nil
+}
+
+// Give hands the player 1 of the catalog item itemID that comes from no map
+// object, such as a boss reward: it adds the item to the inventory, publishes
+// ItemCollected so an active collect step for it moves on, and reaches a save
+// point. An item id not in the catalog (wrapping inventory.ErrUnknownItem) is
+// an error and changes nothing.
+func (s *Session) Give(itemID string) error {
+	if err := s.inv.Add(itemID, 1); err != nil {
+		return fmt.Errorf("give: %w", err)
+	}
+	s.bus.Publish(quest.Event{Kind: quest.ItemCollected, ID: itemID, N: 1})
+	s.savePoint()
 	return nil
 }
 

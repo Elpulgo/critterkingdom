@@ -18,7 +18,8 @@ const catalogJSON = `[
 	{"id": "cookie", "name": {"en": "Cookie", "sv": "Kaka"}, "icon": "cookie"},
 	{"id": "grandmas_hat", "name": {"en": "Grandma's Hat", "sv": "Mormors hatt"}, "icon": "hat", "key": true},
 	{"id": "key", "name": {"en": "Key", "sv": "Nyckel"}, "icon": "key", "key": true},
-	{"id": "plank", "name": {"en": "Plank", "sv": "Planka"}, "icon": "plank", "key": true}
+	{"id": "plank", "name": {"en": "Plank", "sv": "Planka"}, "icon": "plank", "key": true},
+	{"id": "glow_seed", "name": {"en": "Glow Seed", "sv": "Lysfrö"}, "icon": "glow_seed", "key": true}
 ]`
 
 const berryPieJSON = `{
@@ -62,6 +63,17 @@ const fixBridgeJSON = `{
 	"steps": [
 		{"type": "collect", "item": "plank", "count": 3, "icon": "plank"},
 		{"type": "deliver", "item": "plank", "count": 3, "npc": "beaver_woodcutter", "icon": "plank"}
+	]
+}`
+
+const sleepyTreeJSON = `{
+	"id": "sleepy_tree",
+	"giver": "mayor_owl",
+	"main": true,
+	"title": {"en": "The Sleepy Tree", "sv": "Det sömniga trädet"},
+	"steps": [
+		{"type": "collect", "item": "glow_seed", "count": 4, "icon": "glow_seed"},
+		{"type": "talk", "npc": "mayor_owl", "icon": "speech"}
 	]
 }`
 
@@ -669,5 +681,67 @@ func startFixBridge(t *testing.T, s *session.Session) {
 	t.Helper()
 	if err := s.Log().Start("fix_bridge"); err != nil {
 		t.Fatalf("Start(fix_bridge): %v", err)
+	}
+}
+
+func TestSession_AGivenGlowSeedCountsTowardsTheActiveCollectStep(t *testing.T) {
+	s := newSession(t, sleepyTreeJSON)
+	if err := s.Log().Start("sleepy_tree"); err != nil {
+		t.Fatalf("Start(sleepy_tree): %v", err)
+	}
+
+	if err := s.Give("glow_seed"); err != nil {
+		t.Fatalf("Give(glow_seed): %v", err)
+	}
+
+	if step, count, of, _ := s.Log().Progress("sleepy_tree"); step != 0 || count != 1 || of != 4 {
+		t.Errorf("Progress(sleepy_tree) = step %d, %d/%d; want step 0, 1/4", step, count, of)
+	}
+	if got := s.Inventory().Count("glow_seed"); got != 1 {
+		t.Errorf("glow seeds held = %d; want 1", got)
+	}
+}
+
+func TestSession_AGivenItemIsSavedEvenWhenNoQuestIsWaitingForIt(t *testing.T) {
+	// sleepy_tree is not started, so no quest change comes with the seed.
+	s := newSession(t, sleepyTreeJSON)
+	// Each save point keeps what a save taken right then would hold.
+	var saves []session.State
+	s.OnSavePoint(func() { saves = append(saves, s.Snapshot()) })
+
+	if err := s.Give("glow_seed"); err != nil {
+		t.Fatalf("Give(glow_seed): %v", err)
+	}
+
+	if len(saves) != 1 {
+		t.Fatalf("Give reached %d save points; want 1", len(saves))
+	}
+	if got := saves[0].Inventory.Items["glow_seed"]; got != 1 {
+		t.Errorf("the save point saw %d glow seeds; want 1", got)
+	}
+}
+
+func TestSession_GivingAnItemNotInTheCatalog_ChangesNothing(t *testing.T) {
+	s := newSession(t, sleepyTreeJSON)
+	if err := s.Log().Start("sleepy_tree"); err != nil {
+		t.Fatalf("Start(sleepy_tree): %v", err)
+	}
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+	saves := 0
+	s.OnSavePoint(func() { saves++ })
+
+	if err := s.Give("acorn"); !errors.Is(err, inventory.ErrUnknownItem) {
+		t.Errorf("Give(acorn) = %v; want ErrUnknownItem", err)
+	}
+
+	if len(changes) != 0 {
+		t.Errorf("changes = %+v; want none", changes)
+	}
+	if saves != 0 {
+		t.Errorf("Give(acorn) reached %d save points; want none", saves)
+	}
+	if got := s.Inventory().Items(); len(got) != 0 {
+		t.Errorf("Items() = %v; want none", got)
 	}
 }
