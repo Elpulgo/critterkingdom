@@ -74,7 +74,7 @@ func LoadWorldArt() (world.WorldArt, error) {
 	if err != nil {
 		return world.WorldArt{}, err
 	}
-	sprites := []string{"enemies/grumbling_grub"}
+	sprites := world.BossSpriteIDs()
 	for _, sp := range species {
 		sprites = append(sprites, sp.Sprite)
 	}

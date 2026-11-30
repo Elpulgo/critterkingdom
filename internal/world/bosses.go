@@ -93,6 +93,18 @@ var bossKinds = map[string]bossKind{
 	},
 }
 
+// BossSpriteIDs lists the creature art sprite key of every registered boss,
+// so the art loader can load one without having to know the boss ids. A new
+// boss registered in bossKinds has its sprite loaded automatically; nothing
+// elsewhere needs a second edit.
+func BossSpriteIDs() []string {
+	sprites := make([]string, 0, len(bossKinds))
+	for _, kind := range bossKinds {
+		sprites = append(sprites, kind.sprite)
+	}
+	return sprites
+}
+
 // BossMarker is a boss object of the objects layer: which boss stands where
 // when the map is entered.
 type BossMarker struct {
