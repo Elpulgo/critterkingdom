@@ -512,11 +512,12 @@ World scene, built with `world.WithCritter`, in with `engine.Stack.SetBase`;
   Netlify and GitHub Pages all work as free static hosts; verify compression.
 - Build with `-trimpath -ldflags="-s -w"`; optionally try `wasm-opt -Oz` for a
   further size cut. M0 measured 18.9 MB raw and 4.4 MB with gzip -9. After
-  M6 (2026-11-30) `main.wasm` measured 26.1 MB raw and 8.53 MB with gzip -9,
-  and the whole of `build/web` 26.2 MB raw and 8.56 MB gzipped, so audio and
-  art stay embedded. `make web` ends with `make size`, which gzips every file
-  of `build/web` at the best compression and fails when the total passes the
-  10 MB budget (10,000,000 bytes, set in `tools/size/budget`), so the CI job
+  M6 (2026-11-30) `main.wasm` measured 26.1 MB raw and 8.48 MB with gzip -9,
+  and the whole of `build/web` 26.2 MB raw and 8.56 MB with Go's
+  `compress/gzip` at best compression (what `make size` counts), so audio
+  and art stay embedded. `make web` ends with `make size`, which gzips every
+  file of `build/web` at the best compression and fails when the total passes
+  the 10 MB budget (10,000,000 bytes, set in `tools/size/budget`), so the CI job
   that runs `make web` fails over it too.
 
 ### 4.5 Developer loop
