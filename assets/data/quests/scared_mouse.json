@@ -1,0 +1,10 @@
+{
+  "id": "scared_mouse",
+  "giver": "pip_mouse",
+  "title": {"en": "Scared Little Mouse", "sv": "Den rädda lilla musen"},
+  "steps": [
+    {"type": "befriend", "critter": "firefly",                                  "icon": "sticker"},
+    {"type": "talk",     "npc": "pip_mouse", "companion": "firefly", "time": "night", "icon": "speech"}
+  ],
+  "reward": {"sticker": "mouse_friend", "item": "cookie"}
+}
