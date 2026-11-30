@@ -175,6 +175,40 @@ func TestLoadPlaythrough_AnUnusableSaveIsNeverOverwrittenWithoutACopy(t *testing
 	}
 }
 
+func TestStartScene_ASavedGameStartsWithThreePetalsPlusOnePerBigPetalHeldUpToFive(t *testing.T) {
+	quests, items := shippedContent(t)
+	tests := []struct {
+		name       string
+		bigPetals  int
+		wantPetals int
+	}{
+		{name: "one Big Petal gives four", bigPetals: 1, wantPetals: 4},
+		{name: "two Big Petals give five", bigPetals: 2, wantPetals: 5},
+		{name: "four Big Petals still give five", bigPetals: 4, wantPetals: 5},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			store := save.FileStore{Dir: t.TempDir()}
+			held := session.State{Inventory: inventory.State{Items: map[string]int{"big_petal": tc.bigPetals}}}
+			// At the village's start spawn: the village has no enemies, so
+			// the scene needs no enemy definitions.
+			sg := save.SaveGame{Progress: &save.Progress{Map: "village", X: 328, Y: 312, Session: held}}
+			if err := save.Write(store, "slot1", sg); err != nil {
+				t.Fatalf("Write(slot1): %v", err)
+			}
+
+			scene, err := startScene(nil, loadPlaythrough(store, "slot1", "", quests, items), nil)
+			if err != nil {
+				t.Fatalf("startScene: %v", err)
+			}
+
+			if petals, maxPetals := scene.Petals(); petals != tc.wantPetals || maxPetals != tc.wantPetals {
+				t.Errorf("scene starts with %d of %d petals; want %d of %d", petals, maxPetals, tc.wantPetals, tc.wantPetals)
+			}
+		})
+	}
+}
+
 func TestLoadPlaythrough_TheSlotsPickedPresetComesBackOnLoad_AndSurvivesTheNextAutosave(t *testing.T) {
 	quests, items := shippedContent(t)
 	pip := save.Critter{Name: "Pip", Species: "fox", Colour: "red"}

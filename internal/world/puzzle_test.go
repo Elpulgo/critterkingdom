@@ -166,3 +166,41 @@ func TestLoadMap_RejectsAPuzzleObjectThatCannotBePlayedNamingItsID(t *testing.T)
 		})
 	}
 }
+
+func TestLoadMap_RejectsABrambleOrShallowWaterThatCannotBePlayedNamingItsID(t *testing.T) {
+	tests := []struct {
+		name    string
+		objects string
+		badID   int
+	}{
+		{"shallow_water without area", objects(
+			`{"id": 31, "type": "shallow_water", "x": 128, "y": 128, "point": true}`), 31},
+		{"shallow_water without width", objects(
+			`{"id": 31, "type": "shallow_water", "x": 128, "y": 128, "width": 0, "height": 128}`), 31},
+		{"bramble right of the map", objects(
+			cellObject(31, "bramble", 6, 1)), 31},
+		{"shallow_water reaching past the bottom of the map", objects(
+			`{"id": 31, "type": "shallow_water", "x": 128, "y": 384, "width": 128, "height": 256}`), 31},
+		{"bramble on a push block", objects(
+			cellObject(31, "push_block", 1, 1),
+			cellObject(32, "bramble", 1, 1)), 32},
+		{"shallow_water covering a pot", objects(
+			cellObject(31, "pot", 2, 1),
+			`{"id": 32, "type": "shallow_water", "x": 128, "y": 128, "width": 256, "height": 128}`), 32},
+		{"bramble in shallow water", objects(
+			`{"id": 31, "type": "shallow_water", "x": 128, "y": 128, "width": 256, "height": 128}`,
+			cellObject(32, "bramble", 2, 1)), 32},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			want := fmt.Sprintf("object %d:", tt.badID)
+			_, err := LoadMap(markerMap(``, tt.objects))
+			if err == nil {
+				t.Fatalf("LoadMap succeeded; want error containing %q", want)
+			}
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("LoadMap error = %q; want it to contain %q", err.Error(), want)
+			}
+		})
+	}
+}

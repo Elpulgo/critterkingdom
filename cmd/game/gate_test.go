@@ -115,7 +115,7 @@ func TestGateOpen_TheGlowCaveCanOnlyBeEnteredFromTheMeadowWithTheFireflyCompanio
 				}
 			}
 			scene, err := world.NewScene(nil, assets.LoadMap, "meadow",
-				world.WithEnemies(enemies), world.WithGates(gateOpen(play, species)), world.WithStartAt(start))
+				world.WithEnemies(enemies), world.WithOpenGates(gateOpen(play, species)), world.WithStartAt(start))
 			if err != nil {
 				t.Fatalf("NewScene(meadow): %v", err)
 			}
@@ -203,7 +203,7 @@ func TestGateOpen_TheBridgeToTheWoodsIsShutUntilFixTheBridgeIsDone(t *testing.T)
 				play.TalkTo("beaver_woodcutter")
 			}
 			scene, err := world.NewScene(nil, assets.LoadMap, "meadow",
-				world.WithEnemies(enemies), world.WithGates(gateOpen(play, species)), world.WithStartAt(start))
+				world.WithEnemies(enemies), world.WithOpenGates(gateOpen(play, species)), world.WithStartAt(start))
 			if err != nil {
 				t.Fatalf("NewScene(meadow): %v", err)
 			}

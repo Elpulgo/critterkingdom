@@ -2,6 +2,7 @@ package world
 
 import (
 	"image"
+	"math/rand/v2"
 	"slices"
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
@@ -269,14 +270,46 @@ func WithDoors(opened func(mapName string, objectID int) bool, unlock func(mapNa
 	}
 }
 
-// WithGates lets gates open. open is asked, every tick, whether the gate g
+// WithOpenGates lets gates open. open is asked, every tick, whether the gate g
 // of the map mapName is open now. A gate it says no to blocks its area, as a
 // locked room door does, except while the critter's feet box overlaps the
-// gate: it then closes only once the critter has left it. Without WithGates,
+// gate: it then closes only once the critter has left it. Without WithOpenGates,
 // or with open nil, every gate stays closed.
-func WithGates(open func(mapName string, g Gate) bool) Option {
+func WithOpenGates(open func(mapName string, g Gate) bool) Option {
 	return func(s *Scene) {
 		s.gateOpen = open
+	}
+}
+
+// Catalog item ids of the gating items the scene asks the holds sink of
+// WithGates about.
+const (
+	// SnippersItem is the item that cuts brambles.
+	SnippersItem = "snippers"
+	// SplashBootsItem is the item that lets the critter wade through
+	// shallow water.
+	SplashBootsItem = "splash_boots"
+)
+
+// WithGates lets brambles be cut and shallow water be waded. holds is asked
+// whether the critter carries the catalog item itemID, SnippersItem or
+// SplashBootsItem. A paw with a standing bramble in front cuts it only when
+// holds(SnippersItem) says yes; the Snippers are not used up, and onCut is
+// then called once with the map's name and the bramble's Tiled object id.
+// Shallow water opens when the critter enters a map or wakes from a nap
+// while holds(SplashBootsItem) says yes, and on the first tick on the map
+// it says yes, such as the tick the boots are picked up; it then stays open
+// until the critter leaves the map. cut is asked, each time the critter
+// enters a map or wakes from a nap, whether the bramble with Tiled object id
+// objectID on the map mapName is already cut; such a bramble starts cut and
+// is not reported to onCut again. Without WithGates, or with holds nil,
+// brambles and shallow water always block; with cut nil every bramble
+// starts standing, and with onCut nil nobody is told of a cut.
+func WithGates(holds func(itemID string) bool, cut func(mapName string, objectID int) bool, onCut func(mapName string, objectID int)) Option {
+	return func(s *Scene) {
+		s.gateHolds = holds
+		s.brambleCut = cut
+		s.onBrambleCut = onCut
 	}
 }
 
@@ -291,5 +324,42 @@ func WithStartAt(pos geom.Vec) Option {
 	return func(s *Scene) {
 		s.startAt = pos
 		s.resume = true
+	}
+}
+
+// WithDrops lets defeated enemies leave things behind: on the tick an enemy
+// is defeated, its definition's drop table is rolled with rng (see
+// combat.RollDrops) and each dropped item lies where the enemy stood until
+// the critter walks over it or leaves the map. A heart restores one petal;
+// every other item id is handed to picked, once, when the critter walks over
+// it. Without WithDrops, or with a nil rng, nothing is rolled or shown.
+func WithDrops(rng *rand.Rand, picked func(itemID string)) Option {
+	return func(s *Scene) {
+		s.dropRNG = rng
+		s.dropPicked = picked
+	}
+}
+
+// WithPots gives the scene the drop table a pot without holds rolls when the
+// critter lifts it, with the WithDrops generator; each item rolled lies on
+// the pot's cell, where a pot's holds would be (see Scene.lift). Without
+// WithPots, or without WithDrops, a pot without holds hides nothing.
+func WithPots(drops []combat.Drop) Option {
+	return func(s *Scene) {
+		s.potDrops = drops
+	}
+}
+
+// WithMaxPetals starts the critter with a petal maximum of n, and as many
+// petals, n clamped to combat.StartPetals..combat.MaxPetals. Without it the
+// critter starts with combat.StartPetals.
+func WithMaxPetals(n int) Option {
+	return func(s *Scene) {
+		n = min(max(n, combat.StartPetals), combat.MaxPetals)
+		s.health = combat.NewHealth(s.clock)
+		for s.health.Max() < n {
+			s.health.GrowMax()
+		}
+		s.health.Heal(n)
 	}
 }

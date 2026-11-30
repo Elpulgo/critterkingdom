@@ -10,7 +10,7 @@
   "tilewidth": 128,
   "tileheight": 128,
   "nextlayerid": 7,
-  "nextobjectid": 178,
+  "nextobjectid": 180,
   "properties": [
     {
       "name": "biome",
@@ -6688,6 +6688,42 @@
           "name": "sulky_slime",
           "type": "enemy",
           "x": 2496,
+          "y": 384,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "enemy",
+              "type": "string",
+              "value": "sulky_slime"
+            }
+          ]
+        },
+        {
+          "id": 178,
+          "name": "sulky_slime",
+          "type": "enemy",
+          "x": 2112,
+          "y": 384,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "enemy",
+              "type": "string",
+              "value": "sulky_slime"
+            }
+          ]
+        },
+        {
+          "id": 179,
+          "name": "sulky_slime",
+          "type": "enemy",
+          "x": 2880,
           "y": 384,
           "width": 0,
           "height": 0,

@@ -26,12 +26,14 @@ const (
 	isDone       = "done"
 )
 
-// questCondition is a dialogue condition such as
-// {"quest": "missing_hat", "is": "active", "step": 2}.
-type questCondition struct {
-	Quest *string `json:"quest"`
-	Is    *string `json:"is"`
-	Step  *int    `json:"step"`
+// sessionCondition is a dialogue condition the session answers: a quest
+// condition such as {"quest": "missing_hat", "is": "active", "step": 2}, or a
+// companion condition such as {"companion": "firefly"}.
+type sessionCondition struct {
+	Quest     *string `json:"quest"`
+	Is        *string `json:"is"`
+	Step      *int    `json:"step"`
+	Companion *string `json:"companion"`
 }
 
 // startQuestAction is a dialogue action such as {"startQuest": "missing_hat"}.
@@ -39,8 +41,15 @@ type startQuestAction struct {
 	StartQuest *string `json:"startQuest"`
 }
 
-// Holds reports whether the dialogue condition c holds now. The one
-// condition is {"quest": id, "is": s}, with s one of:
+// Holds reports whether the dialogue condition c holds now. A condition is
+// one of two kinds.
+//
+// {"companion": id} holds while the critter species id is the companion
+// following the player, and not with another companion or none. An empty
+// id, or "companion" together with "quest", "is" or "step", is an error
+// naming the condition's JSON.
+//
+// {"quest": id, "is": s} asks about a quest, with s one of:
 //
 //   - "not_started": the quest has not been started
 //   - "available": not started, and the quest log has room to start it
@@ -52,9 +61,12 @@ type startQuestAction struct {
 // "active", a negative step, or a quest id not among the session's quest
 // definitions is an error naming the condition's JSON.
 func (s *Session) Holds(c dialogue.Condition) (bool, error) {
-	var qc questCondition
+	var qc sessionCondition
 	if err := decodeStrict(c, &qc); err != nil {
 		return false, fmt.Errorf("condition %s: %w", c, err)
+	}
+	if qc.Companion != nil {
+		return s.holdsCompanion(c, qc)
 	}
 	if qc.Quest == nil {
 		return false, fmt.Errorf("condition %s: no \"quest\"", c)
@@ -88,6 +100,18 @@ func (s *Session) Holds(c dialogue.Condition) (bool, error) {
 		return ok && step == *qc.Step, nil
 	}
 	return false, fmt.Errorf("condition %s: unknown \"is\" value %q", c, *qc.Is)
+}
+
+// holdsCompanion answers the companion condition qc, decoded from c.
+func (s *Session) holdsCompanion(c dialogue.Condition, qc sessionCondition) (bool, error) {
+	if qc.Quest != nil || qc.Is != nil || qc.Step != nil {
+		return false, fmt.Errorf("condition %s: \"companion\" goes with no other key", c)
+	}
+	if *qc.Companion == "" {
+		return false, fmt.Errorf("condition %s: empty \"companion\"", c)
+	}
+	current, ok := s.inv.Companion()
+	return ok && current == *qc.Companion, nil
 }
 
 // Do runs the dialogue action a. The one action is {"startQuest": id}, which

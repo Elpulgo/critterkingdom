@@ -14,6 +14,8 @@ const (
 	stepTileType     = "step_tile"
 	potType          = "pot"
 	doorType         = "door"
+	brambleType      = "bramble"
+	shallowWaterType = "shallow_water"
 )
 
 // Properties of the puzzle objects.
@@ -60,6 +62,10 @@ const (
 	Pot
 	// Door closes off cells until its puzzle is solved or a key opens it.
 	Door
+	// Bramble closes off its cell until it is cut.
+	Bramble
+	// ShallowWater closes off cells until the critter can wade.
+	ShallowWater
 )
 
 // pieceTypes holds the Tiled object type of each kind.
@@ -71,6 +77,8 @@ var pieceTypes = [...]string{
 	StepTile:     stepTileType,
 	Pot:          potType,
 	Door:         doorType,
+	Bramble:      brambleType,
+	ShallowWater: shallowWaterType,
 }
 
 // pieceKind returns the kind whose Tiled object type is typ, and false when
@@ -99,7 +107,13 @@ func (k PieceKind) solves() bool {
 
 // solid reports whether a piece of kind k blocks movement while it stands.
 func (k PieceKind) solid() bool {
-	return k == PushBlock || k == Mushroom || k == Pot || k == Door
+	return k == PushBlock || k == Mushroom || k == Pot || k == Door || k == Bramble || k == ShallowWater
+}
+
+// covers reports whether a piece of kind k occupies every cell its rectangle
+// covers rather than the one cell under its centre.
+func (k PieceKind) covers() bool {
+	return k == Door || k == ShallowWater
 }
 
 // PuzzlePiece is a puzzle object of the objects layer.
@@ -109,9 +123,9 @@ type PuzzlePiece struct {
 	// Kind is what the piece is.
 	Kind PieceKind
 	// Min and Max are the first and last cell the piece occupies, both
-	// inclusive. Every piece but a door occupies the one cell under the
-	// centre of its rectangle, so Min == Max; a door occupies every cell its
-	// rectangle covers.
+	// inclusive. Every piece but a door and shallow water occupies the one
+	// cell under the centre of its rectangle, so Min == Max; a door and
+	// shallow water occupy every cell their rectangle covers.
 	Min, Max Cell
 	// Puzzle ties the piece to the other pieces of its puzzle, from the
 	// string property puzzle; "" when absent (a push block or pot that
@@ -140,8 +154,9 @@ func (m *Map) Puzzles() []PuzzlePiece {
 // of cols x rows cells of tile world pixels. It returns an error naming the
 // object id for a piece outside the map, a switch, mushroom, painting or step
 // tile without a puzzle, a mushroom or step tile whose order is not a whole
-// number of at least 1, a mushroom whose colour is not known, and a door
-// without an area or with both or neither of key and puzzle. Rules that need
+// number of at least 1, a mushroom whose colour is not known, a door or
+// shallow water without an area, and a door with both or neither of key and
+// puzzle. Rules that need
 // the other pieces of the map are checked by checkPuzzles.
 func readPiece(o Object, k PieceKind, cols, rows int, tile float64) (PuzzlePiece, error) {
 	p := PuzzlePiece{
@@ -150,9 +165,9 @@ func readPiece(o Object, k PieceKind, cols, rows int, tile float64) (PuzzlePiece
 		Puzzle:   o.Properties.String(puzzleProperty),
 	}
 	area := o.Rect()
-	if k == Door {
+	if k.covers() {
 		if o.W <= 0 || o.H <= 0 {
-			return PuzzlePiece{}, fmt.Errorf("%s object %d: door has size %vx%v; want a rectangle with positive width and height", objectsLayer, o.ID, o.W, o.H)
+			return PuzzlePiece{}, fmt.Errorf("%s object %d: %s has size %vx%v; want a rectangle with positive width and height", objectsLayer, o.ID, k, o.W, o.H)
 		}
 		g := Grid{TileSize: tile}
 		c0, r0, c1, r1 := g.cellRange(area)

@@ -26,7 +26,7 @@ const (
 )
 
 // Gate is an area of a map that blocks the way while it is closed. Whether it
-// is open is the game's answer, given to the scene with WithGates.
+// is open is the game's answer, given to the scene with WithOpenGates.
 type Gate struct {
 	// ObjectID is the gate's Tiled object id, unique within the map.
 	ObjectID int
@@ -88,7 +88,7 @@ func (s *Scene) resetGates() {
 	}
 }
 
-// updateGates asks the WithGates answer of each gate of the current map and
+// updateGates asks the WithOpenGates answer of each gate of the current map and
 // opens the closed ones it says are open. It closes, by blocking its cells in
 // the scene's walls, each open one it says is closed, unless the critter's
 // feet box overlaps one of those cells: that gate waits, open, until the

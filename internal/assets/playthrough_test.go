@@ -1,6 +1,7 @@
 package assets_test
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -16,12 +17,32 @@ import (
 // as the game drives it.
 
 // playthrough is one session over the embedded content, with every
-// Completed change the session reported.
+// Completed change the session reported. timeOfDay stands in for the
+// scene's clock: it answers the dialogues' {"time": ...} conditions and is
+// the session's time-of-day source, and starts as "day" like every load.
 type playthrough struct {
 	s         *session.Session
 	dialogues map[string]*dialogue.Dialogue
 	meadow    *world.Map
 	completed []quest.Change
+	timeOfDay string
+}
+
+// Holds answers a dialogue condition as the game's talker does: a `time`
+// condition from the playthrough's time of day, every other one from the
+// session.
+func (p *playthrough) Holds(c dialogue.Condition) (bool, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(c, &fields); err == nil {
+		if raw, ok := fields["time"]; ok {
+			var want string
+			if err := json.Unmarshal(raw, &want); err != nil {
+				return false, err
+			}
+			return want == p.timeOfDay, nil
+		}
+	}
+	return p.s.Holds(c)
 }
 
 func newPlaythrough(t *testing.T) *playthrough {
@@ -42,7 +63,8 @@ func newPlaythrough(t *testing.T) *playthrough {
 	if err != nil {
 		t.Fatalf("LoadMap(meadow): %v", err)
 	}
-	p := &playthrough{s: session.New(defs, catalog), dialogues: dialogues, meadow: meadow}
+	p := &playthrough{s: session.New(defs, catalog), dialogues: dialogues, meadow: meadow, timeOfDay: "day"}
+	p.s.SetTimeOfDay(func() string { return p.timeOfDay })
 	p.s.OnChange(func(c quest.Change) {
 		if c.Kind == quest.Completed {
 			p.completed = append(p.completed, c)
@@ -57,7 +79,7 @@ func newPlaythrough(t *testing.T) *playthrough {
 // key of the conversation's first line.
 func (p *playthrough) talk(t *testing.T, npc string) string {
 	t.Helper()
-	r, err := dialogue.Start(p.dialogues[npc], p.s, p.s)
+	r, err := dialogue.Start(p.dialogues[npc], p, p.s)
 	if err != nil {
 		t.Fatalf("talk to %s: Start: %v", npc, err)
 	}
@@ -151,7 +173,7 @@ func TestPlaythrough_BakerBadgersBerryPiePlaysFromTheOfferToDone(t *testing.T) {
 	if got := p.s.Log().Status("berry_pie"); got != quest.Done {
 		t.Fatalf("berry_pie after handing in = %v, want Done", got)
 	}
-	wantOpening(t, baker, p.talk(t, baker), "baker.chat.1")
+	wantOpening(t, baker, p.talk(t, baker), "baker.slimes.offer.1")
 
 	if got := p.s.Inventory().Count("berry"); got != 5 {
 		t.Errorf("berries held = %d, want 5", got)
@@ -242,5 +264,114 @@ func TestPlaythrough_BeaverWoodcuttersFixTheBridgeTakesTheThreeMeadowPlanksAndOp
 	}
 	if len(bridges) != 1 || bridges[0].Quest != "fix_bridge" {
 		t.Fatalf("meadow quest gates = %+v, want one, opened by fix_bridge", bridges)
+	}
+}
+
+func TestPlaythrough_BakerBadgersSlimesInTheBerryPatchPlaysFromTheOfferToDone(t *testing.T) {
+	p := newPlaythrough(t)
+	const baker, slimes = "baker_badger", "slimes_in_the_berry_patch"
+
+	// Berry Pie comes first: the slime quest is only offered once it is done.
+	p.talk(t, baker)
+	p.collectAll(t, "berry")
+	p.talk(t, baker)
+	if got := p.s.Log().Status("berry_pie"); got != quest.Done {
+		t.Fatalf("berry_pie after handing in = %v, want Done", got)
+	}
+
+	wantOpening(t, baker, p.talk(t, baker), "baker.slimes.offer.1")
+	if got := p.s.Log().Status(slimes); got != quest.Active {
+		t.Fatalf("%s after saying yes = %v, want Active", slimes, got)
+	}
+	wantOpening(t, baker, p.talk(t, baker), "baker.slimes.looking")
+
+	n := 0
+	for _, e := range p.meadow.Enemies() {
+		if e.EnemyID != "sulky_slime" {
+			continue
+		}
+		p.s.DefeatEnemy(e.EnemyID)
+		n++
+		if n == 2 {
+			if step, count, of, _ := p.s.Log().Progress(slimes); step != 0 || count != 2 || of != 3 {
+				t.Fatalf("after two slimes progress = step %d, %d/%d; want step 0, 2/3", step, count, of)
+			}
+			wantOpening(t, baker, p.talk(t, baker), "baker.slimes.looking")
+		}
+	}
+	if n != 3 {
+		t.Fatalf("the meadow holds %d sulky_slime objects, want 3", n)
+	}
+
+	wantOpening(t, baker, p.talk(t, baker), "baker.slimes.done.1")
+	if got := p.s.Log().Status(slimes); got != quest.Done {
+		t.Fatalf("%s after handing in = %v, want Done", slimes, got)
+	}
+	wantOpening(t, baker, p.talk(t, baker), "baker.chat.1")
+
+	want := []quest.Change{
+		{Quest: "berry_pie", Kind: quest.Completed, Step: 1, Count: 1, Of: 1, Reward: quest.Reward{Sticker: "pie_helper", Item: "cookie"}},
+		{Quest: slimes, Kind: quest.Completed, Step: 1, Count: 1, Of: 1, Reward: quest.Reward{Sticker: "slime_calmer", Item: "cookie"}},
+	}
+	if !reflect.DeepEqual(p.completed, want) {
+		t.Errorf("Completed changes = %+v, want %+v", p.completed, want)
+	}
+}
+
+func TestPlaythrough_PipsScaredMouseIsHandedInOnlyAtNightWithTheBefriendedFireflyAlong(t *testing.T) {
+	p := newPlaythrough(t)
+	const pip = "pip_mouse"
+	species, err := assets.LoadCritters()
+	if err != nil {
+		t.Fatalf("LoadCritters: %v", err)
+	}
+	ids := make([]string, len(species))
+	for i, sp := range species {
+		ids[i] = sp.ID
+	}
+	p.s.SetSpecies(ids)
+	wantStep := func(want int) {
+		t.Helper()
+		if got := p.s.Log().Status("scared_mouse"); got != quest.Active {
+			t.Fatalf("scared_mouse = %v, want Active", got)
+		}
+		if step, _, _, _ := p.s.Log().Progress("scared_mouse"); step != want {
+			t.Fatalf("scared_mouse is on step %d, want %d", step, want)
+		}
+	}
+
+	wantOpening(t, pip, p.talk(t, pip), "pip.dark.offer.1")
+	wantStep(0)
+
+	p.timeOfDay = "night"
+	p.s.Befriend("firefly", nil, "")
+	wantStep(1)
+
+	wantOpening(t, pip, p.talk(t, pip), "pip.dark.bring.1")
+	wantStep(1)
+
+	if err := p.s.SetCompanion("firefly"); err != nil {
+		t.Fatalf("SetCompanion(firefly): %v", err)
+	}
+	p.timeOfDay = "day"
+	wantOpening(t, pip, p.talk(t, pip), "pip.dark.wait")
+	wantStep(1)
+
+	p.timeOfDay = "night"
+	wantOpening(t, pip, p.talk(t, pip), "pip.dark.thanks.1")
+	if got := p.s.Log().Status("scared_mouse"); got != quest.Done {
+		t.Fatalf("scared_mouse after handing in = %v, want Done", got)
+	}
+	wantOpening(t, pip, p.talk(t, pip), "pip.chat.1")
+
+	if !p.s.Inventory().HasSticker("mouse_friend") {
+		t.Error("the mouse_friend sticker is not unlocked after the quest")
+	}
+	if got := p.s.Inventory().Count("cookie"); got != 1 {
+		t.Errorf("cookies held = %d, want 1", got)
+	}
+	want := []quest.Change{{Quest: "scared_mouse", Kind: quest.Completed, Step: 1, Count: 1, Of: 1, Reward: quest.Reward{Sticker: "mouse_friend", Item: "cookie"}}}
+	if !reflect.DeepEqual(p.completed, want) {
+		t.Errorf("Completed changes = %+v, want %+v", p.completed, want)
 	}
 }

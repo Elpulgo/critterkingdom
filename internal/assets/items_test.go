@@ -20,7 +20,7 @@ func TestLoadItems_ShippedCatalogNamesEveryItemInBothLanguagesWithAnIcon(t *test
 			t.Errorf("item %q = %+v; want en and sv names and an icon", it.ID, it)
 		}
 	}
-	want := []string{"berry", "cookie", "nut", "grandmas_hat", "key", "lantern", "glow_seed", "glow_hat", "plank"}
+	want := []string{"berry", "cookie", "nut", "grandmas_hat", "key", "lantern", "glow_seed", "glow_hat", "plank", "big_petal", "snippers", "splash_boots"}
 	if len(ids) != len(want) {
 		t.Fatalf("item ids = %v; want %v", ids, want)
 	}
@@ -64,6 +64,12 @@ func TestLoadItems_ShippedCatalogNamesEveryItemInBothLanguagesWithAnIcon(t *test
 	wantGlowHat := inventory.Item{ID: "glow_hat", Name: inventory.Name{EN: "Glow Hat", SV: "Lyshatt"}, Icon: "hat"}
 	if !ok || glowHat != wantGlowHat {
 		t.Errorf("Item(glow_hat) = %+v, %v; want %+v, true", glowHat, ok, wantGlowHat)
+	}
+
+	petal, ok := c.Item("big_petal")
+	wantPetal := inventory.Item{ID: "big_petal", Name: inventory.Name{EN: "Big Petal", SV: "Stort kronblad"}, Icon: "petal_full", Key: true}
+	if !ok || petal != wantPetal {
+		t.Errorf("Item(big_petal) = %+v, %v; want %+v, true", petal, ok, wantPetal)
 	}
 
 	if it, ok := c.Item("nope"); ok {

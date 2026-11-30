@@ -176,6 +176,38 @@ func TestEmbeddedMaps_EverySpawnZoneHasASpeciesThatComesOutByDay(t *testing.T) {
 	}
 }
 
+func TestEmbeddedMaps_EverySpeciesCanBeMetOnTheVillageOrTheMeadowByDayOrByNight(t *testing.T) {
+	species, err := assets.LoadCritters()
+	if err != nil {
+		t.Fatalf("LoadCritters: %v", err)
+	}
+	if len(species) == 0 {
+		t.Fatal("LoadCritters returned no species")
+	}
+	// The playable world: the maps the critter can walk to from the start.
+	habitats := map[string]bool{}
+	for _, name := range []string{"village", "meadow"} {
+		m, err := assets.LoadMap(name)
+		if err != nil {
+			t.Fatalf("LoadMap(%s): %v", name, err)
+		}
+		for _, z := range m.SpawnZones() {
+			habitats[z.Habitat] = true
+		}
+	}
+	for i := range species {
+		sp := &species[i]
+		if !habitats[sp.Habitat] {
+			t.Errorf("species %s lives in habitat %q, but neither village nor meadow has a spawn zone of it, so it can never be met", sp.ID, sp.Habitat)
+		}
+		// Quest flags, companions and the daily visitor do not reach the
+		// spawner yet, so only the time of day can let a species out.
+		if !sp.Active(critter.World{TimeOfDay: critter.Day}) && !sp.Active(critter.World{TimeOfDay: critter.Night}) {
+			t.Errorf("species %s is about neither by day nor by night, so it can never be met", sp.ID)
+		}
+	}
+}
+
 func TestEmbeddedMaps_VillagersStartOnOpenGroundAndWanderInsideTheMapClearOfWarps(t *testing.T) {
 	for name, m := range loadEmbeddedMaps(t) {
 		size := m.Size()
@@ -211,7 +243,7 @@ func TestEmbeddedMaps_MusicIsEmptyOrAShippedLoop(t *testing.T) {
 	}
 }
 
-func TestEmbeddedMaps_VillageHasGrandmaHedgehogBakerBadgerAndMayorOwl(t *testing.T) {
+func TestEmbeddedMaps_VillageHasGrandmaHedgehogBakerBadgerMayorOwlAndPipMouse(t *testing.T) {
 	m, err := assets.LoadMap("village")
 	if err != nil {
 		t.Fatalf("LoadMap(village): %v", err)
@@ -221,7 +253,7 @@ func TestEmbeddedMaps_VillageHasGrandmaHedgehogBakerBadgerAndMayorOwl(t *testing
 		got = append(got, n.ID)
 	}
 	sort.Strings(got)
-	want := []string{"baker_badger", "grandma_hedgehog", "mayor_owl"}
+	want := []string{"baker_badger", "grandma_hedgehog", "mayor_owl", "pip_mouse"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("village villagers = %v; want %v", got, want)
 	}
@@ -240,6 +272,7 @@ func TestEmbeddedMaps_VillageJoinsTheHouseAndTheMeadowBothWays(t *testing.T) {
 	}
 	want := map[string][]string{
 		"dark_test":   {},
+		"gate_test":   {},
 		"glow_cave":   {"meadow/from_cave"},
 		"grubroom":    {},
 		"house":       {"village/from_house"},
@@ -283,7 +316,16 @@ func TestEmbeddedMaps_MeadowAndTestRoomHoldEveryEnemyAndStartAScene(t *testing.T
 	if err != nil {
 		t.Fatalf("LoadEnemies: %v", err)
 	}
-	for _, name := range []string{"meadow", "testroom"} {
+	cases := []struct {
+		name string
+		want []string
+	}{
+		// The meadow's three slimes are the ones "Slimes in the Berry Patch" asks for.
+		{"meadow", []string{"grumpy_mushroom", "sulky_slime", "sulky_slime", "sulky_slime", "thistle_beast"}},
+		{"testroom", []string{"grumpy_mushroom", "sulky_slime", "thistle_beast"}},
+	}
+	for _, tc := range cases {
+		name := tc.name
 		t.Run(name, func(t *testing.T) {
 			m, err := assets.LoadMap(name)
 			if err != nil {
@@ -294,9 +336,8 @@ func TestEmbeddedMaps_MeadowAndTestRoomHoldEveryEnemyAndStartAScene(t *testing.T
 				ids = append(ids, e.EnemyID)
 			}
 			sort.Strings(ids)
-			want := []string{"grumpy_mushroom", "sulky_slime", "thistle_beast"}
-			if !reflect.DeepEqual(ids, want) {
-				t.Errorf("enemies = %v; want one of each, %v", ids, want)
+			if !reflect.DeepEqual(ids, tc.want) {
+				t.Errorf("enemies = %v; want %v", ids, tc.want)
 			}
 			if _, err := world.NewScene(nil, assets.LoadMap, name, world.WithEnemies(defs)); err != nil {
 				t.Errorf("NewScene(%s) with the embedded enemies: %v", name, err)
@@ -307,7 +348,7 @@ func TestEmbeddedMaps_MeadowAndTestRoomHoldEveryEnemyAndStartAScene(t *testing.T
 
 func TestEmbeddedMaps_OnLittleExplorerTheMeadowKeepsItsSlimeAndTheTestRoomItsSlimeAndMushroom(t *testing.T) {
 	want := map[string][]string{
-		"meadow":   {"sulky_slime"},
+		"meadow":   {"sulky_slime", "sulky_slime", "sulky_slime"},
 		"testroom": {"grumpy_mushroom", "sulky_slime"},
 	}
 	for name, wantIDs := range want {

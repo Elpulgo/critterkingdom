@@ -30,6 +30,35 @@
         {"text": "baker.pie.looking", "face": "neutral"}
       ]
     },
+    "slimes_offer": {
+      "if": [{"quest": "slimes_in_the_berry_patch", "is": "available"}, {"quest": "berry_pie", "is": "done"}],
+      "lines": [
+        {"text": "baker.slimes.offer.1", "face": "sad"},
+        {"text": "baker.slimes.offer.2", "face": "neutral"}
+      ],
+      "choices": [
+        {"text": "ui.yes",   "icon": "check", "do": [{"startQuest": "slimes_in_the_berry_patch"}], "goto": "slimes_accepted"},
+        {"text": "ui.later", "icon": "cross", "goto": "end"}
+      ]
+    },
+    "slimes_accepted": {
+      "lines": [
+        {"text": "baker.slimes.accepted", "face": "happy"}
+      ]
+    },
+    "slimes_done": {
+      "if": [{"quest": "slimes_in_the_berry_patch", "is": "active", "step": 1}],
+      "lines": [
+        {"text": "baker.slimes.done.1", "face": "happy"},
+        {"text": "baker.slimes.done.2", "face": "happy"}
+      ]
+    },
+    "slimes_looking": {
+      "if": [{"quest": "slimes_in_the_berry_patch", "is": "active"}],
+      "lines": [
+        {"text": "baker.slimes.looking", "face": "neutral"}
+      ]
+    },
     "start": {
       "if": [],
       "lines": [

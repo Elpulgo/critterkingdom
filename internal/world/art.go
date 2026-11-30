@@ -70,6 +70,13 @@ const (
 	starSize = 14.0
 	starGap  = 4.0
 	starTop  = 4.0
+	// petalSize is the width and height of each petal in the HUD's petal
+	// row, petalGap the space between two petals and petalMargin the space
+	// above the row and left of it, all in view pixels. Five petals end at
+	// 72, left of the boss's star row even in the narrowest view (240).
+	petalSize   = 12.0
+	petalGap    = 2.0
+	petalMargin = 4.0
 )
 
 // drawTileArt handles map types that do not yet have exported artwork.
@@ -171,6 +178,24 @@ func bossStarRow(viewW float64, total int) []geom.Rect {
 		row[i] = geom.Rect{
 			Min: geom.Vec{X: x, Y: starTop},
 			Max: geom.Vec{X: x + starSize, Y: starTop + starSize},
+		}
+	}
+	return row
+}
+
+// petalRow lays out the HUD's row of maxPetals petals at the top-left of the
+// view: equal petalSize squares petalGap apart, petalMargin from the top and
+// left edges. The boxes are in view pixels, left to right.
+func petalRow(maxPetals int) []geom.Rect {
+	if maxPetals <= 0 {
+		return nil
+	}
+	row := make([]geom.Rect, maxPetals)
+	for i := range row {
+		x := petalMargin + float64(i)*(petalSize+petalGap)
+		row[i] = geom.Rect{
+			Min: geom.Vec{X: x, Y: petalMargin},
+			Max: geom.Vec{X: x + petalSize, Y: petalMargin + petalSize},
 		}
 	}
 	return row
@@ -380,6 +405,17 @@ func drawGate(p *pen, x, y, w, h float64, key, open bool) {
 	p.rect(cx-2.5, cy-3, 5, 6, flowerHeart)
 	p.circle(cx, cy-0.8, 1.1, ink)
 	p.polygon(ink, cx-0.7, cy-0.5, cx+0.7, cy-0.5, cx+1, cy+2, cx-1, cy+2)
+}
+
+// drawShallowWater draws shallow water lying flat over the w by h rectangle
+// at x, y: a light, see-through blue with one pale ripple per cell row. It
+// is a placeholder until the outdoor tileset has a shallow-water tile.
+func drawShallowWater(p *pen, x, y, w, h float64) {
+	p.rect(x, y, w, h, fade(mix(waterDeep, white, 0.45), 0.7))
+	ripple := fade(white, 0.45)
+	for ry := y + 5; ry < y+h-2; ry += 16 {
+		p.rect(x+3, ry, w-6, 0.6, ripple)
+	}
 }
 
 // mix returns the opaque colour f of the way from a to b.

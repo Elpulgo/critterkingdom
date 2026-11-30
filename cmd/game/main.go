@@ -12,6 +12,7 @@ import (
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/audio"
+	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/guide"
@@ -120,6 +121,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	potDrops, err := assets.LoadPotDrops()
+	if err != nil {
+		log.Fatal(err)
+	}
 	dialogues, err := assets.LoadDialogues()
 	if err != nil {
 		log.Fatal(err)
@@ -159,6 +164,7 @@ func main() {
 	snack := &snacker{font: font, catalog: items, sounds: sound}
 	sceneOpts := []world.Option{
 		world.WithEnemies(enemies),
+		world.WithPots(potDrops),
 		world.WithInteraction(talk.interact),
 		world.WithWildEncounter(snack.encounter),
 		world.WithCharacters(assets.LoadCharacter),
@@ -195,7 +201,9 @@ func main() {
 		stickers: stickers,
 		// One generator, seeded once from the runtime's random source,
 		// drives every wild critter for the whole run.
-		wild:   rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
+		wild: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
+		// Another, seeded the same way, rolls every enemy's and pot's drops.
+		drops:  rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
 		preset: opts.preset,
 		arrow:  opts.arrow,
 		game:   game,
@@ -270,10 +278,12 @@ func shownItems(play *session.Session) func(mapName string, it world.ItemSpawn) 
 
 // startScene builds the world scene the playthrough p starts on: at the
 // saved position when p resumes a save, else at the start map's default
-// spawn. When a saved map cannot be loaded, maps having changed since the
-// save, it logs that and starts on defaultStartMap's default spawn; the
-// session's quests and inventory are kept either way.
+// spawn, with the petal maximum p's inventory gives (see startPetals). When a
+// saved map cannot be loaded, maps having changed since the save, it logs
+// that and starts on defaultStartMap's default spawn; the session's quests
+// and inventory are kept either way.
 func startScene(font *text.GoTextFaceSource, p playthrough, opts []world.Option) (*world.Scene, error) {
+	opts = append(slices.Clip(opts), world.WithMaxPetals(startPetals(p.session)))
 	if !p.resume {
 		return world.NewScene(font, assets.LoadMap, p.startMap, opts...)
 	}
@@ -380,6 +390,20 @@ func bossOptions(play *session.Session, sound fanfare) []world.Option {
 			if newSticker && hasReward {
 				sound.PlaySound(rewardSound)
 			}
+		}),
+	}
+}
+
+// fightOptions returns the scene options that report the fights in a scene to
+// play: each defeated enemy to play.DefeatEnemy and each cleared room to
+// play.ClearRoom, so they count towards play's defeat and clear quest steps.
+func fightOptions(play *session.Session) []world.Option {
+	return []world.Option{
+		world.WithEnemyDefeated(func(ev combat.EnemyDefeated) {
+			play.DefeatEnemy(ev.EnemyID)
+		}),
+		world.WithRoomCleared(func(ev world.RoomCleared) {
+			play.ClearRoom(ev.Room)
 		}),
 	}
 }

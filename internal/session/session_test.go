@@ -207,6 +207,62 @@ func TestSession_QuestItemIsShownOnlyWhileItsQuestIsActiveAndUntilPicked(t *test
 	check("quest done", shown{false, false, true})
 }
 
+func TestSession_DroppedBerryCountsTowardTheCollectStepAndIsCarried(t *testing.T) {
+	s := newSession(t, berryPieJSON)
+	if err := s.Log().Start("berry_pie"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+
+	if err := s.CollectDrop("berry"); err != nil {
+		t.Fatalf("CollectDrop(berry): %v", err)
+	}
+
+	want := []quest.Change{{Quest: "berry_pie", Kind: quest.Progressed, Step: 0, Count: 1, Of: 5}}
+	if !reflect.DeepEqual(changes, want) {
+		t.Errorf("changes = %+v, want %+v", changes, want)
+	}
+	if step, count, of, _ := s.Log().Progress("berry_pie"); step != 0 || count != 1 || of != 5 {
+		t.Errorf("Progress = step %d, %d/%d; want step 0, 1/5", step, count, of)
+	}
+	if got := s.Inventory().Count("berry"); got != 1 {
+		t.Errorf("berries held = %d, want 1", got)
+	}
+	snap := s.Snapshot()
+	if got := snap.Inventory.Items["berry"]; got != 1 {
+		t.Errorf("snapshot berries = %d, want 1", got)
+	}
+	if got := snap.Quests.Quests["berry_pie"].Count; got != 1 {
+		t.Errorf("snapshot berry_pie count = %d, want 1", got)
+	}
+	// A drop is not a map object: nothing is remembered as picked.
+	if len(snap.Picked) != 0 {
+		t.Errorf("snapshot picked = %v, want none", snap.Picked)
+	}
+}
+
+func TestSession_UnknownDropIsRefusedAndChangesNothing(t *testing.T) {
+	s := newSession(t, berryPieJSON)
+	if err := s.Log().Start("berry_pie"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+	before := s.Snapshot()
+
+	if err := s.CollectDrop("acorn"); !errors.Is(err, inventory.ErrUnknownItem) {
+		t.Errorf("CollectDrop(acorn) = %v, want ErrUnknownItem", err)
+	}
+
+	if len(changes) != 0 {
+		t.Errorf("changes = %+v, want none", changes)
+	}
+	if after := s.Snapshot(); !reflect.DeepEqual(after, before) {
+		t.Errorf("snapshot after refused drop = %+v, want unchanged %+v", after, before)
+	}
+}
+
 const frogFriendJSON = `{
 	"id": "frog_friend",
 	"giver": "grandma_hedgehog",
@@ -360,6 +416,96 @@ func TestSession_SolvingAPuzzleAdvancesItsQuestStepOnceAndIsRemembered(t *testin
 	}
 	if step, _, _, _ := s.Log().Progress("garden_gate"); step != 1 {
 		t.Errorf("quest step after solving twice = %d, want 1", step)
+	}
+}
+
+const slimeHuntJSON = `{
+	"id": "slime_hunt",
+	"giver": "baker_badger",
+	"title": {"en": "Slime Hunt", "sv": "Slemjakt"},
+	"steps": [
+		{"type": "defeat", "enemy": "sulky_slime", "count": 3, "icon": "stick"},
+		{"type": "talk", "npc": "baker_badger", "icon": "speech"}
+	],
+	"reward": {"sticker": "slime_calmer", "item": "cookie"}
+}`
+
+func TestSession_OnlyDefeatsOfTheNamedEnemyWhileTheQuestIsActiveCountTowardsTheDefeatStep(t *testing.T) {
+	s := newSession(t, slimeHuntJSON)
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+	saves := 0
+	s.OnSavePoint(func() { saves++ })
+	// defeat plays one DefeatEnemy and checks the changes and save points
+	// it caused.
+	defeat := func(what, enemy string, want []quest.Change) {
+		t.Helper()
+		changes, saves = nil, 0
+		s.DefeatEnemy(enemy)
+		if !reflect.DeepEqual(changes, want) {
+			t.Fatalf("%s: changes = %+v, want %+v", what, changes, want)
+		}
+		if saves != len(want) {
+			t.Fatalf("%s: %d save points, want %d", what, saves, len(want))
+		}
+	}
+
+	defeat("a slime calmed before the quest starts", "sulky_slime", nil)
+	if err := s.Log().Start("slime_hunt"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defeat("a mushroom calmed", "grumpy_mushroom", nil)
+	defeat("first slime", "sulky_slime", []quest.Change{{Quest: "slime_hunt", Kind: quest.Progressed, Step: 0, Count: 1, Of: 3}})
+	defeat("second slime", "sulky_slime", []quest.Change{{Quest: "slime_hunt", Kind: quest.Progressed, Step: 0, Count: 2, Of: 3}})
+	// The third slime finishes the step: the quest moves to talking to the
+	// baker.
+	defeat("third slime", "sulky_slime", []quest.Change{{Quest: "slime_hunt", Kind: quest.StepAdvanced, Step: 1, Count: 0, Of: 1}})
+
+	s.TalkTo("baker_badger")
+	defeat("a slime calmed after the quest is done", "sulky_slime", nil)
+	if got := s.Log().Status("slime_hunt"); got != quest.Done {
+		t.Errorf("Status = %v, want Done", got)
+	}
+	if got := s.Inventory().Count("cookie"); got != 1 {
+		t.Errorf("cookies held = %d, want 1", got)
+	}
+	if got, want := s.Inventory().Stickers(), []string{"slime_calmer"}; !slices.Equal(got, want) {
+		t.Errorf("Stickers() = %v, want %v", got, want)
+	}
+}
+
+const cellarSweepJSON = `{
+	"id": "cellar_sweep",
+	"giver": "baker_badger",
+	"title": {"en": "Cellar Sweep", "sv": "Källarstädning"},
+	"steps": [
+		{"type": "clear", "room": "cellar", "icon": "stick"},
+		{"type": "talk", "npc": "baker_badger", "icon": "speech"}
+	]
+}`
+
+func TestSession_ClearingTheNamedRoomAdvancesTheClearStep_AnotherRoomDoesNot(t *testing.T) {
+	s := newSession(t, cellarSweepJSON)
+	if err := s.Log().Start("cellar_sweep"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	var changes []quest.Change
+	s.OnChange(func(c quest.Change) { changes = append(changes, c) })
+	saves := 0
+	s.OnSavePoint(func() { saves++ })
+
+	s.ClearRoom("attic")
+	if len(changes) != 0 || saves != 0 {
+		t.Fatalf("ClearRoom(attic): changes = %+v and %d save points, want none", changes, saves)
+	}
+
+	s.ClearRoom("cellar")
+	want := []quest.Change{{Quest: "cellar_sweep", Kind: quest.StepAdvanced, Step: 1, Count: 0, Of: 1}}
+	if !reflect.DeepEqual(changes, want) {
+		t.Errorf("ClearRoom(cellar): changes = %+v, want %+v", changes, want)
+	}
+	if saves != 1 {
+		t.Errorf("ClearRoom(cellar): %d save points, want 1", saves)
 	}
 }
 
@@ -671,6 +817,59 @@ func TestSession_TalkingHandsOverNothingUnlessTheReceiverIsWaitingForTheFullCoun
 			}
 			if step, _, _, ok := s.Log().Progress("fix_bridge"); !ok || step != tc.wantStep {
 				t.Errorf("Progress(fix_bridge) = step %d, active %v; want step %d, still active", step, ok, tc.wantStep)
+			}
+		})
+	}
+}
+
+// fireflyLightJSON ends in a talk step that only counts at night with the
+// firefly as the companion.
+const fireflyLightJSON = `{
+	"id": "firefly_light",
+	"giver": "pip_mouse",
+	"title": {"en": "Firefly Light", "sv": "Eldflugeljus"},
+	"steps": [
+		{"type": "talk", "npc": "pip_mouse", "companion": "firefly", "time": "night", "icon": "speech"}
+	],
+	"reward": {"item": "cookie"}
+}`
+
+func TestSession_TalkingFinishesAStepNeedingTheFireflyAtNightOnlyWithTheFireflyAlongAtNight(t *testing.T) {
+	night := func() string { return "night" }
+	day := func() string { return "day" }
+	tests := []struct {
+		name      string
+		timeOfDay func() string // nil leaves SetTimeOfDay uncalled
+		sendHome  bool          // ClearCompanion before talking
+		want      quest.Status
+	}{
+		{"the firefly along at night", night, false, quest.Done},
+		{"the firefly along by day", day, false, quest.Active},
+		{"the firefly sent home at night", night, true, quest.Active},
+		{"the firefly along with no time of day known", nil, false, quest.Active},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSession(t, fireflyLightJSON)
+			s.SetSpecies(shippedSpecies)
+			s.Befriend("firefly", nil, "")
+			if err := s.SetCompanion("firefly"); err != nil {
+				t.Fatalf("SetCompanion(firefly): %v", err)
+			}
+			if tc.sendHome {
+				s.ClearCompanion()
+			}
+			if tc.timeOfDay != nil {
+				s.SetTimeOfDay(tc.timeOfDay)
+			}
+			if err := s.Log().Start("firefly_light"); err != nil {
+				t.Fatalf("Start: %v", err)
+			}
+
+			s.TalkTo("pip_mouse")
+
+			if got := s.Log().Status("firefly_light"); got != tc.want {
+				t.Errorf("Status after talking to Pip = %v, want %v", got, tc.want)
 			}
 		})
 	}

@@ -7,5 +7,8 @@
   {"id": "lantern",      "name": {"en": "Lantern",       "sv": "Lykta"},        "icon": "lantern", "key": true},
   {"id": "glow_seed",    "name": {"en": "Glow Seed",     "sv": "Lysfrö"},       "icon": "glow_seed", "key": true},
   {"id": "glow_hat",     "name": {"en": "Glow Hat",      "sv": "Lyshatt"},      "icon": "hat"},
-  {"id": "plank",        "name": {"en": "Plank",         "sv": "Planka"},       "icon": "plank", "key": true}
+  {"id": "plank",        "name": {"en": "Plank",         "sv": "Planka"},       "icon": "plank", "key": true},
+  {"id": "big_petal",    "name": {"en": "Big Petal",     "sv": "Stort kronblad"}, "icon": "petal_full", "key": true},
+  {"id": "snippers",     "name": {"en": "Snippers",      "sv": "Sekatör"},      "icon": "snippers", "key": true},
+  {"id": "splash_boots", "name": {"en": "Splash Boots",  "sv": "Plaskstövlar"}, "icon": "boots", "key": true}
 ]
