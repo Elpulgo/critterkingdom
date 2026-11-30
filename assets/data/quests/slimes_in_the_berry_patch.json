@@ -1,0 +1,10 @@
+{
+  "id": "slimes_in_the_berry_patch",
+  "giver": "baker_badger",
+  "title": {"en": "Slimes in the Berry Patch", "sv": "Surt Slem i bärlandet"},
+  "steps": [
+    {"type": "defeat", "enemy": "sulky_slime", "count": 3, "icon": "stick"},
+    {"type": "talk",   "npc": "baker_badger",              "icon": "speech"}
+  ],
+  "reward": {"sticker": "slime_calmer", "item": "cookie"}
+}

@@ -33,6 +33,15 @@ func TestLoadQuests_LoadsTheMissingHatQuestFromTheEmbeddedFiles(t *testing.T) {
 			{Type: quest.Talk, NPC: "grandma_hedgehog", Icon: "speech"},
 		},
 		Reward: quest.Reward{Sticker: "hat_hero", Item: "cookie"},
+	}, {
+		ID:    "slimes_in_the_berry_patch",
+		Giver: "baker_badger",
+		Title: quest.Text{"en": "Slimes in the Berry Patch", "sv": "Surt Slem i bärlandet"},
+		Steps: []quest.Step{
+			{Type: quest.Defeat, Enemy: "sulky_slime", Count: 3, Icon: "stick"},
+			{Type: quest.Talk, NPC: "baker_badger", Icon: "speech"},
+		},
+		Reward: quest.Reward{Sticker: "slime_calmer", Item: "cookie"},
 	}}
 	if !reflect.DeepEqual(defs, want) {
 		t.Errorf("LoadQuests() =\n%+v\nwant\n%+v", defs, want)
