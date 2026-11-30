@@ -93,26 +93,6 @@ PR 4 (ending)
 
 Each drawing needs its manifest row (`assets-src/art_test.go`, `ui_art_test.go`) and its ART-BIBLE table row.
 
-## Validation: 1. Boss interface and registry
-
-- `internal/world/bosses.go` adds a `bossActor` interface and a `bossKinds`
-  map registry keyed by boss id (`grumbling_grub` registered to the Grub),
-  and `scene.go` routes all boss handling through it — this part is done.
-- Unknown boss id still errors in `spawnBosses` — done.
-- **Creature art is not loaded from the registry.** `internal/assets/world_art.go`
-  still hard-codes `sprites := []string{"enemies/grumbling_grub"}` instead of
-  deriving the boss sprite list from `bossKinds`. `bossKinds` is also
-  unexported with no accessor for `internal/assets` to consume. Today this
-  happens to work because the registry only has one entry, but the registry
-  does not actually drive art loading — a later boss PR (tasks 4/6/8) that
-  registers a new boss id in `bossKinds` without separately remembering to
-  add its sprite to this hard-coded slice in `world_art.go` would spawn a
-  "missing boss artwork" load error despite being correctly registered. Add
-  an exported way for `internal/world` to list registered boss sprites (e.g.
-  a `BossSpriteIDs()` func or an exported `BossSprite` map) and have
-  `LoadWorldArt` build its `sprites` slice from that instead of the literal
-  string.
-
 ## Unknowns
 
 - Befriended bosses are not saved (#46): after a reload a beaten boss fights again and gives nothing. Seeds are safe (inventory is saved); confirm in the playtest whether the re-fight confuses children.
