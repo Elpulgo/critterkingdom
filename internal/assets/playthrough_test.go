@@ -161,3 +161,26 @@ func TestPlaythrough_BakerBadgersBerryPiePlaysFromTheOfferToDone(t *testing.T) {
 		t.Errorf("Completed changes = %+v, want %+v", p.completed, want)
 	}
 }
+
+func TestPlaythrough_SayingYesToMayorOwlStartsTheSleepyTreeAndAGivenGlowSeedCountsOneOfFour(t *testing.T) {
+	p := newPlaythrough(t)
+	const mayor = "mayor_owl"
+
+	wantOpening(t, mayor, p.talk(t, mayor), "mayor.tree.offer.1")
+	if got := p.s.Log().Status("sleepy_tree"); got != quest.Active {
+		t.Fatalf("sleepy_tree after saying yes = %v, want Active", got)
+	}
+	def, _ := p.s.Log().Definition("sleepy_tree")
+	if !def.Main {
+		t.Errorf("sleepy_tree is a side quest, want the main quest")
+	}
+	wantOpening(t, mayor, p.talk(t, mayor), "mayor.tree.looking")
+
+	if err := p.s.Give("glow_seed"); err != nil {
+		t.Fatalf("Give(glow_seed): %v", err)
+	}
+	step, count, of, ok := p.s.Log().Progress("sleepy_tree")
+	if !ok || step != 0 || count != 1 || of != 4 {
+		t.Errorf("sleepy_tree progress after one Glow Seed = step %d, %d of %d (ok %v), want step 0, 1 of 4", step, count, of, ok)
+	}
+}

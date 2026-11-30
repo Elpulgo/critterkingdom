@@ -1,6 +1,28 @@
 {
   "npc": "mayor_owl",
   "nodes": {
+    "tree_offer": {
+      "if": [{"quest": "sleepy_tree", "is": "available"}],
+      "lines": [
+        {"text": "mayor.tree.offer.1", "face": "sad"},
+        {"text": "mayor.tree.offer.2", "face": "neutral"}
+      ],
+      "choices": [
+        {"text": "ui.yes",   "icon": "check", "do": [{"startQuest": "sleepy_tree"}], "goto": "tree_accepted"},
+        {"text": "ui.later", "icon": "cross", "goto": "end"}
+      ]
+    },
+    "tree_accepted": {
+      "lines": [
+        {"text": "mayor.tree.accepted", "face": "happy"}
+      ]
+    },
+    "tree_looking": {
+      "if": [{"quest": "sleepy_tree", "is": "active"}],
+      "lines": [
+        {"text": "mayor.tree.looking", "face": "neutral"}
+      ]
+    },
     "start": {
       "if": [],
       "lines": [

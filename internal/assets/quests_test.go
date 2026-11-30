@@ -33,6 +33,15 @@ func TestLoadQuests_LoadsTheMissingHatQuestFromTheEmbeddedFiles(t *testing.T) {
 			{Type: quest.Talk, NPC: "grandma_hedgehog", Icon: "speech"},
 		},
 		Reward: quest.Reward{Sticker: "hat_hero", Item: "cookie"},
+	}, {
+		ID:    "sleepy_tree",
+		Giver: "mayor_owl",
+		Main:  true,
+		Title: quest.Text{"en": "The Sleepy Tree", "sv": "Det sömniga trädet"},
+		Steps: []quest.Step{
+			{Type: quest.Collect, Item: "glow_seed", Count: 4, Icon: "glow_seed"},
+			{Type: quest.Talk, NPC: "mayor_owl", Icon: "speech"},
+		},
 	}}
 	if !reflect.DeepEqual(defs, want) {
 		t.Errorf("LoadQuests() =\n%+v\nwant\n%+v", defs, want)
