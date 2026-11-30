@@ -233,3 +233,73 @@ func TestRestore_SolvedPuzzlesAndUnlockedKeyDoorsStaySolvedAndOpenWithTheKeySpen
 		t.Errorf("holding %d keys after the load, want 0: the key was spent", got)
 	}
 }
+
+func TestRestore_CutBramblesStayCutAndASaveFromBeforeCuttingReadsAsNoneCut(t *testing.T) {
+	catalog, defs := stateCatalog(t)
+	woods := session.ItemKey{Map: "woods", ObjectID: 4}
+	gate7 := session.ItemKey{Map: "gate_test", ObjectID: 7}
+	gate2 := session.ItemKey{Map: "gate_test", ObjectID: 2}
+
+	t.Run("cut before the save, still cut after the load", func(t *testing.T) {
+		s := session.New(defs, catalog)
+		var saves []session.State
+		s.OnSavePoint(func() { saves = append(saves, s.Snapshot()) })
+		s.CutBramble(woods)
+		s.CutBramble(gate7)
+		s.CutBramble(gate2)
+		s.CutBramble(gate7) // already cut: kept once, no new save point
+		if len(saves) != 3 {
+			t.Fatalf("cutting 3 brambles, one of them twice, reached %d save points, want 3", len(saves))
+		}
+
+		data, err := json.Marshal(s.Snapshot())
+		if err != nil {
+			t.Fatalf("Marshal: %v", err)
+		}
+		const wantJSON = `{"quests":{"quests":{}},` +
+			`"inventory":{"items":{},"stickers":null,"companion":"","weapons":null},` +
+			`"picked":[],` +
+			`"cut":[{"map":"gate_test","object":2},{"map":"gate_test","object":7},{"map":"woods","object":4}]}`
+		if string(data) != wantJSON {
+			t.Errorf("JSON = %s\nwant   %s", data, wantJSON)
+		}
+		var state session.State
+		if err := json.Unmarshal(data, &state); err != nil {
+			t.Fatalf("Unmarshal: %v", err)
+		}
+		r, err := session.Restore(defs, catalog, state)
+		if err != nil {
+			t.Fatalf("Restore: %v", err)
+		}
+		for _, k := range []session.ItemKey{woods, gate7, gate2} {
+			if !r.BrambleCut(k) {
+				t.Errorf("BrambleCut(%v) after the load = false, want true", k)
+			}
+		}
+		if r.BrambleCut(session.ItemKey{Map: "gate_test", ObjectID: 3}) {
+			t.Errorf("a bramble never cut reads as cut after the load")
+		}
+	})
+
+	t.Run("a save without the cut field", func(t *testing.T) {
+		const oldSave = `{"quests":{"quests":{}},` +
+			`"inventory":{"items":{},"stickers":null,"companion":"","weapons":null},` +
+			`"picked":[],"opened":[{"map":"puzzle_test","object":41}]}`
+		var state session.State
+		if err := json.Unmarshal([]byte(oldSave), &state); err != nil {
+			t.Fatalf("Unmarshal: %v", err)
+		}
+		r, err := session.Restore(defs, catalog, state)
+		if err != nil {
+			t.Fatalf("Restore: %v", err)
+		}
+		for _, k := range []session.ItemKey{woods, gate7, gate2} {
+			if r.BrambleCut(k) {
+				t.Errorf("BrambleCut(%v) from a save before cutting = true, want false", k)
+			}
+		}
+		if got := r.Snapshot().Cut; got != nil {
+			t.Errorf("Snapshot().Cut from a save before cutting = %v, want none", got)
+		}
+	})
+}

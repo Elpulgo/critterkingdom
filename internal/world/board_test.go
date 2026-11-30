@@ -519,3 +519,104 @@ func TestBoard_AKeyDoorBlocksTheWayUntilUnlockedAndADoorRememberedAsOpenStartsOp
 		".#...",
 	)
 }
+
+func TestBoard_ABrambleBlocksTheWayUntilCutAndACutOneStaysOpen(t *testing.T) {
+	// The block 3 on (1,1) faces the bramble 1 on (2,1); the bramble 2 on
+	// (4,1) was cut earlier; the pot 4 on (0,0) is no bramble.
+	m := boardMap(t, []string{
+		".....",
+		".....",
+		".....",
+	},
+		cellObject(1, "bramble", 2, 1),
+		cellObject(2, "bramble", 4, 1),
+		cellObject(3, "push_block", 1, 1),
+		cellObject(4, "pot", 0, 0),
+	)
+	b := NewBoard(m, BoardStart{CutBrambles: []int{2}})
+
+	if !b.BrambleStanding(1) || b.BrambleStanding(2) {
+		t.Errorf("BrambleStanding(1) = %v, BrambleStanding(2) = %v; want true, false", b.BrambleStanding(1), b.BrambleStanding(2))
+	}
+	checkWalls(t, b.Walls(),
+		"#....",
+		".##..",
+		".....",
+	)
+	if b.Push(Cell{1, 1}, entity.FacingRight) {
+		t.Error("Push((1,1), right) = true into a standing bramble; want false")
+	}
+	for _, id := range []int{2, 4, 99} {
+		if b.Cut(id) {
+			t.Errorf("Cut(%d) = true; want false for a cut bramble, a pot and an unknown id", id)
+		}
+	}
+
+	if !b.Cut(1) {
+		t.Fatal("Cut(1) = false; want true")
+	}
+	if b.Cut(1) {
+		t.Error("second Cut(1) = true; want false")
+	}
+	if b.BrambleStanding(1) {
+		t.Error("BrambleStanding(1) = true after cutting; want false")
+	}
+	checkWalls(t, b.Walls(),
+		"#....",
+		".#...",
+		".....",
+	)
+	if !b.Push(Cell{1, 1}, entity.FacingRight) {
+		t.Error("Push((1,1), right) = false onto a cut bramble's cell; want true")
+	}
+}
+
+func TestBoard_ShallowWaterBlocksTheWayUntilTheCritterWadesAndAWallUnderItStaysAWall(t *testing.T) {
+	// The water 1 covers (2,0)..(3,2); (3,1) is also a wall of the map. The
+	// block 2 on (1,1) faces the water.
+	m := boardMap(t, []string{
+		".....",
+		"...#.",
+		".....",
+	},
+		`{"id": 1, "type": "shallow_water", "x": 256, "y": 0, "width": 256, "height": 384}`,
+		cellObject(2, "push_block", 1, 1),
+	)
+	closed := []string{
+		"..##.",
+		".###.",
+		"..##.",
+	}
+	open := []string{
+		".....",
+		".#.#.",
+		".....",
+	}
+	tests := []struct {
+		name      string
+		start     BoardStart
+		wadeLater bool
+		want      []string
+		wantPush  bool
+	}{
+		{"without wading", BoardStart{}, false, closed, false},
+		{"wading from the start", BoardStart{Wading: true}, false, open, true},
+		{"wading begins later", BoardStart{}, true, open, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			b := NewBoard(m, tc.start)
+			if tc.wadeLater {
+				b.Wade()
+			}
+			wading := tc.start.Wading || tc.wadeLater
+			if b.Wading() != wading {
+				t.Errorf("Wading() = %v; want %v", b.Wading(), wading)
+			}
+			checkWalls(t, b.Walls(), tc.want...)
+			if got := b.Push(Cell{1, 1}, entity.FacingRight); got != tc.wantPush {
+				t.Errorf("Push((1,1), right) into the water = %v; want %v", got, tc.wantPush)
+			}
+		})
+	}
+}

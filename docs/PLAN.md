@@ -170,7 +170,8 @@ Tapping the companion on touch does not walk to it or pet it. Of the
 abilities only the firefly's works: it lights dark maps (section 6.4). The bird's pointing at hidden things waits for a
 follow-up item "Hidden things and the find quest step" (a hidden map object,
 saved finds, a `HiddenFound` event and hot/cold hints), and the frog's
-fetching waits for #30, which brings shallow water; only the constants
+fetching is not built yet, though #30 has now brought the shallow water it
+needs; only the constants
 `critter.AbilityPoint` and `critter.AbilityFetch` exist. Nothing feeds the
 spawner's companion condition yet, and no species uses it. Left for a human
 on GitHub: a note on #44 about the `ui.Speaker` seam, a note on #30 about
@@ -564,7 +565,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 
 ### M6 Exploring and puzzles: "The Glow Cave" (3 to 4 weeks)
 
-- [ ] Gating items: Snippers (brambles), Splash Boots (shallow water)
+- [ ] Gating items: Snippers (brambles), Splash Boots (shallow water). *Now:* a `bramble` object blocks its cell until the critter paws it while carrying the Snippers, which are not used up, and a cut bramble stays cut for the playthrough and in the save; a `shallow_water` rectangle blocks its cells until the critter carries the Splash Boots, and opens on the tick they are picked up. Both items lie only on the `gate_test` map (`-map gate_test`) for now; handing them out in the real game waits for the Woods and Beach maps. The items have no icons yet (they show the fallback star), shallow water is a flat code-drawn placeholder with no tile art, and there is no hint or sound when the critter meets a gate without the item
 - [x] Puzzle pieces: push block, flower switch, mushrooms in order, key and door, pots
 - [x] Darkness with a light radius (firefly companion or lantern) using a light-mask image
 - [ ] Rooms that lock until cleared; sunflower checkpoint
@@ -753,7 +754,9 @@ only face down). Small critters: 5 to 10. Enemies: about 12. The boss: about
    with `item_id` and optional `quest`, `trigger` with `event`, and the
    puzzle objects `push_block`, `flower_switch`, `mushroom` with `order` and
    `colour`, `painting`, `step_tile` with `order`, `pot` with optional
-   `holds`, and `door` with `key` or `puzzle`; switches, mushrooms,
+   `holds`, `door` with `key` or `puzzle`, and the gates `bramble` (one
+   cell, cut by the Snippers) and `shallow_water` (a rectangle, waded with
+   the Splash Boots); switches, mushrooms,
    paintings, step tiles and puzzle doors name their puzzle with `puzzle`,
    and a block may). An `item` with `quest` is only shown while that quest
    is active, and a picked item stays gone for the rest of the playthrough. Map
@@ -983,6 +986,7 @@ a legitimate shortcut.
 | 2026-11-29 | The age preset is stored per save slot as `preset` in the save (`"explorer"` or `"little-explorer"`); `""` or a value that is not a preset shows the picker on the next start. A `-preset` or `?preset=` start option wins over the saved preset and replaces it | A preset for the whole device; a start option only | Siblings share a tablet but each has a slot, and a saved pick is not asked again. The field is additive, so older saves load as "not picked yet" with no version bump and get the picker |
 | 2026-11-29 | A changed preset applies to enemies from the next spawn (map entry or nap); enemies already on the map keep their stats | Rescale the enemies on the map at once | Spawning is the only place enemy stats and `explorer_only` apply, and changing a fight midway would be confusing |
 | 2026-11-28 | Solved puzzles, opened key doors and collected keys are remembered for the playthrough; unsolved puzzles and pots start over on entering a map or napping | Everything starts over on every visit; every piece's state is kept | A solved room must stay solved and a spent key must never leave a door locked, while starting an unsolved room over is how a block pushed into a corner is freed, and pots standing again keep their hearts coming. The save keeps the solved puzzles and unlocked key doors with the inventory and picked items, so a reload never finds a key spent on a door that is locked again |
+| 2026-11-29 | Cut brambles stay cut; shallow water opens while the boots are carried | Brambles grow back on every visit; water that closes again when the boots are not carried | What opens the way stays open, as with key doors, and the save keeps the cut brambles. The Splash Boots are a key item that is never used up, so the water needs no saved state: it opens whenever the boots are carried, also on the tick they are picked up, and never closes on a critter standing in it |
 
 ## Appendix A: data format sketches
 

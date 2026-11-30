@@ -55,6 +55,7 @@ type Session struct {
 	picked    map[ItemKey]bool
 	solved    map[PuzzleKey]bool
 	opened    map[ItemKey]bool // key doors, by map and door object id
+	cut       map[ItemKey]bool // brambles, by map and bramble object id
 	species   map[string]bool  // ids of the critter species, from SetSpecies
 	onChanges []func(quest.Change)
 	onSaves   []func()
@@ -62,15 +63,15 @@ type Session struct {
 
 // New returns a fresh playthrough over the quest definitions defs and the
 // item catalog: every quest not started, an empty inventory, nothing picked
-// up, no puzzle solved, no key door opened, and the quest log listening on
-// the session's bus.
+// up, no puzzle solved, no key door opened, no bramble cut, and the quest log
+// listening on the session's bus.
 func New(defs []quest.Definition, catalog *inventory.Catalog) *Session {
 	return newSession(defs, quest.NewLog(defs), inventory.New(catalog), State{})
 }
 
 // newSession returns a session over the quest definitions defs holding log,
-// inv and the picked map items, solved puzzles and opened key doors of
-// state, with the quest log listening on a new bus.
+// inv and the picked map items, solved puzzles, opened key doors and cut
+// brambles of state, with the quest log listening on a new bus.
 func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventory, state State) *Session {
 	s := &Session{
 		log:    log,
@@ -80,6 +81,7 @@ func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventor
 		picked: make(map[ItemKey]bool, len(state.Picked)),
 		solved: make(map[PuzzleKey]bool, len(state.Solved)),
 		opened: make(map[ItemKey]bool, len(state.Opened)),
+		cut:    make(map[ItemKey]bool, len(state.Cut)),
 	}
 	for _, d := range defs {
 		s.quests[d.ID] = true
@@ -92,6 +94,9 @@ func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventor
 	}
 	for _, k := range state.Opened {
 		s.opened[k] = true
+	}
+	for _, k := range state.Cut {
+		s.cut[k] = true
 	}
 	s.log.Listen(s.bus, func(c quest.Change) {
 		if c.Kind == quest.Completed {
@@ -137,8 +142,9 @@ func (s *Session) OnChange(fn func(quest.Change)) {
 // OnSavePoint adds fn to the functions called at every save point from now
 // on, after the ones added before it. A save point is reached once per
 // quest.Change the log reports (after the OnChange functions), once per quest
-// started through Do, once per sticker UnlockSticker newly unlocks, and once
-// per change of companion through SetCompanion or ClearCompanion; each
+// started through Do, once per sticker UnlockSticker newly unlocks, once per
+// bramble CutBramble newly cuts, and once per change of companion through
+// SetCompanion or ClearCompanion; each
 // time after the change is in place, so a Snapshot taken in fn shows it.
 func (s *Session) OnSavePoint(fn func()) {
 	s.onSaves = append(s.onSaves, fn)
@@ -223,6 +229,21 @@ func (s *Session) UnlockDoor(key ItemKey) bool {
 // DoorOpened reports whether the key door key was unlocked this playthrough.
 func (s *Session) DoorOpened(key ItemKey) bool {
 	return s.opened[key]
+}
+
+// CutBramble remembers the bramble key as cut for the playthrough and, the
+// first time only, reaches a save point. Cutting it again changes nothing.
+func (s *Session) CutBramble(key ItemKey) {
+	if s.cut[key] {
+		return
+	}
+	s.cut[key] = true
+	s.savePoint()
+}
+
+// BrambleCut reports whether the bramble key was cut this playthrough.
+func (s *Session) BrambleCut(key ItemKey) bool {
+	return s.cut[key]
 }
 
 // Spend takes one of the item itemID out of the inventory and returns true.
@@ -343,4 +364,13 @@ func (s *Session) openedKeys() []ItemKey {
 		return nil
 	}
 	return sortedItemKeys(s.opened)
+}
+
+// cutKeys returns the brambles cut this playthrough, sorted by map name and
+// then bramble object id, or nil when none is.
+func (s *Session) cutKeys() []ItemKey {
+	if len(s.cut) == 0 {
+		return nil
+	}
+	return sortedItemKeys(s.cut)
 }
