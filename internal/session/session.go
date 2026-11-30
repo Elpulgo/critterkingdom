@@ -139,8 +139,9 @@ func (s *Session) OnChange(fn func(quest.Change)) {
 // quest.Change the log reports (after the OnChange functions), once per quest
 // started through Do, once per sticker UnlockSticker newly unlocks, once per
 // weapon GrantWeapon newly grants, once per item Give hands over (after any
-// quest.Change it causes), and once per change of companion through
-// SetCompanion or ClearCompanion; each
+// quest.Change it causes), once per boss sticker BefriendBoss newly unlocks
+// together with its rewards (after any quest.Change they cause), and once
+// per change of companion through SetCompanion or ClearCompanion; each
 // time after the change is in place, so a Snapshot taken in fn shows it.
 func (s *Session) OnSavePoint(fn func()) {
 	s.onSaves = append(s.onSaves, fn)
@@ -159,6 +160,37 @@ func (s *Session) savePoint() {
 func (s *Session) UnlockSticker(id string) bool {
 	if !s.inv.UnlockSticker(id) {
 		return false
+	}
+	s.savePoint()
+	return true
+}
+
+// BefriendBoss unlocks the boss sticker and hands over its rewards with it:
+// 1 of each catalog item in items, and the weapon when not empty. Only when
+// the sticker is new does it return true and reach exactly one save point,
+// once the sticker, the items and the weapon are all in place, so a save
+// never holds the sticker without the rewards; a sticker already unlocked
+// changes nothing and returns false, so the rewards come once. Each item
+// publishes ItemCollected, so an active collect step counts it, before that
+// save point (a quest.Change it causes reaches its own, with every reward
+// already in place). An item not in the catalog is skipped, so the sticker
+// and the other rewards are never lost. A weapon not owned yet becomes the
+// one in use; one already owned changes nothing, as with GrantWeapon.
+func (s *Session) BefriendBoss(sticker string, items []string, weapon string) bool {
+	if !s.inv.UnlockSticker(sticker) {
+		return false
+	}
+	var given []string
+	for _, id := range items {
+		if s.inv.Add(id, 1) == nil {
+			given = append(given, id)
+		}
+	}
+	if weapon != "" {
+		s.inv.GrantWeapon(weapon)
+	}
+	for _, id := range given {
+		s.bus.Publish(quest.Event{Kind: quest.ItemCollected, ID: id, N: 1})
 	}
 	s.savePoint()
 	return true

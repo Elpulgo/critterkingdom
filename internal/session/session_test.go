@@ -745,3 +745,32 @@ func TestSession_GivingAnItemNotInTheCatalog_ChangesNothing(t *testing.T) {
 		t.Errorf("Items() = %v; want none", got)
 	}
 }
+
+func TestSession_ABossRewardIsInPlaceWithItsStickerAtEverySavePointAndCountsForTheQuest(t *testing.T) {
+	s := newSession(t, sleepyTreeJSON)
+	if err := s.Log().Start("sleepy_tree"); err != nil {
+		t.Fatalf("Start(sleepy_tree): %v", err)
+	}
+	// Each save point keeps what a save taken right then would hold.
+	var saves []session.State
+	s.OnSavePoint(func() { saves = append(saves, s.Snapshot()) })
+
+	if !s.BefriendBoss("grumbling_grub", []string{"glow_seed", "cookie"}, "sturdy_stick") {
+		t.Fatal("BefriendBoss = false for a new sticker; want true")
+	}
+
+	if step, count, of, _ := s.Log().Progress("sleepy_tree"); step != 0 || count != 1 || of != 4 {
+		t.Errorf("Progress(sleepy_tree) = step %d, %d/%d; want step 0, 1/4", step, count, of)
+	}
+	// One for the collect step's progress, one for the befriending.
+	if len(saves) != 2 {
+		t.Fatalf("save points = %d; want 2", len(saves))
+	}
+	for i, st := range saves {
+		inv := st.Inventory
+		if !slices.Equal(inv.Stickers, []string{"grumbling_grub"}) || inv.Items["glow_seed"] != 1 ||
+			inv.Items["cookie"] != 1 || !slices.Equal(inv.Weapons, []string{"sturdy_stick"}) {
+			t.Errorf("save point %d holds %+v; want the sticker, a glow seed, a cookie and the sturdy stick", i, inv)
+		}
+	}
+}
