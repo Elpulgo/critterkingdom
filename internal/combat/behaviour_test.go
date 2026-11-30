@@ -88,7 +88,7 @@ func TestNewBehaviour_RejectsADefinitionItCannotRunSafely(t *testing.T) {
 }
 
 func TestBehaviour_NoHazardBeforeTheTelegraphHasRun(t *testing.T) {
-	defs := []combat.EnemyDef{slimeDef(), thistleDef(), mushroomDef()}
+	defs := []combat.EnemyDef{slimeDef(), thistleDef(), mushroomDef(), pineconeDef()}
 	self := geom.Vec{X: 100, Y: 100}
 	target := geom.Vec{X: 120, Y: 100} // inside every notice range
 	noticed := 5 * time.Second

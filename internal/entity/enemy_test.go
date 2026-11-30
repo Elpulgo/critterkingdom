@@ -167,6 +167,49 @@ func mushroomDef() combat.EnemyDef {
 	return combat.EnemyDef{ID: "grumpy_mushroom", Behaviour: combat.BehaviourPuff, HP: 1, Damage: 1, Speed: 25, TelegraphSeconds: 0.9}
 }
 
+func pineconeDef() combat.EnemyDef {
+	return combat.EnemyDef{ID: "rolling_pinecone", Behaviour: combat.BehaviourRoll, HP: 2, Damage: 1, Speed: 40, TelegraphSeconds: 0.6}
+}
+
+func TestEnemy_RollingPineconeOnlyTakesHitsWhileDizzyAndTwoHitsDefeatIt(t *testing.T) {
+	clock := &fakeClock{}
+	critter := geom.Vec{X: 140, Y: 100} // 40 px right, inside the roll's notice range
+	e, events := newEnemy(t, pineconeDef(), geom.Vec{X: 100, Y: 100}, clock)
+
+	if e.Hit(1) {
+		t.Fatal("a hit before the enemy has even noticed the critter landed")
+	}
+
+	// 60 ticks a second until the roll has stopped it dizzy: a 0.6 s wind-up,
+	// then 64 px at 40 px/s (1.6 s), so by 2.2 s.
+	dizzy := false
+	for i := 0; i <= 150; i++ {
+		clock.now = time.Duration(i) * time.Second / 60
+		e.Update(critter, enemyArea)
+		if e.Phase() == combat.Recover {
+			dizzy = true
+			break
+		}
+		if e.Hit(1) {
+			t.Fatalf("at %v: a hit landed in phase %v, outside the dizzy window", clock.now, e.Phase())
+		}
+	}
+	if !dizzy {
+		t.Fatal("the roller never stopped dizzy")
+	}
+
+	if !e.Hit(1) || e.HP() != 1 {
+		t.Fatalf("first hit while dizzy: HP %d; want it to land and leave HP 1", e.HP())
+	}
+	if !e.Hit(1) || !e.Defeated() {
+		t.Fatalf("second hit while dizzy: defeated %v; want defeated", e.Defeated())
+	}
+	want := combat.EnemyDefeated{EnemyID: "rolling_pinecone"}
+	if len(*events) != 1 || (*events)[0] != want {
+		t.Errorf("defeats reported %v, want exactly [%v]", *events, want)
+	}
+}
+
 func TestEnemy_ASleepingEnemyNeverMovesTelegraphsOrHurts(t *testing.T) {
 	tests := []struct {
 		name string

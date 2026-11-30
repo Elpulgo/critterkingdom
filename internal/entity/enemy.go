@@ -141,10 +141,15 @@ func (e *Enemy) Gone() bool {
 
 // Hit takes damage off the enemy's hit points, starts its white flash and
 // returns true. The hit that takes them to zero defeats the enemy and reports
-// the defeat. It does nothing and returns false when damage is not positive
-// or the enemy is already defeated.
+// the defeat. It does nothing and returns false when damage is not positive,
+// the enemy is already defeated, or its behaviour implements
+// combat.Vulnerable and reports it cannot be hit right now, such as a roll
+// enemy outside its dizzy window.
 func (e *Enemy) Hit(damage int) bool {
 	if damage <= 0 || e.defeated {
+		return false
+	}
+	if v, ok := e.behaviour.(combat.Vulnerable); ok && !v.Vulnerable() {
 		return false
 	}
 	now := e.clock()
