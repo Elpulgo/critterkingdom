@@ -250,9 +250,37 @@ func (s *Session) EnterArea(id string) {
 	s.bus.Publish(quest.Event{Kind: quest.EnteredArea, ID: id})
 }
 
-// TalkTo publishes that the player talked to the NPC npc.
+// TalkTo publishes that the player talked to the NPC npc. First it hands
+// over what npc is waiting for: for each active quest, in definition order,
+// whose current step is a deliver to npc, it takes the step's count of the
+// item out of the inventory and publishes ItemDelivered with that count, so
+// the step is done. Holding fewer than the count hands over nothing for that
+// step and leaves it where it was. TalkedTo goes out last, on every call.
 func (s *Session) TalkTo(npc string) {
+	for _, id := range s.log.Active() {
+		item, n, ok := s.deliveryFor(id, npc)
+		if !ok || s.inv.Remove(item, n) != nil {
+			continue
+		}
+		s.bus.Publish(quest.Event{Kind: quest.ItemDelivered, ID: item, To: npc, N: n})
+	}
 	s.bus.Publish(quest.Event{Kind: quest.TalkedTo, ID: npc})
+}
+
+// deliveryFor returns the item and how many of it npc is waiting for when
+// the current step of quest id is a deliver to npc, and false when the quest
+// is not active or its current step is anything else.
+func (s *Session) deliveryFor(id, npc string) (item string, n int, ok bool) {
+	i, _, of, ok := s.log.Progress(id)
+	if !ok {
+		return "", 0, false
+	}
+	d, _ := s.log.Definition(id)
+	step := d.Steps[i]
+	if step.Type != quest.Deliver || step.NPC != npc {
+		return "", 0, false
+	}
+	return step.Item, of, true
 }
 
 // Befriend records that the player befriended a critter of species

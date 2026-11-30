@@ -17,7 +17,8 @@ const catalogJSON = `[
 	{"id": "berry", "name": {"en": "Berry", "sv": "Bär"}, "icon": "berry"},
 	{"id": "cookie", "name": {"en": "Cookie", "sv": "Kaka"}, "icon": "cookie"},
 	{"id": "grandmas_hat", "name": {"en": "Grandma's Hat", "sv": "Mormors hatt"}, "icon": "hat", "key": true},
-	{"id": "key", "name": {"en": "Key", "sv": "Nyckel"}, "icon": "key", "key": true}
+	{"id": "key", "name": {"en": "Key", "sv": "Nyckel"}, "icon": "key", "key": true},
+	{"id": "plank", "name": {"en": "Plank", "sv": "Planka"}, "icon": "plank", "key": true}
 ]`
 
 const berryPieJSON = `{
@@ -52,6 +53,16 @@ const gardenGateJSON = `{
 		{"type": "talk", "npc": "gardener_mole", "icon": "speech"}
 	],
 	"reward": {"sticker": "gate_opener"}
+}`
+
+const fixBridgeJSON = `{
+	"id": "fix_bridge",
+	"giver": "beaver_woodcutter",
+	"title": {"en": "Fix the Bridge", "sv": "Laga bron"},
+	"steps": [
+		{"type": "collect", "item": "plank", "count": 3, "icon": "plank"},
+		{"type": "deliver", "item": "plank", "count": 3, "npc": "beaver_woodcutter", "icon": "plank"}
+	]
 }`
 
 // newSession returns a session over the given quest files and catalogJSON.
@@ -558,5 +569,105 @@ func TestSession_ANewWeaponReachesOneSavePointAndAnOwnedOneNone(t *testing.T) {
 	s.GrantWeapon("sturdy_stick")
 	if len(saves) != 0 {
 		t.Errorf("granting an owned weapon reached %d save points; want none", len(saves))
+	}
+}
+
+// collectPlanks picks up n planks from meadow objects 1 to n.
+func collectPlanks(t *testing.T, s *session.Session, n int) {
+	t.Helper()
+	for i := 1; i <= n; i++ {
+		if err := s.Collect(session.ItemKey{Map: "meadow", ObjectID: i}, "plank"); err != nil {
+			t.Fatalf("Collect plank %d: %v", i, err)
+		}
+	}
+}
+
+func TestSession_TalkingToTheReceiverHandsOverTheDeliveryAndFinishesTheStep(t *testing.T) {
+	s := newSession(t, fixBridgeJSON)
+	startFixBridge(t, s)
+	// The first three finish the collect step; the fourth is a spare that
+	// must stay in the backpack.
+	collectPlanks(t, s, 4)
+	if step, _, _, _ := s.Log().Progress("fix_bridge"); step != 1 {
+		t.Fatalf("Progress step after collecting = %d; want 1, the deliver step", step)
+	}
+
+	s.TalkTo("beaver_woodcutter")
+
+	if got := s.Inventory().Count("plank"); got != 1 {
+		t.Errorf("planks held after handing over = %d; want 1, the step's three taken", got)
+	}
+	if got := s.Log().Status("fix_bridge"); got != quest.Done {
+		t.Errorf("Status(fix_bridge) = %v; want Done", got)
+	}
+}
+
+func TestSession_TalkingHandsOverNothingUnlessTheReceiverIsWaitingForTheFullCount(t *testing.T) {
+	tests := []struct {
+		name string
+		// setup leaves s holding planks with the quest at some step.
+		setup    func(t *testing.T, s *session.Session)
+		talkTo   string
+		want     int // planks held after the talk
+		wantStep int // fix_bridge's step after the talk
+	}{
+		{
+			name: "two of three held",
+			setup: func(t *testing.T, s *session.Session) {
+				startFixBridge(t, s)
+				collectPlanks(t, s, 3)
+				if !s.Spend("plank") {
+					t.Fatal("Spend(plank) = false")
+				}
+			},
+			talkTo:   "beaver_woodcutter",
+			want:     2,
+			wantStep: 1,
+		},
+		{
+			name: "another villager",
+			setup: func(t *testing.T, s *session.Session) {
+				startFixBridge(t, s)
+				collectPlanks(t, s, 3)
+			},
+			talkTo:   "grandma_hedgehog",
+			want:     3,
+			wantStep: 1,
+		},
+		{
+			name: "the deliver step is not current yet",
+			setup: func(t *testing.T, s *session.Session) {
+				// Picked up before the quest, so the collect step is still
+				// at 0 of 3 with three planks held.
+				collectPlanks(t, s, 3)
+				startFixBridge(t, s)
+			},
+			talkTo:   "beaver_woodcutter",
+			want:     3,
+			wantStep: 0,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSession(t, fixBridgeJSON)
+			tc.setup(t, s)
+
+			s.TalkTo(tc.talkTo)
+
+			if got := s.Inventory().Count("plank"); got != tc.want {
+				t.Errorf("planks held after talking to %s = %d; want %d", tc.talkTo, got, tc.want)
+			}
+			if step, _, _, ok := s.Log().Progress("fix_bridge"); !ok || step != tc.wantStep {
+				t.Errorf("Progress(fix_bridge) = step %d, active %v; want step %d, still active", step, ok, tc.wantStep)
+			}
+		})
+	}
+}
+
+// startFixBridge starts the fix_bridge quest.
+func startFixBridge(t *testing.T, s *session.Session) {
+	t.Helper()
+	if err := s.Log().Start("fix_bridge"); err != nil {
+		t.Fatalf("Start(fix_bridge): %v", err)
 	}
 }
