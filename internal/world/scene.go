@@ -346,6 +346,9 @@ type Scene struct {
 	// drawing a frame makes no new pose slices. Each draw site fills it with
 	// s.poses[:0] and is done with it before the next one does.
 	poses []anim.PartPose
+	// lights is the slice Lights fills and returns on a dark map, reused by
+	// the next call so asking for the lights every frame makes no new slice.
+	lights []Light
 	// timeOfDay decides which species are about and whether the world is
 	// tinted; it starts as critter.Day and flips each time the critter sleeps.
 	timeOfDay critter.TimeOfDay
@@ -2081,16 +2084,18 @@ func (s *Scene) nap() error {
 // Lights returns the light sources of the current map: on a dark map the
 // lantern the critter carries, centred on its body at the camera's focus, and
 // the light of a companion that lights the dark (see companionLight); on any
-// other map none.
+// other map none. The slice returned is owned by the scene and is
+// overwritten by the next call to Lights; a caller that keeps the lights
+// past that must copy them.
 func (s *Scene) Lights() []Light {
 	if !s.m.Dark {
 		return nil
 	}
-	lights := []Light{{Pos: s.player.Pos.Sub(geom.Vec{Y: focusLift}), Radius: lanternRadius}}
+	s.lights = append(s.lights[:0], Light{Pos: s.player.Pos.Sub(geom.Vec{Y: focusLift}), Radius: lanternRadius})
 	if l, ok := s.companionLight(); ok {
-		lights = append(lights, l)
+		s.lights = append(s.lights, l)
 	}
-	return lights
+	return s.lights
 }
 
 // NightTint reports whether the world is drawn tinted blue: at night on any
