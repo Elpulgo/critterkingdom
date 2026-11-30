@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/quest"
 	"github.com/Elpulgo/critterkingdom/internal/session"
@@ -505,5 +506,57 @@ func TestSession_TheChosenCompanionSurvivesSnapshotAndRestore(t *testing.T) {
 	}
 	if got, ok := r.Companion(); got != "frog" || !ok {
 		t.Errorf("restored Companion() = %q, %v; want \"frog\", true", got, ok)
+	}
+}
+
+// swingDamage is the damage the swing does with the newest weapon s owns.
+func swingDamage(s *session.Session) int {
+	weapon, _ := s.Inventory().Weapon()
+	return combat.WeaponDamage(weapon)
+}
+
+func TestSession_TheNewestWeaponIsAlwaysTheOneUsed(t *testing.T) {
+	s := newSession(t)
+	if got := swingDamage(s); got != 1 {
+		t.Fatalf("swing damage with no weapon = %d; want 1", got)
+	}
+
+	s.GrantWeapon("stick")
+	if got := swingDamage(s); got != 1 {
+		t.Errorf("swing damage with the stick = %d; want 1", got)
+	}
+
+	s.GrantWeapon("sturdy_stick")
+	if got := swingDamage(s); got != 2 {
+		t.Errorf("swing damage after the Sturdy Stick = %d; want 2", got)
+	}
+
+	s.GrantWeapon("stick")
+	if got := swingDamage(s); got != 2 {
+		t.Errorf("swing damage after granting the stick again = %d; want 2, the Sturdy Stick still in use", got)
+	}
+	if got, want := s.Inventory().Weapons(), []string{"stick", "sturdy_stick"}; !slices.Equal(got, want) {
+		t.Errorf("Weapons() = %v; want %v", got, want)
+	}
+}
+
+func TestSession_ANewWeaponReachesOneSavePointAndAnOwnedOneNone(t *testing.T) {
+	s := newSession(t)
+	// Each save point keeps what a save taken right then would hold.
+	var saves []session.State
+	s.OnSavePoint(func() { saves = append(saves, s.Snapshot()) })
+
+	s.GrantWeapon("sturdy_stick")
+	if len(saves) != 1 {
+		t.Fatalf("a new weapon reached %d save points; want 1", len(saves))
+	}
+	if got, want := saves[0].Inventory.Weapons, []string{"sturdy_stick"}; !slices.Equal(got, want) {
+		t.Errorf("the save point saw weapons %v; want %v", got, want)
+	}
+
+	saves = nil
+	s.GrantWeapon("sturdy_stick")
+	if len(saves) != 0 {
+		t.Errorf("granting an owned weapon reached %d save points; want none", len(saves))
 	}
 }

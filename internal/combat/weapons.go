@@ -1,0 +1,27 @@
+package combat
+
+// Weapon ids the inventory can hold.
+const (
+	// WeaponStick is the stick the critter starts with.
+	WeaponStick = "stick"
+	// WeaponSturdyStick is the Sturdy Stick, the Glow Cave's reward.
+	WeaponSturdyStick = "sturdy_stick"
+)
+
+// weaponDamage is how many hit points a swing of each known weapon takes off
+// an enemy.
+var weaponDamage = map[string]int{
+	WeaponStick:       1,
+	WeaponSturdyStick: 2,
+}
+
+// WeaponDamage returns how many hit points a swing of the weapon id takes off
+// each enemy it hits. No weapon ("") and an id it does not know, such as one
+// from an older or newer save, swing for 1 like the stick, so a swing is never
+// useless.
+func WeaponDamage(id string) int {
+	if d, ok := weaponDamage[id]; ok {
+		return d
+	}
+	return 1
+}

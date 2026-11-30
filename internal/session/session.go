@@ -137,8 +137,9 @@ func (s *Session) OnChange(fn func(quest.Change)) {
 // OnSavePoint adds fn to the functions called at every save point from now
 // on, after the ones added before it. A save point is reached once per
 // quest.Change the log reports (after the OnChange functions), once per quest
-// started through Do, once per sticker UnlockSticker newly unlocks, and once
-// per change of companion through SetCompanion or ClearCompanion; each
+// started through Do, once per sticker UnlockSticker newly unlocks, once per
+// weapon GrantWeapon newly grants, and once per change of companion through
+// SetCompanion or ClearCompanion; each
 // time after the change is in place, so a Snapshot taken in fn shows it.
 func (s *Session) OnSavePoint(fn func()) {
 	s.onSaves = append(s.onSaves, fn)
@@ -230,6 +231,18 @@ func (s *Session) DoorOpened(key ItemKey) bool {
 // false and changes nothing. Spending reaches no save point of its own.
 func (s *Session) Spend(itemID string) bool {
 	return s.inv.Remove(itemID, 1) == nil
+}
+
+// GrantWeapon gives the player the weapon id. A weapon not owned yet becomes
+// the one in use, the newest owned, and reaches a save point; a weapon already
+// owned changes nothing and reaches none, so a repeated reward never swaps
+// back to an older weapon.
+func (s *Session) GrantWeapon(id string) {
+	if s.inv.HasWeapon(id) {
+		return
+	}
+	s.inv.GrantWeapon(id)
+	s.savePoint()
 }
 
 // EnterArea publishes that the player arrived in area id.
