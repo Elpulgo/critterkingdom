@@ -54,7 +54,7 @@ PR 0 (boss seam)
   - Test: none new — refactor; existing `scene_boss_test.go`, `cmd/game/boss_test.go`, Glow Cave tests must pass unchanged.
 
 PR 1 (Woods + Bramble Thicket)
-- [x] 2. Woods map content: path from the bridge, Thistle Beasts in the open, `snippers` item (no quest), brambles in front of the Thicket warp, a `shallow_water` crossing toward Pebble Beach; PLAN M8 dungeon count fixed. (blocked by: 1)
+- [ ] 2. Woods map content: path from the bridge, Thistle Beasts in the open, `snippers` item (no quest), brambles in front of the Thicket warp, a `shallow_water` crossing toward Pebble Beach; PLAN M8 dungeon count fixed. (blocked by: 1)
   - Test: the Thicket warp is unreachable without the Snippers and reachable after pawing the brambles (integration, real map via `internal/assets`).
 - [ ] 3. Rolling Pinecone enemy (`roll` behaviour: telegraph, roll in a line, dizzy; hits land only while dizzy). (blocked by: 1)
   - Test: rolls only after a wind-up of at least 0.6 s and stops dizzy at a wall or after its max roll (unit, fake clock).
@@ -97,3 +97,7 @@ Each drawing needs its manifest row (`assets-src/art_test.go`, `ui_art_test.go`)
 
 - Befriended bosses are not saved (#46): after a reload a beaten boss fights again and gives nothing. Seeds are safe (inventory is saved); confirm in the playtest whether the re-fight confuses children.
 - Whether a flying Buzzy Bee slides along walls like other enemies (simplest) or crosses them; decide while building task 7.
+
+## Review feedback: 2. Woods map content
+
+- 🔴 `assets/maps/woods.tmj`: 236 of 384 cells are solid in the `collision` layer but show bare grass with no prop, decor or above tile; the engine never draws `collision`, so 61% of the map is an invisible wall. Fill the solid mass with visible scenery (tree/bush props, or `tree`/`tree_top` in `decor`/`above`) so the walkable area and the two corridors read as gaps between trees, like every other shipped map.
