@@ -511,16 +511,26 @@ World scene, built with `world.WithCritter`, in with `engine.Stack.SetBase`;
 - Serve `.wasm` as `application/wasm` with Brotli or gzip. Cloudflare Pages,
   Netlify and GitHub Pages all work as free static hosts; verify compression.
 - Build with `-trimpath -ldflags="-s -w"`; optionally try `wasm-opt -Oz` for a
-  further size cut. M0 measured 18.9 MB raw and 4.4 MB with gzip -9.
+  further size cut. M0 measured 18.9 MB raw and 4.4 MB with gzip -9. After
+  M6 (2026-11-30) `main.wasm` measured 26.1 MB raw and 8.53 MB with gzip -9,
+  and the whole of `build/web` 26.2 MB raw and 8.56 MB gzipped, so audio and
+  art stay embedded. `make web` ends with `make size`, which gzips every file
+  of `build/web` at the best compression and fails when the total passes the
+  10 MB budget (10,000,000 bytes, set in `tools/size/budget`), so the CI job
+  that runs `make web` fails over it too.
 
 ### 4.5 Developer loop
 
 - Daily work on desktop: `make run` (fast compile, debugger works). The
   `debug` build tag (`make run TAGS=debug`) adds an overlay, toggled with F3,
-  with FPS, screen and world sizes, the input state and the critter's
-  position. Later it gains collision boxes and hitboxes. The `-map` flag
-  (`make run ARGS='-map meadow'`) jumps straight to a map; it exists today in
-  every desktop build, not only `debug` ones.
+  with FPS, heap in use and memory obtained from the system in MB, heap
+  allocations per drawn frame, screen and world sizes, the input state and
+  the critter's position. The memory readings come from
+  `runtime.ReadMemStats` once a second, only in `debug` builds, and the
+  overlay's text refreshes once a second with them. Later it gains collision
+  boxes and hitboxes. The `-map` flag (`make run ARGS='-map meadow'`) jumps
+  straight to a map; it exists today in every desktop build, not only
+  `debug` ones.
 - Browser check: `make serve` runs wasmserve, pinned as a Go tool in
   `go.mod`, and serves http://localhost:8080/web/, rebuilding the game on
   every reload. Test on a real tablet over the LAN from milestone 0 onwards;
@@ -652,7 +662,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
   stored switch: it changes nothing until issue #44 lands.
 - [x] Juice: sparkles, hearts, confetti, soft screen transitions; no harsh flashes. *Now:* an item picked up sparkles where it lay, a pot heart sends up hearts, and a fed boss and a wild critter befriended in Snack Time get hearts and sparkles; confetti falls on quest completion only; every warp and every sleep in a bed crossfades the world picture over 0.4 s (the HUD stays steady); nothing fills the screen with white or red, strobes or shakes, and the M5 white hit flash and hurt blink stay as they are, on the enemy or critter only
 - [ ] Loading screen with progress; PWA manifest and offline; orientation hint
-- [ ] Performance and size pass on a tablet (60 fps, under about 10 MB over the wire)
+- [ ] Performance and size pass on a tablet (60 fps, under about 10 MB over the wire). *Now:* the size and the allocations are guarded automatically, the tablet readings are not. `make web`, and with it CI, fails when `build/web` gzips to more than 10 MB (8.56 MB after M6, section 4.4); a lint test in `internal/content` fails when the embedded art would decode to more than 64 MB (29.1 MB after M6); and `testing.AllocsPerRun` tests hold tile image keys, character poses, a dark map's lights, and the scene's `Update` and draw order on the busiest play maps (the woods, 62 actors in a tablet's view, and the meadow, the busiest with critters and enemies that move) at zero allocations per frame. Draw-only code that no test can reach was cleared by reading it, and the `debug` overlay's heap, system memory and allocations-per-frame line shows what is left on a device. Still to do: read 60 fps and memory under about 300 MB on an iPad with `make serve TAGS=debug` on the woods and the meadow (see the README), and open an issue naming any room that falls short, with its readings
 - [ ] Three playtests with target-age kids; fix the top five confusions; tune enemy numbers per preset from the notes
 - [ ] `CREDITS.md`, licences checked
 
@@ -1222,10 +1232,12 @@ go get -tool github.com/hajimehoshi/wasmserve@latest        # once; pins it in g
 go tool wasmserve ./cmd/game                                # then open http://localhost:8080/web/
 
 # build the web bundle
-make web    # or by hand:
+make web    # ends with make size; or by hand:
 GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o build/web/main.wasm ./cmd/game
 cp -R web/. build/web/ && rm -f build/web/*_test.go         # page, loader, manifest, icons, worker
 cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" build/web/      # Go 1.23 and older: misc/wasm/wasm_exec.js
+make size   # gzip every file of build/web and fail over the 10 MB budget; by hand:
+go run ./tools/size -dir build/web
 
 # assets
 make art    # export changed drawings; ART_ARGS=-force for all, INKSCAPE=/path/to/inkscape if not on PATH
