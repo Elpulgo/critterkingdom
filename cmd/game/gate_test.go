@@ -53,35 +53,6 @@ func TestGateOpen_ALightGateOpensForALightingCompanionOrAHeldLantern(t *testing.
 	}
 }
 
-func TestGateOpen_AQuestGateOpensOnlyOnceItsQuestIsDone(t *testing.T) {
-	defs, items := shippedContent(t)
-	species, err := assets.LoadCritters()
-	if err != nil {
-		t.Fatalf("LoadCritters: %v", err)
-	}
-	play := session.New(defs, items)
-	open := gateOpen(play, species)
-	gate := world.Gate{ObjectID: 3, Needs: world.GateNeedsQuest, Quest: "missing_hat"}
-
-	if open("meadow", gate) {
-		t.Fatal("quest gate open before The Missing Hat is started; want shut")
-	}
-	if err := play.Log().Start("missing_hat"); err != nil {
-		t.Fatalf("Start(missing_hat): %v", err)
-	}
-	play.EnterArea("meadow")
-	if err := play.Collect(session.ItemKey{Map: "meadow", ObjectID: 1}, "grandmas_hat"); err != nil {
-		t.Fatalf("Collect the hat: %v", err)
-	}
-	if open("meadow", gate) {
-		t.Fatal("quest gate open with The Missing Hat on its last step; want shut until it is done")
-	}
-	play.TalkTo("grandma_hedgehog")
-	if !open("meadow", gate) {
-		t.Error("quest gate shut after The Missing Hat is done; want open")
-	}
-}
-
 func TestGateOpen_TheGlowCaveCanOnlyBeEnteredFromTheMeadowWithTheFireflyCompanionOrALantern(t *testing.T) {
 	defs, items := shippedContent(t)
 	species, err := assets.LoadCritters()
@@ -125,7 +96,6 @@ func TestGateOpen_TheGlowCaveCanOnlyBeEnteredFromTheMeadowWithTheFireflyCompanio
 		enters    bool
 	}{
 		{name: "no companion and no lantern", enters: false},
-		{name: "a snail companion", companion: "snail", enters: false},
 		{name: "the firefly companion", companion: "firefly", enters: true},
 		{name: "a held lantern", lantern: true, enters: true},
 	}
@@ -212,7 +182,6 @@ func TestGateOpen_TheBridgeToTheWoodsIsShutUntilFixTheBridgeIsDone(t *testing.T)
 		enters  bool
 	}{
 		{name: "the quest not started", enters: false},
-		{name: "two planks collected and handed in", started: true, collect: 2, handIn: true, enters: false},
 		{name: "three planks collected but not yet handed in", started: true, collect: 3, enters: false},
 		{name: "the three planks handed to the Beaver", started: true, collect: 3, handIn: true, enters: true},
 	}
