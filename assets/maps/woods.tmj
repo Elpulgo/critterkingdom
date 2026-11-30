@@ -1626,7 +1626,7 @@
           "name": "from_meadow",
           "type": "player_spawn",
           "x": 1024,
-          "y": 1216,
+          "y": 1088,
           "width": 0,
           "height": 0,
           "point": true,

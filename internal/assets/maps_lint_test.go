@@ -103,6 +103,28 @@ func TestEmbeddedMaps_EveryWarpCanBeWalkedToFromEverySpawn(t *testing.T) {
 	}
 }
 
+// A gate never closes on the critter's feet box, so a critter arriving on a
+// spawn whose feet box reaches into a gate's cells holds that gate open and
+// can walk straight through it.
+func TestEmbeddedMaps_NoSpawnPutsTheCrittersFeetOnAGate(t *testing.T) {
+	for name, m := range loadEmbeddedMaps(t) {
+		for _, s := range spawnsOf(m) {
+			feet := entity.NewPlayer(s.pos).Box()
+			for _, g := range m.Gates() {
+				c0, r0 := math.Floor(g.Rect.Min.X/m.TileSize), math.Floor(g.Rect.Min.Y/m.TileSize)
+				c1, r1 := math.Ceil(g.Rect.Max.X/m.TileSize), math.Ceil(g.Rect.Max.Y/m.TileSize)
+				cells := geom.Rect{
+					Min: geom.Vec{X: c0 * m.TileSize, Y: r0 * m.TileSize},
+					Max: geom.Vec{X: c1 * m.TileSize, Y: r1 * m.TileSize},
+				}
+				if overlaps(feet, cells) {
+					t.Errorf("map %s: a critter on spawn %q stands with its feet %v on the cells %v of gate object %d, so that gate never closes on it", name, s.name, feet, cells, g.ObjectID)
+				}
+			}
+		}
+	}
+}
+
 func TestEmbeddedMaps_SpawnZonesLieInsideTheMapClearOfWarpsAndSpawnsOnReachableGround(t *testing.T) {
 	for name, m := range loadEmbeddedMaps(t) {
 		bounds := geom.Rect{Max: m.Size()}

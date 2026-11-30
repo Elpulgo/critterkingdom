@@ -6984,7 +6984,7 @@
           "name": "from_woods",
           "type": "player_spawn",
           "x": 3968,
-          "y": 448,
+          "y": 576,
           "width": 0,
           "height": 0,
           "point": true,
