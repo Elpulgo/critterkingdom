@@ -46,14 +46,15 @@ func TestLoadMap_LoadsMeadowWithPlayerSpawnOnOpenGroundInsideMap(t *testing.T) {
 			spawns = append(spawns, obj)
 		}
 	}
-	// One spawn for the way in from the village and one for the way back out
-	// of the Glow Cave.
+	// One spawn for the way in from the village, one for the way back out
+	// of the Glow Cave and one for the way back over the bridge from the
+	// Woods.
 	var names []string
 	for _, spawn := range spawns {
 		names = append(names, spawn.Name)
 	}
 	sort.Strings(names)
-	if want := []string{"from_cave", "from_village"}; !reflect.DeepEqual(names, want) {
+	if want := []string{"from_cave", "from_village", "from_woods"}; !reflect.DeepEqual(names, want) {
 		t.Fatalf("player_spawn names = %v; want %v", names, want)
 	}
 	size := m.Size()

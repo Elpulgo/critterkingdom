@@ -10,7 +10,7 @@
   "tilewidth": 128,
   "tileheight": 128,
   "nextlayerid": 7,
-  "nextobjectid": 169,
+  "nextobjectid": 178,
   "properties": [
     {
       "name": "biome",
@@ -149,6 +149,8 @@
         1,
         1,
         1,
+        2,
+        2,
         1,
         1,
         1,
@@ -187,6 +189,8 @@
         1,
         1,
         1,
+        2,
+        2,
         1,
         1,
         1,
@@ -225,12 +229,8 @@
         1,
         1,
         1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
+        2,
+        2,
         1,
         1,
         1,
@@ -1443,7 +1443,7 @@
         0,
         0,
         0,
-        7,
+        0,
         0,
         0,
         7,
@@ -3205,34 +3205,12 @@
           "visible": true
         },
         {
-          "id": 61,
-          "name": "bush",
-          "type": "bush",
-          "gid": 8,
-          "x": 3840,
-          "y": 128,
-          "width": 128,
-          "height": 128,
-          "visible": true
-        },
-        {
           "id": 62,
           "name": "bush",
           "type": "bush",
           "gid": 8,
           "x": 3840,
           "y": 3840,
-          "width": 128,
-          "height": 128,
-          "visible": true
-        },
-        {
-          "id": 63,
-          "name": "bush",
-          "type": "bush",
-          "gid": 8,
-          "x": 3968,
-          "y": 128,
           "width": 128,
           "height": 128,
           "visible": true
@@ -4157,6 +4135,28 @@
           "gid": 8,
           "x": 4864,
           "y": 1280,
+          "width": 128,
+          "height": 128,
+          "visible": true
+        },
+        {
+          "id": 169,
+          "name": "bush",
+          "type": "bush",
+          "gid": 8,
+          "x": 3712,
+          "y": 256,
+          "width": 128,
+          "height": 128,
+          "visible": true
+        },
+        {
+          "id": 170,
+          "name": "bush",
+          "type": "bush",
+          "gid": 8,
+          "x": 4096,
+          "y": 256,
           "width": 128,
           "height": 128,
           "visible": true
@@ -5456,10 +5456,10 @@
         0,
         0,
         0,
+        12,
         0,
         0,
-        0,
-        0,
+        12,
         0,
         0,
         0,
@@ -6934,6 +6934,147 @@
           "height": 0,
           "point": true,
           "visible": true
+        },
+        {
+          "id": 171,
+          "name": "broken_bridge",
+          "type": "gate",
+          "x": 3840,
+          "y": 256,
+          "width": 256,
+          "height": 128,
+          "visible": true,
+          "properties": [
+            {
+              "name": "needs",
+              "type": "string",
+              "value": "quest"
+            },
+            {
+              "name": "quest",
+              "type": "string",
+              "value": "fix_bridge"
+            }
+          ]
+        },
+        {
+          "id": 172,
+          "name": "to_woods",
+          "type": "warp",
+          "x": 3840,
+          "y": 128,
+          "width": 256,
+          "height": 128,
+          "visible": true,
+          "properties": [
+            {
+              "name": "target_map",
+              "type": "string",
+              "value": "woods"
+            },
+            {
+              "name": "target_spawn",
+              "type": "string",
+              "value": "from_meadow"
+            }
+          ]
+        },
+        {
+          "id": 173,
+          "name": "from_woods",
+          "type": "player_spawn",
+          "x": 3968,
+          "y": 448,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true
+        },
+        {
+          "id": 174,
+          "name": "beaver_woodcutter",
+          "type": "npc",
+          "x": 4224,
+          "y": 256,
+          "width": 384,
+          "height": 384,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "beaver_woodcutter"
+            }
+          ]
+        },
+        {
+          "id": 175,
+          "name": "plank",
+          "type": "item",
+          "x": 3520,
+          "y": 320,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "item_id",
+              "type": "string",
+              "value": "plank"
+            },
+            {
+              "name": "quest",
+              "type": "string",
+              "value": "fix_bridge"
+            }
+          ]
+        },
+        {
+          "id": 176,
+          "name": "plank",
+          "type": "item",
+          "x": 3776,
+          "y": 832,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "item_id",
+              "type": "string",
+              "value": "plank"
+            },
+            {
+              "name": "quest",
+              "type": "string",
+              "value": "fix_bridge"
+            }
+          ]
+        },
+        {
+          "id": 177,
+          "name": "plank",
+          "type": "item",
+          "x": 4672,
+          "y": 704,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "item_id",
+              "type": "string",
+              "value": "plank"
+            },
+            {
+              "name": "quest",
+              "type": "string",
+              "value": "fix_bridge"
+            }
+          ]
         }
       ]
     }

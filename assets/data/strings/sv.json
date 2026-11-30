@@ -50,5 +50,14 @@
   "grandma.hat.accepted": "Tack, lilla vän! Ängen ligger strax utanför byn.",
   "grandma.hat.looking": "Min hatt är någonstans på ängen. Titta i gräset!",
   "grandma.hat.found.1": "Min hatt! Du hittade den!",
-  "grandma.hat.found.2": "Tack så mycket, lilla vän."
+  "grandma.hat.found.2": "Tack så mycket, lilla vän.",
+  "npc.beaver_woodcutter.name": "Vedhuggare Bäver",
+  "beaver.chat.1": "Hej på dig! Hugg, hugg, hela dagen lång.",
+  "beaver.chat.2": "Viskande skogen ligger alldeles bortom bron.",
+  "beaver.bridge.offer.1": "Åh nej, bron till Viskande skogen är trasig!",
+  "beaver.bridge.offer.2": "Kan du ge mig tre plankor så jag kan laga den?",
+  "beaver.bridge.accepted": "Hurra! Plankorna ligger i gräset här bredvid.",
+  "beaver.bridge.looking": "Jag behöver tre plankor till bron. Du klarar det!",
+  "beaver.bridge.found.1": "Tre plankor! Precis vad jag behövde.",
+  "beaver.bridge.found.2": "Hugg, knack, klart! Nu är bron hel igen."
 }

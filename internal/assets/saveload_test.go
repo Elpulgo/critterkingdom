@@ -141,11 +141,13 @@ func TestSaveLoad_AGameInProgressLoadsBackToTheSameQuestsInventoryAndPickedItems
 func TestSaveLoad_AfterLoadingOnlyTheItemsNotYetPickedLieOnTheMeadow(t *testing.T) {
 	sp := saveAndLoad(t)
 
-	wantShown := map[int]bool{158: false, 159: false, 160: false, 161: true, 162: true, 163: true}
+	// The planks (objects 175 to 177) belong to Fix the Bridge, which the
+	// saved game never started, so none of them lies there.
+	wantShown := map[int]bool{158: false, 159: false, 160: false, 161: true, 162: true, 163: true, 175: false, 176: false, 177: false}
 	for _, it := range sp.after.meadow.Items() {
 		want, ok := wantShown[it.ObjectID]
 		if !ok {
-			t.Fatalf("meadow item object %d (%s) is not one of the hat and berries", it.ObjectID, it.ItemID)
+			t.Fatalf("meadow item object %d (%s) is not one of the hat, berries and planks", it.ObjectID, it.ItemID)
 		}
 		if got := sp.after.s.ItemShown(session.ItemKey{Map: "meadow", ObjectID: it.ObjectID}, it.Quest); got != want {
 			t.Errorf("after loading, meadow object %d (%s) shown = %v, want %v", it.ObjectID, it.ItemID, got, want)

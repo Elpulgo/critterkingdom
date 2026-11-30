@@ -1,0 +1,9 @@
+{
+  "id": "fix_bridge",
+  "giver": "beaver_woodcutter",
+  "title": {"en": "Fix the Bridge", "sv": "Laga bron"},
+  "steps": [
+    {"type": "collect", "item": "plank", "count": 3,                         "icon": "plank"},
+    {"type": "deliver", "item": "plank", "count": 3, "npc": "beaver_woodcutter", "icon": "plank"}
+  ]
+}

@@ -7,7 +7,8 @@ import "embed"
 // FS holds the embedded files, such as fonts/Fredoka.ttf, the Tiled maps
 // maps/*.tmj (village, house, meadow, dark_test, testroom with one of each
 // enemy, grubroom with the Grumbling Grub, puzzle_test with one room per
-// puzzle, and glow_cave, the five-room Glow Cave), which
+// puzzle, glow_cave, the five-room Glow Cave, and woods, the stub Whispering
+// Woods over the meadow's bridge), which
 // internal/assets.MapNames lists, the item catalog data/items.json, the enemy
 // definitions data/enemies.json, the string tables data/strings/sv.json and
 // data/strings/en.json, critters.json, the playable critters' character data

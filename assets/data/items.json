@@ -6,5 +6,6 @@
   {"id": "key",          "name": {"en": "Key",           "sv": "Nyckel"},       "icon": "key", "key": true},
   {"id": "lantern",      "name": {"en": "Lantern",       "sv": "Lykta"},        "icon": "lantern", "key": true},
   {"id": "glow_seed",    "name": {"en": "Glow Seed",     "sv": "Lysfrö"},       "icon": "glow_seed", "key": true},
-  {"id": "glow_hat",     "name": {"en": "Glow Hat",      "sv": "Lyshatt"},      "icon": "hat"}
+  {"id": "glow_hat",     "name": {"en": "Glow Hat",      "sv": "Lyshatt"},      "icon": "hat"},
+  {"id": "plank",        "name": {"en": "Plank",         "sv": "Planka"},       "icon": "plank", "key": true}
 ]

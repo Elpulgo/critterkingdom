@@ -24,6 +24,14 @@ func TestLoadQuests_LoadsTheMissingHatQuestFromTheEmbeddedFiles(t *testing.T) {
 		},
 		Reward: quest.Reward{Sticker: "pie_helper", Item: "cookie"},
 	}, {
+		ID:    "fix_bridge",
+		Giver: "beaver_woodcutter",
+		Title: quest.Text{"en": "Fix the Bridge", "sv": "Laga bron"},
+		Steps: []quest.Step{
+			{Type: quest.Collect, Item: "plank", Count: 3, Icon: "plank"},
+			{Type: quest.Deliver, Item: "plank", Count: 3, NPC: "beaver_woodcutter", Icon: "plank"},
+		},
+	}, {
 		ID:    "missing_hat",
 		Giver: "grandma_hedgehog",
 		Title: quest.Text{"en": "The Missing Hat", "sv": "Den försvunna hatten"},

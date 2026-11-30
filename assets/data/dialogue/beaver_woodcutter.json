@@ -1,0 +1,41 @@
+{
+  "npc": "beaver_woodcutter",
+  "nodes": {
+    "bridge_offer": {
+      "if": [{"quest": "fix_bridge", "is": "available"}],
+      "lines": [
+        {"text": "beaver.bridge.offer.1", "face": "sad"},
+        {"text": "beaver.bridge.offer.2", "face": "neutral"}
+      ],
+      "choices": [
+        {"text": "ui.yes",   "icon": "check", "do": [{"startQuest": "fix_bridge"}], "goto": "bridge_accepted"},
+        {"text": "ui.later", "icon": "cross", "goto": "end"}
+      ]
+    },
+    "bridge_accepted": {
+      "lines": [
+        {"text": "beaver.bridge.accepted", "face": "happy"}
+      ]
+    },
+    "bridge_found": {
+      "if": [{"quest": "fix_bridge", "is": "active", "step": 1}],
+      "lines": [
+        {"text": "beaver.bridge.found.1", "face": "happy"},
+        {"text": "beaver.bridge.found.2", "face": "happy"}
+      ]
+    },
+    "bridge_looking": {
+      "if": [{"quest": "fix_bridge", "is": "active"}],
+      "lines": [
+        {"text": "beaver.bridge.looking", "face": "neutral"}
+      ]
+    },
+    "start": {
+      "if": [],
+      "lines": [
+        {"text": "beaver.chat.1", "face": "happy"},
+        {"text": "beaver.chat.2", "face": "neutral"}
+      ]
+    }
+  }
+}

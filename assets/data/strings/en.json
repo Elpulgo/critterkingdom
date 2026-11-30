@@ -50,5 +50,14 @@
   "grandma.hat.accepted": "Thank you, little friend! The meadow is just outside the village.",
   "grandma.hat.looking": "My hat is somewhere on the meadow. Look in the grass!",
   "grandma.hat.found.1": "My hat! You found it!",
-  "grandma.hat.found.2": "Thank you so much, little friend."
+  "grandma.hat.found.2": "Thank you so much, little friend.",
+  "npc.beaver_woodcutter.name": "Beaver Woodcutter",
+  "beaver.chat.1": "Hello there! Chop, chop, all day long.",
+  "beaver.chat.2": "The Whispering Woods are just over the bridge.",
+  "beaver.bridge.offer.1": "Oh no, the bridge to the Whispering Woods is broken!",
+  "beaver.bridge.offer.2": "Can you bring me three planks to fix it?",
+  "beaver.bridge.accepted": "Hooray! The planks are lying in the grass nearby.",
+  "beaver.bridge.looking": "I need three planks for the bridge. You can do it!",
+  "beaver.bridge.found.1": "Three planks! Just what I needed.",
+  "beaver.bridge.found.2": "Chop, tap, done! The bridge is whole again."
 }
