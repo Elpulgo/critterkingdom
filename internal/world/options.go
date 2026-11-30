@@ -162,6 +162,17 @@ func WithPeaceful() Option {
 	}
 }
 
+// WithSwingDamage gives the scene the function it asks, on each swing, how
+// many hit points the swing takes off each enemy it hits, such as the damage
+// of the newest weapon the player owns. It is asked again on every swing, so
+// a weapon granted during a map visit applies at once. A boss still loses one
+// star per hit whatever the damage. Without it every swing does 1.
+func WithSwingDamage(damage func() int) Option {
+	return func(s *Scene) {
+		s.swingDamage = damage
+	}
+}
+
 // BossBefriended is a boss the critter has fed and made a friend: Boss is
 // the boss id and Sticker the id of the sticker it earns.
 type BossBefriended struct {

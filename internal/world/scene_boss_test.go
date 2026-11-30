@@ -227,6 +227,29 @@ func TestScene_AStickSwingTakesAStarFromASulkingGrubAndNoneOnceTheSulkIsOver(t *
 	}
 }
 
+func TestScene_ASturdyStickSwingStillTakesExactlyOneStarFromASulkingGrub(t *testing.T) {
+	s, _ := newGrubRoomScene(t, WithSwingDamage(func() int { return 2 }))
+	walkEastTo(t, s, 200)
+	for tick := 0; s.Boss().Stage() != combat.GrubSulk; tick++ {
+		if tick == 1000 {
+			t.Fatalf("no sulk in 1000 ticks; the Grub is in %v", s.Boss().Stage())
+		}
+		if err := s.Update(standFrame); err != nil {
+			t.Fatalf("Update: %v", err)
+		}
+	}
+	// As in the stick test: the critter turns up 15.2 px below the Grub's
+	// feet, so the swing up overlaps its hurt-box.
+	s.player.Place(s.Boss().Pos.Add(geom.Vec{Y: 15.2}))
+	if err := s.Update(walkFrame(geom.Vec{Y: -1})); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	swingOnce(t, s)
+	if got := s.Boss().Stars(); got != 4 {
+		t.Errorf("after a Sturdy Stick swing in the sulk: %d stars; want 4, one star per hit whatever the weapon", got)
+	}
+}
+
 func TestScene_ANapPutsTheGrubBackToFiveStarsAtItsMarker(t *testing.T) {
 	s, _ := newGrubRoomScene(t)
 	hitInSulks(t, s, 1)

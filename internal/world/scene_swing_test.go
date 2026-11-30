@@ -115,6 +115,42 @@ func TestScene_EachSwingHitsAnEnemyOnceSoItTakesAsManySwingsAsItHasHP(t *testing
 	}
 }
 
+func TestScene_ATwoHPEnemyIsCalmedByOneSturdyStickSwingAndByTwoWithoutIt(t *testing.T) {
+	// The beast sleeps at (24,56), its hurt-box inside the swing box
+	// (13,28)-(35,50) for all 15 ticks of every swing.
+	sturdyStick := WithSwingDamage(func() int { return 2 })
+	tests := []struct {
+		name       string
+		opts       []Option
+		wantSwings int
+	}{
+		{"with the Sturdy Stick", []Option{sturdyStick}, 1},
+		{"without a swing damage", nil, 2},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			load := mapsLoader(map[string][]byte{
+				"arena": roomMap(6, 5, "arena", villageStart+`,`+enemyObject(2, 24, 56, "thistle_beast"), ``),
+			})
+			opts := append([]Option{WithEnemies([]combat.EnemyDef{beastDef}), WithPeaceful()}, tc.opts...)
+			s, err := NewScene(nil, load, "arena", opts...)
+			if err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+			beast := s.enemies[0]
+
+			swings := 0
+			for !beast.Defeated() && swings < 3 {
+				swingOnce(t, s)
+				swings++
+			}
+			if !beast.Defeated() || swings != tc.wantSwings {
+				t.Errorf("beast defeated %v after %d swings; want calmed by swing %d", beast.Defeated(), swings, tc.wantSwings)
+			}
+		})
+	}
+}
+
 func TestScene_ASwingTurnsTowardALiveEnemyInsideTheAimConeAndOtherwiseGoesStraightAhead(t *testing.T) {
 	// The swing starts at (24,32), 8 px above the critter's feet, facing
 	// down. A slime at (36,58) has its hurt-box centre at (36,50), 12 px

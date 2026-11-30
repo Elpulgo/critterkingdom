@@ -39,9 +39,9 @@ const (
 	// lanternRadius is how far the lantern the critter carries on dark maps
 	// reaches, in world pixels.
 	lanternRadius = 56
-	// swingDamage is how many hit points a swing of the stick takes off each
-	// enemy it hits.
-	swingDamage = 1
+	// defaultSwingDamage is how many hit points a swing takes off each enemy
+	// it hits when the scene has no WithSwingDamage option.
+	defaultSwingDamage = 1
 	// swingSound is the sound effect played on the tick a swing starts.
 	swingSound = "swing"
 	// hitSound is the sound effect played on a tick a swing hits at least
@@ -176,8 +176,11 @@ type Scene struct {
 	preset combat.Preset
 	// peaceful puts every enemy spawnEnemies builds to sleep.
 	peaceful bool
-	onDefeat func(combat.EnemyDefeated)
-	enemies  []*entity.Enemy
+	// swingDamage, when set, is asked on each swing how many hit points it
+	// takes off each enemy it hits.
+	swingDamage func() int
+	onDefeat    func(combat.EnemyDefeated)
+	enemies     []*entity.Enemy
 	// rooms is the state of each of the map's rooms on this visit, in the
 	// order of Map.Rooms.
 	rooms []roomState
@@ -1683,21 +1686,23 @@ func (s *Scene) TakeInteraction() (Interaction, bool) {
 }
 
 // updateEnemies steps every enemy toward the critter, hits each enemy whose
-// hurt-box the swing box touches for 1 damage when swinging is true and the
-// swing has not hit it yet, lets each hazard that touches the critter's
-// hurt-box hit it for the enemy's damage (see hurtCritter), and drops the
-// enemies that have run off after their defeat. On a tick the swing hits at
+// hurt-box the swing box touches for the swing's damage (see
+// currentSwingDamage) when swinging is true and the swing has not hit it yet,
+// lets each hazard that touches the critter's hurt-box hit it for the enemy's
+// damage (see hurtCritter), and drops the enemies that have run off after
+// their defeat. On a tick the swing hits at
 // least one enemy it plays hitSound once, and poofSound once as well when at
 // least one of them is defeated, and starts a hitstop of hitstopTime.
 func (s *Scene) updateEnemies(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
 	hit, defeated := false, false
+	damage := s.currentSwingDamage()
 	kept := s.enemies[:0]
 	for _, e := range s.enemies {
 		e.Update(s.player.Pos, s.walkable)
 		if swinging && !slices.Contains(s.swingHit, e) && combat.Overlap(e.HurtBox(), swing) {
-			if e.Hit(swingDamage) {
+			if e.Hit(damage) {
 				s.swingHit = append(s.swingHit, e)
 				hit = true
 				s.fx.add(burstPop, rectCenter(e.HurtBox()))
@@ -1727,6 +1732,16 @@ func (s *Scene) updateEnemies(swinging bool) {
 	}
 }
 
+// currentSwingDamage returns how many hit points a swing takes off each
+// enemy it hits: the WithSwingDamage answer, asked now so a weapon granted
+// mid-visit applies at once, else defaultSwingDamage.
+func (s *Scene) currentSwingDamage() int {
+	if s.swingDamage == nil {
+		return defaultSwingDamage
+	}
+	return s.swingDamage()
+}
+
 // hurtCritter lets a hazard hit the critter for damage. A hit that takes
 // petals records its time for the hurt action, and plays hurtSound; one that
 // takes the last petal also records its time for the nap. During the
@@ -1745,9 +1760,10 @@ func (s *Scene) hurtCritter(damage int) {
 }
 
 // updateBosses steps every boss toward the critter, hits each boss whose
-// hurt-box the swing box touches for swingDamage when swinging is true (a
-// boss takes a hit only while it sulks, and the hit ends the sulk, so a
-// swing lands at most once), and lets each hazard touching the critter's
+// hurt-box the swing box touches for the swing's damage when swinging is
+// true (a boss takes a hit only while it sulks, loses exactly one star
+// whatever the damage, and the hit ends the sulk, so a swing lands at most
+// once), and lets each hazard touching the critter's
 // hurt-box hit it for combat.GrubDamage (see hurtCritter).
 func (s *Scene) updateBosses(swinging bool) {
 	hurt := s.player.HurtBox()
@@ -1755,7 +1771,7 @@ func (s *Scene) updateBosses(swinging bool) {
 	for _, b := range s.bosses {
 		b.grub.Update(s.player.Pos, s.walkable)
 		if swinging && combat.Overlap(b.grub.HurtBox(), swing) {
-			b.grub.Hit(swingDamage)
+			b.grub.Hit(s.currentSwingDamage())
 		}
 		for _, h := range b.grub.Hazards() {
 			if combat.Overlap(h, hurt) {
