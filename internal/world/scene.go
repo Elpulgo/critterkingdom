@@ -341,6 +341,11 @@ type Scene struct {
 	tickDefeats []*entity.Enemy
 	// actors is reused by drawOrder for the things DrawWorld draws.
 	actors []actor
+	// poses is the buffer every character drawn by DrawWorld and DrawUI is
+	// posed into (see anim.Animator.AppendPose), one character at a time, so
+	// drawing a frame makes no new pose slices. Each draw site fills it with
+	// s.poses[:0] and is done with it before the next one does.
+	poses []anim.PartPose
 	// timeOfDay decides which species are about and whether the world is
 	// tinted; it starts as critter.Day and flips each time the critter sleeps.
 	timeOfDay critter.TimeOfDay
@@ -2144,7 +2149,8 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 			n := s.npcs[a.i]
 			if art, ok := s.villagerArt[n.ID]; ok {
 				view, mirrored := n.Facing.View()
-				poses := s.villagerAnim[a.i].Pose(view)
+				s.poses = s.villagerAnim[a.i].AppendPose(s.poses[:0], view)
+				poses := s.poses
 				for i := range poses {
 					poses[i].Mirrored = mirrored
 				}
@@ -2478,7 +2484,8 @@ func (s *Scene) drawGlowBlobs(view geom.Rect) {
 // otherwise. A napping critter shows no swing and has a sleep mark above it.
 func (s *Scene) drawPlayer() {
 	view, mirrored := s.player.Facing.View()
-	poses := s.animator.Pose(view)
+	s.poses = s.animator.AppendPose(s.poses[:0], view)
+	poses := s.poses
 	for i := range poses {
 		poses[i].Mirrored = mirrored
 	}
@@ -2514,7 +2521,8 @@ func (s *Scene) drawWild(w *wildCritter) {
 		panic(fmt.Sprintf("missing wild critter artwork %q", w.species.Sprite))
 	}
 	view, mirrored := w.Facing.View()
-	poses := art.character.Idle.Pose(art.character.Layout.View(view), s.elapsed+float64(w.id))
+	s.poses = art.character.Idle.AppendPose(s.poses[:0], art.character.Layout.View(view), s.elapsed+float64(w.id))
+	poses := s.poses
 	for i := range poses {
 		poses[i].Mirrored = mirrored
 	}
@@ -2582,7 +2590,8 @@ func (s *Scene) drawTalkBubble(screen *ebiten.Image, ui engine.UI, i int) {
 	top := -float64(villagerHeight)
 	if s.villagerAnim[i] != nil {
 		view, _ := n.Facing.View()
-		top = posedCharacterTop(s.villagerAnim[i].Pose(view))
+		s.poses = s.villagerAnim[i].AppendPose(s.poses[:0], view)
+		top = posedCharacterTop(s.poses)
 	}
 	head := n.Pos.Sub(s.camera).Add(geom.Vec{Y: top - 1})
 	hx, hy := ui.View.ViewToScreen(head)
