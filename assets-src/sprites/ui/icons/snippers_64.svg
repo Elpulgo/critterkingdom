@@ -11,16 +11,16 @@
     <circle cx="94" cy="90" r="14" fill="none" stroke="#181425" stroke-width="8"/>
   </g>
   <!-- Blades: pale slate, slate blue outline, crossing in an X -->
-  <path id="snippers_64_blade_left" d="M 40 84 L 94 32" fill="none" stroke="#5a6988" stroke-width="16" stroke-linecap="round"/>
+  <path id="snippers_64_blade_left" d="M 40 84 L 94 32" fill="none" stroke="#5a6988" stroke-width="22" stroke-linecap="round"/>
   <path id="snippers_64_blade_left_fill" d="M 40 84 L 94 32" fill="none" stroke="#c0cbdc" stroke-width="10" stroke-linecap="round"/>
-  <path id="snippers_64_blade_right" d="M 94 84 L 40 32" fill="none" stroke="#5a6988" stroke-width="16" stroke-linecap="round"/>
+  <path id="snippers_64_blade_right" d="M 94 84 L 40 32" fill="none" stroke="#5a6988" stroke-width="22" stroke-linecap="round"/>
   <path id="snippers_64_blade_right_fill" d="M 94 84 L 40 32" fill="none" stroke="#c0cbdc" stroke-width="10" stroke-linecap="round"/>
   <!-- Pivot screw where the blades cross -->
   <circle id="snippers_64_pivot" cx="67" cy="58" r="9" fill="#feae34" stroke="#d77643" stroke-width="4"/>
   <!-- Loop handles, warm taupe with a bark brown outline -->
-  <circle id="snippers_64_handle_left" cx="34" cy="90" r="16" fill="none" stroke="#733e39" stroke-width="10"/>
+  <circle id="snippers_64_handle_left" cx="34" cy="90" r="16" fill="none" stroke="#733e39" stroke-width="18"/>
   <circle id="snippers_64_handle_left_fill" cx="34" cy="90" r="16" fill="none" stroke="#c28569" stroke-width="6"/>
-  <circle id="snippers_64_handle_right" cx="94" cy="90" r="16" fill="none" stroke="#733e39" stroke-width="10"/>
+  <circle id="snippers_64_handle_right" cx="94" cy="90" r="16" fill="none" stroke="#733e39" stroke-width="18"/>
   <circle id="snippers_64_handle_right_fill" cx="94" cy="90" r="16" fill="none" stroke="#c28569" stroke-width="6"/>
   <!-- Highlight along the left blade's upper edge -->
   <path id="snippers_64_highlight" d="M 54 70 L 80 44" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>

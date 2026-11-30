@@ -312,6 +312,7 @@ are listed under [Stickers](#stickers) and [Portraits](#portraits).
 | `ui/icons/zzz_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
 | `ui/icons/stick_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
 | `ui/icons/sturdy_stick_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
+| `ui/icons/snippers_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
 | `ui/icons/wand_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
 | `ui/icons/speech_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/footsteps_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
@@ -331,6 +332,7 @@ are listed under [Stickers](#stickers) and [Portraits](#portraits).
 | `ui/icons/zzz_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/stick_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/sturdy_stick_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
+| `ui/icons/snippers_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/wand_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `effects/swoosh_arc.svg` | 256 by 256 px | 32 by 32 world px | The player's box; drawn for a swing to the right |
 | `effects/poof_cloud.svg` | 192 by 192 px | 24 by 24 world px | The largest normal enemy |
