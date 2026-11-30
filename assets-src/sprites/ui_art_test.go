@@ -57,6 +57,7 @@ var uiArt = []struct {
 	{"ui/icons/zzz_32.svg", 64, 64},
 	{"ui/icons/stick_32.svg", 64, 64},
 	{"ui/icons/sturdy_stick_32.svg", 64, 64},
+	{"ui/icons/snippers_32.svg", 64, 64},
 	{"ui/icons/wand_32.svg", 64, 64},
 	// Menu icons, 64 CSS px.
 	{"ui/icons/speech_64.svg", 128, 128},
@@ -77,6 +78,7 @@ var uiArt = []struct {
 	{"ui/icons/zzz_64.svg", 128, 128},
 	{"ui/icons/stick_64.svg", 128, 128},
 	{"ui/icons/sturdy_stick_64.svg", 128, 128},
+	{"ui/icons/snippers_64.svg", 128, 128},
 	{"ui/icons/wand_64.svg", 128, 128},
 	// Effects, one drawing each that the engine scales, turns and fades: the
 	// swoosh is the player's 32 world px box, the clouds and flowers the

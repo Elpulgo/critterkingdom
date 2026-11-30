@@ -271,16 +271,18 @@ func TestEmbeddedMaps_VillageJoinsTheHouseAndTheMeadowBothWays(t *testing.T) {
 		got[name] = dests
 	}
 	want := map[string][]string{
-		"dark_test":   {},
-		"gate_test":   {},
-		"glow_cave":   {"meadow/from_cave"},
-		"grubroom":    {},
-		"house":       {"village/from_house"},
-		"meadow":      {"glow_cave/from_meadow", "village/from_meadow", "woods/from_meadow"},
-		"puzzle_test": {},
-		"testroom":    {},
-		"village":     {"house/from_village", "meadow/from_village"},
-		"woods":       {"meadow/from_woods"},
+		"bramble_thicket": {"woods/from_thicket"},
+		"dark_test":       {},
+		"gate_test":       {},
+		"glow_cave":       {"meadow/from_cave"},
+		"grubroom":        {},
+		"house":           {"village/from_house"},
+		"meadow":          {"glow_cave/from_meadow", "village/from_meadow", "woods/from_meadow"},
+		"pebble_beach":    {"woods/from_beach"},
+		"puzzle_test":     {},
+		"testroom":        {},
+		"village":         {"house/from_village", "meadow/from_village"},
+		"woods":           {"bramble_thicket/from_woods", "meadow/from_woods", "pebble_beach/from_woods"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("warps by map = %v; want %v", got, want)
