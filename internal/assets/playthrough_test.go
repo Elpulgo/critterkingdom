@@ -185,6 +185,27 @@ func TestPlaythrough_SayingYesToMayorOwlStartsTheSleepyTreeAndAGivenGlowSeedCoun
 	}
 }
 
+func TestPlaythrough_AGlowSeedFromTheCaveBeforeMeetingMayorOwlCountsOnceTheSleepyTreeStarts(t *testing.T) {
+	p := newPlaythrough(t)
+	// The Grub hands over the only Glow Seed so far before The Sleepy Tree
+	// is accepted.
+	if err := p.s.Give("glow_seed"); err != nil {
+		t.Fatalf("Give(glow_seed): %v", err)
+	}
+
+	wantOpening(t, "mayor_owl", p.talk(t, "mayor_owl"), "mayor.tree.offer.1")
+	if step, count, of, ok := p.s.Log().Progress("sleepy_tree"); !ok || step != 0 || count != 1 || of != 4 {
+		t.Fatalf("sleepy_tree after saying yes holding one Glow Seed = step %d, %d of %d (ok %v), want step 0, 1 of 4", step, count, of, ok)
+	}
+
+	if err := p.s.Give("glow_seed"); err != nil {
+		t.Fatalf("Give(glow_seed): %v", err)
+	}
+	if step, count, _, _ := p.s.Log().Progress("sleepy_tree"); step != 0 || count != 2 {
+		t.Errorf("sleepy_tree after a second Glow Seed = step %d, %d of 4, want step 0, 2 of 4", step, count)
+	}
+}
+
 func TestPlaythrough_BeaverWoodcuttersFixTheBridgeTakesTheThreeMeadowPlanksAndOpensTheBridge(t *testing.T) {
 	p := newPlaythrough(t)
 	const beaver = "beaver_woodcutter"

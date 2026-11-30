@@ -4,7 +4,7 @@
   "main": true,
   "title": {"en": "The Sleepy Tree", "sv": "Det sömniga trädet"},
   "steps": [
-    {"type": "collect", "item": "glow_seed", "count": 4, "icon": "glow_seed"},
+    {"type": "collect", "item": "glow_seed", "count": 4, "icon": "glow_seed", "count_held": true},
     {"type": "talk",    "npc": "mayor_owl",               "icon": "speech"}
   ]
 }
