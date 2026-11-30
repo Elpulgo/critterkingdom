@@ -89,6 +89,13 @@ type Game struct {
 	screenW, screenH int
 	unit             float64
 	view             View
+
+	// world is the sub-image of worldOf, the screen image, that shows the
+	// world, at worldArea. It is made again only when the screen image or
+	// the area changes, so a steady frame makes no new sub-image.
+	world     *ebiten.Image
+	worldOf   *ebiten.Image
+	worldArea image.Rectangle
 }
 
 // NewGame returns a game that runs scene, or an error if touch artwork is missing.
@@ -200,8 +207,12 @@ func (g *Game) Draw(screen *ebiten.Image) {
 func (g *Game) drawWorld(screen *ebiten.Image) {
 	v := g.view
 	area := image.Rect(v.OffX, v.OffY, v.OffX+v.W*v.Scale, v.OffY+v.H*v.Scale)
+	if g.world == nil || g.worldOf != screen || g.worldArea != area {
+		g.world = screen.SubImage(area).(*ebiten.Image)
+		g.worldOf, g.worldArea = screen, area
+	}
 	c := Canvas{
-		Image: screen.SubImage(area).(*ebiten.Image),
+		Image: g.world,
 		Scale: float64(v.Scale),
 		OffX:  float64(v.OffX),
 		OffY:  float64(v.OffY),
