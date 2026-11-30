@@ -269,6 +269,17 @@ func WithDoors(opened func(mapName string, objectID int) bool, unlock func(mapNa
 	}
 }
 
+// WithGates lets gates open. open is asked, every tick, whether the gate g
+// of the map mapName is open now. A gate it says no to blocks its area, as a
+// locked room door does, except while the critter's feet box overlaps the
+// gate: it then closes only once the critter has left it. Without WithGates,
+// or with open nil, every gate stays closed.
+func WithGates(open func(mapName string, g Gate) bool) Option {
+	return func(s *Scene) {
+		s.gateOpen = open
+	}
+}
+
 // WithStartAt resumes a saved game: NewScene puts the critter's feet at pos on
 // the start map, as Scene.Position reported them, instead of at the map's
 // first player_spawn. When the critter's feet box at pos would stick out of

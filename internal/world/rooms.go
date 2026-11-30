@@ -165,8 +165,9 @@ type roomState struct {
 // every one open and not cleared. It also makes m's checkpoints the scene's,
 // none of them touched yet, so a nap wakes at the entrance again.
 func (s *Scene) resetRooms(m *Map, enemies []*entity.Enemy) {
-	for _, r := range s.rooms {
-		if r.locked {
+	for i := range s.rooms {
+		if r := &s.rooms[i]; r.locked {
+			r.locked = false
 			s.setDoorsBlocked(r.room, false)
 		}
 	}
@@ -340,7 +341,30 @@ func (s *Scene) shouldLock(r *roomState, box geom.Rect) bool {
 // scene's puzzle board, which stop the critter, enemies and villagers.
 func (s *Scene) setDoorsBlocked(room Room, on bool) {
 	for _, d := range room.Doors {
-		s.walls.SetBlocked(d, on)
+		s.setWallBlocked(d, on)
+	}
+}
+
+// setWallBlocked blocks or opens the cells r overlaps in the scene's walls.
+// Opening leaves blocked what still stands: every door of a locked room and
+// every closed gate is blocked again, so a door and a gate that share a cell
+// never open each other.
+func (s *Scene) setWallBlocked(r geom.Rect, on bool) {
+	s.walls.SetBlocked(r, on)
+	if on {
+		return
+	}
+	for _, rs := range s.rooms {
+		if rs.locked {
+			for _, d := range rs.room.Doors {
+				s.walls.SetBlocked(d, true)
+			}
+		}
+	}
+	for _, g := range s.gates {
+		if g.closed {
+			s.walls.SetBlocked(g.gate.Rect, true)
+		}
 	}
 }
 

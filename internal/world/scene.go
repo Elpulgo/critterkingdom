@@ -266,6 +266,11 @@ type Scene struct {
 	// nil.
 	doorOpened func(mapName string, objectID int) bool
 	doorUnlock func(mapName string, objectID int) bool
+	// gateOpen is the answer of WithGates, or nil; gates is the state of
+	// each gate of the current map on the current walls, in the order of
+	// Map.Gates.
+	gateOpen func(mapName string, g Gate) bool
+	gates    []gateState
 
 	// pushTime is how long the critter has been steered, without a break,
 	// against the block on pushCell while facing pushFacing.
@@ -585,7 +590,8 @@ func (s *Scene) validateVillagerArt(m *Map) error {
 // it at entrance and enemies and bosses as its enemies and bosses: its size
 // bounds the critter, the enemies and the camera, a new puzzle board is built
 // for it and the board's walls stop them, the bosses and the villagers, its
-// rooms start open and not cleared, none of its checkpoints is touched yet,
+// rooms start open and not cleared, its gates close where the game says they
+// are closed and the critter is not standing, none of its checkpoints is touched yet,
 // its npc objects replace the villagers of the map before, and its music
 // track is asked for. It tells the area sink that the critter arrived on
 // name when arrived is true.
@@ -602,6 +608,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	s.buildBoard()
 	s.player.Walls = s.walls
 	s.player.Place(entrance)
+	s.updateGates()
 	s.placeCompanion()
 	s.entrance = entrance
 	s.enemies = enemies
@@ -671,11 +678,13 @@ func (s *Scene) boardStart(name string, m *Map) BoardStart {
 // the key doors the opened sink of WithDoors reports open, makes the board's
 // grid the scene's walls, forgets a push under way, drops a carried or flying
 // pot, forgets what lifted pots left behind and hands any puzzle solved by the map's own layout to
-// the onSolved sink. Whoever calls it gives the new walls to everything that
-// walks.
+// the onSolved sink. The map's gates start open on the new walls; whoever
+// calls it gives the new walls to everything that walks and then closes the
+// gates the game says are closed with updateGates.
 func (s *Scene) buildBoard() {
 	s.board = NewBoard(s.m, s.boardStart(s.mapName, s.m))
 	s.walls = s.board.Walls()
+	s.resetGates()
 	s.pushTime = 0
 	s.carrying = false
 	s.thrown = nil
@@ -819,6 +828,7 @@ func (s *Scene) Update(f engine.Frame) error {
 	// of, the tick it starts and the tick it ends included, unless the
 	// critter is napping.
 	swinging := s.player.Swinging() && !napping
+	s.updateGates()
 	s.player.Update(f.DT, move, s.walkable)
 	s.flyThrown(f.DT)
 	if napping {
@@ -1870,6 +1880,7 @@ func (s *Scene) nap() error {
 		w.Walls = s.walls
 	}
 	s.player.Place(s.wakePoint())
+	s.updateGates()
 	s.placeCompanion()
 	// A tapped villager is no longer walked to after a nap.
 	s.tapTarget = nil
@@ -1909,7 +1920,7 @@ func (s *Scene) NightTint() bool {
 }
 
 // DrawWorld draws the ground and decor layers, room doors, props, checkpoint
-// sunflowers, items, puzzle pieces, the critter with the pot it carries, its
+// sunflowers, items, puzzle pieces, closed gates, the critter with the pot it carries, its
 // companion, villagers, wild critters, enemies and bosses back to front by
 // the Y of their feet (see drawOrder), then the enemies' spores, the bosses'
 // glow-blobs, the pops and poofs under way (see drawEffects) and the above
@@ -1995,6 +2006,8 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 			drawPot(&s.pen, tp.pos.X, tp.pos.Y-carryLift*(1-tp.flown/throwRange))
 		case actorCarried:
 			drawPot(&s.pen, s.player.Pos.X, s.player.Pos.Y-carryLift)
+		case actorGate:
+			drawClosedGate(&s.pen, s.gates[a.i].gate)
 		}
 	}
 	s.drawSpores(view)
@@ -2034,6 +2047,8 @@ const (
 	actorCarried
 	// actorCompanion is the befriended critter following the critter.
 	actorCompanion
+	// actorGate is a closed gate.
+	actorGate
 )
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
@@ -2048,7 +2063,7 @@ type actor struct {
 }
 
 // drawOrder returns props, checkpoint sunflowers, shown items, puzzle pieces,
-// villagers, wild critters, enemies and bosses near view, the companion and
+// closed gates, villagers, wild critters, enemies and bosses near view, the companion and
 // the critter, ordered by the Y of their feet, so whatever stands lower in the view
 // overlaps whatever stands behind it. A prop's feet are the bottom edge of
 // its rectangle, and a flat prop such as a rug goes behind everything else;
@@ -2087,6 +2102,12 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 		}
 	}
 	s.appendPieces(view)
+	nearGate := view.Inset(-reach - gateNeedIcon)
+	for i, g := range s.gates {
+		if g.closed && rectsOverlap(g.gate.Rect, nearGate) {
+			s.actors = append(s.actors, actor{kind: actorGate, i: i, y: g.gate.Rect.Max.Y})
+		}
+	}
 	for i, n := range s.npcs {
 		s.actors = append(s.actors, actor{kind: actorVillager, i: i, y: n.Pos.Y})
 	}
