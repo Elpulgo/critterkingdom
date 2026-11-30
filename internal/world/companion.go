@@ -2,6 +2,8 @@ package world
 
 import (
 	"fmt"
+	"math"
+	"time"
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
@@ -23,16 +25,27 @@ const (
 	// companionBodyLift raises a companion's light from its feet to the
 	// middle of its body, as focusLift does for the critter's lantern.
 	companionBodyLift = 8
+	// cheerSound is the sound effect played when the companion cheers.
+	cheerSound = "sparkle"
+	// cheerTime is how long a cheer lasts, in scene time.
+	cheerTime = time.Second
+	// cheerHopHeight is how high the companion hops while it cheers, at the
+	// top of the hop halfway through, in world pixels.
+	cheerHopHeight = 6
 )
 
 // companion is the befriended critter that walks a step behind the critter:
 // its species and the follower that moves it, and, when the scene renders,
 // the animator that plays its idle and walk. It has no health and no
-// hurt-box on purpose: no enemy or boss hazard can ever act on it.
+// hurt-box on purpose: no enemy or boss hazard can ever act on it. cheering
+// reports whether it has cheered since it was last placed, and cheerAt is
+// the scene time of that cheer.
 type companion struct {
 	species  *critter.Species
 	follower *entity.Follower
 	animator *anim.Animator
+	cheerAt  time.Duration
+	cheering bool
 }
 
 // SetCompanion makes a critter of species sp follow the critter a step
@@ -91,11 +104,60 @@ func (s *Scene) companionLight() (Light, bool) {
 }
 
 // placeCompanion puts the companion, if any, at the critter's feet with an
-// empty trail, as on entering a map or waking from a nap.
+// empty trail, as on entering a map or waking from a nap, and ends any cheer
+// under way.
 func (s *Scene) placeCompanion() {
 	if s.companion != nil {
 		s.companion.follower.Place(s.player.Pos)
+		s.companion.cheering = false
 	}
+}
+
+// cheerCompanion makes the companion, if any, cheer a win: a sparkle burst
+// heartsLift above its feet, cheerSound once, and a hop that lasts cheerTime
+// of scene time, starting over if it was already cheering. Without a
+// companion it does nothing. updateRooms calls it when a room is cleared and
+// feedBoss when a boss is befriended.
+func (s *Scene) cheerCompanion() {
+	c := s.companion
+	if c == nil {
+		return
+	}
+	s.fx.add(burstSparkle, c.follower.Pos.Sub(geom.Vec{Y: heartsLift}))
+	s.playSound(cheerSound)
+	c.cheerAt, c.cheering = s.now(), true
+}
+
+// CompanionCheering reports whether the companion is cheering: for cheerTime
+// of scene time from its last cheer. It is false without a companion.
+func (s *Scene) CompanionCheering() bool {
+	_, ok := s.cheerProgress()
+	return ok
+}
+
+// cheerProgress returns how far through its cheer the companion is, from 0
+// at the start towards 1 at the end, and false when it is not cheering.
+func (s *Scene) cheerProgress() (float64, bool) {
+	c := s.companion
+	if c == nil || !c.cheering {
+		return 0, false
+	}
+	since := s.now() - c.cheerAt
+	if since < 0 || since >= cheerTime {
+		return 0, false
+	}
+	return float64(since) / float64(cheerTime), true
+}
+
+// cheerHop returns how high the companion is lifted by its cheer, in world
+// pixels: 0 at the start and the end of the cheer, cheerHopHeight halfway
+// through, and 0 when it is not cheering.
+func (s *Scene) cheerHop() float64 {
+	t, ok := s.cheerProgress()
+	if !ok {
+		return 0
+	}
+	return cheerHopHeight * math.Sin(math.Pi*t)
 }
 
 // updateCompanion moves the companion, if any, a step behind the critter
@@ -149,7 +211,8 @@ func (s *Scene) updateCompanionAssist() {
 }
 
 // drawCompanion draws the companion with its species' creature art, posed by
-// its animator and mirrored for the side view facing left, over a shadow.
+// its animator and mirrored for the side view facing left, over a shadow
+// that stays on the ground while a cheer lifts the companion (see cheerHop).
 func (s *Scene) drawCompanion() {
 	c := s.companion
 	art, ok := s.creatureArt[c.species.Sprite]
@@ -163,5 +226,5 @@ func (s *Scene) drawCompanion() {
 	}
 	pos := c.follower.Pos
 	s.pen.ellipse(pos.X, pos.Y, 3.5, 1.4, shadow)
-	drawCharacterParts(&s.pen, pos, poses, art.images, faceDefault)
+	drawCharacterParts(&s.pen, pos.Sub(geom.Vec{Y: s.cheerHop()}), poses, art.images, faceDefault)
 }

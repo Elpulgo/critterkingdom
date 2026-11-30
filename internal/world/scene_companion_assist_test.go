@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Elpulgo/critterkingdom/internal/combat"
+	"github.com/Elpulgo/critterkingdom/internal/entity"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
 
@@ -138,7 +139,9 @@ func TestScene_TheCompanionNipsANearbyEnemyForOneHitPointEveryThreeSecondsUntilI
 		case 181:
 			want = []burst{{kind: burstPop, pos: middle}}
 		case 361:
-			want = []burst{{kind: burstPop, pos: middle}, {kind: burstPoof, pos: middle}}
+			// The nip clears the glade, so the companion cheers with
+			// sparkles heartsLift above its feet.
+			want = []burst{{kind: burstPop, pos: middle}, {kind: burstPoof, pos: middle}, {kind: burstSparkle, pos: geom.Vec{X: 24, Y: 36}}}
 		default:
 			return
 		}
@@ -152,7 +155,7 @@ func TestScene_TheCompanionNipsANearbyEnemyForOneHitPointEveryThreeSecondsUntilI
 
 	want := []string{
 		"tick 181: hp 1, sounds hit_pop",
-		"tick 361: hp 0, sounds hit_pop+poof, defeated grumpy_mushroom, cleared glade",
+		"tick 361: hp 0, sounds hit_pop+poof+sparkle, defeated grumpy_mushroom, cleared glade",
 	}
 	if !slices.Equal(log, want) {
 		t.Errorf("what happened over 7 s beside the companion:\n%s\nwant:\n%s", strings.Join(log, "\n"), strings.Join(want, "\n"))
@@ -277,4 +280,197 @@ func TestScene_AHazardOverTheCompanionAloneCostsNoPetalAndDoesNotDelayItsNips(t 
 	if got, ok := s.CompanionPos(); !ok || got != assistCompanionAt {
 		t.Errorf("companion at %v, %v; want still a step behind the critter at %v", got, ok, assistCompanionAt)
 	}
+}
+
+// The trio map is 10x5 tiles, 160x80 world pixels, with the critter on the
+// start spawn at (24,40) facing down. The room "trio" covers x 40..160 and
+// holds three slimes, asleep in Peaceful mode so they neither move nor get
+// nipped, 40 px apart at trioSlimes. Each slime's hurt-box is centred 8 px
+// above its feet, so a swing down from 16 px above a slime's feet hits that
+// slime and no other.
+var trioSlimes = []geom.Vec{{X: 56, Y: 60}, {X: 96, Y: 60}, {X: 136, Y: 60}}
+
+const trioRoom = `,{"id": 9, "name": "trio", "type": "room", "x": 320, "y": 0, "width": 960, "height": 640}`
+
+// newTrioScene starts a Peaceful scene with opts on the trio map.
+func newTrioScene(t *testing.T, opts ...Option) *Scene {
+	t.Helper()
+	objects := trioRoom
+	for i, p := range trioSlimes {
+		objects += `,` + enemyObject(2+i, p.X, p.Y, "sulky_slime")
+	}
+	load := mapsLoader(map[string][]byte{"trio": roomMap(10, 5, "trio", villageStart+objects, ``)})
+	s, err := NewScene(nil, load, "trio", append(opts, WithPeaceful(), WithEnemies([]combat.EnemyDef{slimeDef}))...)
+	if err != nil {
+		t.Fatalf("NewScene: %v", err)
+	}
+	if len(s.enemies) != len(trioSlimes) {
+		t.Fatalf("%d enemies on the trio map; want %d", len(s.enemies), len(trioSlimes))
+	}
+	return s
+}
+
+// swingAtTrioSlime places the critter 16 px above the feet of the i-th slime
+// of the trio map and presses paw once, which swings down and defeats it on
+// that tick.
+func swingAtTrioSlime(t *testing.T, s *Scene, slimes []*entity.Enemy, i int) {
+	t.Helper()
+	s.player.Place(trioSlimes[i].Sub(geom.Vec{Y: 16}))
+	if err := s.Update(pawFrame); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if !slimes[i].Defeated() {
+		t.Fatalf("swing %d did not defeat the slime at %v", i+1, trioSlimes[i])
+	}
+}
+
+// sparklesUnderWay returns where each sparkle burst under way in s started.
+func sparklesUnderWay(s *Scene) []geom.Vec {
+	var out []geom.Vec
+	for _, b := range s.fx.bursts {
+		if b.kind == burstSparkle {
+			out = append(out, b.pos)
+		}
+	}
+	return out
+}
+
+// cheerSounds returns how many times a has played the cheer's sparkle.
+func cheerSounds(a *recordingAudio) int {
+	n := 0
+	for _, name := range a.sounds {
+		if name == "sparkle" {
+			n++
+		}
+	}
+	return n
+}
+
+// aboveCompanion returns the point 16 px above the feet of s's companion,
+// where its cheer's sparkles start.
+func aboveCompanion(t *testing.T, s *Scene) geom.Vec {
+	t.Helper()
+	pos, ok := s.CompanionPos()
+	if !ok {
+		t.Fatal("no companion")
+	}
+	return pos.Sub(geom.Vec{Y: 16})
+}
+
+func TestScene_ClearingAThreeEnemyRoomCheersTheCompanionOnceOnTheLastDefeatForOneSecond(t *testing.T) {
+	a := &recordingAudio{}
+	var cleared []RoomCleared
+	s := newTrioScene(t, WithAudio(a), WithRoomCleared(func(c RoomCleared) { cleared = append(cleared, c) }))
+	if err := s.SetCompanion(&frog); err != nil {
+		t.Fatalf("SetCompanion(frog): %v", err)
+	}
+	slimes := slices.Clone(s.enemies)
+
+	for i := range 2 {
+		swingAtTrioSlime(t, s, slimes, i)
+		if got := sparklesUnderWay(s); len(got) != 0 || cheerSounds(a) != 0 || s.CompanionCheering() {
+			t.Fatalf("slime %d of 3 defeated: sparkles at %v, %d sparkle sounds, cheering %v; want no cheer before the last", i+1, got, cheerSounds(a), s.CompanionCheering())
+		}
+		update(t, s, standFrame, 20) // the swing ends
+	}
+
+	swingAtTrioSlime(t, s, slimes, 2)
+	if len(cleared) != 1 {
+		t.Fatalf("rooms cleared = %v; want trio, on the tick its last slime is defeated", cleared)
+	}
+	if got, want := sparklesUnderWay(s), []geom.Vec{aboveCompanion(t, s)}; !slices.Equal(got, want) {
+		t.Errorf("sparkles on the clearing tick at %v; want one burst above the companion at %v", got, want)
+	}
+	if got := cheerSounds(a); got != 1 {
+		t.Errorf("sparkle played %d times on the clearing tick; want once", got)
+	}
+	if !s.CompanionCheering() {
+		t.Fatal("the companion is not cheering on the clearing tick")
+	}
+
+	// The swing's hitstop holds the scene clock still for a few ticks; the
+	// cheer lasts 1 s of scene time from the clearing tick.
+	from := s.now()
+	for tick := 1; tick <= 120; tick++ {
+		update(t, s, standFrame, 1)
+		since := s.now() - from
+		if got, want := s.CompanionCheering(), since < time.Second; got != want {
+			t.Fatalf("tick %d after the clear, %v of scene time on: cheering %v; want %v, a cheer lasts 1 s", tick, since, got, want)
+		}
+	}
+	update(t, s, standFrame, 120)
+	if got := cheerSounds(a); got != 1 || len(cleared) != 1 || s.CompanionCheering() {
+		t.Errorf("3 s after the clear: %d sparkle sounds, rooms cleared %v, cheering %v; want the one cheer only", got, cleared, s.CompanionCheering())
+	}
+}
+
+func TestScene_BefriendingABossCheersTheCompanionOnceBesideTheBosssOwnSparkles(t *testing.T) {
+	a := &recordingAudio{}
+	s, befriended := newGrubRoomScene(t, WithAudio(a))
+	hitInSulks(t, s, combat.GrubStars)
+	// The critter stands 16 px below the Grub's feet at (36,48), and the
+	// companion 12 px below the critter, where it stays while the critter
+	// stands still.
+	s.player.Place(geom.Vec{X: 36, Y: 64})
+	companionAt(t, s, geom.Vec{X: 36, Y: 76})
+
+	if err := s.Update(pawFrame); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	if len(*befriended) != 1 {
+		t.Fatalf("befriended %v; want the Grub", *befriended)
+	}
+	middle := rectCenter(s.Boss().HurtBox())
+	if got, want := sparklesUnderWay(s), []geom.Vec{middle, {X: 36, Y: 60}}; !slices.Equal(got, want) {
+		t.Errorf("sparkles on the befriending tick at %v; want the Grub's own at %v and the cheer above the companion at %v", got, want[0], want[1])
+	}
+	if got := cheerSounds(a); got != 1 {
+		t.Errorf("sparkle played %d times on the befriending tick; want once", got)
+	}
+	if !s.CompanionCheering() {
+		t.Error("the companion is not cheering on the befriending tick")
+	}
+
+	update(t, s, pawFrame, 30)
+	if got := cheerSounds(a); got != 1 {
+		t.Errorf("sparkle played %d times after 30 more paws beside the friend; want only the one cheer", got)
+	}
+}
+
+func TestScene_WithoutACompanionNeitherAClearedRoomNorABefriendedBossCheers(t *testing.T) {
+	t.Run("a cleared room", func(t *testing.T) {
+		a := &recordingAudio{}
+		var cleared []RoomCleared
+		s := newTrioScene(t, WithAudio(a), WithRoomCleared(func(c RoomCleared) { cleared = append(cleared, c) }))
+		slimes := slices.Clone(s.enemies)
+		for i := range slimes {
+			swingAtTrioSlime(t, s, slimes, i)
+			if i < len(slimes)-1 {
+				update(t, s, standFrame, 20)
+			}
+		}
+
+		if len(cleared) != 1 {
+			t.Fatalf("rooms cleared = %v; want trio", cleared)
+		}
+		if got := sparklesUnderWay(s); len(got) != 0 || cheerSounds(a) != 0 || s.CompanionCheering() {
+			t.Errorf("on the clearing tick: sparkles at %v, %d sparkle sounds, cheering %v; want no cheer", got, cheerSounds(a), s.CompanionCheering())
+		}
+	})
+	t.Run("a befriended boss", func(t *testing.T) {
+		a := &recordingAudio{}
+		s, befriended := newGrubRoomScene(t, WithAudio(a))
+		hitInSulks(t, s, combat.GrubStars)
+
+		pawBesideTheGrub(t, s)
+
+		if len(*befriended) != 1 {
+			t.Fatalf("befriended %v; want the Grub", *befriended)
+		}
+		middle := rectCenter(s.Boss().HurtBox())
+		if got, want := sparklesUnderWay(s), []geom.Vec{middle}; !slices.Equal(got, want) || cheerSounds(a) != 0 || s.CompanionCheering() {
+			t.Errorf("on the befriending tick: sparkles at %v, %d sparkle sounds, cheering %v; want only the Grub's own sparkles at %v", got, cheerSounds(a), s.CompanionCheering(), want)
+		}
+	})
 }

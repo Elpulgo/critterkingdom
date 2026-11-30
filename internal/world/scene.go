@@ -1781,9 +1781,9 @@ func (s *Scene) updateBosses(swinging bool) {
 // entity.InteractReach of the critter's, which makes it a friend, remembers
 // it in s.friends, calls the boss-fed function once to take the berry,
 // sends up a hearts burst and a sparkle burst from the middle of its
-// hurt-box and then tells the befriend sink once. The boss becomes a friend
-// whether or not a berry was taken. It returns false when no hungry boss is
-// in reach.
+// hurt-box, tells the befriend sink once and cheers the companion. The boss
+// becomes a friend whether or not a berry was taken. It returns false when no
+// hungry boss is in reach.
 func (s *Scene) feedBoss() bool {
 	var near *boss
 	best := 0.0
@@ -1811,6 +1811,7 @@ func (s *Scene) feedBoss() bool {
 	if s.onBefriend != nil {
 		s.onBefriend(BossBefriended{Boss: near.id, Sticker: near.id})
 	}
+	s.cheerCompanion()
 	return true
 }
 
