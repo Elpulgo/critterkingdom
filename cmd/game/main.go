@@ -66,6 +66,23 @@ const defaultStartMap = "village"
 // befriendSound is the sound effect played when the critter befriends a boss.
 const befriendSound = "befriend"
 
+// rewardSound is the sound effect played after befriendSound when a boss
+// hands over its rewards, on the first befriending only.
+const rewardSound = "chest"
+
+// bossReward is what a boss hands over the first time it is befriended: 1 of
+// each catalog item in items, and the weapon when not empty.
+type bossReward struct {
+	items  []string
+	weapon string
+}
+
+// bossRewards are the rewards of each boss, by boss id. A boss not listed
+// gives only its sticker.
+var bossRewards = map[string]bossReward{
+	"grumbling_grub": {items: []string{"glow_seed", "glow_hat"}, weapon: "sturdy_stick"},
+}
+
 // bossSnack is the item the critter feeds a hungry boss, taken from the
 // inventory when the player holds one.
 const bossSnack = "berry"
@@ -343,17 +360,25 @@ func showCompanion(scene *world.Scene, play *session.Session, species []critter.
 
 // bossOptions returns the scene options that befriend a boss in play:
 // feeding it takes a bossSnack when the player holds one, and is no less a
-// befriending without, and befriending it unlocks its sticker, reaching a
-// save point, and plays befriendSound on sound, which may be nil.
+// befriending without. Befriending it unlocks its sticker together with its
+// bossRewards, reaching one save point, and plays befriendSound on sound,
+// which may be nil; when the sticker was new and the boss has rewards, so
+// they were handed over, rewardSound follows. A sticker already unlocked
+// gives nothing again.
 func bossOptions(play *session.Session, sound fanfare) []world.Option {
 	return []world.Option{
 		world.WithBossFed(func() bool {
 			return play.Spend(bossSnack)
 		}),
 		world.WithBossBefriended(func(ev world.BossBefriended) {
-			play.UnlockSticker(ev.Sticker)
-			if sound != nil {
-				sound.PlaySound(befriendSound)
+			reward, hasReward := bossRewards[ev.Boss]
+			newSticker := play.BefriendBoss(ev.Sticker, reward.items, reward.weapon)
+			if sound == nil {
+				return
+			}
+			sound.PlaySound(befriendSound)
+			if newSticker && hasReward {
+				sound.PlaySound(rewardSound)
 			}
 		}),
 	}
