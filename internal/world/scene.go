@@ -305,6 +305,9 @@ type Scene struct {
 	nipper     *combat.Nipper
 	nipCentres []geom.Vec
 	nipEnemies []*entity.Enemy
+	// tickDefeats holds the enemies defeated on the current tick, by a
+	// swing or a nip, for cheerOpenField; updateEnemies empties it.
+	tickDefeats []*entity.Enemy
 	// actors is reused by drawOrder for the things DrawWorld draws.
 	actors []actor
 	// timeOfDay decides which species are about and whether the world is
@@ -867,6 +870,7 @@ func (s *Scene) Update(f engine.Frame) error {
 	s.updateEnemies(swinging)
 	s.updateBosses(swinging)
 	s.updateCompanionAssist()
+	s.cheerOpenField()
 	s.updateRooms()
 	s.touchCheckpoint()
 	if s.health.Napping() {
@@ -1705,6 +1709,7 @@ func (s *Scene) updateEnemies(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
 	hit, defeated := false, false
+	s.tickDefeats = s.tickDefeats[:0]
 	kept := s.enemies[:0]
 	for _, e := range s.enemies {
 		e.Update(s.player.Pos, s.walkable)
@@ -1715,6 +1720,7 @@ func (s *Scene) updateEnemies(swinging bool) {
 				s.fx.add(burstPop, rectCenter(e.HurtBox()))
 				if e.Defeated() {
 					defeated = true
+					s.tickDefeats = append(s.tickDefeats, e)
 					s.fx.add(burstPoof, rectCenter(e.Box()))
 				}
 			}

@@ -474,3 +474,167 @@ func TestScene_WithoutACompanionNeitherAClearedRoomNorABefriendedBossCheers(t *t
 		}
 	})
 }
+
+// meadowMushroomDef is a Grumpy Mushroom as in enemies.json, with one hit
+// point: it never moves, so it stays where the test puts it.
+var meadowMushroomDef = combat.EnemyDef{
+	ID:               "grumpy_mushroom",
+	Behaviour:        combat.BehaviourPuff,
+	HP:               1,
+	Damage:           1,
+	Speed:            25,
+	TelegraphSeconds: 0.9,
+}
+
+// The meadow is 10x5 tiles, 160x80 world pixels, with the critter on the
+// start spawn at (24,40) facing down and a companion following it. Each
+// mushroom's hurt-box is centred 8 px above its feet. meadowFirst is where
+// the first mushroom stands; the critter swings at it from 16 px above its
+// feet, at (56,44).
+var meadowFirst = geom.Vec{X: 56, Y: 60}
+
+// newMeadowScene starts a scene with opts on the meadow, with a mushroom at
+// each of feet and objects added to its objects layer, and frog following
+// the critter.
+func newMeadowScene(t *testing.T, feet []geom.Vec, objects string, opts ...Option) *Scene {
+	t.Helper()
+	for i, p := range feet {
+		objects += `,` + enemyObject(2+i, p.X, p.Y, "grumpy_mushroom")
+	}
+	load := mapsLoader(map[string][]byte{"meadow": roomMap(10, 5, "meadow", villageStart+objects, ``)})
+	s, err := NewScene(nil, load, "meadow", append(opts, WithEnemies([]combat.EnemyDef{meadowMushroomDef}))...)
+	if err != nil {
+		t.Fatalf("NewScene: %v", err)
+	}
+	if len(s.enemies) != len(feet) {
+		t.Fatalf("%d enemies on the meadow; want %d", len(s.enemies), len(feet))
+	}
+	if err := s.SetCompanion(&frog); err != nil {
+		t.Fatalf("SetCompanion(frog): %v", err)
+	}
+	return s
+}
+
+// swingDownAt places the critter 16 px above feet and presses paw once,
+// which swings down at whatever stands there on that tick.
+func swingDownAt(t *testing.T, s *Scene, feet geom.Vec) {
+	t.Helper()
+	s.player.Place(feet.Sub(geom.Vec{Y: 16}))
+	if err := s.Update(pawFrame); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+}
+
+func TestScene_TheCompanionCheersTheLastOfTwoNearbyMeadowEnemiesNotTheFirst(t *testing.T) {
+	// The second mushroom's hurt-box centre (96,52) is 40.8 px from the
+	// critter swinging at the first, within combat.CheerRadius.
+	second := geom.Vec{X: 96, Y: 60}
+	a := &recordingAudio{}
+	s := newMeadowScene(t, []geom.Vec{meadowFirst, second}, ``, WithAudio(a))
+	mushrooms := slices.Clone(s.enemies)
+
+	swingDownAt(t, s, meadowFirst)
+	if !mushrooms[0].Defeated() || mushrooms[1].Defeated() {
+		t.Fatalf("after the first swing: defeated %v, %v; want only the first", mushrooms[0].Defeated(), mushrooms[1].Defeated())
+	}
+	if got := sparklesUnderWay(s); len(got) != 0 || cheerSounds(a) != 0 || s.CompanionCheering() {
+		t.Fatalf("first of two defeated with the other awake nearby: sparkles at %v, %d sparkle sounds, cheering %v; want no cheer", got, cheerSounds(a), s.CompanionCheering())
+	}
+	update(t, s, standFrame, 20) // the swing ends
+
+	swingDownAt(t, s, second)
+	if !mushrooms[1].Defeated() {
+		t.Fatal("the second swing did not defeat the second mushroom")
+	}
+	if got, want := sparklesUnderWay(s), []geom.Vec{aboveCompanion(t, s)}; !slices.Equal(got, want) {
+		t.Errorf("sparkles on the last defeat at %v; want one burst above the companion at %v", got, want)
+	}
+	if got := cheerSounds(a); got != 1 {
+		t.Errorf("sparkle played %d times on the last defeat; want once", got)
+	}
+	if !s.CompanionCheering() {
+		t.Error("the companion is not cheering on the last defeat")
+	}
+}
+
+func TestScene_DefeatingTheFirstMeadowEnemyCheersOnceUnlessAnotherAwakeEnemyIsNear(t *testing.T) {
+	cases := []struct {
+		name     string
+		second   geom.Vec
+		objects  string
+		opts     []Option
+		alsoDown bool // the swing defeats the second mushroom too
+	}{
+		{
+			// Peaceful puts both mushrooms to sleep; the second's hurt-box
+			// centre (96,52) is 40.8 px from the critter.
+			name:   "a sleeping enemy nearby does not hold the cheer back",
+			second: geom.Vec{X: 96, Y: 60},
+			opts:   []Option{WithPeaceful()},
+		},
+		{
+			// The second's hurt-box centre (146,52) is 90.4 px from the
+			// critter, beyond combat.CheerRadius.
+			name:   "an awake enemy farther than 80 px does not hold the cheer back",
+			second: geom.Vec{X: 146, Y: 60},
+		},
+		{
+			// The room "spot" covers x 40..72, the first mushroom and not
+			// the second, which is far away: the room's clear is the one
+			// cheer, and the open-field rule adds none.
+			name:    "the last enemy of a room is cheered once, by the room",
+			second:  geom.Vec{X: 146, Y: 60},
+			objects: `,{"id": 9, "name": "spot", "type": "room", "x": 320, "y": 0, "width": 256, "height": 640}`,
+		},
+		{
+			// Side by side, both hurt-boxes are under the one swing.
+			name:     "two enemies defeated by one swing cheer once",
+			second:   geom.Vec{X: 60, Y: 60},
+			alsoDown: true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			a := &recordingAudio{}
+			s := newMeadowScene(t, []geom.Vec{meadowFirst, tc.second}, tc.objects, append(tc.opts, WithAudio(a))...)
+			mushrooms := slices.Clone(s.enemies)
+
+			swingDownAt(t, s, meadowFirst)
+
+			if !mushrooms[0].Defeated() || mushrooms[1].Defeated() != tc.alsoDown {
+				t.Fatalf("after the swing: defeated %v, %v; want true, %v", mushrooms[0].Defeated(), mushrooms[1].Defeated(), tc.alsoDown)
+			}
+			if got, want := sparklesUnderWay(s), []geom.Vec{aboveCompanion(t, s)}; !slices.Equal(got, want) {
+				t.Errorf("sparkles on the defeat at %v; want one burst above the companion at %v", got, want)
+			}
+			if got := cheerSounds(a); got != 1 {
+				t.Errorf("sparkle played %d times on the defeat; want once", got)
+			}
+			if !s.CompanionCheering() {
+				t.Error("the companion is not cheering on the defeat")
+			}
+		})
+	}
+}
+
+func TestScene_TheCompanionCheersWhenItsOwnNipDefeatsTheLastNearbyMeadowEnemy(t *testing.T) {
+	// No room: the sturdy mushroom stands in the open, its hurt-box centre
+	// (56,52) 34.2 px from the critter's feet. The second nip, on tick 361,
+	// defeats it.
+	a := &recordingAudio{}
+	s := newAssistScene(t, ``, WithAudio(a))
+	companionAt(t, s, assistCompanionAt)
+
+	standTicks(t, s, 361, func(tick int) {
+		want := 0
+		if tick == 361 {
+			want = 1
+		}
+		if got := cheerSounds(a); got != want {
+			t.Fatalf("tick %d: sparkle played %d times; want %d, one cheer on the nip that defeats the mushroom", tick, got, want)
+		}
+	})
+	if !s.CompanionCheering() {
+		t.Error("the companion is not cheering on the tick its nip won the fight")
+	}
+}

@@ -3,6 +3,7 @@ package world
 import (
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
@@ -116,8 +117,9 @@ func (s *Scene) placeCompanion() {
 // cheerCompanion makes the companion, if any, cheer a win: a sparkle burst
 // heartsLift above its feet, cheerSound once, and a hop that lasts cheerTime
 // of scene time, starting over if it was already cheering. Without a
-// companion it does nothing. updateRooms calls it when a room is cleared and
-// feedBoss when a boss is befriended.
+// companion it does nothing. updateRooms calls it when a room is cleared,
+// feedBoss when a boss is befriended and cheerOpenField when the last nearby
+// open-field enemy is defeated.
 func (s *Scene) cheerCompanion() {
 	c := s.companion
 	if c == nil {
@@ -205,9 +207,45 @@ func (s *Scene) updateCompanionAssist() {
 	s.fx.add(burstPop, rectCenter(e.HurtBox()))
 	s.playSound(hitSound)
 	if e.Defeated() {
+		s.tickDefeats = append(s.tickDefeats, e)
 		s.fx.add(burstPoof, rectCenter(e.Box()))
 		s.playSound(poofSound)
 	}
+}
+
+// cheerOpenField cheers the companion, at most once a tick, when an enemy
+// defeated on this tick (see tickDefeats) belongs to no room, has its
+// hurt-box centre within combat.CheerRadius of the critter's feet, and no
+// live, awake enemy is left with its hurt-box centre within that radius: the
+// last nearby open-field enemy is beaten. A room's enemy is cheered by
+// updateRooms when its room is cleared, never here.
+func (s *Scene) cheerOpenField() {
+	if s.companion == nil || !slices.ContainsFunc(s.tickDefeats, s.nearOpenFieldEnemy) {
+		return
+	}
+	for _, e := range s.enemies {
+		if !e.Defeated() && !e.Asleep() && s.nearCritter(e) {
+			return
+		}
+	}
+	s.cheerCompanion()
+}
+
+// nearOpenFieldEnemy reports whether e belongs to no room of the map and is
+// within combat.CheerRadius of the critter (see nearCritter).
+func (s *Scene) nearOpenFieldEnemy(e *entity.Enemy) bool {
+	for i := range s.rooms {
+		if slices.Contains(s.rooms[i].enemies, e) {
+			return false
+		}
+	}
+	return s.nearCritter(e)
+}
+
+// nearCritter reports whether the centre of e's hurt-box is within
+// combat.CheerRadius of the critter's feet, the radius included.
+func (s *Scene) nearCritter(e *entity.Enemy) bool {
+	return rectCenter(e.HurtBox()).Sub(s.player.Pos).Len() <= combat.CheerRadius
 }
 
 // drawCompanion draws the companion with its species' creature art, posed by
