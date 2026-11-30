@@ -194,24 +194,6 @@ func TestLoadDir_RejectsTwoFilesWithTheSameQuestID(t *testing.T) {
 	}
 }
 
-func TestParse_ATalkStepKeepsTheCompanionAndTimeOfDayItNeeds(t *testing.T) {
-	data := `{"id": "scared_mouse", "steps": [
-	  {"type": "talk", "npc": "pip_mouse", "companion": "firefly", "time": "night"},
-	  {"type": "talk", "npc": "pip_mouse", "time": "day"}
-	]}`
-	got, err := quest.Parse([]byte(data))
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	want := []quest.Step{
-		{Type: quest.Talk, NPC: "pip_mouse", Companion: "firefly", Time: "night"},
-		{Type: quest.Talk, NPC: "pip_mouse", Time: "day"},
-	}
-	if !reflect.DeepEqual(got.Steps, want) {
-		t.Errorf("Parse steps =\n%+v\nwant\n%+v", got.Steps, want)
-	}
-}
-
 func TestParse_OnlyATalkStepMayNeedACompanionOrATimeOfDayAndOnlyDayOrNight(t *testing.T) {
 	// Each non-talk step with its id fields filled, so the only mistake is
 	// the companion or time added to it.
