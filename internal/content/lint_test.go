@@ -73,13 +73,16 @@ func lintQuest(c content, q quest.Definition, report func(string, ...any)) {
 		switch s.Type {
 		case quest.Talk:
 			checkNPC(c, at, "npc", s.NPC, report)
+			if s.Companion != "" && !knownSpecies(c, s.Companion) {
+				report("%s: companion %q is not a known species", at, s.Companion)
+			}
 		case quest.Deliver:
 			checkNPC(c, at, "npc", s.NPC, report)
 			checkItem(c, at, "item", s.Item, report)
 		case quest.Collect:
 			checkItem(c, at, "item", s.Item, report)
 		case quest.Befriend:
-			if !slices.ContainsFunc(c.critters, func(sp critter.Species) bool { return sp.ID == s.Critter }) {
+			if !knownSpecies(c, s.Critter) {
 				report("%s: critter %q is not a known species", at, s.Critter)
 			}
 		case quest.Defeat:
@@ -185,6 +188,11 @@ func knownNPC(c content, id string) bool {
 	return true
 }
 
+// knownSpecies reports whether id is a species of critters.json.
+func knownSpecies(c content, id string) bool {
+	return slices.ContainsFunc(c.critters, func(sp critter.Species) bool { return sp.ID == id })
+}
+
 // npcNameKey is the string table key of a villager's name.
 func npcNameKey(id string) string { return "npc." + id + ".name" }
 
@@ -254,6 +262,13 @@ func TestLint_AQuestNamingSomethingThatDoesNotExistIsReported(t *testing.T) {
 			},
 			want: []string{
 				`quest missing_hat step 3 (befriend): critter "frogg" is not a known species`,
+			},
+		},
+		{
+			name:     "talk step needing a companion that is no species",
+			breakRef: func(_ *content, q *quest.Definition) { q.Steps[2].Companion = "fireflyy" },
+			want: []string{
+				`quest missing_hat step 2 (talk): companion "fireflyy" is not a known species`,
 			},
 		},
 		{

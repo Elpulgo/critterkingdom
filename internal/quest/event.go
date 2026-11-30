@@ -42,6 +42,12 @@ type Event struct {
 	// N is how many, for ItemCollected, ItemDelivered and EnemyDefeated; 0
 	// means 1. Other kinds ignore it.
 	N int
+	// Companion is the species id of the player's companion when a TalkedTo
+	// event happened, empty when there was none. Other kinds ignore it.
+	Companion string
+	// Time is the time of day ("day" or "night") when a TalkedTo event
+	// happened, empty when unknown. Other kinds ignore it.
+	Time string
 }
 
 // amount is how many the event counts for, at least 1.
@@ -54,11 +60,14 @@ func (e Event) amount() int {
 
 // matches reports whether e is the event that moves step s: the kind that
 // step type listens to, with the step's id (and, for deliver, the receiving
-// NPC).
+// NPC). A talk step naming a companion or a time also needs the event to
+// carry that same companion or time.
 func (s Step) matches(e Event) bool {
 	switch s.Type {
 	case Talk:
-		return e.Kind == TalkedTo && e.ID == s.NPC
+		return e.Kind == TalkedTo && e.ID == s.NPC &&
+			(s.Companion == "" || e.Companion == s.Companion) &&
+			(s.Time == "" || e.Time == s.Time)
 	case GoTo:
 		return e.Kind == EnteredArea && e.ID == s.Target
 	case Collect:

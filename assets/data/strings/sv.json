@@ -26,6 +26,7 @@
   "npc.baker_badger.name": "Bagare Grävling",
   "npc.mayor_owl.name": "Borgmästare Uggla",
   "npc.grandma_hedgehog.name": "Mormor Igelkott",
+  "npc.pip_mouse.name": "Musen Pip",
   "baker.chat.1": "Hej! Jag har bakat bullar hela morgonen.",
   "baker.chat.2": "Vill du känna hur gott de luktar?",
   "baker.yes.1": "Mmm, kanel och socker! Kom tillbaka snart.",
@@ -46,5 +47,17 @@
   "grandma.hat.accepted": "Tack, lilla vän! Ängen ligger strax utanför byn.",
   "grandma.hat.looking": "Min hatt är någonstans på ängen. Titta i gräset!",
   "grandma.hat.found.1": "Min hatt! Du hittade den!",
-  "grandma.hat.found.2": "Tack så mycket, lilla vän."
+  "grandma.hat.found.2": "Tack så mycket, lilla vän.",
+  "pip.chat.1": "H-hej! Jag heter Pip. Jag tycker om att sitta här vid dammen.",
+  "pip.chat.2": "Grodorna vid dammen sjunger så fina sånger.",
+  "pip.dark.offer.1": "Jag är r-rädd för mörkret. På natten ser jag ingenting!",
+  "pip.dark.offer.2": "En eldfluga kunde lysa upp vägen. Kan du bli vän med en?",
+  "pip.dark.accepted": "Åh, tack! Eldflugor lyser vid dammen på natten.",
+  "pip.dark.looking.1": "Eldflugor kommer bara fram på natten, vid dammen.",
+  "pip.dark.looking.2": "Sov i din säng, så blir det natt.",
+  "pip.dark.bring.1": "Du har blivit vän med en eldfluga! Vad modig du är.",
+  "pip.dark.bring.2": "Ta med den hit! Tryck på Följ med under Klistermärken i ryggsäcken.",
+  "pip.dark.wait": "Din eldfluga är här! Men den lyser bara i mörkret. Kom tillbaka på natten!",
+  "pip.dark.thanks.1": "Titta vad din eldfluga lyser! Mörkret är inte alls läskigt.",
+  "pip.dark.thanks.2": "Tack, min vän. Nu kan jag också leka ute på natten!"
 }

@@ -21,7 +21,7 @@ func (noConditionHolds) Do(a dialogue.Action) error {
 	return errors.New("no action may run: " + string(a))
 }
 
-func TestLoadDialogues_TheThreeVillagersCanEachStartAConversationWhenNoConditionHolds(t *testing.T) {
+func TestLoadDialogues_TheFourVillagersCanEachStartAConversationWhenNoConditionHolds(t *testing.T) {
 	dialogues, err := assets.LoadDialogues()
 	if err != nil {
 		t.Fatalf("LoadDialogues: %v", err)
@@ -32,7 +32,7 @@ func TestLoadDialogues_TheThreeVillagersCanEachStartAConversationWhenNoCondition
 		npcs = append(npcs, npc)
 	}
 	slices.Sort(npcs)
-	want := []string{"baker_badger", "grandma_hedgehog", "mayor_owl"}
+	want := []string{"baker_badger", "grandma_hedgehog", "mayor_owl", "pip_mouse"}
 	if !slices.Equal(npcs, want) {
 		t.Fatalf("LoadDialogues() npcs = %q; want %q", npcs, want)
 	}

@@ -142,6 +142,46 @@ func TestSession_QuestConditionHoldsPerTheQuestsState(t *testing.T) {
 	}
 }
 
+func TestSession_CompanionConditionHoldsOnlyForTheCritterFollowingThePlayer(t *testing.T) {
+	tests := []struct {
+		name      string
+		companion string // chosen after befriending firefly and frog; "" chooses none
+		sendHome  bool   // ClearCompanion after choosing
+		cond      string
+		want      bool
+	}{
+		{"firefly along, asked for firefly", "firefly", false, `{"companion": "firefly"}`, true},
+		{"frog along, asked for firefly", "frog", false, `{"companion": "firefly"}`, false},
+		{"frog along, asked for frog", "frog", false, `{"companion": "frog"}`, true},
+		{"none chosen, asked for firefly", "", false, `{"companion": "firefly"}`, false},
+		{"firefly sent home, asked for firefly", "firefly", true, `{"companion": "firefly"}`, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSession(t, missingHatJSON)
+			s.SetSpecies(shippedSpecies)
+			s.Befriend("firefly")
+			s.Befriend("frog")
+			if tc.companion != "" {
+				if err := s.SetCompanion(tc.companion); err != nil {
+					t.Fatalf("SetCompanion(%q): %v", tc.companion, err)
+				}
+			}
+			if tc.sendHome {
+				s.ClearCompanion()
+			}
+
+			got, err := s.Holds(dialogue.Condition(tc.cond))
+			if err != nil {
+				t.Fatalf("Holds(%s): %v", tc.cond, err)
+			}
+			if got != tc.want {
+				t.Errorf("Holds(%s) = %v, want %v", tc.cond, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSession_MalformedConditionsAndActionsAreErrorsNamingTheirJSON(t *testing.T) {
 	conditions := []struct{ name, json string }{
 		{"unknown key", `{"quest": "missing_hat", "is": "active", "when": "now"}`},
@@ -153,6 +193,10 @@ func TestSession_MalformedConditionsAndActionsAreErrorsNamingTheirJSON(t *testin
 		{"negative step", `{"quest": "missing_hat", "is": "active", "step": -1}`},
 		{"unknown quest", `{"quest": "sleepy_tree", "is": "not_started"}`},
 		{"not an object", `"missing_hat"`},
+		{"empty companion", `{"companion": ""}`},
+		{"companion with quest", `{"companion": "firefly", "quest": "missing_hat"}`},
+		{"companion with is", `{"companion": "firefly", "is": "active"}`},
+		{"companion with step", `{"companion": "firefly", "step": 0}`},
 	}
 	for _, tc := range conditions {
 		t.Run("condition "+tc.name, func(t *testing.T) {

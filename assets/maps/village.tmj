@@ -10,7 +10,7 @@
   "tilewidth": 128,
   "tileheight": 128,
   "nextlayerid": 7,
-  "nextobjectid": 156,
+  "nextobjectid": 157,
   "properties": [
     {
       "name": "biome",
@@ -6746,6 +6746,23 @@
               "name": "id",
               "type": "string",
               "value": "grandma_hedgehog"
+            }
+          ]
+        },
+        {
+          "id": 156,
+          "name": "pip_mouse",
+          "type": "npc",
+          "x": 4224,
+          "y": 2688,
+          "width": 384,
+          "height": 384,
+          "visible": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "pip_mouse"
             }
           ]
         }

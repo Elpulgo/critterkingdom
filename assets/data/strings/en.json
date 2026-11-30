@@ -26,6 +26,7 @@
   "npc.baker_badger.name": "Baker Badger",
   "npc.mayor_owl.name": "Mayor Owl",
   "npc.grandma_hedgehog.name": "Grandma Hedgehog",
+  "npc.pip_mouse.name": "Pip the Mouse",
   "baker.chat.1": "Hello! I have been baking buns all morning.",
   "baker.chat.2": "Would you like to smell them?",
   "baker.yes.1": "Mmm, cinnamon and sugar! Come back soon.",
@@ -46,5 +47,17 @@
   "grandma.hat.accepted": "Thank you, little friend! The meadow is just outside the village.",
   "grandma.hat.looking": "My hat is somewhere on the meadow. Look in the grass!",
   "grandma.hat.found.1": "My hat! You found it!",
-  "grandma.hat.found.2": "Thank you so much, little friend."
+  "grandma.hat.found.2": "Thank you so much, little friend.",
+  "pip.chat.1": "H-hello! I'm Pip. I like to sit here by the pond.",
+  "pip.chat.2": "The frogs by the pond sing the nicest songs.",
+  "pip.dark.offer.1": "I'm s-scared of the dark. At night I can't see a thing!",
+  "pip.dark.offer.2": "A firefly could light the way. Can you make friends with one?",
+  "pip.dark.accepted": "Oh, thank you! Fireflies glow by the pond at night.",
+  "pip.dark.looking.1": "Fireflies only come out at night, by the pond.",
+  "pip.dark.looking.2": "Sleep in your bed and it will be night.",
+  "pip.dark.bring.1": "You made friends with a firefly! How brave you are.",
+  "pip.dark.bring.2": "Bring it here! Tap Follow me under Stickers in your backpack.",
+  "pip.dark.wait": "Your firefly is here! But it only glows in the dark. Come back at night!",
+  "pip.dark.thanks.1": "Look how your firefly glows! The dark is not scary at all.",
+  "pip.dark.thanks.2": "Thank you, friend. Now I can play outside at night too!"
 }
