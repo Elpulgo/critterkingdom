@@ -248,33 +248,90 @@ func TestEnemy_ASleepingEnemyNeverMovesTelegraphsOrHurts(t *testing.T) {
 }
 
 func TestEnemy_ASleepingEnemyCanStillBeDefeatedAndRunsOff(t *testing.T) {
+	tests := []struct {
+		name string
+		def  combat.EnemyDef
+	}{
+		// The charge behaviour never implements combat.Vulnerable, so it was
+		// never gated and always passed.
+		{"charge", thistleDef()},
+		// The roll behaviour gates hits on combat.Vulnerable; a pinecone put
+		// to sleep before it ever rolls must still take both hits.
+		{"roll", pineconeDef()},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clock := &fakeClock{}
+			critter := geom.Vec{X: 70, Y: 100}
+			e, events := newEnemy(t, tt.def, geom.Vec{X: 100, Y: 100}, clock)
+			e.Sleep()
+			e.Update(critter, enemyArea)
+
+			if !e.Hit(1) || e.HP() != 1 || e.Defeated() {
+				t.Fatalf("first hit on the sleeping beast: HP %d, defeated %v; want the hit to land, HP 1, not defeated", e.HP(), e.Defeated())
+			}
+			if !e.Hit(1) || !e.Defeated() {
+				t.Fatalf("second hit on the sleeping beast: defeated %v; want defeated", e.Defeated())
+			}
+			want := combat.EnemyDefeated{EnemyID: tt.def.ID}
+			if len(*events) != 1 || (*events)[0] != want {
+				t.Errorf("defeats reported %v, want exactly [%v]", *events, want)
+			}
+
+			// Runs right, away from the critter, at 60 px/s for 1 s.
+			clock.now = 500 * time.Millisecond
+			e.Update(critter, enemyArea)
+			if !near(e.Pos, geom.Vec{X: 130, Y: 100}) {
+				t.Errorf("half a second after the defeat: Pos %v, want (130, 100)", e.Pos)
+			}
+			clock.now = time.Second
+			e.Update(critter, enemyArea)
+			if !e.Gone() {
+				t.Errorf("a second after the defeat: not gone")
+			}
+		})
+	}
+}
+
+// TestEnemy_APineconePutToSleepMidRollCanStillBeDefeated covers a roller
+// that falls asleep already dizzy or rolling, not just one that never got
+// the chance to notice the critter: Sleep's promise to "still be hit and
+// defeated" must hold whatever phase the roll was in.
+func TestEnemy_APineconePutToSleepMidRollCanStillBeDefeated(t *testing.T) {
 	clock := &fakeClock{}
-	critter := geom.Vec{X: 70, Y: 100}
-	e, events := newEnemy(t, thistleDef(), geom.Vec{X: 100, Y: 100}, clock)
+	critter := geom.Vec{X: 140, Y: 100} // 40 px right, inside the roll's notice range
+	e, events := newEnemy(t, pineconeDef(), geom.Vec{X: 100, Y: 100}, clock)
+
+	// 60 ticks a second until the roll is under way (Attack phase).
+	rolling := false
+	for i := 0; i <= 150; i++ {
+		clock.now = time.Duration(i) * time.Second / 60
+		e.Update(critter, enemyArea)
+		if e.Phase() == combat.Attack {
+			rolling = true
+			break
+		}
+	}
+	if !rolling {
+		t.Fatal("the roller never started rolling")
+	}
+
 	e.Sleep()
+	clock.now += time.Second / 60
 	e.Update(critter, enemyArea)
+	if e.Phase() != combat.Idle || len(e.Hazards()) != 0 {
+		t.Fatalf("asleep mid-roll: phase %v hazards %v, want Idle with none", e.Phase(), e.Hazards())
+	}
 
 	if !e.Hit(1) || e.HP() != 1 || e.Defeated() {
-		t.Fatalf("first hit on the sleeping beast: HP %d, defeated %v; want the hit to land, HP 1, not defeated", e.HP(), e.Defeated())
+		t.Fatalf("first hit on the sleeping roller: HP %d, defeated %v; want the hit to land, HP 1, not defeated", e.HP(), e.Defeated())
 	}
 	if !e.Hit(1) || !e.Defeated() {
-		t.Fatalf("second hit on the sleeping beast: defeated %v; want defeated", e.Defeated())
+		t.Fatalf("second hit on the sleeping roller: defeated %v; want defeated", e.Defeated())
 	}
-	want := combat.EnemyDefeated{EnemyID: "thistle_beast"}
+	want := combat.EnemyDefeated{EnemyID: "rolling_pinecone"}
 	if len(*events) != 1 || (*events)[0] != want {
 		t.Errorf("defeats reported %v, want exactly [%v]", *events, want)
-	}
-
-	// Runs right, away from the critter, at 60 px/s for 1 s.
-	clock.now = 500 * time.Millisecond
-	e.Update(critter, enemyArea)
-	if !near(e.Pos, geom.Vec{X: 130, Y: 100}) {
-		t.Errorf("half a second after the defeat: Pos %v, want (130, 100)", e.Pos)
-	}
-	clock.now = time.Second
-	e.Update(critter, enemyArea)
-	if !e.Gone() {
-		t.Errorf("a second after the defeat: not gone")
 	}
 }
 

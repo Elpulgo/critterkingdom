@@ -30,11 +30,10 @@ type roll struct {
 	speed     float64
 	run       time.Duration // how long a roll of RollDistance takes
 
-	phase    Phase
-	start    time.Duration // clock time the current phase began
-	dir      geom.Vec      // unit direction of the current roll
-	covered  float64       // distance rolled so far in the current roll
-	reported Phase         // the Phase last reported in an Action
+	phase   Phase
+	start   time.Duration // clock time the current phase began
+	dir     geom.Vec      // unit direction of the current roll
+	covered float64       // distance rolled so far in the current roll
 }
 
 // newRoll returns a roll behaviour for def; def.Speed must be positive.
@@ -57,14 +56,14 @@ func (r *roll) Step(self, target geom.Vec) Action {
 		switch r.phase {
 		case Idle:
 			if target.Sub(self).Len() > RollNoticeRange {
-				return r.report(Action{Phase: Idle})
+				return Action{Phase: Idle}
 			}
 			r.phase, r.start = Telegraph, now
 			r.dir = target.Sub(self).Normalized()
 		case Telegraph:
 			end := r.start + r.telegraph
 			if now < end {
-				return r.report(Action{Phase: Telegraph})
+				return Action{Phase: Telegraph}
 			}
 			r.phase, r.start, r.covered = Attack, end, 0
 		case Attack:
@@ -78,10 +77,10 @@ func (r *roll) Step(self, target geom.Vec) Action {
 			if now >= end {
 				r.phase, r.start = Recover, end
 			}
-			return r.report(Action{Phase: Attack, Move: move, Hazards: []geom.Rect{bodyHazard(self)}})
+			return Action{Phase: Attack, Move: move, Hazards: []geom.Rect{bodyHazard(self)}}
 		case Recover:
 			if now < r.start+RollDizzyTime {
-				return r.report(Action{Phase: Recover})
+				return Action{Phase: Recover}
 			}
 			r.phase = Idle
 		}
@@ -98,19 +97,13 @@ func (r *roll) Blocked() Action {
 	if r.phase == Attack {
 		r.phase, r.start = Recover, r.clock()
 	}
-	return r.report(Action{Phase: r.phase})
+	return Action{Phase: r.phase}
 }
 
-// Vulnerable reports whether the roller can be hit: only once the dizzy stop
-// that follows a roll has actually been reported, not in the step whose
-// Action still shows the roll's last hazard.
-func (r *roll) Vulnerable() bool {
-	return r.reported == Recover
-}
-
-// report records a's Phase as the one last reported, for Vulnerable, and
-// returns a unchanged.
-func (r *roll) report(a Action) Action {
-	r.reported = a.Phase
-	return a
+// Vulnerable reports whether the roller can be hit: only while phase, the
+// Phase of its last reported Action, is Recover, the dizzy stop that follows
+// a roll. The step whose Action still shows the roll's last hazard reports
+// Attack, so it is not vulnerable.
+func (r *roll) Vulnerable(phase Phase) bool {
+	return phase == Recover
 }

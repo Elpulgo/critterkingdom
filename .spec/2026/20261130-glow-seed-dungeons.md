@@ -56,7 +56,7 @@ PR 0 (boss seam)
 PR 1 (Woods + Bramble Thicket)
 - [x] 2. Woods map content: path from the bridge, Thistle Beasts in the open, `snippers` item (no quest), brambles in front of the Thicket warp, a `shallow_water` crossing toward Pebble Beach; PLAN M8 dungeon count fixed. (blocked by: 1)
   - Test: the Thicket warp is unreachable without the Snippers and reachable after pawing the brambles (integration, real map via `internal/assets`).
-- [ ] 3. Rolling Pinecone enemy (`roll` behaviour: telegraph, roll in a line, dizzy; hits land only while dizzy). (blocked by: 1)
+- [x] 3. Rolling Pinecone enemy (`roll` behaviour: telegraph, roll in a line, dizzy; hits land only while dizzy). (blocked by: 1)
   - Test: rolls only after a wind-up of at least 0.6 s and stops dizzy at a wall or after its max roll (unit, fake clock).
   - Test: a hit outside the dizzy window does nothing; two hits while dizzy defeat it (unit).
 - [ ] 4. Bramble Thicket map (shady, not dark), Bristlecone boss (roll at you, bump a wall, dizzy = vulnerable, shed pinecone hazards), rewards per Decision 10. (blocked by: 2, 3)

@@ -19,13 +19,13 @@ func pineconeDef() combat.EnemyDef {
 	}
 }
 
-// vulnerableBehaviour is implemented by the roll behaviour; asVulnerable
-// fails the test if the behaviour under test does not implement it.
-func asVulnerable(t *testing.T, b combat.Behaviour) interface{ Vulnerable() bool } {
+// asVulnerable fails the test if the behaviour under test does not
+// implement combat.Vulnerable.
+func asVulnerable(t *testing.T, b combat.Behaviour) combat.Vulnerable {
 	t.Helper()
-	v, ok := b.(interface{ Vulnerable() bool })
+	v, ok := b.(combat.Vulnerable)
 	if !ok {
-		t.Fatal("roll behaviour does not implement Vulnerable")
+		t.Fatal("roll behaviour does not implement combat.Vulnerable")
 	}
 	return v
 }
@@ -85,8 +85,8 @@ func TestRoll_WindsUpRollsItsFullDistanceThenStopsDizzyAndOnlyThenIsVulnerable(t
 				t.Errorf("at %v: hazard %d = %v, want %v", s.at, i, a.Hazards[i], s.wantHurt[i])
 			}
 		}
-		if got := v.Vulnerable(); got != s.wantVulnerable {
-			t.Errorf("at %v: Vulnerable() = %v, want %v", s.at, got, s.wantVulnerable)
+		if got := v.Vulnerable(a.Phase); got != s.wantVulnerable {
+			t.Errorf("at %v: Vulnerable(%v) = %v, want %v", s.at, a.Phase, got, s.wantVulnerable)
 		}
 		self = self.Add(a.Move)
 	}
@@ -127,21 +127,21 @@ func TestRoll_AWallCutsTheRollShortAndLeavesItDizzyAtOnce(t *testing.T) {
 	if a.Phase != combat.Recover || len(a.Hazards) != 0 {
 		t.Fatalf("Blocked() = phase %v hazards %v, want Recover with none", a.Phase, a.Hazards)
 	}
-	if !v.Vulnerable() {
+	if !v.Vulnerable(a.Phase) {
 		t.Fatal("the roller is not vulnerable right after a wall stopped it dizzy")
 	}
 
 	// Still dizzy just before RollDizzyTime (1.2 s) has passed since the stop.
 	clock.now = 900*time.Millisecond + 1199*time.Millisecond
 	a = pinecone.Step(self, target)
-	if a.Phase != combat.Recover || !v.Vulnerable() {
-		t.Fatalf("at %v: phase %v vulnerable %v, want still Recover and vulnerable", clock.now, a.Phase, v.Vulnerable())
+	if a.Phase != combat.Recover || !v.Vulnerable(a.Phase) {
+		t.Fatalf("at %v: phase %v vulnerable %v, want still Recover and vulnerable", clock.now, a.Phase, v.Vulnerable(a.Phase))
 	}
 
 	// A fresh wind-up begins once RollDizzyTime has passed.
 	clock.now = 900*time.Millisecond + 1200*time.Millisecond
 	a = pinecone.Step(self, target)
-	if a.Phase != combat.Telegraph || v.Vulnerable() {
-		t.Fatalf("at %v: phase %v vulnerable %v, want a fresh Telegraph and not vulnerable", clock.now, a.Phase, v.Vulnerable())
+	if a.Phase != combat.Telegraph || v.Vulnerable(a.Phase) {
+		t.Fatalf("at %v: phase %v vulnerable %v, want a fresh Telegraph and not vulnerable", clock.now, a.Phase, v.Vulnerable(a.Phase))
 	}
 }

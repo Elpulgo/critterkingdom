@@ -142,14 +142,16 @@ func (e *Enemy) Gone() bool {
 // Hit takes damage off the enemy's hit points, starts its white flash and
 // returns true. The hit that takes them to zero defeats the enemy and reports
 // the defeat. It does nothing and returns false when damage is not positive,
-// the enemy is already defeated, or its behaviour implements
-// combat.Vulnerable and reports it cannot be hit right now, such as a roll
-// enemy outside its dizzy window.
+// the enemy is already defeated, or, while awake, its behaviour implements
+// combat.Vulnerable and reports it cannot be hit right now for the phase of
+// its last Update, such as a roll enemy outside its dizzy window. A sleeping
+// enemy skips that gate, so Sleep's promise that it "can still be hit and
+// defeated" holds whatever phase it fell asleep in.
 func (e *Enemy) Hit(damage int) bool {
 	if damage <= 0 || e.defeated {
 		return false
 	}
-	if v, ok := e.behaviour.(combat.Vulnerable); ok && !v.Vulnerable() {
+	if v, ok := e.behaviour.(combat.Vulnerable); ok && !e.Asleep() && !v.Vulnerable(e.action.Phase) {
 		return false
 	}
 	now := e.clock()

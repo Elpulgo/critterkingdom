@@ -71,6 +71,7 @@ func TestNewBehaviour_RejectsADefinitionItCannotRunSafely(t *testing.T) {
 		{"telegraph under 0.6 s", func(d *combat.EnemyDef) { d.TelegraphSeconds = 0.59 }, "telegraph"},
 		{"charge without speed", func(d *combat.EnemyDef) { d.Behaviour, d.Speed = combat.BehaviourCharge, 0 }, "positive speed"},
 		{"puff without spore speed", func(d *combat.EnemyDef) { d.Behaviour, d.Speed = combat.BehaviourPuff, 0 }, "positive spore speed"},
+		{"roll without speed", func(d *combat.EnemyDef) { d.Behaviour, d.Speed = combat.BehaviourRoll, 0 }, "positive speed"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

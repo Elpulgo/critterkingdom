@@ -57,6 +57,7 @@ func TestParseEnemies_RejectsABrokenDefinitionNamingTheEnemy(t *testing.T) {
 		{"zero speed for a charge", func(e map[string]any) { e["speed"] = 0 }, []string{`"thistle_beast"`, "speed"}},
 		{"negative speed for a puff", func(e map[string]any) { e["behaviour"] = "puff"; e["speed"] = -5 }, []string{`"thistle_beast"`, "speed"}},
 		{"zero spore speed for a puff", func(e map[string]any) { e["behaviour"] = "puff"; e["speed"] = 0 }, []string{`"thistle_beast"`, "speed"}},
+		{"zero speed for a roll", func(e map[string]any) { e["behaviour"] = "roll"; e["speed"] = 0 }, []string{`"thistle_beast"`, "speed"}},
 		{"telegraph of 0.59 seconds", func(e map[string]any) { e["telegraphSeconds"] = 0.59 }, []string{`"thistle_beast"`, "telegraph"}},
 		{"missing telegraph", func(e map[string]any) { delete(e, "telegraphSeconds") }, []string{`"thistle_beast"`, "telegraph"}},
 		{"drop with an empty item", func(e map[string]any) { e["drops"] = []any{map[string]any{"item": "", "chance": 0.5}} }, []string{`"thistle_beast"`, "drop", "item"}},

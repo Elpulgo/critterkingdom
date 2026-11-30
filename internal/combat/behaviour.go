@@ -73,10 +73,12 @@ type Blockable interface {
 // Vulnerable is implemented by behaviours whose body can only be hit back
 // during part of their cycle, such as a roll that leaves the roller dizzy
 // where it stops. Whoever applies a hit to the enemy checks Vulnerable
-// first; a behaviour that does not implement it can always be hit.
+// first, passing the phase of the enemy's last reported Action; a behaviour
+// that does not implement it can always be hit.
 type Vulnerable interface {
-	// Vulnerable reports whether the enemy can be hit right now.
-	Vulnerable() bool
+	// Vulnerable reports whether the enemy can be hit right now, given phase,
+	// the Phase of its last reported Action.
+	Vulnerable(phase Phase) bool
 }
 
 // NewBehaviour returns the state machine def.Behaviour names, reading game
