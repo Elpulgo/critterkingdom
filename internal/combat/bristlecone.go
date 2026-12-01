@@ -255,17 +255,16 @@ func (b *BristleconeScript) enter(stage BristleconeStage, start time.Duration) {
 // shedPinecones returns the BristleconeShedCount pinecones a Bristlecone at
 // self, having just rolled along rollDir, sheds: fanned evenly back across
 // the direction it came from, so they scatter away from the wall it bumped.
+// They fly out from the body, at the centre of the Bristlecone's sprite box,
+// not from its feet.
 func shedPinecones(self, rollDir geom.Vec) []bristleconePinecone {
-	from := self
+	from := geom.Vec{X: self.X, Y: self.Y - BristleconeSize/2}
 	back := rollDir.Scale(-1)
 	angle := math.Atan2(back.Y, back.X)
 	const spread = math.Pi / 3 // 60 degrees between the outer two pinecones
 	cones := make([]bristleconePinecone, BristleconeShedCount)
 	for i := range cones {
 		offset := spread * (float64(i)/float64(BristleconeShedCount-1) - 0.5)
-		if BristleconeShedCount == 1 {
-			offset = 0
-		}
 		a := angle + offset
 		cones[i] = bristleconePinecone{from: from, dir: geom.Vec{X: math.Cos(a), Y: math.Sin(a)}}
 	}

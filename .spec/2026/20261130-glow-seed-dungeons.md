@@ -59,7 +59,7 @@ PR 1 (Woods + Bramble Thicket)
 - [x] 3. Rolling Pinecone enemy (`roll` behaviour: telegraph, roll in a line, dizzy; hits land only while dizzy). (blocked by: 1)
   - Test: rolls only after a wind-up of at least 0.6 s and stops dizzy at a wall or after its max roll (unit, fake clock).
   - Test: a hit outside the dizzy window does nothing; two hits while dizzy defeat it (unit).
-- [ ] 4. Bramble Thicket map (shady, not dark), Bristlecone boss (roll at you, bump a wall, dizzy = vulnerable, shed pinecone hazards), rewards per Decision 10. (blocked by: 2, 3)
+- [x] 4. Bramble Thicket map (shady, not dark), Bristlecone boss (roll at you, bump a wall, dizzy = vulnerable, shed pinecone hazards), rewards per Decision 10. (blocked by: 2, 3)
   - Test: boss script — one star per hit only while dizzy, hungry at zero stars, Peaceful starts hungry (unit, fake clock).
   - Test: Thicket structure — four rooms, one locks until cleared and reopens, the puzzle opens the way to the checkpoint, boss in the last room out of notice range of the doorway (integration, real map).
   - Test: first befriending gives a Glow Seed and the Splash Boots, a second one nothing (integration, `cmd/game` like `boss_test.go`).

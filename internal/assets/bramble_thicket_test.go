@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"sort"
 	"testing"
+	"time"
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
@@ -262,4 +263,66 @@ func TestBrambleThicket_TheLockingRoomLocksOnEntryAndItsDoorsOpenOnceItsPinecone
 	checkpoint := m.Checkpoints()[0]
 	target := checkpoint.Min.Add(checkpoint.Max).Scale(0.5)
 	walkTo(t, s, target, 1200)
+}
+
+// TestBrambleThicket_TheBristleconesFirstRollMovesItAMeaningfulDistanceBeforeItSheds
+// runs the real map's Bristlecone through its own phase script and walls, so
+// a marker placed with its feet box already overlapping a solid cell (the
+// roll is clamped to zero on the very first tick, every time) is caught here
+// rather than only by playing the game.
+func TestBrambleThicket_TheBristleconesFirstRollMovesItAMeaningfulDistanceBeforeItSheds(t *testing.T) {
+	m := brambleThicket(t)
+	boss := m.Bosses()[0]
+
+	now := time.Duration(0)
+	clock := func() time.Duration { return now }
+	b := entity.NewBristlecone(boss.Pos, clock, combat.PresetExplorer)
+	b.SetWalls(m.Collision)
+	start := b.Pos
+
+	// A critter just inside the Bristlecone's notice range, to its west: the
+	// side its room's one doorway is on.
+	target := start.Add(geom.Vec{X: -50})
+	area := geom.Rect{Max: m.Size()}
+
+	const tick = 16 * time.Millisecond
+	shed := false
+	for i := 0; i < 500 && !shed; i++ {
+		now += tick
+		b.Update(target, area)
+		shed = b.Stage() == combat.BristleconeShed
+	}
+	if !shed {
+		t.Fatalf("the Bristlecone at %v never reached BristleconeShed within %v; want it to roll toward %v and then shed", start, now, target)
+	}
+	if d := b.Pos.Sub(start).Len(); d < 40 {
+		t.Errorf("the Bristlecone's first roll moved it %.1f px from %v before it shed its pinecones; want at least 40 px toward the critter, not an immediate bump", d, start)
+	}
+}
+
+// TestBrambleThicket_EverySolidCellCarriesVisibleDecorOrAboveSoNoWallIsBareGrass
+// is scoped to the Thicket: a mechanical check that every collision cell is
+// backed by a tree or bush so the rooms and their walls read visually, the
+// same must-fix the Woods map had.
+func TestBrambleThicket_EverySolidCellCarriesVisibleDecorOrAboveSoNoWallIsBareGrass(t *testing.T) {
+	m := brambleThicket(t)
+	decor := m.TileLayer("decor")
+	above := m.TileLayer("above")
+	if decor == nil || above == nil {
+		t.Fatal("bramble_thicket has no decor or above tile layer")
+	}
+	bare := 0
+	for row := 0; row < m.Rows; row++ {
+		for col := 0; col < m.Cols; col++ {
+			if !m.Collision.Solid(col, row) {
+				continue
+			}
+			if decor.At(col, row) == 0 && above.At(col, row) == 0 {
+				bare++
+			}
+		}
+	}
+	if bare != 0 {
+		t.Errorf("%d solid cells have no decor or above tile; want every wall to carry a visible tree or bush, not bare grass", bare)
+	}
 }

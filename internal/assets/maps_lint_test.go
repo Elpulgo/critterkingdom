@@ -447,6 +447,41 @@ func TestEmbeddedMaps_TheBossRoomHoldsOneGrubOnOpenGroundOutOfNoticeOfTheSpawnAn
 	}
 }
 
+// bossFeetBox is, by boss id, the half-width and height of the collision box
+// that boss's own entity type checks its feet against, mirroring the private
+// constants each entity.* feetBox uses (entity.Grub: grubFeetHalfWidth,
+// grubFeetHeight = 12, 12; entity.Bristlecone: bristleconeFeetHalfWidth,
+// bristleconeFeetHeight = 18, 18). A boss id missing from this table fails
+// the lint below loudly, rather than skipping it.
+var bossFeetBox = map[string]struct{ halfWidth, height float64 }{
+	"grumbling_grub": {12, 12},
+	"bristlecone":    {18, 18},
+}
+
+// TestEmbeddedMaps_EveryBossStandsWithItsFeetBoxOnOpenGround checks the boss
+// marker's whole feet box against the collision grid, not only its point: a
+// marker whose point sits on open ground but whose feet box reaches into a
+// solid cell still blocks that boss's own movement against walls (see the
+// Bramble Thicket's Bristlecone, which never used to roll at all).
+func TestEmbeddedMaps_EveryBossStandsWithItsFeetBoxOnOpenGround(t *testing.T) {
+	for name, m := range loadEmbeddedMaps(t) {
+		for _, b := range m.Bosses() {
+			dims, ok := bossFeetBox[b.BossID]
+			if !ok {
+				t.Errorf("map %s: boss object %d names %q, which has no known feet box size for this lint", name, b.ObjectID, b.BossID)
+				continue
+			}
+			box := geom.Rect{
+				Min: geom.Vec{X: b.Pos.X - dims.halfWidth, Y: b.Pos.Y - dims.height},
+				Max: geom.Vec{X: b.Pos.X + dims.halfWidth, Y: b.Pos.Y},
+			}
+			if col, row, ok := solidCellUnder(m, box); ok {
+				t.Errorf("map %s: boss object %d (%s) at %v has its feet box on solid cell (%d, %d); want every cell under its feet open", name, b.ObjectID, b.BossID, b.Pos, col, row)
+			}
+		}
+	}
+}
+
 func TestEmbeddedMaps_InTheBossRoomTheGrubIsBeatenByOneSwingPerSulkAndBefriendedByAPaw(t *testing.T) {
 	var befriended []world.BossBefriended
 	f := newBossFighter(t, world.WithBossBefriended(func(b world.BossBefriended) {

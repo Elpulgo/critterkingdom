@@ -119,10 +119,13 @@ func TestBristlecone_RollEndsAtAWallAndShedsPineconesBeforeGoingDizzy(t *testing
 		t.Fatalf("at 1.3s shed: stage %v with %d hazards, want BristleconeShed with %d",
 			a.Stage, len(a.Hazards), combat.BristleconeShedCount)
 	}
+	// Pinecones fly out from the body, at the centre of the Bristlecone's
+	// sprite box, not from its feet.
+	body := geom.Vec{X: self.X, Y: self.Y - combat.BristleconeSize/2}
 	for _, h := range a.Hazards {
 		cx, cy := (h.Min.X+h.Max.X)/2, (h.Min.Y+h.Max.Y)/2
-		if near := near(geom.Vec{X: cx, Y: cy}, self); !near {
-			t.Errorf("pinecone centred at (%v, %v) right after the shed, want it at the Bristlecone (%v)", cx, cy, self)
+		if near := near(geom.Vec{X: cx, Y: cy}, body); !near {
+			t.Errorf("pinecone centred at (%v, %v) right after the shed, want it at the Bristlecone's body (%v)", cx, cy, body)
 		}
 	}
 
