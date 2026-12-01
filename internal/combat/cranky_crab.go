@@ -122,13 +122,6 @@ func CrabBox(pos geom.Vec) geom.Rect {
 	}
 }
 
-// crabBubble is one bubble of the current spit.
-type crabBubble struct {
-	launch time.Duration // clock time it left the Crab
-	from   geom.Vec      // centre of the Crab's sprite box at launch
-	dir    geom.Vec      // unit direction toward the critter at launch
-}
-
 // CrabScript is the Cranky Crab's phase script: idle until the critter is
 // near, then forever scuttle wind-up, scuttle, bubble wind-up, bubble spit
 // and tired. Every stage ends at an exact clock time, so the script plays
@@ -147,11 +140,11 @@ type CrabScript struct {
 	bubbleSpeed  float64
 
 	stage     CrabStage
-	start     time.Duration // clock time the current stage began
-	dir       geom.Vec      // unit direction of the current scuttle, X only
-	dirLocked bool          // whether dir was picked for the current scuttle
-	covered   float64       // distance scuttled so far in the current scuttle
-	bubbles   []crabBubble  // bubbles launched so far in the current spit
+	start     time.Duration    // clock time the current stage began
+	dir       geom.Vec         // unit direction of the current scuttle, X only
+	dirLocked bool             // whether dir was picked for the current scuttle
+	covered   float64          // distance scuttled so far in the current scuttle
+	bubbles   []spitProjectile // bubbles launched so far in the current spit
 }
 
 // NewCrab returns the Crab's phase script reading game time from clock. On
@@ -225,9 +218,9 @@ func (c *CrabScript) Step(self, target geom.Vec) CrabAction {
 					break
 				}
 				from := geom.Vec{X: self.X, Y: self.Y - CrabSize/2}
-				c.bubbles = append(c.bubbles, crabBubble{launch: launch, from: from, dir: target.Sub(from).Normalized()})
+				c.bubbles = append(c.bubbles, launchSpit(launch, from, target))
 			}
-			return CrabAction{Stage: CrabBubbleSpit, Hazards: c.bubblesAt(now)}
+			return CrabAction{Stage: CrabBubbleSpit, Hazards: spitHazards(c.bubbles, now, c.bubbleSpeed, CrabBubbleSize, CrabBubbleFlight)}
 		case CrabTired:
 			end := c.start + CrabTiredTime
 			if now < end {
@@ -284,23 +277,4 @@ func scuttleDir(self, target geom.Vec) geom.Vec {
 		return geom.Vec{X: -1}
 	}
 	return geom.Vec{X: 1}
-}
-
-// bubblesAt returns the hurt boxes of the bubbles in flight at clock time
-// now, in launch order.
-func (c *CrabScript) bubblesAt(now time.Duration) []geom.Rect {
-	const h = CrabBubbleSize / 2
-	var boxes []geom.Rect
-	for _, b := range c.bubbles {
-		flown := now - b.launch
-		if flown >= CrabBubbleFlight {
-			continue
-		}
-		p := b.from.Add(b.dir.Scale(c.bubbleSpeed * flown.Seconds()))
-		boxes = append(boxes, geom.Rect{
-			Min: geom.Vec{X: p.X - h, Y: p.Y - h},
-			Max: geom.Vec{X: p.X + h, Y: p.Y + h},
-		})
-	}
-	return boxes
 }

@@ -2459,18 +2459,13 @@ func (s *Scene) drawSpores(view geom.Rect) {
 // drawGlowBlobs draws the glow-blobs the bosses near view have spat, over
 // everyone.
 func (s *Scene) drawGlowBlobs(view geom.Rect) {
-	near := view.Inset(-combat.GrubBlobSize)
-	for _, b := range s.bosses {
-		g, ok := b.actor.(*entity.Grub)
+	drawBossSpitHazards(s, view, combat.GrubBlobSize, func(a bossActor) ([]geom.Rect, bool) {
+		g, ok := a.(*entity.Grub)
 		if !ok || g.Stage() != combat.GrubSpit {
-			continue // only the spit's hazards are blobs; the roll's is the body
+			return nil, false // only the spit's hazards are blobs; the roll's is the body
 		}
-		for _, h := range g.Hazards() {
-			if rectsOverlap(h, near) {
-				drawGlowBlob(&s.pen, h)
-			}
-		}
-	}
+		return g.Hazards(), true
+	}, drawGlowBlob)
 }
 
 // drawBristleconePinecones draws the pinecones the Bristlecones near view
@@ -2493,15 +2488,31 @@ func (s *Scene) drawBristleconePinecones(view geom.Rect) {
 // drawCrabBubbles draws the bubbles the Crabs near view have spat, over
 // everyone.
 func (s *Scene) drawCrabBubbles(view geom.Rect) {
-	near := view.Inset(-combat.CrabBubbleSize)
-	for _, b := range s.bosses {
-		cr, ok := b.actor.(*entity.CrankyCrab)
+	drawBossSpitHazards(s, view, combat.CrabBubbleSize, func(a bossActor) ([]geom.Rect, bool) {
+		cr, ok := a.(*entity.CrankyCrab)
 		if !ok || cr.Stage() != combat.CrabBubbleSpit {
-			continue // only the spit's hazards are bubbles; the scuttle's is the body
+			return nil, false // only the spit's hazards are bubbles; the scuttle's is the body
 		}
-		for _, h := range cr.Hazards() {
+		return cr.Hazards(), true
+	}, drawBubble)
+}
+
+// drawBossSpitHazards draws the in-flight spit hazards (glow-blobs, bubbles,
+// honey-blobs, ...) of every boss near view, over everyone: only the spit's
+// hazards are the boss's projectiles, not its body. spitHazardsOf reads one
+// boss actor and reports its current spit hazards, or false when that actor
+// is not the right kind of boss or is not spitting right now; draw renders
+// one hazard box.
+func drawBossSpitHazards(s *Scene, view geom.Rect, size float64, spitHazardsOf func(bossActor) ([]geom.Rect, bool), draw func(*pen, geom.Rect)) {
+	near := view.Inset(-size)
+	for _, b := range s.bosses {
+		hazards, ok := spitHazardsOf(b.actor)
+		if !ok {
+			continue
+		}
+		for _, h := range hazards {
 			if rectsOverlap(h, near) {
-				drawBubble(&s.pen, h)
+				draw(&s.pen, h)
 			}
 		}
 	}
