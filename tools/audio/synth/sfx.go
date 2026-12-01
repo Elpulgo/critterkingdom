@@ -45,6 +45,7 @@ var sfxList = []struct {
 	{"grub_grumble", grubGrumble},
 	{"bristlecone_grumble", bristleconeGrumble},
 	{"crab_grumble", crabGrumble},
+	{"queen_grumble", queenGrumble},
 }
 
 // pling is a short plucked note: quick attack, ringing decay.
@@ -256,5 +257,22 @@ func crabGrumble() []float64 {
 	out = Mix(out, click(67), 0)
 	out = Mix(out, LowPass(g, Fixed(600)), 0.08)
 	out = Mix(out, click(71), 0.42)
+	return Finish(out)
+}
+
+// queenGrumble is Queen Grumblebee's buzzy, imperious grumble: a fast,
+// fluttering wing-buzz under a short dip and rise, higher and busier than
+// the Grub's, the Bristlecone's or the Crab's.
+func queenGrumble() []float64 {
+	var out []float64
+	parts := []struct{ at, from, to, dur float64 }{
+		{0, Hz(noteC4 - 8), Hz(noteC4 - 6), 0.3},
+		{0.26, Hz(noteC4 - 6), Hz(noteC4 - 11), 0.3},
+		{0.5, Hz(noteC4 - 7), Hz(noteC4 - 2), 0.35},
+	}
+	for _, p := range parts {
+		g := Tone{Wave: RoundSquare, Freq: p.from, EndFreq: p.to, Dur: p.dur, Amp: 1, Attack: 0.03, Release: 0.1, VibratoRate: 20, VibratoDepth: 0.35}.Render()
+		out = Mix(out, LowPass(g, Fixed(900)), p.at)
+	}
 	return Finish(out)
 }
