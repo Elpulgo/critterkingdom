@@ -445,13 +445,14 @@ rotate on them.
 
 ### Props
 
-30 props, one SVG each in `assets-src/sprites/props/`, every one with the 8 px
+31 props, one SVG each in `assets-src/sprites/props/`, every one with the 8 px
 outline:
 
 | Group | Prop | World pixels | Drawing pixels (px) |
 |---|---|---|---|
 | Outdoor | `tree` | 32 by 48 | 256 by 384 |
 | Outdoor | `tree_small` | 32 by 32 | 256 by 256 |
+| Outdoor | `big_tree_sleepy` (beside Mayor Owl, the Roots hollow at its base) | 48 by 64 | 384 by 512 |
 | Outdoor | `bush`, `berry_bush_full`, `berry_bush_empty`, `rock`, `rock_small`, `fence_h`, `fence_v`, `fence_post`, `fence_gate`, `sign` | 16 by 16 | 128 by 128 |
 | Outdoor | `house` (door drawn in) | 64 by 64 | 512 by 512 |
 | Puzzle | `chest_closed`, `chest_open`, `pot`, `push_block`, `flower_switch_off`, `flower_switch_on`, `mushroom_off`, `mushroom_on`, `bramble`, `room_door_open`, `room_door_locked` | 16 by 16 | 128 by 128 |

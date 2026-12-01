@@ -285,7 +285,8 @@ func TestEmbeddedMaps_VillageJoinsTheHouseAndTheMeadowBothWays(t *testing.T) {
 		"queenroom":       {},
 		"shell_grotto":    {"pebble_beach/from_grotto"},
 		"testroom":        {},
-		"village":         {"house/from_village", "meadow/from_village"},
+		"tree_roots":      {"village/from_roots"},
+		"village":         {"house/from_village", "meadow/from_village", "tree_roots/from_village"},
 		"woods":           {"bramble_thicket/from_woods", "meadow/from_woods", "pebble_beach/from_woods"},
 	}
 	if !reflect.DeepEqual(got, want) {

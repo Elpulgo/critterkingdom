@@ -28,6 +28,7 @@ func WorldImageNames() []string {
 		"props/mushroom_off", "props/mushroom_on", "props/bramble", "props/plank_bridge",
 		"props/bed", "props/table", "props/shelf", "props/rug",
 		"props/room_door_open", "props/room_door_locked", "props/sunflower_checkpoint",
+		"props/big_tree_sleepy",
 		"emotes/exclamation", "emotes/zzz", "emotes/sweat",
 		"effects/spore_cloud", "effects/swoosh_arc", "effects/flower_burst", "effects/hit_spark",
 	}
@@ -153,7 +154,8 @@ func sceneryKey(biome, kind string, col, row int) string {
 		"house", "chest_closed", "chest_open", "pot", "push_block",
 		"flower_switch_off", "flower_switch_on", "mushroom_off", "mushroom_on",
 		"bramble", "plank_bridge", "bed", "table", "shelf", "rug",
-		"room_door_open", "room_door_locked", "sunflower_checkpoint":
+		"room_door_open", "room_door_locked", "sunflower_checkpoint",
+		"big_tree_sleepy":
 		return "props/" + kind
 	}
 	return ""

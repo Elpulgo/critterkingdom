@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="512" viewBox="0 0 384 512">
+  <!-- Prop big_tree_sleepy: the Big Tree beside Mayor Owl in the village, 48
+       by 64 world px. A plain prop, not a quest_prop: it never highlights or
+       reacts, it is only the backdrop for the root hollow warp object placed
+       in front of it. Same palette and outline convention as
+       assets-src/sprites/props/tree.svg, bigger and droopier: the canopy
+       sags low and lopsided, like it is dozing, and the trunk splits into two
+       thick roots that frame a dark hollow at the base, the way in to the
+       Roots. Leaf green canopy outlined in pine green, wood brown trunk and
+       roots outlined in bark brown, light from the top-left. -->
+  <!-- Soft ground shadow at the trunk base -->
+  <ellipse cx="192" cy="492" rx="136" ry="18" fill="#181425" fill-opacity="0.22" stroke="none"/>
+
+  <!-- The two root legs, each 8 px darker-outlined, framing the hollow -->
+  <path d="M 100 500 C 92 420 108 360 148 320 L 188 320 C 160 364 152 428 160 500 Z"
+        fill="#b86f50" stroke="none"/>
+  <path d="M 284 500 C 292 420 276 360 236 320 L 196 320 C 224 364 232 428 224 500 Z"
+        fill="#b86f50" stroke="none"/>
+  <path d="M 108 492 C 102 424 116 368 150 332" fill="none" stroke="#733e39"
+        stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M 276 492 C 282 424 268 368 234 332" fill="none" stroke="#733e39"
+        stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M 100 500 C 92 420 108 360 148 320 L 188 320 C 160 364 152 428 160 500 Z"
+        fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M 284 500 C 292 420 276 360 236 320 L 196 320 C 224 364 232 428 224 500 Z"
+        fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- The hollow between the roots: a dark cocoa archway -->
+  <path d="M 160 500 C 156 420 168 364 192 332 C 216 364 228 420 224 500 Z"
+        fill="#3e2731" stroke="none"/>
+  <path d="M 160 500 C 156 420 168 364 192 332 C 216 364 228 420 224 500"
+        fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- Trunk rising from between the roots into the canopy -->
+  <rect x="152" y="236" width="80" height="100" rx="20" fill="#b86f50" stroke="none"/>
+  <rect x="160" y="252" width="16" height="68" rx="8" fill="#e4a672" stroke="none"/>
+  <rect x="152" y="236" width="80" height="100" rx="20" fill="none" stroke="#733e39"
+        stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- Canopy base silhouette, sagging low and lopsided to one side, as if
+       dozing -->
+  <circle cx="112" cy="188" r="76" fill="#3e8948" stroke="none"/>
+  <circle cx="248" cy="204" r="68" fill="#3e8948" stroke="none"/>
+  <circle cx="188" cy="112" r="100" fill="#3e8948" stroke="none"/>
+  <ellipse cx="188" cy="232" rx="140" ry="64" fill="#3e8948" stroke="none"/>
+
+  <!-- Canopy bottom-right shade -->
+  <path d="M 60 240 C 100 284 232 288 288 232 C 308 212 312 180 300 156 C 312 204 280 268 212 280 C 140 292 80 272 60 240 Z"
+        fill="#265c42" stroke="none"/>
+
+  <!-- Canopy top-left highlight and a sleepy sun dab -->
+  <ellipse cx="148" cy="92" rx="60" ry="36" transform="rotate(-15 148 92)" fill="#63c74d" stroke="none"/>
+  <circle cx="120" cy="80" r="14" fill="#fee761" stroke="none"/>
+
+  <!-- Canopy 8 px darker outline tracing the union of the puff shapes -->
+  <path d="M 36.9 221.2
+           A 100 100 0 1 1 282.4 136.4
+           A 68 68 0 0 1 294.6 241.9
+           A 140 64 0 0 1 48.1 237.4
+           A 76 76 0 0 1 36.9 221.2 Z"
+        fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
