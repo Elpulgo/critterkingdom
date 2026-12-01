@@ -29,7 +29,7 @@ func TestVillage_TheRootsWarpBehindTheBrookNeedsTheSplashBootsFromEveryVillageSp
 	}
 	to := cellAt(m, warp.Rect.Min.Add(warp.Rect.Max).Scale(0.5))
 
-	for _, spawnName := range []string{"from_house", "from_meadow"} {
+	for _, spawnName := range []string{"start", "from_house", "from_meadow"} {
 		spawn, ok := m.Spawn(spawnName)
 		if !ok {
 			t.Fatalf("village has no player_spawn %s", spawnName)

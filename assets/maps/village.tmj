@@ -10,7 +10,7 @@
  "tilewidth": 128,
  "tileheight": 128,
  "nextlayerid": 7,
- "nextobjectid": 161,
+ "nextobjectid": 162,
  "properties": [
   {
    "name": "biome",
@@ -4095,6 +4095,17 @@
      "type": "tree",
      "gid": 10,
      "x": 1792,
+     "y": 3200,
+     "width": 128,
+     "height": 128,
+     "visible": true
+    },
+    {
+     "id": 161,
+     "name": "tree",
+     "type": "tree",
+     "gid": 10,
+     "x": 1536,
      "y": 3200,
      "width": 128,
      "height": 128,
