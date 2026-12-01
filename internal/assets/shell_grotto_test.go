@@ -324,3 +324,33 @@ func TestShellGrotto_TheLockingRoomLocksOnEntryAndItsDoorsOpenOnceItsEnemiesAreD
 	target := checkpoint.Min.Add(checkpoint.Max).Scale(0.5)
 	walkTo(t, s, target, 1200)
 }
+
+// TestShellGrotto_EverySolidCellIsAWallNotARoofSoItRendersAsRockNotShingles
+// guards against the ground layer carrying the wrong tile type: a solid
+// cell must render as the grotto's rock wall, not a house roof.
+func TestShellGrotto_EverySolidCellIsAWallNotARoofSoItRendersAsRockNotShingles(t *testing.T) {
+	m := shellGrotto(t)
+	ground := m.TileLayer("ground")
+	if ground == nil {
+		t.Fatal("shell_grotto has no ground tile layer")
+	}
+	checked := 0
+	for row := 0; row < m.Rows; row++ {
+		for col := 0; col < m.Cols; col++ {
+			if !m.Collision.Solid(col, row) {
+				continue
+			}
+			tile, ok := m.Tile(ground.At(col, row))
+			if !ok {
+				t.Fatalf("solid cell (%d,%d): no ground tile", col, row)
+			}
+			checked++
+			if tile.Type != "wall" {
+				t.Errorf("solid cell (%d,%d) is ground type %q; want \"wall\"", col, row, tile.Type)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no solid cells found; test cannot fail")
+	}
+}

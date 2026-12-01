@@ -44,6 +44,7 @@ var sfxList = []struct {
 	{"room_unlock", roomUnlock},
 	{"grub_grumble", grubGrumble},
 	{"bristlecone_grumble", bristleconeGrumble},
+	{"crab_grumble", crabGrumble},
 }
 
 // pling is a short plucked note: quick attack, ringing decay.
@@ -239,5 +240,21 @@ func bristleconeGrumble() []float64 {
 		g := Tone{Wave: RoundSquare, Freq: p.from, EndFreq: p.to, Dur: p.dur, Amp: 1, Attack: 0.06, Release: 0.14, VibratoRate: 7, VibratoDepth: 0.4}.Render()
 		out = Mix(out, LowPass(g, Fixed(320)), p.at)
 	}
+	return Finish(out)
+}
+
+// crabGrumble is the Cranky Crab's short, clacking grumble: two sharp claw
+// clicks bracketing a quick, grumpy rumble, choppier and higher than the
+// Grub's or the Bristlecone's.
+func crabGrumble() []float64 {
+	click := func(seed uint32) []float64 {
+		return filteredNoise(seed, 0.05, Fixed(2200), 0.002, 0.015, 0.02)
+	}
+	g := Tone{Wave: RoundSquare, Freq: Hz(noteC4 - 14), EndFreq: Hz(noteC4 - 18), Dur: 0.3, Amp: 1, Attack: 0.03, Release: 0.1, VibratoRate: 14, VibratoDepth: 0.6}.Render()
+
+	var out []float64
+	out = Mix(out, click(67), 0)
+	out = Mix(out, LowPass(g, Fixed(600)), 0.08)
+	out = Mix(out, click(71), 0.42)
 	return Finish(out)
 }
