@@ -57,6 +57,20 @@ type hudScene struct {
 	// keepOut holds the screen rectangles of the tracker rows, the backpack
 	// button and the gear button the arrow keeps out of, reused on every draw.
 	keepOut []geom.Rect
+	// entries is the quest log as DrawUI last read it, into the same buffer
+	// on every draw. rows are the tracker's rows for rowsFrom, the entries
+	// they were made from, and are made again only when a quest's status,
+	// step or count has moved since, so a steady frame formats no counter.
+	// Before the first draw all three are empty, which are the rows of an
+	// empty log.
+	entries  []quest.Entry
+	rowsFrom []quest.Entry
+	rows     []ui.TrackerRow
+	// tracker is the part of trackerOf, the screen image, below the gear
+	// button, at trackerRect; see trackerArea.
+	tracker     *ebiten.Image
+	trackerOf   *ebiten.Image
+	trackerRect image.Rectangle
 	// clock is the time the hud has run, in seconds, for the arrow's bob.
 	clock float64
 	// finished holds the ids of the quests completed and not celebrated
@@ -255,13 +269,12 @@ func (h *hudScene) DrawWorld(c engine.Canvas) {
 
 // DrawUI draws the world's interface, then the helper arrow, the quest
 // tracker below the gear button and, while no overlay is up, the backpack
-// button over it. The rows are read from the quest log on every draw, since starting a quest is not
-// reported as a quest change.
+// button over it. The quest log is read on every draw, since starting a
+// quest is not reported as a quest change (see trackerRows).
 func (h *hudScene) DrawUI(screen *ebiten.Image, u engine.UI) {
 	h.world.DrawUI(screen, u)
-	entries := h.play.Log().Entries()
-	rows := ui.TrackerRows(entries)
-	tracker := trackerArea(screen, u.Unit)
+	entries, rows := h.trackerRows()
+	tracker := h.trackerArea(screen, u.Unit)
 	h.drawArrow(screen, tracker, u, entries, rows)
 	ui.DrawTracker(tracker, u, h.face, rows)
 	if h.overlaid == nil || !h.overlaid() {
@@ -313,6 +326,37 @@ func (h *hudScene) drawArrow(screen, tracker *ebiten.Image, u engine.UI, entries
 	ui.DrawArrow(screen, a, h.clock, u.Unit)
 }
 
+// trackerRows reads the quest log's entries and returns them with the
+// tracker's rows for them. The rows, with their counter text, are made again
+// only when an entry's quest, status, step or count differs from the entries
+// they were last made from, so a steady frame makes no new rows or text. The
+// returned slices are the hud's, reused by the next call.
+func (h *hudScene) trackerRows() ([]quest.Entry, []ui.TrackerRow) {
+	h.entries = h.play.Log().AppendEntries(h.entries[:0])
+	if !sameProgress(h.entries, h.rowsFrom) {
+		h.rows = ui.TrackerRows(h.entries)
+		h.rowsFrom = append(h.rowsFrom[:0], h.entries...)
+	}
+	return h.entries, h.rows
+}
+
+// sameProgress reports whether a and b list the same quests, in the same
+// order, each with the same status, step and counter, so the tracker's rows
+// for one are the rows for the other.
+func sameProgress(a, b []quest.Entry) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		x, y := a[i], b[i]
+		if x.Definition.ID != y.Definition.ID || x.Definition.Main != y.Definition.Main ||
+			x.Status != y.Status || x.Step != y.Step || x.Count != y.Count || x.Of != y.Of {
+			return false
+		}
+	}
+	return true
+}
+
 // currentStep returns the current step of the quest id in entries, and false
 // when entries has no such quest or its step is out of range.
 func currentStep(entries []quest.Entry, id string) (quest.Step, bool) {
@@ -336,8 +380,15 @@ func (h *hudScene) DrawDebug(c engine.Canvas) {
 
 // trackerArea returns the part of screen below the gear button, which the
 // engine draws in the top-left corner, so the tracker rows start under it.
-func trackerArea(screen *ebiten.Image, unit float64) *ebiten.Image {
+// The sub-image is made again only when the screen image or that part of it
+// changes, so a steady frame makes none.
+func (h *hudScene) trackerArea(screen *ebiten.Image, unit float64) *ebiten.Image {
 	b := screen.Bounds()
 	top := b.Min.Y + int(math.Ceil(engine.GearButtonRect(unit).Max.Y))
-	return screen.SubImage(image.Rect(b.Min.X, min(top, b.Max.Y), b.Max.X, b.Max.Y)).(*ebiten.Image)
+	area := image.Rect(b.Min.X, min(top, b.Max.Y), b.Max.X, b.Max.Y)
+	if h.tracker == nil || h.trackerOf != screen || h.trackerRect != area {
+		h.tracker = screen.SubImage(area).(*ebiten.Image)
+		h.trackerOf, h.trackerRect = screen, area
+	}
+	return h.tracker
 }

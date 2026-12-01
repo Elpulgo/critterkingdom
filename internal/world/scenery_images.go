@@ -69,7 +69,7 @@ func (s *Scene) prepareWorldArt() error {
 		cols := b.Dx() / 128
 		for i := 0; i < cols*(b.Dy()/128); i++ {
 			x, y := (i%cols)*128, (i/cols)*128
-			s.scenery[fmt.Sprintf("tile/%s/%d", sheet.name, i)] = img.SubImage(image.Rect(x, y, x+128, y+128)).(*ebiten.Image)
+			s.scenery[tileKey(sheet.name, i)] = img.SubImage(image.Rect(x, y, x+128, y+128)).(*ebiten.Image)
 		}
 	}
 	if tree := s.scenery["props/tree"]; tree != nil {
@@ -108,27 +108,78 @@ func prepareCharacters(characters map[string]anim.Character, allParts map[string
 	return out, nil
 }
 
+// Tile and prop keys are built once here, so looking up a tile's image each
+// frame allocates nothing. The tables hold the tiles sceneryKey can name;
+// prepareWorldArt registers every tile of a sheet under the same strings
+// through tileKey.
+var (
+	outdoorTileKeys = tileKeys("outdoor", 60)
+	indoorTileKeys  = tileKeys("indoor", 3)
+	caveTileKeys    = tileKeys("cave", 4)
+	propKeys        = func() map[string]string {
+		kinds := []string{
+			"bush", "rock", "tree_small", "berry_bush_full", "berry_bush_empty",
+			"rock_small", "fence_h", "fence_v", "fence_post", "fence_gate", "sign",
+			"house", "chest_closed", "chest_open", "pot", "push_block",
+			"flower_switch_off", "flower_switch_on", "mushroom_off", "mushroom_on",
+			"bramble", "plank_bridge", "bed", "table", "shelf", "rug",
+			"room_door_open", "room_door_locked", "sunflower_checkpoint",
+		}
+		keys := make(map[string]string, len(kinds))
+		for _, kind := range kinds {
+			keys[kind] = "props/" + kind
+		}
+		return keys
+	}()
+)
+
+func tileKeys(sheet string, n int) []string {
+	keys := make([]string, n)
+	for i := range keys {
+		keys[i] = fmt.Sprintf("tile/%s/%d", sheet, i)
+	}
+	return keys
+}
+
+// tileKey returns the scenery key of tile i of sheet, from the tables when
+// they hold it.
+func tileKey(sheet string, i int) string {
+	var keys []string
+	switch sheet {
+	case "outdoor":
+		keys = outdoorTileKeys
+	case "indoor":
+		keys = indoorTileKeys
+	case "cave":
+		keys = caveTileKeys
+	}
+	if i >= 0 && i < len(keys) {
+		return keys[i]
+	}
+	return fmt.Sprintf("tile/%s/%d", sheet, i)
+}
+
 func sceneryKey(biome, kind string, col, row int) string {
 	switch kind {
 	case "grass":
-		return fmt.Sprintf("tile/outdoor/%d", (col+row*3)%4)
+		return outdoorTileKeys[(col+row*3)%4]
 	case "path":
 		if biome == "cave" {
-			return fmt.Sprintf("tile/cave/%d", (col+row*3)%3)
+			return caveTileKeys[(col+row*3)%3]
 		}
-		return "tile/outdoor/4"
+		return outdoorTileKeys[4]
 	case "water_1", "water_2", "water_3":
-		return fmt.Sprintf("tile/outdoor/%d", 6+int(kind[len(kind)-1]-'1'))
+		return outdoorTileKeys[6+int(kind[len(kind)-1]-'1')]
 	case "floor":
-		return fmt.Sprintf("tile/indoor/%d", (col+row)%2)
+		return indoorTileKeys[(col+row)%2]
 	case "wall":
 		if biome == "cave" || biome == "test" {
-			return "tile/cave/3"
+			return caveTileKeys[3]
 		}
 		if biome == "house" {
-			return "tile/indoor/2"
+			return indoorTileKeys[2]
 		}
-		return "tile/outdoor/59"
+		return outdoorTileKeys[59]
 	case "tree":
 		return "tree_bottom"
 	case "tree_top":
@@ -140,15 +191,8 @@ func sceneryKey(biome, kind string, col, row int) string {
 			return "decor/flower_white"
 		}
 		return "decor/flower_pink"
-	case "bush", "rock", "tree_small", "berry_bush_full", "berry_bush_empty",
-		"rock_small", "fence_h", "fence_v", "fence_post", "fence_gate", "sign",
-		"house", "chest_closed", "chest_open", "pot", "push_block",
-		"flower_switch_off", "flower_switch_on", "mushroom_off", "mushroom_on",
-		"bramble", "plank_bridge", "bed", "table", "shelf", "rug",
-		"room_door_open", "room_door_locked", "sunflower_checkpoint":
-		return "props/" + kind
 	}
-	return ""
+	return propKeys[kind]
 }
 
 func drawScenery(p *pen, art map[string]*ebiten.Image, biome, kind string, x, y, w, h float64, col, row int) {

@@ -18,13 +18,18 @@ var (
 	cocoa       = color.NRGBA{0x3e, 0x27, 0x31, 0xff}
 	shadow      = color.NRGBA{0x00, 0x00, 0x00, 0x3c}
 	white       = color.NRGBA{0xff, 0xff, 0xff, 0xff}
-	debugColor  = color.NRGBA{0xfe, 0xe7, 0x61, 0xff}
 	missingTile = color.NRGBA{0xff, 0x00, 0xff, 0xff}
-	zoneDebug   = color.NRGBA{0xff, 0x00, 0x44, 0xff}
 	sparkle     = color.NRGBA{0xfe, 0xe7, 0x61, 0xff}
 	// nightTint is the art bible's night tint, deep water blue at 40%
 	// opacity, laid over the world at night.
 	nightTint = color.NRGBA{0x12, 0x4e, 0x89, 0x66}
+)
+
+// Colours of the debug overlay's marks, boxed into a color.Color once here so
+// drawing the marks every frame does not box them again.
+var (
+	debugColor color.Color = color.NRGBA{0xfe, 0xe7, 0x61, 0xff}
+	zoneDebug  color.Color = color.NRGBA{0xff, 0x00, 0x44, 0xff}
 )
 
 const (
@@ -167,38 +172,44 @@ func drawGlowBlob(p *pen, r geom.Rect) {
 // below the top edge, centred across the view. The boxes are in view pixels,
 // left to right.
 func bossStarRow(viewW float64, total int) []geom.Rect {
-	if total <= 0 {
-		return nil
-	}
+	return appendBossStarRow(nil, viewW, total)
+}
+
+// appendBossStarRow appends the boxes bossStarRow returns to dst and returns
+// the extended slice, so a caller laying the row out every frame can reuse
+// one buffer.
+func appendBossStarRow(dst []geom.Rect, viewW float64, total int) []geom.Rect {
 	width := float64(total)*starSize + float64(total-1)*starGap
 	left := (viewW - width) / 2
-	row := make([]geom.Rect, total)
-	for i := range row {
+	for i := range max(total, 0) {
 		x := left + float64(i)*(starSize+starGap)
-		row[i] = geom.Rect{
+		dst = append(dst, geom.Rect{
 			Min: geom.Vec{X: x, Y: starTop},
 			Max: geom.Vec{X: x + starSize, Y: starTop + starSize},
-		}
+		})
 	}
-	return row
+	return dst
 }
 
 // petalRow lays out the HUD's row of maxPetals petals at the top-left of the
 // view: equal petalSize squares petalGap apart, petalMargin from the top and
 // left edges. The boxes are in view pixels, left to right.
 func petalRow(maxPetals int) []geom.Rect {
-	if maxPetals <= 0 {
-		return nil
-	}
-	row := make([]geom.Rect, maxPetals)
-	for i := range row {
+	return appendPetalRow(nil, maxPetals)
+}
+
+// appendPetalRow appends the boxes petalRow returns to dst and returns the
+// extended slice, so a caller laying the row out every frame can reuse one
+// buffer.
+func appendPetalRow(dst []geom.Rect, maxPetals int) []geom.Rect {
+	for i := range max(maxPetals, 0) {
 		x := petalMargin + float64(i)*(petalSize+petalGap)
-		row[i] = geom.Rect{
+		dst = append(dst, geom.Rect{
 			Min: geom.Vec{X: x, Y: petalMargin},
 			Max: geom.Vec{X: x + petalSize, Y: petalMargin + petalSize},
-		}
+		})
 	}
-	return row
+	return dst
 }
 
 // fade returns c with its opacity multiplied by a, from 0 to 1.

@@ -19,7 +19,7 @@ and `make audio`, which also needs ffmpeg with libvorbis.
 
 ```sh
 make run              # play on the desktop
-make run TAGS=debug   # with the debug overlay, F3 hides it
+make run TAGS=debug   # with the debug overlay (fps, memory, allocations per frame), F3 hides it
 make run ARGS=-pad    # with the touch pad instead of tap-to-walk, for this run (Explorer only)
 make run ARGS=-lang=en # in English instead of Swedish
 make run ARGS='-map meadow'  # start on another map from assets/maps
@@ -38,7 +38,8 @@ make run ARGS='-title=false -slot 2'  # skip the title and play in save slot 2 (
 make serve            # play in a browser at http://localhost:8080/web/
 make test             # run the tests
 make check            # what CI runs: gofmt, go mod tidy, vet and tests
-make web              # build the browser bundle into build/web
+make web              # build the browser bundle into build/web, then make size
+make size             # fail if build/web gzips to more than 10 MB
 make art              # export changed drawings to PNG (needs Inkscape)
 make audio            # render every sound to OGG in assets/audio (needs ffmpeg)
 make                  # list every command
@@ -183,6 +184,29 @@ logs why and keeps saves in memory until it quits.
    [Saving](#saving).
 
 Every reload rebuilds the game, so edit, save and reload the tablet.
+
+To read the frame rate and memory on the tablet, run `make serve TAGS=debug`
+instead. It serves a debug build, whose overlay is shown from the start
+(there is no F3 on a tablet). Its first line is the frame rate,
+`fps 60  tps 60` when the game keeps up. Its second line,
+`heap … MB  sys … MB  allocs/frame …`, is refreshed once a second:
+
+- `heap` is the Go heap in use and `sys` all the memory Go has taken from
+  the browser, in MB (millions of bytes). Keep `sys` under about 300 MB on
+  an iPad.
+- `allocs/frame` is the heap allocations per drawn frame over the last
+  second (`-` until the second reading). The game's own steady frame
+  allocates nothing; what it counts is the overlay rebuilding its text once
+  a second and Ebitengine's own drawing. A number that grows with what is
+  on screen points to a new per-frame allocation in the game.
+
+Read them on the busiest maps: the woods, whose view holds the most things
+to draw (62), and the meadow, the busiest map with wild critters and enemies
+that move. The browser has no `-map`, so walk there: the meadow is through
+the village, and the woods open across the bridge once "Fix the Bridge" is
+done. The overlay's `map` line names the map you are on. A room that cannot
+hold 60 fps or keep memory under about 300 MB is worth an issue with its
+name and readings.
 
 ## Controls
 

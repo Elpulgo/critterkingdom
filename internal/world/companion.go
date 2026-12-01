@@ -258,7 +258,8 @@ func (s *Scene) drawCompanion() {
 		panic(fmt.Sprintf("missing companion artwork %q", c.species.Sprite))
 	}
 	view, mirrored := c.follower.Facing.View()
-	poses := c.animator.Pose(view)
+	s.poses = c.animator.AppendPose(s.poses[:0], view)
+	poses := s.poses
 	for i := range poses {
 		poses[i].Mirrored = mirrored
 	}

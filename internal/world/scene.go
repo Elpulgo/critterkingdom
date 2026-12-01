@@ -325,8 +325,12 @@ type Scene struct {
 	rng     *rand.Rand
 	// spawner decides which critters are present in the current map's
 	// zones, and wild holds the entity of each, in zone order.
-	spawner *critter.Spawner
-	wild    []*wildCritter
+	// updateWildCritters builds the next wild in spareWild, swapping the two
+	// each tick, and lists a zone's critters in present.
+	spawner   *critter.Spawner
+	wild      []*wildCritter
+	spareWild []*wildCritter
+	present   []critter.Spawned
 	// companion is the befriended critter following the critter a step
 	// behind, or nil; see SetCompanion.
 	companion *companion
@@ -341,6 +345,28 @@ type Scene struct {
 	tickDefeats []*entity.Enemy
 	// actors is reused by drawOrder for the things DrawWorld draws.
 	actors []actor
+	// poses is the buffer every character drawn by DrawWorld and DrawUI is
+	// posed into (see anim.Animator.AppendPose), one character at a time, so
+	// drawing a frame makes no new pose slices. Each draw site fills it with
+	// s.poses[:0] and is done with it before the next one does.
+	poses []anim.PartPose
+	// lights is the slice Lights fills and returns on a dark map, reused by
+	// the next call so asking for the lights every frame makes no new slice.
+	lights []Light
+	// pawFeet and pawCands are reused by pawTargetBesidesCompanion, which
+	// DrawUI asks every frame, for the candidates it picks the paw's target
+	// from: the feet of each and its kind and index.
+	pawFeet  []geom.Vec
+	pawCands []pawCandidate
+	// colours is reused by paintingColours for the colours of the painting
+	// being drawn.
+	colours []color.NRGBA
+	// particles is reused by drawEffects for the particles of the bursts
+	// under way.
+	particles []particle
+	// hudRow is reused by DrawUI for the boxes of the petal row and the
+	// boss's star row, one row at a time.
+	hudRow []geom.Rect
 	// timeOfDay decides which species are about and whether the world is
 	// tinted; it starts as critter.Day and flips each time the critter sleeps.
 	timeOfDay critter.TimeOfDay
@@ -1743,23 +1769,29 @@ func (s *Scene) pawTarget() (kind pawKind, i int) {
 		return kind, i
 	}
 	if s.companion != nil {
-		if _, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, []geom.Vec{s.companion.follower.Pos}); ok {
+		feet := [1]geom.Vec{s.companion.follower.Pos}
+		if _, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, feet[:]); ok {
 			return pawCompanion, 0
 		}
 	}
 	return pawNothing, 0
 }
 
+// pawCandidate is one thing the paw could act on: its kind and its index in
+// s.npcs, s.m.items or s.wild.
+type pawCandidate struct {
+	kind pawKind
+	i    int
+}
+
 // pawTargetBesidesCompanion is pawTarget among the villagers, the shown items
-// and the wild critters only.
+// and the wild critters only. It gathers the candidates in s.pawFeet and
+// s.pawCands, so asking every frame makes no new slices.
 func (s *Scene) pawTargetBesidesCompanion() (kind pawKind, i int) {
-	feet := make([]geom.Vec, 0, len(s.npcs)+len(s.m.items)+len(s.wild))
-	var kinds []pawKind // the kind of each candidate in feet
-	var index []int     // its index in s.npcs, s.m.items or s.wild
+	s.pawFeet, s.pawCands = s.pawFeet[:0], s.pawCands[:0]
 	add := func(k pawKind, j int, pos geom.Vec) {
-		feet = append(feet, pos)
-		kinds = append(kinds, k)
-		index = append(index, j)
+		s.pawFeet = append(s.pawFeet, pos)
+		s.pawCands = append(s.pawCands, pawCandidate{kind: k, i: j})
 	}
 	for j, n := range s.npcs {
 		add(pawVillager, j, n.Pos)
@@ -1774,14 +1806,14 @@ func (s *Scene) pawTargetBesidesCompanion() (kind pawKind, i int) {
 			add(pawWild, j, w.Pos)
 		}
 	}
-	if len(feet) == 0 {
+	if len(s.pawFeet) == 0 {
 		return pawNothing, 0
 	}
-	k, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, feet)
+	k, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, s.pawFeet)
 	if !ok {
 		return pawNothing, 0
 	}
-	return kinds[k], index[k]
+	return s.pawCands[k].kind, s.pawCands[k].i
 }
 
 // itemAvailable reports whether it, an item of the current map, lies there
@@ -2076,16 +2108,18 @@ func (s *Scene) nap() error {
 // Lights returns the light sources of the current map: on a dark map the
 // lantern the critter carries, centred on its body at the camera's focus, and
 // the light of a companion that lights the dark (see companionLight); on any
-// other map none.
+// other map none. The slice returned is owned by the scene and is
+// overwritten by the next call to Lights; a caller that keeps the lights
+// past that must copy them.
 func (s *Scene) Lights() []Light {
 	if !s.m.Dark {
 		return nil
 	}
-	lights := []Light{{Pos: s.player.Pos.Sub(geom.Vec{Y: focusLift}), Radius: lanternRadius}}
+	s.lights = append(s.lights[:0], Light{Pos: s.player.Pos.Sub(geom.Vec{Y: focusLift}), Radius: lanternRadius})
 	if l, ok := s.companionLight(); ok {
-		lights = append(lights, l)
+		s.lights = append(s.lights, l)
 	}
-	return lights
+	return s.lights
 }
 
 // NightTint reports whether the world is drawn tinted blue: at night on any
@@ -2144,7 +2178,8 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 			n := s.npcs[a.i]
 			if art, ok := s.villagerArt[n.ID]; ok {
 				view, mirrored := n.Facing.View()
-				poses := s.villagerAnim[a.i].Pose(view)
+				s.poses = s.villagerAnim[a.i].AppendPose(s.poses[:0], view)
+				poses := s.poses
 				for i := range poses {
 					poses[i].Mirrored = mirrored
 				}
@@ -2426,18 +2461,19 @@ func (s *Scene) drawPiece(p PuzzlePiece) {
 
 // paintingColours returns the colours of the mushrooms of puzzle id in their
 // order, the first first. The loader has checked that their orders run
-// 1..n.
+// 1..n. The returned slice is s.colours, reused by the next call.
 func (s *Scene) paintingColours(id string) []color.NRGBA {
-	var colours []color.NRGBA
+	colours := s.colours[:0]
 	for _, op := range s.board.ordered {
 		if op.piece.Kind != Mushroom || op.piece.Puzzle != id {
 			continue
 		}
-		if n := op.piece.Order; n > len(colours) {
-			colours = append(colours, make([]color.NRGBA, n-len(colours))...)
+		for len(colours) < op.piece.Order {
+			colours = append(colours, color.NRGBA{})
 		}
 		colours[op.piece.Order-1] = puzzleColour(op.piece.Colour)
 	}
+	s.colours = colours
 	return colours
 }
 
@@ -2478,7 +2514,8 @@ func (s *Scene) drawGlowBlobs(view geom.Rect) {
 // otherwise. A napping critter shows no swing and has a sleep mark above it.
 func (s *Scene) drawPlayer() {
 	view, mirrored := s.player.Facing.View()
-	poses := s.animator.Pose(view)
+	s.poses = s.animator.AppendPose(s.poses[:0], view)
+	poses := s.poses
 	for i := range poses {
 		poses[i].Mirrored = mirrored
 	}
@@ -2514,7 +2551,8 @@ func (s *Scene) drawWild(w *wildCritter) {
 		panic(fmt.Sprintf("missing wild critter artwork %q", w.species.Sprite))
 	}
 	view, mirrored := w.Facing.View()
-	poses := art.character.Idle.Pose(art.character.Layout.View(view), s.elapsed+float64(w.id))
+	s.poses = art.character.Idle.AppendPose(s.poses[:0], art.character.Layout.View(view), s.elapsed+float64(w.id))
+	poses := s.poses
 	for i := range poses {
 		poses[i].Mirrored = mirrored
 	}
@@ -2582,7 +2620,8 @@ func (s *Scene) drawTalkBubble(screen *ebiten.Image, ui engine.UI, i int) {
 	top := -float64(villagerHeight)
 	if s.villagerAnim[i] != nil {
 		view, _ := n.Facing.View()
-		top = posedCharacterTop(s.villagerAnim[i].Pose(view))
+		s.poses = s.villagerAnim[i].AppendPose(s.poses[:0], view)
+		top = posedCharacterTop(s.poses)
 	}
 	head := n.Pos.Sub(s.camera).Add(geom.Vec{Y: top - 1})
 	hx, hy := ui.View.ViewToScreen(head)
@@ -2631,7 +2670,9 @@ func (s *Scene) DebugLines() []string {
 func (s *Scene) DrawDebug(c engine.Canvas) {
 	k := float32(c.Scale)
 	s.strokeWorldRect(c, s.walkable, debugColor)
-	for _, z := range s.m.SpawnZones() {
+	// The map's own zones, not the copy SpawnZones makes, so a frame with
+	// the overlay up does not allocate one.
+	for _, z := range s.m.zones {
 		s.strokeWorldRect(c, z.Rect, zoneDebug)
 	}
 

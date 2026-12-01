@@ -49,7 +49,8 @@ func (s *Scene) drawEnemy(e *entity.Enemy) {
 	if !ok {
 		panic(fmt.Sprintf("missing enemy artwork %q", e.Def().Sprite))
 	}
-	poses := art.character.Idle.Pose(art.character.Layout.View(anim.ViewDown), s.elapsed)
+	s.poses = art.character.Idle.AppendPose(s.poses[:0], art.character.Layout.View(anim.ViewDown), s.elapsed)
+	poses := s.poses
 	feet, face := enemyImagePose(poses, e.Pos, e.Def().ID, e.Phase(), e.Defeated(), e.Asleep(), s.elapsed)
 	flashPoses(poses, e.Flash())
 	s.pen.ellipse(e.Pos.X, e.Pos.Y, 6, 2, shadow)
@@ -104,7 +105,8 @@ func (s *Scene) drawGrub(g *entity.Grub) {
 	if !ok {
 		panic("missing boss artwork enemies/grumbling_grub")
 	}
-	poses := art.character.Idle.Pose(art.character.Layout.View(anim.ViewDown), s.elapsed)
+	s.poses = art.character.Idle.AppendPose(s.poses[:0], art.character.Layout.View(anim.ViewDown), s.elapsed)
+	poses := s.poses
 	feet, face := grubImagePose(poses, g.Pos, g.Stage(), g.Hungry() || g.Friend(), s.elapsed)
 	stage := g.Stage()
 	s.pen.ellipse(g.Pos.X, g.Pos.Y, 14, 3, shadow)
@@ -203,7 +205,8 @@ func (s *Scene) drawItem(itemID string, pos geom.Vec) {
 }
 
 func (s *Scene) drawBossStars(screen *ebiten.Image, ui engine.UI, left, total int, alpha float64) {
-	for i, r := range bossStarRow(float64(ui.View.W), total) {
+	s.hudRow = appendBossStarRow(s.hudRow[:0], float64(ui.View.W), total)
+	for i, r := range s.hudRow {
 		name := "star_empty"
 		if i < left {
 			name = "star_full"
@@ -218,7 +221,8 @@ func (s *Scene) drawBossStars(screen *ebiten.Image, ui engine.UI, left, total in
 // petal the critter has and petal_empty for the rest up to its maximum.
 func (s *Scene) drawPetals(screen *ebiten.Image, ui engine.UI) {
 	petals, maxPetals := s.Petals()
-	for i, r := range petalRow(maxPetals) {
+	s.hudRow = appendPetalRow(s.hudRow[:0], maxPetals)
+	for i, r := range s.hudRow {
 		name := "petal_empty"
 		if i < petals {
 			name = "petal_full"
