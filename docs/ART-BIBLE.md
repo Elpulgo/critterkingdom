@@ -681,7 +681,8 @@ sticker border at least 8 px wide (the drawings use 12 px) with a pale
 ### Portraits
 
 Three faces for each character who speaks: the five villagers and the
-bosses (the Grumbling Grub, the Bristlecone and the Cranky Crab). A portrait
+bosses (the Grumbling Grub, the Bristlecone, the Cranky Crab and the Queen
+Grumblebee). A portrait
 is `assets-src/sprites/portraits/<id>_<face>.svg`,
 320 by 320 px (160 by 160 CSS px), with the face `neutral`, `happy` or `sad`
 (the dialogue format's `face` values). It shows the head and shoulders on the
@@ -703,6 +704,7 @@ change only what is inside those two groups.
 | `grumbling_grub` | `portraits/grumbling_grub_neutral.svg`, `portraits/grumbling_grub_happy.svg`, `portraits/grumbling_grub_sad.svg` | The boss scaled to 0.8 in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
 | `bristlecone` | `portraits/bristlecone_neutral.svg`, `portraits/bristlecone_happy.svg`, `portraits/bristlecone_sad.svg` | The boss scaled to 0.8 in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
 | `cranky_crab` | `portraits/cranky_crab_neutral.svg`, `portraits/cranky_crab_happy.svg`, `portraits/cranky_crab_sad.svg` | The boss in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
+| `queen_grumblebee` | `portraits/queen_grumblebee_neutral.svg`, `portraits/queen_grumblebee_happy.svg`, `portraits/queen_grumblebee_sad.svg` | The boss in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
 
 The villagers' faces: neutral has open eyes and a gentle smile; happy has
 eyes squeezed into arcs and an open smile; sad has smaller, lowered eyes,

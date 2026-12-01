@@ -282,6 +282,7 @@ func TestEmbeddedMaps_VillageJoinsTheHouseAndTheMeadowBothWays(t *testing.T) {
 		"meadow":          {"glow_cave/from_meadow", "village/from_meadow", "woods/from_meadow"},
 		"pebble_beach":    {"shell_grotto/from_pebble_beach", "woods/from_beach"},
 		"puzzle_test":     {},
+		"queenroom":       {},
 		"shell_grotto":    {"pebble_beach/from_grotto"},
 		"testroom":        {},
 		"village":         {"house/from_village", "meadow/from_village"},
@@ -454,12 +455,14 @@ func TestEmbeddedMaps_TheBossRoomHoldsOneGrubOnOpenGroundOutOfNoticeOfTheSpawnAn
 // constants each entity.* feetBox uses (entity.Grub: grubFeetHalfWidth,
 // grubFeetHeight = 12, 12; entity.Bristlecone: bristleconeFeetHalfWidth,
 // bristleconeFeetHeight = 18, 18; entity.CrankyCrab: crabFeetHalfWidth,
-// crabFeetHeight = 20, 20). A boss id missing from this table fails the
+// crabFeetHeight = 20, 20; entity.QueenGrumblebee: queenFeetHalfWidth,
+// queenFeetHeight = 20, 20). A boss id missing from this table fails the
 // lint below loudly, rather than skipping it.
 var bossFeetBox = map[string]struct{ halfWidth, height float64 }{
-	"grumbling_grub": {12, 12},
-	"bristlecone":    {18, 18},
-	"cranky_crab":    {20, 20},
+	"grumbling_grub":   {12, 12},
+	"bristlecone":      {18, 18},
+	"cranky_crab":      {20, 20},
+	"queen_grumblebee": {20, 20},
 }
 
 // TestEmbeddedMaps_EveryBossStandsWithItsFeetBoxOnOpenGround checks the boss
