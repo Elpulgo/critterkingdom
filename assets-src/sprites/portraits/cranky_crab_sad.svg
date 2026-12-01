@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <!-- Portrait of the Cranky Crab, sad face: droopy eyes with a tear and a wobbly frown: a sulk, never scary.
+       160 by 160 CSS px (320 by 320 px at 2 px per CSS px), head and shoulders on the
+       style sheet's portrait card, shown beside the dialogue panel. Same colours as
+       enemies/cranky_crab.svg: shell orange #f77622 shell, darker orange #be4a2f shade,
+       8 px darker-orange outline, tan #d77643 claws and blossom pink #f6757a cheeks. The
+       three faces (neutral, happy, sad) are copies that differ only inside the "eyes" and
+       "mouth" groups; everything else stays identical so the faces remain one character. -->
+
+  <!-- The style sheet's portrait card: peach #e8b796 with a cream #ead4aa inner card -->
+  <rect x="0" y="0" width="320" height="320" rx="36" fill="#e8b796"/>
+  <rect x="16" y="16" width="288" height="288" rx="24" fill="#ead4aa"/>
+
+  <!-- Claw (viewer's left) -->
+  <g id="claw_left">
+    <ellipse cx="56" cy="190" rx="26" ry="20" fill="#d77643"/>
+  </g>
+  <!-- Claw (viewer's right) -->
+  <g id="claw_right">
+    <ellipse cx="264" cy="190" rx="26" ry="20" fill="#d77643"/>
+  </g>
+  <!-- Round shell, the head and shoulders -->
+  <g id="body">
+    <ellipse cx="160" cy="170" rx="86" ry="68" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="160" cy="156" rx="60" ry="34" fill="#feae34"/>
+  </g>
+  <!-- Rosy cheeks -->
+  <g id="cheeks">
+    <ellipse cx="120" cy="190" rx="14" ry="9" fill="#f6757a"/>
+    <ellipse cx="200" cy="190" rx="14" ry="9" fill="#f6757a"/>
+  </g>
+  <!-- Eyes: swapped per face -->
+  <g id="eyes">
+    <ellipse cx="136" cy="152" rx="9" ry="11" fill="#181425"/>
+    <circle cx="133" cy="147" r="3.5" fill="#ffffff"/>
+    <ellipse cx="184" cy="152" rx="9" ry="11" fill="#181425"/>
+    <circle cx="181" cy="147" r="3.5" fill="#ffffff"/>
+    <path d="M 194 168 C 200 178 202 184 194 187 C 186 184 188 178 194 168 Z" fill="#2ce8f5" stroke="#0099db" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Furrowed eyebrows tilted inward: it stays grumpy in every face, never scary -->
+  <g id="brows">
+    <path d="M 118 122 L 148 134" fill="none" stroke="#3e2731" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 202 122 L 172 134" fill="none" stroke="#3e2731" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Mouth: swapped per face (no fangs) -->
+  <g id="mouth">
+    <path d="M 138 204 Q 145 194 152 199 Q 159 194 166 204" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+  <!-- Card frame 8 px outline (#c28569) -->
+  <rect x="0" y="0" width="320" height="320" rx="36" fill="none" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -24,6 +24,10 @@ const grumblingGrub = "grumbling_grub"
 // sticker befriending it earns.
 const bristlecone = "bristlecone"
 
+// crankyCrab is the boss id of the Cranky Crab, and also the id of the
+// sticker befriending it earns.
+const crankyCrab = "cranky_crab"
+
 // bossActor is what any boss registered in bossKinds does in the world,
 // whichever one it is: where it stands, its row of stars and whether it is
 // hungry or already a friend, taking a hit or a feeding, stepping its own
@@ -109,6 +113,21 @@ var bossKinds = map[string]bossKind{
 			s.drawBristlecone(actor.(*entity.Bristlecone))
 		},
 		sprite: "enemies/bristlecone",
+	},
+	crankyCrab: {
+		fighting: func(pos geom.Vec, clock combat.Clock, preset combat.Preset) bossActor {
+			return entity.NewCrankyCrab(pos, clock, preset)
+		},
+		hungry: func(pos geom.Vec, clock combat.Clock) bossActor {
+			return entity.NewHungryCrankyCrab(pos, clock)
+		},
+		friend: func(pos geom.Vec, clock combat.Clock) bossActor {
+			return entity.NewFriendCrankyCrab(pos, clock)
+		},
+		draw: func(s *Scene, actor bossActor) {
+			s.drawCrankyCrab(actor.(*entity.CrankyCrab))
+		},
+		sprite: "enemies/cranky_crab",
 	},
 }
 

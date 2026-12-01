@@ -655,6 +655,7 @@ separate parts with pivots.
 | `rolling_pinecone.svg` | 24 | 192 by 192 px | `body`, `scales`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body` (at its feet) | a shiver and tuck-in before it rolls, then the whole drawing spins |
 | `grumbling_grub.svg` (boss) | 48 | 384 by 384 px | 19: `segment_1`, `segment_2`, `segment_3`, `body`, `foot_left`, `foot_right`, `foot_mid_left`, `foot_mid_right`, `foot_back_left`, `foot_back_right`, `feeler_left`, `feeler_right`, `head`, `cheeks`, `eyes`, `eyes_closed`, `brows`, `mouth`, `mouth_happy` | `body`, `segment_1`, `segment_2`, `segment_3`, `head`, `feeler_left`, `feeler_right`, `brows` | the segments wiggle before it rolls, the head rears back before it spits, the feelers droop when it sulks |
 | `bristlecone.svg` (boss) | 48 | 384 by 384 px | 11: `root_left`, `root_right`, `branch_left`, `branch_right`, `body`, `needles`, `cheeks`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body` (at its feet), `branch_left`, `branch_right`, `needles`, `brows` | it shakes before it rolls then spins as it goes, its needle tuft sheds pinecones when it bumps a wall, and it droops while dizzy |
+| `cranky_crab.svg` (boss) | 48 | 384 by 384 px | 8: `claw_left`, `claw_right`, `body`, `cheeks`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body` (at its feet) | it shakes before it scuttles sideways, its cheeks puff up before a bubble spit, and it droops while tired |
 
 The Grumpy Mushroom's red is only on its cap, never in its eyes.
 
@@ -678,7 +679,8 @@ sticker border at least 8 px wide (the drawings use 12 px) with a pale
 ### Portraits
 
 Three faces for each character who speaks: the five villagers and the
-Grumbling Grub. A portrait is `assets-src/sprites/portraits/<id>_<face>.svg`,
+bosses (the Grumbling Grub, the Bristlecone and the Cranky Crab). A portrait
+is `assets-src/sprites/portraits/<id>_<face>.svg`,
 320 by 320 px (160 by 160 CSS px), with the face `neutral`, `happy` or `sad`
 (the dialogue format's `face` values). It shows the head and shoulders on the
 style sheet's portrait card (peach `#e8b796` with a cream `#ead4aa` inner
@@ -698,6 +700,7 @@ change only what is inside those two groups.
 | `beaver_woodcutter` | `portraits/beaver_woodcutter_neutral.svg`, `portraits/beaver_woodcutter_happy.svg`, `portraits/beaver_woodcutter_sad.svg` | Front teeth are drawn in each mouth; woolly hat sits a little higher, clear of the sad brows |
 | `grumbling_grub` | `portraits/grumbling_grub_neutral.svg`, `portraits/grumbling_grub_happy.svg`, `portraits/grumbling_grub_sad.svg` | The boss scaled to 0.8 in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
 | `bristlecone` | `portraits/bristlecone_neutral.svg`, `portraits/bristlecone_happy.svg`, `portraits/bristlecone_sad.svg` | The boss scaled to 0.8 in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
+| `cranky_crab` | `portraits/cranky_crab_neutral.svg`, `portraits/cranky_crab_happy.svg`, `portraits/cranky_crab_sad.svg` | The boss in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
 
 The villagers' faces: neutral has open eyes and a gentle smile; happy has
 eyes squeezed into arcs and an open smile; sad has smaller, lowered eyes,

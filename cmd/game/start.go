@@ -198,7 +198,7 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 		world.WithSwingDamage(swingDamage(play)),
 		world.WithOpenGates(gateOpen(play, p.species)),
 	)
-	opts = append(opts, bossOptions(play, p.sound)...)
+	opts = append(opts, bossOptions(play, p.sound, func() { scene.GrowMaxPetals() })...)
 	opts = append(opts, fightOptions(play)...)
 	scene, err = startScene(p.font, loaded, opts)
 	if err != nil {

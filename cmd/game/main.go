@@ -83,6 +83,7 @@ type bossReward struct {
 var bossRewards = map[string]bossReward{
 	"grumbling_grub": {items: []string{"glow_seed", "glow_hat"}, weapon: "sturdy_stick"},
 	"bristlecone":    {items: []string{"glow_seed", "splash_boots"}},
+	"cranky_crab":    {items: []string{"glow_seed", bigPetal}},
 }
 
 // bossSnack is the item the critter feeds a hungry boss, taken from the
@@ -374,9 +375,10 @@ func showCompanion(scene *world.Scene, play *session.Session, species []critter.
 // befriending without. Befriending it unlocks its sticker together with its
 // bossRewards, reaching one save point, and plays befriendSound on sound,
 // which may be nil; when the sticker was new and the boss has rewards, so
-// they were handed over, rewardSound follows. A sticker already unlocked
+// they were handed over, rewardSound follows, and a bigPetal among them
+// calls growMaxPetals, which may also be nil. A sticker already unlocked
 // gives nothing again.
-func bossOptions(play *session.Session, sound fanfare) []world.Option {
+func bossOptions(play *session.Session, sound fanfare, growMaxPetals func()) []world.Option {
 	return []world.Option{
 		world.WithBossFed(func() bool {
 			return play.Spend(bossSnack)
@@ -384,6 +386,9 @@ func bossOptions(play *session.Session, sound fanfare) []world.Option {
 		world.WithBossBefriended(func(ev world.BossBefriended) {
 			reward, hasReward := bossRewards[ev.Boss]
 			newSticker := play.Befriend(ev.Sticker, reward.items, reward.weapon)
+			if newSticker && hasReward && growMaxPetals != nil && slices.Contains(reward.items, bigPetal) {
+				growMaxPetals()
+			}
 			if sound == nil {
 				return
 			}

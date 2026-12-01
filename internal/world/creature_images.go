@@ -187,6 +187,51 @@ func bristleconeImagePose(poses []anim.PartPose, feet geom.Vec, stage combat.Bri
 	return feet, face
 }
 
+func (s *Scene) drawCrankyCrab(c *entity.CrankyCrab) {
+	art, ok := s.creatureArt["enemies/cranky_crab"]
+	if !ok {
+		panic("missing boss artwork enemies/cranky_crab")
+	}
+	poses := art.character.Idle.Pose(art.character.Layout.View(anim.ViewDown), s.elapsed)
+	feet, face := crankyCrabImagePose(poses, c.Pos, c.Stage(), c.Hungry() || c.Friend(), s.elapsed)
+	stage := c.Stage()
+	s.pen.ellipse(c.Pos.X, c.Pos.Y, 20, 4, shadow)
+	drawCharacterParts(&s.pen, feet, poses, art.images, face)
+	if stage == combat.CrabTired {
+		s.drawWorldImage("emotes/sweat", feet.X-14, feet.Y-22, 8, 8)
+		s.drawSleepMark(feet.X+8, feet.Y+posedPartsTop(poses)-1)
+	}
+	if stage == combat.CrabBubbleSpit {
+		s.pen.ellipse(feet.X, feet.Y-8, 1.4, 1.7, ink)
+	}
+	if c.Friend() {
+		s.drawFriendFlowers(feet.X, feet.Y-12)
+	}
+}
+
+func crankyCrabImagePose(poses []anim.PartPose, feet geom.Vec, stage combat.CrabStage, happy bool, elapsed float64) (geom.Vec, characterFace) {
+	face := faceDefault
+	if happy {
+		face = faceHappy
+	}
+	switch stage {
+	case combat.CrabScuttleWindUp:
+		feet.X += crabShakeWidth * math.Sin(2*math.Pi*shakeRate*elapsed)
+	case combat.CrabScuttle:
+		scalePoses(poses, 0.8, 0.85)
+	case combat.CrabTired:
+		scalePoses(poses, 1.05, 0.7)
+		face = faceClosed
+	case combat.CrabBubbleWindUp:
+		for i := range poses {
+			if poses[i].Name == "cheeks" {
+				poses[i].ScaleX, poses[i].ScaleY = 1.2, 1.5
+			}
+		}
+	}
+	return feet, face
+}
+
 func (s *Scene) drawWorldImage(name string, x, y, w, h float64) {
 	img := engine.RequireImage(s.scenery, name)
 	drawWorldImage(&s.pen, img, x, y, w, h)

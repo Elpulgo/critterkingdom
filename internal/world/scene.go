@@ -2190,6 +2190,7 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 	s.drawSpores(view)
 	s.drawGlowBlobs(view)
 	s.drawBristleconePinecones(view)
+	s.drawCrabBubbles(view)
 	s.drawEffects(view)
 	drawTileLayer(&s.pen, s.scenery, s.m, s.m.TileLayer("above"), c0, r0, c1, r1, elapsed)
 	if s.NightTint() {
@@ -2484,6 +2485,23 @@ func (s *Scene) drawBristleconePinecones(view geom.Rect) {
 		for _, h := range br.Hazards() {
 			if rectsOverlap(h, near) {
 				drawPinecone(&s.pen, h)
+			}
+		}
+	}
+}
+
+// drawCrabBubbles draws the bubbles the Crabs near view have spat, over
+// everyone.
+func (s *Scene) drawCrabBubbles(view geom.Rect) {
+	near := view.Inset(-combat.CrabBubbleSize)
+	for _, b := range s.bosses {
+		cr, ok := b.actor.(*entity.CrankyCrab)
+		if !ok || cr.Stage() != combat.CrabBubbleSpit {
+			continue // only the spit's hazards are bubbles; the scuttle's is the body
+		}
+		for _, h := range cr.Hazards() {
+			if rectsOverlap(h, near) {
+				drawBubble(&s.pen, h)
 			}
 		}
 	}

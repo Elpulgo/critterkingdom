@@ -20,7 +20,7 @@ import (
 func befriendBristlecone(t *testing.T, play *session.Session) []string {
 	t.Helper()
 	device := &soundDevice{}
-	opts := append(bossOptions(play, audio.NewManager(device)),
+	opts := append(bossOptions(play, audio.NewManager(device), nil),
 		world.WithPeaceful(), world.WithStartAt(geom.Vec{X: 128, Y: 64}))
 	scene, err := world.NewScene(nil, assets.LoadMap, "bristleconeroom", opts...)
 	if err != nil {
