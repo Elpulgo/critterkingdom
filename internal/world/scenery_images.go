@@ -18,7 +18,7 @@ type characterArt struct {
 // WorldImageNames lists the exported world images required for rendering.
 func WorldImageNames() []string {
 	return []string{
-		"tiles/outdoor", "tiles/indoor", "tiles/cave",
+		"tiles/outdoor", "tiles/indoor", "tiles/cave", "tiles/roots",
 		"decor/tuft_1", "decor/flower_white", "decor/flower_pink",
 		"props/tree", "props/tree_small", "props/bush", "props/berry_bush_full",
 		"props/berry_bush_empty", "props/rock", "props/rock_small", "props/fence_h",
@@ -57,7 +57,7 @@ func (s *Scene) prepareWorldArt() error {
 	for _, sheet := range []struct {
 		name string
 		min  int
-	}{{"outdoor", 60}, {"indoor", 3}, {"cave", 4}} {
+	}{{"outdoor", 60}, {"indoor", 3}, {"cave", 4}, {"roots", 4}} {
 		img := s.scenery["tiles/"+sheet.name]
 		if img == nil {
 			return fmt.Errorf("missing tiles/%s", sheet.name)
@@ -116,6 +116,9 @@ func sceneryKey(biome, kind string, col, row int) string {
 		if biome == "cave" || biome == "grotto" {
 			return fmt.Sprintf("tile/cave/%d", (col+row*3)%3)
 		}
+		if biome == "roots" {
+			return fmt.Sprintf("tile/roots/%d", (col+row*3)%3)
+		}
 		return "tile/outdoor/4"
 	case "sand":
 		return "tile/outdoor/5"
@@ -129,6 +132,9 @@ func sceneryKey(biome, kind string, col, row int) string {
 		}
 		if biome == "house" {
 			return "tile/indoor/2"
+		}
+		if biome == "roots" {
+			return "tile/roots/3"
 		}
 		return "tile/outdoor/59"
 	case "tree":

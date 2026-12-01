@@ -98,6 +98,7 @@ var manifest = map[string]worldSize{
 	"tiles/tileset_cave.svg":                 {128, 16},
 	"tiles/tileset_indoor.svg":               {128, 16},
 	"tiles/tileset_outdoor.svg":              {128, 128},
+	"tiles/tileset_roots.svg":                {128, 16},
 }
 
 // artFolders are the folders under assets-src whose drawings `make art` exports.
