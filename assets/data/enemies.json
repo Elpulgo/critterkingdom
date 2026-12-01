@@ -34,5 +34,17 @@
     "telegraphSeconds": 0.9,
     "drops": [{"item": "heart", "chance": 0.5}, {"item": "berry", "chance": 0.2}],
     "littleExplorer": {"hp": 1, "damage": 1, "speed": 15}
+  },
+  {
+    "id": "rolling_pinecone",
+    "name": {"en": "Rolling Pinecone", "sv": "Rullande Kotte"},
+    "sprite": "enemies/rolling_pinecone",
+    "behaviour": "roll",
+    "hp": 2,
+    "damage": 1,
+    "speed": 40,
+    "telegraphSeconds": 0.6,
+    "drops": [{"item": "heart", "chance": 0.5}, {"item": "berry", "chance": 0.2}],
+    "littleExplorer": {"hp": 1, "damage": 1, "speed": 25}
   }
 ]

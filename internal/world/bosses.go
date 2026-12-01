@@ -20,6 +20,10 @@ const (
 // sticker befriending it earns.
 const grumblingGrub = "grumbling_grub"
 
+// bristlecone is the boss id of the Bristlecone, and also the id of the
+// sticker befriending it earns.
+const bristlecone = "bristlecone"
+
 // bossActor is what any boss registered in bossKinds does in the world,
 // whichever one it is: where it stands, its row of stars and whether it is
 // hungry or already a friend, taking a hit or a feeding, stepping its own
@@ -90,6 +94,21 @@ var bossKinds = map[string]bossKind{
 			s.drawGrub(actor.(*entity.Grub))
 		},
 		sprite: "enemies/grumbling_grub",
+	},
+	bristlecone: {
+		fighting: func(pos geom.Vec, clock combat.Clock, preset combat.Preset) bossActor {
+			return entity.NewBristlecone(pos, clock, preset)
+		},
+		hungry: func(pos geom.Vec, clock combat.Clock) bossActor {
+			return entity.NewHungryBristlecone(pos, clock)
+		},
+		friend: func(pos geom.Vec, clock combat.Clock) bossActor {
+			return entity.NewFriendBristlecone(pos, clock)
+		},
+		draw: func(s *Scene, actor bossActor) {
+			s.drawBristlecone(actor.(*entity.Bristlecone))
+		},
+		sprite: "enemies/bristlecone",
 	},
 }
 

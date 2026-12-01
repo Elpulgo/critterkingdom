@@ -59,6 +59,7 @@ var uiArt = []struct {
 	{"ui/icons/sturdy_stick_32.svg", 64, 64},
 	{"ui/icons/snippers_32.svg", 64, 64},
 	{"ui/icons/wand_32.svg", 64, 64},
+	{"ui/icons/boots_32.svg", 64, 64},
 	// Menu icons, 64 CSS px.
 	{"ui/icons/speech_64.svg", 128, 128},
 	{"ui/icons/footsteps_64.svg", 128, 128},
@@ -80,6 +81,7 @@ var uiArt = []struct {
 	{"ui/icons/sturdy_stick_64.svg", 128, 128},
 	{"ui/icons/snippers_64.svg", 128, 128},
 	{"ui/icons/wand_64.svg", 128, 128},
+	{"ui/icons/boots_64.svg", 128, 128},
 	// Effects, one drawing each that the engine scales, turns and fades: the
 	// swoosh is the player's 32 world px box, the clouds and flowers the
 	// largest normal enemy (24), the spark and dust one tile (16).
@@ -118,6 +120,9 @@ var uiArt = []struct {
 	{"portraits/grumbling_grub_neutral.svg", 320, 320},
 	{"portraits/grumbling_grub_happy.svg", 320, 320},
 	{"portraits/grumbling_grub_sad.svg", 320, 320},
+	{"portraits/bristlecone_neutral.svg", 320, 320},
+	{"portraits/bristlecone_happy.svg", 320, 320},
+	{"portraits/bristlecone_sad.svg", 320, 320},
 	{"portraits/mayor_owl_neutral.svg", 320, 320},
 	{"portraits/mayor_owl_happy.svg", 320, 320},
 	{"portraits/mayor_owl_sad.svg", 320, 320},

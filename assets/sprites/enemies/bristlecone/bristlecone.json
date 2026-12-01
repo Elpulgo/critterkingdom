@@ -1,0 +1,119 @@
+{
+  "pxPerWorldPixel": 8,
+  "views": {
+    "down": {
+      "parts": [
+        {
+          "name": "root_left",
+          "image": "down_root_left.png",
+          "x": -12.75,
+          "y": -2.25,
+          "w": 8.5,
+          "h": 5.25,
+          "pivotX": -8.5,
+          "pivotY": 0.75
+        },
+        {
+          "name": "root_right",
+          "image": "down_root_right.png",
+          "x": 4.25,
+          "y": -2.25,
+          "w": 8.5,
+          "h": 5.25,
+          "pivotX": 8.5,
+          "pivotY": 0.75
+        },
+        {
+          "name": "branch_left",
+          "image": "down_branch_left.png",
+          "x": -21.25,
+          "y": -29.5,
+          "w": 13.875,
+          "h": 15.125,
+          "pivotX": -9,
+          "pivotY": -16
+        },
+        {
+          "name": "branch_right",
+          "image": "down_branch_right.png",
+          "x": 7.375,
+          "y": -29.5,
+          "w": 13.875,
+          "h": 15.125,
+          "pivotX": 9,
+          "pivotY": -16
+        },
+        {
+          "name": "body",
+          "image": "down_body.png",
+          "x": -12.5,
+          "y": -33.5,
+          "w": 25,
+          "h": 34,
+          "pivotX": 0,
+          "pivotY": 0
+        },
+        {
+          "name": "needles",
+          "image": "down_needles.png",
+          "x": -7.25,
+          "y": -37,
+          "w": 14.5,
+          "h": 8.5,
+          "pivotX": 0,
+          "pivotY": -29
+        },
+        {
+          "name": "cheeks",
+          "image": "down_cheeks.png",
+          "x": -8.5,
+          "y": -14.25,
+          "w": 17,
+          "h": 2.5,
+          "pivotX": 0,
+          "pivotY": -13
+        },
+        {
+          "name": "eyes",
+          "image": "down_eyes.png",
+          "x": -6.125,
+          "y": -18.5,
+          "w": 12.25,
+          "h": 4,
+          "pivotX": 0,
+          "pivotY": -16.5
+        },
+        {
+          "name": "brows",
+          "image": "down_brows.png",
+          "x": -7.875,
+          "y": -20.875,
+          "w": 15.75,
+          "h": 2.75,
+          "pivotX": 0,
+          "pivotY": -19.25
+        },
+        {
+          "name": "mouth_happy",
+          "image": "down_mouth_happy.png",
+          "x": -3.5,
+          "y": -11,
+          "w": 7,
+          "h": 3.75,
+          "pivotX": 0,
+          "pivotY": -9.125
+        },
+        {
+          "name": "mouth",
+          "image": "down_mouth.png",
+          "x": -3.25,
+          "y": -11.75,
+          "w": 6.5,
+          "h": 3,
+          "pivotX": 0,
+          "pivotY": -10.25
+        }
+      ]
+    }
+  }
+}

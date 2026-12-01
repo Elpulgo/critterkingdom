@@ -314,6 +314,7 @@ are listed under [Stickers](#stickers) and [Portraits](#portraits).
 | `ui/icons/sturdy_stick_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
 | `ui/icons/snippers_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
 | `ui/icons/wand_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
+| `ui/icons/boots_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
 | `ui/icons/speech_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/footsteps_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/berry_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
@@ -334,6 +335,7 @@ are listed under [Stickers](#stickers) and [Portraits](#portraits).
 | `ui/icons/sturdy_stick_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/snippers_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/wand_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
+| `ui/icons/boots_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `effects/swoosh_arc.svg` | 256 by 256 px | 32 by 32 world px | The player's box; drawn for a swing to the right |
 | `effects/poof_cloud.svg` | 192 by 192 px | 24 by 24 world px | The largest normal enemy |
 | `effects/flower_burst.svg` | 192 by 192 px | 24 by 24 world px | The largest normal enemy |
@@ -650,7 +652,9 @@ separate parts with pivots.
 | `sulky_slime.svg` | 24 | 192 by 192 px | `body`, `shine`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body` (at its feet), `shine`, `brows` | the body squashes and stretches, the shine flashes |
 | `thistle_beast.svg` | 24 | 192 by 192 px | `spikes`, `leaf_left`, `leaf_right`, `body`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body`, `spikes`, `leaf_left`, `leaf_right`, `brows` | the spikes bristle and the leaves flap |
 | `grumpy_mushroom.svg` | 24 | 192 by 192 px | `stem`, `body`, `cap`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body`, `stem`, `cap`, `brows` | the cap puffs up, the stem stretches |
+| `rolling_pinecone.svg` | 24 | 192 by 192 px | `body`, `scales`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body` (at its feet) | a shiver and tuck-in before it rolls, then the whole drawing spins |
 | `grumbling_grub.svg` (boss) | 48 | 384 by 384 px | 19: `segment_1`, `segment_2`, `segment_3`, `body`, `foot_left`, `foot_right`, `foot_mid_left`, `foot_mid_right`, `foot_back_left`, `foot_back_right`, `feeler_left`, `feeler_right`, `head`, `cheeks`, `eyes`, `eyes_closed`, `brows`, `mouth`, `mouth_happy` | `body`, `segment_1`, `segment_2`, `segment_3`, `head`, `feeler_left`, `feeler_right`, `brows` | the segments wiggle before it rolls, the head rears back before it spits, the feelers droop when it sulks |
+| `bristlecone.svg` (boss) | 48 | 384 by 384 px | 12: `root_left`, `root_right`, `branch_left`, `branch_right`, `body`, `needles`, `cheeks`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body` (at its feet), `branch_left`, `branch_right`, `needles`, `brows` | it shakes before it rolls then spins as it goes, its needle tuft sheds pinecones when it bumps a wall, and it droops while dizzy |
 
 The Grumpy Mushroom's red is only on its cap, never in its eyes.
 
@@ -693,6 +697,7 @@ change only what is inside those two groups.
 | `pip_mouse` | `portraits/pip_mouse_neutral.svg`, `portraits/pip_mouse_happy.svg`, `portraits/pip_mouse_sad.svg` | |
 | `beaver_woodcutter` | `portraits/beaver_woodcutter_neutral.svg`, `portraits/beaver_woodcutter_happy.svg`, `portraits/beaver_woodcutter_sad.svg` | Front teeth are drawn in each mouth; woolly hat sits a little higher, clear of the sad brows |
 | `grumbling_grub` | `portraits/grumbling_grub_neutral.svg`, `portraits/grumbling_grub_happy.svg`, `portraits/grumbling_grub_sad.svg` | The boss scaled to 0.8 in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
+| `bristlecone` | `portraits/bristlecone_neutral.svg`, `portraits/bristlecone_happy.svg`, `portraits/bristlecone_sad.svg` | The boss scaled to 0.8 in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
 
 The villagers' faces: neutral has open eyes and a gentle smile; happy has
 eyes squeezed into arcs and an open smile; sad has smaller, lowered eyes,

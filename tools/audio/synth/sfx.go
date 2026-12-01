@@ -43,6 +43,7 @@ var sfxList = []struct {
 	{"room_lock", roomLock},
 	{"room_unlock", roomUnlock},
 	{"grub_grumble", grubGrumble},
+	{"bristlecone_grumble", bristleconeGrumble},
 }
 
 // pling is a short plucked note: quick attack, ringing decay.
@@ -220,6 +221,23 @@ func grubGrumble() []float64 {
 	for _, p := range parts {
 		g := Tone{Wave: RoundSquare, Freq: p.from, EndFreq: p.to, Dur: p.dur, Amp: 1, Attack: 0.05, Release: 0.12, VibratoRate: 11, VibratoDepth: 0.5}.Render()
 		out = Mix(out, LowPass(g, Fixed(450)), p.at)
+	}
+	return Finish(out)
+}
+
+// bristleconeGrumble is the Bristlecone's deep, creaking rumble: lower and
+// slower than the Grub's and settling rather than rising, like old wood
+// groaning.
+func bristleconeGrumble() []float64 {
+	var out []float64
+	parts := []struct{ at, from, to, dur float64 }{
+		{0, Hz(noteC4 - 29), Hz(noteC4 - 27), 0.4},
+		{0.35, Hz(noteC4 - 27), Hz(noteC4 - 30), 0.4},
+		{0.75, Hz(noteC4 - 28), Hz(noteC4 - 31), 0.35},
+	}
+	for _, p := range parts {
+		g := Tone{Wave: RoundSquare, Freq: p.from, EndFreq: p.to, Dur: p.dur, Amp: 1, Attack: 0.06, Release: 0.14, VibratoRate: 7, VibratoDepth: 0.4}.Render()
+		out = Mix(out, LowPass(g, Fixed(320)), p.at)
 	}
 	return Finish(out)
 }

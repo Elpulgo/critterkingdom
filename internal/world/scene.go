@@ -2189,6 +2189,7 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 	}
 	s.drawSpores(view)
 	s.drawGlowBlobs(view)
+	s.drawBristleconePinecones(view)
 	s.drawEffects(view)
 	drawTileLayer(&s.pen, s.scenery, s.m, s.m.TileLayer("above"), c0, r0, c1, r1, elapsed)
 	if s.NightTint() {
@@ -2466,6 +2467,23 @@ func (s *Scene) drawGlowBlobs(view geom.Rect) {
 		for _, h := range g.Hazards() {
 			if rectsOverlap(h, near) {
 				drawGlowBlob(&s.pen, h)
+			}
+		}
+	}
+}
+
+// drawBristleconePinecones draws the pinecones the Bristlecones near view
+// have shed, over everyone.
+func (s *Scene) drawBristleconePinecones(view geom.Rect) {
+	near := view.Inset(-combat.BristleconeShedSize)
+	for _, b := range s.bosses {
+		br, ok := b.actor.(*entity.Bristlecone)
+		if !ok || br.Stage() != combat.BristleconeShed {
+			continue // only the shed's hazards are pinecones; the roll's is the body
+		}
+		for _, h := range br.Hazards() {
+			if rectsOverlap(h, near) {
+				drawPinecone(&s.pen, h)
 			}
 		}
 	}

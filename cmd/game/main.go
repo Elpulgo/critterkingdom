@@ -82,6 +82,7 @@ type bossReward struct {
 // gives only its sticker.
 var bossRewards = map[string]bossReward{
 	"grumbling_grub": {items: []string{"glow_seed", "glow_hat"}, weapon: "sturdy_stick"},
+	"bristlecone":    {items: []string{"glow_seed", "splash_boots"}},
 }
 
 // bossSnack is the item the critter feeds a hungry boss, taken from the

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <!-- Portrait of the Bristlecone, happy face: eyes squeezed into happy arcs and a smile, still under the furrowed brows (berries make it happy).
+       160 by 160 CSS px (320 by 320 px at 2 px per CSS px), head and shoulders on the
+       style sheet's portrait card, shown beside the dialogue panel. Same colours as
+       enemies/bristlecone.svg: wood brown #b86f50 trunk, dark brown #733e39 shade,
+       8 px darkest-brown #3e2731 outline, mossy green #3e8948 needle tuft and blossom
+       pink #f6757a cheeks. The three faces (neutral, happy, sad) are copies that differ
+       only inside the "eyes" and "mouth" groups; everything else stays identical so the
+       faces remain one character. -->
+
+  <!-- The style sheet's portrait card: peach #e8b796 with a cream #ead4aa inner card -->
+  <rect x="0" y="0" width="320" height="320" rx="36" fill="#e8b796"/>
+  <rect x="16" y="16" width="288" height="288" rx="24" fill="#ead4aa"/>
+
+  <!-- Crooked branch (viewer's left) -->
+  <g id="branch_left">
+    <path d="M 100 160 Q 56 138 36 84" fill="none" stroke="#3e2731" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 100 160 Q 56 138 36 84" fill="none" stroke="#733e39" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Crooked branch (viewer's right) -->
+  <g id="branch_right">
+    <path d="M 220 160 Q 264 138 284 84" fill="none" stroke="#3e2731" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 220 160 Q 264 138 284 84" fill="none" stroke="#733e39" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Stout gnarled trunk, the head and shoulders -->
+  <g id="body">
+    <path d="M 160 48 C 220 48 256 120 256 196 C 256 264 212 300 160 300 C 108 300 64 264 64 196 C 64 120 100 48 160 48 Z" fill="#b86f50"/>
+    <path d="M 84 212 C 112 260 208 260 236 212 C 246 196 248 168 242 144 C 250 180 250 232 224 258 C 198 280 122 280 98 258 C 74 234 78 226 84 212 Z" fill="#733e39"/>
+    <ellipse cx="116" cy="108" rx="18" ry="9" transform="rotate(-20 116 108)" fill="#e4a672"/>
+    <path d="M 160 48 C 220 48 256 120 256 196 C 256 264 212 300 160 300 C 108 300 64 264 64 196 C 64 120 100 48 160 48 Z" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Needle tuft on top of the trunk -->
+  <g id="needles">
+    <ellipse cx="160" cy="50" rx="48" ry="26" fill="#3e8948"/>
+    <ellipse cx="160" cy="50" rx="48" ry="26" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Rosy cheeks -->
+  <g id="cheeks">
+    <ellipse cx="112" cy="188" rx="14" ry="9" fill="#f6757a"/>
+    <ellipse cx="208" cy="188" rx="14" ry="9" fill="#f6757a"/>
+  </g>
+  <!-- Eyes: swapped per face -->
+  <g id="eyes">
+    <path d="M 116 170 Q 128 154 140 170" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 180 170 Q 192 154 204 170" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Furrowed eyebrows tilted inward: it stays grumpy in every face, never scary -->
+  <g id="brows">
+    <path d="M 108 134 L 140 146" fill="none" stroke="#3e2731" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 212 134 L 180 146" fill="none" stroke="#3e2731" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Mouth: swapped per face (no fangs) -->
+  <g id="mouth">
+    <path d="M 140 208 Q 160 226 180 208" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+  <!-- Card frame 8 px outline (#c28569) -->
+  <rect x="0" y="0" width="320" height="320" rx="36" fill="none" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -21,6 +21,7 @@ func TestLoadEnemies_ShipsTheSlimeTheThistleBeastAndTheMushroom(t *testing.T) {
 		{"sulky_slime", "hop_toward", 1},
 		{"thistle_beast", "charge", 2},
 		{"grumpy_mushroom", "puff", 1},
+		{"rolling_pinecone", "roll", 2},
 	}
 	if len(defs) != len(wants) {
 		t.Fatalf("LoadEnemies returned %d enemies; want %d", len(defs), len(wants))

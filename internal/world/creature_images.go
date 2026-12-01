@@ -150,6 +150,43 @@ func grubImagePose(poses []anim.PartPose, feet geom.Vec, stage combat.GrubStage,
 	return feet, face
 }
 
+func (s *Scene) drawBristlecone(b *entity.Bristlecone) {
+	art, ok := s.creatureArt["enemies/bristlecone"]
+	if !ok {
+		panic("missing boss artwork enemies/bristlecone")
+	}
+	poses := art.character.Idle.Pose(art.character.Layout.View(anim.ViewDown), s.elapsed)
+	feet, face := bristleconeImagePose(poses, b.Pos, b.Stage(), b.Hungry() || b.Friend(), s.elapsed)
+	stage := b.Stage()
+	s.pen.ellipse(b.Pos.X, b.Pos.Y, 20, 4, shadow)
+	drawCharacterParts(&s.pen, feet, poses, art.images, face)
+	if stage == combat.BristleconeDizzy {
+		s.drawWorldImage("emotes/sweat", feet.X-14, feet.Y-22, 8, 8)
+		s.drawSleepMark(feet.X+8, feet.Y+posedPartsTop(poses)-1)
+	}
+	if b.Friend() {
+		s.drawFriendFlowers(feet.X, feet.Y-12)
+	}
+}
+
+func bristleconeImagePose(poses []anim.PartPose, feet geom.Vec, stage combat.BristleconeStage, happy bool, elapsed float64) (geom.Vec, characterFace) {
+	face := faceDefault
+	if happy {
+		face = faceHappy
+	}
+	switch stage {
+	case combat.BristleconeRollWindUp:
+		feet.X += bristleconeShakeWidth * math.Sin(2*math.Pi*shakeRate*elapsed)
+	case combat.BristleconeRoll:
+		scalePoses(poses, 0.8, 0.85)
+		rotatePoses(poses, geom.Vec{Y: -24}, elapsed*8)
+	case combat.BristleconeDizzy:
+		scalePoses(poses, 1.05, 0.7)
+		face = faceClosed
+	}
+	return feet, face
+}
+
 func (s *Scene) drawWorldImage(name string, x, y, w, h float64) {
 	img := engine.RequireImage(s.scenery, name)
 	drawWorldImage(&s.pen, img, x, y, w, h)
