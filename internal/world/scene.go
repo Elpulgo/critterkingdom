@@ -2191,6 +2191,7 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 	s.drawGlowBlobs(view)
 	s.drawBristleconePinecones(view)
 	s.drawCrabBubbles(view)
+	s.drawQueenHoney(view)
 	s.drawEffects(view)
 	drawTileLayer(&s.pen, s.scenery, s.m, s.m.TileLayer("above"), c0, r0, c1, r1, elapsed)
 	if s.NightTint() {
@@ -2495,6 +2496,18 @@ func (s *Scene) drawCrabBubbles(view geom.Rect) {
 		}
 		return cr.Hazards(), true
 	}, drawBubble)
+}
+
+// drawQueenHoney draws the honey-blobs the Queen Grumblebees near view have
+// spat, over everyone.
+func (s *Scene) drawQueenHoney(view geom.Rect) {
+	drawBossSpitHazards(s, view, combat.QueenBlobSize, func(a bossActor) ([]geom.Rect, bool) {
+		q, ok := a.(*entity.QueenGrumblebee)
+		if !ok || q.Stage() != combat.QueenSpit {
+			return nil, false // only the spit's hazards are honey-blobs; the flight's is the body
+		}
+		return q.Hazards(), true
+	}, drawHoneyBlob)
 }
 
 // drawBossSpitHazards draws the in-flight spit hazards (glow-blobs, bubbles,

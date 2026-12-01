@@ -71,6 +71,9 @@ const (
 	// crabShakeWidth is how far the Crab shakes from side to side while it
 	// winds up its scuttle, in world pixels; it shakes at shakeRate.
 	crabShakeWidth = 1.5
+	// queenShakeWidth is how far the Queen shakes from side to side while she
+	// winds up a flight pass, in world pixels; she shakes at shakeRate.
+	queenShakeWidth = 1.5
 	// starSize is the width and height of each star in the boss's star row,
 	// starGap the space between two stars and starTop the space above the
 	// row, all in view pixels.
@@ -187,6 +190,17 @@ func drawBubble(p *pen, r geom.Rect) {
 	w := (r.Max.X - r.Min.X) / 2
 	p.circle(c.X, c.Y, w, fade(waterDeep, 0.35))
 	p.circle(c.X, c.Y, w*0.75, fade(white, 0.5))
+	p.circle(c.X-w*0.3, c.Y-w*0.3, w*0.2, white)
+}
+
+// drawHoneyBlob draws a honey-blob the Queen Grumblebee spat, filling the box
+// r: a warm amber drop with a soft halo and a bright highlight.
+func drawHoneyBlob(p *pen, r geom.Rect) {
+	c := r.Min.Add(r.Max).Scale(0.5)
+	w := (r.Max.X - r.Min.X) / 2
+	p.circle(c.X, c.Y, w*1.3, fade(flowerHeart, 0.25))
+	p.circle(c.X, c.Y, w, fade(flowerHeart, 0.85))
+	p.circle(c.X, c.Y, w*0.6, fade(cream, 0.7))
 	p.circle(c.X-w*0.3, c.Y-w*0.3, w*0.2, white)
 }
 

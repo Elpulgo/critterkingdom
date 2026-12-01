@@ -81,9 +81,10 @@ type bossReward struct {
 // bossRewards are the rewards of each boss, by boss id. A boss not listed
 // gives only its sticker.
 var bossRewards = map[string]bossReward{
-	"grumbling_grub": {items: []string{"glow_seed", "glow_hat"}, weapon: "sturdy_stick"},
-	"bristlecone":    {items: []string{"glow_seed", "splash_boots"}},
-	"cranky_crab":    {items: []string{"glow_seed", bigPetal}},
+	"grumbling_grub":   {items: []string{"glow_seed", "glow_hat"}, weapon: "sturdy_stick"},
+	"bristlecone":      {items: []string{"glow_seed", "splash_boots"}},
+	"cranky_crab":      {items: []string{"glow_seed", bigPetal}},
+	"queen_grumblebee": {items: []string{"glow_seed", bigPetal}},
 }
 
 // bossSnack is the item the critter feeds a hungry boss, taken from the
