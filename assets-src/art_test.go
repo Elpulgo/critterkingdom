@@ -52,6 +52,7 @@ var manifest = map[string]worldSize{
 	"sprites/decor/tuft_3.svg":               {16, 16},
 	"sprites/decor/twig.svg":                 {16, 16},
 	"sprites/enemies/bristlecone.svg":        {48, 48},
+	"sprites/enemies/buzzy_bee.svg":          {24, 24},
 	"sprites/enemies/cranky_crab.svg":        {48, 48},
 	"sprites/enemies/grumbling_grub.svg":     {48, 48},
 	"sprites/enemies/grumpy_mushroom.svg":    {24, 24},

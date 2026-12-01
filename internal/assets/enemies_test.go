@@ -7,7 +7,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 )
 
-func TestLoadEnemies_ShipsTheSlimeTheThistleBeastAndTheMushroom(t *testing.T) {
+func TestLoadEnemies_ShipsTheSlimeTheThistleBeastTheMushroomTheConeAndTheBee(t *testing.T) {
 	defs, err := assets.LoadEnemies()
 	if err != nil {
 		t.Fatalf("LoadEnemies: %v", err)
@@ -22,6 +22,7 @@ func TestLoadEnemies_ShipsTheSlimeTheThistleBeastAndTheMushroom(t *testing.T) {
 		{"thistle_beast", "charge", 2},
 		{"grumpy_mushroom", "puff", 1},
 		{"rolling_pinecone", "roll", 2},
+		{"buzzy_bee", "fly_wave", 1},
 	}
 	if len(defs) != len(wants) {
 		t.Fatalf("LoadEnemies returned %d enemies; want %d", len(defs), len(wants))

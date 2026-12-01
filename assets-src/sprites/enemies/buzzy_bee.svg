@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Buzzy Bee, a grumpy (never scary) enemy: a golden #feae34 body with a dark stripe shade
+       #3e2731 and an 8 px outline in #be4a2f, blossom pink #f6757a cheeks. One 24 by 24 world px
+       view (192 by 192 px at 8 px per world pixel): enemies only face down. Every down_<part>
+       object is one part make art exports and down_feet marks the ground point under it. Parts
+       are listed back to front. Its telegraph before a lazy wave pass is a code motion, not a
+       rig pose. When it is defeated the rig hides the brows and shows the spare happy mouth in
+       place of the pout; the happy mouth sits in front of the body, just behind the pout, so
+       both mouths overlap in Inkscape. No red eyes. -->
+
+  <!-- Down view (facing the camera): x 0 to 192 -->
+  <g id="view_down">
+    <!-- Wings, behind the body -->
+    <g id="down_wings">
+      <ellipse cx="46" cy="86" rx="24" ry="38" fill="#c0cbdc"/>
+      <ellipse cx="146" cy="86" rx="24" ry="38" fill="#c0cbdc"/>
+    </g>
+    <!-- Round striped body -->
+    <g id="down_body">
+      <ellipse cx="96" cy="96" rx="54" ry="44" fill="#feae34" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="96" cy="84" rx="50" ry="9" fill="#3e2731"/>
+      <ellipse cx="96" cy="108" rx="52" ry="9" fill="#3e2731"/>
+    </g>
+    <!-- Rosy cheeks -->
+    <g id="down_cheeks">
+      <ellipse cx="76" cy="108" rx="9" ry="6" fill="#f6757a"/>
+      <ellipse cx="116" cy="108" rx="9" ry="6" fill="#f6757a"/>
+    </g>
+    <!-- Big dark eyes with top-left highlight dots -->
+    <g id="down_eyes">
+      <ellipse cx="82" cy="92" rx="9" ry="11" fill="#181425"/>
+      <circle cx="78" cy="87" r="4" fill="#ffffff"/>
+      <ellipse cx="110" cy="92" rx="9" ry="11" fill="#181425"/>
+      <circle cx="106" cy="87" r="4" fill="#ffffff"/>
+    </g>
+    <!-- Furrowed eyebrows tilted inward -->
+    <g id="down_brows">
+      <path d="M 70 72 L 90 80" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 122 72 L 102 80" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy smile for when it is defeated; drawn in front of the body
+         so the rig can show it in place of the pout; overlaps the pout here -->
+    <g id="down_mouth_happy">
+      <path d="M 80 118 Q 96 128 112 118" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little grumpy pout -->
+    <g id="down_mouth">
+      <path d="M 82 122 Q 96 116 110 122" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Marker: the feet anchor on the ground -->
+    <circle id="down_feet" cx="96" cy="160" r="2" fill="#262b44"/>
+  </g>
+</svg>

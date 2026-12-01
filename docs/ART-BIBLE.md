@@ -653,9 +653,11 @@ separate parts with pivots.
 | `thistle_beast.svg` | 24 | 192 by 192 px | `spikes`, `leaf_left`, `leaf_right`, `body`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body`, `spikes`, `leaf_left`, `leaf_right`, `brows` | the spikes bristle and the leaves flap |
 | `grumpy_mushroom.svg` | 24 | 192 by 192 px | `stem`, `body`, `cap`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body`, `stem`, `cap`, `brows` | the cap puffs up, the stem stretches |
 | `rolling_pinecone.svg` | 24 | 192 by 192 px | `body`, `scales`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body` (at its feet) | a shiver and tuck-in before it rolls, then the whole drawing spins |
+| `buzzy_bee.svg` | 24 | 192 by 192 px | `wings`, `body`, `cheeks`, `eyes`, `brows`, `mouth`, `mouth_happy` | none | the telegraph before its lazy wave pass is a code motion, not a rig pose |
 | `grumbling_grub.svg` (boss) | 48 | 384 by 384 px | 19: `segment_1`, `segment_2`, `segment_3`, `body`, `foot_left`, `foot_right`, `foot_mid_left`, `foot_mid_right`, `foot_back_left`, `foot_back_right`, `feeler_left`, `feeler_right`, `head`, `cheeks`, `eyes`, `eyes_closed`, `brows`, `mouth`, `mouth_happy` | `body`, `segment_1`, `segment_2`, `segment_3`, `head`, `feeler_left`, `feeler_right`, `brows` | the segments wiggle before it rolls, the head rears back before it spits, the feelers droop when it sulks |
 | `bristlecone.svg` (boss) | 48 | 384 by 384 px | 11: `root_left`, `root_right`, `branch_left`, `branch_right`, `body`, `needles`, `cheeks`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body` (at its feet), `branch_left`, `branch_right`, `needles`, `brows` | it shakes before it rolls then spins as it goes, its needle tuft sheds pinecones when it bumps a wall, and it droops while dizzy |
 | `cranky_crab.svg` (boss) | 48 | 384 by 384 px | 8: `claw_left`, `claw_right`, `body`, `cheeks`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body` (at its feet) | it shakes before it scuttles sideways, its cheeks puff up before a bubble spit, and it droops while tired |
+| `queen_grumblebee.svg` (boss) | 48 | 384 by 384 px | 9: `roots`, `nest`, `wings`, `body`, `cheeks`, `eyes`, `brows`, `mouth`, `mouth_happy` | none | she buzzes in place before a wavy flight pass, her cheeks puff up before a honey-blob spit, and she droops while resting on the root knot |
 
 The Grumpy Mushroom's red is only on its cap, never in its eyes.
 
