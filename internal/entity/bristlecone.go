@@ -1,6 +1,8 @@
 package entity
 
 import (
+	"math"
+
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
@@ -15,13 +17,16 @@ const (
 
 	// bristleconeRollProgress is the least fraction of a roll step's wanted
 	// distance, measured along the roll's own direction, that must still get
-	// made for the step to count as unblocked. Once the Bristlecone sits
-	// flush against a wall, a roll aimed mostly along it keeps almost all of
-	// that projected distance (only the small into-wall sliver is clamped to
-	// nothing), so it stays comfortably above this fraction and the roll
-	// slides on; a roll stopped nearly head-on, or pinned in a corner, loses
-	// far more than this and counts as blocked.
-	bristleconeRollProgress = 0.9
+	// made for the step to count as unblocked on that measure alone. See
+	// rollBlocked for the other measure, which catches a wall taken mostly
+	// head-on even when this fraction is still cleared.
+	bristleconeRollProgress = 0.5
+
+	// bristleconeAxisSlack is how much shorter, in world pixels, a step's
+	// move may come out on one axis than it wanted and still count as not
+	// clamped on that axis: a tolerance for floating-point roundoff, not a
+	// game-feel number.
+	bristleconeAxisSlack = 1e-6
 )
 
 // Bristlecone is the Bramble Thicket boss, in the world: where it stands, its
@@ -182,15 +187,22 @@ func (b *Bristlecone) Update(target geom.Vec, area geom.Rect) {
 }
 
 // rollBlocked reports whether made, the move actually achieved this step,
-// fell far enough short of wanted along wanted's own direction to count as a
-// genuine stop, rather than a wall the Bristlecone is sliding along. Once it
-// sits flush against a wall, a roll aimed mostly along that wall still wants
-// a small step into it every tick; Slide clamps that sliver to nothing on
-// the wall's axis but passes the rest, so made stays almost as long as
-// wanted when projected back onto wanted's direction. Only a roll that is
-// stopped near head-on, or pinned where both axes are blocked, loses more
-// than bristleconeRollProgress of that projection, which is what should make
-// it bump and shed.
+// counts as a genuine stop against a wall or the map's edge, rather than a
+// wall the Bristlecone is sliding along. Two measures decide it, either of
+// which is enough:
+//
+//   - the axis a wall clamped carries the larger share of wanted: a wall hit
+//     head-on, or a roll aimed more than 45 degrees into it, so even a small
+//     shortfall on that axis is the roll losing its main direction, not a
+//     sliver of sideways drift.
+//   - progress along wanted's own direction falls below
+//     bristleconeRollProgress of wanted's length: a corner, or a step that
+//     barely moves at all, whichever axis is to blame.
+//
+// Once the Bristlecone sits flush against a wall, a roll aimed mostly along
+// it only ever has the small into-wall component clamped; that axis carries
+// the smaller share of wanted and the projected progress stays high, so the
+// roll slides on rather than bumping.
 func rollBlocked(wanted, made geom.Vec) bool {
 	length := wanted.Len()
 	if length == 0 {
@@ -198,5 +210,24 @@ func rollBlocked(wanted, made geom.Vec) bool {
 	}
 	dir := wanted.Normalized()
 	progress := made.X*dir.X + made.Y*dir.Y
-	return progress < length*bristleconeRollProgress
+	if progress < length*bristleconeRollProgress {
+		return true
+	}
+
+	clampedX := axisClamped(wanted.X, made.X)
+	clampedY := axisClamped(wanted.Y, made.Y)
+	switch {
+	case clampedX && !clampedY:
+		return math.Abs(wanted.X) > math.Abs(wanted.Y)
+	case clampedY && !clampedX:
+		return math.Abs(wanted.Y) > math.Abs(wanted.X)
+	default:
+		return false
+	}
+}
+
+// axisClamped reports whether a wall or the map's edge shortened made below
+// what was wanted on a single axis, beyond floating-point roundoff.
+func axisClamped(wantedAxis, madeAxis float64) bool {
+	return math.Abs(madeAxis) < math.Abs(wantedAxis)-bristleconeAxisSlack
 }

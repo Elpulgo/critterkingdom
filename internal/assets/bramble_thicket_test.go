@@ -326,3 +326,36 @@ func TestBrambleThicket_EverySolidCellCarriesVisibleDecorOrAboveSoNoWallIsBareGr
 		t.Errorf("%d solid cells have no decor or above tile; want every wall to carry a visible tree or bush, not bare grass", bare)
 	}
 }
+
+// TestBrambleThicket_ARollAngledIntoAWallItSitsFlushAgainstStillSlidesTowardTheDoorway
+// is the regression for a Bristlecone already parked flush against the real
+// map's west wall after an earlier head-on roll: a later roll aimed only 20
+// to 40 degrees into that wall, toward a critter retreating to the room's
+// doorway, must still slide a meaningful distance rather than bump and shed
+// on the spot.
+func TestBrambleThicket_ARollAngledIntoAWallItSitsFlushAgainstStillSlidesTowardTheDoorway(t *testing.T) {
+	m := brambleThicket(t)
+
+	now := time.Duration(0)
+	clock := func() time.Duration { return now }
+	start := geom.Vec{X: 562, Y: 181}
+	b := entity.NewBristlecone(start, clock, combat.PresetExplorer)
+	b.SetWalls(m.Collision)
+
+	target := geom.Vec{X: 528, Y: 128}
+	area := geom.Rect{Max: m.Size()}
+
+	const tick = 16 * time.Millisecond
+	shed := false
+	for i := 0; i < 500 && !shed; i++ {
+		now += tick
+		b.Update(target, area)
+		shed = b.Stage() == combat.BristleconeShed
+	}
+	if !shed {
+		t.Fatalf("the Bristlecone at %v never reached BristleconeShed within %v; want it to roll toward %v and then shed", start, now, target)
+	}
+	if d := b.Pos.Sub(start).Len(); d < 40 {
+		t.Errorf("a roll from %v toward %v, 20 to 40 degrees into the wall it already sits flush against, moved only %.1f px before it shed its pinecones; want at least 40 px, sliding toward the doorway rather than bumping at once", start, target, d)
+	}
+}
