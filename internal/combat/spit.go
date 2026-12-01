@@ -18,10 +18,10 @@ type spitProjectile struct {
 	dir    geom.Vec      // unit direction toward the critter at launch
 }
 
-// launchSpit returns a projectile launched at clock time now from the boss's
-// sprite box, centred at from, aimed at target.
-func launchSpit(now time.Duration, from, target geom.Vec) spitProjectile {
-	return spitProjectile{launch: now, from: from, dir: target.Sub(from).Normalized()}
+// launchSpit returns a projectile launched at clock time launch from the
+// boss's sprite box, centred at from, aimed at target.
+func launchSpit(launch time.Duration, from, target geom.Vec) spitProjectile {
+	return spitProjectile{launch: launch, from: from, dir: target.Sub(from).Normalized()}
 }
 
 // spitHazards returns the hurt boxes, in launch order, of the spits still in

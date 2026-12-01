@@ -96,6 +96,35 @@ func TestTreeRoots_IsANotDarkMapOfFourRoomsWithTheQueenInTheLast(t *testing.T) {
 	}
 }
 
+// TestTreeRoots_NoEnemyNoticesTheCritterArrivingFromTheVillage checks that
+// every Rolling Pinecone and Buzzy Bee in the Roots starts out of its own
+// notice range of the from_village spawn, so none of them attacks a critter
+// that has just walked in.
+func TestTreeRoots_NoEnemyNoticesTheCritterArrivingFromTheVillage(t *testing.T) {
+	m := treeRoots(t)
+	spawn, ok := m.Spawn("from_village")
+	if !ok {
+		t.Fatal("no player_spawn from_village")
+	}
+	notice := map[string]float64{
+		"rolling_pinecone": combat.RollNoticeRange,
+		"buzzy_bee":        combat.FlyWaveNoticeRange,
+	}
+	enemies := m.Enemies()
+	if len(enemies) == 0 {
+		t.Fatal("the Roots has no enemies; want Rolling Pinecones and Buzzy Bees")
+	}
+	for _, e := range enemies {
+		r, ok := notice[e.EnemyID]
+		if !ok {
+			t.Fatalf("enemy object %d (%s) has no known notice range for this test", e.ObjectID, e.EnemyID)
+		}
+		if d := e.Pos.Sub(spawn).Len(); d <= r {
+			t.Errorf("%s (object %d) at %v is %.1f from the from_village spawn, within its notice range %v", e.EnemyID, e.ObjectID, e.Pos, d, r)
+		}
+	}
+}
+
 func TestTreeRoots_TheWayPastThePushBlockOpensOnlyOnceTheBlockIsOnTheSwitch(t *testing.T) {
 	m := treeRoots(t)
 	spawn, _ := m.Spawn("from_village")
