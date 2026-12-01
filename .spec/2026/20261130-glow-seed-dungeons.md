@@ -75,7 +75,7 @@ PR 2 (Pebble Beach + Shell Grotto)
 PR 3 (Big Tree Roots)
 - [x] 7. Buzzy Bee enemy (`fly_wave` behaviour, 1 hp). (blocked by: 1)
   - Test: moves in a lazy wave toward the critter and never hurts before its telegraph (unit, fake clock).
-- [x] 8. Big Tree (sleepy art, plain prop) beside Mayor Owl in the village, Roots warp behind a `shallow_water` brook; `tree_roots` map (push block + key-under-pot rooms, Buzzy Bees and Rolling Pinecones), Queen Grumblebee boss (wavy flight, honey-blob spit reusing the Grub's blob rules, rests on a root knot = vulnerable), rewards per Decision 10. (blocked by: 4, 7)
+- [ ] 8. Big Tree (sleepy art, plain prop) beside Mayor Owl in the village, Roots warp behind a `shallow_water` brook; `tree_roots` map (push block + key-under-pot rooms, Buzzy Bees and Rolling Pinecones), Queen Grumblebee boss (wavy flight, honey-blob spit reusing the Grub's blob rules, rests on a root knot = vulnerable), rewards per Decision 10. (blocked by: 4, 7)
   - Test: the Roots warp is unreachable from the village spawns without the Splash Boots and reachable with them (integration, real map).
   - Test: boss script as task 4 (unit). Roots structure as task 4 (integration). Reward as task 6.
 
@@ -170,3 +170,10 @@ What checks out: `internal/assets/enemies_test.go`'s rename (`TestLoadEnemies_Sh
 Task 8 is not ticked. Both points are narrowly scoped (two tiles' decor in one `.tmj`, plus one more spawn name in an existing test's slice) and require no change to the Queen's script, the tree_roots map's rooms, or any boss/enemy code.
 
 Re-check after `4bb6271`: resolved. New tree prop id 161 (gid, x 1536, y 3200) covers cell (12,24) under `world.Object.Rect()`'s bottom-left anchoring for gid objects, and the existing tree prop id 140 (already on `origin/main`) covers (14,24) the same way. Village now has no bare solid cell near the Big Tree or the brook. The only bare solid cells left are (39,15)/(39,16), plus meadow's six, and they are byte-identical on `origin/main` (meadow is untouched by this branch). The collision diff against main is just (13,23) and (12,24), and both are now covered. The brook gate still holds: (13,24) is walled on three sides and opens only onto the `shallow_water` cell at (13,25), and the warp test now covers `start` too. The new prop sits on a cell that was already solid, so no path changes, and it doesn't overlap any spawn or NPC (`from_roots` is at (13,26)). Task 8 ticked.
+
+## Review feedback: Task 8
+
+- 🔴 `internal/entity/` has no `queen_grumblebee_test.go`. "Boss script as task 4" includes one star per hit only while resting, hungry at zero stars, and Peaceful starts hungry. None of these is tested for the Queen. Mirror the Grub/Crab entity rule tests: a hit only lands while she rests; the first hit ends the rest and starts a fly wind-up; five hits leave her hungry and harmless; Peaceful starts hungry; Feed works once. Optionally add a test that a wall stops her pass.
+- 🟡 `assets/maps/tree_roots.tmj`: the key-pot room (cols 20–27, rows 2–13) still has the Grotto's `water_1` ground with a `water_2`/`water_3` decor checkerboard, which renders as blue outdoor water in a root dungeon. Make it `path` and drop that decor.
+- 🟡 `assets/maps/tree_roots.tmj` object id 8: the `rolling_pinecone` at cell (7,10) is about 45 px from the `from_village` spawn (5,12), inside `RollNoticeRange` (64), so it telegraphs as the critter arrives. Move it to 64 px or more away and assert that distance in the Roots structure test.
+- 🟢 `launchSpit`'s `now` param should be named `launch`. The Queen's no-double-dip test duplicates the Crab's. Pre-existing: `Boss()`/`BossStars` are Grub-typed.
