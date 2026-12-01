@@ -66,7 +66,7 @@ PR 1 (Woods + Bramble Thicket)
   - Test: first befriending gives a Glow Seed and the Splash Boots, a second one nothing (integration, `cmd/game` like `boss_test.go`).
 
 PR 2 (Pebble Beach + Shell Grotto)
-- [ ] 5. Pebble Beach map (existing sand and sand/water tiles) reached from the Woods crossing; Grotto entrance. (blocked by: 4)
+- [x] 5. Pebble Beach map (existing sand and sand/water tiles) reached from the Woods crossing; Grotto entrance. (blocked by: 4)
   - Test: none — warps and spawns covered by the existing map lint.
 - [ ] 6. Shell Grotto (dark, step tiles + shallow-water room), Cranky Crab boss (sideways scuttle charge, slow bubble spit, tired = vulnerable), rewards per Decision 10. Enemies reuse Sulky Slime and Grumpy Mushroom. (blocked by: 5)
   - Test: boss script as task 4 (unit). Grotto structure as task 4 (integration). Reward gives seed + Big Petal and raises max petals by one (integration).
