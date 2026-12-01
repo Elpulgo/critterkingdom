@@ -47,6 +47,7 @@ PR 0 turns the hard-coded Grub in `world.Scene` (`grumblingGrub` const, `boss{gr
 | 14 | Art and audio export in the sandbox (user) | The sandbox has no Inkscape or ffmpeg. Write the SVG sources and synth definitions as specified, and commit simple placeholder exports (PNG + part JSON, OGG) at the paths and sizes `make art` / `make audio` would produce, so the game loads and every test passes. The user re-runs `make art` and `make audio` on a Mac to replace them. A missing real export is not a reason to mark a task incomplete; a missing SVG source or placeholder is. | Lets the loop run unattended; real exports are one command later. |
 | 15 | `GrubSize` (32) vs ART-BIBLE's boss box (48) | The Grub keeps `combat.GrubSize` at 32; its behaviour and box are unchanged. The boss box is per-boss, not a shared constant: each boss's `Box`/`HurtBox` are methods of its own type behind the new `bossActor` interface, sized from that boss's own combat package constant. A later boss (Bristlecone, task 4) is free to use 48, as ART-BIBLE calls for, by sizing its own box the same way the Grub does, without touching the Grub or the registry. | Keeps the Grub's behaviour exactly as today while letting every later boss pick the ART-BIBLE size. |
 | 16 | Bristlecone roll vs a wall it touches (user) | A Bristlecone roll counts as blocked when the axis the wall clamped carries the larger share of the wanted move (head-on, or a roll more than 45° into the wall), or when progress along the roll line falls below about half (corner or full stop). Otherwise it slides along the wall, still capped by `BristleconeRollMax`. Bristlecone-local; the Grub and Rolling Pinecone keep `cutShort`. | Lets it keep rolling at a critter in the doorway after it has parked against a wall, while a head-on bump still sheds on the bump tick. |
+| 17 | Buzzy Bee vs walls | `fly_wave` does not implement `combat.Blockable`: a wall or the map's edge simply slides its move, the same generic treatment `entity.Enemy` already gives `hop_toward` and `puff`. | Simplest, and a small buzzing bee has no "charge" to cut short the way a roll or a charge does. |
 
 ## Tasks
 
@@ -72,7 +73,7 @@ PR 2 (Pebble Beach + Shell Grotto)
   - Test: boss script as task 4 (unit). Grotto structure as task 4 (integration). Reward gives seed + Big Petal and raises max petals by one (integration).
 
 PR 3 (Big Tree Roots)
-- [ ] 7. Buzzy Bee enemy (`fly_wave` behaviour, 1 hp). (blocked by: 1)
+- [x] 7. Buzzy Bee enemy (`fly_wave` behaviour, 1 hp). (blocked by: 1)
   - Test: moves in a lazy wave toward the critter and never hurts before its telegraph (unit, fake clock).
 - [ ] 8. Big Tree (sleepy art, plain prop) beside Mayor Owl in the village, Roots warp behind a `shallow_water` brook; `tree_roots` map (push block + key-under-pot rooms, Buzzy Bees and Rolling Pinecones), Queen Grumblebee boss (wavy flight, honey-blob spit reusing the Grub's blob rules, rests on a root knot = vulnerable), rewards per Decision 10. (blocked by: 4, 7)
   - Test: the Roots warp is unreachable from the village spawns without the Splash Boots and reachable with them (integration, real map).
@@ -97,7 +98,6 @@ Each drawing needs its manifest row (`assets-src/art_test.go`, `ui_art_test.go`)
 ## Unknowns
 
 - Befriended bosses are not saved (#46): after a reload a beaten boss fights again and gives nothing. Seeds are safe (inventory is saved); confirm in the playtest whether the re-fight confuses children.
-- Whether a flying Buzzy Bee slides along walls like other enemies (simplest) or crosses them; decide while building task 7.
 
 ## Review feedback: 3. Rolling Pinecone enemy (`roll` behaviour: telegraph, roll in a line, dizzy; hits land only while dizzy).
 

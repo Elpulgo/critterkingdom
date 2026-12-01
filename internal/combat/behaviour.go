@@ -83,8 +83,8 @@ type Vulnerable interface {
 
 // NewBehaviour returns the state machine def.Behaviour names, reading game
 // time from clock. It returns an error for a behaviour name it does not know,
-// for a telegraph shorter than MinTelegraph, and for a charge, puff or roll
-// without a positive speed (for puff, the speed of its spores).
+// for a telegraph shorter than MinTelegraph, and for a charge, puff, roll or
+// fly_wave without a positive speed (for puff, the speed of its spores).
 func NewBehaviour(def EnemyDef, clock Clock) (Behaviour, error) {
 	if def.Telegraph() < MinTelegraph {
 		return nil, fmt.Errorf("enemy %q: telegraph %v is below the minimum %v", def.ID, def.Telegraph(), MinTelegraph)
@@ -107,6 +107,11 @@ func NewBehaviour(def EnemyDef, clock Clock) (Behaviour, error) {
 			return nil, fmt.Errorf("enemy %q: roll needs a positive speed, got %v", def.ID, def.Speed)
 		}
 		return newRoll(def, clock), nil
+	case BehaviourFlyWave:
+		if def.Speed <= 0 {
+			return nil, fmt.Errorf("enemy %q: fly_wave needs a positive speed, got %v", def.ID, def.Speed)
+		}
+		return newFlyWave(def, clock), nil
 	}
 	return nil, fmt.Errorf("enemy %q: unknown behaviour %q", def.ID, def.Behaviour)
 }
