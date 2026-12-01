@@ -117,6 +117,8 @@ func sceneryKey(biome, kind string, col, row int) string {
 			return fmt.Sprintf("tile/cave/%d", (col+row*3)%3)
 		}
 		return "tile/outdoor/4"
+	case "sand":
+		return "tile/outdoor/5"
 	case "water_1", "water_2", "water_3":
 		return fmt.Sprintf("tile/outdoor/%d", 6+int(kind[len(kind)-1]-'1'))
 	case "floor":
