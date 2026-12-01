@@ -12,6 +12,16 @@ const (
 	// wall's top a little but a roll stops where it visibly bumps into one.
 	bristleconeFeetHalfWidth = 18.0
 	bristleconeFeetHeight    = 18.0
+
+	// bristleconeRollProgress is the least fraction of a roll step's wanted
+	// distance, measured along the roll's own direction, that must still get
+	// made for the step to count as unblocked. Once the Bristlecone sits
+	// flush against a wall, a roll aimed mostly along it keeps almost all of
+	// that projected distance (only the small into-wall sliver is clamped to
+	// nothing), so it stays comfortably above this fraction and the roll
+	// slides on; a roll stopped nearly head-on, or pinned in a corner, loses
+	// far more than this and counts as blocked.
+	bristleconeRollProgress = 0.9
 )
 
 // Bristlecone is the Bramble Thicket boss, in the world: where it stands, its
@@ -152,9 +162,9 @@ func (b *Bristlecone) Feed() bool {
 
 // Update steps the Bristlecone's phase script toward the critter at target
 // and moves it. The move slides along Walls and the Bristlecone's feet never
-// leave area; when a wall or area cuts a roll short, the script is told, so
-// the roll stops there and sheds its pinecones. A hungry Bristlecone or a
-// friend does nothing.
+// leave area; when a wall or area cuts a roll short enough to count as
+// blocked (see rollBlocked), the script is told, so the roll stops there and
+// sheds its pinecones. A hungry Bristlecone or a friend does nothing.
 func (b *Bristlecone) Update(target geom.Vec, area geom.Rect) {
 	if b.script == nil {
 		return
@@ -165,8 +175,28 @@ func (b *Bristlecone) Update(target geom.Vec, area geom.Rect) {
 	if b.Walls != nil {
 		next = b.Pos.Add(b.Walls.Slide(b.feetBox(), next.Sub(b.Pos)))
 	}
-	if cutShort(move, next.Sub(b.Pos)) {
+	if rollBlocked(move, next.Sub(b.Pos)) {
 		b.action = b.script.Blocked()
 	}
 	b.Pos = next
+}
+
+// rollBlocked reports whether made, the move actually achieved this step,
+// fell far enough short of wanted along wanted's own direction to count as a
+// genuine stop, rather than a wall the Bristlecone is sliding along. Once it
+// sits flush against a wall, a roll aimed mostly along that wall still wants
+// a small step into it every tick; Slide clamps that sliver to nothing on
+// the wall's axis but passes the rest, so made stays almost as long as
+// wanted when projected back onto wanted's direction. Only a roll that is
+// stopped near head-on, or pinned where both axes are blocked, loses more
+// than bristleconeRollProgress of that projection, which is what should make
+// it bump and shed.
+func rollBlocked(wanted, made geom.Vec) bool {
+	length := wanted.Len()
+	if length == 0 {
+		return false
+	}
+	dir := wanted.Normalized()
+	progress := made.X*dir.X + made.Y*dir.Y
+	return progress < length*bristleconeRollProgress
 }

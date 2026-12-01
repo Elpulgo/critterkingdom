@@ -248,3 +248,87 @@ func TestBristlecone_RollIntoAWallStopsAtTheWallShedsPineconesThenGoesDizzy(t *t
 		}
 	}
 }
+
+// bristleconeFlushWallTMJ is a 10 by 20 map of 16 px world tiles whose
+// column 6, covering x = 96..112 down every row, is solid: a wall tall
+// enough for the Bristlecone to roll alongside it for a good distance.
+const bristleconeFlushWallTMJ = `{
+	"orientation": "orthogonal",
+	"infinite": false,
+	"width": 10,
+	"height": 20,
+	"tilewidth": 128,
+	"tileheight": 128,
+	"tilesets": [
+		{"firstgid": 1, "name": "solid", "tilecount": 1}
+	],
+	"layers": [
+		{
+			"name": "collision",
+			"type": "tilelayer",
+			"width": 10,
+			"height": 20,
+			"data": [
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+				0, 0, 0, 0, 0, 0, 1, 0, 0, 0
+			]
+		}
+	]
+}`
+
+// TestBristlecone_ARollAlongAWallItAlreadySitsFlushAgainstKeepsSlidingNotShedAtOnce
+// is the regression for a Bristlecone that has already bumped a wall once
+// and sits flush against it. A later roll aimed mostly along that wall,
+// with only a small component back into it, must still cover a meaningful
+// distance: it should slide down the wall, not treat the wall-normal axis
+// being clamped to nothing as a bump and shed on the spot.
+func TestBristlecone_ARollAlongAWallItAlreadySitsFlushAgainstKeepsSlidingNotShedAtOnce(t *testing.T) {
+	m, err := world.LoadMap([]byte(bristleconeFlushWallTMJ))
+	if err != nil {
+		t.Fatalf("LoadMap: %v", err)
+	}
+	area := geom.Rect{Max: m.Size()}
+
+	// The Bristlecone's 36 px wide feet box at x = 78 spans x 60..96,
+	// already flush against the wall at x = 96: its east edge touches the
+	// wall exactly, with no gap left. The critter stands mostly south of
+	// it, only 5 px east, toward the wall, inside the 96 px notice range
+	// (distance ~85 px).
+	start := geom.Vec{X: 78, Y: 85}
+	critter := start.Add(geom.Vec{X: 5, Y: 85})
+	clock := &fakeClock{}
+	b := entity.NewBristlecone(start, clock.read, combat.PresetExplorer)
+	b.Walls = m.Collision
+
+	const tick = 16 * time.Millisecond
+	shed := false
+	for i := 0; i < 500 && !shed; i++ {
+		clock.now += tick
+		b.Update(critter, area)
+		shed = b.Stage() == combat.BristleconeShed
+	}
+	if !shed {
+		t.Fatalf("the Bristlecone never reached BristleconeShed within %v", clock.now)
+	}
+	if d := b.Pos.Sub(start).Len(); d < 40 {
+		t.Errorf("a roll flush against a wall, aimed mostly along it, moved only %.1f px before it shed its pinecones; want at least 40 px, sliding down the wall rather than bumping it at once", d)
+	}
+}
