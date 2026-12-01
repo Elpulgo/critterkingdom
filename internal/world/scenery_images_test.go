@@ -16,6 +16,7 @@ func TestSceneryKeyMapsAnimationAndBiomes(t *testing.T) {
 		{"village", "water_2", "tile/outdoor/7"},
 		{"village", "water_3", "tile/outdoor/8"},
 		{"cave", "path", "tile/cave/0"},
+		{"grotto", "path", "tile/cave/0"},
 		{"cave", "wall", "tile/cave/3"},
 		{"test", "wall", "tile/cave/3"},
 		{"house", "wall", "tile/indoor/2"},

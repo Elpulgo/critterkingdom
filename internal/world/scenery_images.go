@@ -113,7 +113,7 @@ func sceneryKey(biome, kind string, col, row int) string {
 	case "grass":
 		return fmt.Sprintf("tile/outdoor/%d", (col+row*3)%4)
 	case "path":
-		if biome == "cave" {
+		if biome == "cave" || biome == "grotto" {
 			return fmt.Sprintf("tile/cave/%d", (col+row*3)%3)
 		}
 		return "tile/outdoor/4"

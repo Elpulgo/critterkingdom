@@ -325,32 +325,75 @@ func TestShellGrotto_TheLockingRoomLocksOnEntryAndItsDoorsOpenOnceItsEnemiesAreD
 	walkTo(t, s, target, 1200)
 }
 
-// TestShellGrotto_EverySolidCellIsAWallNotARoofSoItRendersAsRockNotShingles
-// guards against the ground layer carrying the wrong tile type: a solid
-// cell must render as the grotto's rock wall, not a house roof.
-func TestShellGrotto_EverySolidCellIsAWallNotARoofSoItRendersAsRockNotShingles(t *testing.T) {
+// TestShellGrotto_GroundTileTypesMatchWhatTheCellShouldRender guards against
+// the ground layer carrying the wrong tile type: a solid cell must render as
+// the grotto's rock wall, not a house roof, and an open cell outside the
+// step room must not render as open water, so the step room reads as its own
+// distinct shallow-water room.
+func TestShellGrotto_GroundTileTypesMatchWhatTheCellShouldRender(t *testing.T) {
 	m := shellGrotto(t)
 	ground := m.TileLayer("ground")
 	if ground == nil {
 		t.Fatal("shell_grotto has no ground tile layer")
 	}
-	checked := 0
-	for row := 0; row < m.Rows; row++ {
-		for col := 0; col < m.Cols; col++ {
-			if !m.Collision.Solid(col, row) {
-				continue
-			}
-			tile, ok := m.Tile(ground.At(col, row))
-			if !ok {
-				t.Fatalf("solid cell (%d,%d): no ground tile", col, row)
-			}
-			checked++
-			if tile.Type != "wall" {
-				t.Errorf("solid cell (%d,%d) is ground type %q; want \"wall\"", col, row, tile.Type)
-			}
+	var stepRoom geom.Rect
+	for _, r := range m.Rooms() {
+		if r.ID == "step_room" {
+			stepRoom = r.Rect
 		}
 	}
-	if checked == 0 {
-		t.Fatal("no solid cells found; test cannot fail")
+	if stepRoom == (geom.Rect{}) {
+		t.Fatal("no step_room in the grotto")
+	}
+
+	isWater := func(tileType string) bool {
+		return tileType == "water_1" || tileType == "water_2" || tileType == "water_3"
+	}
+
+	for _, tc := range []struct {
+		name  string
+		match func(col, row int) bool
+		check func(t *testing.T, col, row int, tileType string)
+	}{
+		{
+			name:  "solid cells render as the rock wall, not a roof",
+			match: func(col, row int) bool { return m.Collision.Solid(col, row) },
+			check: func(t *testing.T, col, row int, tileType string) {
+				if tileType != "wall" {
+					t.Errorf("solid cell (%d,%d) is ground type %q; want \"wall\"", col, row, tileType)
+				}
+			},
+		},
+		{
+			name: "open cells outside the step room are not water",
+			match: func(col, row int) bool {
+				return !m.Collision.Solid(col, row) && !stepRoom.Contains(cellCentre(m, col, row))
+			},
+			check: func(t *testing.T, col, row int, tileType string) {
+				if isWater(tileType) {
+					t.Errorf("open cell (%d,%d) outside step_room is ground type %q; want dry floor", col, row, tileType)
+				}
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checked := 0
+			for row := 0; row < m.Rows; row++ {
+				for col := 0; col < m.Cols; col++ {
+					if !tc.match(col, row) {
+						continue
+					}
+					tile, ok := m.Tile(ground.At(col, row))
+					if !ok {
+						t.Fatalf("cell (%d,%d): no ground tile", col, row)
+					}
+					checked++
+					tc.check(t, col, row, tile.Type)
+				}
+			}
+			if checked == 0 {
+				t.Fatal("no matching cells found; test cannot fail")
+			}
+		})
 	}
 }
