@@ -75,7 +75,7 @@ PR 2 (Pebble Beach + Shell Grotto)
 PR 3 (Big Tree Roots)
 - [x] 7. Buzzy Bee enemy (`fly_wave` behaviour, 1 hp). (blocked by: 1)
   - Test: moves in a lazy wave toward the critter and never hurts before its telegraph (unit, fake clock).
-- [ ] 8. Big Tree (sleepy art, plain prop) beside Mayor Owl in the village, Roots warp behind a `shallow_water` brook; `tree_roots` map (push block + key-under-pot rooms, Buzzy Bees and Rolling Pinecones), Queen Grumblebee boss (wavy flight, honey-blob spit reusing the Grub's blob rules, rests on a root knot = vulnerable), rewards per Decision 10. (blocked by: 4, 7)
+- [x] 8. Big Tree (sleepy art, plain prop) beside Mayor Owl in the village, Roots warp behind a `shallow_water` brook; `tree_roots` map (push block + key-under-pot rooms, Buzzy Bees and Rolling Pinecones), Queen Grumblebee boss (wavy flight, honey-blob spit reusing the Grub's blob rules, rests on a root knot = vulnerable), rewards per Decision 10. (blocked by: 4, 7)
   - Test: the Roots warp is unreachable from the village spawns without the Splash Boots and reachable with them (integration, real map).
   - Test: boss script as task 4 (unit). Roots structure as task 4 (integration). Reward as task 6.
 
