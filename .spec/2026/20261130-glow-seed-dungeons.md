@@ -66,7 +66,7 @@ PR 1 (Woods + Bramble Thicket)
   - Test: first befriending gives a Glow Seed and the Splash Boots, a second one nothing (integration, `cmd/game` like `boss_test.go`).
 
 PR 2 (Pebble Beach + Shell Grotto)
-- [x] 5. Pebble Beach map (existing sand and sand/water tiles) reached from the Woods crossing; Grotto entrance. (blocked by: 4)
+- [ ] 5. Pebble Beach map (existing sand and sand/water tiles) reached from the Woods crossing; Grotto entrance. (blocked by: 4)
   - Test: none — warps and spawns covered by the existing map lint.
 - [ ] 6. Shell Grotto (dark, step tiles + shallow-water room), Cranky Crab boss (sideways scuttle charge, slow bubble spit, tired = vulnerable), rewards per Decision 10. Enemies reuse Sulky Slime and Grumpy Mushroom. (blocked by: 5)
   - Test: boss script as task 4 (unit). Grotto structure as task 4 (integration). Reward gives seed + Big Petal and raises max petals by one (integration).
@@ -117,3 +117,10 @@ Each drawing needs its manifest row (`assets-src/art_test.go`, `ui_art_test.go`)
 - A flat fraction can't fix this. At 0.5 the doorway cases slide correctly, but `TestBristlecone_RollIntoAWallStopsAtTheWallShedsPineconesThenGoesDizzy` sheds one tick late, because the last partial step into a head-on wall still makes more than 50%. Use a rule that tells the two cases apart, for example: blocked when the axis the wall clamped carries the larger share of `wanted` (head-on or a roll more than 45° into the wall), or when the projected progress falls below about 0.5 (corner or full stop). A roll that slides along a wall is still capped by `BristleconeRollMax`.
 - Add a test using the real map (or an equivalent wall with a doorway gap) where a Bristlecone flush against a wall rolls toward a target about 20 to 40° into it, such as (562,181) toward (528,128). It must roll ≥ 40 px before `BristleconeShed` and fail with the current 0.9 threshold.
 - Re-check (Decision 16): resolved. `rollBlocked` blocks when the clamped axis carries the larger share of the wanted move, or when progress along the roll is below 0.5. Otherwise it slides. It is Bristlecone-local; `cutShort`/`blockSlack` are unchanged. On the real map, flush at (562,181), it rolls 51 to 52 px toward (540,128), (528,128) and (515,128). Toward (500,128), about 49.5 degrees into the wall, it still sheds at once. Decision 16 asks for that, and it is not a softlock because a dizzy Bristlecone can be hit. A head-on bump at (562,120) and a corner roll at (654,224) both shed on the bump tick. The new real-map test fails with the old 0.9 rule (0.5 px).
+
+## Review feedback: Task 5
+
+- 🔴 `assets/maps/pebble_beach.tmj`: the open Grotto gap at the east edge (collision cells (15,5) and (15,6)) is an invisible wall. The critter walks into the visible opening and stops dead at the map bound (`walkableArea` clamp, `internal/world/scene.go`). Until task 6 places the Grotto warp, make both cells solid with rock decor like the rest of the column; task 6 reopens them. Optionally add a lint that every open border cell is covered by a warp rectangle.
+- 🟡 The `grotto_entrance` sign (cell 13,5) is walk-through and two cells from the gap. Set the collision cell under it, or move it onto the solid cliff shoulder at (15,4) or (15,7).
+- 🟡 `docs/PLAN.md:641`: the M6 "Now" note still calls the beach a "Pebble Beach placeholder"; update it to match the M8 note.
+- 🟢 The map's embedded tileset header (13/5/640) differs from its sibling maps (12/4/512). Grass `tuft` decor sits on sand. The music changed from "" to "meadow" without being mentioned.
