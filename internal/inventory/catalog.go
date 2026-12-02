@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 )
 
 // Name is an item's display name in each supported language.
@@ -27,13 +28,18 @@ type Item struct {
 	Snack bool `json:"snack"`
 }
 
-// entry is one element of items.json: the item and its ability, which the
-// catalog keeps apart from Item and answers through Catalog.Ability.
+// entry is one element of items.json: the item, its ability and its pickup
+// image, which the catalog keeps apart from Item and answers through
+// Catalog.Ability and Catalog.Pickups.
 type entry struct {
 	Item
 	// Ability is what holding the item lets the critter do: one of the
 	// Ability constants, or empty for none.
 	Ability string `json:"ability"`
+	// Pickup names the image the item is drawn with while it lies in the
+	// world, under sprites/ui/ without ".png", such as "icons/berry_64";
+	// empty for the pulsing star.
+	Pickup string `json:"pickup"`
 }
 
 // The item abilities an items.json entry may name. The behaviour behind each
@@ -58,6 +64,9 @@ type Catalog struct {
 	// abilities holds each item's ability by item id, without the items
 	// that have none.
 	abilities map[string]string
+	// pickups holds each item's pickup image by item id, without the items
+	// that have none.
+	pickups map[string]string
 }
 
 // ParseCatalog parses an items.json file: a JSON array of items. It rejects
@@ -72,6 +81,7 @@ func ParseCatalog(data []byte) (*Catalog, error) {
 		items:     make([]Item, len(entries)),
 		index:     make(map[string]int, len(entries)),
 		abilities: make(map[string]string),
+		pickups:   make(map[string]string),
 	}
 	for i, e := range entries {
 		it := e.Item
@@ -88,6 +98,9 @@ func ParseCatalog(data []byte) (*Catalog, error) {
 		c.index[it.ID] = i
 		if e.Ability != "" {
 			c.abilities[it.ID] = e.Ability
+		}
+		if e.Pickup != "" {
+			c.pickups[it.ID] = e.Pickup
 		}
 	}
 	return c, nil
@@ -130,6 +143,13 @@ func (c *Catalog) Item(id string) (Item, bool) {
 // "" for an item without one or not in the catalog.
 func (c *Catalog) Ability(id string) string {
 	return c.abilities[id]
+}
+
+// Pickups returns the pickup image of every item that has one, by item id:
+// the name of an image under sprites/ui/ without ".png", which the item is
+// drawn with while it lies in the world. The map is a copy.
+func (c *Catalog) Pickups() map[string]string {
+	return maps.Clone(c.pickups)
 }
 
 // Items returns every item in catalog order. The slice is a copy.
