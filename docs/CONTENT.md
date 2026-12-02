@@ -1,0 +1,286 @@
+# Adding content
+
+Most of Critter Kingdom is data: JSON files in `assets/data/`,
+`assets/critters.json`, Tiled maps in `assets/maps/` and exported art in
+`assets/sprites/`. This page says, file by file, how to add each kind of
+content, and which kinds still need a Go change. Every file under `assets/`
+is embedded into the game, so a new file is picked up by the next build with
+no code edit.
+
+[PLAN.md](PLAN.md) explains why: behaviours are code, stats are data.
+[ART-BIBLE.md](ART-BIBLE.md) says how to draw the art, and the
+[Maps](../README.md#maps) section of the README lists every map object and
+its properties.
+
+## Checking a change
+
+After any content change, run:
+
+```sh
+make test
+```
+
+The content lint in `internal/content` loads every embedded data file and
+reports each broken reference with the file, the entry and the name it could
+not find, for example `quest missing_hat step 1 (collect): item
+"grandmas_hatt" is not in the item catalog`. The map rules (warps, spawns,
+enemies, items and pots on a map, music) live beside it in
+`internal/assets/maps_lint_test.go`. A file that does not parse at all, or
+breaks a rule its own loader checks, fails the loader's test with an error
+naming the file and the entry. A new data format must be read by the lint
+too: `TestEmbeddedDataFiles_AreEachReadByTheLint` fails for any embedded
+`*.json` or `*.tmj` the lint does not read.
+
+A few tests pin the shipped content by name, for example the list of
+villagers with a dialogue file in
+`TestLoadDialogues_TheFourVillagersCanEachStartAConversationWhenNoConditionHolds`
+(`internal/assets/dialogues_test.go`) and the enemies on the meadow and the
+test room in `internal/assets/maps_lint_test.go`. When one of those fails
+because of the content you added, add your new id to its list.
+
+To see the change in the game, `make run`, or `make run ARGS='-map <name>'`
+to start on a given map.
+
+## An item
+
+Edit `assets/data/items.json`, one array entry per item:
+
+```json
+{"id": "lantern", "name": {"en": "Lantern", "sv": "Lykta"}, "icon": "lantern", "key": true, "ability": "light"}
+```
+
+| Field | Needed | Meaning |
+|---|---|---|
+| `id` | yes | Unique id, used by quests, maps, drops and saves. Never rename a shipped one: saves hold it |
+| `name` | yes | Display name, with both `en` and `sv` |
+| `icon` | yes | The picture the interface draws for the item (quest rewards, the sticker book's snack, Snack Time) |
+| `key` | no, false | A key item, such as a quest item. A key item is never offered in Snack Time |
+| `snack` | no, false | A critter may be offered it in Snack Time. The catalog needs at least three snacks |
+| `ability` | no | What holding it lets the critter do: `light`, `cut_bramble`, `wade` or `extra_petal` (see below) |
+| `pickup` | no | The image it is drawn with while it lies in the world: a PNG under `assets/sprites/ui/`, named without `.png`, for example `icons/berry_64` or `petal_full`. Without it the item is drawn as a pulsing star |
+
+The abilities:
+
+| `ability` | What holding the item does | Shipped item |
+|---|---|---|
+| `light` | Opens a `light` gate, as a firefly companion does | `lantern` |
+| `cut_bramble` | Cuts a `bramble` the critter paws; the item is not used up | `snippers` |
+| `wade` | Opens every `shallow_water` gate while it is held | `splash_boots` |
+| `extra_petal` | Raises the critter's petal maximum by one for each held | `big_petal` |
+
+Any other `ability` stops the catalog from loading, with an error naming the
+item. A new ability is code (see [What still needs code](#what-still-needs-code)).
+
+The `icon` is drawn by the vector icons in `internal/ui/icons.go` and, in
+Snack Time, by `internal/minigame/snacktime_draw.go`. An icon they do not
+draw shows a yellow star, or a plain disc in Snack Time; adding a picture
+there is code.
+
+Art: a `pickup` needs its PNG in `assets/sprites/ui/`, drawn as an SVG under
+`assets-src/sprites/ui/` and exported with `make art`. The lint reports an
+item whose `pickup` has no image. The game puts an item in the world through
+a map `item` object (`item_id`, optional `quest`), a pot's `holds`, an enemy
+or pot drop, a quest reward or a boss reward; the lint checks that each of
+those names an item of the catalog.
+
+## A quest
+
+Add one file, `assets/data/quests/<id>.json`. The loader reads every
+`*.json` in that folder, so nothing else lists it.
+
+```json
+{
+  "id": "missing_hat",
+  "giver": "grandma_hedgehog",
+  "title": {"en": "The Missing Hat", "sv": "Den försvunna hatten"},
+  "steps": [
+    {"type": "goto",    "target": "meadow",                 "icon": "footsteps"},
+    {"type": "collect", "item": "grandmas_hat", "count": 1, "icon": "hat"},
+    {"type": "talk",    "npc": "grandma_hedgehog",          "icon": "speech"}
+  ],
+  "reward": {"sticker": "hat_hero", "item": "cookie"}
+}
+```
+
+| Field | Needed | Meaning |
+|---|---|---|
+| `id` | yes | Unique across all quest files |
+| `giver` | yes | The villager who hands it out; must be a known villager placed on a map |
+| `main` | no, false | `true` makes it a main quest. At most one main and two side quests are active at once |
+| `title` | yes | Shown in the quest log, with both `en` and `sv` |
+| `steps` | yes | At least one step, done in order |
+| `reward` | no | `sticker` (a sticker id) and `item` (an item id), both optional |
+
+Step types and the fields each needs: `talk` (`npc`, optional `companion`, a
+species id, and `time`, `day` or `night`), `goto` (`target`, an embedded map
+name), `collect` (`item`, `count`), `deliver` (`item`, `npc`, `count`),
+`befriend` (`critter`, a species id), `find` (`target`), `puzzle` (`room`),
+`defeat` (`enemy`, an `enemies.json` id, `count`) and `clear` (`room`). A
+missing `count` is 1. `count_held: true` is allowed only on a first
+`collect` step, and counts the items already held when the quest starts.
+Every step takes an `icon`, the picture the tracker draws for it, from the
+icons `internal/ui/icons.go` draws (`footsteps`, `speech`, `hat`, `berry`,
+`cookie` and so on); another name shows a star.
+
+The quest starts from a dialogue: add a node to the giver's dialogue file
+with the action `{"startQuest": "<id>"}`, usually behind the condition
+`{"quest": "<id>", "is": "available"}`. Appendix A of [PLAN.md](PLAN.md#appendix-a-data-format-sketches)
+lists the conditions and actions. Any item the quest asks for must be
+somewhere the player can get it, for example a map `item` object with
+`"quest": "<id>"`, which shows only while the quest is active.
+
+No art is needed.
+
+## A villager with dialogue
+
+A villager is its art folder: the folders in `assets/sprites/npcs/` are the
+villagers, and the game loads every one of them. To add one with the id
+`<id>`:
+
+1. Art: draw the villager as parts in `assets-src/sprites/npcs/<id>.svg` and
+   its three portraits in `assets-src/sprites/portraits/<id>_neutral.svg`,
+   `<id>_happy.svg` and `<id>_sad.svg`, then run `make art`. That writes the
+   part sheet `assets/sprites/npcs/<id>/<id>.json` with one PNG per part, and
+   `assets/sprites/portraits/<id>_<face>.png`. The idle blink moves the
+   `eyes` part and the walk the `foot_left` and `foot_right` parts. The game
+   stops at start, naming the villager, when a part sheet or a portrait is
+   missing.
+2. Dialogue: add `assets/data/dialogue/<id>.json` with `"npc": "<id>"`. Each
+   `text` is a string table key, and a line's `face` picks the portrait
+   (`neutral`, `happy` or `sad`). The rules of a dialogue file are in
+   Appendix A of [PLAN.md](PLAN.md#appendix-a-data-format-sketches).
+3. Strings: add `npc.<id>.name` and every key the dialogue uses to both
+   `assets/data/strings/sv.json` and `assets/data/strings/en.json`.
+4. Map: place an `npc` object in the `objects` layer of a map, with the
+   string property `id` set to `<id>`. A rectangle is the area the villager
+   wanders in; a point makes it stand still.
+
+The lint reports a villager placed on a map without an art folder, an art
+folder without a dialogue file or without `npc.<id>.name` in both languages,
+and a quest naming a villager that is unknown or on no map.
+
+## Strings
+
+Every text the player reads goes through the string tables
+`assets/data/strings/sv.json` and `assets/data/strings/en.json`: one flat
+JSON object of key to text each. Add a key to both files: `make test` fails
+for a key that is in only one, or has empty text. Dialogue `text` values,
+villager names (`npc.<id>.name`) and habitat names (`habitat.<habitat>`) are
+keys. Item, critter, enemy and quest names are not: they sit in their own
+entry with `en` and `sv`. No art is needed.
+
+## A map
+
+1. Make the map in [Tiled](https://www.mapeditor.org/) with the tilesets in
+   `assets-src/tiles/` and save it as JSON to `assets/maps/<name>.tmj`. Every
+   `maps/*.tmj` is a map; nothing else lists it. Section 6.4 of [PLAN.md](PLAN.md) lists the
+   layers (`ground`, `decor`, `props`, `above`, `collision`, `objects`).
+2. Map properties, all optional: `music` (a loop in `assets/audio/music/`
+   without `.ogg`, such as `meadow`), `biome` and `dark` (bool).
+3. Objects in the `objects` layer: at least one `player_spawn`, `warp`s with
+   `target_map` and `target_spawn` (and a warp back on the other map),
+   `npc`, `enemy`, `item`, `spawn_zone`, `room`, `room_door`, `checkpoint`,
+   `gate`, `boss` and the puzzle pieces. The [Maps](../README.md#maps)
+   section of the README gives every object's properties and rules.
+
+Art: the tilesets `assets/tiles/tileset_*.png` and the props in
+`assets/sprites/props/` that the map uses must exist; a new tile sheet or
+prop kind is code (see below). `make test` checks that every warp leads to an
+existing map and spawn and can be walked to, that spawns, villagers,
+enemies, items and pots stand on open ground, and that the music is a
+shipped loop.
+
+## A critter species
+
+Edit `assets/critters.json`, one array entry per species:
+
+| Field | Needed | Meaning |
+|---|---|---|
+| `id` | yes | Unique id; also the sticker id |
+| `name`, `fact` | yes | Text with both `en` and `sv`; the fact is shown in the sticker book |
+| `habitat` | yes | Where it appears: spawn zones with the same `habitat`, such as `pond` or `meadow`. Needs `habitat.<habitat>` in both string tables |
+| `activeAt` | no | `["day"]`, `["night"]` or both; empty is any time |
+| `likes` | yes | The id of the snack item that befriends it; must be an item with `"snack": true` |
+| `rarity` | yes | `common`, `uncommon` or `rare` |
+| `sprite` | yes | `critters/<id>`, its art folder under `assets/sprites/` |
+| `ability` | no | What it does as a companion: `light`, `point` or `fetch` |
+| `needsFlag`, `needsCompanion`, `dailyVisitor` | no | Extra conditions for it to appear: a quest flag, a companion species, or only on days it is the daily visitor |
+
+Art: the parts in `assets-src/sprites/critters/<id>.svg` and the sticker in
+`assets-src/sprites/stickers/<id>.svg`, exported by `make art` to
+`assets/sprites/critters/<id>/` and `assets/sprites/stickers/<id>.png`.
+
+Map: a `spawn_zone` with its `habitat` on the village or the meadow, so the
+species can be met. `make test` reports a species without a sticker, a
+`likes` that is not a snack, a missing name, fact or habitat string, and a
+species no village or meadow zone can show.
+
+## An enemy
+
+Edit `assets/data/enemies.json`, one array entry per enemy kind:
+
+| Field | Needed | Meaning |
+|---|---|---|
+| `id` | yes | Unique id, used by map `enemy` objects and `defeat` steps |
+| `name` | yes | `en` and `sv` |
+| `sprite` | yes | `enemies/<id>`, its art folder under `assets/sprites/` |
+| `behaviour` | yes | One of `hop_toward`, `charge`, `puff`, `roll`, `fly_wave` |
+| `hp`, `damage`, `speed` | yes | Positive numbers; speed in world pixels per second (for `puff`, of its spores) |
+| `telegraphSeconds` | yes | The wind-up before each attack, at least 0.6 |
+| `drops` | no | `[{"item": "heart", "chance": 0.5}, ...]`: `heart` or an item id, chance in (0, 1] |
+| `littleExplorer` | no | `hp`, `damage` and `speed` to use on Little Explorer instead |
+
+Art: the parts in `assets-src/sprites/enemies/<id>.svg`, exported by
+`make art` to `assets/sprites/enemies/<id>/`. Map: an `enemy` object with
+the property `enemy` set to the id. Enemies never stand on a map whose
+`biome` is `village` or `house`.
+
+A new kind of movement is not data: see enemy behaviours below.
+
+## Pot drops
+
+Edit `assets/data/pots.json`. Its `drops` is what a pot without `holds`
+rolls when it is lifted, in the same form as an enemy's drops:
+
+```json
+{"drops": [{"item": "heart", "chance": 0.5}, {"item": "berry", "chance": 0.2}]}
+```
+
+Each `item` is `heart` or an item id, and each `chance` in (0, 1]. A pot
+object's `holds` (`heart` or an item id) overrides the table for that pot.
+No art is needed beyond a dropped item's `pickup`.
+
+## Boss rewards
+
+Edit `assets/data/bosses.json`, one entry per boss:
+
+```json
+{"id": "grumbling_grub", "rewards": {"items": ["glow_seed", "glow_hat"], "weapon": "sturdy_stick"}}
+```
+
+The first time the player befriends the boss it gives its sticker, one of
+each item in `items` in order, and the `weapon` when it is set. A boss with
+no entry gives only its sticker. The `id` must be a registered boss
+(`grumbling_grub`, `bristlecone`, `cranky_crab`, `queen_grumblebee`), each
+item an item of the catalog, and the weapon one combat knows (`stick`,
+`sturdy_stick`). An empty or repeated id, or an empty item, stops the file
+from loading; the lint reports the rest. Give an item an `ability`, such as
+`extra_petal`, to make a reward do something. No art is needed.
+
+## What still needs code
+
+These are behaviour, so they are Go. Each row names the file to edit.
+
+| Content | Go file |
+|---|---|
+| A new enemy behaviour (a new way to move or attack) | `internal/combat/behaviour.go` (`NewBehaviour`) and the `Behaviour` constants in `internal/combat/enemies.go` |
+| An enemy's per-id pose tweaks (how its parts squash or tilt in each phase) | `enemyImagePose` in `internal/world/creature_images.go` |
+| A new boss: its script, entity and registration | its script in `internal/combat` (like `grub.go`), its wrapper in `internal/entity`, and `bossKinds` in `internal/world/bosses.go`; its rewards are then data in `bosses.json` |
+| A new prop, tile sheet or puzzle kind | `propKeys`, the tile key tables and `WorldImageNames` in `internal/world/scenery_images.go`, and the puzzle pieces in `internal/world/puzzle.go` |
+| A new weapon or its damage | `weaponDamage` in `internal/combat/weapons.go` |
+| A new item ability | the `Ability` constants and `knownAbility` in `internal/inventory/catalog.go`, and what it does in `cmd/game` |
+| A new interface icon (quest step, reward or snack picture) | `internal/ui/icons.go` |
+| A new Snack Time snack picture | `drawSnack` in `internal/minigame/snacktime_draw.go` |
+| Which item opens a key door | `KeyItem` in `internal/session/session.go` |
+| Which item feeds a hungry boss | `bossSnack` in `cmd/game/main.go` |
+| The `heart` pickup | `heartDrop` in `internal/world/drops.go`, `heartHolds` in `internal/world/scene.go`, and `nonInventoryPickups` in `internal/content/lint_test.go` |
