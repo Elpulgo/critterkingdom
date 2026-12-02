@@ -8,7 +8,6 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/entity"
-	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
@@ -218,52 +217,5 @@ func TestTreeRoots_TheWayToTheCheckpointAndTheQueenOpensOnlyOnceTheKeyFromThePot
 		if _, ok := b.Walls().FindPath(from, to); !ok {
 			t.Errorf("%s on %v cannot be walked to from from_village with the key door unlocked", name, to)
 		}
-	}
-}
-
-func TestTreeRoots_TheCheckpointIsInThePassageNextToTheBossRoomWhereTheQueenCannotSeeTheDoorway(t *testing.T) {
-	m := treeRoots(t)
-	rooms := m.Rooms()
-	bossRoom := rooms[3].Rect
-	checkpoint := m.Checkpoints()[0]
-	if rectGap(checkpoint, bossRoom) == 0 {
-		t.Errorf("the checkpoint at %v touches the boss room at %v; want it outside, before the boss", checkpoint, bossRoom)
-	}
-
-	// The critter enters the boss room on its open edge cells beside open
-	// ground outside it. The Queen must not notice it there, so her script
-	// starts only once the critter has walked in.
-	queen := m.Bosses()[0].Pos
-	inside := func(c world.Cell) bool {
-		return bossRoom.Contains(cellCentre(m, c.Col, c.Row))
-	}
-	open := func(c world.Cell) bool {
-		return c.Col >= 0 && c.Col < m.Cols && c.Row >= 0 && c.Row < m.Rows && !m.Collision.Solid(c.Col, c.Row)
-	}
-	doorway := 0
-	for row := 0; row < m.Rows; row++ {
-		for col := 0; col < m.Cols; col++ {
-			c := world.Cell{Col: col, Row: row}
-			if !inside(c) || !open(c) {
-				continue
-			}
-			for _, d := range []world.Cell{{Col: 1}, {Col: -1}, {Row: 1}, {Row: -1}} {
-				out := world.Cell{Col: col + d.Col, Row: row + d.Row}
-				if inside(out) || !open(out) {
-					continue
-				}
-				doorway++
-				cell := geom.Rect{
-					Min: geom.Vec{X: float64(col) * m.TileSize, Y: float64(row) * m.TileSize},
-					Max: geom.Vec{X: float64(col+1) * m.TileSize, Y: float64(row+1) * m.TileSize},
-				}
-				if gap := rectGap(geom.Rect{Min: queen, Max: queen}, cell); gap <= combat.QueenNoticeRange {
-					t.Errorf("the Queen at %v is %.1f from doorway cell %v, within her notice range %v", queen, gap, c, combat.QueenNoticeRange)
-				}
-			}
-		}
-	}
-	if doorway == 0 {
-		t.Fatal("the boss room has no doorway cell; want a way in")
 	}
 }

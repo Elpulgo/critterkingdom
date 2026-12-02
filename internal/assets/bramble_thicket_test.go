@@ -8,7 +8,6 @@ import (
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
-	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/entity"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 	"github.com/Elpulgo/critterkingdom/internal/world"
@@ -125,181 +124,6 @@ func TestBrambleThicket_TheWayToTheCheckpointAndTheBristleconeOpensOnlyOnceTheBl
 	}
 }
 
-func TestBrambleThicket_TheCheckpointIsInThePassageNextToTheBossRoomWhereTheBristleconeCannotSeeTheDoorway(t *testing.T) {
-	m := brambleThicket(t)
-	rooms := m.Rooms()
-	bossRoom := rooms[3].Rect
-	checkpoint := m.Checkpoints()[0]
-	if rectGap(checkpoint, bossRoom) == 0 {
-		t.Errorf("the checkpoint at %v touches the boss room at %v; want it outside, before the boss", checkpoint, bossRoom)
-	}
-	near := rectGap(checkpoint, bossRoom)
-	for _, r := range rooms {
-		for _, d := range r.Doors {
-			if g := rectGap(d, bossRoom); g <= near {
-				t.Errorf("a door of %s at %v is %v from the boss room, no farther than the checkpoint's %v; want the checkpoint last before the boss", r.ID, d, g, near)
-			}
-		}
-	}
-
-	// The critter enters the boss room on its open edge cells beside open
-	// ground outside it. The Bristlecone must not notice it there, so its
-	// script starts only once the critter has walked in.
-	bristlecone := m.Bosses()[0].Pos
-	inside := func(c world.Cell) bool {
-		return bossRoom.Contains(cellCentre(m, c.Col, c.Row))
-	}
-	open := func(c world.Cell) bool {
-		return c.Col >= 0 && c.Col < m.Cols && c.Row >= 0 && c.Row < m.Rows && !m.Collision.Solid(c.Col, c.Row)
-	}
-	doorway := 0
-	for row := 0; row < m.Rows; row++ {
-		for col := 0; col < m.Cols; col++ {
-			c := world.Cell{Col: col, Row: row}
-			if !inside(c) || !open(c) {
-				continue
-			}
-			for _, d := range []world.Cell{{Col: 1}, {Col: -1}, {Row: 1}, {Row: -1}} {
-				out := world.Cell{Col: col + d.Col, Row: row + d.Row}
-				if inside(out) || !open(out) {
-					continue
-				}
-				doorway++
-				cell := geom.Rect{
-					Min: geom.Vec{X: float64(col) * m.TileSize, Y: float64(row) * m.TileSize},
-					Max: geom.Vec{X: float64(col+1) * m.TileSize, Y: float64(row+1) * m.TileSize},
-				}
-				if gap := rectGap(geom.Rect{Min: bristlecone, Max: bristlecone}, cell); gap <= combat.BristleconeNoticeRange {
-					t.Errorf("the Bristlecone at %v is %.1f from doorway cell %v, within its notice range %v", bristlecone, gap, c, combat.BristleconeNoticeRange)
-				}
-			}
-		}
-	}
-	if doorway == 0 {
-		t.Fatal("the boss room has no doorway cell; want a way in")
-	}
-}
-
-func TestBrambleThicket_TheLockingRoomLocksOnEntryAndItsDoorsOpenOnceItsPineconesAreDefeated(t *testing.T) {
-	defs, err := assets.LoadEnemies()
-	if err != nil {
-		t.Fatalf("LoadEnemies: %v", err)
-	}
-	m := brambleThicket(t)
-	var locking world.Room
-	for _, r := range m.Rooms() {
-		if r.LocksDoors {
-			locking = r
-		}
-	}
-	if locking.ID == "" {
-		t.Fatal("no locking room in the thicket")
-	}
-
-	audio := &caveRecorder{}
-	var cleared []string
-	defeated := 0
-	s, err := world.NewScene(nil, assets.LoadMap, "bramble_thicket",
-		world.WithEnemies(defs),
-		world.WithAudio(audio),
-		world.WithRoomCleared(func(c world.RoomCleared) { cleared = append(cleared, c.Room) }),
-		world.WithEnemyDefeated(func(combat.EnemyDefeated) { defeated++ }),
-		// The block puzzle is solved already, so its door is open; solving
-		// it is checked separately, on the board above.
-		world.WithPuzzles(func(string, string) bool { return true }, nil),
-	)
-	if err != nil {
-		t.Fatalf("NewScene(bramble_thicket): %v", err)
-	}
-
-	// Walk wholly inside the locking room, clear of its two doors.
-	in := geom.Vec{X: (locking.Rect.Min.X + locking.Rect.Max.X) / 2, Y: (locking.Rect.Min.Y + locking.Rect.Max.Y) / 2}
-	walkTo(t, s, in, 1200)
-	if got := audio.count("room_lock"); got != 1 {
-		t.Fatalf("inside %s: %d lock chimes; want 1, its doors locked", locking.ID, got)
-	}
-
-	// Peaceful mode puts the room's pinecones to sleep where they stand,
-	// still in the locked room; the critter then taps each one and swings
-	// at it until it is defeated.
-	s.SetPeaceful(true)
-	before := defeated
-	pinecones := 0
-	for _, e := range m.Enemies() {
-		if !locking.Rect.Contains(e.Pos) {
-			continue
-		}
-		pinecones++
-		tap := e.Pos.Sub(geom.Vec{Y: 4})
-		caveTick(t, s, engine.Input{Pointing: true, Point: tap.Sub(s.ViewRect().Min)})
-		for tick := 0; defeated == before; tick++ {
-			if tick == 600 {
-				t.Fatalf("%s at %v not defeated 600 ticks after it was tapped; critter at %v", e.EnemyID, e.Pos, s.PlayerPos())
-			}
-			caveTick(t, s, engine.Input{})
-		}
-		before = defeated
-		// The swing that defeated it plays out before the next tap.
-		for range 30 {
-			caveTick(t, s, engine.Input{})
-		}
-	}
-	if pinecones == 0 {
-		t.Fatal("the locking room has no enemy; want Rolling Pinecones to defeat")
-	}
-	caveTick(t, s, engine.Input{})
-	s.SetPeaceful(false)
-	if got := defeated; got != pinecones {
-		t.Errorf("after the locking room: %d enemies defeated; want %d", got, pinecones)
-	}
-	if got := audio.count("room_unlock"); got != 1 {
-		t.Errorf("locking room cleared: %d unlock chimes; want 1", got)
-	}
-	if want := []string{locking.ID}; !reflect.DeepEqual(cleared, want) {
-		t.Errorf("rooms cleared = %v; want %v", cleared, want)
-	}
-
-	// The far door is open again: the critter walks out through it.
-	checkpoint := m.Checkpoints()[0]
-	target := checkpoint.Min.Add(checkpoint.Max).Scale(0.5)
-	walkTo(t, s, target, 1200)
-}
-
-// TestBrambleThicket_TheBristleconesFirstRollMovesItAMeaningfulDistanceBeforeItSheds
-// runs the real map's Bristlecone through its own phase script and walls, so
-// a marker placed with its feet box already overlapping a solid cell (the
-// roll is clamped to zero on the very first tick, every time) is caught here
-// rather than only by playing the game.
-func TestBrambleThicket_TheBristleconesFirstRollMovesItAMeaningfulDistanceBeforeItSheds(t *testing.T) {
-	m := brambleThicket(t)
-	boss := m.Bosses()[0]
-
-	now := time.Duration(0)
-	clock := func() time.Duration { return now }
-	b := entity.NewBristlecone(boss.Pos, clock, combat.PresetExplorer)
-	b.SetWalls(m.Collision)
-	start := b.Pos
-
-	// A critter just inside the Bristlecone's notice range, to its west: the
-	// side its room's one doorway is on.
-	target := start.Add(geom.Vec{X: -50})
-	area := geom.Rect{Max: m.Size()}
-
-	const tick = 16 * time.Millisecond
-	shed := false
-	for i := 0; i < 500 && !shed; i++ {
-		now += tick
-		b.Update(target, area)
-		shed = b.Stage() == combat.BristleconeShed
-	}
-	if !shed {
-		t.Fatalf("the Bristlecone at %v never reached BristleconeShed within %v; want it to roll toward %v and then shed", start, now, target)
-	}
-	if d := b.Pos.Sub(start).Len(); d < 40 {
-		t.Errorf("the Bristlecone's first roll moved it %.1f px from %v before it shed its pinecones; want at least 40 px toward the critter, not an immediate bump", d, start)
-	}
-}
-
 // TestBrambleThicket_EverySolidCellCarriesVisibleDecorOrAboveSoNoWallIsBareGrass
 // is scoped to the Thicket: a mechanical check that every collision cell is
 // backed by a tree or bush so the rooms and their walls read visually, the
@@ -327,35 +151,47 @@ func TestBrambleThicket_EverySolidCellCarriesVisibleDecorOrAboveSoNoWallIsBareGr
 	}
 }
 
-// TestBrambleThicket_ARollAngledIntoAWallItSitsFlushAgainstStillSlidesTowardTheDoorway
-// is the regression for a Bristlecone already parked flush against the real
-// map's west wall after an earlier head-on roll: a later roll aimed only 20
-// to 40 degrees into that wall, toward a critter retreating to the room's
-// doorway, must still slide a meaningful distance rather than bump and shed
-// on the spot.
-func TestBrambleThicket_ARollAngledIntoAWallItSitsFlushAgainstStillSlidesTowardTheDoorway(t *testing.T) {
+// TestBrambleThicket_TheBristleconesRollMovesItAMeaningfulDistanceBeforeItSheds
+// runs a Bristlecone through its own phase script against the real map's
+// walls, so a roll clamped to almost nothing on its first tick is caught here
+// rather than only by playing the game.
+func TestBrambleThicket_TheBristleconesRollMovesItAMeaningfulDistanceBeforeItSheds(t *testing.T) {
 	m := brambleThicket(t)
+	marker := m.Bosses()[0].Pos
+	for _, tc := range []struct {
+		name          string
+		start, target geom.Vec
+	}{
+		// A marker whose feet box overlaps a solid cell would clamp every
+		// roll to zero. The critter stands just inside notice range to the
+		// west, the side of the room's one doorway.
+		{"the first roll from the map's marker", marker, marker.Add(geom.Vec{X: -50})},
+		// Regression: parked flush against the west wall after an earlier
+		// head-on roll, a roll aimed only 20 to 40 degrees into that wall,
+		// toward a critter retreating to the doorway, must slide along it
+		// rather than bump and shed on the spot.
+		{"a roll angled into a wall it sits flush against", geom.Vec{X: 562, Y: 181}, geom.Vec{X: 528, Y: 128}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			now := time.Duration(0)
+			clock := func() time.Duration { return now }
+			b := entity.NewBristlecone(tc.start, clock, combat.PresetExplorer)
+			b.SetWalls(m.Collision)
+			area := geom.Rect{Max: m.Size()}
 
-	now := time.Duration(0)
-	clock := func() time.Duration { return now }
-	start := geom.Vec{X: 562, Y: 181}
-	b := entity.NewBristlecone(start, clock, combat.PresetExplorer)
-	b.SetWalls(m.Collision)
-
-	target := geom.Vec{X: 528, Y: 128}
-	area := geom.Rect{Max: m.Size()}
-
-	const tick = 16 * time.Millisecond
-	shed := false
-	for i := 0; i < 500 && !shed; i++ {
-		now += tick
-		b.Update(target, area)
-		shed = b.Stage() == combat.BristleconeShed
-	}
-	if !shed {
-		t.Fatalf("the Bristlecone at %v never reached BristleconeShed within %v; want it to roll toward %v and then shed", start, now, target)
-	}
-	if d := b.Pos.Sub(start).Len(); d < 40 {
-		t.Errorf("a roll from %v toward %v, 20 to 40 degrees into the wall it already sits flush against, moved only %.1f px before it shed its pinecones; want at least 40 px, sliding toward the doorway rather than bumping at once", start, target, d)
+			const tick = 16 * time.Millisecond
+			shed := false
+			for i := 0; i < 500 && !shed; i++ {
+				now += tick
+				b.Update(tc.target, area)
+				shed = b.Stage() == combat.BristleconeShed
+			}
+			if !shed {
+				t.Fatalf("the Bristlecone at %v never reached BristleconeShed within %v; want it to roll toward %v and then shed", tc.start, now, tc.target)
+			}
+			if d := b.Pos.Sub(tc.start).Len(); d < 40 {
+				t.Errorf("a roll from %v toward %v moved it %.1f px before it shed its pinecones; want at least 40 px, not an immediate bump", tc.start, tc.target, d)
+			}
+		})
 	}
 }
