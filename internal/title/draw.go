@@ -55,6 +55,9 @@ const (
 	// labelSize is a button's word, such as a species' name.
 	labelSize   = 26
 	labelWeight = 600
+	// minSpeciesLabelSize is the smallest a species' name is shrunk to so
+	// that it fits its button; a test checks every name fits at this size.
+	minSpeciesLabelSize = 16
 	// nameSize is a critter's name on Continue and on a name button.
 	nameSize   = 34
 	nameWeight = 700
@@ -165,9 +168,9 @@ func (s *Scene) drawButton(screen *ebiten.Image, b Button, highlighted bool, u f
 		s.drawSlot(screen, in, s.model.Slots()[b.Index], u)
 	case ButtonSpecies:
 		id := avatar.Species()[b.Index]
-		pic, label := splitBottom(in, labelSize*u*1.3)
+		pic, label := speciesSplit(in, u)
 		s.drawPreview(screen, pic, id, "")
-		drawLabel(screen, s.text("ui.title.species."+id), s.labelFace, labelSize*u, label, cocoa)
+		drawLabelAtLeast(screen, s.text("ui.title.species."+id), s.labelFace, labelSize*u, minSpeciesLabelSize*u, label, cocoa)
 	case ButtonCoat:
 		drawSwatch(screen, in, avatar.Coats(s.model.ChosenSpecies())[b.Index])
 	case ButtonName:
@@ -310,6 +313,12 @@ func centred(r geom.Rect, w, h float64) geom.Rect {
 // drawLabel draws s centred in r in face at size screen pixels, made
 // smaller when it is too wide or too tall for r.
 func drawLabel(screen *ebiten.Image, s string, face *text.GoTextFace, size float64, r geom.Rect, clr color.Color) {
+	drawLabelAtLeast(screen, s, face, size, 0, r, clr)
+}
+
+// drawLabelAtLeast is drawLabel that never makes s smaller than minSize
+// screen pixels, even when it then sticks out of r.
+func drawLabelAtLeast(screen *ebiten.Image, s string, face *text.GoTextFace, size, minSize float64, r geom.Rect, clr color.Color) {
 	w, h := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y
 	if s == "" || w <= 0 || h <= 0 {
 		return
@@ -321,8 +330,15 @@ func drawLabel(screen *ebiten.Image, s string, face *text.GoTextFace, size float
 	if lh := engine.LineHeight(face); lh > h {
 		face.Size *= h / lh
 	}
+	face.Size = math.Max(face.Size, minSize)
 	top := (r.Min.Y+r.Max.Y)/2 - engine.LineHeight(face)/2
 	engine.DrawText(screen, s, face, (r.Min.X+r.Max.X)/2, top, text.AlignCenter, clr)
+}
+
+// speciesSplit splits in, the inside of a species button at unit u, into
+// the critter's preview and the strip its name is drawn in below it.
+func speciesSplit(in geom.Rect, u float64) (pic, label geom.Rect) {
+	return splitBottom(in, labelSize*u*1.3)
 }
 
 // splitBottom splits r into the part above a strip h high at its bottom,
