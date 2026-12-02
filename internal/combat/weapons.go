@@ -25,3 +25,10 @@ func WeaponDamage(id string) int {
 	}
 	return 1
 }
+
+// KnownWeapon reports whether id is a weapon combat gives its own damage,
+// such as WeaponStick or WeaponSturdyStick.
+func KnownWeapon(id string) bool {
+	_, ok := weaponDamage[id]
+	return ok
+}

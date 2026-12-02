@@ -36,7 +36,7 @@ func befriendBossIn(t *testing.T, play *session.Session, room string) ([]string,
 	t.Helper()
 	device := &soundDevice{}
 	var scene *world.Scene
-	opts := append(bossOptions(play, audio.NewManager(device), func() { scene.GrowMaxPetals() }),
+	opts := append(bossOptions(play, shippedBossRewards(t), audio.NewManager(device), func() { scene.GrowMaxPetals() }),
 		world.WithPeaceful(), world.WithStartAt(geom.Vec{X: 128, Y: 64}),
 		world.WithMaxPetals(startPetals(play)))
 	scene, err := world.NewScene(nil, assets.LoadMap, room, opts...)

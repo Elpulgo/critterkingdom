@@ -1,0 +1,6 @@
+[
+  {"id": "grumbling_grub", "rewards": {"items": ["glow_seed", "glow_hat"], "weapon": "sturdy_stick"}},
+  {"id": "bristlecone", "rewards": {"items": ["glow_seed", "splash_boots"]}},
+  {"id": "cranky_crab", "rewards": {"items": ["glow_seed", "big_petal"]}},
+  {"id": "queen_grumblebee", "rewards": {"items": ["glow_seed", "big_petal"]}}
+]

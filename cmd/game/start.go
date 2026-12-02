@@ -31,6 +31,9 @@ type playthroughs struct {
 	startMap string
 	quests   []quest.Definition
 	items    *inventory.Catalog
+	// rewards are what each boss hands over when first befriended, by
+	// boss id.
+	rewards map[string]combat.BossReward
 	// opts are the world options every playthrough shares; start adds the
 	// ones that need the playthrough's session and critter.
 	opts []world.Option
@@ -198,7 +201,7 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 		world.WithOpenGates(gateOpen(play, p.species)),
 		world.WithQuestDone(questDone(play)),
 	)
-	opts = append(opts, bossOptions(play, p.sound, func() { scene.GrowMaxPetals() })...)
+	opts = append(opts, bossOptions(play, p.rewards, p.sound, func() { scene.GrowMaxPetals() })...)
 	opts = append(opts, fightOptions(play)...)
 	scene, err = startScene(p.font, loaded, opts)
 	if err != nil {

@@ -72,24 +72,6 @@ const befriendSound = "befriend"
 // hands over its rewards, on the first befriending only.
 const rewardSound = "chest"
 
-// bossReward is what a boss hands over the first time it is befriended: 1 of
-// each catalog item in items, then 1 of the first catalog item with each
-// ability in abilities, and the weapon when not empty.
-type bossReward struct {
-	items     []string
-	abilities []string
-	weapon    string
-}
-
-// bossRewards are the rewards of each boss, by boss id. A boss not listed
-// gives only its sticker.
-var bossRewards = map[string]bossReward{
-	"grumbling_grub":   {items: []string{"glow_seed", "glow_hat"}, weapon: "sturdy_stick"},
-	"bristlecone":      {items: []string{"glow_seed", "splash_boots"}},
-	"cranky_crab":      {items: []string{"glow_seed"}, abilities: []string{inventory.AbilityExtraPetal}},
-	"queen_grumblebee": {items: []string{"glow_seed"}, abilities: []string{inventory.AbilityExtraPetal}},
-}
-
 // bossSnack is the item the critter feeds a hungry boss, taken from the
 // inventory when the player holds one.
 const bossSnack = "berry"
@@ -140,6 +122,10 @@ func main() {
 		log.Fatal(err)
 	}
 	items, err := assets.LoadItems()
+	if err != nil {
+		log.Fatal(err)
+	}
+	bossRewards, err := assets.LoadBossRewards()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -203,6 +189,7 @@ func main() {
 		startMap: opts.startMap,
 		quests:   quests,
 		items:    items,
+		rewards:  bossRewards,
 		opts:     sceneOpts,
 		species:  species,
 		stickers: stickers,
@@ -383,21 +370,22 @@ func showCompanion(scene *world.Scene, play *session.Session, species []critter.
 // bossOptions returns the scene options that befriend a boss in play:
 // feeding it takes a bossSnack when the player holds one, and is no less a
 // befriending without. Befriending it unlocks its sticker together with its
-// bossRewards, reaching one save point, and plays befriendSound on sound,
-// which may be nil; when the sticker was new and the boss has rewards, so
-// they were handed over, rewardSound follows, and growMaxPetals, which may
+// rewards, by boss id, reaching one save point, and plays befriendSound on
+// sound, which may be nil; when the sticker was new and the boss has rewards,
+// so they were handed over, rewardSound follows, and growMaxPetals, which may
 // also be nil, is called once for each item with ability
-// inventory.AbilityExtraPetal they added to the inventory. A sticker already
-// unlocked gives nothing again.
-func bossOptions(play *session.Session, sound fanfare, growMaxPetals func()) []world.Option {
+// inventory.AbilityExtraPetal they added to the inventory. A boss without
+// rewards gives only its sticker, and a sticker already unlocked gives
+// nothing again.
+func bossOptions(play *session.Session, rewards map[string]combat.BossReward, sound fanfare, growMaxPetals func()) []world.Option {
 	return []world.Option{
 		world.WithBossFed(func() bool {
 			return play.Spend(bossSnack)
 		}),
 		world.WithBossBefriended(func(ev world.BossBefriended) {
-			reward, hasReward := bossRewards[ev.Boss]
+			reward, hasReward := rewards[ev.Boss]
 			petals := play.Inventory().CountWith(inventory.AbilityExtraPetal)
-			newSticker := play.Befriend(ev.Sticker, rewardItems(play, reward), reward.weapon)
+			newSticker := play.Befriend(ev.Sticker, reward.Items, reward.Weapon)
 			if growMaxPetals != nil {
 				for range play.Inventory().CountWith(inventory.AbilityExtraPetal) - petals {
 					growMaxPetals()
@@ -412,19 +400,6 @@ func bossOptions(play *session.Session, sound fanfare, growMaxPetals func()) []w
 			}
 		}),
 	}
-}
-
-// rewardItems returns the item ids reward hands over in play: its items,
-// then for each of its abilities the first catalog item that has it. An
-// ability no catalog item has adds nothing.
-func rewardItems(play *session.Session, reward bossReward) []string {
-	items := append([]string(nil), reward.items...)
-	for _, a := range reward.abilities {
-		if id, ok := play.Inventory().ItemWith(a); ok {
-			items = append(items, id)
-		}
-	}
-	return items
 }
 
 // fightOptions returns the scene options that report the fights in a scene to
