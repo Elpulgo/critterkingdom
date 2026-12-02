@@ -38,7 +38,9 @@ const (
 	Zapbug       = "zapbug"
 )
 
-// species lists the playable species in the order the title shows them.
+// species lists the twelve playable species in the order the title shows
+// them: the three critters, the two horses, the three dolls and the four
+// little monsters.
 var species = []string{Fox, Bunny, Hedgehog, Horse, Pony, DollStar, DollDancer, DollExplorer, Emberpup, Puddlefin, Leafling, Zapbug}
 
 // Coats shared by every species after its own ART-BIBLE coat.
@@ -82,8 +84,9 @@ var coats = map[string][]Swatch{
 // same in Swedish and English.
 var presetNames = []string{"Pip", "Nova", "Sol", "Mio", "Tuva", "Luna", "Kotte", "Bus"}
 
-// Species returns the playable species ids in the order the title shows
-// them, the fox first.
+// Species returns the ids of the twelve playable species in the order the
+// title shows them: fox, bunny, hedgehog, horse, pony, doll_star,
+// doll_dancer, doll_explorer, emberpup, puddlefin, leafling and zapbug.
 func Species() []string {
 	return append([]string(nil), species...)
 }
