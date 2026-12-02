@@ -24,16 +24,18 @@ type Swatch struct {
 
 // The species ids, as stored in save.Critter.Species.
 const (
-	Fox      = "fox"
-	Bunny    = "bunny"
-	Hedgehog = "hedgehog"
-	Horse    = "horse"
-	Pony     = "pony"
-	DollStar = "doll_star"
+	Fox          = "fox"
+	Bunny        = "bunny"
+	Hedgehog     = "hedgehog"
+	Horse        = "horse"
+	Pony         = "pony"
+	DollStar     = "doll_star"
+	DollDancer   = "doll_dancer"
+	DollExplorer = "doll_explorer"
 )
 
 // species lists the playable species in the order the title shows them.
-var species = []string{Fox, Bunny, Hedgehog, Horse, Pony, DollStar}
+var species = []string{Fox, Bunny, Hedgehog, Horse, Pony, DollStar, DollDancer, DollExplorer}
 
 // Coats shared by every species after its own ART-BIBLE coat.
 var (
@@ -53,6 +55,10 @@ var coats = map[string][]Swatch{
 	// A doll's coat is her outfit: the dress and shoes. Her skin, hair and
 	// eyes are drawn off this blend, so they keep their colours.
 	DollStar: {{ID: "blue", Fur: rgb(0x0099db), Outline: rgb(0x124e89)}, grey, pink, yellow},
+	// The dancer's coat is her leotard, tutu and slippers; the explorer's
+	// is her shirt and shorts (her boots and backpack are brown leather).
+	DollDancer:   {{ID: "plum", Fur: rgb(0xb55088), Outline: rgb(0x68386c)}, grey, pink, yellow},
+	DollExplorer: {{ID: "green", Fur: rgb(0x3e8948), Outline: rgb(0x265c42)}, grey, pink, yellow},
 }
 
 // presetNames are names a child can tap instead of typing one. They read the

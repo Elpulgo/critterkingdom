@@ -1,0 +1,276 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="256" viewBox="0 0 768 256">
+  <!-- Explorer, a playable outdoor doll and an original character of this game, built on Star's doll body (the
+       same round head, ears, legs and pivots): peach #e8b796 skin (#c28569 outline) with freckles, ginger #f77622
+       hair (#be4a2f outline) in two short braids with yellow #fee761 ties, a wide sand #ead4aa sun hat (#b86f50
+       outline) with a brown #733e39 band, a green short-sleeved shirt with two pockets, a brown belt with a
+       yellow buckle, green shorts, and brown boots (#733e39, #3e2731 outline) over white socks. The shirt and
+       shorts are her coat: #3e8948 with a #265c42 outline, recoloured in every other coat. Her skin, hair, hat,
+       belt, boots, socks and eyes keep their colours. The hair is its own parts (hair, the fringe and sun hat in
+       front of the head, and hair_back, the hair and braids behind it), outside the coat's parts. Her ears are
+       skin, and her tail is the brown backpack on her back (#b86f50, #733e39 outline), so both keep their
+       colours too; her arms are skin, drawn in the body with the shirt.
+       Three 32 by 32 world px views (256 by 256 px at 8 px per world pixel)
+       side by side, left to right: down, up, side (facing right; the engine
+       mirrors it for left). Every <view>_<part> object is one part make art
+       exports; <view>_<part>_pivot circles mark the point a part turns
+       about and <view>_feet marks the ground point under the feet. Parts are
+       listed back to front. The spare eyes (eyes_closed, eyes_happy) sit
+       under the open eyes; the rig shows them in place of the eyes. -->
+
+  <!-- Down view (facing the camera): x 0 to 256 -->
+  <g id="view_down">
+    <!-- Hair behind the head and a short braid on each side with a yellow tie; sways about the neck -->
+    <g id="down_hair_back">
+      <ellipse cx="128" cy="104" rx="52" ry="48" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="78" cy="142" rx="11" ry="12" fill="#f77622" stroke="#be4a2f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="74" cy="162" rx="10" ry="11" fill="#f77622" stroke="#be4a2f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="72" cy="178" r="5" fill="#fee761" stroke="#feae34" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 72 182 L 66 196 L 78 196 Z" fill="#f77622" stroke="#be4a2f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="178" cy="142" rx="11" ry="12" fill="#f77622" stroke="#be4a2f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="182" cy="162" rx="10" ry="11" fill="#f77622" stroke="#be4a2f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="184" cy="178" r="5" fill="#fee761" stroke="#feae34" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 184 182 L 178 196 L 190 196 Z" fill="#f77622" stroke="#be4a2f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- The backpack on her back, peeking out over her shoulders; sways about the shoulders -->
+    <g id="down_tail">
+      <path d="M 94 154 C 94 140 162 140 162 154 L 164 190 L 92 190 Z" fill="#b86f50" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Legs with white socks and brown boots (viewer's left, then right), under the shorts -->
+    <g id="down_foot_left">
+      <path d="M 106 206 L 106 222 L 120 222 L 120 206 Z" fill="#e8b796" stroke="#c28569" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 104 216 L 122 216 L 122 224 L 104 224 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 102 224 L 124 224 L 126 234 C 126 238 98 238 98 234 Z" fill="#733e39" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="down_foot_right">
+      <path d="M 136 206 L 136 222 L 150 222 L 150 206 Z" fill="#e8b796" stroke="#c28569" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 134 216 L 152 216 L 152 224 L 134 224 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 132 224 L 154 224 L 158 234 C 158 238 130 238 130 234 Z" fill="#733e39" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Green shirt with short sleeves, a collar, two pockets and the backpack's straps, a brown belt, green
+         shorts, and her skin arms hanging beside them; squashes about the bottom centre -->
+    <g id="down_body">
+      <path d="M 100 166 C 94 178 90 188 88 198" fill="none" stroke="#c28569" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 100 166 C 94 178 90 188 88 198" fill="none" stroke="#e8b796" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 156 166 C 162 178 166 188 168 198" fill="none" stroke="#c28569" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 156 166 C 162 178 166 188 168 198" fill="none" stroke="#e8b796" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="100" cy="162" rx="11" ry="12" fill="#3e8948" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="156" cy="162" rx="11" ry="12" fill="#3e8948" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 96 194 L 160 194 L 162 210 L 132 210 L 128 202 L 124 210 L 94 210 Z" fill="#3e8948" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 104 150 L 152 150 C 158 164 160 180 158 194 L 98 194 C 96 180 98 164 104 150 Z" fill="#3e8948" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 112 150 L 128 160 L 118 166 Z M 144 150 L 128 160 L 138 166 Z" fill="#3e8948" stroke="#265c42" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 114 170 L 124 170 L 124 180 L 114 180 Z M 132 170 L 142 170 L 142 180 L 132 180 Z" fill="none" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 108 152 L 106 190 M 148 152 L 150 190" fill="none" stroke="#733e39" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 98 190 L 158 190 L 158 198 L 98 198 Z" fill="#733e39" stroke="#3e2731" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 122 188 L 134 188 L 134 200 L 122 200 Z" fill="#fee761" stroke="#feae34" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Small round ears beside the face (viewer's left, then right), behind it -->
+    <g id="down_ear_left">
+      <ellipse cx="80" cy="114" rx="10" ry="13" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="down_ear_right">
+      <ellipse cx="176" cy="114" rx="10" ry="13" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Round face with freckles, rosy cheeks and a wide smile (eyes are their own parts); turns about the neck -->
+    <g id="down_head">
+      <ellipse cx="128" cy="108" rx="48" ry="44" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="96" cy="128" rx="9" ry="6" fill="#f6757a"/>
+      <ellipse cx="160" cy="128" rx="9" ry="6" fill="#f6757a"/>
+      <circle cx="92" cy="120" r="2" fill="#c28569"/>
+      <circle cx="100" cy="122" r="2" fill="#c28569"/>
+      <circle cx="156" cy="122" r="2" fill="#c28569"/>
+      <circle cx="164" cy="120" r="2" fill="#c28569"/>
+      <path d="M 116 130 Q 128 142 140 130" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Side-swept ginger fringe under a wide sand sun hat with a brown band, in front of the head -->
+    <g id="down_hair">
+      <path d="M 82 106 C 80 88 96 76 128 76 C 158 76 176 88 174 106 C 162 94 142 90 122 96 C 106 100 94 102 82 106 Z" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="128" cy="78" rx="70" ry="14" fill="#ead4aa" stroke="#b86f50" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 94 76 C 94 40 162 40 162 76 Z" fill="#ead4aa" stroke="#b86f50" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 95 62 L 161 62 L 162 74 L 94 74 Z" fill="#733e39" stroke="#3e2731" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare closed eyes for the blink; sits under the open eyes so only the open eyes show here -->
+    <g id="down_eyes_closed">
+      <path d="M 100 112 Q 108 118 116 112" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 140 112 Q 148 118 156 112" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy eyes; sits under the open eyes as well -->
+    <g id="down_eyes_happy">
+      <path d="M 100 114 Q 108 102 116 114" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 140 114 Q 148 102 156 114" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlight dots -->
+    <g id="down_eyes">
+      <ellipse cx="108" cy="110" rx="10" ry="13" fill="#181425"/>
+      <circle cx="104" cy="104" r="4" fill="#ffffff"/>
+      <ellipse cx="148" cy="110" rx="10" ry="13" fill="#181425"/>
+      <circle cx="144" cy="104" r="4" fill="#ffffff"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="down_feet" cx="128" cy="240" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="128" cy="216" r="2" fill="#e43b44"/>
+    <circle id="down_head_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="down_hair_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="down_hair_back_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="down_tail_pivot" cx="128" cy="152" r="2" fill="#e43b44"/>
+    <circle id="down_ear_left_pivot" cx="84" cy="114" r="2" fill="#e43b44"/>
+    <circle id="down_ear_right_pivot" cx="172" cy="114" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Up view (seen from behind): x 256 to 512 -->
+  <g id="view_up" transform="translate(256, 0)">
+    <!-- Legs with white socks and brown boots (viewer's left, then right) -->
+    <g id="up_foot_left">
+      <path d="M 106 206 L 106 222 L 120 222 L 120 206 Z" fill="#e8b796" stroke="#c28569" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 104 216 L 122 216 L 122 224 L 104 224 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 102 224 L 124 224 L 126 234 C 126 238 98 238 98 234 Z" fill="#733e39" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="up_foot_right">
+      <path d="M 136 206 L 136 222 L 150 222 L 150 206 Z" fill="#e8b796" stroke="#c28569" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 134 216 L 152 216 L 152 224 L 134 224 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 132 224 L 154 224 L 158 234 C 158 238 130 238 130 234 Z" fill="#733e39" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- The shirt, belt and shorts from behind with her skin arms hanging beside them -->
+    <g id="up_body">
+      <path d="M 100 166 C 94 178 90 188 88 198" fill="none" stroke="#c28569" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 100 166 C 94 178 90 188 88 198" fill="none" stroke="#e8b796" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 156 166 C 162 178 166 188 168 198" fill="none" stroke="#c28569" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 156 166 C 162 178 166 188 168 198" fill="none" stroke="#e8b796" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="100" cy="162" rx="11" ry="12" fill="#3e8948" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="156" cy="162" rx="11" ry="12" fill="#3e8948" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 96 194 L 160 194 L 162 210 L 132 210 L 128 202 L 124 210 L 94 210 Z" fill="#3e8948" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 104 150 L 152 150 C 158 164 160 180 158 194 L 98 194 C 96 180 98 164 104 150 Z" fill="#3e8948" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 98 190 L 158 190 L 158 198 L 98 198 Z" fill="#733e39" stroke="#3e2731" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Back of the head: skin, all but hidden by the hair in front of it -->
+    <g id="up_head">
+      <ellipse cx="128" cy="108" rx="48" ry="44" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Hair from behind with both braids, under the back of the sun hat -->
+    <g id="up_hair">
+      <ellipse cx="128" cy="104" rx="52" ry="48" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 128 84 L 128 148" fill="none" stroke="#be4a2f" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="78" cy="142" rx="11" ry="12" fill="#f77622" stroke="#be4a2f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="74" cy="162" rx="10" ry="11" fill="#f77622" stroke="#be4a2f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="72" cy="178" r="5" fill="#fee761" stroke="#feae34" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 72 182 L 66 196 L 78 196 Z" fill="#f77622" stroke="#be4a2f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="178" cy="142" rx="11" ry="12" fill="#f77622" stroke="#be4a2f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="182" cy="162" rx="10" ry="11" fill="#f77622" stroke="#be4a2f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="184" cy="178" r="5" fill="#fee761" stroke="#feae34" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 184 182 L 178 196 L 190 196 Z" fill="#f77622" stroke="#be4a2f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="128" cy="78" rx="70" ry="14" fill="#ead4aa" stroke="#b86f50" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 94 76 C 94 40 162 40 162 76 Z" fill="#ead4aa" stroke="#b86f50" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 95 62 L 161 62 L 162 74 L 94 74 Z" fill="#733e39" stroke="#3e2731" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Small round ears poking out of the hair (viewer's left, then right) -->
+    <g id="up_ear_left">
+      <ellipse cx="74" cy="114" rx="10" ry="13" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="up_ear_right">
+      <ellipse cx="182" cy="114" rx="10" ry="13" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- The backpack on her back with its flap, a pocket and a yellow buckle; sways about the shoulders -->
+    <g id="up_tail">
+      <path d="M 96 160 C 96 152 160 152 160 160 L 162 200 C 162 206 94 206 94 200 Z" fill="#b86f50" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 96 162 C 96 154 160 154 160 162 L 160 176 C 140 182 116 182 96 176 Z" fill="#b86f50" stroke="#733e39" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 110 186 L 146 186 L 146 198 L 110 198 Z" fill="none" stroke="#733e39" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 122 174 L 134 174 L 134 186 L 122 186 Z" fill="#fee761" stroke="#feae34" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="up_feet" cx="128" cy="240" r="2" fill="#262b44"/>
+    <circle id="up_body_pivot" cx="128" cy="216" r="2" fill="#e43b44"/>
+    <circle id="up_head_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="up_hair_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="up_tail_pivot" cx="128" cy="156" r="2" fill="#e43b44"/>
+    <circle id="up_ear_left_pivot" cx="78" cy="114" r="2" fill="#e43b44"/>
+    <circle id="up_ear_right_pivot" cx="178" cy="114" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Side view (facing right): x 512 to 768 -->
+  <g id="view_side" transform="translate(512, 0)">
+    <!-- Hair behind the head and the braid hanging at the back with its yellow tie; sways about the neck -->
+    <g id="side_hair_back">
+      <ellipse cx="120" cy="102" rx="50" ry="50" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="82" cy="140" rx="11" ry="12" fill="#f77622" stroke="#be4a2f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="78" cy="160" rx="10" ry="11" fill="#f77622" stroke="#be4a2f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="76" cy="176" r="5" fill="#fee761" stroke="#feae34" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 76 180 L 70 194 L 82 194 Z" fill="#f77622" stroke="#be4a2f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- The backpack behind her back; sways about the shoulders -->
+    <g id="side_tail">
+      <path d="M 82 156 C 82 148 108 148 110 156 L 112 196 C 112 202 80 202 78 196 Z" fill="#b86f50" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 82 158 C 82 152 108 152 108 158 L 108 172 C 98 176 90 176 82 172 Z" fill="#b86f50" stroke="#733e39" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Far leg, behind the shorts, its boot pointing forward -->
+    <g id="side_foot_left">
+      <path d="M 108 206 L 108 222 L 122 222 L 122 206 Z" fill="#e8b796" stroke="#c28569" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 106 216 L 124 216 L 124 224 L 106 224 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 104 224 L 126 224 C 134 224 140 230 138 236 L 104 236 Z" fill="#733e39" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- The shirt, belt and shorts in profile with a pocket and the backpack's strap, her far arm behind and her
+         near arm in front -->
+    <g id="side_body">
+      <path d="M 134 166 C 142 178 146 188 146 198" fill="none" stroke="#c28569" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 134 166 C 142 178 146 188 146 198" fill="none" stroke="#e8b796" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 102 194 L 152 194 L 154 210 L 100 210 Z" fill="#3e8948" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 108 150 L 146 150 C 152 164 154 180 152 194 L 104 194 C 102 180 102 164 108 150 Z" fill="#3e8948" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 134 168 L 146 168 L 146 178 L 134 178 Z" fill="none" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 120 150 C 118 162 114 176 110 188" fill="none" stroke="#733e39" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 104 190 L 152 190 L 152 198 L 104 198 Z" fill="#733e39" stroke="#3e2731" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 122 166 C 128 178 130 188 128 198" fill="none" stroke="#c28569" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 122 166 C 128 178 130 188 128 198" fill="none" stroke="#e8b796" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="122" cy="162" rx="11" ry="12" fill="#3e8948" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Near leg, in front of the shorts -->
+    <g id="side_foot_right">
+      <path d="M 130 206 L 130 222 L 144 222 L 144 206 Z" fill="#e8b796" stroke="#c28569" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 128 216 L 146 216 L 146 224 L 128 224 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 126 224 L 148 224 C 156 224 162 230 160 236 L 126 236 Z" fill="#733e39" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Far ear, hidden behind the head -->
+    <g id="side_ear_left">
+      <ellipse cx="122" cy="112" rx="10" ry="13" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Round face in profile facing right: a small nose bump, a freckled rosy cheek and a wide smile (the eye
+         is its own part) -->
+    <g id="side_head">
+      <path d="M 82 108 C 82 80 104 62 132 62 C 160 62 176 82 176 104 C 182 108 184 114 178 118 C 176 140 158 152 132 152 C 104 152 82 136 82 108 Z" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="150" cy="128" rx="9" ry="6" fill="#f6757a"/>
+      <circle cx="146" cy="120" r="2" fill="#c28569"/>
+      <circle cx="154" cy="120" r="2" fill="#c28569"/>
+      <path d="M 154 134 Q 164 142 172 132" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Ginger fringe over the top and back of the head under the sun hat, in front of the head; turns with it -->
+    <g id="side_hair">
+      <path d="M 80 112 C 72 80 96 64 132 66 C 158 68 176 80 176 96 C 166 88 150 86 138 90 C 124 94 112 104 110 118 C 108 132 112 142 118 150 C 98 148 84 134 80 112 Z" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="128" cy="74" rx="66" ry="11" fill="#ead4aa" stroke="#b86f50" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 96 72 C 96 36 160 36 160 72 Z" fill="#ead4aa" stroke="#b86f50" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 97 58 L 159 58 L 160 70 L 96 70 Z" fill="#733e39" stroke="#3e2731" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Near ear, in front of the hair -->
+    <g id="side_ear_right">
+      <ellipse cx="114" cy="114" rx="10" ry="13" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare closed eye, under the open eye -->
+    <g id="side_eyes_closed">
+      <path d="M 150 106 Q 158 112 166 106" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy eye, under the open eye -->
+    <g id="side_eyes_happy">
+      <path d="M 150 108 Q 158 96 166 108" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- One big eye on the right half, facing right -->
+    <g id="side_eyes">
+      <ellipse cx="158" cy="104" rx="9" ry="12" fill="#181425"/>
+      <circle cx="155" cy="99" r="4" fill="#ffffff"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="side_feet" cx="128" cy="240" r="2" fill="#262b44"/>
+    <circle id="side_body_pivot" cx="124" cy="216" r="2" fill="#e43b44"/>
+    <circle id="side_head_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="side_hair_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="side_hair_back_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="side_tail_pivot" cx="108" cy="154" r="2" fill="#e43b44"/>
+    <circle id="side_ear_left_pivot" cx="122" cy="112" r="2" fill="#e43b44"/>
+    <circle id="side_ear_right_pivot" cx="114" cy="114" r="2" fill="#e43b44"/>
+  </g>
+</svg>
