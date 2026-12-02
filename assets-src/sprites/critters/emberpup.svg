@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="768" height="256" viewBox="0 0 768 256">
   <!-- Emberpup, a playable little monster drawn for this game: a chubby fire pup in ember red #e43b44 with a #a22633 outline,
-       floppy ears, a cream #ead4aa belly and muzzle, rosy #f6757a cheeks and a #3e2731 nose. Its flame marking is a little
+       floppy ears, a cream #ead4aa belly and muzzle, peach #e8b796 cheeks and a #3e2731 nose. Its flame marking is a little
        tuft of flame on its forehead and a flame on the tip of its curly tail, in #feae34 and #fee761 with a #f77622 outline,
-       plus two #feae34 ember spots on its back. The coat recolours the red only: the flames, ember spots, belly, muzzle,
-       cheeks, nose and eyes keep their colours in every coat. The flames are their own parts (flame, tail_flame), outside
+       plus two #fee761 ember spots with a #f77622 rim on its back. The coat recolours the red only: the flames, ember spots,
+       belly, muzzle, cheeks, nose and eyes keep their colours in every coat. The spots and cheeks sit on the coat, so they
+       are drawn in colours that differ from every shared coat's fur and outline (grey #8b9bb4 / #5a6988, pink #f6757a /
+       #b55088, yellow #feae34 / #d77643) and stay visible on each. The flames are their own parts (flame, tail_flame), outside
        the coat parts; tail_flame turns about the same pivot as the tail, so the rig moves them together.
        Three 32 by 32 world px views (256 by 256 px at 8 px per world pixel)
        side by side, left to right: down, up, side (facing right; the engine
@@ -37,13 +39,13 @@
     <g id="down_foot_right">
       <ellipse cx="152" cy="232" rx="18" ry="11" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
-    <!-- Big round head with the cream muzzle, nose, smile and rosy cheeks (eyes are their own parts); turns about the neck -->
+    <!-- Big round head with the cream muzzle, nose, smile and peach cheeks (eyes are their own parts); turns about the neck -->
     <g id="down_head">
       <ellipse cx="128" cy="112" rx="66" ry="56" fill="#e43b44"/>
       <ellipse cx="128" cy="140" rx="34" ry="22" fill="#ead4aa"/>
       <ellipse cx="128" cy="112" rx="66" ry="56" fill="none" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
-      <ellipse cx="84" cy="136" rx="10" ry="6" fill="#f6757a"/>
-      <ellipse cx="172" cy="136" rx="10" ry="6" fill="#f6757a"/>
+      <ellipse cx="84" cy="136" rx="10" ry="6" fill="#e8b796"/>
+      <ellipse cx="172" cy="136" rx="10" ry="6" fill="#e8b796"/>
       <ellipse cx="128" cy="130" rx="10" ry="7" fill="#3e2731"/>
       <path d="M 116 144 Q 128 153 140 144" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
@@ -102,8 +104,8 @@
     <!-- Body from behind with two ember spots on the back -->
     <g id="up_body">
       <ellipse cx="128" cy="196" rx="44" ry="38" fill="#e43b44"/>
-      <circle cx="104" cy="190" r="7" fill="#feae34"/>
-      <circle cx="154" cy="200" r="6" fill="#feae34"/>
+      <circle cx="104" cy="190" r="7" fill="#fee761" stroke="#f77622" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="154" cy="200" r="6" fill="#fee761" stroke="#f77622" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
       <ellipse cx="128" cy="196" rx="44" ry="38" fill="none" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
     <!-- Back of the head: no face -->
@@ -162,7 +164,7 @@
     <g id="side_body">
       <ellipse cx="124" cy="198" rx="42" ry="36" fill="#e43b44"/>
       <ellipse cx="146" cy="206" rx="18" ry="22" fill="#ead4aa"/>
-      <circle cx="104" cy="182" r="6" fill="#feae34"/>
+      <circle cx="104" cy="182" r="6" fill="#fee761" stroke="#f77622" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
       <ellipse cx="124" cy="198" rx="42" ry="36" fill="none" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
     <!-- Front paw, in front of the body -->
@@ -173,12 +175,12 @@
     <g id="side_ear_left">
       <path d="M 150 62 C 170 54 186 66 188 86 C 188 98 180 102 174 96 C 168 88 164 76 152 72 Z" fill="#a22633" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
-    <!-- Round head in profile with a short snout to the right, the cream muzzle, nose, smile and rosy cheek (the eye is its own part) -->
+    <!-- Round head in profile with a short snout to the right, the cream muzzle, nose, smile and peach cheek (the eye is its own part) -->
     <g id="side_head">
       <path d="M 92 112 C 92 76 118 56 150 56 C 180 56 200 72 206 96 C 222 102 232 114 230 128 C 228 144 214 152 198 152 C 186 162 170 168 150 168 C 118 168 92 148 92 112 Z" fill="#e43b44"/>
       <ellipse cx="198" cy="136" rx="28" ry="16" fill="#ead4aa"/>
       <path d="M 92 112 C 92 76 118 56 150 56 C 180 56 200 72 206 96 C 222 102 232 114 230 128 C 228 144 214 152 198 152 C 186 162 170 168 150 168 C 118 168 92 148 92 112 Z" fill="none" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
-      <ellipse cx="166" cy="136" rx="10" ry="6" fill="#f6757a"/>
+      <ellipse cx="166" cy="136" rx="10" ry="6" fill="#e8b796"/>
       <ellipse cx="226" cy="118" rx="8" ry="6" fill="#3e2731"/>
       <path d="M 204 142 Q 212 148 220 142" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
     </g>
