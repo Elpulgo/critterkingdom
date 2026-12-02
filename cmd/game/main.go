@@ -177,6 +177,7 @@ func main() {
 		world.WithCharacterImages(assets.LoadCharacterImages),
 		world.WithWorldArt(worldArt),
 		world.WithUIImages(uiImages),
+		world.WithItemSprites(items.Pickups()),
 		world.WithAudio(sound),
 	}
 	// Built in Peaceful mode when it starts on, so the start map's bosses are
@@ -303,13 +304,18 @@ func startScene(font *text.GoTextFaceSource, p playthrough, opts []world.Option)
 }
 
 // loadInterfaceImages loads the villager portraits, by villager id and then
-// face, and the interface images, by name.
+// face, and the interface images, by name, with the pickup image of each
+// item of the embedded catalog.
 func loadInterfaceImages() (map[string]map[string]*ebiten.Image, map[string]*ebiten.Image, error) {
 	portraitImages, err := assets.LoadVillagerPortraits()
 	if err != nil {
 		return nil, nil, err
 	}
-	uiImageData, err := assets.LoadUIImages()
+	items, err := assets.LoadItems()
+	if err != nil {
+		return nil, nil, err
+	}
+	uiImageData, err := assets.LoadUIImages(items)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -305,31 +305,23 @@ func drawWorldImageFaded(p *pen, img *ebiten.Image, x, y, w, h, alpha float64) {
 	p.c.Image.DrawImage(img, &op)
 }
 
-// drawItem draws the item itemID lying with its feet at pos: a known item
-// with its icon, a Big Petal with petal_full, a heart drop with
-// icons/heart_64, and any other item as a pulsing star.
+// drawItem draws the item itemID lying with its feet at pos: a heart drop
+// with icons/heart_64, an item WithItemSprites gives an image with that
+// image, and any other item as a pulsing star.
 func (s *Scene) drawItem(itemID string, pos geom.Vec) {
-	key := ""
-	switch itemID {
-	case "berry":
-		key = "icons/berry_64"
-	case "grandmas_hat":
-		key = "icons/hat_64"
-	case "key":
-		key = "icons/key_64"
-	case "big_petal":
-		key = "petal_full"
-	case heartDrop:
+	key := s.itemSprites[itemID]
+	if itemID == heartDrop {
 		key = "icons/heart_64"
 	}
 	size := 12.0
-	if key == "" {
+	star := key == ""
+	if star {
 		key = "icons/star_64"
 		size = 8 * (0.75 + 0.25*math.Sin(sparklePace*s.elapsed))
 	}
 	img := engine.RequireImage(s.uiImages, key)
 	s.pen.ellipse(pos.X, pos.Y+1, 4, 1.5, shadow)
-	if key == "icons/star_64" {
+	if star {
 		drawWorldImage(&s.pen, img, pos.X-size/2, pos.Y-3-size/2, size, size)
 	} else {
 		drawWorldImage(&s.pen, img, pos.X-6, pos.Y-11, size, size)

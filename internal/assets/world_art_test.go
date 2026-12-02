@@ -8,6 +8,7 @@ import (
 
 	"github.com/Elpulgo/critterkingdom/internal/anim"
 	"github.com/Elpulgo/critterkingdom/internal/assets"
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -25,7 +26,11 @@ func renderOptions(t *testing.T, art world.WorldArt) []world.Option {
 // shippedUIImages loads the shipped UI images as Ebitengine images.
 func shippedUIImages(t *testing.T) map[string]*ebiten.Image {
 	t.Helper()
-	images, err := assets.LoadUIImages()
+	items, err := assets.LoadItems()
+	if err != nil {
+		t.Fatal(err)
+	}
+	images, err := assets.LoadUIImages(items)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,5 +158,36 @@ func TestMissingRequiredArtworkIsReported(t *testing.T) {
 		if _, err := world.NewScene(nil, assets.LoadMap, "village", world.WithUIImages(ui)); err == nil || !strings.Contains(err.Error(), missing) {
 			t.Errorf("without %s: got %v, want a missing UI artwork error naming it", missing, err)
 		}
+	}
+}
+
+func TestLoadUIImages_LoadsTheImageEachItemLiesInTheWorldWith(t *testing.T) {
+	catalog, err := inventory.ParseCatalog([]byte(`[
+		{"id": "acorn", "name": {"en": "Acorn", "sv": "Ekollon"}, "icon": "acorn", "pickup": "icons/lantern_64"}
+	]`))
+	if err != nil {
+		t.Fatalf("ParseCatalog: %v", err)
+	}
+
+	images, err := assets.LoadUIImages(catalog)
+	if err != nil {
+		t.Fatalf("LoadUIImages: %v", err)
+	}
+	if img := images["icons/lantern_64"]; img == nil || img.Bounds().Empty() {
+		t.Errorf("LoadUIImages()[icons/lantern_64] = %v; want the acorn's pickup image", img)
+	}
+}
+
+func TestLoadUIImages_AnItemWhosePickupImageIsMissingIsAnErrorNamingTheItem(t *testing.T) {
+	catalog, err := inventory.ParseCatalog([]byte(`[
+		{"id": "acorn", "name": {"en": "Acorn", "sv": "Ekollon"}, "icon": "acorn", "pickup": "icons/acorn_64"}
+	]`))
+	if err != nil {
+		t.Fatalf("ParseCatalog: %v", err)
+	}
+
+	_, err = assets.LoadUIImages(catalog)
+	if err == nil || !strings.Contains(err.Error(), `"acorn"`) {
+		t.Errorf("LoadUIImages() error = %v; want an error naming item \"acorn\"", err)
 	}
 }

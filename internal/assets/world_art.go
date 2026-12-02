@@ -10,6 +10,7 @@ import (
 
 	embedded "github.com/Elpulgo/critterkingdom/assets"
 	"github.com/Elpulgo/critterkingdom/internal/anim"
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
@@ -115,13 +116,15 @@ func loadPartCharacter(sprite string) (anim.Character, map[string]image.Image, e
 	return character, parts, err
 }
 
-// LoadUIImages loads the artwork used by the current interface.
-func LoadUIImages() (map[string]image.Image, error) {
+// LoadUIImages loads the artwork used by the current interface, by name: the
+// fixed interface images, and the pickup image every item of items names
+// (see inventory.Catalog.Pickups), which the world draws the item with while
+// it lies on the ground. A missing pickup image is an error naming the item.
+func LoadUIImages(items *inventory.Catalog) (map[string]image.Image, error) {
 	images := make(map[string]image.Image)
 	for _, name := range []string{
 		"paw_button", "joystick_ring", "joystick_knob", "arrow_next", "checkmark", "panel", "button", "button_pressed",
-		"star_full", "star_empty", "icons/berry_64", "icons/hat_64",
-		"icons/key_64",
+		"star_full", "star_empty",
 		"icons/star_64", "icons/stick_64", "icons/speech_32", "icons/heart_64",
 		"petal_full", "petal_empty", "icons/gear_64",
 		"logo", "icons/flag_sv_64", "icons/flag_en_64",
@@ -129,6 +132,18 @@ func LoadUIImages() (map[string]image.Image, error) {
 		img, err := readPNG("sprites/ui/" + name + ".png")
 		if err != nil {
 			return nil, err
+		}
+		images[name] = img
+	}
+	pickups := items.Pickups()
+	for _, it := range items.Items() {
+		name, ok := pickups[it.ID]
+		if !ok || images[name] != nil {
+			continue
+		}
+		img, err := readPNG("sprites/ui/" + name + ".png")
+		if err != nil {
+			return nil, fmt.Errorf("item %q pickup: %w", it.ID, err)
 		}
 		images[name] = img
 	}

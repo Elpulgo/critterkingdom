@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"fmt"
 	"image/color"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -154,7 +155,10 @@ type Scene struct {
 	villagerAnim        []*anim.Animator
 	creatureArt         map[string]characterArt
 	uiImages            map[string]*ebiten.Image
-	look                critterLook
+	// itemSprites is the uiImages key each item lying in the world is drawn
+	// with, by item id (see WithItemSprites).
+	itemSprites map[string]string
+	look        critterLook
 	// action is the animation the animator shows on top of idle and walk
 	// this tick (anim.AnimNap, anim.AnimSwing, anim.AnimHurt or "" for none),
 	// actionTime how many seconds into it.
@@ -458,8 +462,13 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 	}
 	if rendering || s.uiImages != nil {
-		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/berry_64", "icons/hat_64", "icons/key_64", "icons/star_64", "icons/stick_64", "icons/speech_32", "icons/heart_64", "petal_full", "petal_empty"); err != nil {
+		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/star_64", "icons/stick_64", "icons/speech_32", "icons/heart_64", "petal_full", "petal_empty"); err != nil {
 			return nil, fmt.Errorf("world UI art: %w", err)
+		}
+		for _, id := range slices.Sorted(maps.Keys(s.itemSprites)) {
+			if err := engine.ValidateImages(s.uiImages, s.itemSprites[id]); err != nil {
+				return nil, fmt.Errorf("world UI art: item %q: %w", id, err)
+			}
 		}
 	}
 	if err := s.validateVillagerArt(m); err != nil {

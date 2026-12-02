@@ -41,7 +41,11 @@ func TestWorldArtCoversCreaturesAndInterface(t *testing.T) {
 			}
 		}
 	}
-	images, err := assets.LoadUIImages()
+	items, err := assets.LoadItems()
+	if err != nil {
+		t.Fatal(err)
+	}
+	images, err := assets.LoadUIImages(items)
 	if err != nil {
 		t.Fatal(err)
 	}
