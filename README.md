@@ -4,7 +4,8 @@ A cosy top-down adventure for children aged 5 to 9, written in Go with
 [Ebitengine](https://ebitengine.org/). It runs in a browser on a tablet and as
 a desktop game. The plan, the roadmap and the reasons behind them are in
 [docs/PLAN.md](docs/PLAN.md). How to add an item, a quest, a villager, a map,
-a critter, an enemy or a boss reward, mostly without touching Go, is in
+a critter, a playable character, an enemy or a boss reward, mostly without
+touching Go, is in
 [docs/CONTENT.md](docs/CONTENT.md).
 
 Status: an early playable prototype. The game opens on a title screen where
