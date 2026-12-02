@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
 	embedded "github.com/Elpulgo/critterkingdom/assets"
@@ -14,7 +15,24 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
-var villagerIDs = []string{"grandma_hedgehog", "baker_badger", "mayor_owl", "pip_mouse", "beaver_woodcutter"}
+// VillagerIDs lists the id of every villager, sorted: the names of the
+// folders in sprites/npcs/. Exporting a villager's part sheet into
+// sprites/npcs/<id>/ is what adds it; LoadWorldArt and LoadVillagerPortraits
+// load the villagers it lists.
+func VillagerIDs() ([]string, error) {
+	entries, err := fs.ReadDir(embedded.FS, "sprites/npcs")
+	if err != nil {
+		return nil, fmt.Errorf("list villagers: %w", err)
+	}
+	var ids []string
+	for _, e := range entries {
+		if e.IsDir() {
+			ids = append(ids, e.Name())
+		}
+	}
+	slices.Sort(ids)
+	return ids, nil
+}
 
 func readPNG(filename string) (image.Image, error) {
 	f, err := embedded.FS.Open(filename)
@@ -51,7 +69,11 @@ func LoadWorldArt() (world.WorldArt, error) {
 		}
 		art.Images[name] = img
 	}
-	for _, id := range villagerIDs {
+	villagers, err := VillagerIDs()
+	if err != nil {
+		return world.WorldArt{}, err
+	}
+	for _, id := range villagers {
 		sprite := "npcs/" + id
 		character, parts, err := loadPartCharacter(sprite)
 		if err != nil {
@@ -150,10 +172,15 @@ func LoadUIImages(items *inventory.Catalog) (map[string]image.Image, error) {
 	return images, nil
 }
 
-// LoadVillagerPortraits loads the three expressions for each exported villager.
+// LoadVillagerPortraits loads the three expressions for each villager
+// VillagerIDs lists, from sprites/portraits/<id>_<face>.png.
 func LoadVillagerPortraits() (map[string]map[string]image.Image, error) {
-	portraits := make(map[string]map[string]image.Image, len(villagerIDs))
-	for _, id := range villagerIDs {
+	villagers, err := VillagerIDs()
+	if err != nil {
+		return nil, err
+	}
+	portraits := make(map[string]map[string]image.Image, len(villagers))
+	for _, id := range villagers {
 		portraits[id] = make(map[string]image.Image)
 		for _, face := range []string{"neutral", "happy", "sad"} {
 			filename := "sprites/portraits/" + id + "_" + face + ".png"
