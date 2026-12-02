@@ -14,7 +14,8 @@ decision log in section 9 instead of rewriting history.
 ## 0. In one paragraph
 
 Critter Kingdom is a cozy 2D top-down adventure for children aged 5 to 9. You
-play a small critter (fox, bunny or hedgehog) in a kingdom of talking animals.
+play a small critter (a fox, bunny, hedgehog, horse, pony, doll or little
+monster) in a kingdom of talking animals.
 You explore a storybook world, chat with villagers, take on small quests,
 befriend wild critters and collect them in a sticker book, bonk grumpy critters
 with your stick, and solve gentle puzzles in tiny dungeons. It is written in Go
@@ -72,8 +73,9 @@ deterministic.
 
 ### 2.2 Your critter
 
-- Pick a species (fox, bunny, hedgehog) and a colour. Pick a name from a list
-  of presets, or type one (pre-readers cannot type).
+- Pick one of twelve playable characters (a fox, a bunny, a hedgehog, two
+  horses, three dolls and four little monsters) and a colour. Pick a name
+  from a list of presets, or type one (pre-readers cannot type).
 - Three save slots, so siblings each have their own critter.
 - Your stick. Later a Sturdy Stick and a Sparkle Wand. The newest one is
   always used, so there is no weapon menu.
@@ -676,11 +678,12 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 
 ### M8 Content expansion (ongoing)
 
-Whispering Woods and Pebble Beach, ten more critters, six more quests, three
-mini-dungeons with their own bosses, the full "Sleepy Tree" main quest, Buzzy
-Bee and Rolling Pinecone, the Sparkle Wand, hats and house decoration, the
-Follow the Bounce mini-game.
+Whispering Woods and Pebble Beach, nine more playable characters, ten more
+critters, six more quests, three mini-dungeons with their own bosses, the full
+"Sleepy Tree" main quest, Buzzy Bee and Rolling Pinecone, the Sparkle Wand,
+hats and house decoration, the Follow the Bounce mini-game.
 
+- [ ] Twelve playable characters: the fox, bunny and hedgehog, two horses, three dolls and four little monsters, all original characters drawn for this game. *Now:* the title's Species screen shows all twelve on one screen, in the order fox, bunny, hedgehog, `horse`, `pony`, `doll_star` (Star), `doll_dancer` (Dancer, a ballerina), `doll_explorer` (Explorer), `emberpup` (fire), `puddlefin` (water), `leafling` (leaf) and `zapbug` (spark), as a grid (six by two on a phone) that the arrows and gamepad steer by rows. Each has an SVG with three views, a rig with an idle and a walk, en and sv names, and four coats: its own, then the shared grey, pink and yellow. A horse's or monster's coat recolours its body, a doll's her outfit; manes, hair, skin, eyes and the monsters' flame, fin, leaf and spark markings keep their drawn colours. Saves need no change: the species and coat are stored as ids, and a test loads every species in every coat from a save. What is still a stub: the nine new characters' part PNGs and part sheets are placeholders made without Inkscape, so a human still runs `make art` and checks them (ART-BIBLE "Playable critters"), and no one has yet tried the twelve small previews on the tablet; if they are too small to tell apart, a four by three grid is the follow-up
 - [ ] Three mini-dungeons with their own bosses. *Now:* the Bramble Thicket is a shady, not dark, four-room map off the Woods (entrance, a room that locks until its two Rolling Pinecones are defeated, a push-block room, and the Bristlecone's room), with a mossy stump checkpoint in the passage before the boss and the push-block puzzle gating the way there. "Shady" in this build means every solid wall carries a visible tree (decor), the same as the Woods, unlike the Grotto and Glow Cave's `dark` flag, which dims the whole room instead; there is no colour tint yet, placeholder art per Decision 14. The Bristlecone rolls at the critter, sheds a pinecone hazard when it bumps a wall, and is only vulnerable while dizzy from the bump; befriending it for the first time gives a Glow Seed and the Splash Boots, which open the `shallow_water` crossing toward Pebble Beach (M6). Pebble Beach is now a single sandy cove off that crossing: rocky cliffs (decor) ring a sea-facing edge of open water, and a signposted gap in the eastern cliff warps into the Shell Grotto. The Grotto is a dark, four-room dungeon (an entrance, a room that locks until its Sulky Slime and Grumpy Mushroom are both defeated, a step-tile puzzle room over a shallow-water floor, and the Cranky Crab's room), with a shell checkpoint in the passage before the boss and the step tiles gating the way there. The Crab scuttles sideways along the bottom row toward the critter's side, spits three slow bubbles, and is only vulnerable while tired after each spit; befriending it for the first time gives a Glow Seed and a Big Petal, which raises the critter's maximum petals by one. Beside Mayor Owl in the village stands the Big Tree, a `quest_prop` showing its sleepy sprite until the Sleepy Tree quest is done; behind a `shallow_water` brook its Roots warp opens once the critter holds the Splash Boots, into the Big Tree Roots: a four-room dungeon off the village (entrance, a push-block room, a key-under-pot room, and the Queen Grumblebee's room) peopled with Buzzy Bees and Rolling Pinecones. The Queen flies a wavy pass at the critter, puffs her cheeks and spits three honey-blobs (the Grub's blob rules reused), and is only vulnerable while she rests on her root knot after each spit; befriending her for the first time gives a Glow Seed and a Big Petal, filling the critter's five-petal maximum exactly. With all four bosses befriended and their Glow Seeds handed to Mayor Owl, "The Sleepy Tree" finishes: the Big Tree swaps to its awake sprite for good, and the reward is the `tree_waker` sticker and a Leaf Crown. What is still a stub: the awake Big Tree and the Leaf Crown are placeholder art (Decision 14)
 
 ### Stretch goals (pick later)
@@ -986,7 +989,7 @@ assets/       exported and embedded
 | Terrain tiles and transitions, with plain ground | about 40 | 8 to 10 |
 | Ground decorations (tufts, flowers, pebbles, leaves) | about 15 | 3 |
 | Props and interiors | about 30 | 10 |
-| Playable critters (fox, bunny, hedgehog via swaps), as parts in three views | 3 | 8 to 10 |
+| Playable critters for the slice: the fox, and the bunny and hedgehog as swaps, as parts in three views (M8 adds nine more characters) | 3 | 8 to 10 |
 | Villagers | 5 | 10 to 12 |
 | Wild critters | 5 | 6 to 8 |
 | Enemies (slime, thistle beast, mushroom) | 3 | 8 to 10 |
