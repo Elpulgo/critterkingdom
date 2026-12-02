@@ -289,6 +289,9 @@ type Scene struct {
 	gateHolds    func(itemID string) bool
 	brambleCut   func(mapName string, objectID int) bool
 	onBrambleCut func(mapName string, objectID int)
+	// questDone is the answer of WithQuestDone, or nil; a quest_prop prop
+	// asks it whether its quest is done to pick its sprite.
+	questDone func(questID string) bool
 
 	// pushTime is how long the critter has been steered, without a break,
 	// against the block on pushCell while facing pushFacing.
@@ -1645,7 +1648,7 @@ func (s *Scene) bedInReach() bool {
 	elapsed := s.gameTime()
 	var points []geom.Vec
 	for _, obj := range props.Objects {
-		if propKind(s.m, obj, elapsed) == bedProp {
+		if propKind(s.m, obj, elapsed, s.questDone) == bedProp {
 			points = append(points, obj.Rect().Clamp(s.player.Pos))
 		}
 	}
@@ -2131,7 +2134,7 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 	for _, a := range s.drawOrder(view) {
 		switch a.kind {
 		case actorProp:
-			drawProp(&s.pen, s.scenery, s.m, props.Objects[a.i], elapsed)
+			drawProp(&s.pen, s.scenery, s.m, props.Objects[a.i], elapsed, s.questDone)
 		case actorCheckpoint:
 			drawSunflowerAt(&s.pen, s.scenery, s.checkpoint.areas[a.i], s.m.TileSize)
 		case actorPlayer:
@@ -2268,7 +2271,7 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 				continue
 			}
 			y := r.Max.Y
-			if flatProp(propKind(s.m, obj, 0)) {
+			if flatProp(propKind(s.m, obj, 0, s.questDone)) {
 				y = math.Inf(-1) // under everything, wherever it stands
 			}
 			s.actors = append(s.actors, actor{kind: actorProp, i: i, y: y})

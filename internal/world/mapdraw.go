@@ -32,20 +32,52 @@ func drawTileLayer(p *pen, art map[string]*ebiten.Image, m *Map, layer *TileLaye
 	}
 }
 
-// drawProp draws the prop object obj, picking its animated frame for elapsed.
-func drawProp(p *pen, art map[string]*ebiten.Image, m *Map, obj Object, elapsed time.Duration) {
+// drawProp draws the prop object obj, picking its animated frame for elapsed
+// and, for a quest_prop, its sprite from questDone.
+func drawProp(p *pen, art map[string]*ebiten.Image, m *Map, obj Object, elapsed time.Duration, questDone func(string) bool) {
 	r := obj.Rect()
-	kind := propKind(m, obj, elapsed)
+	kind := propKind(m, obj, elapsed, questDone)
 	w, h := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y
 	col := int(r.Min.X / m.TileSize)
 	row := int(r.Min.Y / m.TileSize)
 	drawScenery(p, art, m.Biome, kind, r.Min.X, r.Min.Y, w, h, col, row)
 }
 
-// propKind returns the type of the prop object obj at elapsed: the type of
-// its tile's animated frame when it is a tile object whose tile has a type,
-// and otherwise the object's own type.
-func propKind(m *Map, obj Object, elapsed time.Duration) string {
+// questPropType is the Tiled object type of a prop whose picture changes
+// once a quest is done, such as the Big Tree waking once the Sleepy Tree
+// quest ends.
+const questPropType = "quest_prop"
+
+// questPropProperties are the quest_prop object's string properties: the
+// quest it watches and the sprite shown before and after it is done.
+const (
+	questPropQuest        = "quest"
+	questPropSpriteBefore = "sprite_before"
+	questPropSpriteAfter  = "sprite_after"
+)
+
+// PropKind returns the picture a prop object of the props layer is drawn
+// with at elapsed, such as "big_tree_awake": for a quest_prop, its
+// sprite_after property once questDone says its quest is done, else its
+// sprite_before property, and for any other prop its propKind (see
+// propKind). It is exported so a test can check which sprite a quest_prop
+// shows without rendering a frame.
+func PropKind(m *Map, obj Object, elapsed time.Duration, questDone func(questID string) bool) string {
+	return propKind(m, obj, elapsed, questDone)
+}
+
+// propKind returns the type of the prop object obj at elapsed: for a
+// quest_prop, its sprite_after property once questDone says its quest is
+// done, else its sprite_before property; for a tile object whose tile's
+// animated frame has a type, that type; and otherwise the object's own type.
+// A nil questDone always leaves a quest_prop on sprite_before.
+func propKind(m *Map, obj Object, elapsed time.Duration, questDone func(string) bool) string {
+	if obj.Type == questPropType {
+		if questDone != nil && questDone(obj.Properties.String(questPropQuest)) {
+			return obj.Properties.String(questPropSpriteAfter)
+		}
+		return obj.Properties.String(questPropSpriteBefore)
+	}
 	if obj.GID == 0 {
 		return obj.Type
 	}
