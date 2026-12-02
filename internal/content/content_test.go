@@ -44,6 +44,9 @@ type content struct {
 	enemies  []combat.EnemyDef
 	// potDrops is the drop table a pot without holds rolls.
 	potDrops []combat.Drop
+	// bossRewards is what each boss hands over when first befriended,
+	// keyed by boss id.
+	bossRewards map[string]combat.BossReward
 	// maps holds the villagers placed on each embedded map, keyed by map
 	// name.
 	maps map[string][]world.NPCSpawn
@@ -84,6 +87,9 @@ func loadContent(t *testing.T) content {
 	}
 	if c.potDrops, err = assets.LoadPotDrops(); err != nil {
 		t.Fatalf("LoadPotDrops: %v", err)
+	}
+	if c.bossRewards, err = assets.LoadBossRewards(); err != nil {
+		t.Fatalf("LoadBossRewards: %v", err)
 	}
 	names, err := assets.MapNames()
 	if err != nil {
@@ -201,6 +207,7 @@ func lintedFiles(t *testing.T) map[string]bool {
 		"data/items.json":      true, // assets.LoadItems
 		"data/enemies.json":    true, // assets.LoadEnemies
 		"data/pots.json":       true, // assets.LoadPotDrops
+		"data/bosses.json":     true, // assets.LoadBossRewards
 		"data/strings/sv.json": true, // assets.LoadStringTables
 		"data/strings/en.json": true,
 	}

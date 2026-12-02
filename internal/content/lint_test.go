@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"strings"
 	"testing"
 
 	embedded "github.com/Elpulgo/critterkingdom/assets"
@@ -51,6 +52,9 @@ func lint(c content) []string {
 	}
 	for _, d := range c.potDrops {
 		checkDrop(c, "pots", d, report)
+	}
+	for id, r := range c.bossRewards {
+		lintBossReward(c, id, r, report)
 	}
 	for name, spawns := range c.maps {
 		for _, s := range spawns {
@@ -181,6 +185,22 @@ func lintEnemy(c content, e combat.EnemyDef, report func(string, ...any)) {
 		if name[lang] == "" {
 			report("%s: name has no %s text", where, lang)
 		}
+	}
+}
+
+// lintBossReward reports a boss reward whose boss id is not a registered
+// boss, whose item is not in the item catalog, or whose weapon combat does
+// not know.
+func lintBossReward(c content, id string, r combat.BossReward, report func(string, ...any)) {
+	where := "boss " + id
+	if !slices.Contains(world.BossIDs(), id) {
+		report("%s: not a registered boss (one of %s)", where, strings.Join(world.BossIDs(), ", "))
+	}
+	for _, item := range r.Items {
+		checkItem(c, where, "reward item", item, report)
+	}
+	if r.Weapon != "" && !combat.KnownWeapon(r.Weapon) {
+		report("%s: weapon %q is not a known weapon", where, r.Weapon)
 	}
 }
 
@@ -622,6 +642,51 @@ func TestLint_AVillagerMissingItsArtDialogueOrNameIsReported(t *testing.T) {
 				t.Fatal("the shipped data has no mayor_owl villager with art and dialogue to copy or break")
 			}
 			tc.breakRef(&c)
+
+			if got := lint(c); !slices.Equal(got, tc.want) {
+				t.Errorf("lint() =\n%q\nwant\n%q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLint_ABossRewardNamingSomethingThatDoesNotExistIsReported(t *testing.T) {
+	tests := []struct {
+		name     string
+		breakRef func(rewards map[string]combat.BossReward)
+		want     []string
+	}{
+		{
+			name: "reward for a boss that is not registered",
+			breakRef: func(rewards map[string]combat.BossReward) {
+				rewards["grumbling_grubb"] = rewards["grumbling_grub"]
+			},
+			want: []string{`boss grumbling_grubb: not a registered boss (one of bristlecone, cranky_crab, grumbling_grub, queen_grumblebee)`},
+		},
+		{
+			name: "reward item missing from the catalog",
+			breakRef: func(rewards map[string]combat.BossReward) {
+				rewards["cranky_crab"] = combat.BossReward{Items: []string{"glow_seed", "big_petall"}}
+			},
+			want: []string{`boss cranky_crab: reward item "big_petall" is not in the item catalog`},
+		},
+		{
+			name: "unknown weapon",
+			breakRef: func(rewards map[string]combat.BossReward) {
+				r := rewards["grumbling_grub"]
+				r.Weapon = "sturdy_stik"
+				rewards["grumbling_grub"] = r
+			},
+			want: []string{`boss grumbling_grub: weapon "sturdy_stik" is not a known weapon`},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := loadContent(t)
+			if _, ok := c.bossRewards["grumbling_grub"]; !ok {
+				t.Fatal("the shipped data has no grumbling_grub reward to break")
+			}
+			tc.breakRef(c.bossRewards)
 
 			if got := lint(c); !slices.Equal(got, tc.want) {
 				t.Errorf("lint() =\n%q\nwant\n%q", got, tc.want)
