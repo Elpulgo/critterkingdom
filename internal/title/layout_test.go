@@ -46,7 +46,7 @@ func TestLayout_EveryButtonIsABigTouchTargetOnScreenAndApart(t *testing.T) {
 	}{
 		{"home", title.Home, map[title.Kind]int{title.ButtonContinue: 1, title.ButtonSlot: 3, title.ButtonFlag: 2}},
 		{"slots", title.Slots, map[title.Kind]int{title.ButtonSlot: 3, title.ButtonFlag: 2}},
-		{"species", title.Species, map[title.Kind]int{title.ButtonSpecies: 9, title.ButtonBack: 1}},
+		{"species", title.Species, map[title.Kind]int{title.ButtonSpecies: 12, title.ButtonBack: 1}},
 		{"colour", title.Colour, map[title.Kind]int{title.ButtonCoat: 4, title.ButtonBack: 1}},
 		{"name", title.Name, map[title.Kind]int{title.ButtonName: 8, title.ButtonTypeName: 1, title.ButtonBack: 1}},
 	}

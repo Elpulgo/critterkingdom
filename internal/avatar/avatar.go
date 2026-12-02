@@ -33,10 +33,13 @@ const (
 	DollDancer   = "doll_dancer"
 	DollExplorer = "doll_explorer"
 	Emberpup     = "emberpup"
+	Puddlefin    = "puddlefin"
+	Leafling     = "leafling"
+	Zapbug       = "zapbug"
 )
 
 // species lists the playable species in the order the title shows them.
-var species = []string{Fox, Bunny, Hedgehog, Horse, Pony, DollStar, DollDancer, DollExplorer, Emberpup}
+var species = []string{Fox, Bunny, Hedgehog, Horse, Pony, DollStar, DollDancer, DollExplorer, Emberpup, Puddlefin, Leafling, Zapbug}
 
 // Coats shared by every species after its own ART-BIBLE coat.
 var (
@@ -63,6 +66,16 @@ var coats = map[string][]Swatch{
 	// The emberpup's coat is its red fur. Its flames (the flame and
 	// tail_flame parts), ember spots, belly and muzzle keep their colours.
 	Emberpup: {{ID: "red", Fur: rgb(0xe43b44), Outline: rgb(0xa22633)}, grey, pink, yellow},
+	// The puddlefin's coat is its blue skin. Its fins (the cheek fins are
+	// its ears, plus tail_fin), pale belly and face keep their colours.
+	Puddlefin: {{ID: "blue", Fur: rgb(0x0099db), Outline: rgb(0x124e89)}, grey, pink, yellow},
+	// The leafling's coat is its seed-brown fur. Its leaves (the sprout and
+	// its leaf tail), cream belly and face keep their colours.
+	Leafling: {{ID: "brown", Fur: rgb(0xb86f50), Outline: rgb(0x733e39)}, grey, pink, yellow},
+	// The zapbug's coat is its purple shell (its antenna stalks take the
+	// coat's outline). Its sparks, wings, cream face plate and belly keep
+	// their colours.
+	Zapbug: {{ID: "purple", Fur: rgb(0x68386c), Outline: rgb(0x3e2731)}, grey, pink, yellow},
 }
 
 // presetNames are names a child can tap instead of typing one. They read the

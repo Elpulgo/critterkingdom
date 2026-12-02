@@ -1,0 +1,20 @@
+{
+  "sprite": "critters/zapbug",
+  "animations": {
+    "idle": [
+      {"motion": "breathe", "parts": ["body"], "size": 0.06, "period": 2.4},
+      {"motion": "blink", "parts": ["eyes"], "period": 4, "duration": 0.15},
+      {"motion": "wiggle", "parts": ["ear_left", "ear_right"], "size": 6, "period": 1.6},
+      {"motion": "wiggle", "parts": ["wing_left", "wing_right"], "size": 4, "period": 0.5},
+      {"motion": "wiggle", "parts": ["tail"], "size": 6, "period": 3}
+    ],
+    "walk": [
+      {"motion": "bob", "parts": ["body", "head", "ear_left", "ear_right", "eyes", "wing_left", "wing_right", "tail"], "size": 1.5, "period": 0.3},
+      {"motion": "patter", "parts": ["foot_left"], "size": 1, "period": 0.3},
+      {"motion": "patter", "parts": ["foot_right"], "size": 1, "period": 0.3, "phase": 0.5},
+      {"motion": "wiggle", "parts": ["ear_left", "ear_right"], "size": 10, "period": 0.5},
+      {"motion": "wiggle", "parts": ["wing_left", "wing_right"], "size": 12, "period": 0.2},
+      {"motion": "wiggle", "parts": ["tail"], "size": 12, "period": 0.6, "phase": 0.25}
+    ]
+  }
+}
