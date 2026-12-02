@@ -182,6 +182,39 @@ func TestSession_CompanionConditionHoldsOnlyForTheCritterFollowingThePlayer(t *t
 	}
 }
 
+func TestSession_ItemCountConditionHoldsOnlyAtOrAboveTheAskedCount(t *testing.T) {
+	tests := []struct {
+		name  string
+		given int // times s.Give("glow_seed") is called
+		cond  string
+		want  bool
+	}{
+		{"none held, needs four", 0, `{"holds": "glow_seed", "count": 4}`, false},
+		{"three held, needs four", 3, `{"holds": "glow_seed", "count": 4}`, false},
+		{"four held, needs four", 4, `{"holds": "glow_seed", "count": 4}`, true},
+		{"five held, needs four", 5, `{"holds": "glow_seed", "count": 4}`, true},
+		{"one held, needs one", 1, `{"holds": "glow_seed", "count": 1}`, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSession(t, missingHatJSON)
+			for i := 0; i < tc.given; i++ {
+				if err := s.Give("glow_seed"); err != nil {
+					t.Fatalf("Give(glow_seed): %v", err)
+				}
+			}
+
+			got, err := s.Holds(dialogue.Condition(tc.cond))
+			if err != nil {
+				t.Fatalf("Holds(%s): %v", tc.cond, err)
+			}
+			if got != tc.want {
+				t.Errorf("Holds(%s) = %v, want %v", tc.cond, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSession_MalformedConditionsAndActionsAreErrorsNamingTheirJSON(t *testing.T) {
 	conditions := []struct{ name, json string }{
 		{"unknown key", `{"quest": "missing_hat", "is": "active", "when": "now"}`},
@@ -197,6 +230,11 @@ func TestSession_MalformedConditionsAndActionsAreErrorsNamingTheirJSON(t *testin
 		{"companion with quest", `{"companion": "firefly", "quest": "missing_hat"}`},
 		{"companion with is", `{"companion": "firefly", "is": "active"}`},
 		{"companion with step", `{"companion": "firefly", "step": 0}`},
+		{"empty holds", `{"holds": "", "count": 4}`},
+		{"holds without count", `{"holds": "glow_seed"}`},
+		{"holds with count below 1", `{"holds": "glow_seed", "count": 0}`},
+		{"holds with quest", `{"holds": "glow_seed", "count": 4, "quest": "missing_hat"}`},
+		{"holds with companion", `{"holds": "glow_seed", "count": 4, "companion": "firefly"}`},
 	}
 	for _, tc := range conditions {
 		t.Run("condition "+tc.name, func(t *testing.T) {

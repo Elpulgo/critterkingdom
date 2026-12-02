@@ -18,16 +18,32 @@
       ]
     },
     "tree_found": {
-      "if": [{"quest": "sleepy_tree", "is": "active", "step": 1}],
+      "if": [
+        {"quest": "sleepy_tree", "is": "active", "step": 1},
+        {"holds": "glow_seed", "count": 4}
+      ],
       "lines": [
         {"text": "mayor.tree.found.1", "face": "happy"},
         {"text": "mayor.tree.found.2", "face": "happy"}
+      ]
+    },
+    "tree_short": {
+      "if": [{"quest": "sleepy_tree", "is": "active", "step": 1}],
+      "lines": [
+        {"text": "mayor.tree.short.1", "face": "neutral"}
       ]
     },
     "tree_looking": {
       "if": [{"quest": "sleepy_tree", "is": "active"}],
       "lines": [
         {"text": "mayor.tree.looking", "face": "neutral"}
+      ]
+    },
+    "tree_done": {
+      "if": [{"quest": "sleepy_tree", "is": "done"}],
+      "lines": [
+        {"text": "mayor.tree.done.1", "face": "happy"},
+        {"text": "mayor.tree.done.2", "face": "happy"}
       ]
     },
     "start": {

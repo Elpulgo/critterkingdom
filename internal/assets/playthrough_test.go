@@ -246,7 +246,7 @@ func TestPlaythrough_FourGlowSeedsDeliveredToMayorOwlFinishesTheSleepyTreeAndGra
 	if got := p.s.Log().Status("sleepy_tree"); got != quest.Done {
 		t.Fatalf("sleepy_tree after handing in four Glow Seeds = %v, want Done", got)
 	}
-	wantOpening(t, mayor, p.talk(t, mayor), "mayor.chat.1")
+	wantOpening(t, mayor, p.talk(t, mayor), "mayor.tree.done.1")
 
 	if got := p.s.Inventory().Count("glow_seed"); got != 0 {
 		t.Errorf("glow_seed held = %d, want 0, all four handed to Mayor Owl", got)
@@ -282,7 +282,7 @@ func TestPlaythrough_OnlyThreeGlowSeedsHeldAtHandInLeavesTheSleepyTreeOnTheDeliv
 		t.Fatalf("glow_seed held = %d, want 3", got)
 	}
 
-	wantOpening(t, mayor, p.talk(t, mayor), "mayor.tree.found.1")
+	wantOpening(t, mayor, p.talk(t, mayor), "mayor.tree.short.1")
 	if got := p.s.Log().Status("sleepy_tree"); got != quest.Active {
 		t.Fatalf("sleepy_tree after handing in three of four Glow Seeds = %v, want Active", got)
 	}

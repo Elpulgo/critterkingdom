@@ -315,6 +315,7 @@ are listed under [Stickers](#stickers) and [Portraits](#portraits).
 | `ui/icons/snippers_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
 | `ui/icons/wand_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
 | `ui/icons/boots_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
+| `ui/icons/leaf_crown_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
 | `ui/icons/speech_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/footsteps_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/berry_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
@@ -336,6 +337,7 @@ are listed under [Stickers](#stickers) and [Portraits](#portraits).
 | `ui/icons/snippers_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/wand_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/boots_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
+| `ui/icons/leaf_crown_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `effects/swoosh_arc.svg` | 256 by 256 px | 32 by 32 world px | The player's box; drawn for a swing to the right |
 | `effects/poof_cloud.svg` | 192 by 192 px | 24 by 24 world px | The largest normal enemy |
 | `effects/flower_burst.svg` | 192 by 192 px | 24 by 24 world px | The largest normal enemy |
@@ -445,7 +447,7 @@ rotate on them.
 
 ### Props
 
-31 props, one SVG each in `assets-src/sprites/props/`, every one with the 8 px
+32 props, one SVG each in `assets-src/sprites/props/`, every one with the 8 px
 outline:
 
 | Group | Prop | World pixels | Drawing pixels (px) |
@@ -453,6 +455,7 @@ outline:
 | Outdoor | `tree` | 32 by 48 | 256 by 384 |
 | Outdoor | `tree_small` | 32 by 32 | 256 by 256 |
 | Outdoor | `big_tree_sleepy` (beside Mayor Owl, the Roots hollow at its base) | 48 by 64 | 384 by 512 |
+| Outdoor | `big_tree_awake` (the Big Tree once the Sleepy Tree quest is done) | 48 by 64 | 384 by 512 |
 | Outdoor | `bush`, `berry_bush_full`, `berry_bush_empty`, `rock`, `rock_small`, `fence_h`, `fence_v`, `fence_post`, `fence_gate`, `sign` | 16 by 16 | 128 by 128 |
 | Outdoor | `house` (door drawn in) | 64 by 64 | 512 by 512 |
 | Puzzle | `chest_closed`, `chest_open`, `pot`, `push_block`, `flower_switch_off`, `flower_switch_on`, `mushroom_off`, `mushroom_on`, `bramble`, `room_door_open`, `room_door_locked` | 16 by 16 | 128 by 128 |
@@ -665,7 +668,10 @@ The Grumpy Mushroom's red is only on its cap, never in its eyes.
 ### Stickers
 
 One sticker per wild critter species, named after its id in
-`assets/critters.json`, at `assets-src/sprites/stickers/<id>.svg`. Each is
+`assets/critters.json`, at `assets-src/sprites/stickers/<id>.svg`. A quest or
+boss reward sticker, such as `tree_waker` for finishing The Sleepy Tree,
+follows the same recipe at `assets-src/sprites/stickers/<id>.svg`, named
+after the reward instead of a critter id. Each is
 192 by 192 px (96 by 96 CSS px): the critter's down view, scaled up and
 centred, on a rounded square in its home's colour, inside a white `#ffffff`
 sticker border at least 8 px wide (the drawings use 12 px) with a pale
@@ -678,6 +684,7 @@ sticker border at least 8 px wide (the drawings use 12 px) with a pale
 | `stickers/frog.svg` | 192 by 192 px | `#2ce8f5`, the Lily Pond |
 | `stickers/snail.svg` | 192 by 192 px | `#63c74d`, Sunny Meadow |
 | `stickers/squirrel.svg` | 192 by 192 px | `#63c74d`, Sunny Meadow |
+| `stickers/tree_waker.svg` | 192 by 192 px | `#0099db`, sky blue, the Sleepy Tree quest reward |
 
 ### Portraits
 

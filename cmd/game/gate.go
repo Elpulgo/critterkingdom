@@ -32,9 +32,9 @@ func gateOpen(play *session.Session, species []critter.Species) func(mapName str
 	}
 }
 
-// questDone returns the answer the scene asks a quest_prop whether its quest
-// is done, read anew from play each time so a quest finished during play
-// swaps the prop's sprite at once.
+// questDone returns the answer the scene asks, every tick, whether a
+// quest_prop's quest is done, read anew from play each time so a quest
+// finished during play swaps the prop's sprite at once.
 func questDone(play *session.Session) func(questID string) bool {
 	return func(questID string) bool {
 		return play.Log().Status(questID) == quest.Done
