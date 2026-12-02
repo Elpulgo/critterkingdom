@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Leaf Crown icon, 64 by 64 px (32 by 32 CSS px HUD size at 2 px per CSS
+     px). A ring of leaf green leaves on a bark brown headband, the
+     simplified redraw of leaf_crown_64.svg. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Soft drop shadow, band and leaves 3 px lower -->
+  <g id="leaf_crown_32_shadow" transform="translate(0 3)" opacity="0.22">
+    <path d="M 15 39 Q 32 46 49 39 V 45 Q 32 51 15 45 Z" fill="#181425" stroke="#181425" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+  <!-- Headband -->
+  <path id="leaf_crown_32_band" d="M 15 39 Q 32 46 49 39 V 45 Q 32 51 15 45 Z" fill="#b86f50" stroke="#733e39" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Leaves around the band -->
+  <g id="leaf_crown_32_leaves" fill="#3e8948" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="19" cy="33" rx="6" ry="10" transform="rotate(-35 19 33)"/>
+    <ellipse cx="32" cy="28" rx="8" ry="13" transform="rotate(0 32 28)"/>
+    <ellipse cx="45" cy="33" rx="6" ry="10" transform="rotate(35 45 33)"/>
+  </g>
+  <!-- Highlight on the middle leaf -->
+  <ellipse id="leaf_crown_32_highlight" cx="30" cy="23" rx="2" ry="4" transform="rotate(-10 30 23)" fill="#63c74d" stroke="none"/>
+</svg>

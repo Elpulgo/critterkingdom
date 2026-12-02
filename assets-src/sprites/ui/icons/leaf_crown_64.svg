@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Leaf Crown icon, 128 by 128 px (64 by 64 CSS px menu size at 2 px per
+     CSS px). A ring of leaf green leaves on a bark brown headband, the
+     reward for finishing The Sleepy Tree; held only, like the Glow Hat. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Soft drop shadow, band and leaves 6 px lower -->
+  <g id="leaf_crown_64_shadow" transform="translate(0 6)" opacity="0.22">
+    <path d="M 30 78 Q 64 92 98 78 V 90 Q 64 102 30 90 Z" fill="#181425" stroke="#181425" stroke-width="6" stroke-linejoin="round"/>
+  </g>
+  <!-- Headband -->
+  <path id="leaf_crown_64_band" d="M 30 78 Q 64 92 98 78 V 90 Q 64 102 30 90 Z" fill="#b86f50" stroke="#733e39" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Leaves around the band, biggest in the middle -->
+  <g id="leaf_crown_64_leaves" fill="#3e8948" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="38" cy="66" rx="12" ry="20" transform="rotate(-35 38 66)"/>
+    <ellipse cx="64" cy="56" rx="16" ry="26" transform="rotate(0 64 56)"/>
+    <ellipse cx="90" cy="66" rx="12" ry="20" transform="rotate(35 90 66)"/>
+  </g>
+  <!-- Highlight on the middle leaf -->
+  <ellipse id="leaf_crown_64_highlight" cx="60" cy="46" rx="4" ry="9" transform="rotate(-10 60 46)" fill="#63c74d" stroke="none"/>
+</svg>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<tileset version="1.10" tiledversion="1.11.0" name="props" tilewidth="512" tileheight="512" tilecount="31" columns="0">
+<tileset version="1.10" tiledversion="1.11.0" name="props" tilewidth="512" tileheight="512" tilecount="32" columns="0">
  <grid orientation="orthogonal" width="1" height="1"/>
  <tile id="0" type="tree">
   <image source="../../../assets/sprites/props/tree.png" width="256" height="384"/>
@@ -93,5 +93,8 @@
  </tile>
  <tile id="30" type="big_tree_sleepy">
   <image source="../../../assets/sprites/props/big_tree_sleepy.png" width="384" height="512"/>
+ </tile>
+ <tile id="31" type="big_tree_awake">
+  <image source="../../../assets/sprites/props/big_tree_awake.png" width="384" height="512"/>
  </tile>
 </tileset>

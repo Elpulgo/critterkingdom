@@ -29,6 +29,7 @@ func TestSceneryKeyMapsAnimationAndBiomes(t *testing.T) {
 		{"village", "tree_top", "tree_top"},
 		{"house", "bed", "props/bed"},
 		{"village", "big_tree_sleepy", "props/big_tree_sleepy"},
+		{"village", "big_tree_awake", "props/big_tree_awake"},
 		{"village", "unknown", ""},
 	} {
 		if got := sceneryKey(tc.biome, tc.kind, 0, 0); got != tc.want {

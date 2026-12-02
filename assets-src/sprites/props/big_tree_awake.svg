@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="512" viewBox="0 0 384 512">
+  <!-- Prop big_tree_awake: the Big Tree once the Sleepy Tree quest is done,
+       48 by 64 world px, the quest_prop sprite_after shown over
+       big_tree_sleepy once Mayor Owl says the tree has woken. Same roots,
+       hollow and trunk as big_tree_sleepy, but the canopy stands tall and
+       round instead of sagging, with a brighter highlight and three sparkles
+       where the sleepy version had none, the way mushroom_on's sparkles mark
+       it lit next to mushroom_off. Leaf green canopy outlined in pine green,
+       wood brown trunk and roots outlined in bark brown, light from the
+       top-left. -->
+  <!-- Soft ground shadow at the trunk base -->
+  <ellipse cx="192" cy="492" rx="136" ry="18" fill="#181425" fill-opacity="0.22" stroke="none"/>
+
+  <!-- The two root legs, each 8 px darker-outlined, framing the hollow -->
+  <path d="M 100 500 C 92 420 108 360 148 320 L 188 320 C 160 364 152 428 160 500 Z"
+        fill="#b86f50" stroke="none"/>
+  <path d="M 284 500 C 292 420 276 360 236 320 L 196 320 C 224 364 232 428 224 500 Z"
+        fill="#b86f50" stroke="none"/>
+  <path d="M 108 492 C 102 424 116 368 150 332" fill="none" stroke="#733e39"
+        stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M 276 492 C 282 424 268 368 234 332" fill="none" stroke="#733e39"
+        stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M 100 500 C 92 420 108 360 148 320 L 188 320 C 160 364 152 428 160 500 Z"
+        fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M 284 500 C 292 420 276 360 236 320 L 196 320 C 224 364 232 428 224 500 Z"
+        fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- The hollow between the roots: a dark cocoa archway -->
+  <path d="M 160 500 C 156 420 168 364 192 332 C 216 364 228 420 224 500 Z"
+        fill="#3e2731" stroke="none"/>
+  <path d="M 160 500 C 156 420 168 364 192 332 C 216 364 228 420 224 500"
+        fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- Trunk rising from between the roots into the canopy -->
+  <rect x="152" y="236" width="80" height="100" rx="20" fill="#b86f50" stroke="none"/>
+  <rect x="160" y="252" width="16" height="68" rx="8" fill="#e4a672" stroke="none"/>
+  <rect x="152" y="236" width="80" height="100" rx="20" fill="none" stroke="#733e39"
+        stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- Canopy base silhouette, tall and round, standing straight now that the
+       tree is awake -->
+  <circle cx="120" cy="164" r="84" fill="#3e8948" stroke="none"/>
+  <circle cx="256" cy="164" r="84" fill="#3e8948" stroke="none"/>
+  <circle cx="188" cy="96" r="104" fill="#3e8948" stroke="none"/>
+  <ellipse cx="188" cy="216" rx="148" ry="68" fill="#3e8948" stroke="none"/>
+
+  <!-- Canopy lower shade, a small crescent instead of the sleepy version's
+       wide one -->
+  <path d="M 84 252 C 120 280 256 280 292 252 C 300 240 300 224 292 212 C 288 236 232 260 188 260 C 144 260 100 236 84 212 Z"
+        fill="#265c42" stroke="none"/>
+
+  <!-- Canopy top-left highlight and a bright waking sun dab -->
+  <ellipse cx="148" cy="76" rx="68" ry="40" transform="rotate(-15 148 76)" fill="#63c74d" stroke="none"/>
+  <circle cx="120" cy="64" r="18" fill="#fee761" stroke="none"/>
+
+  <!-- Canopy 8 px darker outline tracing the union of the puff shapes -->
+  <path d="M 24.9 208.4
+           A 104 104 0 1 1 288.3 112.8
+           A 84 84 0 0 1 335.4 198.9
+           A 148 68 0 0 1 36.4 211.5
+           A 84 84 0 0 1 24.9 208.4 Z"
+        fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- Sparkles marking the tree as awake -->
+  <g fill="#ffffff" stroke="#fee761" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="48" cy="100" r="10"/>
+    <circle cx="328" cy="88" r="10"/>
+    <circle cx="300" cy="180" r="10"/>
+  </g>
+</svg>

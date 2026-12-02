@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Tree Waker sticker for the Sticker Book, 192 by 192 px (96 by 96 CSS
+       px at 2 px per CSS px), given with the Leaf Crown for finishing The
+       Sleepy Tree. A little round awake tree, leaf green with a brighter
+       top-left highlight and a sparkle, on a sky blue background for the
+       Sleepy Tree's happy ending, inside a 12 px white sticker border with a
+       pale edge. Drawn back to front. -->
+
+  <!-- Pale edge just outside the white border, so the sticker stands out on a white page -->
+  <rect id="sticker_edge" x="6" y="6" width="180" height="180" rx="50" fill="#c0cbdc" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- White sticker border around the coloured background -->
+  <rect id="sticker_border" x="14" y="14" width="164" height="164" rx="44" fill="#0099db" stroke="#ffffff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- The awake tree, trunk then canopy -->
+  <g id="tree_waker_trunk">
+    <rect x="80" y="112" width="32" height="40" rx="8" fill="#b86f50" stroke="none"/>
+    <rect x="84" y="118" width="8" height="26" rx="4" fill="#e4a672" stroke="none"/>
+    <rect x="80" y="112" width="32" height="40" rx="8" fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <g id="tree_waker_canopy">
+    <circle cx="96" cy="84" r="52" fill="#3e8948" stroke="none"/>
+    <path d="M 50 108 Q 96 126 142 108 C 146 100 146 90 142 82 C 134 100 116 112 96 112 C 76 112 58 100 50 82 C 46 90 46 100 50 108 Z" fill="#265c42" stroke="none"/>
+    <ellipse cx="78" cy="58" rx="28" ry="18" transform="rotate(-18 78 58)" fill="#63c74d" stroke="none"/>
+    <circle cx="96" cy="84" r="52" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+  <!-- A sparkle marking the tree as awake -->
+  <g id="tree_waker_sparkle" fill="#ffffff" stroke="#fee761" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="136" cy="54" r="8"/>
+  </g>
+</svg>

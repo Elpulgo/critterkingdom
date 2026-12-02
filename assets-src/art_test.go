@@ -68,6 +68,7 @@ var manifest = map[string]worldSize{
 	"sprites/props/bed.svg":                  {16, 32},
 	"sprites/props/berry_bush_empty.svg":     {16, 16},
 	"sprites/props/berry_bush_full.svg":      {16, 16},
+	"sprites/props/big_tree_awake.svg":       {48, 64},
 	"sprites/props/big_tree_sleepy.svg":      {48, 64},
 	"sprites/props/bramble.svg":              {16, 16},
 	"sprites/props/bush.svg":                 {16, 16},
