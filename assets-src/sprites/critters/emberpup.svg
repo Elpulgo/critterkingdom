@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="256" viewBox="0 0 768 256">
+  <!-- Emberpup, a playable little monster drawn for this game: a chubby fire pup in ember red #e43b44 with a #a22633 outline,
+       floppy ears, a cream #ead4aa belly and muzzle, rosy #f6757a cheeks and a #3e2731 nose. Its flame marking is a little
+       tuft of flame on its forehead and a flame on the tip of its curly tail, in #feae34 and #fee761 with a #f77622 outline,
+       plus two #feae34 ember spots on its back. The coat recolours the red only: the flames, ember spots, belly, muzzle,
+       cheeks, nose and eyes keep their colours in every coat. The flames are their own parts (flame, tail_flame), outside
+       the coat parts; tail_flame turns about the same pivot as the tail, so the rig moves them together.
+       Three 32 by 32 world px views (256 by 256 px at 8 px per world pixel)
+       side by side, left to right: down, up, side (facing right; the engine
+       mirrors it for left). Every <view>_<part> object is one part make art
+       exports; <view>_<part>_pivot circles mark the point a part turns
+       about and <view>_feet marks the ground point under the feet. Parts are
+       listed back to front. The spare eyes (eyes_closed, eyes_happy) sit
+       under the open eyes; the rig shows them in place of the eyes. -->
+
+  <!-- Down view (facing the camera): x 0 to 256 -->
+  <g id="view_down">
+    <!-- Short curly tail poking up behind the body on the right; wags about its root -->
+    <g id="down_tail">
+      <path d="M 160 204 C 178 200 188 188 190 172 C 191 162 202 162 203 172 C 202 196 186 214 164 218 Z" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little flame on the tail tip; turns about the tail's root with the tail -->
+    <g id="down_tail_flame">
+      <path d="M 196 172 C 184 170 182 154 190 140 C 192 150 198 150 198 140 C 208 150 212 168 196 172 Z" fill="#feae34" stroke="#f77622" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 196 166 C 190 164 190 156 194 152 C 196 156 200 156 200 152 C 204 158 202 166 196 166 Z" fill="#fee761"/>
+    </g>
+    <!-- Round body with the cream belly; turns and squashes about the bottom centre -->
+    <g id="down_body">
+      <ellipse cx="128" cy="196" rx="44" ry="38" fill="#e43b44"/>
+      <ellipse cx="128" cy="204" rx="26" ry="24" fill="#ead4aa"/>
+      <ellipse cx="128" cy="196" rx="44" ry="38" fill="none" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Round paws at the bottom centre (viewer's left, then right) -->
+    <g id="down_foot_left">
+      <ellipse cx="104" cy="232" rx="18" ry="11" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="down_foot_right">
+      <ellipse cx="152" cy="232" rx="18" ry="11" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big round head with the cream muzzle, nose, smile and rosy cheeks (eyes are their own parts); turns about the neck -->
+    <g id="down_head">
+      <ellipse cx="128" cy="112" rx="66" ry="56" fill="#e43b44"/>
+      <ellipse cx="128" cy="140" rx="34" ry="22" fill="#ead4aa"/>
+      <ellipse cx="128" cy="112" rx="66" ry="56" fill="none" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="84" cy="136" rx="10" ry="6" fill="#f6757a"/>
+      <ellipse cx="172" cy="136" rx="10" ry="6" fill="#f6757a"/>
+      <ellipse cx="128" cy="130" rx="10" ry="7" fill="#3e2731"/>
+      <path d="M 116 144 Q 128 153 140 144" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Floppy ear hanging over the side of the head (viewer's left); flaps about its top -->
+    <g id="down_ear_left">
+      <path d="M 92 68 C 66 60 44 78 44 108 C 44 130 58 142 70 134 C 80 126 82 100 98 82 Z" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 66 104 C 62 118 62 128 68 130 C 74 124 76 110 80 98 Z" fill="#a22633"/>
+    </g>
+    <!-- Floppy ear (viewer's right) -->
+    <g id="down_ear_right">
+      <path d="M 164 68 C 190 60 212 78 212 108 C 212 130 198 142 186 134 C 176 126 174 100 158 82 Z" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 190 104 C 194 118 194 128 188 130 C 182 124 180 110 176 98 Z" fill="#a22633"/>
+    </g>
+    <!-- Flame tuft on the forehead, in front of the head; flickers about its root -->
+    <g id="down_flame">
+      <path d="M 128 72 C 108 70 104 50 114 34 C 116 44 122 46 124 38 C 124 28 132 18 140 14 C 138 26 150 34 150 48 C 150 64 142 72 128 72 Z" fill="#feae34" stroke="#f77622" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 128 64 C 120 62 118 52 124 44 C 126 50 132 50 132 44 C 138 50 140 60 128 64 Z" fill="#fee761"/>
+    </g>
+    <!-- Spare closed eyes for the blink; sits under the open eyes so only the open eyes show here -->
+    <g id="down_eyes_closed">
+      <path d="M 90 110 Q 98 116 106 110" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 150 110 Q 158 116 166 110" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy eyes; sits under the open eyes as well -->
+    <g id="down_eyes_happy">
+      <path d="M 90 112 Q 98 100 106 112" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 150 112 Q 158 100 166 112" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlight dots -->
+    <g id="down_eyes">
+      <ellipse cx="100" cy="108" rx="11" ry="14" fill="#181425"/>
+      <circle cx="96" cy="101" r="4.5" fill="#ffffff"/>
+      <ellipse cx="156" cy="108" rx="11" ry="14" fill="#181425"/>
+      <circle cx="152" cy="101" r="4.5" fill="#ffffff"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="down_feet" cx="128" cy="240" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="128" cy="232" r="2" fill="#e43b44"/>
+    <circle id="down_head_pivot" cx="128" cy="164" r="2" fill="#e43b44"/>
+    <circle id="down_ear_left_pivot" cx="88" cy="72" r="2" fill="#e43b44"/>
+    <circle id="down_ear_right_pivot" cx="168" cy="72" r="2" fill="#e43b44"/>
+    <circle id="down_flame_pivot" cx="128" cy="68" r="2" fill="#e43b44"/>
+    <circle id="down_tail_pivot" cx="162" cy="210" r="2" fill="#e43b44"/>
+    <circle id="down_tail_flame_pivot" cx="162" cy="210" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Up view (seen from behind): x 256 to 512 -->
+  <g id="view_up" transform="translate(256, 0)">
+    <!-- Heels behind the body (viewer's left, then right) -->
+    <g id="up_foot_left">
+      <ellipse cx="104" cy="230" rx="18" ry="11" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="up_foot_right">
+      <ellipse cx="152" cy="230" rx="18" ry="11" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Body from behind with two ember spots on the back -->
+    <g id="up_body">
+      <ellipse cx="128" cy="196" rx="44" ry="38" fill="#e43b44"/>
+      <circle cx="104" cy="190" r="7" fill="#feae34"/>
+      <circle cx="154" cy="200" r="6" fill="#feae34"/>
+      <ellipse cx="128" cy="196" rx="44" ry="38" fill="none" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Back of the head: no face -->
+    <g id="up_head">
+      <ellipse cx="128" cy="112" rx="66" ry="56" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Floppy ear hanging down the side of the head (viewer's left); flaps about its top -->
+    <g id="up_ear_left">
+      <path d="M 92 68 C 66 60 44 78 44 108 C 44 130 58 142 70 134 C 80 126 82 100 98 82 Z" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Floppy ear (viewer's right) -->
+    <g id="up_ear_right">
+      <path d="M 164 68 C 190 60 212 78 212 108 C 212 130 198 142 186 134 C 176 126 174 100 158 82 Z" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Flame tuft on top of the head, seen from behind; flickers about its root -->
+    <g id="up_flame">
+      <path d="M 128 72 C 108 70 104 50 114 34 C 116 44 122 46 124 38 C 124 28 132 18 140 14 C 138 26 150 34 150 48 C 150 64 142 72 128 72 Z" fill="#feae34" stroke="#f77622" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 128 64 C 120 62 118 52 124 44 C 126 50 132 50 132 44 C 138 50 140 60 128 64 Z" fill="#fee761"/>
+    </g>
+    <!-- Short curly tail on the back, in front of the body; wags about its root -->
+    <g id="up_tail">
+      <path d="M 120 214 C 114 196 118 180 132 174 C 142 170 150 178 144 184 C 136 188 132 198 136 212 Z" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little flame on the tail tip; turns about the tail's root with the tail -->
+    <g id="up_tail_flame">
+      <path d="M 146 180 C 134 178 132 162 140 148 C 142 158 148 158 148 148 C 158 158 162 176 146 180 Z" fill="#feae34" stroke="#f77622" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 146 174 C 140 172 140 164 144 160 C 146 164 150 164 150 160 C 154 166 152 174 146 174 Z" fill="#fee761"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="up_feet" cx="128" cy="240" r="2" fill="#262b44"/>
+    <circle id="up_body_pivot" cx="128" cy="232" r="2" fill="#e43b44"/>
+    <circle id="up_head_pivot" cx="128" cy="164" r="2" fill="#e43b44"/>
+    <circle id="up_ear_left_pivot" cx="88" cy="72" r="2" fill="#e43b44"/>
+    <circle id="up_ear_right_pivot" cx="168" cy="72" r="2" fill="#e43b44"/>
+    <circle id="up_flame_pivot" cx="128" cy="68" r="2" fill="#e43b44"/>
+    <circle id="up_tail_pivot" cx="128" cy="212" r="2" fill="#e43b44"/>
+    <circle id="up_tail_flame_pivot" cx="128" cy="212" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Side view (facing right): x 512 to 768 -->
+  <g id="view_side" transform="translate(512, 0)">
+    <!-- Short curly tail out behind (left), curling up; wags about its root -->
+    <g id="side_tail">
+      <path d="M 96 210 C 74 208 60 192 60 170 C 60 160 72 158 74 168 C 76 182 84 190 98 192 Z" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little flame on the tail tip; turns about the tail's root with the tail -->
+    <g id="side_tail_flame">
+      <path d="M 66 168 C 54 166 52 150 60 136 C 62 146 68 146 68 136 C 78 146 82 164 66 168 Z" fill="#feae34" stroke="#f77622" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 66 162 C 60 160 60 152 64 148 C 66 152 70 152 70 148 C 74 154 72 162 66 162 Z" fill="#fee761"/>
+    </g>
+    <!-- Back paw, behind the body -->
+    <g id="side_foot_left">
+      <ellipse cx="110" cy="232" rx="18" ry="11" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Body in profile, cream belly to the front (right), an ember spot on the back -->
+    <g id="side_body">
+      <ellipse cx="124" cy="198" rx="42" ry="36" fill="#e43b44"/>
+      <ellipse cx="146" cy="206" rx="18" ry="22" fill="#ead4aa"/>
+      <circle cx="104" cy="182" r="6" fill="#feae34"/>
+      <ellipse cx="124" cy="198" rx="42" ry="36" fill="none" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Front paw, in front of the body -->
+    <g id="side_foot_right">
+      <ellipse cx="146" cy="234" rx="18" ry="11" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Far ear, behind the head, in the outline shade -->
+    <g id="side_ear_left">
+      <path d="M 150 62 C 170 54 186 66 188 86 C 188 98 180 102 174 96 C 168 88 164 76 152 72 Z" fill="#a22633" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Round head in profile with a short snout to the right, the cream muzzle, nose, smile and rosy cheek (the eye is its own part) -->
+    <g id="side_head">
+      <path d="M 92 112 C 92 76 118 56 150 56 C 180 56 200 72 206 96 C 222 102 232 114 230 128 C 228 144 214 152 198 152 C 186 162 170 168 150 168 C 118 168 92 148 92 112 Z" fill="#e43b44"/>
+      <ellipse cx="198" cy="136" rx="28" ry="16" fill="#ead4aa"/>
+      <path d="M 92 112 C 92 76 118 56 150 56 C 180 56 200 72 206 96 C 222 102 232 114 230 128 C 228 144 214 152 198 152 C 186 162 170 168 150 168 C 118 168 92 148 92 112 Z" fill="none" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="166" cy="136" rx="10" ry="6" fill="#f6757a"/>
+      <ellipse cx="226" cy="118" rx="8" ry="6" fill="#3e2731"/>
+      <path d="M 204 142 Q 212 148 220 142" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Near ear, floppy, hanging over the side of the head; flaps about its top -->
+    <g id="side_ear_right">
+      <path d="M 148 64 C 124 58 106 74 104 100 C 102 122 112 134 124 128 C 134 122 136 98 148 84 Z" fill="#e43b44" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 116 104 C 112 116 114 124 120 124 C 126 118 126 106 130 96 Z" fill="#a22633"/>
+    </g>
+    <!-- Flame tuft on top of the head, leaning back; flickers about its root -->
+    <g id="side_flame">
+      <path d="M 150 72 C 130 70 124 52 130 36 C 134 46 140 48 140 40 C 138 28 144 18 152 12 C 152 24 168 34 168 50 C 168 64 162 72 150 72 Z" fill="#feae34" stroke="#f77622" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 150 64 C 142 62 140 52 146 44 C 148 50 154 50 154 44 C 160 50 162 60 150 64 Z" fill="#fee761"/>
+    </g>
+    <!-- Spare closed eye, under the open eye -->
+    <g id="side_eyes_closed">
+      <path d="M 174 110 Q 182 116 190 110" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy eye, under the open eye -->
+    <g id="side_eyes_happy">
+      <path d="M 174 112 Q 182 100 190 112" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- One big eye on the right half, facing right -->
+    <g id="side_eyes">
+      <ellipse cx="182" cy="108" rx="10" ry="13" fill="#181425"/>
+      <circle cx="178" cy="102" r="4" fill="#ffffff"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="side_feet" cx="128" cy="240" r="2" fill="#262b44"/>
+    <circle id="side_body_pivot" cx="124" cy="232" r="2" fill="#e43b44"/>
+    <circle id="side_head_pivot" cx="150" cy="164" r="2" fill="#e43b44"/>
+    <circle id="side_ear_left_pivot" cx="156" cy="66" r="2" fill="#e43b44"/>
+    <circle id="side_ear_right_pivot" cx="144" cy="70" r="2" fill="#e43b44"/>
+    <circle id="side_flame_pivot" cx="150" cy="68" r="2" fill="#e43b44"/>
+    <circle id="side_tail_pivot" cx="96" cy="200" r="2" fill="#e43b44"/>
+    <circle id="side_tail_flame_pivot" cx="96" cy="200" r="2" fill="#e43b44"/>
+  </g>
+</svg>

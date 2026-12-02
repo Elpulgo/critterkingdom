@@ -1,0 +1,347 @@
+{
+  "pxPerWorldPixel": 8,
+  "views": {
+    "down": {
+      "parts": [
+        {
+          "name": "tail",
+          "image": "down_tail.png",
+          "x": 3.5,
+          "y": -10,
+          "w": 6.375,
+          "h": 7.75,
+          "pivotX": 4.25,
+          "pivotY": -3.75
+        },
+        {
+          "name": "tail_flame",
+          "image": "down_tail_flame.png",
+          "x": 6.75,
+          "y": -12.875,
+          "w": 3.5,
+          "h": 4.75,
+          "pivotX": 4.25,
+          "pivotY": -3.75
+        },
+        {
+          "name": "body",
+          "image": "down_body.png",
+          "x": -6.125,
+          "y": -10.875,
+          "w": 12.125,
+          "h": 10.625,
+          "pivotX": 0,
+          "pivotY": -1
+        },
+        {
+          "name": "foot_left",
+          "image": "down_foot_left.png",
+          "x": -5.875,
+          "y": -3,
+          "w": 5.625,
+          "h": 3.875,
+          "pivotX": -3.0625,
+          "pivotY": -1.0625
+        },
+        {
+          "name": "foot_right",
+          "image": "down_foot_right.png",
+          "x": 0.125,
+          "y": -3,
+          "w": 5.625,
+          "h": 3.875,
+          "pivotX": 2.9375,
+          "pivotY": -1.0625
+        },
+        {
+          "name": "head",
+          "image": "down_head.png",
+          "x": -8.875,
+          "y": -23.625,
+          "w": 17.625,
+          "h": 15.125,
+          "pivotX": 0,
+          "pivotY": -9.5
+        },
+        {
+          "name": "ear_left",
+          "image": "down_ear_left.png",
+          "x": -11,
+          "y": -22.25,
+          "w": 7.75,
+          "h": 9.875,
+          "pivotX": -5,
+          "pivotY": -21
+        },
+        {
+          "name": "ear_right",
+          "image": "down_ear_right.png",
+          "x": 3.25,
+          "y": -22.25,
+          "w": 7.75,
+          "h": 9.875,
+          "pivotX": 5,
+          "pivotY": -21
+        },
+        {
+          "name": "flame",
+          "image": "down_flame.png",
+          "x": -2.875,
+          "y": -28.625,
+          "w": 6,
+          "h": 8,
+          "pivotX": 0,
+          "pivotY": -21.5
+        },
+        {
+          "name": "eyes_closed",
+          "image": "down_eyes_closed.png",
+          "x": -5.125,
+          "y": -16.625,
+          "w": 10.25,
+          "h": 1.125,
+          "pivotX": 0,
+          "pivotY": -16.0625
+        },
+        {
+          "name": "eyes_happy",
+          "image": "down_eyes_happy.png",
+          "x": -5.125,
+          "y": -17.125,
+          "w": 10.25,
+          "h": 1.5,
+          "pivotX": 0,
+          "pivotY": -16.375
+        },
+        {
+          "name": "eyes",
+          "image": "down_eyes.png",
+          "x": -5,
+          "y": -18.375,
+          "w": 9.875,
+          "h": 3.625,
+          "pivotX": -0.0625,
+          "pivotY": -16.5625
+        }
+      ]
+    },
+    "side": {
+      "parts": [
+        {
+          "name": "tail",
+          "image": "side_tail.png",
+          "x": -9,
+          "y": -10.375,
+          "w": 5.75,
+          "h": 7.125,
+          "pivotX": -4,
+          "pivotY": -5
+        },
+        {
+          "name": "tail_flame",
+          "image": "side_tail_flame.png",
+          "x": -9.5,
+          "y": -13.375,
+          "w": 3.5,
+          "h": 4.75,
+          "pivotX": -4,
+          "pivotY": -5
+        },
+        {
+          "name": "foot_left",
+          "image": "side_foot_left.png",
+          "x": -5.125,
+          "y": -3,
+          "w": 5.625,
+          "h": 3.875,
+          "pivotX": -2.3125,
+          "pivotY": -1.0625
+        },
+        {
+          "name": "body",
+          "image": "side_body.png",
+          "x": -6.375,
+          "y": -10.375,
+          "w": 11.625,
+          "h": 10.125,
+          "pivotX": -0.5,
+          "pivotY": -1
+        },
+        {
+          "name": "foot_right",
+          "image": "side_foot_right.png",
+          "x": -0.625,
+          "y": -2.75,
+          "w": 5.625,
+          "h": 3.875,
+          "pivotX": 2.1875,
+          "pivotY": -0.8125
+        },
+        {
+          "name": "ear_left",
+          "image": "side_ear_left.png",
+          "x": 2.25,
+          "y": -23.125,
+          "w": 5.75,
+          "h": 6,
+          "pivotX": 3.5,
+          "pivotY": -21.75
+        },
+        {
+          "name": "head",
+          "image": "side_head.png",
+          "x": -5,
+          "y": -23.5,
+          "w": 18.375,
+          "h": 15,
+          "pivotX": 2.75,
+          "pivotY": -9.5
+        },
+        {
+          "name": "ear_right",
+          "image": "side_ear_right.png",
+          "x": -3.625,
+          "y": -22.75,
+          "w": 6.625,
+          "h": 9.5,
+          "pivotX": 2,
+          "pivotY": -21.25
+        },
+        {
+          "name": "flame",
+          "image": "side_flame.png",
+          "x": -0.5,
+          "y": -28.875,
+          "w": 5.875,
+          "h": 8.25,
+          "pivotX": 2.75,
+          "pivotY": -21.5
+        },
+        {
+          "name": "eyes_closed",
+          "image": "side_eyes_closed.png",
+          "x": 5.375,
+          "y": -16.625,
+          "w": 2.75,
+          "h": 1.125,
+          "pivotX": 6.75,
+          "pivotY": -16.0625
+        },
+        {
+          "name": "eyes_happy",
+          "image": "side_eyes_happy.png",
+          "x": 5.375,
+          "y": -17.125,
+          "w": 2.75,
+          "h": 1.5,
+          "pivotX": 6.75,
+          "pivotY": -16.375
+        },
+        {
+          "name": "eyes",
+          "image": "side_eyes.png",
+          "x": 5.375,
+          "y": -18.25,
+          "w": 2.625,
+          "h": 3.375,
+          "pivotX": 6.6875,
+          "pivotY": -16.5625
+        }
+      ]
+    },
+    "up": {
+      "parts": [
+        {
+          "name": "foot_left",
+          "image": "up_foot_left.png",
+          "x": -5.875,
+          "y": -3.25,
+          "w": 5.625,
+          "h": 3.875,
+          "pivotX": -3.0625,
+          "pivotY": -1.3125
+        },
+        {
+          "name": "foot_right",
+          "image": "up_foot_right.png",
+          "x": 0.125,
+          "y": -3.25,
+          "w": 5.625,
+          "h": 3.875,
+          "pivotX": 2.9375,
+          "pivotY": -1.3125
+        },
+        {
+          "name": "body",
+          "image": "up_body.png",
+          "x": -6.125,
+          "y": -10.875,
+          "w": 12.125,
+          "h": 10.625,
+          "pivotX": 0,
+          "pivotY": -1
+        },
+        {
+          "name": "head",
+          "image": "up_head.png",
+          "x": -8.875,
+          "y": -23.625,
+          "w": 17.625,
+          "h": 15.125,
+          "pivotX": 0,
+          "pivotY": -9.5
+        },
+        {
+          "name": "ear_left",
+          "image": "up_ear_left.png",
+          "x": -11,
+          "y": -22.25,
+          "w": 7.75,
+          "h": 9.875,
+          "pivotX": -5,
+          "pivotY": -21
+        },
+        {
+          "name": "ear_right",
+          "image": "up_ear_right.png",
+          "x": 3.25,
+          "y": -22.25,
+          "w": 7.75,
+          "h": 9.875,
+          "pivotX": 5,
+          "pivotY": -21
+        },
+        {
+          "name": "flame",
+          "image": "up_flame.png",
+          "x": -2.875,
+          "y": -28.625,
+          "w": 6,
+          "h": 8,
+          "pivotX": 0,
+          "pivotY": -21.5
+        },
+        {
+          "name": "tail",
+          "image": "up_tail.png",
+          "x": -1.875,
+          "y": -9,
+          "w": 4.75,
+          "h": 6.25,
+          "pivotX": 0,
+          "pivotY": -3.5
+        },
+        {
+          "name": "tail_flame",
+          "image": "up_tail_flame.png",
+          "x": 0.5,
+          "y": -11.875,
+          "w": 3.5,
+          "h": 4.75,
+          "pivotX": 0,
+          "pivotY": -3.5
+        }
+      ]
+    }
+  }
+}

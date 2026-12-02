@@ -33,6 +33,7 @@ var manifest = map[string]worldSize{
 	"sprites/critters/doll_dancer.svg":       {96, 32},
 	"sprites/critters/doll_explorer.svg":     {96, 32},
 	"sprites/critters/doll_star.svg":         {96, 32},
+	"sprites/critters/emberpup.svg":          {96, 32},
 	"sprites/critters/firefly.svg":           {48, 16},
 	"sprites/critters/fox.svg":               {96, 32},
 	"sprites/critters/frog.svg":              {48, 16},

@@ -32,10 +32,11 @@ const (
 	DollStar     = "doll_star"
 	DollDancer   = "doll_dancer"
 	DollExplorer = "doll_explorer"
+	Emberpup     = "emberpup"
 )
 
 // species lists the playable species in the order the title shows them.
-var species = []string{Fox, Bunny, Hedgehog, Horse, Pony, DollStar, DollDancer, DollExplorer}
+var species = []string{Fox, Bunny, Hedgehog, Horse, Pony, DollStar, DollDancer, DollExplorer, Emberpup}
 
 // Coats shared by every species after its own ART-BIBLE coat.
 var (
@@ -59,6 +60,9 @@ var coats = map[string][]Swatch{
 	// is her shirt and shorts (her boots and backpack are brown leather).
 	DollDancer:   {{ID: "plum", Fur: rgb(0xb55088), Outline: rgb(0x68386c)}, grey, pink, yellow},
 	DollExplorer: {{ID: "green", Fur: rgb(0x3e8948), Outline: rgb(0x265c42)}, grey, pink, yellow},
+	// The emberpup's coat is its red fur. Its flames (the flame and
+	// tail_flame parts), ember spots, belly and muzzle keep their colours.
+	Emberpup: {{ID: "red", Fur: rgb(0xe43b44), Outline: rgb(0xa22633)}, grey, pink, yellow},
 }
 
 // presetNames are names a child can tap instead of typing one. They read the
