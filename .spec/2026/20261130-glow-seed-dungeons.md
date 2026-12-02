@@ -80,7 +80,7 @@ PR 3 (Big Tree Roots)
   - Test: boss script as task 4 (unit). Roots structure as task 4 (integration). Reward as task 6.
 
 PR 4 (ending)
-- [ ] 9. Sleepy Tree ending: `deliver` step, Mayor Owl hand-in and done nodes (sv + en), the Big Tree becomes a `quest_prop`, quest reward per Decision 11, PLAN M6/M8 "Now" notes. (blocked by: 6, 8)
+- [x] 9. Sleepy Tree ending: `deliver` step, Mayor Owl hand-in and done nodes (sv + en), the Big Tree becomes a `quest_prop`, quest reward per Decision 11, PLAN M6/M8 "Now" notes. (blocked by: 6, 8)
   - Test: playthrough — four seeds delivered to Mayor Owl finishes the quest, removes the seeds and grants `tree_waker` and `leaf_crown`; three seeds leave it on the deliver step (integration, `playthrough_test.go`).
   - Test: the Big Tree shows its awake sprite only once the quest is done, also after a save and load (integration).
 
@@ -190,3 +190,5 @@ What checks out: `sleepy_tree.json`'s step 1 is now `deliver` of 4 `glow_seed` t
 (The `stickers/tree_waker.svg` sticker is lower-stakes: the Stickers table's own prose scopes it to "one sticker per wild critter species," and a boss/quest sticker never got a table row before either, so its absence there is consistent with precedent, not a regression — worth a mention to the human artist but not blocking.)
 
 Fix: add the `big_tree_awake` props row (and bump the count) and the two `leaf_crown` icon rows to `docs/ART-BIBLE.md`, mirroring the exact format of the `big_tree_sleepy`/`boots` rows added in task 8/task 4. No code, test, map, or data change is needed.
+
+Re-check: complete. ec3083e adds the ART-BIBLE `big_tree_awake` props row with the count bumped to "32 props", the `leaf_crown_32/64` icon rows and a `stickers/tree_waker.svg` row. Mayor Owl gets a `tree_done` node (sv + en). The `tree_found` hand-in now also needs `{"holds": "glow_seed", "count": 4}`, a new session condition covered by `dialogue_test.go`, with a `tree_short` fallback. Nodes are picked in file order, so the fallback works. Placeholder PNGs are at the right sizes: `tree_waker` 192x192, `leaf_crown_32` 64x64, `leaf_crown_64` 128x128. Both task test lines and Decision 11 are met, and the unit-test gate is green on HEAD.
