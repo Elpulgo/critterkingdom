@@ -63,6 +63,35 @@ func TestRecolour_FurAndOutlineTakeTheCoatsColoursWhileEyesAndBellyStay(t *testi
 	}
 }
 
+// A horse in another coat is that coat's colour all over its body, while
+// the flaxen mane and tail hair, the tan muzzle, the hooves and the eyes
+// stay as drawn: they are not chestnut.
+func TestRecolour_AnotherHorseCoatRecoloursTheBodyButNotTheManeMuzzleHoovesOrEyes(t *testing.T) {
+	tests := []struct {
+		name string
+		coat string
+		in   color.NRGBA
+		want color.NRGBA
+	}{
+		{name: "chestnut body becomes grey fur", coat: "grey", in: color.NRGBA{0xbe, 0x4a, 0x2f, 0xff}, want: color.NRGBA{0x8b, 0x9b, 0xb4, 0xff}},
+		{name: "chestnut outline becomes yellow outline", coat: "yellow", in: color.NRGBA{0x73, 0x3e, 0x39, 0xff}, want: color.NRGBA{0xd7, 0x76, 0x43, 0xff}},
+		{name: "the flaxen mane and tail hair stay", coat: "grey", in: color.NRGBA{0xea, 0xd4, 0xaa, 0xff}, want: color.NRGBA{0xea, 0xd4, 0xaa, 0xff}},
+		{name: "the mane's outline stays", coat: "pink", in: color.NRGBA{0xc2, 0x85, 0x69, 0xff}, want: color.NRGBA{0xc2, 0x85, 0x69, 0xff}},
+		{name: "the tan muzzle stays", coat: "pink", in: color.NRGBA{0xe4, 0xa6, 0x72, 0xff}, want: color.NRGBA{0xe4, 0xa6, 0x72, 0xff}},
+		{name: "the dark hooves and nostrils stay", coat: "grey", in: color.NRGBA{0x3e, 0x27, 0x31, 0xff}, want: color.NRGBA{0x3e, 0x27, 0x31, 0xff}},
+		{name: "the eye colour stays", coat: "yellow", in: color.NRGBA{0x18, 0x14, 0x25, 0xff}, want: color.NRGBA{0x18, 0x14, 0x25, 0xff}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := pixelOf(t, Recolour(onePixel(tc.in), Horse, tc.coat))
+
+			if got != tc.want {
+				t.Errorf("Recolour(%v, horse, %s) = %v, want %v", tc.in, tc.coat, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestRecolour_TheSpeciesFirstCoatLeavesTheImageUnchanged(t *testing.T) {
 	tests := []struct {
 		name    string
