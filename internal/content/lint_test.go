@@ -57,6 +57,16 @@ func lint(c content) []string {
 			if !knownNPC(c, s.ID) {
 				report("map %s: npc %q is not a known NPC (needs a dialogue file and %s in sv and en)", name, s.ID, npcNameKey(s.ID))
 			}
+			if !slices.Contains(c.villagers, s.ID) {
+				report("map %s: npc %q has no art folder sprites/npcs/%s", name, s.ID, s.ID)
+			}
+		}
+	}
+	for _, id := range c.villagers {
+		// A villager placed on a map that the game cannot show talking is
+		// already reported by the map rule above.
+		if !knownNPC(c, id) && !placed(c, id) {
+			report("villager %s: art folder sprites/npcs/%s has no dialogue file or no %s in sv and en", id, id, npcNameKey(id))
 		}
 	}
 	slices.Sort(problems)
@@ -189,12 +199,19 @@ func checkNPC(c content, where, field, id string, report func(string, ...any)) {
 		report("%s: %s %q is not a known NPC (needs a dialogue file and %s in sv and en)", where, field, id, npcNameKey(id))
 		return
 	}
+	if !placed(c, id) {
+		report("%s: %s %q is not placed on any map", where, field, id)
+	}
+}
+
+// placed reports whether an embedded map places the villager id.
+func placed(c content, id string) bool {
 	for _, spawns := range c.maps {
 		if slices.ContainsFunc(spawns, func(s world.NPCSpawn) bool { return s.ID == id }) {
-			return
+			return true
 		}
 	}
-	report("%s: %s %q is not placed on any map", where, field, id)
+	return false
 }
 
 // knownNPC reports whether id is a villager the game can show talking: it
@@ -537,6 +554,73 @@ func TestLint_AnItemNamingSomethingThatDoesNotExistIsReported(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			c := loadContent(t)
+			tc.breakRef(&c)
+
+			if got := lint(c); !slices.Equal(got, tc.want) {
+				t.Errorf("lint() =\n%q\nwant\n%q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLint_AVillagerMissingItsArtDialogueOrNameIsReported(t *testing.T) {
+	// hare is a villager with an art folder that no map places, given
+	// everything the game needs to show it talking except what a case
+	// leaves out.
+	hare := func(c *content) {
+		c.villagers = append(c.villagers, "hare_postman")
+		c.dialogues["hare_postman"] = c.dialogues["mayor_owl"]
+		c.strings[i18n.Swedish]["npc.hare_postman.name"] = "Brevbäraren Hare"
+		c.strings[i18n.English]["npc.hare_postman.name"] = "Hare the Postman"
+	}
+	tests := []struct {
+		name     string
+		breakRef func(c *content)
+		want     []string
+	}{
+		{
+			name: "villager placed on a map without an art folder",
+			breakRef: func(c *content) {
+				c.villagers = slices.DeleteFunc(c.villagers, func(id string) bool { return id == "mayor_owl" })
+			},
+			want: []string{`map village: npc "mayor_owl" has no art folder sprites/npcs/mayor_owl`},
+		},
+		{
+			name:     "art folder with a dialogue file and both names",
+			breakRef: hare,
+			want:     nil,
+		},
+		{
+			name: "art folder without a dialogue file",
+			breakRef: func(c *content) {
+				hare(c)
+				delete(c.dialogues, "hare_postman")
+			},
+			want: []string{`villager hare_postman: art folder sprites/npcs/hare_postman has no dialogue file or no npc.hare_postman.name in sv and en`},
+		},
+		{
+			name: "art folder without a Swedish name",
+			breakRef: func(c *content) {
+				hare(c)
+				delete(c.strings[i18n.Swedish], "npc.hare_postman.name")
+			},
+			want: []string{`villager hare_postman: art folder sprites/npcs/hare_postman has no dialogue file or no npc.hare_postman.name in sv and en`},
+		},
+		{
+			name: "art folder without an English name",
+			breakRef: func(c *content) {
+				hare(c)
+				c.strings[i18n.English]["npc.hare_postman.name"] = ""
+			},
+			want: []string{`villager hare_postman: art folder sprites/npcs/hare_postman has no dialogue file or no npc.hare_postman.name in sv and en`},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := loadContent(t)
+			if !slices.Contains(c.villagers, "mayor_owl") || c.dialogues["mayor_owl"] == nil {
+				t.Fatal("the shipped data has no mayor_owl villager with art and dialogue to copy or break")
+			}
 			tc.breakRef(&c)
 
 			if got := lint(c); !slices.Equal(got, tc.want) {

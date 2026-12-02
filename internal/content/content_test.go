@@ -47,6 +47,9 @@ type content struct {
 	// maps holds the villagers placed on each embedded map, keyed by map
 	// name.
 	maps map[string][]world.NPCSpawn
+	// villagers is the id of every villager with an art folder in
+	// sprites/npcs/, as assets.VillagerIDs lists them.
+	villagers []string
 }
 
 // loadContent loads the real embedded data. Each call returns a new copy.
@@ -93,6 +96,9 @@ func loadContent(t *testing.T) content {
 			t.Fatalf("LoadMap(%s): %v", name, err)
 		}
 		c.maps[name] = m.NPCs()
+	}
+	if c.villagers, err = assets.VillagerIDs(); err != nil {
+		t.Fatalf("VillagerIDs: %v", err)
 	}
 	return c
 }
