@@ -6,12 +6,12 @@
         {
           "name": "roots",
           "image": "down_roots.png",
-          "x": -17,
-          "y": -2.75,
-          "w": 34,
-          "h": 8.5,
+          "x": -17.625,
+          "y": -0.875,
+          "w": 35.25,
+          "h": 5.875,
           "pivotX": 0,
-          "pivotY": 1.5
+          "pivotY": 2.0625
         },
         {
           "name": "nest",

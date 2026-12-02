@@ -6,20 +6,20 @@
         {
           "name": "root_left",
           "image": "down_root_left.png",
-          "x": -12.75,
-          "y": -2.25,
-          "w": 8.5,
-          "h": 5.25,
+          "x": -12.25,
+          "y": -2,
+          "w": 7.5,
+          "h": 5.5,
           "pivotX": -8.5,
           "pivotY": 0.75
         },
         {
           "name": "root_right",
           "image": "down_root_right.png",
-          "x": 4.25,
-          "y": -2.25,
-          "w": 8.5,
-          "h": 5.25,
+          "x": 4.75,
+          "y": -2,
+          "w": 7.5,
+          "h": 5.5,
           "pivotX": 8.5,
           "pivotY": 0.75
         },
@@ -99,19 +99,19 @@
           "x": -3.5,
           "y": -11,
           "w": 7,
-          "h": 3.75,
+          "h": 2.375,
           "pivotX": 0,
-          "pivotY": -9.125
+          "pivotY": -9.8125
         },
         {
           "name": "mouth",
           "image": "down_mouth.png",
           "x": -3.25,
-          "y": -11.75,
+          "y": -10.75,
           "w": 6.5,
-          "h": 3,
+          "h": 2,
           "pivotX": 0,
-          "pivotY": -10.25
+          "pivotY": -9.75
         }
       ]
     }
