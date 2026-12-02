@@ -17,6 +17,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/save"
 	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/settings"
@@ -83,8 +84,8 @@ type bossReward struct {
 var bossRewards = map[string]bossReward{
 	"grumbling_grub":   {items: []string{"glow_seed", "glow_hat"}, weapon: "sturdy_stick"},
 	"bristlecone":      {items: []string{"glow_seed", "splash_boots"}},
-	"cranky_crab":      {items: []string{"glow_seed", bigPetal}},
-	"queen_grumblebee": {items: []string{"glow_seed", bigPetal}},
+	"cranky_crab":      {items: []string{"glow_seed", "big_petal"}},
+	"queen_grumblebee": {items: []string{"glow_seed", "big_petal"}},
 }
 
 // bossSnack is the item the critter feeds a hungry boss, taken from the
@@ -376,9 +377,10 @@ func showCompanion(scene *world.Scene, play *session.Session, species []critter.
 // befriending without. Befriending it unlocks its sticker together with its
 // bossRewards, reaching one save point, and plays befriendSound on sound,
 // which may be nil; when the sticker was new and the boss has rewards, so
-// they were handed over, rewardSound follows, and a bigPetal among them
-// calls growMaxPetals, which may also be nil. A sticker already unlocked
-// gives nothing again.
+// they were handed over, rewardSound follows, and growMaxPetals, which may
+// also be nil, is called once for each item with ability
+// inventory.AbilityExtraPetal they added to the inventory. A sticker already
+// unlocked gives nothing again.
 func bossOptions(play *session.Session, sound fanfare, growMaxPetals func()) []world.Option {
 	return []world.Option{
 		world.WithBossFed(func() bool {
@@ -386,9 +388,12 @@ func bossOptions(play *session.Session, sound fanfare, growMaxPetals func()) []w
 		}),
 		world.WithBossBefriended(func(ev world.BossBefriended) {
 			reward, hasReward := bossRewards[ev.Boss]
+			petals := play.Inventory().CountWith(inventory.AbilityExtraPetal)
 			newSticker := play.Befriend(ev.Sticker, reward.items, reward.weapon)
-			if newSticker && hasReward && growMaxPetals != nil && slices.Contains(reward.items, bigPetal) {
-				growMaxPetals()
+			if growMaxPetals != nil {
+				for range play.Inventory().CountWith(inventory.AbilityExtraPetal) - petals {
+					growMaxPetals()
+				}
 			}
 			if sound == nil {
 				return

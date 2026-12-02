@@ -136,11 +136,12 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	preset, ask := choosePreset(p.preset, loaded.preset)
 	p.talk.session = play
 	p.snack.session = play
-	// collected is told of every item the session took in from the scene; a
-	// Big Petal raises the critter's petal maximum at once. The scene exists
-	// by the time the critter can pick anything up.
+	// collected is told of every item the session took in from the scene;
+	// an item with ability inventory.AbilityExtraPetal, such as the Big
+	// Petal, raises the critter's petal maximum at once. The scene exists by
+	// the time the critter can pick anything up.
 	collected := func(itemID string) {
-		if itemID == bigPetal {
+		if p.items.Ability(itemID) == inventory.AbilityExtraPetal {
 			scene.GrowMaxPetals()
 		}
 	}
@@ -181,9 +182,7 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 			},
 		),
 		world.WithGates(
-			func(itemID string) bool {
-				return play.Inventory().Has(itemID, 1)
-			},
+			holdsAbility(play),
 			func(mapName string, objectID int) bool {
 				return play.BrambleCut(session.ItemKey{Map: mapName, ObjectID: objectID})
 			},

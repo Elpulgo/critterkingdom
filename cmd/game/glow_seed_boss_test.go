@@ -23,8 +23,8 @@ var glowSeedBosses = []struct {
 	petalRise int
 }{
 	{"the Bristlecone", "bristleconeroom", "splash_boots", 0},
-	{"the Crab", "crabroom", bigPetal, 1},
-	{"the Queen", "queenroom", bigPetal, 1},
+	{"the Crab", "crabroom", "big_petal", 1},
+	{"the Queen", "queenroom", "big_petal", 1},
 }
 
 // befriendBossIn befriends the shipped boss in room for play, with the
