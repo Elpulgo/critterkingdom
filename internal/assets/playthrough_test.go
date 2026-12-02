@@ -228,6 +228,75 @@ func TestPlaythrough_AGlowSeedFromTheCaveBeforeMeetingMayorOwlCountsOnceTheSleep
 	}
 }
 
+func TestPlaythrough_FourGlowSeedsDeliveredToMayorOwlFinishesTheSleepyTreeAndGrantsTheRewards(t *testing.T) {
+	p := newPlaythrough(t)
+	const mayor = "mayor_owl"
+
+	wantOpening(t, mayor, p.talk(t, mayor), "mayor.tree.offer.1")
+	for i := 0; i < 4; i++ {
+		if err := p.s.Give("glow_seed"); err != nil {
+			t.Fatalf("Give(glow_seed): %v", err)
+		}
+	}
+	if step, count, of, ok := p.s.Log().Progress("sleepy_tree"); !ok || step != 1 || count != 0 || of != 4 {
+		t.Fatalf("sleepy_tree after four Glow Seeds = step %d, %d of %d (ok %v), want step 1, 0 of 4", step, count, of, ok)
+	}
+
+	wantOpening(t, mayor, p.talk(t, mayor), "mayor.tree.found.1")
+	if got := p.s.Log().Status("sleepy_tree"); got != quest.Done {
+		t.Fatalf("sleepy_tree after handing in four Glow Seeds = %v, want Done", got)
+	}
+	wantOpening(t, mayor, p.talk(t, mayor), "mayor.chat.1")
+
+	if got := p.s.Inventory().Count("glow_seed"); got != 0 {
+		t.Errorf("glow_seed held = %d, want 0, all four handed to Mayor Owl", got)
+	}
+	if !p.s.Inventory().HasSticker("tree_waker") {
+		t.Error("the tree_waker sticker is not unlocked after the quest")
+	}
+	if got := p.s.Inventory().Count("leaf_crown"); got != 1 {
+		t.Errorf("leaf_crown held = %d, want 1", got)
+	}
+	want := []quest.Change{{Quest: "sleepy_tree", Kind: quest.Completed, Step: 1, Count: 4, Of: 4, Reward: quest.Reward{Sticker: "tree_waker", Item: "leaf_crown"}}}
+	if !reflect.DeepEqual(p.completed, want) {
+		t.Errorf("Completed changes = %+v, want %+v", p.completed, want)
+	}
+}
+
+func TestPlaythrough_OnlyThreeGlowSeedsHeldAtHandInLeavesTheSleepyTreeOnTheDeliverStep(t *testing.T) {
+	p := newPlaythrough(t)
+	const mayor = "mayor_owl"
+
+	wantOpening(t, mayor, p.talk(t, mayor), "mayor.tree.offer.1")
+	for i := 0; i < 4; i++ {
+		if err := p.s.Give("glow_seed"); err != nil {
+			t.Fatalf("Give(glow_seed): %v", err)
+		}
+	}
+	// One Glow Seed is lost before the hand-in, so only three of the four
+	// the deliver step needs are held.
+	if !p.s.Spend("glow_seed") {
+		t.Fatal("Spend(glow_seed): held none")
+	}
+	if got := p.s.Inventory().Count("glow_seed"); got != 3 {
+		t.Fatalf("glow_seed held = %d, want 3", got)
+	}
+
+	wantOpening(t, mayor, p.talk(t, mayor), "mayor.tree.found.1")
+	if got := p.s.Log().Status("sleepy_tree"); got != quest.Active {
+		t.Fatalf("sleepy_tree after handing in three of four Glow Seeds = %v, want Active", got)
+	}
+	if step, count, of, ok := p.s.Log().Progress("sleepy_tree"); !ok || step != 1 || count != 0 || of != 4 {
+		t.Fatalf("sleepy_tree after handing in three of four Glow Seeds = step %d, %d of %d (ok %v), want step 1, 0 of 4", step, count, of, ok)
+	}
+	if got := p.s.Inventory().Count("glow_seed"); got != 3 {
+		t.Errorf("glow_seed held = %d, want 3, nothing handed over short of the four needed", got)
+	}
+	if len(p.completed) != 0 {
+		t.Errorf("Completed changes = %+v, want none", p.completed)
+	}
+}
+
 func TestPlaythrough_BeaverWoodcuttersFixTheBridgeTakesTheThreeMeadowPlanksAndOpensTheBridge(t *testing.T) {
 	p := newPlaythrough(t)
 	const beaver = "beaver_woodcutter"

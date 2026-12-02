@@ -17,6 +17,13 @@
         {"text": "mayor.tree.accepted", "face": "happy"}
       ]
     },
+    "tree_found": {
+      "if": [{"quest": "sleepy_tree", "is": "active", "step": 1}],
+      "lines": [
+        {"text": "mayor.tree.found.1", "face": "happy"},
+        {"text": "mayor.tree.found.2", "face": "happy"}
+      ]
+    },
     "tree_looking": {
       "if": [{"quest": "sleepy_tree", "is": "active"}],
       "lines": [

@@ -4180,12 +4180,29 @@
     {
      "id": 157,
      "name": "big_tree",
-     "type": "big_tree_sleepy",
+     "type": "quest_prop",
      "x": 1536,
      "y": 2560,
      "width": 384,
      "height": 512,
-     "visible": true
+     "visible": true,
+     "properties": [
+      {
+       "name": "quest",
+       "type": "string",
+       "value": "sleepy_tree"
+      },
+      {
+       "name": "sprite_before",
+       "type": "string",
+       "value": "big_tree_sleepy"
+      },
+      {
+       "name": "sprite_after",
+       "type": "string",
+       "value": "big_tree_awake"
+      }
+     ]
     }
    ]
   },
