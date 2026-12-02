@@ -33,7 +33,10 @@ type content struct {
 	dialogues map[string]*dialogue.Dialogue
 	strings   map[i18n.Lang]map[string]string
 	// items is the item catalog keyed by item id.
-	items    map[string]inventory.Item
+	items map[string]inventory.Item
+	// pickups is the image each item lying in the world is drawn with, by
+	// item id, as the catalog's Pickups gives it.
+	pickups  map[string]string
 	critters []critter.Species
 	// stickers holds the sticker image of each species that has one, keyed
 	// by species id.
@@ -68,6 +71,7 @@ func loadContent(t *testing.T) content {
 	for _, it := range catalog.Items() {
 		c.items[it.ID] = it
 	}
+	c.pickups = catalog.Pickups()
 	if c.critters, err = assets.LoadCritters(); err != nil {
 		t.Fatalf("LoadCritters: %v", err)
 	}

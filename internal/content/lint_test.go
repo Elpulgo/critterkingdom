@@ -2,9 +2,11 @@ package content_test
 
 import (
 	"fmt"
+	"io/fs"
 	"slices"
 	"testing"
 
+	embedded "github.com/Elpulgo/critterkingdom/assets"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
@@ -35,6 +37,9 @@ func lint(c content) []string {
 		lintQuest(c, q, report)
 	}
 	lintSnacks(c, report)
+	for id, pickup := range c.pickups {
+		checkPickup(id, pickup, report)
+	}
 	// The sprite fields of critters and enemies are not checked: both are
 	// still drawn in code, so their sprite files do not exist yet. Add a
 	// sprite rule when code loads those sprites from files.
@@ -115,6 +120,15 @@ func lintSnacks(c content, report func(string, ...any)) {
 	}
 	if n < snackChoices {
 		report("item catalog: %d snacks, want at least %d for Snack Time", n, snackChoices)
+	}
+}
+
+// checkPickup reports the item id when its pickup image names no
+// sprites/ui/<pickup>.png, which assets.LoadUIImages would fail to load.
+func checkPickup(id, pickup string, report func(string, ...any)) {
+	filename := "sprites/ui/" + pickup + ".png"
+	if _, err := fs.Stat(embedded.FS, filename); err != nil {
+		report("item %s: pickup %q has no image %s", id, pickup, filename)
 	}
 }
 
@@ -505,5 +519,29 @@ func TestLint_ACatalogWithFewerThanThreeSnacksIsReported(t *testing.T) {
 	want := []string{`item catalog: 2 snacks, want at least 3 for Snack Time`}
 	if got := lint(c); !slices.Equal(got, want) {
 		t.Errorf("lint() =\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestLint_AnItemNamingSomethingThatDoesNotExistIsReported(t *testing.T) {
+	tests := []struct {
+		name     string
+		breakRef func(c *content)
+		want     []string
+	}{
+		{
+			name:     "pickup naming no image",
+			breakRef: func(c *content) { c.pickups["berry"] = "icons/berri_64" },
+			want:     []string{`item berry: pickup "icons/berri_64" has no image sprites/ui/icons/berri_64.png`},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := loadContent(t)
+			tc.breakRef(&c)
+
+			if got := lint(c); !slices.Equal(got, tc.want) {
+				t.Errorf("lint() =\n%q\nwant\n%q", got, tc.want)
+			}
+		})
 	}
 }
