@@ -29,10 +29,11 @@ const (
 	Hedgehog = "hedgehog"
 	Horse    = "horse"
 	Pony     = "pony"
+	DollStar = "doll_star"
 )
 
 // species lists the playable species in the order the title shows them.
-var species = []string{Fox, Bunny, Hedgehog, Horse, Pony}
+var species = []string{Fox, Bunny, Hedgehog, Horse, Pony, DollStar}
 
 // Coats shared by every species after its own ART-BIBLE coat.
 var (
@@ -49,6 +50,9 @@ var coats = map[string][]Swatch{
 	Hedgehog: {{ID: "brown", Fur: rgb(0xb86f50), Outline: rgb(0x733e39)}, grey, pink, yellow},
 	Horse:    {{ID: "chestnut", Fur: rgb(0xbe4a2f), Outline: rgb(0x733e39)}, grey, pink, yellow},
 	Pony:     {{ID: "white", Fur: rgb(0xffffff), Outline: rgb(0xc0cbdc)}, grey, pink, yellow},
+	// A doll's coat is her outfit: the dress and shoes. Her skin, hair and
+	// eyes are drawn off this blend, so they keep their colours.
+	DollStar: {{ID: "blue", Fur: rgb(0x0099db), Outline: rgb(0x124e89)}, grey, pink, yellow},
 }
 
 // presetNames are names a child can tap instead of typing one. They read the

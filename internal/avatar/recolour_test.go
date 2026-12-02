@@ -92,6 +92,36 @@ func TestRecolour_AnotherHorseCoatRecoloursTheBodyButNotTheManeMuzzleHoovesOrEye
 	}
 }
 
+// A doll's coat is her outfit: in another coat her blue dress and shoes take
+// that coat's colours, while her skin, hair, star clip and eyes stay as
+// drawn.
+func TestRecolour_AnotherDollCoatRecoloursTheOutfitButKeepsSkinAndHair(t *testing.T) {
+	tests := []struct {
+		name string
+		coat string
+		in   color.NRGBA
+		want color.NRGBA
+	}{
+		{name: "the blue dress becomes grey", coat: "grey", in: color.NRGBA{0x00, 0x99, 0xdb, 0xff}, want: color.NRGBA{0x8b, 0x9b, 0xb4, 0xff}},
+		{name: "the dress's outline becomes pink's outline", coat: "pink", in: color.NRGBA{0x12, 0x4e, 0x89, 0xff}, want: color.NRGBA{0xb5, 0x50, 0x88, 0xff}},
+		{name: "the skin stays", coat: "grey", in: color.NRGBA{0xe8, 0xb7, 0x96, 0xff}, want: color.NRGBA{0xe8, 0xb7, 0x96, 0xff}},
+		{name: "the skin's outline stays", coat: "pink", in: color.NRGBA{0xc2, 0x85, 0x69, 0xff}, want: color.NRGBA{0xc2, 0x85, 0x69, 0xff}},
+		{name: "the brown hair stays", coat: "yellow", in: color.NRGBA{0x73, 0x3e, 0x39, 0xff}, want: color.NRGBA{0x73, 0x3e, 0x39, 0xff}},
+		{name: "the hair's outline stays", coat: "grey", in: color.NRGBA{0x3e, 0x27, 0x31, 0xff}, want: color.NRGBA{0x3e, 0x27, 0x31, 0xff}},
+		{name: "the star clip stays", coat: "yellow", in: color.NRGBA{0xfe, 0xe7, 0x61, 0xff}, want: color.NRGBA{0xfe, 0xe7, 0x61, 0xff}},
+		{name: "the eye colour stays", coat: "pink", in: color.NRGBA{0x18, 0x14, 0x25, 0xff}, want: color.NRGBA{0x18, 0x14, 0x25, 0xff}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := pixelOf(t, Recolour(onePixel(tc.in), DollStar, tc.coat))
+
+			if got != tc.want {
+				t.Errorf("Recolour(%v, doll_star, %s) = %v, want %v", tc.in, tc.coat, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestRecolour_TheSpeciesFirstCoatLeavesTheImageUnchanged(t *testing.T) {
 	tests := []struct {
 		name    string

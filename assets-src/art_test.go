@@ -30,6 +30,7 @@ type worldSize struct{ w, h int }
 var manifest = map[string]worldSize{
 	"sprites/critters/bird.svg":              {48, 16},
 	"sprites/critters/bunny.svg":             {96, 32},
+	"sprites/critters/doll_star.svg":         {96, 32},
 	"sprites/critters/firefly.svg":           {48, 16},
 	"sprites/critters/fox.svg":               {96, 32},
 	"sprites/critters/frog.svg":              {48, 16},
