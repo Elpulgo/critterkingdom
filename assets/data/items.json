@@ -4,12 +4,12 @@
   {"id": "nut",          "name": {"en": "Nut",           "sv": "Nöt"},          "icon": "nut",    "snack": true},
   {"id": "grandmas_hat", "name": {"en": "Grandma's Hat", "sv": "Mormors hatt"}, "icon": "hat", "key": true},
   {"id": "key",          "name": {"en": "Key",           "sv": "Nyckel"},       "icon": "key", "key": true},
-  {"id": "lantern",      "name": {"en": "Lantern",       "sv": "Lykta"},        "icon": "lantern", "key": true},
+  {"id": "lantern",      "name": {"en": "Lantern",       "sv": "Lykta"},        "icon": "lantern", "key": true, "ability": "light"},
   {"id": "glow_seed",    "name": {"en": "Glow Seed",     "sv": "Lysfrö"},       "icon": "glow_seed", "key": true},
   {"id": "glow_hat",     "name": {"en": "Glow Hat",      "sv": "Lyshatt"},      "icon": "hat"},
   {"id": "plank",        "name": {"en": "Plank",         "sv": "Planka"},       "icon": "plank", "key": true},
-  {"id": "big_petal",    "name": {"en": "Big Petal",     "sv": "Stort kronblad"}, "icon": "petal_full", "key": true},
-  {"id": "snippers",     "name": {"en": "Snippers",      "sv": "Sekatör"},      "icon": "snippers", "key": true},
-  {"id": "splash_boots", "name": {"en": "Splash Boots",  "sv": "Plaskstövlar"}, "icon": "boots", "key": true},
+  {"id": "big_petal",    "name": {"en": "Big Petal",     "sv": "Stort kronblad"}, "icon": "petal_full", "key": true, "ability": "extra_petal"},
+  {"id": "snippers",     "name": {"en": "Snippers",      "sv": "Sekatör"},      "icon": "snippers", "key": true, "ability": "cut_bramble"},
+  {"id": "splash_boots", "name": {"en": "Splash Boots",  "sv": "Plaskstövlar"}, "icon": "boots", "key": true, "ability": "wade"},
   {"id": "leaf_crown",   "name": {"en": "Leaf Crown",    "sv": "Lövkrona"},     "icon": "leaf_crown"}
 ]
