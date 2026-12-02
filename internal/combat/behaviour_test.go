@@ -48,6 +48,17 @@ func mushroomDef() combat.EnemyDef {
 	}
 }
 
+func beeDef() combat.EnemyDef {
+	return combat.EnemyDef{
+		ID:               "buzzy_bee",
+		Behaviour:        combat.BehaviourFlyWave,
+		HP:               1,
+		Damage:           1,
+		Speed:            24,
+		TelegraphSeconds: 0.6,
+	}
+}
+
 func newBehaviour(t *testing.T, def combat.EnemyDef, clock *fakeClock) combat.Behaviour {
 	t.Helper()
 	b, err := combat.NewBehaviour(def, clock.read)
@@ -71,6 +82,8 @@ func TestNewBehaviour_RejectsADefinitionItCannotRunSafely(t *testing.T) {
 		{"telegraph under 0.6 s", func(d *combat.EnemyDef) { d.TelegraphSeconds = 0.59 }, "telegraph"},
 		{"charge without speed", func(d *combat.EnemyDef) { d.Behaviour, d.Speed = combat.BehaviourCharge, 0 }, "positive speed"},
 		{"puff without spore speed", func(d *combat.EnemyDef) { d.Behaviour, d.Speed = combat.BehaviourPuff, 0 }, "positive spore speed"},
+		{"roll without speed", func(d *combat.EnemyDef) { d.Behaviour, d.Speed = combat.BehaviourRoll, 0 }, "positive speed"},
+		{"fly_wave without speed", func(d *combat.EnemyDef) { d.Behaviour, d.Speed = combat.BehaviourFlyWave, 0 }, "positive speed"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -88,7 +101,7 @@ func TestNewBehaviour_RejectsADefinitionItCannotRunSafely(t *testing.T) {
 }
 
 func TestBehaviour_NoHazardBeforeTheTelegraphHasRun(t *testing.T) {
-	defs := []combat.EnemyDef{slimeDef(), thistleDef(), mushroomDef()}
+	defs := []combat.EnemyDef{slimeDef(), thistleDef(), mushroomDef(), pineconeDef(), beeDef()}
 	self := geom.Vec{X: 100, Y: 100}
 	target := geom.Vec{X: 120, Y: 100} // inside every notice range
 	noticed := 5 * time.Second

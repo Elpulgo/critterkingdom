@@ -81,11 +81,6 @@ const (
 	titleFade = 1.0
 )
 
-// grumblingGrub is the boss id of the Grumbling Grub, the only boss a boss
-// object can name so far. It is also the id of the sticker befriending it
-// earns.
-const grumblingGrub = "grumbling_grub"
-
 // The tap box of a villager, in world pixels from its feet: a press inside it
 // taps the villager rather than the ground behind it.
 const (
@@ -294,6 +289,9 @@ type Scene struct {
 	gateHolds    func(itemID string) bool
 	brambleCut   func(mapName string, objectID int) bool
 	onBrambleCut func(mapName string, objectID int)
+	// questDone is the answer of WithQuestDone, or nil; a quest_prop prop
+	// asks it whether its quest is done to pick its sprite.
+	questDone func(questID string) bool
 
 	// pushTime is how long the critter has been steered, without a break,
 	// against the block on pushCell while facing pushFacing.
@@ -600,20 +598,20 @@ func (s *Scene) SetPeaceful(on bool) {
 	}
 	for i := range s.bosses {
 		b := &s.bosses[i]
-		if b.grub.Friend() || b.grub.Hungry() {
+		if b.actor.Friend() || b.actor.Hungry() {
 			continue
 		}
-		g := entity.NewHungryGrub(b.grub.Pos, s.clock)
-		g.Walls = s.walls
-		b.grub = g
+		actor := bossKinds[b.id].hungry(b.actor.Position(), s.clock)
+		actor.SetWalls(s.walls)
+		b.actor = actor
 	}
 }
 
-// boss is one boss of the current map: its boss id and the Grub that plays
-// it.
+// boss is one boss of the current map: its boss id and the bossActor from
+// its registered bossKind that plays it.
 type boss struct {
-	id   string
-	grub *entity.Grub
+	id    string
+	actor bossActor
 }
 
 // spawnBosses builds the bosses of m's boss objects, each at its marker with
@@ -621,29 +619,31 @@ type boss struct {
 // Peaceful mode one already hungry, and otherwise one with all its stars
 // running its phase script on the scene's clock with the scene's preset. It
 // returns an error naming the object id and the boss id for a boss object
-// naming an unknown boss.
+// naming a boss id with no bossKind registered for it, and for one whose
+// registered sprite has no creature art loaded.
 func (s *Scene) spawnBosses(m *Map) ([]boss, error) {
 	var bosses []boss
 	for _, mk := range m.Bosses() {
-		if mk.BossID != grumblingGrub {
+		kind, ok := bossKinds[mk.BossID]
+		if !ok {
 			return nil, fmt.Errorf("%s object %d: no boss %q", objectsLayer, mk.ObjectID, mk.BossID)
 		}
 		if s.scenery != nil {
-			if _, ok := s.creatureArt["enemies/grumbling_grub"]; !ok {
-				return nil, fmt.Errorf("%s object %d: missing boss artwork %q", objectsLayer, mk.ObjectID, "enemies/grumbling_grub")
+			if _, ok := s.creatureArt[kind.sprite]; !ok {
+				return nil, fmt.Errorf("%s object %d: missing boss artwork %q", objectsLayer, mk.ObjectID, kind.sprite)
 			}
 		}
-		var g *entity.Grub
+		var actor bossActor
 		switch {
 		case s.friends[mk.BossID]:
-			g = entity.NewFriendGrub(mk.Pos, s.clock)
+			actor = kind.friend(mk.Pos, s.clock)
 		case s.peaceful:
-			g = entity.NewHungryGrub(mk.Pos, s.clock)
+			actor = kind.hungry(mk.Pos, s.clock)
 		default:
-			g = entity.NewGrub(mk.Pos, s.clock, s.preset)
+			actor = kind.fighting(mk.Pos, s.clock, s.preset)
 		}
-		g.Walls = m.Collision
-		bosses = append(bosses, boss{id: mk.BossID, grub: g})
+		actor.SetWalls(m.Collision)
+		bosses = append(bosses, boss{id: mk.BossID, actor: actor})
 	}
 	return bosses, nil
 }
@@ -693,7 +693,7 @@ func (s *Scene) setMap(name string, m *Map, entrance geom.Vec, enemies []*entity
 	}
 	s.bosses = bosses
 	for _, b := range bosses {
-		b.grub.Walls = s.walls
+		b.actor.SetWalls(s.walls)
 	}
 	s.fx.reset()
 	s.resetWildCritters()
@@ -1489,7 +1489,7 @@ func (s *Scene) swingTargetInFront() bool {
 		}
 	}
 	for _, b := range s.bosses {
-		if !b.grub.Hungry() && !b.grub.Friend() && combat.InAimCone(origin, facing, rectCenter(b.grub.HurtBox())) {
+		if !b.actor.Hungry() && !b.actor.Friend() && combat.InAimCone(origin, facing, rectCenter(b.actor.HurtBox())) {
 			return true
 		}
 	}
@@ -1674,7 +1674,7 @@ func (s *Scene) bedInReach() bool {
 	elapsed := s.gameTime()
 	var points []geom.Vec
 	for _, obj := range props.Objects {
-		if propKind(s.m, obj, elapsed) == bedProp {
+		if propKind(s.m, obj, elapsed, s.questDone) == bedProp {
 			points = append(points, obj.Rect().Clamp(s.player.Pos))
 		}
 	}
@@ -1960,11 +1960,11 @@ func (s *Scene) updateBosses(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
 	for _, b := range s.bosses {
-		b.grub.Update(s.player.Pos, s.walkable)
-		if swinging && combat.Overlap(b.grub.HurtBox(), swing) {
-			b.grub.Hit(s.currentSwingDamage())
+		b.actor.Update(s.player.Pos, s.walkable)
+		if swinging && combat.Overlap(b.actor.HurtBox(), swing) {
+			b.actor.Hit(s.currentSwingDamage())
 		}
-		for _, h := range b.grub.Hazards() {
+		for _, h := range b.actor.Hazards() {
 			if combat.Overlap(h, hurt) {
 				s.hurtCritter(combat.GrubDamage)
 			}
@@ -2008,15 +2008,15 @@ func (s *Scene) feedBoss() bool {
 	best := 0.0
 	for i := range s.bosses {
 		b := &s.bosses[i]
-		dist := b.grub.Pos.Sub(s.player.Pos).Len()
-		if !b.grub.Hungry() || dist > entity.InteractReach {
+		dist := b.actor.Position().Sub(s.player.Pos).Len()
+		if !b.actor.Hungry() || dist > entity.InteractReach {
 			continue
 		}
 		if near == nil || dist < best {
 			near, best = b, dist
 		}
 	}
-	if near == nil || !near.grub.Feed() {
+	if near == nil || !near.actor.Feed() {
 		return false
 	}
 	s.friends[near.id] = true
@@ -2024,7 +2024,7 @@ func (s *Scene) feedBoss() bool {
 		// No snack to take is no failure: the boss is befriended anyway.
 		s.onBossFed()
 	}
-	middle := rectCenter(near.grub.HurtBox())
+	middle := rectCenter(near.actor.HurtBox())
 	s.fx.add(burstHearts, middle)
 	s.fx.add(burstSparkle, middle)
 	if s.onBefriend != nil {
@@ -2034,13 +2034,14 @@ func (s *Scene) feedBoss() bool {
 	return true
 }
 
-// Boss returns the first boss of the current map, or nil when the map has
-// none.
+// Boss returns the first boss of the current map as a Grub, or nil when the
+// map has none or its first boss is not one.
 func (s *Scene) Boss() *entity.Grub {
 	if len(s.bosses) == 0 {
 		return nil
 	}
-	return s.bosses[0].grub
+	g, _ := s.bosses[0].actor.(*entity.Grub)
+	return g
 }
 
 // BossStars returns how many stars the first boss of the current map still
@@ -2049,8 +2050,8 @@ func (s *Scene) Boss() *entity.Grub {
 // friend, as in Peaceful mode.
 func (s *Scene) BossStars() (left, total int, ok bool) {
 	for _, b := range s.bosses {
-		if !b.grub.Hungry() && !b.grub.Friend() {
-			return b.grub.Stars(), combat.GrubStars, true
+		if !b.actor.Hungry() && !b.actor.Friend() {
+			return b.actor.Stars(), combat.GrubStars, true
 		}
 	}
 	return 0, 0, false
@@ -2097,7 +2098,7 @@ func (s *Scene) nap() error {
 	}
 	s.bosses = bosses
 	for _, b := range bosses {
-		b.grub.Walls = s.walls
+		b.actor.SetWalls(s.walls)
 	}
 	s.fx.reset()
 	s.health.Wake()
@@ -2167,7 +2168,7 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 	for _, a := range s.drawOrder(view) {
 		switch a.kind {
 		case actorProp:
-			drawProp(&s.pen, s.scenery, s.m, props.Objects[a.i], elapsed)
+			drawProp(&s.pen, s.scenery, s.m, props.Objects[a.i], elapsed, s.questDone)
 		case actorCheckpoint:
 			drawSunflowerAt(&s.pen, s.scenery, s.checkpoint.areas[a.i], s.m.TileSize)
 		case actorPlayer:
@@ -2192,7 +2193,7 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 		case actorEnemy:
 			s.drawEnemy(s.enemies[a.i])
 		case actorBoss:
-			s.drawGrub(s.bosses[a.i].grub)
+			s.drawBoss(s.bosses[a.i])
 		case actorItem:
 			it := s.m.items[a.i]
 			s.drawItem(it.ItemID, it.Pos)
@@ -2226,6 +2227,9 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 	}
 	s.drawSpores(view)
 	s.drawGlowBlobs(view)
+	s.drawBristleconePinecones(view)
+	s.drawCrabBubbles(view)
+	s.drawQueenHoney(view)
 	s.drawEffects(view)
 	drawTileLayer(&s.pen, s.scenery, s.m, s.m.TileLayer("above"), c0, r0, c1, r1, elapsed)
 	if s.NightTint() {
@@ -2302,7 +2306,7 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 				continue
 			}
 			y := r.Max.Y
-			if flatProp(propKind(s.m, obj, 0)) {
+			if flatProp(propKind(s.m, obj, 0, s.questDone)) {
 				y = math.Inf(-1) // under everything, wherever it stands
 			}
 			s.actors = append(s.actors, actor{kind: actorProp, i: i, y: y})
@@ -2348,8 +2352,8 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 	}
 	nearBoss := view.Inset(-grubReach)
 	for i, b := range s.bosses {
-		if rectsOverlap(b.grub.Box(), nearBoss) {
-			s.actors = append(s.actors, actor{kind: actorBoss, i: i, y: b.grub.Pos.Y})
+		if rectsOverlap(b.actor.Box(), nearBoss) {
+			s.actors = append(s.actors, actor{kind: actorBoss, i: i, y: b.actor.Position().Y})
 		}
 	}
 	if s.companion != nil {
@@ -2495,14 +2499,72 @@ func (s *Scene) drawSpores(view geom.Rect) {
 // drawGlowBlobs draws the glow-blobs the bosses near view have spat, over
 // everyone.
 func (s *Scene) drawGlowBlobs(view geom.Rect) {
-	near := view.Inset(-combat.GrubBlobSize)
-	for _, b := range s.bosses {
-		if b.grub.Stage() != combat.GrubSpit {
-			continue // only the spit's hazards are blobs; the roll's is the body
+	drawBossSpitHazards(s, view, combat.GrubBlobSize, func(a bossActor) ([]geom.Rect, bool) {
+		g, ok := a.(*entity.Grub)
+		if !ok || g.Stage() != combat.GrubSpit {
+			return nil, false // only the spit's hazards are blobs; the roll's is the body
 		}
-		for _, h := range b.grub.Hazards() {
+		return g.Hazards(), true
+	}, drawGlowBlob)
+}
+
+// drawBristleconePinecones draws the pinecones the Bristlecones near view
+// have shed, over everyone.
+func (s *Scene) drawBristleconePinecones(view geom.Rect) {
+	near := view.Inset(-combat.BristleconeShedSize)
+	for _, b := range s.bosses {
+		br, ok := b.actor.(*entity.Bristlecone)
+		if !ok || br.Stage() != combat.BristleconeShed {
+			continue // only the shed's hazards are pinecones; the roll's is the body
+		}
+		for _, h := range br.Hazards() {
 			if rectsOverlap(h, near) {
-				drawGlowBlob(&s.pen, h)
+				drawPinecone(&s.pen, h)
+			}
+		}
+	}
+}
+
+// drawCrabBubbles draws the bubbles the Crabs near view have spat, over
+// everyone.
+func (s *Scene) drawCrabBubbles(view geom.Rect) {
+	drawBossSpitHazards(s, view, combat.CrabBubbleSize, func(a bossActor) ([]geom.Rect, bool) {
+		cr, ok := a.(*entity.CrankyCrab)
+		if !ok || cr.Stage() != combat.CrabBubbleSpit {
+			return nil, false // only the spit's hazards are bubbles; the scuttle's is the body
+		}
+		return cr.Hazards(), true
+	}, drawBubble)
+}
+
+// drawQueenHoney draws the honey-blobs the Queen Grumblebees near view have
+// spat, over everyone.
+func (s *Scene) drawQueenHoney(view geom.Rect) {
+	drawBossSpitHazards(s, view, combat.QueenBlobSize, func(a bossActor) ([]geom.Rect, bool) {
+		q, ok := a.(*entity.QueenGrumblebee)
+		if !ok || q.Stage() != combat.QueenSpit {
+			return nil, false // only the spit's hazards are honey-blobs; the flight's is the body
+		}
+		return q.Hazards(), true
+	}, drawHoneyBlob)
+}
+
+// drawBossSpitHazards draws the in-flight spit hazards (glow-blobs, bubbles,
+// honey-blobs, ...) of every boss near view, over everyone: only the spit's
+// hazards are the boss's projectiles, not its body. spitHazardsOf reads one
+// boss actor and reports its current spit hazards, or false when that actor
+// is not the right kind of boss or is not spitting right now; draw renders
+// one hazard box.
+func drawBossSpitHazards(s *Scene, view geom.Rect, size float64, spitHazardsOf func(bossActor) ([]geom.Rect, bool), draw func(*pen, geom.Rect)) {
+	near := view.Inset(-size)
+	for _, b := range s.bosses {
+		hazards, ok := spitHazardsOf(b.actor)
+		if !ok {
+			continue
+		}
+		for _, h := range hazards {
+			if rectsOverlap(h, near) {
+				draw(&s.pen, h)
 			}
 		}
 	}

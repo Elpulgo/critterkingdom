@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 384 384">
+  <!-- The Bristlecone, the Bramble Thicket boss: grumpy (never scary), only hungry. Gnarled
+       wood brown #b86f50 trunk with a dark brown #733e39 shade and 8 px darkest-brown #3e2731
+       outline, mossy green #3e8948 needle tufts and blossom pink #f6757a cheeks. One 48 by 48
+       world px view (384 by 384 px at 8 px per world pixel): enemies and the boss only face
+       down. A stout gnarled trunk stands on two root feet, with a crooked branch reaching out
+       on either side and a tuft of needles on top. Every down_<part> object is one part make
+       art exports; down_<part>_pivot circles mark the point a part sways or turns about and
+       down_feet marks the ground point under the trunk. Parts are listed back to front. Its
+       telegraphs are code motions: it shakes before it rolls, spinning as it goes, and when it
+       bumps a wall its needle tuft sheds pinecones; while dizzy it droops. When it is beaten
+       the rig hides the brows and shows the spare happy mouth in place of the pout; the happy
+       mouth sits in front of the trunk, just behind the pout, so both mouths overlap in
+       Inkscape. No fangs, claws or red eyes. -->
+
+  <!-- Down view (facing the camera): x 0 to 384 -->
+  <g id="view_down">
+    <!-- Root foot (viewer's left), peeking out under the trunk -->
+    <g id="down_root_left">
+      <ellipse cx="124" cy="326" rx="26" ry="16" transform="rotate(20 124 326)" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Root foot (viewer's right) -->
+    <g id="down_root_right">
+      <ellipse cx="260" cy="326" rx="26" ry="16" transform="rotate(-20 260 326)" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Crooked branch (viewer's left); sways about its base on the trunk -->
+    <g id="down_branch_left">
+      <path d="M 120 192 Q 76 170 56 116" fill="none" stroke="#3e2731" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 120 192 Q 76 170 56 116" fill="none" stroke="#733e39" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="48" cy="104" rx="22" ry="16" fill="#3e8948" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Crooked branch (viewer's right) -->
+    <g id="down_branch_right">
+      <path d="M 264 192 Q 308 170 328 116" fill="none" stroke="#3e2731" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 264 192 Q 308 170 328 116" fill="none" stroke="#733e39" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="336" cy="104" rx="22" ry="16" fill="#3e8948" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Stout gnarled trunk; squashes about its feet and spins while rolling -->
+    <g id="down_body">
+      <path d="M 192 56 C 256 56 288 128 288 224 C 288 288 248 320 192 320 C 136 320 96 288 96 224 C 96 128 128 56 192 56 Z" fill="#b86f50"/>
+      <path d="M 112 240 C 144 288 240 288 272 240 C 282 224 284 196 278 172 C 286 208 286 260 260 286 C 234 308 150 308 124 286 C 100 262 104 254 112 240 Z" fill="#733e39"/>
+      <ellipse cx="148" cy="136" rx="20" ry="10" transform="rotate(-20 148 136)" fill="#e4a672"/>
+      <path d="M 192 56 C 256 56 288 128 288 224 C 288 288 248 320 192 320 C 136 320 96 288 96 224 C 96 128 128 56 192 56 Z" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Needle tuft on top of the trunk; the shed pinecones leave from here -->
+    <g id="down_needles">
+      <ellipse cx="192" cy="58" rx="54" ry="30" fill="#3e8948"/>
+      <ellipse cx="192" cy="58" rx="54" ry="30" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="170" cy="48" rx="10" ry="6" fill="#63c74d"/>
+    </g>
+    <!-- Rosy cheeks -->
+    <g id="down_cheeks">
+      <ellipse cx="140" cy="216" rx="16" ry="10" fill="#f6757a"/>
+      <ellipse cx="244" cy="216" rx="16" ry="10" fill="#f6757a"/>
+    </g>
+    <!-- Big dark eyes with top-left highlight dots -->
+    <g id="down_eyes">
+      <ellipse cx="156" cy="188" rx="13" ry="16" fill="#181425"/>
+      <circle cx="151" cy="181" r="5" fill="#ffffff"/>
+      <ellipse cx="228" cy="188" rx="13" ry="16" fill="#181425"/>
+      <circle cx="223" cy="181" r="5" fill="#ffffff"/>
+    </g>
+    <!-- Furrowed eyebrows tilted inward, knotted like bark -->
+    <g id="down_brows">
+      <path d="M 134 158 L 170 170" fill="none" stroke="#3e2731" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 250 158 L 214 170" fill="none" stroke="#3e2731" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy smile for when it is beaten; drawn in front of the trunk
+         so the rig can show it in place of the pout; overlaps the pout here -->
+    <g id="down_mouth_happy">
+      <path d="M 168 236 Q 192 258 216 236" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big grumpy pout -->
+    <g id="down_mouth">
+      <path d="M 170 246 Q 192 230 214 246" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part sways, squashes or
+         turns about -->
+    <circle id="down_feet" cx="192" cy="320" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="192" cy="320" r="2" fill="#e43b44"/>
+    <circle id="down_branch_left_pivot" cx="120" cy="192" r="2" fill="#e43b44"/>
+    <circle id="down_branch_right_pivot" cx="264" cy="192" r="2" fill="#e43b44"/>
+    <circle id="down_needles_pivot" cx="192" cy="88" r="2" fill="#e43b44"/>
+    <circle id="down_brows_pivot" cx="192" cy="166" r="2" fill="#e43b44"/>
+  </g>
+</svg>

@@ -1,0 +1,99 @@
+{
+  "pxPerWorldPixel": 8,
+  "views": {
+    "down": {
+      "parts": [
+        {
+          "name": "roots",
+          "image": "down_roots.png",
+          "x": -17.625,
+          "y": -0.875,
+          "w": 35.25,
+          "h": 5.875,
+          "pivotX": 0,
+          "pivotY": 2.0625
+        },
+        {
+          "name": "nest",
+          "image": "down_nest.png",
+          "x": -9.75,
+          "y": -32.5,
+          "w": 19.5,
+          "h": 9.25,
+          "pivotX": 0,
+          "pivotY": -27.875
+        },
+        {
+          "name": "wings",
+          "image": "down_wings.png",
+          "x": -17.5,
+          "y": -27.5,
+          "w": 35,
+          "h": 16.5,
+          "pivotX": 0,
+          "pivotY": -19.25
+        },
+        {
+          "name": "body",
+          "image": "down_body.png",
+          "x": -13,
+          "y": -25.5,
+          "w": 26,
+          "h": 21,
+          "pivotX": 0,
+          "pivotY": -15
+        },
+        {
+          "name": "cheeks",
+          "image": "down_cheeks.png",
+          "x": -7.5,
+          "y": -13.25,
+          "w": 15,
+          "h": 2.5,
+          "pivotX": 0,
+          "pivotY": -12
+        },
+        {
+          "name": "eyes",
+          "image": "down_eyes.png",
+          "x": -5,
+          "y": -19.75,
+          "w": 10,
+          "h": 3.5,
+          "pivotX": 0,
+          "pivotY": -18
+        },
+        {
+          "name": "brows",
+          "image": "down_brows.png",
+          "x": -6.125,
+          "y": -22.375,
+          "w": 12.25,
+          "h": 2.75,
+          "pivotX": 0,
+          "pivotY": -21
+        },
+        {
+          "name": "mouth_happy",
+          "image": "down_mouth_happy.png",
+          "x": -3,
+          "y": -9.75,
+          "w": 6,
+          "h": 2.25,
+          "pivotX": 0,
+          "pivotY": -8.625
+        },
+        {
+          "name": "mouth",
+          "image": "down_mouth.png",
+          "x": -3,
+          "y": -9.5,
+          "w": 6,
+          "h": 2,
+          "pivotX": 0,
+          "pivotY": -8.5
+        }
+      ]
+    }
+  }
+}

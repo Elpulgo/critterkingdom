@@ -19,6 +19,12 @@ const (
 	BehaviourCharge = "charge"
 	// BehaviourPuff stands still and puffs spores in four directions.
 	BehaviourPuff = "puff"
+	// BehaviourRoll winds up, then rolls in a straight line and stops dizzy,
+	// the only time it can be hit.
+	BehaviourRoll = "roll"
+	// BehaviourFlyWave winds up, then flies toward the critter in one lazy
+	// sideways sway, hurting with its body the whole way.
+	BehaviourFlyWave = "fly_wave"
 )
 
 // EnemyName is an enemy's display name in each supported language.
@@ -49,7 +55,8 @@ type EnemyDef struct {
 	Name   EnemyName `json:"name"`
 	Sprite string    `json:"sprite"`
 	// Behaviour names the state machine that drives the enemy, one of
-	// BehaviourHopToward, BehaviourCharge or BehaviourPuff.
+	// BehaviourHopToward, BehaviourCharge, BehaviourPuff, BehaviourRoll or
+	// BehaviourFlyWave.
 	Behaviour string `json:"behaviour"`
 	// HP is how many points of damage defeat the enemy.
 	HP int `json:"hp"`
@@ -101,7 +108,7 @@ func ParseEnemies(data []byte) ([]EnemyDef, error) {
 
 func (d EnemyDef) validate() error {
 	switch d.Behaviour {
-	case BehaviourHopToward, BehaviourCharge, BehaviourPuff:
+	case BehaviourHopToward, BehaviourCharge, BehaviourPuff, BehaviourRoll, BehaviourFlyWave:
 	default:
 		return fmt.Errorf("unknown behaviour %q", d.Behaviour)
 	}

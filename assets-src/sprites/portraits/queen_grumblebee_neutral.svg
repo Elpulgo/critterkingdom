@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <!-- Portrait of the Queen Grumblebee, neutral face: its usual grumpy look: open eyes under the furrowed brows and a pout.
+       160 by 160 CSS px (320 by 320 px at 2 px per CSS px), head and shoulders on the
+       style sheet's portrait card, shown beside the dialogue panel. Same colours as
+       enemies/queen_grumblebee.svg: gold #feae34 body, dark stripe shade #3e2731, an 8 px
+       darker-orange outline #be4a2f, stoneLight #c0cbdc wings and blossom pink #f6757a
+       cheeks. The three faces (neutral, happy, sad) are copies that differ only inside the
+       "eyes" and "mouth" groups; everything else stays identical so the faces remain one
+       character. -->
+
+  <!-- The style sheet's portrait card: peach #e8b796 with a cream #ead4aa inner card -->
+  <rect x="0" y="0" width="320" height="320" rx="36" fill="#e8b796"/>
+  <rect x="16" y="16" width="288" height="288" rx="24" fill="#ead4aa"/>
+
+  <!-- Wings (viewer's left), behind the body -->
+  <g id="wings_left">
+    <ellipse cx="62" cy="168" rx="30" ry="46" fill="#c0cbdc"/>
+  </g>
+  <!-- Wings (viewer's right), behind the body -->
+  <g id="wings_right">
+    <ellipse cx="258" cy="168" rx="30" ry="46" fill="#c0cbdc"/>
+  </g>
+  <!-- Round striped body, the head and shoulders -->
+  <g id="body">
+    <ellipse cx="160" cy="170" rx="92" ry="72" fill="#feae34" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    <ellipse cx="160" cy="146" rx="80" ry="14" fill="#3e2731"/>
+    <ellipse cx="160" cy="186" rx="86" ry="14" fill="#3e2731"/>
+  </g>
+  <!-- Rosy cheeks -->
+  <g id="cheeks">
+    <ellipse cx="120" cy="198" rx="14" ry="9" fill="#f6757a"/>
+    <ellipse cx="200" cy="198" rx="14" ry="9" fill="#f6757a"/>
+  </g>
+  <!-- Eyes: swapped per face -->
+  <g id="eyes">
+    <ellipse cx="136" cy="150" rx="11" ry="13" fill="#181425"/>
+    <circle cx="132" cy="144" r="4.5" fill="#ffffff"/>
+    <ellipse cx="184" cy="150" rx="11" ry="13" fill="#181425"/>
+    <circle cx="180" cy="144" r="4.5" fill="#ffffff"/>
+  </g>
+  <!-- Furrowed eyebrows tilted inward: it stays grumpy in every face, never scary -->
+  <g id="brows">
+    <path d="M 118 122 L 148 134" fill="none" stroke="#3e2731" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M 202 122 L 172 134" fill="none" stroke="#3e2731" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <!-- Mouth: swapped per face (no fangs) -->
+  <g id="mouth">
+    <path d="M 142 204 Q 160 190 178 204" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+
+  <!-- Card frame 8 px outline (#c28569) -->
+  <rect x="0" y="0" width="320" height="320" rx="36" fill="none" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

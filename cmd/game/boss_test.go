@@ -28,7 +28,7 @@ func TestBoss_TheBefriendedGrubsStickerIsUnlockedInThePlaythroughButIsNoStickerB
 
 	// In Peaceful mode the shipped Grub, at (128,48) in the Grub room, is
 	// hungry from the start; the critter starts 16 px below its feet.
-	opts := append(bossOptions(play, audio.NewManager(device)),
+	opts := append(bossOptions(play, audio.NewManager(device), nil),
 		world.WithPeaceful(), world.WithStartAt(geom.Vec{X: 128, Y: 64}))
 	scene, err := world.NewScene(nil, assets.LoadMap, "grubroom", opts...)
 	if err != nil {
@@ -68,7 +68,7 @@ func TestBoss_TheBefriendedGrubsStickerIsUnlockedInThePlaythroughButIsNoStickerB
 func befriendGrub(t *testing.T, play *session.Session) []string {
 	t.Helper()
 	device := &soundDevice{}
-	opts := append(bossOptions(play, audio.NewManager(device)),
+	opts := append(bossOptions(play, audio.NewManager(device), nil),
 		world.WithPeaceful(), world.WithStartAt(geom.Vec{X: 128, Y: 64}))
 	scene, err := world.NewScene(nil, assets.LoadMap, "grubroom", opts...)
 	if err != nil {

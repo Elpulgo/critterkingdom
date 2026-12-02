@@ -57,7 +57,10 @@ var uiArt = []struct {
 	{"ui/icons/zzz_32.svg", 64, 64},
 	{"ui/icons/stick_32.svg", 64, 64},
 	{"ui/icons/sturdy_stick_32.svg", 64, 64},
+	{"ui/icons/snippers_32.svg", 64, 64},
 	{"ui/icons/wand_32.svg", 64, 64},
+	{"ui/icons/boots_32.svg", 64, 64},
+	{"ui/icons/leaf_crown_32.svg", 64, 64},
 	// Menu icons, 64 CSS px.
 	{"ui/icons/speech_64.svg", 128, 128},
 	{"ui/icons/footsteps_64.svg", 128, 128},
@@ -77,7 +80,10 @@ var uiArt = []struct {
 	{"ui/icons/zzz_64.svg", 128, 128},
 	{"ui/icons/stick_64.svg", 128, 128},
 	{"ui/icons/sturdy_stick_64.svg", 128, 128},
+	{"ui/icons/snippers_64.svg", 128, 128},
 	{"ui/icons/wand_64.svg", 128, 128},
+	{"ui/icons/boots_64.svg", 128, 128},
+	{"ui/icons/leaf_crown_64.svg", 128, 128},
 	// Effects, one drawing each that the engine scales, turns and fades: the
 	// swoosh is the player's 32 world px box, the clouds and flowers the
 	// largest normal enemy (24), the spark and dust one tile (16).
@@ -101,6 +107,8 @@ var uiArt = []struct {
 	{"stickers/frog.svg", 192, 192},
 	{"stickers/snail.svg", 192, 192},
 	{"stickers/squirrel.svg", 192, 192},
+	// Quest-reward sticker for finishing the Sleepy Tree.
+	{"stickers/tree_waker.svg", 192, 192},
 	// Dialogue portraits, 160 CSS px, three faces per speaking character (the
 	// five villagers and the Grumbling Grub), named <id>_<face> after the
 	// dialogue format's face values.
@@ -116,6 +124,15 @@ var uiArt = []struct {
 	{"portraits/grumbling_grub_neutral.svg", 320, 320},
 	{"portraits/grumbling_grub_happy.svg", 320, 320},
 	{"portraits/grumbling_grub_sad.svg", 320, 320},
+	{"portraits/bristlecone_neutral.svg", 320, 320},
+	{"portraits/bristlecone_happy.svg", 320, 320},
+	{"portraits/bristlecone_sad.svg", 320, 320},
+	{"portraits/cranky_crab_neutral.svg", 320, 320},
+	{"portraits/cranky_crab_happy.svg", 320, 320},
+	{"portraits/cranky_crab_sad.svg", 320, 320},
+	{"portraits/queen_grumblebee_neutral.svg", 320, 320},
+	{"portraits/queen_grumblebee_happy.svg", 320, 320},
+	{"portraits/queen_grumblebee_sad.svg", 320, 320},
 	{"portraits/mayor_owl_neutral.svg", 320, 320},
 	{"portraits/mayor_owl_happy.svg", 320, 320},
 	{"portraits/mayor_owl_sad.svg", 320, 320},

@@ -51,8 +51,13 @@ var manifest = map[string]worldSize{
 	"sprites/decor/tuft_2.svg":               {16, 16},
 	"sprites/decor/tuft_3.svg":               {16, 16},
 	"sprites/decor/twig.svg":                 {16, 16},
+	"sprites/enemies/bristlecone.svg":        {48, 48},
+	"sprites/enemies/buzzy_bee.svg":          {24, 24},
+	"sprites/enemies/cranky_crab.svg":        {48, 48},
 	"sprites/enemies/grumbling_grub.svg":     {48, 48},
 	"sprites/enemies/grumpy_mushroom.svg":    {24, 24},
+	"sprites/enemies/queen_grumblebee.svg":   {48, 48},
+	"sprites/enemies/rolling_pinecone.svg":   {24, 24},
 	"sprites/enemies/sulky_slime.svg":        {24, 24},
 	"sprites/enemies/thistle_beast.svg":      {24, 24},
 	"sprites/npcs/baker_badger.svg":          {96, 32},
@@ -63,6 +68,8 @@ var manifest = map[string]worldSize{
 	"sprites/props/bed.svg":                  {16, 32},
 	"sprites/props/berry_bush_empty.svg":     {16, 16},
 	"sprites/props/berry_bush_full.svg":      {16, 16},
+	"sprites/props/big_tree_awake.svg":       {48, 64},
+	"sprites/props/big_tree_sleepy.svg":      {48, 64},
 	"sprites/props/bramble.svg":              {16, 16},
 	"sprites/props/bush.svg":                 {16, 16},
 	"sprites/props/chest_closed.svg":         {16, 16},
@@ -93,6 +100,7 @@ var manifest = map[string]worldSize{
 	"tiles/tileset_cave.svg":                 {128, 16},
 	"tiles/tileset_indoor.svg":               {128, 16},
 	"tiles/tileset_outdoor.svg":              {128, 128},
+	"tiles/tileset_roots.svg":                {128, 16},
 }
 
 // artFolders are the folders under assets-src whose drawings `make art` exports.

@@ -18,7 +18,7 @@ type characterArt struct {
 // WorldImageNames lists the exported world images required for rendering.
 func WorldImageNames() []string {
 	return []string{
-		"tiles/outdoor", "tiles/indoor", "tiles/cave",
+		"tiles/outdoor", "tiles/indoor", "tiles/cave", "tiles/roots",
 		"decor/tuft_1", "decor/flower_white", "decor/flower_pink",
 		"props/tree", "props/tree_small", "props/bush", "props/berry_bush_full",
 		"props/berry_bush_empty", "props/rock", "props/rock_small", "props/fence_h",
@@ -28,6 +28,7 @@ func WorldImageNames() []string {
 		"props/mushroom_off", "props/mushroom_on", "props/bramble", "props/plank_bridge",
 		"props/bed", "props/table", "props/shelf", "props/rug",
 		"props/room_door_open", "props/room_door_locked", "props/sunflower_checkpoint",
+		"props/big_tree_sleepy", "props/big_tree_awake",
 		"emotes/exclamation", "emotes/zzz", "emotes/sweat",
 		"effects/spore_cloud", "effects/swoosh_arc", "effects/flower_burst", "effects/hit_spark",
 	}
@@ -57,7 +58,7 @@ func (s *Scene) prepareWorldArt() error {
 	for _, sheet := range []struct {
 		name string
 		min  int
-	}{{"outdoor", 60}, {"indoor", 3}, {"cave", 4}} {
+	}{{"outdoor", 60}, {"indoor", 3}, {"cave", 4}, {"roots", 4}} {
 		img := s.scenery["tiles/"+sheet.name]
 		if img == nil {
 			return fmt.Errorf("missing tiles/%s", sheet.name)
@@ -116,6 +117,7 @@ var (
 	outdoorTileKeys = tileKeys("outdoor", 60)
 	indoorTileKeys  = tileKeys("indoor", 3)
 	caveTileKeys    = tileKeys("cave", 4)
+	rootsTileKeys   = tileKeys("roots", 4)
 	propKeys        = func() map[string]string {
 		kinds := []string{
 			"bush", "rock", "tree_small", "berry_bush_full", "berry_bush_empty",
@@ -124,6 +126,7 @@ var (
 			"flower_switch_off", "flower_switch_on", "mushroom_off", "mushroom_on",
 			"bramble", "plank_bridge", "bed", "table", "shelf", "rug",
 			"room_door_open", "room_door_locked", "sunflower_checkpoint",
+			"big_tree_sleepy", "big_tree_awake",
 		}
 		keys := make(map[string]string, len(kinds))
 		for _, kind := range kinds {
@@ -152,6 +155,8 @@ func tileKey(sheet string, i int) string {
 		keys = indoorTileKeys
 	case "cave":
 		keys = caveTileKeys
+	case "roots":
+		keys = rootsTileKeys
 	}
 	if i >= 0 && i < len(keys) {
 		return keys[i]
@@ -164,10 +169,15 @@ func sceneryKey(biome, kind string, col, row int) string {
 	case "grass":
 		return outdoorTileKeys[(col+row*3)%4]
 	case "path":
-		if biome == "cave" {
+		if biome == "cave" || biome == "grotto" {
 			return caveTileKeys[(col+row*3)%3]
 		}
+		if biome == "roots" {
+			return rootsTileKeys[(col+row*3)%3]
+		}
 		return outdoorTileKeys[4]
+	case "sand":
+		return outdoorTileKeys[5]
 	case "water_1", "water_2", "water_3":
 		return outdoorTileKeys[6+int(kind[len(kind)-1]-'1')]
 	case "floor":
@@ -178,6 +188,9 @@ func sceneryKey(biome, kind string, col, row int) string {
 		}
 		if biome == "house" {
 			return indoorTileKeys[2]
+		}
+		if biome == "roots" {
+			return rootsTileKeys[3]
 		}
 		return outdoorTileKeys[59]
 	case "tree":

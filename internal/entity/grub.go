@@ -51,6 +51,19 @@ func NewFriendGrub(pos geom.Vec, _ combat.Clock) *Grub {
 	return &Grub{Pos: pos, friend: true}
 }
 
+// Position returns where the Grub's feet touch the ground: the same point
+// as the public Pos field, as a method so the world package's boss registry
+// can move any boss without knowing it is a Grub.
+func (g *Grub) Position() geom.Vec {
+	return g.Pos
+}
+
+// SetWalls sets the walls the Grub's roll slides along: the same field as
+// the public Walls, as a method for the same reason as Position.
+func (g *Grub) SetWalls(w Walls) {
+	g.Walls = w
+}
+
 // Stars returns how many stars the Grub has left in its row.
 func (g *Grub) Stars() int {
 	return g.stars

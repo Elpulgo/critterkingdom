@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- The Rolling Pinecone, a grumpy (never scary) enemy: wood brown #b86f50 body with a dark
+       brown #733e39 shade and 8 px outline, sandy #e4a672 scale highlights. One 24 by 24 world
+       px view (192 by 192 px at 8 px per world pixel): enemies only face down. Every down_<part>
+       object is one part make art exports; down_<part>_pivot circles mark the point a part
+       squashes or turns about and down_feet marks the ground point under the pinecone. Parts
+       are listed back to front. Its telegraph is a shiver and tuck-in about its feet before it
+       rolls; while it rolls the rig spins the whole drawing. When it is defeated the rig hides
+       the brows and shows the spare happy mouth in place of the pout. No fangs, claws or red
+       eyes. -->
+
+  <!-- Down view (facing the camera): x 0 to 192 -->
+  <g id="view_down">
+    <!-- Round, woody pinecone body, slightly teardrop toward the top; shaded at the
+         bottom right -->
+    <g id="down_body">
+      <path d="M 96 24 C 136 24 164 64 164 112 C 164 148 134 168 96 168 C 58 168 28 148 28 112 C 28 64 56 24 96 24 Z" fill="#b86f50"/>
+      <path d="M 44 128 C 64 156 128 156 148 128 C 156 116 158 100 154 88 C 160 112 160 140 144 154 C 128 166 64 166 48 154 C 36 144 38 138 44 128 Z" fill="#733e39"/>
+      <path d="M 96 24 C 136 24 164 64 164 112 C 164 148 134 168 96 168 C 58 168 28 148 28 112 C 28 64 56 24 96 24 Z" fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Scale highlight rows, overlapping like a real cone -->
+    <g id="down_scales">
+      <path d="M 44 76 Q 96 64 148 76" fill="none" stroke="#e4a672" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 40 104 Q 96 90 152 104" fill="none" stroke="#e4a672" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 48 132 Q 96 120 144 132" fill="none" stroke="#e4a672" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlight dots -->
+    <g id="down_eyes">
+      <ellipse cx="72" cy="96" rx="10" ry="12" fill="#181425"/>
+      <circle cx="68" cy="90" r="4" fill="#ffffff"/>
+      <ellipse cx="120" cy="96" rx="10" ry="12" fill="#181425"/>
+      <circle cx="116" cy="90" r="4" fill="#ffffff"/>
+    </g>
+    <!-- Furrowed eyebrows tilted inward -->
+    <g id="down_brows">
+      <path d="M 54 76 L 86 86" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 138 76 L 106 86" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy smile for when it is defeated; drawn in front of the body
+         so the rig can show it in place of the pout; overlaps the pout here -->
+    <g id="down_mouth_happy">
+      <path d="M 80 122 Q 96 136 112 122" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little grumpy pout -->
+    <g id="down_mouth">
+      <path d="M 82 126 Q 96 116 110 126" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivot the body spins and squashes
+         about -->
+    <circle id="down_feet" cx="96" cy="168" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="96" cy="168" r="2" fill="#e43b44"/>
+  </g>
+</svg>

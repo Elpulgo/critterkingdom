@@ -312,7 +312,10 @@ are listed under [Stickers](#stickers) and [Portraits](#portraits).
 | `ui/icons/zzz_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
 | `ui/icons/stick_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
 | `ui/icons/sturdy_stick_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
+| `ui/icons/snippers_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
 | `ui/icons/wand_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
+| `ui/icons/boots_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
+| `ui/icons/leaf_crown_32.svg` | 64 by 64 px | 32 by 32 CSS px | HUD icon, a simplified redraw of the `_64` drawing |
 | `ui/icons/speech_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/footsteps_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/berry_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
@@ -331,7 +334,10 @@ are listed under [Stickers](#stickers) and [Portraits](#portraits).
 | `ui/icons/zzz_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/stick_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/sturdy_stick_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
+| `ui/icons/snippers_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `ui/icons/wand_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
+| `ui/icons/boots_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
+| `ui/icons/leaf_crown_64.svg` | 128 by 128 px | 64 by 64 CSS px | Menu icon |
 | `effects/swoosh_arc.svg` | 256 by 256 px | 32 by 32 world px | The player's box; drawn for a swing to the right |
 | `effects/poof_cloud.svg` | 192 by 192 px | 24 by 24 world px | The largest normal enemy |
 | `effects/flower_burst.svg` | 192 by 192 px | 24 by 24 world px | The largest normal enemy |
@@ -441,13 +447,15 @@ rotate on them.
 
 ### Props
 
-30 props, one SVG each in `assets-src/sprites/props/`, every one with the 8 px
+32 props, one SVG each in `assets-src/sprites/props/`, every one with the 8 px
 outline:
 
 | Group | Prop | World pixels | Drawing pixels (px) |
 |---|---|---|---|
 | Outdoor | `tree` | 32 by 48 | 256 by 384 |
 | Outdoor | `tree_small` | 32 by 32 | 256 by 256 |
+| Outdoor | `big_tree_sleepy` (beside Mayor Owl, the Roots hollow at its base) | 48 by 64 | 384 by 512 |
+| Outdoor | `big_tree_awake` (the Big Tree once the Sleepy Tree quest is done) | 48 by 64 | 384 by 512 |
 | Outdoor | `bush`, `berry_bush_full`, `berry_bush_empty`, `rock`, `rock_small`, `fence_h`, `fence_v`, `fence_post`, `fence_gate`, `sign` | 16 by 16 | 128 by 128 |
 | Outdoor | `house` (door drawn in) | 64 by 64 | 512 by 512 |
 | Puzzle | `chest_closed`, `chest_open`, `pot`, `push_block`, `flower_switch_off`, `flower_switch_on`, `mushroom_off`, `mushroom_on`, `bramble`, `room_door_open`, `room_door_locked` | 16 by 16 | 128 by 128 |
@@ -648,14 +656,22 @@ separate parts with pivots.
 | `sulky_slime.svg` | 24 | 192 by 192 px | `body`, `shine`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body` (at its feet), `shine`, `brows` | the body squashes and stretches, the shine flashes |
 | `thistle_beast.svg` | 24 | 192 by 192 px | `spikes`, `leaf_left`, `leaf_right`, `body`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body`, `spikes`, `leaf_left`, `leaf_right`, `brows` | the spikes bristle and the leaves flap |
 | `grumpy_mushroom.svg` | 24 | 192 by 192 px | `stem`, `body`, `cap`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body`, `stem`, `cap`, `brows` | the cap puffs up, the stem stretches |
+| `rolling_pinecone.svg` | 24 | 192 by 192 px | `body`, `scales`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body` (at its feet) | a shiver and tuck-in before it rolls, then the whole drawing spins |
+| `buzzy_bee.svg` | 24 | 192 by 192 px | `wings`, `body`, `cheeks`, `eyes`, `brows`, `mouth`, `mouth_happy` | none | the telegraph before its lazy wave pass is a code motion, not a rig pose |
 | `grumbling_grub.svg` (boss) | 48 | 384 by 384 px | 19: `segment_1`, `segment_2`, `segment_3`, `body`, `foot_left`, `foot_right`, `foot_mid_left`, `foot_mid_right`, `foot_back_left`, `foot_back_right`, `feeler_left`, `feeler_right`, `head`, `cheeks`, `eyes`, `eyes_closed`, `brows`, `mouth`, `mouth_happy` | `body`, `segment_1`, `segment_2`, `segment_3`, `head`, `feeler_left`, `feeler_right`, `brows` | the segments wiggle before it rolls, the head rears back before it spits, the feelers droop when it sulks |
+| `bristlecone.svg` (boss) | 48 | 384 by 384 px | 11: `root_left`, `root_right`, `branch_left`, `branch_right`, `body`, `needles`, `cheeks`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body` (at its feet), `branch_left`, `branch_right`, `needles`, `brows` | it shakes before it rolls then spins as it goes, its needle tuft sheds pinecones when it bumps a wall, and it droops while dizzy |
+| `cranky_crab.svg` (boss) | 48 | 384 by 384 px | 8: `claw_left`, `claw_right`, `body`, `cheeks`, `eyes`, `brows`, `mouth`, `mouth_happy` | `body` (at its feet) | it shakes before it scuttles sideways, its cheeks puff up before a bubble spit, and it droops while tired |
+| `queen_grumblebee.svg` (boss) | 48 | 384 by 384 px | 9: `roots`, `nest`, `wings`, `body`, `cheeks`, `eyes`, `brows`, `mouth`, `mouth_happy` | none | she buzzes in place before a wavy flight pass, her cheeks puff up before a honey-blob spit, and she droops while resting on the root knot |
 
 The Grumpy Mushroom's red is only on its cap, never in its eyes.
 
 ### Stickers
 
 One sticker per wild critter species, named after its id in
-`assets/critters.json`, at `assets-src/sprites/stickers/<id>.svg`. Each is
+`assets/critters.json`, at `assets-src/sprites/stickers/<id>.svg`. A quest or
+boss reward sticker, such as `tree_waker` for finishing The Sleepy Tree,
+follows the same recipe at `assets-src/sprites/stickers/<id>.svg`, named
+after the reward instead of a critter id. Each is
 192 by 192 px (96 by 96 CSS px): the critter's down view, scaled up and
 centred, on a rounded square in its home's colour, inside a white `#ffffff`
 sticker border at least 8 px wide (the drawings use 12 px) with a pale
@@ -668,11 +684,14 @@ sticker border at least 8 px wide (the drawings use 12 px) with a pale
 | `stickers/frog.svg` | 192 by 192 px | `#2ce8f5`, the Lily Pond |
 | `stickers/snail.svg` | 192 by 192 px | `#63c74d`, Sunny Meadow |
 | `stickers/squirrel.svg` | 192 by 192 px | `#63c74d`, Sunny Meadow |
+| `stickers/tree_waker.svg` | 192 by 192 px | `#0099db`, sky blue, the Sleepy Tree quest reward |
 
 ### Portraits
 
 Three faces for each character who speaks: the five villagers and the
-Grumbling Grub. A portrait is `assets-src/sprites/portraits/<id>_<face>.svg`,
+bosses (the Grumbling Grub, the Bristlecone, the Cranky Crab and the Queen
+Grumblebee). A portrait
+is `assets-src/sprites/portraits/<id>_<face>.svg`,
 320 by 320 px (160 by 160 CSS px), with the face `neutral`, `happy` or `sad`
 (the dialogue format's `face` values). It shows the head and shoulders on the
 style sheet's portrait card (peach `#e8b796` with a cream `#ead4aa` inner
@@ -691,6 +710,9 @@ change only what is inside those two groups.
 | `pip_mouse` | `portraits/pip_mouse_neutral.svg`, `portraits/pip_mouse_happy.svg`, `portraits/pip_mouse_sad.svg` | |
 | `beaver_woodcutter` | `portraits/beaver_woodcutter_neutral.svg`, `portraits/beaver_woodcutter_happy.svg`, `portraits/beaver_woodcutter_sad.svg` | Front teeth are drawn in each mouth; woolly hat sits a little higher, clear of the sad brows |
 | `grumbling_grub` | `portraits/grumbling_grub_neutral.svg`, `portraits/grumbling_grub_happy.svg`, `portraits/grumbling_grub_sad.svg` | The boss scaled to 0.8 in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
+| `bristlecone` | `portraits/bristlecone_neutral.svg`, `portraits/bristlecone_happy.svg`, `portraits/bristlecone_sad.svg` | The boss scaled to 0.8 in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
+| `cranky_crab` | `portraits/cranky_crab_neutral.svg`, `portraits/cranky_crab_happy.svg`, `portraits/cranky_crab_sad.svg` | The boss in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
+| `queen_grumblebee` | `portraits/queen_grumblebee_neutral.svg`, `portraits/queen_grumblebee_happy.svg`, `portraits/queen_grumblebee_sad.svg` | The boss in its colours; its furrowed brows sit outside both groups, so it looks grumpy in every face; no red, no fangs |
 
 The villagers' faces: neutral has open eyes and a gentle smile; happy has
 eyes squeezed into arcs and an open smile; sad has smaller, lowered eyes,

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Snippers icon, 64 by 64 px (32 by 32 CSS px HUD size at 2 px per CSS px).
+     A pair of garden snippers lying open in an X, the simplified half-scale
+     redraw of snippers_64.svg with the same pale slate blades, marigold
+     pivot and warm taupe loop handles. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Soft drop shadow, the snippers 6 px lower -->
+  <g id="snippers_32_shadow" transform="translate(0 6)" opacity="0.22">
+    <path d="M 17 45 L 47 19" fill="none" stroke="#181425" stroke-width="7" stroke-linecap="round"/>
+    <path d="M 47 45 L 17 19" fill="none" stroke="#181425" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="17" cy="45" r="7" fill="none" stroke="#181425" stroke-width="4"/>
+    <circle cx="47" cy="45" r="7" fill="none" stroke="#181425" stroke-width="4"/>
+  </g>
+  <!-- Blades: pale slate, slate blue outline, crossing in an X -->
+  <path id="snippers_32_blade_left" d="M 20 42 L 47 16" fill="none" stroke="#5a6988" stroke-width="13" stroke-linecap="round"/>
+  <path id="snippers_32_blade_left_fill" d="M 20 42 L 47 16" fill="none" stroke="#c0cbdc" stroke-width="5" stroke-linecap="round"/>
+  <path id="snippers_32_blade_right" d="M 47 42 L 20 16" fill="none" stroke="#5a6988" stroke-width="13" stroke-linecap="round"/>
+  <path id="snippers_32_blade_right_fill" d="M 47 42 L 20 16" fill="none" stroke="#c0cbdc" stroke-width="5" stroke-linecap="round"/>
+  <!-- Pivot screw where the blades cross -->
+  <circle id="snippers_32_pivot" cx="33.5" cy="29" r="5" fill="#feae34" stroke="#d77643" stroke-width="4"/>
+  <!-- Loop handles, warm taupe with a bark brown outline -->
+  <circle id="snippers_32_handle_left" cx="17" cy="45" r="8" fill="none" stroke="#733e39" stroke-width="12"/>
+  <circle id="snippers_32_handle_left_fill" cx="17" cy="45" r="8" fill="none" stroke="#c28569" stroke-width="4"/>
+  <circle id="snippers_32_handle_right" cx="47" cy="45" r="8" fill="none" stroke="#733e39" stroke-width="12"/>
+  <circle id="snippers_32_handle_right_fill" cx="47" cy="45" r="8" fill="none" stroke="#c28569" stroke-width="4"/>
+  <!-- Highlight along the left blade's upper edge -->
+  <path id="snippers_32_highlight" d="M 27 35 L 40 22" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+</svg>

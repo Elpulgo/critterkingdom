@@ -26,6 +26,9 @@ make run ARGS='-map meadow'  # start on another map from assets/maps
 make run ARGS='-map dark_test'  # start on the dark test map, lit by the lantern
 make run ARGS='-map testroom'  # start in the test room with one of each enemy
 make run ARGS='-map grubroom'  # the Grumbling Grub's boss room, to boss music; swing at it while it sulks
+make run ARGS='-map bristleconeroom'  # the Bristlecone's boss room, to boss music; bump it into a wall
+make run ARGS='-map crabroom'  # the Cranky Crab's boss room, to boss music; wait out its bubble spit
+make run ARGS='-map queenroom'  # the Queen Grumblebee's boss room, to boss music; wait out her honey-blob spit
 make run ARGS='-map puzzle_test'  # start on the puzzle test map, one room per puzzle
 make run ARGS='-map glow_cave'  # start in the dark Glow Cave: five rooms, two that lock, a sunflower and the Grub
 make run ARGS='-map gate_test'  # start on the gate test map: Snippers cut the bramble, Splash Boots wade the shallow water
@@ -200,11 +203,10 @@ instead. It serves a debug build, whose overlay is shown from the start
   a second and Ebitengine's own drawing. A number that grows with what is
   on screen points to a new per-frame allocation in the game.
 
-Read them on the busiest maps: the woods, whose view holds the most things
-to draw (62), and the meadow, the busiest map with wild critters and enemies
-that move. The browser has no `-map`, so walk there: the meadow is through
-the village, and the woods open across the bridge once "Fix the Bridge" is
-done. The overlay's `map` line names the map you are on. A room that cannot
+Read them on the busiest maps: the village, whose south-west view holds the
+most things to draw (42), and the meadow, the busiest map with wild critters
+and enemies that move. The browser has no `-map`, so walk there: the meadow
+is through the village. The overlay's `map` line names the map you are on. A room that cannot
 hold 60 fps or keep memory under about 300 MB is worth an issue with its
 name and readings.
 

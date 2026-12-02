@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Splash Boots icon, 64 by 64 px (32 by 32 CSS px HUD size at 2 px per CSS px).
+     A pair of sky blue rain boots with cream cuffs, the simplified redraw of
+     boots_64.svg. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Soft drop shadow, boots 6 px lower -->
+  <g id="boots_32_shadow" transform="translate(0 6)" opacity="0.22">
+    <path d="M 16 24 L 16 44 C 16 48 19 50 23 50 L 29 50 C 32 50 33 48 33 46 L 33 24 Z" fill="#181425"/>
+    <path d="M 33 24 L 33 44 C 33 48 36 50 40 50 L 46 50 C 49 50 50 48 50 46 L 50 24 Z" fill="#181425"/>
+  </g>
+  <!-- Left boot -->
+  <path id="boots_32_left" d="M 16 24 L 16 44 C 16 48 19 50 23 50 L 29 50 C 32 50 33 48 33 46 L 33 24 Z" fill="#0099db" stroke="#124e89" stroke-width="4" stroke-linejoin="round"/>
+  <rect id="boots_32_left_cuff" x="16" y="20" width="17" height="8" rx="2" fill="#ead4aa" stroke="#124e89" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Right boot -->
+  <path id="boots_32_right" d="M 33 24 L 33 44 C 33 48 36 50 40 50 L 46 50 C 49 50 50 48 50 46 L 50 24 Z" fill="#0099db" stroke="#124e89" stroke-width="4" stroke-linejoin="round"/>
+  <rect id="boots_32_right_cuff" x="33" y="20" width="17" height="8" rx="2" fill="#ead4aa" stroke="#124e89" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Highlight -->
+  <path id="boots_32_highlight" d="M 20 30 L 20 42" fill="none" stroke="#2ce8f5" stroke-width="4" stroke-linecap="round"/>
+</svg>

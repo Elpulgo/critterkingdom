@@ -281,6 +281,17 @@ func WithOpenGates(open func(mapName string, g Gate) bool) Option {
 	}
 }
 
+// WithQuestDone lets a quest_prop object pick which of its two sprites to
+// show. done is asked whether the quest named by the prop's quest property
+// is done; it draws sprite_after once done says yes, and sprite_before
+// otherwise. Without WithQuestDone, or with done nil, every quest_prop shows
+// sprite_before.
+func WithQuestDone(done func(questID string) bool) Option {
+	return func(s *Scene) {
+		s.questDone = done
+	}
+}
+
 // Catalog item ids of the gating items the scene asks the holds sink of
 // WithGates about.
 const (

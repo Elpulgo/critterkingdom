@@ -70,10 +70,21 @@ type Blockable interface {
 	Blocked() Action
 }
 
+// Vulnerable is implemented by behaviours whose body can only be hit back
+// during part of their cycle, such as a roll that leaves the roller dizzy
+// where it stops. Whoever applies a hit to the enemy checks Vulnerable
+// first, passing the phase of the enemy's last reported Action; a behaviour
+// that does not implement it can always be hit.
+type Vulnerable interface {
+	// Vulnerable reports whether the enemy can be hit right now, given phase,
+	// the Phase of its last reported Action.
+	Vulnerable(phase Phase) bool
+}
+
 // NewBehaviour returns the state machine def.Behaviour names, reading game
 // time from clock. It returns an error for a behaviour name it does not know,
-// for a telegraph shorter than MinTelegraph, and for a charge or puff without
-// a positive speed (for puff, the speed of its spores).
+// for a telegraph shorter than MinTelegraph, and for a charge, puff, roll or
+// fly_wave without a positive speed (for puff, the speed of its spores).
 func NewBehaviour(def EnemyDef, clock Clock) (Behaviour, error) {
 	if def.Telegraph() < MinTelegraph {
 		return nil, fmt.Errorf("enemy %q: telegraph %v is below the minimum %v", def.ID, def.Telegraph(), MinTelegraph)
@@ -91,6 +102,16 @@ func NewBehaviour(def EnemyDef, clock Clock) (Behaviour, error) {
 			return nil, fmt.Errorf("enemy %q: puff needs a positive spore speed, got %v", def.ID, def.Speed)
 		}
 		return newPuff(def, clock), nil
+	case BehaviourRoll:
+		if def.Speed <= 0 {
+			return nil, fmt.Errorf("enemy %q: roll needs a positive speed, got %v", def.ID, def.Speed)
+		}
+		return newRoll(def, clock), nil
+	case BehaviourFlyWave:
+		if def.Speed <= 0 {
+			return nil, fmt.Errorf("enemy %q: fly_wave needs a positive speed, got %v", def.ID, def.Speed)
+		}
+		return newFlyWave(def, clock), nil
 	}
 	return nil, fmt.Errorf("enemy %q: unknown behaviour %q", def.ID, def.Behaviour)
 }

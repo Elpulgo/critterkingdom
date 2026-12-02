@@ -271,16 +271,23 @@ func TestEmbeddedMaps_VillageJoinsTheHouseAndTheMeadowBothWays(t *testing.T) {
 		got[name] = dests
 	}
 	want := map[string][]string{
-		"dark_test":   {},
-		"gate_test":   {},
-		"glow_cave":   {"meadow/from_cave"},
-		"grubroom":    {},
-		"house":       {"village/from_house"},
-		"meadow":      {"glow_cave/from_meadow", "village/from_meadow", "woods/from_meadow"},
-		"puzzle_test": {},
-		"testroom":    {},
-		"village":     {"house/from_village", "meadow/from_village"},
-		"woods":       {"meadow/from_woods"},
+		"bramble_thicket": {"woods/from_thicket"},
+		"bristleconeroom": {},
+		"crabroom":        {},
+		"dark_test":       {},
+		"gate_test":       {},
+		"glow_cave":       {"meadow/from_cave"},
+		"grubroom":        {},
+		"house":           {"village/from_house"},
+		"meadow":          {"glow_cave/from_meadow", "village/from_meadow", "woods/from_meadow"},
+		"pebble_beach":    {"shell_grotto/from_pebble_beach", "woods/from_beach"},
+		"puzzle_test":     {},
+		"queenroom":       {},
+		"shell_grotto":    {"pebble_beach/from_grotto"},
+		"testroom":        {},
+		"tree_roots":      {"village/from_roots"},
+		"village":         {"house/from_village", "meadow/from_village", "tree_roots/from_village"},
+		"woods":           {"bramble_thicket/from_woods", "meadow/from_woods", "pebble_beach/from_woods"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("warps by map = %v; want %v", got, want)
@@ -441,6 +448,45 @@ func TestEmbeddedMaps_TheBossRoomHoldsOneGrubOnOpenGroundOutOfNoticeOfTheSpawnAn
 	}
 	if want := []string{"boss"}; !reflect.DeepEqual(music.tracks, want) {
 		t.Errorf("music asked for = %v; want %v, the bouncy boss loop", music.tracks, want)
+	}
+}
+
+// bossFeetBox is, by boss id, the half-width and height of the collision box
+// that boss's own entity type checks its feet against, mirroring the private
+// constants each entity.* feetBox uses (entity.Grub: grubFeetHalfWidth,
+// grubFeetHeight = 12, 12; entity.Bristlecone: bristleconeFeetHalfWidth,
+// bristleconeFeetHeight = 18, 18; entity.CrankyCrab: crabFeetHalfWidth,
+// crabFeetHeight = 20, 20; entity.QueenGrumblebee: queenFeetHalfWidth,
+// queenFeetHeight = 20, 20). A boss id missing from this table fails the
+// lint below loudly, rather than skipping it.
+var bossFeetBox = map[string]struct{ halfWidth, height float64 }{
+	"grumbling_grub":   {12, 12},
+	"bristlecone":      {18, 18},
+	"cranky_crab":      {20, 20},
+	"queen_grumblebee": {20, 20},
+}
+
+// TestEmbeddedMaps_EveryBossStandsWithItsFeetBoxOnOpenGround checks the boss
+// marker's whole feet box against the collision grid, not only its point: a
+// marker whose point sits on open ground but whose feet box reaches into a
+// solid cell still blocks that boss's own movement against walls (see the
+// Bramble Thicket's Bristlecone, which never used to roll at all).
+func TestEmbeddedMaps_EveryBossStandsWithItsFeetBoxOnOpenGround(t *testing.T) {
+	for name, m := range loadEmbeddedMaps(t) {
+		for _, b := range m.Bosses() {
+			dims, ok := bossFeetBox[b.BossID]
+			if !ok {
+				t.Errorf("map %s: boss object %d names %q, which has no known feet box size for this lint", name, b.ObjectID, b.BossID)
+				continue
+			}
+			box := geom.Rect{
+				Min: geom.Vec{X: b.Pos.X - dims.halfWidth, Y: b.Pos.Y - dims.height},
+				Max: geom.Vec{X: b.Pos.X + dims.halfWidth, Y: b.Pos.Y},
+			}
+			if col, row, ok := solidCellUnder(m, box); ok {
+				t.Errorf("map %s: boss object %d (%s) at %v has its feet box on solid cell (%d, %d); want every cell under its feet open", name, b.ObjectID, b.BossID, b.Pos, col, row)
+			}
+		}
 	}
 }
 

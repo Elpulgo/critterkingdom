@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Splash Boots icon, 128 by 128 px (64 by 64 CSS px menu size at 2 px per CSS px).
+     A pair of sky blue rain boots with cream cuffs. -->
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Soft drop shadow, boots 6 px lower -->
+  <g id="boots_64_shadow" transform="translate(0 6)" opacity="0.22">
+    <path d="M 32 48 L 32 88 C 32 96 38 100 46 100 L 58 100 C 64 100 66 96 66 92 L 66 48 Z" fill="#181425"/>
+    <path d="M 66 48 L 66 88 C 66 96 72 100 80 100 L 92 100 C 98 100 100 96 100 92 L 100 48 Z" fill="#181425"/>
+  </g>
+  <!-- Left boot -->
+  <path id="boots_64_left" d="M 32 48 L 32 88 C 32 96 38 100 46 100 L 58 100 C 64 100 66 96 66 92 L 66 48 Z" fill="#0099db" stroke="#124e89" stroke-width="6" stroke-linejoin="round"/>
+  <rect id="boots_64_left_cuff" x="32" y="40" width="34" height="16" rx="4" fill="#ead4aa" stroke="#124e89" stroke-width="6" stroke-linejoin="round"/>
+  <!-- Right boot -->
+  <path id="boots_64_right" d="M 66 48 L 66 88 C 66 96 72 100 80 100 L 92 100 C 98 100 100 96 100 92 L 100 48 Z" fill="#0099db" stroke="#124e89" stroke-width="6" stroke-linejoin="round"/>
+  <rect id="boots_64_right_cuff" x="66" y="40" width="34" height="16" rx="4" fill="#ead4aa" stroke="#124e89" stroke-width="6" stroke-linejoin="round"/>
+  <!-- Highlight -->
+  <path id="boots_64_highlight" d="M 40 60 L 40 84" fill="none" stroke="#2ce8f5" stroke-width="6" stroke-linecap="round"/>
+</svg>

@@ -57,8 +57,9 @@ func TestLoadQuests_LoadsTheMissingHatQuestFromTheEmbeddedFiles(t *testing.T) {
 		Title: quest.Text{"en": "The Sleepy Tree", "sv": "Det sömniga trädet"},
 		Steps: []quest.Step{
 			{Type: quest.Collect, Item: "glow_seed", Count: 4, Icon: "glow_seed", CountHeld: true},
-			{Type: quest.Talk, NPC: "mayor_owl", Icon: "speech"},
+			{Type: quest.Deliver, Item: "glow_seed", Count: 4, NPC: "mayor_owl", Icon: "glow_seed"},
 		},
+		Reward: quest.Reward{Sticker: "tree_waker", Item: "leaf_crown"},
 	}, {
 		ID:    "slimes_in_the_berry_patch",
 		Giver: "baker_badger",

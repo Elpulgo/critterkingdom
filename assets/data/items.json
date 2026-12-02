@@ -10,5 +10,6 @@
   {"id": "plank",        "name": {"en": "Plank",         "sv": "Planka"},       "icon": "plank", "key": true},
   {"id": "big_petal",    "name": {"en": "Big Petal",     "sv": "Stort kronblad"}, "icon": "petal_full", "key": true},
   {"id": "snippers",     "name": {"en": "Snippers",      "sv": "Sekatör"},      "icon": "snippers", "key": true},
-  {"id": "splash_boots", "name": {"en": "Splash Boots",  "sv": "Plaskstövlar"}, "icon": "boots", "key": true}
+  {"id": "splash_boots", "name": {"en": "Splash Boots",  "sv": "Plaskstövlar"}, "icon": "boots", "key": true},
+  {"id": "leaf_crown",   "name": {"en": "Leaf Crown",    "sv": "Lövkrona"},     "icon": "leaf_crown"}
 ]

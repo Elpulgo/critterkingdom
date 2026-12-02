@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="128" viewBox="0 0 1024 128">
+  <!-- Big Tree Roots tileset: 128 by 128 px tiles (16 by 16 world px) on an 8 by 1 grid.
+       Each tile is a <g> whose id is its tile type, translated to its grid cell
+       (column*128, 0) and clipped to its own 128 px cell by tile_cell.
+       Ground tiles get no outline. Every floor tile wraps seamlessly on all four
+       edges: a shape crossing a tile edge is repeated 128 px over on the opposite
+       side. Light comes from the top-left.
+       Column 0: root_floor, 1: root_floor_2, 2: root_floor_3, 3: root_wall;
+       columns 4 to 7 are empty. The three floor tiles share the plain earth brown
+       #b86f50 ground and differ only in details kept clear of the edges, so they
+       mix freely. root_wall is a solid tangle of tree roots that fills whole
+       cells next to the floor, like the cave tileset's solid rock wall. -->
+  <defs>
+    <clipPath id="tile_cell">
+      <rect x="0" y="0" width="128" height="128"/>
+    </clipPath>
+
+    <!-- Details, drawn around (0,0). A clod is a bark-brown #733e39 hollow with a
+         tan #e4a672 highlight on its upper-left rim. A pebble is bark brown with a
+         tan highlight and a cocoa #3e2731 shade below and to the right. -->
+    <g id="root_clod" stroke="none">
+      <ellipse cx="0" cy="0" rx="12" ry="7" fill="#733e39"/>
+      <ellipse cx="-5" cy="-3" rx="5" ry="2.5" fill="#e4a672"/>
+    </g>
+    <ellipse id="root_clod_small" cx="0" cy="0" rx="7" ry="4" fill="#733e39" stroke="none"/>
+    <g id="root_pebble" stroke="none">
+      <ellipse cx="3" cy="4" rx="11" ry="8" fill="#3e2731"/>
+      <ellipse cx="0" cy="0" rx="11" ry="8" fill="#733e39"/>
+      <ellipse cx="-4" cy="-3" rx="4" ry="2.5" fill="#e4a672"/>
+    </g>
+    <g id="root_pebble_small" stroke="none">
+      <ellipse cx="2" cy="3" rx="7" ry="5" fill="#3e2731"/>
+      <ellipse cx="0" cy="0" rx="7" ry="5" fill="#733e39"/>
+      <ellipse cx="-2" cy="-2" rx="3" ry="2" fill="#e4a672"/>
+    </g>
+  </defs>
+
+  <!-- Column 0: root_floor. Plain earth brown #b86f50 ground with four clods. -->
+  <g id="root_floor" transform="translate(0,0)" clip-path="url(#tile_cell)">
+    <rect x="0" y="0" width="128" height="128" fill="#b86f50" stroke="none"/>
+    <use xlink:href="#root_clod" x="36" y="40"/>
+    <use xlink:href="#root_clod" x="88" y="94"/>
+    <use xlink:href="#root_clod_small" x="98" y="30"/>
+    <use xlink:href="#root_clod_small" x="26" y="100"/>
+  </g>
+
+  <!-- Column 1: root_floor_2. The same ground with a little group of pebbles and
+       one clod. -->
+  <g id="root_floor_2" transform="translate(128,0)" clip-path="url(#tile_cell)">
+    <rect x="0" y="0" width="128" height="128" fill="#b86f50" stroke="none"/>
+    <use xlink:href="#root_pebble" x="42" y="46"/>
+    <use xlink:href="#root_pebble_small" x="62" y="60"/>
+    <use xlink:href="#root_pebble_small" x="94" y="98"/>
+    <use xlink:href="#root_clod" x="30" y="96"/>
+    <use xlink:href="#root_clod_small" x="100" y="28"/>
+  </g>
+
+  <!-- Column 2: root_floor_3. The same ground with a thin rootlet creeping
+       across it: bark brown #733e39 with a tan #e4a672 highlight on its
+       upper-left, both filled shapes, since ground tiles carry no outline. -->
+  <g id="root_floor_3" transform="translate(256,0)" clip-path="url(#tile_cell)">
+    <rect x="0" y="0" width="128" height="128" fill="#b86f50" stroke="none"/>
+    <path d="M 10 100 Q 50 80 64 60 T 118 28 L 114 24 Q 60 56 46 76 Q 34 92 6 106 Z" fill="#733e39" stroke="none"/>
+    <path d="M 8 96 Q 46 78 60 58 T 112 24 L 110 22 Q 58 54 44 74 Q 32 90 4 102 Z" fill="#e4a672" stroke="none"/>
+    <use xlink:href="#root_clod_small" x="104" y="26"/>
+    <use xlink:href="#root_clod_small" x="24" y="106"/>
+  </g>
+
+  <!-- Column 3: root_wall. A solid tangle of thick tree roots: cocoa #3e2731
+       background with bark-brown #733e39 root strands in two staggered
+       courses and a tan #e4a672 highlight on each strand's upper-left, the
+       same shape as the cave tileset's stone wall so it blocks a whole cell
+       next to the floor. -->
+  <g id="root_wall" transform="translate(384,0)" clip-path="url(#tile_cell)">
+    <rect x="0" y="0" width="128" height="128" fill="#3e2731" stroke="none"/>
+    <g fill="#733e39" stroke="none">
+      <rect x="4" y="4" width="56" height="56" rx="20"/>
+      <rect x="68" y="4" width="56" height="56" rx="20"/>
+      <rect x="-28" y="68" width="56" height="56" rx="20"/>
+      <rect x="36" y="68" width="56" height="56" rx="20"/>
+      <rect x="100" y="68" width="56" height="56" rx="20"/>
+    </g>
+    <g fill="#e4a672" stroke="none">
+      <rect x="12" y="12" width="22" height="6" rx="3"/>
+      <rect x="12" y="12" width="6" height="18" rx="3"/>
+      <rect x="76" y="12" width="22" height="6" rx="3"/>
+      <rect x="76" y="12" width="6" height="18" rx="3"/>
+      <rect x="-20" y="76" width="22" height="6" rx="3"/>
+      <rect x="-20" y="76" width="6" height="18" rx="3"/>
+      <rect x="44" y="76" width="22" height="6" rx="3"/>
+      <rect x="44" y="76" width="6" height="18" rx="3"/>
+      <rect x="108" y="76" width="22" height="6" rx="3"/>
+      <rect x="108" y="76" width="6" height="18" rx="3"/>
+    </g>
+  </g>
+</svg>

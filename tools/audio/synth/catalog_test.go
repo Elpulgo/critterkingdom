@@ -18,13 +18,14 @@ func TestCatalog_HoldsExactlyTheSpecifiedSoundsOfEachKind(t *testing.T) {
 		kind Kind
 		want []string
 	}{
-		{"twenty-one sound effects", SFX, []string{
+		{"twenty-four sound effects", SFX, []string{
 			"sfx/step.ogg", "sfx/talk_blip.ogg", "sfx/pickup.ogg", "sfx/door.ogg",
 			"sfx/chest.ogg", "sfx/quest_start.ogg", "sfx/quest_done.ogg",
 			"sfx/befriend.ogg", "sfx/wrong_snack.ogg", "sfx/menu_tap.ogg",
 			"sfx/hearts.ogg", "sfx/sparkle.ogg", "sfx/zzz.ogg", "sfx/swing.ogg",
 			"sfx/hit_pop.ogg", "sfx/hurt.ogg", "sfx/poof.ogg", "sfx/heart_pickup.ogg",
 			"sfx/room_lock.ogg", "sfx/room_unlock.ogg", "sfx/grub_grumble.ogg",
+			"sfx/bristlecone_grumble.ogg", "sfx/crab_grumble.ogg", "sfx/queen_grumble.ogg",
 		}},
 		{"four music loops", Music, []string{
 			"music/village.ogg", "music/meadow.ogg", "music/cave.ogg", "music/boss.ogg",

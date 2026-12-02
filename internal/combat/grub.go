@@ -122,13 +122,6 @@ func GrubBox(pos geom.Vec) geom.Rect {
 	}
 }
 
-// grubBlob is one glow-blob of the current spit.
-type grubBlob struct {
-	launch time.Duration // clock time it left the Grub
-	from   geom.Vec      // centre of the Grub's sprite box at launch
-	dir    geom.Vec      // unit direction toward the critter at launch
-}
-
 // GrubScript is the Grumbling Grub's phase script: idle until the critter is
 // near, then forever roll wind-up, roll, spit wind-up, spit and sulk. Every
 // stage ends at an exact clock time, so the script plays the same however
@@ -139,11 +132,11 @@ type GrubScript struct {
 	blobSpeed float64
 
 	stage     GrubStage
-	start     time.Duration // clock time the current stage began
-	dir       geom.Vec      // unit direction of the current roll
-	dirLocked bool          // whether dir was picked for the current roll
-	covered   float64       // distance rolled so far in the current roll
-	blobs     []grubBlob    // blobs launched so far in the current spit
+	start     time.Duration    // clock time the current stage began
+	dir       geom.Vec         // unit direction of the current roll
+	dirLocked bool             // whether dir was picked for the current roll
+	covered   float64          // distance rolled so far in the current roll
+	blobs     []spitProjectile // blobs launched so far in the current spit
 }
 
 // NewGrub returns the Grub's phase script reading game time from clock. On
@@ -215,9 +208,9 @@ func (g *GrubScript) Step(self, target geom.Vec) GrubAction {
 					break
 				}
 				from := geom.Vec{X: self.X, Y: self.Y - GrubSize/2}
-				g.blobs = append(g.blobs, grubBlob{launch: launch, from: from, dir: target.Sub(from).Normalized()})
+				g.blobs = append(g.blobs, launchSpit(launch, from, target))
 			}
-			return GrubAction{Stage: GrubSpit, Hazards: g.blobsAt(now)}
+			return GrubAction{Stage: GrubSpit, Hazards: spitHazards(g.blobs, now, g.blobSpeed, GrubBlobSize, GrubBlobFlight)}
 		case GrubSulk:
 			end := g.start + GrubSulkTime
 			if now < end {
@@ -263,23 +256,4 @@ func (g *GrubScript) enter(stage GrubStage, start time.Duration) {
 	case GrubSpit:
 		g.blobs = g.blobs[:0]
 	}
-}
-
-// blobsAt returns the hurt boxes of the blobs in flight at clock time now, in
-// launch order.
-func (g *GrubScript) blobsAt(now time.Duration) []geom.Rect {
-	const h = GrubBlobSize / 2
-	var boxes []geom.Rect
-	for _, b := range g.blobs {
-		flown := now - b.launch
-		if flown >= GrubBlobFlight {
-			continue
-		}
-		c := b.from.Add(b.dir.Scale(g.blobSpeed * flown.Seconds()))
-		boxes = append(boxes, geom.Rect{
-			Min: geom.Vec{X: c.X - h, Y: c.Y - h},
-			Max: geom.Vec{X: c.X + h, Y: c.Y + h},
-		})
-	}
-	return boxes
 }

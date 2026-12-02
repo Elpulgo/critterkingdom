@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 384 384">
+  <!-- The Queen Grumblebee, the tree_roots boss: grumpy (never scary), only hungry. Golden
+       #feae34 body with a dark stripe shade #3e2731 and an 8 px outline in #be4a2f, blossom
+       pink #f6757a cheeks. One 48 by 48 world px view (384 by 384 px at 8 px per world pixel):
+       enemies and the boss only face down. Every down_<part> object is one part make art exports
+       and down_feet marks the ground point under her. Parts are listed back to front: the root
+       knot she rests on, the hint of her papery nest, her wings, then her striped body and face.
+       Its telegraphs are code motions: she buzzes in place before a wavy flight pass, puffs her
+       cheeks before she spits a honey-blob, and droops while resting on the root knot. When she
+       is beaten the rig hides the brows and shows the spare happy mouth in place of the pout; the
+       happy mouth sits in front of the body, just behind the pout, so both mouths overlap in
+       Inkscape. No fangs and no red eyes. -->
+
+  <!-- Down view (facing the camera): x 0 to 384 -->
+  <g id="view_down">
+    <!-- The root knot she rests on, under her feet -->
+    <g id="down_roots">
+      <path d="M 56 332 Q 100 306 140 330 T 244 330 Q 284 306 328 332" fill="none" stroke="#733e39" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 96 344 Q 192 366 288 344" fill="none" stroke="#733e39" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- A hint of her papery nest behind her -->
+    <g id="down_nest">
+      <circle cx="140" cy="108" r="26" fill="#ead4aa"/>
+      <circle cx="192" cy="90" r="30" fill="#ead4aa"/>
+      <circle cx="244" cy="108" r="26" fill="#ead4aa"/>
+    </g>
+    <!-- Wings, behind the body -->
+    <g id="down_wings">
+      <ellipse cx="94" cy="166" rx="42" ry="66" fill="#c0cbdc"/>
+      <ellipse cx="290" cy="166" rx="42" ry="66" fill="#c0cbdc"/>
+    </g>
+    <!-- Round striped body; squashes while flying and droops while tired -->
+    <g id="down_body">
+      <ellipse cx="192" cy="200" rx="100" ry="80" fill="#feae34" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="192" cy="168" rx="92" ry="16" fill="#3e2731"/>
+      <ellipse cx="192" cy="216" rx="98" ry="16" fill="#3e2731"/>
+    </g>
+    <!-- Rosy cheeks; puff up before a honey-blob spit -->
+    <g id="down_cheeks">
+      <ellipse cx="148" cy="224" rx="16" ry="10" fill="#f6757a"/>
+      <ellipse cx="236" cy="224" rx="16" ry="10" fill="#f6757a"/>
+    </g>
+    <!-- Big dark eyes with top-left highlight dots -->
+    <g id="down_eyes">
+      <ellipse cx="164" cy="176" rx="12" ry="14" fill="#181425"/>
+      <circle cx="160" cy="170" r="4" fill="#ffffff"/>
+      <ellipse cx="220" cy="176" rx="12" ry="14" fill="#181425"/>
+      <circle cx="216" cy="170" r="4" fill="#ffffff"/>
+    </g>
+    <!-- Furrowed eyebrows tilted inward -->
+    <g id="down_brows">
+      <path d="M 148 146 L 176 158" fill="none" stroke="#3e2731" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 236 146 L 208 158" fill="none" stroke="#3e2731" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy smile for when she is beaten; drawn in front of the body
+         so the rig can show it in place of the pout; overlaps the pout here -->
+    <g id="down_mouth_happy">
+      <path d="M 172 246 L 192 256 L 212 246" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big grumpy pout -->
+    <g id="down_mouth">
+      <path d="M 172 256 L 192 248 L 212 256" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Marker: the feet anchor on the ground -->
+    <circle id="down_feet" cx="192" cy="320" r="2" fill="#262b44"/>
+  </g>
+</svg>

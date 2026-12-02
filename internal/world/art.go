@@ -69,6 +69,16 @@ const (
 	// grubShakeWidth is how far the Grub shakes from side to side while it
 	// winds up its roll, in world pixels; it shakes at shakeRate.
 	grubShakeWidth = 1.5
+	// bristleconeShakeWidth is how far the Bristlecone shakes from side to
+	// side while it winds up its roll, in world pixels; it shakes at
+	// shakeRate.
+	bristleconeShakeWidth = 1.5
+	// crabShakeWidth is how far the Crab shakes from side to side while it
+	// winds up its scuttle, in world pixels; it shakes at shakeRate.
+	crabShakeWidth = 1.5
+	// queenShakeWidth is how far the Queen shakes from side to side while she
+	// winds up a flight pass, in world pixels; she shakes at shakeRate.
+	queenShakeWidth = 1.5
 	// starSize is the width and height of each star in the boss's star row,
 	// starGap the space between two stars and starTop the space above the
 	// row, all in view pixels.
@@ -164,6 +174,38 @@ func drawGlowBlob(p *pen, r geom.Rect) {
 	p.circle(c.X, c.Y, w*1.3, fade(sparkle, 0.25))
 	p.circle(c.X, c.Y, w, fade(sparkle, 0.85))
 	p.circle(c.X, c.Y, w*0.6, fade(white, 0.7))
+	p.circle(c.X-w*0.3, c.Y-w*0.3, w*0.2, white)
+}
+
+// drawPinecone draws a pinecone the Bristlecone has shed, filling the box r:
+// a small bark-brown teardrop with a darker scale pattern.
+func drawPinecone(p *pen, r geom.Rect) {
+	c := r.Min.Add(r.Max).Scale(0.5)
+	w := (r.Max.X - r.Min.X) / 2
+	p.ellipse(c.X, c.Y, w, w*1.1, barkBrown)
+	for i := -1; i <= 1; i++ {
+		p.ellipse(c.X, c.Y-w*0.4*float64(i), w*0.7, w*0.2, cocoa)
+	}
+}
+
+// drawBubble draws a bubble the Crab has spat, filling the box r: a pale
+// watery disc with a bright rim and a small highlight.
+func drawBubble(p *pen, r geom.Rect) {
+	c := r.Min.Add(r.Max).Scale(0.5)
+	w := (r.Max.X - r.Min.X) / 2
+	p.circle(c.X, c.Y, w, fade(waterDeep, 0.35))
+	p.circle(c.X, c.Y, w*0.75, fade(white, 0.5))
+	p.circle(c.X-w*0.3, c.Y-w*0.3, w*0.2, white)
+}
+
+// drawHoneyBlob draws a honey-blob the Queen Grumblebee spat, filling the box
+// r: a warm amber drop with a soft halo and a bright highlight.
+func drawHoneyBlob(p *pen, r geom.Rect) {
+	c := r.Min.Add(r.Max).Scale(0.5)
+	w := (r.Max.X - r.Min.X) / 2
+	p.circle(c.X, c.Y, w*1.3, fade(flowerHeart, 0.25))
+	p.circle(c.X, c.Y, w, fade(flowerHeart, 0.85))
+	p.circle(c.X, c.Y, w*0.6, fade(cream, 0.7))
 	p.circle(c.X-w*0.3, c.Y-w*0.3, w*0.2, white)
 }
 

@@ -226,14 +226,115 @@ func TestGateOpen_TheBridgeToTheWoodsIsShutUntilFixTheBridgeIsDone(t *testing.T)
 // meadow. The scene plans the route, so it would find any way round a gate.
 func holdFingerOn(t *testing.T, scene *world.Scene, target geom.Vec) {
 	t.Helper()
+	holdFingerOnMap(t, scene, target, "meadow")
+}
+
+// holdFingerOnMap holds a finger on startMap at target for five seconds,
+// ample to cross the few tiles to it, and stops early once the scene leaves
+// startMap.
+func holdFingerOnMap(t *testing.T, scene *world.Scene, target geom.Vec, startMap string) {
+	t.Helper()
 	for range 300 {
 		view := engine.View{Scale: 1, W: 320, H: 180}
 		in := engine.Input{Pointing: true, Point: target.Sub(scene.ViewRect().Min)}
 		if err := scene.Update(engine.Frame{Input: in, View: view, DT: 1.0 / 60}); err != nil {
 			t.Fatalf("Update: %v", err)
 		}
-		if scene.MapName() != "meadow" {
+		if scene.MapName() != startMap {
 			return
 		}
+	}
+}
+
+// TestGateOpen_TheThicketWarpIsShutUntilTheSnippersCutTheBramble covers the
+// Woods' bramble in front of the Thicket warp: the critter is held at the
+// standing bramble regardless of how long it walks at the warp beyond it, and
+// only a paw with the Snippers in the pack cuts it, after which the same walk
+// carries the critter through to bramble_thicket.
+func TestGateOpen_TheThicketWarpIsShutUntilTheSnippersCutTheBramble(t *testing.T) {
+	defs, items := shippedContent(t)
+	enemies, err := assets.LoadEnemies()
+	if err != nil {
+		t.Fatalf("LoadEnemies: %v", err)
+	}
+	woods, err := assets.LoadMap("woods")
+	if err != nil {
+		t.Fatalf("LoadMap(woods): %v", err)
+	}
+	thicket, err := assets.LoadMap("bramble_thicket")
+	if err != nil {
+		t.Fatalf("LoadMap(bramble_thicket): %v", err)
+	}
+	start, ok := woods.Spawn("from_meadow")
+	if !ok {
+		t.Fatal("woods has no player_spawn from_meadow")
+	}
+	arrival, ok := thicket.Spawn("from_woods")
+	if !ok {
+		t.Fatal("bramble_thicket has no player_spawn from_woods")
+	}
+	var gate geom.Rect
+	for _, w := range woods.Warps() {
+		if w.TargetMap == "bramble_thicket" {
+			gate = w.Rect
+		}
+	}
+	target := gate.Min.Add(gate.Max).Scale(0.5)
+
+	tests := []struct {
+		name     string
+		snippers bool
+		enters   bool
+	}{
+		{name: "no Snippers in the pack", enters: false},
+		{name: "the Snippers in the pack", snippers: true, enters: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			play := session.New(defs, items)
+			if tc.snippers {
+				if err := play.Inventory().Add(world.SnippersItem, 1); err != nil {
+					t.Fatalf("Add(snippers): %v", err)
+				}
+			}
+			scene, err := world.NewScene(nil, assets.LoadMap, "woods",
+				world.WithEnemies(enemies),
+				world.WithStartAt(start),
+				world.WithGates(
+					func(itemID string) bool { return play.Inventory().Has(itemID, 1) },
+					func(mapName string, objectID int) bool {
+						return play.BrambleCut(session.ItemKey{Map: mapName, ObjectID: objectID})
+					},
+					func(mapName string, objectID int) {
+						play.CutBramble(session.ItemKey{Map: mapName, ObjectID: objectID})
+					},
+				),
+			)
+			if err != nil {
+				t.Fatalf("NewScene(woods): %v", err)
+			}
+
+			holdFingerOnMap(t, scene, target, "woods")
+			if scene.MapName() != "woods" {
+				t.Fatalf("already on %s before pawing the bramble; want still woods", scene.MapName())
+			}
+			if err := scene.Update(engine.Frame{
+				Input: engine.Input{Paw: true},
+				View:  engine.View{Scale: 1, W: 320, H: 180},
+				DT:    1.0 / 60,
+			}); err != nil {
+				t.Fatalf("Update (paw): %v", err)
+			}
+			holdFingerOnMap(t, scene, target, "woods")
+
+			switch {
+			case !tc.enters && scene.MapName() != "woods":
+				t.Errorf("walked into %s; want the standing bramble to keep the critter in the woods", scene.MapName())
+			case tc.enters && scene.MapName() != "bramble_thicket":
+				t.Errorf("still on %s at %v after pawing the bramble with the Snippers; want to arrive in bramble_thicket", scene.MapName(), scene.PlayerPos())
+			case tc.enters && scene.PlayerPos() != arrival:
+				t.Errorf("arrived in the thicket at %v; want at spawn from_woods %v", scene.PlayerPos(), arrival)
+			}
+		})
 	}
 }

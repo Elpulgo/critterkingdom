@@ -43,6 +43,9 @@ var sfxList = []struct {
 	{"room_lock", roomLock},
 	{"room_unlock", roomUnlock},
 	{"grub_grumble", grubGrumble},
+	{"bristlecone_grumble", bristleconeGrumble},
+	{"crab_grumble", crabGrumble},
+	{"queen_grumble", queenGrumble},
 }
 
 // pling is a short plucked note: quick attack, ringing decay.
@@ -220,6 +223,56 @@ func grubGrumble() []float64 {
 	for _, p := range parts {
 		g := Tone{Wave: RoundSquare, Freq: p.from, EndFreq: p.to, Dur: p.dur, Amp: 1, Attack: 0.05, Release: 0.12, VibratoRate: 11, VibratoDepth: 0.5}.Render()
 		out = Mix(out, LowPass(g, Fixed(450)), p.at)
+	}
+	return Finish(out)
+}
+
+// bristleconeGrumble is the Bristlecone's deep, creaking rumble: lower and
+// slower than the Grub's and settling rather than rising, like old wood
+// groaning.
+func bristleconeGrumble() []float64 {
+	var out []float64
+	parts := []struct{ at, from, to, dur float64 }{
+		{0, Hz(noteC4 - 29), Hz(noteC4 - 27), 0.4},
+		{0.35, Hz(noteC4 - 27), Hz(noteC4 - 30), 0.4},
+		{0.75, Hz(noteC4 - 28), Hz(noteC4 - 31), 0.35},
+	}
+	for _, p := range parts {
+		g := Tone{Wave: RoundSquare, Freq: p.from, EndFreq: p.to, Dur: p.dur, Amp: 1, Attack: 0.06, Release: 0.14, VibratoRate: 7, VibratoDepth: 0.4}.Render()
+		out = Mix(out, LowPass(g, Fixed(320)), p.at)
+	}
+	return Finish(out)
+}
+
+// crabGrumble is the Cranky Crab's short, clacking grumble: two sharp claw
+// clicks bracketing a quick, grumpy rumble, choppier and higher than the
+// Grub's or the Bristlecone's.
+func crabGrumble() []float64 {
+	click := func(seed uint32) []float64 {
+		return filteredNoise(seed, 0.05, Fixed(2200), 0.002, 0.015, 0.02)
+	}
+	g := Tone{Wave: RoundSquare, Freq: Hz(noteC4 - 14), EndFreq: Hz(noteC4 - 18), Dur: 0.3, Amp: 1, Attack: 0.03, Release: 0.1, VibratoRate: 14, VibratoDepth: 0.6}.Render()
+
+	var out []float64
+	out = Mix(out, click(67), 0)
+	out = Mix(out, LowPass(g, Fixed(600)), 0.08)
+	out = Mix(out, click(71), 0.42)
+	return Finish(out)
+}
+
+// queenGrumble is Queen Grumblebee's buzzy, imperious grumble: a fast,
+// fluttering wing-buzz under a short dip and rise, higher and busier than
+// the Grub's, the Bristlecone's or the Crab's.
+func queenGrumble() []float64 {
+	var out []float64
+	parts := []struct{ at, from, to, dur float64 }{
+		{0, Hz(noteC4 - 8), Hz(noteC4 - 6), 0.3},
+		{0.26, Hz(noteC4 - 6), Hz(noteC4 - 11), 0.3},
+		{0.5, Hz(noteC4 - 7), Hz(noteC4 - 2), 0.35},
+	}
+	for _, p := range parts {
+		g := Tone{Wave: RoundSquare, Freq: p.from, EndFreq: p.to, Dur: p.dur, Amp: 1, Attack: 0.03, Release: 0.1, VibratoRate: 20, VibratoDepth: 0.35}.Render()
+		out = Mix(out, LowPass(g, Fixed(900)), p.at)
 	}
 	return Finish(out)
 }

@@ -100,6 +100,11 @@ func enemyImagePose(poses []anim.PartPose, feet geom.Vec, id string, phase comba
 	return feet, face
 }
 
+// drawBoss draws b with the draw function its bossKind registered.
+func (s *Scene) drawBoss(b boss) {
+	bossKinds[b.id].draw(s, b.actor)
+}
+
 func (s *Scene) drawGrub(g *entity.Grub) {
 	art, ok := s.creatureArt["enemies/grumbling_grub"]
 	if !ok {
@@ -138,6 +143,133 @@ func grubImagePose(poses []anim.PartPose, feet geom.Vec, stage combat.GrubStage,
 		scalePoses(poses, 1.05, 0.7)
 		face = faceClosed
 	case combat.GrubSpitWindUp:
+		for i := range poses {
+			if poses[i].Name == "cheeks" {
+				poses[i].ScaleX, poses[i].ScaleY = 1.2, 1.5
+			}
+		}
+	}
+	return feet, face
+}
+
+func (s *Scene) drawBristlecone(b *entity.Bristlecone) {
+	art, ok := s.creatureArt["enemies/bristlecone"]
+	if !ok {
+		panic("missing boss artwork enemies/bristlecone")
+	}
+	poses := art.character.Idle.Pose(art.character.Layout.View(anim.ViewDown), s.elapsed)
+	feet, face := bristleconeImagePose(poses, b.Pos, b.Stage(), b.Hungry() || b.Friend(), s.elapsed)
+	stage := b.Stage()
+	s.pen.ellipse(b.Pos.X, b.Pos.Y, 20, 4, shadow)
+	drawCharacterParts(&s.pen, feet, poses, art.images, face)
+	if stage == combat.BristleconeDizzy {
+		s.drawWorldImage("emotes/sweat", feet.X-14, feet.Y-22, 8, 8)
+		s.drawSleepMark(feet.X+8, feet.Y+posedPartsTop(poses)-1)
+	}
+	if b.Friend() {
+		s.drawFriendFlowers(feet.X, feet.Y-12)
+	}
+}
+
+func bristleconeImagePose(poses []anim.PartPose, feet geom.Vec, stage combat.BristleconeStage, happy bool, elapsed float64) (geom.Vec, characterFace) {
+	face := faceDefault
+	if happy {
+		face = faceHappy
+	}
+	switch stage {
+	case combat.BristleconeRollWindUp:
+		feet.X += bristleconeShakeWidth * math.Sin(2*math.Pi*shakeRate*elapsed)
+	case combat.BristleconeRoll:
+		scalePoses(poses, 0.8, 0.85)
+		rotatePoses(poses, geom.Vec{Y: -24}, elapsed*8)
+	case combat.BristleconeDizzy:
+		scalePoses(poses, 1.05, 0.7)
+		face = faceClosed
+	}
+	return feet, face
+}
+
+func (s *Scene) drawCrankyCrab(c *entity.CrankyCrab) {
+	art, ok := s.creatureArt["enemies/cranky_crab"]
+	if !ok {
+		panic("missing boss artwork enemies/cranky_crab")
+	}
+	poses := art.character.Idle.Pose(art.character.Layout.View(anim.ViewDown), s.elapsed)
+	feet, face := crankyCrabImagePose(poses, c.Pos, c.Stage(), c.Hungry() || c.Friend(), s.elapsed)
+	stage := c.Stage()
+	s.pen.ellipse(c.Pos.X, c.Pos.Y, 20, 4, shadow)
+	drawCharacterParts(&s.pen, feet, poses, art.images, face)
+	if stage == combat.CrabTired {
+		s.drawWorldImage("emotes/sweat", feet.X-14, feet.Y-22, 8, 8)
+		s.drawSleepMark(feet.X+8, feet.Y+posedPartsTop(poses)-1)
+	}
+	if stage == combat.CrabBubbleSpit {
+		s.pen.ellipse(feet.X, feet.Y-8, 1.4, 1.7, ink)
+	}
+	if c.Friend() {
+		s.drawFriendFlowers(feet.X, feet.Y-12)
+	}
+}
+
+func crankyCrabImagePose(poses []anim.PartPose, feet geom.Vec, stage combat.CrabStage, happy bool, elapsed float64) (geom.Vec, characterFace) {
+	face := faceDefault
+	if happy {
+		face = faceHappy
+	}
+	switch stage {
+	case combat.CrabScuttleWindUp:
+		feet.X += crabShakeWidth * math.Sin(2*math.Pi*shakeRate*elapsed)
+	case combat.CrabScuttle:
+		scalePoses(poses, 0.8, 0.85)
+	case combat.CrabTired:
+		scalePoses(poses, 1.05, 0.7)
+		face = faceClosed
+	case combat.CrabBubbleWindUp:
+		for i := range poses {
+			if poses[i].Name == "cheeks" {
+				poses[i].ScaleX, poses[i].ScaleY = 1.2, 1.5
+			}
+		}
+	}
+	return feet, face
+}
+
+func (s *Scene) drawQueenGrumblebee(q *entity.QueenGrumblebee) {
+	art, ok := s.creatureArt["enemies/queen_grumblebee"]
+	if !ok {
+		panic("missing boss artwork enemies/queen_grumblebee")
+	}
+	poses := art.character.Idle.Pose(art.character.Layout.View(anim.ViewDown), s.elapsed)
+	feet, face := queenGrumblebeeImagePose(poses, q.Pos, q.Stage(), q.Hungry() || q.Friend(), s.elapsed)
+	stage := q.Stage()
+	s.pen.ellipse(q.Pos.X, q.Pos.Y, 14, 3, shadow)
+	drawCharacterParts(&s.pen, feet, poses, art.images, face)
+	if stage == combat.QueenRest {
+		s.drawWorldImage("emotes/sweat", feet.X-14, feet.Y-22, 8, 8)
+		s.drawSleepMark(feet.X+8, feet.Y+posedPartsTop(poses)-1)
+	}
+	if stage == combat.QueenSpit {
+		s.pen.ellipse(feet.X, feet.Y-8, 1.4, 1.7, ink)
+	}
+	if q.Friend() {
+		s.drawFriendFlowers(feet.X, feet.Y-12)
+	}
+}
+
+func queenGrumblebeeImagePose(poses []anim.PartPose, feet geom.Vec, stage combat.QueenStage, happy bool, elapsed float64) (geom.Vec, characterFace) {
+	face := faceDefault
+	if happy {
+		face = faceHappy
+	}
+	switch stage {
+	case combat.QueenFlyWindUp:
+		feet.X += queenShakeWidth * math.Sin(2*math.Pi*shakeRate*elapsed)
+	case combat.QueenFly:
+		scalePoses(poses, 0.95, 1.05)
+	case combat.QueenRest:
+		scalePoses(poses, 1.05, 0.7)
+		face = faceClosed
+	case combat.QueenSpitWindUp:
 		for i := range poses {
 			if poses[i].Name == "cheeks" {
 				poses[i].ScaleX, poses[i].ScaleY = 1.2, 1.5

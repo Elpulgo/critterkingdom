@@ -17,8 +17,8 @@ import (
 //
 // The tablet shows a 256 by 192 world-pixel view (a 1024 by 768 screen at
 // scale 4). Counted over every place the critter can stand on each shipped
-// play map after ten seconds of play, the busiest view is the whole of the
-// woods, with 62 actors to order: 61 props and the critter. The busiest
+// play map after ten seconds of play, the busiest view is the south-west of
+// the village, the critter at (144, 376), with 42 actors to order. The busiest
 // meadow view, the critter by the north edge at (552, 40), holds 40: 32
 // props, 4 wild critters, 2 closed gates, a villager and the critter, and the
 // meadow is the only play map whose view holds villagers, wild critters and
@@ -33,7 +33,7 @@ var busiestMaps = []struct {
 	name string
 	at   geom.Vec
 }{
-	{"woods", geom.Vec{X: 40, Y: 40}},
+	{"village", geom.Vec{X: 144, Y: 376}},
 	{"meadow", geom.Vec{X: 552, Y: 40}},
 }
 
