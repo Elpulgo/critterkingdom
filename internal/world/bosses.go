@@ -2,6 +2,7 @@ package world
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/entity"
@@ -160,6 +161,17 @@ func BossSpriteIDs() []string {
 		sprites = append(sprites, kind.sprite)
 	}
 	return sprites
+}
+
+// BossIDs returns the id of every registered boss, sorted, so data that
+// names a boss, such as the boss rewards, can be checked against bossKinds.
+func BossIDs() []string {
+	ids := make([]string, 0, len(bossKinds))
+	for id := range bossKinds {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return ids
 }
 
 // BossMarker is a boss object of the objects layer: which boss stands where

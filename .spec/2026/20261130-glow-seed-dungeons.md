@@ -25,7 +25,7 @@
 
 ## Approach
 
-PR 0 turns the hard-coded Grub in `world.Scene` (`grumblingGrub` const, `boss{grub *entity.Grub}`, `drawGrub`, the single sprite in `assets/world_art.go`) into a small boss interface plus a registry by boss id, with no behaviour change. Each dungeon PR then adds one enemy (where needed), one boss script in `internal/combat` stepped on the scene clock like `GrubScript`, its `entity` wrapper, its map, art and a `bossRewards` row in `cmd/game/main.go`. Progression is Zelda-style: Snippers in the Woods open the Thicket; its boss gives the Splash Boots, which open both Pebble Beach (Grotto) and the shallow brook in front of the Big Tree's roots, so the last two can be played in either order.
+PR 0 turns the hard-coded Grub in `world.Scene` (`grumblingGrub` const, `boss{grub *entity.Grub}`, `drawGrub`, the single sprite in `assets/world_art.go`) into a small boss interface plus a registry by boss id, with no behaviour change. Each dungeon PR then adds one enemy (where needed), one boss script in `internal/combat` stepped on the scene clock like `GrubScript`, its `entity` wrapper, its map, art and a boss reward row (then a Go map in `cmd/game/main.go`, now `assets/data/bosses.json`). Progression is Zelda-style: Snippers in the Woods open the Thicket; its boss gives the Splash Boots, which open both Pebble Beach (Grotto) and the shallow brook in front of the Big Tree's roots, so the last two can be played in either order.
 
 ## Decisions
 

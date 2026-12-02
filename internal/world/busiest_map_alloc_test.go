@@ -59,7 +59,11 @@ func playingScene(t *testing.T, name string, at geom.Vec) *world.Scene {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ui, err := assets.LoadUIImages()
+	items, err := assets.LoadItems()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ui, err := assets.LoadUIImages(items)
 	if err != nil {
 		t.Fatal(err)
 	}

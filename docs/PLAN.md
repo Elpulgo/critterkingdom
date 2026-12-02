@@ -335,8 +335,13 @@ press befriends it.
 
 **Data and code**: enemy stats, speed, telegraph time, drops and which
 behaviour they use live in `enemies.json`; the drop table of a pot without
-`holds` lives in `pots.json`. The behaviours themselves (hop
-toward, charge, stationary puff, roll, fly in a wave) and each boss are code.
+`holds` lives in `pots.json`; what each boss gives when first befriended
+(items and a weapon) lives in `bosses.json`; and which item lets the critter
+light a gate, cut a bramble, wade or grow a petal is its `ability` in
+`items.json`. The behaviours themselves (hop
+toward, charge, stationary puff, roll, fly in a wave), each boss and each
+item ability are code. [CONTENT.md](CONTENT.md) lists file by file how to add
+content and what still needs code.
 *Now:* the Grumbling Grub is code, not an `enemies.json` entry: its phase
 script (roll wind-up, roll, spit wind-up, spit, sulk, then round again) is a
 clock-driven state machine in `internal/combat/grub.go`, and maps place it with
@@ -478,7 +483,7 @@ World scene, built with `world.WithCritter`, in with `engine.Stack.SetBase`;
 | Tiles | 16 by 16 world pixel grid. Player and villagers drawn in a 32 by 32 box (big heads), small critters 16 or 24. | Tiles are fast to produce; characters stay cute and readable. Sizes are in world pixels, so maps, collision and the camera do not depend on how detailed the art is. |
 | Art | Smooth shapes at full screen resolution, never scaled-up pixels. Placeholders are drawn in code. Real art is drawn in Inkscape and exported to PNG at 8 px per world pixel, which is 1:1 at scale 8 (a 2048 by 1536 iPad) and a little softer at other scales. Characters are sets of parts that the engine moves, turns and squashes (section 6.3). | Chosen over pixel art after comparing the two. Animating parts in code avoids drawing every frame, which is the slow part of smooth art. |
 | Maps | Tiled, exported as JSON (`.tmj`), read by a small loader of our own (the format is plain JSON: layers, tile ids, objects with properties). `go-tiled` reads the TMX format if you would rather not write one. | Mature, free, terrain brushes, object layers for spawns, warps and triggers. LDtk is the alternative. |
-| Content | Data-driven JSON: critters, enemies, quests, dialogue, strings, items. Adding a quest means adding a file, not code. | Fast iteration, testable, and later the kids' ideas go in as data. |
+| Content | Data-driven JSON: critters, enemies, quests, dialogue, strings, items (with their abilities and pickup images), pot drops and boss rewards; villagers are found from their art folders. Adding a quest means adding a file, not code; [CONTENT.md](CONTENT.md) says how to add each kind. | Fast iteration, testable, and later the kids' ideas go in as data. |
 | Assets | `embed.FS` into the binary to start. Move large audio, then art, to fetched-at-runtime if the compressed WASM passes about 10 MB. | Simplest first; optimise when measured. Smooth art at 8 px per world pixel takes more space than pixel art would. |
 | Save | A versioned JSON `SaveGame`; a `Store` interface with a localStorage implementation (js build tag) and a file implementation (desktop). Autosave. | Offline, no accounts. The version number allows migrations. |
 | Languages | Swedish and English from day one. All text goes through `i18n.T(key)`. The font must include å, ä and ö. | Retrofitting i18n is painful; both are needed at home. |
@@ -848,7 +853,7 @@ only face down). Small critters: 5 to 10. Enemies: about 12. The boss: about
    properties: `music`, `biome`, `dark`. *Now:* a dark map is covered by a
    light mask with a lantern light on the critter, and a firefly companion
    adds its own light of radius 40 around itself. The `lantern` item (a key
-   item) opens a `light` gate, as a firefly companion does, but changes
+   item with `"ability": "light"`) opens a `light` gate, as a firefly companion does, but changes
    nothing about the light itself, and nothing in the game gives it yet.
    `EnteredArea` uses the map name, sent when the
    critter arrives on a map, until `trigger` objects exist. The
@@ -922,7 +927,7 @@ assets/       exported and embedded
   maps/       village.tmj, meadow.tmj, ...
   audio/      music/*.ogg, sfx/*.ogg, voices/high/*.ogg, voices/low/*.ogg   (written by make audio)
   fonts/      Fredoka-Medium.ttf
-  data/       critters.json, enemies.json, pots.json, items.json, quests/*.json, dialogue/*.json, rigs/*.json (a character's motions, sizes and speeds), strings/sv.json, strings/en.json
+  data/       critters.json, enemies.json, pots.json, items.json, bosses.json, quests/*.json, dialogue/*.json, rigs/*.json (a character's motions, sizes and speeds), strings/sv.json, strings/en.json
 ```
 
 - `make art` runs `go run ./tools/art`, a Go command (logic in

@@ -88,6 +88,21 @@ func (inv *Inventory) Has(id string, n int) bool {
 	return inv.counts[id] >= n
 }
 
+// CountWith returns the summed count of the held items whose catalog entry
+// has ability, such as AbilityLight; 0 when none is held and for "".
+func (inv *Inventory) CountWith(ability string) int {
+	if ability == "" {
+		return 0
+	}
+	n := 0
+	for id, a := range inv.catalog.abilities {
+		if a == ability {
+			n += inv.counts[id]
+		}
+	}
+	return n
+}
+
 // Items returns every held item in catalog order, without items the player
 // holds none of.
 func (inv *Inventory) Items() []Stack {

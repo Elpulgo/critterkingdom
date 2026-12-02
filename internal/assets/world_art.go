@@ -6,14 +6,33 @@ import (
 	"image/png"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
 	embedded "github.com/Elpulgo/critterkingdom/assets"
 	"github.com/Elpulgo/critterkingdom/internal/anim"
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
-var villagerIDs = []string{"grandma_hedgehog", "baker_badger", "mayor_owl", "pip_mouse", "beaver_woodcutter"}
+// VillagerIDs lists the id of every villager, sorted: the names of the
+// folders in sprites/npcs/. Exporting a villager's part sheet into
+// sprites/npcs/<id>/ is what adds it; LoadWorldArt and LoadVillagerPortraits
+// load the villagers it lists.
+func VillagerIDs() ([]string, error) {
+	entries, err := fs.ReadDir(embedded.FS, "sprites/npcs")
+	if err != nil {
+		return nil, fmt.Errorf("list villagers: %w", err)
+	}
+	var ids []string
+	for _, e := range entries {
+		if e.IsDir() {
+			ids = append(ids, e.Name())
+		}
+	}
+	slices.Sort(ids)
+	return ids, nil
+}
 
 func readPNG(filename string) (image.Image, error) {
 	f, err := embedded.FS.Open(filename)
@@ -50,7 +69,11 @@ func LoadWorldArt() (world.WorldArt, error) {
 		}
 		art.Images[name] = img
 	}
-	for _, id := range villagerIDs {
+	villagers, err := VillagerIDs()
+	if err != nil {
+		return world.WorldArt{}, err
+	}
+	for _, id := range villagers {
 		sprite := "npcs/" + id
 		character, parts, err := loadPartCharacter(sprite)
 		if err != nil {
@@ -115,13 +138,15 @@ func loadPartCharacter(sprite string) (anim.Character, map[string]image.Image, e
 	return character, parts, err
 }
 
-// LoadUIImages loads the artwork used by the current interface.
-func LoadUIImages() (map[string]image.Image, error) {
+// LoadUIImages loads the artwork used by the current interface, by name: the
+// fixed interface images, and the pickup image every item of items names
+// (see inventory.Catalog.Pickups), which the world draws the item with while
+// it lies on the ground. A missing pickup image is an error naming the item.
+func LoadUIImages(items *inventory.Catalog) (map[string]image.Image, error) {
 	images := make(map[string]image.Image)
 	for _, name := range []string{
 		"paw_button", "joystick_ring", "joystick_knob", "arrow_next", "checkmark", "panel", "button", "button_pressed",
-		"star_full", "star_empty", "icons/berry_64", "icons/hat_64",
-		"icons/key_64",
+		"star_full", "star_empty",
 		"icons/star_64", "icons/stick_64", "icons/speech_32", "icons/heart_64",
 		"petal_full", "petal_empty", "icons/gear_64",
 		"logo", "icons/flag_sv_64", "icons/flag_en_64",
@@ -132,13 +157,30 @@ func LoadUIImages() (map[string]image.Image, error) {
 		}
 		images[name] = img
 	}
+	pickups := items.Pickups()
+	for _, it := range items.Items() {
+		name, ok := pickups[it.ID]
+		if !ok || images[name] != nil {
+			continue
+		}
+		img, err := readPNG("sprites/ui/" + name + ".png")
+		if err != nil {
+			return nil, fmt.Errorf("item %q pickup: %w", it.ID, err)
+		}
+		images[name] = img
+	}
 	return images, nil
 }
 
-// LoadVillagerPortraits loads the three expressions for each exported villager.
+// LoadVillagerPortraits loads the three expressions for each villager
+// VillagerIDs lists, from sprites/portraits/<id>_<face>.png.
 func LoadVillagerPortraits() (map[string]map[string]image.Image, error) {
-	portraits := make(map[string]map[string]image.Image, len(villagerIDs))
-	for _, id := range villagerIDs {
+	villagers, err := VillagerIDs()
+	if err != nil {
+		return nil, err
+	}
+	portraits := make(map[string]map[string]image.Image, len(villagers))
+	for _, id := range villagers {
 		portraits[id] = make(map[string]image.Image)
 		for _, face := range []string{"neutral", "happy", "sad"} {
 			filename := "sprites/portraits/" + id + "_" + face + ".png"

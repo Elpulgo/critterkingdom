@@ -53,7 +53,11 @@ func newScene(t *testing.T, store save.Store, lookup func(string) string, opts .
 
 // loadUIImages decodes the game's interface images once for all the tests.
 var loadUIImages = sync.OnceValues(func() (map[string]*ebiten.Image, error) {
-	images, err := assets.LoadUIImages()
+	items, err := assets.LoadItems()
+	if err != nil {
+		return nil, err
+	}
+	images, err := assets.LoadUIImages(items)
 	if err != nil {
 		return nil, err
 	}

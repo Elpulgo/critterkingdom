@@ -33,7 +33,10 @@ type content struct {
 	dialogues map[string]*dialogue.Dialogue
 	strings   map[i18n.Lang]map[string]string
 	// items is the item catalog keyed by item id.
-	items    map[string]inventory.Item
+	items map[string]inventory.Item
+	// pickups is the image each item lying in the world is drawn with, by
+	// item id, as the catalog's Pickups gives it.
+	pickups  map[string]string
 	critters []critter.Species
 	// stickers holds the sticker image of each species that has one, keyed
 	// by species id.
@@ -41,9 +44,15 @@ type content struct {
 	enemies  []combat.EnemyDef
 	// potDrops is the drop table a pot without holds rolls.
 	potDrops []combat.Drop
+	// bosses is what each boss hands over when first befriended,
+	// keyed by boss id.
+	bosses map[string]combat.BossReward
 	// maps holds the villagers placed on each embedded map, keyed by map
 	// name.
 	maps map[string][]world.NPCSpawn
+	// villagers is the id of every villager with an art folder in
+	// sprites/npcs/, as assets.VillagerIDs lists them.
+	villagers []string
 }
 
 // loadContent loads the real embedded data. Each call returns a new copy.
@@ -68,6 +77,7 @@ func loadContent(t *testing.T) content {
 	for _, it := range catalog.Items() {
 		c.items[it.ID] = it
 	}
+	c.pickups = catalog.Pickups()
 	if c.critters, err = assets.LoadCritters(); err != nil {
 		t.Fatalf("LoadCritters: %v", err)
 	}
@@ -77,6 +87,9 @@ func loadContent(t *testing.T) content {
 	}
 	if c.potDrops, err = assets.LoadPotDrops(); err != nil {
 		t.Fatalf("LoadPotDrops: %v", err)
+	}
+	if c.bosses, err = assets.LoadBossRewards(); err != nil {
+		t.Fatalf("LoadBossRewards: %v", err)
 	}
 	names, err := assets.MapNames()
 	if err != nil {
@@ -89,6 +102,9 @@ func loadContent(t *testing.T) content {
 			t.Fatalf("LoadMap(%s): %v", name, err)
 		}
 		c.maps[name] = m.NPCs()
+	}
+	if c.villagers, err = assets.VillagerIDs(); err != nil {
+		t.Fatalf("VillagerIDs: %v", err)
 	}
 	return c
 }
@@ -191,6 +207,7 @@ func lintedFiles(t *testing.T) map[string]bool {
 		"data/items.json":      true, // assets.LoadItems
 		"data/enemies.json":    true, // assets.LoadEnemies
 		"data/pots.json":       true, // assets.LoadPotDrops
+		"data/bosses.json":     true, // assets.LoadBossRewards
 		"data/strings/sv.json": true, // assets.LoadStringTables
 		"data/strings/en.json": true,
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/guide"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/save"
 	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/settings"
@@ -71,22 +72,6 @@ const befriendSound = "befriend"
 // hands over its rewards, on the first befriending only.
 const rewardSound = "chest"
 
-// bossReward is what a boss hands over the first time it is befriended: 1 of
-// each catalog item in items, and the weapon when not empty.
-type bossReward struct {
-	items  []string
-	weapon string
-}
-
-// bossRewards are the rewards of each boss, by boss id. A boss not listed
-// gives only its sticker.
-var bossRewards = map[string]bossReward{
-	"grumbling_grub":   {items: []string{"glow_seed", "glow_hat"}, weapon: "sturdy_stick"},
-	"bristlecone":      {items: []string{"glow_seed", "splash_boots"}},
-	"cranky_crab":      {items: []string{"glow_seed", bigPetal}},
-	"queen_grumblebee": {items: []string{"glow_seed", bigPetal}},
-}
-
 // bossSnack is the item the critter feeds a hungry boss, taken from the
 // inventory when the player holds one.
 const bossSnack = "berry"
@@ -140,6 +125,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	rewards, err := assets.LoadBossRewards()
+	if err != nil {
+		log.Fatal(err)
+	}
 	worldArt, err := assets.LoadWorldArt()
 	if err != nil {
 		log.Fatal(err)
@@ -174,6 +163,7 @@ func main() {
 		world.WithCharacterImages(assets.LoadCharacterImages),
 		world.WithWorldArt(worldArt),
 		world.WithUIImages(uiImages),
+		world.WithItemSprites(items.Pickups()),
 		world.WithAudio(sound),
 	}
 	// Built in Peaceful mode when it starts on, so the start map's bosses are
@@ -199,6 +189,7 @@ func main() {
 		startMap: opts.startMap,
 		quests:   quests,
 		items:    items,
+		rewards:  rewards,
 		opts:     sceneOpts,
 		species:  species,
 		stickers: stickers,
@@ -300,13 +291,18 @@ func startScene(font *text.GoTextFaceSource, p playthrough, opts []world.Option)
 }
 
 // loadInterfaceImages loads the villager portraits, by villager id and then
-// face, and the interface images, by name.
+// face, and the interface images, by name, with the pickup image of each
+// item of the embedded catalog.
 func loadInterfaceImages() (map[string]map[string]*ebiten.Image, map[string]*ebiten.Image, error) {
 	portraitImages, err := assets.LoadVillagerPortraits()
 	if err != nil {
 		return nil, nil, err
 	}
-	uiImageData, err := assets.LoadUIImages()
+	items, err := assets.LoadItems()
+	if err != nil {
+		return nil, nil, err
+	}
+	uiImageData, err := assets.LoadUIImages(items)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -374,21 +370,26 @@ func showCompanion(scene *world.Scene, play *session.Session, species []critter.
 // bossOptions returns the scene options that befriend a boss in play:
 // feeding it takes a bossSnack when the player holds one, and is no less a
 // befriending without. Befriending it unlocks its sticker together with its
-// bossRewards, reaching one save point, and plays befriendSound on sound,
-// which may be nil; when the sticker was new and the boss has rewards, so
-// they were handed over, rewardSound follows, and a bigPetal among them
-// calls growMaxPetals, which may also be nil. A sticker already unlocked
-// gives nothing again.
-func bossOptions(play *session.Session, sound fanfare, growMaxPetals func()) []world.Option {
+// rewards, by boss id, reaching one save point, and plays befriendSound on
+// sound, which may be nil; when the sticker was new and the boss has rewards,
+// so they were handed over, rewardSound follows, and growMaxPetals, which may
+// also be nil, is called once for each item with ability
+// inventory.AbilityExtraPetal they added to the inventory. A boss without
+// rewards gives only its sticker, and a sticker already unlocked gives
+// nothing again.
+func bossOptions(play *session.Session, rewards map[string]combat.BossReward, sound fanfare, growMaxPetals func()) []world.Option {
 	return []world.Option{
 		world.WithBossFed(func() bool {
 			return play.Spend(bossSnack)
 		}),
 		world.WithBossBefriended(func(ev world.BossBefriended) {
-			reward, hasReward := bossRewards[ev.Boss]
-			newSticker := play.Befriend(ev.Sticker, reward.items, reward.weapon)
-			if newSticker && hasReward && growMaxPetals != nil && slices.Contains(reward.items, bigPetal) {
-				growMaxPetals()
+			reward, hasReward := rewards[ev.Boss]
+			petals := play.Inventory().CountWith(inventory.AbilityExtraPetal)
+			newSticker := play.Befriend(ev.Sticker, reward.Items, reward.Weapon)
+			if growMaxPetals != nil {
+				for range play.Inventory().CountWith(inventory.AbilityExtraPetal) - petals {
+					growMaxPetals()
+				}
 			}
 			if sound == nil {
 				return

@@ -2,9 +2,12 @@ package content_test
 
 import (
 	"fmt"
+	"io/fs"
 	"slices"
+	"strings"
 	"testing"
 
+	embedded "github.com/Elpulgo/critterkingdom/assets"
 	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/i18n"
@@ -35,6 +38,9 @@ func lint(c content) []string {
 		lintQuest(c, q, report)
 	}
 	lintSnacks(c, report)
+	for id, pickup := range c.pickups {
+		checkPickup(id, pickup, report)
+	}
 	// The sprite fields of critters and enemies are not checked: both are
 	// still drawn in code, so their sprite files do not exist yet. Add a
 	// sprite rule when code loads those sprites from files.
@@ -47,11 +53,24 @@ func lint(c content) []string {
 	for _, d := range c.potDrops {
 		checkDrop(c, "pots", d, report)
 	}
+	for id, r := range c.bosses {
+		lintBossReward(c, id, r, report)
+	}
 	for name, spawns := range c.maps {
 		for _, s := range spawns {
 			if !knownNPC(c, s.ID) {
 				report("map %s: npc %q is not a known NPC (needs a dialogue file and %s in sv and en)", name, s.ID, npcNameKey(s.ID))
 			}
+			if !slices.Contains(c.villagers, s.ID) {
+				report("map %s: npc %q has no art folder sprites/npcs/%s", name, s.ID, s.ID)
+			}
+		}
+	}
+	for _, id := range c.villagers {
+		// A villager placed on a map that the game cannot show talking is
+		// already reported by the map rule above.
+		if !knownNPC(c, id) && !placed(c, id) {
+			report("villager %s: art folder sprites/npcs/%s has no dialogue file or no %s in sv and en", id, id, npcNameKey(id))
 		}
 	}
 	slices.Sort(problems)
@@ -118,6 +137,15 @@ func lintSnacks(c content, report func(string, ...any)) {
 	}
 }
 
+// checkPickup reports the item id when its pickup image names no
+// sprites/ui/<pickup>.png, which assets.LoadUIImages would fail to load.
+func checkPickup(id, pickup string, report func(string, ...any)) {
+	filename := "sprites/ui/" + pickup + ".png"
+	if _, err := fs.Stat(embedded.FS, filename); err != nil {
+		report("item %s: pickup %q has no image %s", id, pickup, filename)
+	}
+}
+
 // lintSpecies reports a species whose liked snack is not an item or is an
 // item not marked as a snack, whose name or fact lacks text in a language,
 // whose habitat has no habitat.<id> string in a language for the sticker
@@ -160,6 +188,22 @@ func lintEnemy(c content, e combat.EnemyDef, report func(string, ...any)) {
 	}
 }
 
+// lintBossReward reports a boss reward whose boss id is not a registered
+// boss, whose item is not in the item catalog, or whose weapon combat does
+// not know.
+func lintBossReward(c content, id string, r combat.BossReward, report func(string, ...any)) {
+	where := "boss " + id
+	if !slices.Contains(world.BossIDs(), id) {
+		report("%s: not a registered boss (one of %s)", where, strings.Join(world.BossIDs(), ", "))
+	}
+	for _, item := range r.Items {
+		checkItem(c, where, "reward item", item, report)
+	}
+	if r.Weapon != "" && !combat.KnownWeapon(r.Weapon) {
+		report("%s: weapon %q is not a known weapon", where, r.Weapon)
+	}
+}
+
 // checkDrop reports the drop d when it is neither an item nor a
 // non-inventory pickup.
 func checkDrop(c content, where string, d combat.Drop, report func(string, ...any)) {
@@ -175,12 +219,19 @@ func checkNPC(c content, where, field, id string, report func(string, ...any)) {
 		report("%s: %s %q is not a known NPC (needs a dialogue file and %s in sv and en)", where, field, id, npcNameKey(id))
 		return
 	}
+	if !placed(c, id) {
+		report("%s: %s %q is not placed on any map", where, field, id)
+	}
+}
+
+// placed reports whether an embedded map places the villager id.
+func placed(c content, id string) bool {
 	for _, spawns := range c.maps {
 		if slices.ContainsFunc(spawns, func(s world.NPCSpawn) bool { return s.ID == id }) {
-			return
+			return true
 		}
 	}
-	report("%s: %s %q is not placed on any map", where, field, id)
+	return false
 }
 
 // knownNPC reports whether id is a villager the game can show talking: it
@@ -505,5 +556,141 @@ func TestLint_ACatalogWithFewerThanThreeSnacksIsReported(t *testing.T) {
 	want := []string{`item catalog: 2 snacks, want at least 3 for Snack Time`}
 	if got := lint(c); !slices.Equal(got, want) {
 		t.Errorf("lint() =\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestLint_AnItemNamingSomethingThatDoesNotExistIsReported(t *testing.T) {
+	tests := []struct {
+		name     string
+		breakRef func(c *content)
+		want     []string
+	}{
+		{
+			name:     "pickup naming no image",
+			breakRef: func(c *content) { c.pickups["berry"] = "icons/berri_64" },
+			want:     []string{`item berry: pickup "icons/berri_64" has no image sprites/ui/icons/berri_64.png`},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := loadContent(t)
+			tc.breakRef(&c)
+
+			if got := lint(c); !slices.Equal(got, tc.want) {
+				t.Errorf("lint() =\n%q\nwant\n%q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLint_AVillagerMissingItsArtDialogueOrNameIsReported(t *testing.T) {
+	// hare is a villager with an art folder that no map places, given
+	// everything the game needs to show it talking except what a case
+	// leaves out.
+	hare := func(c *content) {
+		c.villagers = append(c.villagers, "hare_postman")
+		c.dialogues["hare_postman"] = c.dialogues["mayor_owl"]
+		c.strings[i18n.Swedish]["npc.hare_postman.name"] = "Brevbäraren Hare"
+		c.strings[i18n.English]["npc.hare_postman.name"] = "Hare the Postman"
+	}
+	tests := []struct {
+		name     string
+		breakRef func(c *content)
+		want     []string
+	}{
+		{
+			name: "villager placed on a map without an art folder",
+			breakRef: func(c *content) {
+				c.villagers = slices.DeleteFunc(c.villagers, func(id string) bool { return id == "mayor_owl" })
+			},
+			want: []string{`map village: npc "mayor_owl" has no art folder sprites/npcs/mayor_owl`},
+		},
+		{
+			name:     "art folder with a dialogue file and both names",
+			breakRef: hare,
+			want:     nil,
+		},
+		{
+			name: "art folder without a dialogue file",
+			breakRef: func(c *content) {
+				hare(c)
+				delete(c.dialogues, "hare_postman")
+			},
+			want: []string{`villager hare_postman: art folder sprites/npcs/hare_postman has no dialogue file or no npc.hare_postman.name in sv and en`},
+		},
+		{
+			name: "art folder without a Swedish name",
+			breakRef: func(c *content) {
+				hare(c)
+				delete(c.strings[i18n.Swedish], "npc.hare_postman.name")
+			},
+			want: []string{`villager hare_postman: art folder sprites/npcs/hare_postman has no dialogue file or no npc.hare_postman.name in sv and en`},
+		},
+		{
+			name: "art folder without an English name",
+			breakRef: func(c *content) {
+				hare(c)
+				c.strings[i18n.English]["npc.hare_postman.name"] = ""
+			},
+			want: []string{`villager hare_postman: art folder sprites/npcs/hare_postman has no dialogue file or no npc.hare_postman.name in sv and en`},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := loadContent(t)
+			if !slices.Contains(c.villagers, "mayor_owl") || c.dialogues["mayor_owl"] == nil {
+				t.Fatal("the shipped data has no mayor_owl villager with art and dialogue to copy or break")
+			}
+			tc.breakRef(&c)
+
+			if got := lint(c); !slices.Equal(got, tc.want) {
+				t.Errorf("lint() =\n%q\nwant\n%q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLint_ABossRewardNamingSomethingThatDoesNotExistIsReported(t *testing.T) {
+	tests := []struct {
+		name     string
+		breakRef func(rewards map[string]combat.BossReward)
+		want     []string
+	}{
+		{
+			name: "reward for a boss that is not registered",
+			breakRef: func(rewards map[string]combat.BossReward) {
+				rewards["grumbling_grubb"] = rewards["grumbling_grub"]
+			},
+			want: []string{`boss grumbling_grubb: not a registered boss (one of bristlecone, cranky_crab, grumbling_grub, queen_grumblebee)`},
+		},
+		{
+			name: "reward item missing from the catalog",
+			breakRef: func(rewards map[string]combat.BossReward) {
+				rewards["cranky_crab"] = combat.BossReward{Items: []string{"glow_seed", "big_petall"}}
+			},
+			want: []string{`boss cranky_crab: reward item "big_petall" is not in the item catalog`},
+		},
+		{
+			name: "unknown weapon",
+			breakRef: func(rewards map[string]combat.BossReward) {
+				r := rewards["grumbling_grub"]
+				r.Weapon = "sturdy_stik"
+				rewards["grumbling_grub"] = r
+			},
+			want: []string{`boss grumbling_grub: weapon "sturdy_stik" is not a known weapon`},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := loadContent(t)
+			if _, ok := c.bosses["grumbling_grub"]; !ok {
+				t.Fatal("the shipped data has no grumbling_grub reward to break")
+			}
+			tc.breakRef(c.bosses)
+
+			if got := lint(c); !slices.Equal(got, tc.want) {
+				t.Errorf("lint() =\n%q\nwant\n%q", got, tc.want)
+			}
+		})
 	}
 }

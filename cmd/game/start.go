@@ -31,6 +31,9 @@ type playthroughs struct {
 	startMap string
 	quests   []quest.Definition
 	items    *inventory.Catalog
+	// rewards are what each boss hands over when first befriended, by
+	// boss id.
+	rewards map[string]combat.BossReward
 	// opts are the world options every playthrough shares; start adds the
 	// ones that need the playthrough's session and critter.
 	opts []world.Option
@@ -136,11 +139,12 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	preset, ask := choosePreset(p.preset, loaded.preset)
 	p.talk.session = play
 	p.snack.session = play
-	// collected is told of every item the session took in from the scene; a
-	// Big Petal raises the critter's petal maximum at once. The scene exists
-	// by the time the critter can pick anything up.
+	// collected is told of every item the session took in from the scene;
+	// an item with ability inventory.AbilityExtraPetal, such as the Big
+	// Petal, raises the critter's petal maximum at once. The scene exists by
+	// the time the critter can pick anything up.
 	collected := func(itemID string) {
-		if itemID == bigPetal {
+		if p.items.Ability(itemID) == inventory.AbilityExtraPetal {
 			scene.GrowMaxPetals()
 		}
 	}
@@ -181,9 +185,7 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 			},
 		),
 		world.WithGates(
-			func(itemID string) bool {
-				return play.Inventory().Has(itemID, 1)
-			},
+			holdsAbility(play),
 			func(mapName string, objectID int) bool {
 				return play.BrambleCut(session.ItemKey{Map: mapName, ObjectID: objectID})
 			},
@@ -199,7 +201,7 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 		world.WithOpenGates(gateOpen(play, p.species)),
 		world.WithQuestDone(questDone(play)),
 	)
-	opts = append(opts, bossOptions(play, p.sound, func() { scene.GrowMaxPetals() })...)
+	opts = append(opts, bossOptions(play, p.rewards, p.sound, func() { scene.GrowMaxPetals() })...)
 	opts = append(opts, fightOptions(play)...)
 	scene, err = startScene(p.font, loaded, opts)
 	if err != nil {

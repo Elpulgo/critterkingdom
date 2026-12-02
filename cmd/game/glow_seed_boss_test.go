@@ -23,8 +23,8 @@ var glowSeedBosses = []struct {
 	petalRise int
 }{
 	{"the Bristlecone", "bristleconeroom", "splash_boots", 0},
-	{"the Crab", "crabroom", bigPetal, 1},
-	{"the Queen", "queenroom", bigPetal, 1},
+	{"the Crab", "crabroom", "big_petal", 1},
+	{"the Queen", "queenroom", "big_petal", 1},
 }
 
 // befriendBossIn befriends the shipped boss in room for play, with the
@@ -36,7 +36,7 @@ func befriendBossIn(t *testing.T, play *session.Session, room string) ([]string,
 	t.Helper()
 	device := &soundDevice{}
 	var scene *world.Scene
-	opts := append(bossOptions(play, audio.NewManager(device), func() { scene.GrowMaxPetals() }),
+	opts := append(bossOptions(play, shippedBossRewards(t), audio.NewManager(device), func() { scene.GrowMaxPetals() }),
 		world.WithPeaceful(), world.WithStartAt(geom.Vec{X: 128, Y: 64}),
 		world.WithMaxPetals(startPetals(play)))
 	scene, err := world.NewScene(nil, assets.LoadMap, room, opts...)

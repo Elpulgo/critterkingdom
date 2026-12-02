@@ -4,30 +4,46 @@ import (
 	"slices"
 
 	"github.com/Elpulgo/critterkingdom/internal/critter"
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/quest"
 	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
-// lanternItem is the catalog id of the item that opens a light gate, as a
-// companion that lights the dark does.
-const lanternItem = "lantern"
-
 // gateOpen returns the answer the scene asks, every tick, whether a gate is
 // open, read anew from play each time so a companion swapped or a quest
 // finished during play opens or closes a gate at once. A light gate is open
 // when play's companion is one of species with ability critter.AbilityLight,
-// or when the inventory holds a lantern. A quest gate is open once its quest
-// is done. Any other gate stays closed.
+// or when the inventory holds an item with ability inventory.AbilityLight,
+// such as the lantern. A quest gate is open once its quest is done. Any
+// other gate stays closed.
 func gateOpen(play *session.Session, species []critter.Species) func(mapName string, g world.Gate) bool {
 	return func(_ string, g world.Gate) bool {
 		switch g.Needs {
 		case world.GateNeedsLight:
-			return companionLights(play, species) || play.Inventory().Has(lanternItem, 1)
+			return companionLights(play, species) || play.Inventory().CountWith(inventory.AbilityLight) > 0
 		case world.GateNeedsQuest:
 			return play.Log().Status(g.Quest) == quest.Done
 		default:
 			return false
+		}
+	}
+}
+
+// holdsAbility returns the answer the scene asks through world.WithGates,
+// whether the critter carries itemID, read anew from play each time. The
+// scene's world.SnippersItem is answered by any held item with ability
+// inventory.AbilityCutBramble and its world.SplashBootsItem by any with
+// inventory.AbilityWade; any other id by holding that item itself.
+func holdsAbility(play *session.Session) func(itemID string) bool {
+	return func(itemID string) bool {
+		switch itemID {
+		case world.SnippersItem:
+			return play.Inventory().CountWith(inventory.AbilityCutBramble) > 0
+		case world.SplashBootsItem:
+			return play.Inventory().CountWith(inventory.AbilityWade) > 0
+		default:
+			return play.Inventory().Has(itemID, 1)
 		}
 	}
 }

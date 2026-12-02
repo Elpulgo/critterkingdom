@@ -2,6 +2,7 @@ package world
 
 import (
 	"image"
+	"maps"
 	"math/rand/v2"
 	"slices"
 
@@ -133,6 +134,14 @@ func WithWorldArt(art WorldArt) Option {
 // WithUIImages supplies shared UI images for world indicators and items.
 func WithUIImages(images map[string]*ebiten.Image) Option {
 	return func(s *Scene) { s.uiImages = images }
+}
+
+// WithItemSprites gives the scene the image each item is drawn with while it
+// lies in the world, by item id: a key of the WithUIImages images, such as
+// "icons/berry_64". A heart drop is always drawn with icons/heart_64, and an
+// item without an image here as a pulsing star.
+func WithItemSprites(sprites map[string]string) Option {
+	return func(s *Scene) { s.itemSprites = maps.Clone(sprites) }
 }
 
 // WithInteraction gives the scene a sink that is called once for each
