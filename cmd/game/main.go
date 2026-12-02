@@ -73,10 +73,12 @@ const befriendSound = "befriend"
 const rewardSound = "chest"
 
 // bossReward is what a boss hands over the first time it is befriended: 1 of
-// each catalog item in items, and the weapon when not empty.
+// each catalog item in items, then 1 of the first catalog item with each
+// ability in abilities, and the weapon when not empty.
 type bossReward struct {
-	items  []string
-	weapon string
+	items     []string
+	abilities []string
+	weapon    string
 }
 
 // bossRewards are the rewards of each boss, by boss id. A boss not listed
@@ -84,8 +86,8 @@ type bossReward struct {
 var bossRewards = map[string]bossReward{
 	"grumbling_grub":   {items: []string{"glow_seed", "glow_hat"}, weapon: "sturdy_stick"},
 	"bristlecone":      {items: []string{"glow_seed", "splash_boots"}},
-	"cranky_crab":      {items: []string{"glow_seed", "big_petal"}},
-	"queen_grumblebee": {items: []string{"glow_seed", "big_petal"}},
+	"cranky_crab":      {items: []string{"glow_seed"}, abilities: []string{inventory.AbilityExtraPetal}},
+	"queen_grumblebee": {items: []string{"glow_seed"}, abilities: []string{inventory.AbilityExtraPetal}},
 }
 
 // bossSnack is the item the critter feeds a hungry boss, taken from the
@@ -389,7 +391,7 @@ func bossOptions(play *session.Session, sound fanfare, growMaxPetals func()) []w
 		world.WithBossBefriended(func(ev world.BossBefriended) {
 			reward, hasReward := bossRewards[ev.Boss]
 			petals := play.Inventory().CountWith(inventory.AbilityExtraPetal)
-			newSticker := play.Befriend(ev.Sticker, reward.items, reward.weapon)
+			newSticker := play.Befriend(ev.Sticker, rewardItems(play, reward), reward.weapon)
 			if growMaxPetals != nil {
 				for range play.Inventory().CountWith(inventory.AbilityExtraPetal) - petals {
 					growMaxPetals()
@@ -404,6 +406,19 @@ func bossOptions(play *session.Session, sound fanfare, growMaxPetals func()) []w
 			}
 		}),
 	}
+}
+
+// rewardItems returns the item ids reward hands over in play: its items,
+// then for each of its abilities the first catalog item that has it. An
+// ability no catalog item has adds nothing.
+func rewardItems(play *session.Session, reward bossReward) []string {
+	items := append([]string(nil), reward.items...)
+	for _, a := range reward.abilities {
+		if id, ok := play.Inventory().ItemWith(a); ok {
+			items = append(items, id)
+		}
+	}
+	return items
 }
 
 // fightOptions returns the scene options that report the fights in a scene to

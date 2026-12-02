@@ -103,6 +103,20 @@ func (inv *Inventory) CountWith(ability string) int {
 	return n
 }
 
+// ItemWith returns the id of the first item in catalog order whose catalog
+// entry has ability, and false when no item has it or ability is "".
+func (inv *Inventory) ItemWith(ability string) (string, bool) {
+	if ability == "" {
+		return "", false
+	}
+	for _, it := range inv.catalog.items {
+		if inv.catalog.abilities[it.ID] == ability {
+			return it.ID, true
+		}
+	}
+	return "", false
+}
+
 // Items returns every held item in catalog order, without items the player
 // holds none of.
 func (inv *Inventory) Items() []Stack {
