@@ -11,12 +11,14 @@ import "embed"
 // five-room Glow Cave, and woods, the stub Whispering Woods over the meadow's
 // bridge), which internal/assets.MapNames lists, the item catalog
 // data/items.json, the enemy definitions data/enemies.json, the pot drop table
-// data/pots.json, the string tables data/strings/sv.json and
-// data/strings/en.json, critters.json, the playable critters' character data
-// data/rigs/<id>.json (fox, bunny and hedgehog) with their exported part sheets
-// and PNGs in sprites/critters/<id>/, which internal/assets.LoadCharacter
-// joins, villager parts and portraits in sprites/, scenery in sprites/ and
-// tiles/, the music loops audio/music/*.ogg (internal/assets.LoadMusic) and the
+// data/pots.json, the boss rewards data/bosses.json, the string tables
+// data/strings/sv.json and data/strings/en.json, critters.json, the playable
+// critters' character data data/rigs/<id>.json (fox, bunny and hedgehog) with
+// their exported part sheets and PNGs in sprites/critters/<id>/, which
+// internal/assets.LoadCharacter joins, villager parts in sprites/npcs/<id>/
+// (one folder per villager, which internal/assets.VillagerIDs lists) and
+// portraits in sprites/portraits/, scenery in sprites/ and tiles/, the music
+// loops audio/music/*.ogg (internal/assets.LoadMusic) and the
 // sound effects audio/sfx/*.ogg (internal/assets.LoadSound). The critter voices
 // in audio/voices are not embedded.
 //

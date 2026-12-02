@@ -3,7 +3,9 @@
 A cosy top-down adventure for children aged 5 to 9, written in Go with
 [Ebitengine](https://ebitengine.org/). It runs in a browser on a tablet and as
 a desktop game. The plan, the roadmap and the reasons behind them are in
-[docs/PLAN.md](docs/PLAN.md).
+[docs/PLAN.md](docs/PLAN.md). How to add an item, a quest, a villager, a map,
+a critter, an enemy or a boss reward, mostly without touching Go, is in
+[docs/CONTENT.md](docs/CONTENT.md).
 
 Status: an early playable prototype. The game opens on a title screen where
 a child continues with their critter or picks one of three slots and makes a
@@ -401,8 +403,8 @@ their custom properties:
 | `step_tile` | `puzzle` (string), `order` (int) | Pressed by walking onto it, drawn with as many dots as its `order`. Pressed in `order` it solves the puzzle. A wrong one lets up every tile of the puzzle, unless it is the first in the `order`: then it stays pressed as the start of a new try |
 | `pot` | `holds` (string, optional: `heart` or an item id) | Lifted by the paw and thrown with the next paw. What it hides is left on its cell; a heart restores one petal. A pot without `holds` rolls the shared drop table in `assets/data/pots.json` when it is lifted and leaves what it rolls on its cell |
 | `door` | `key` (bool) or `puzzle` (string) | Closes off the cells it covers. A `key` door opens when the critter paws it with a `key` picked up, and uses the key up; a `puzzle` door opens when its puzzle is solved |
-| `bramble` | none | A gate on its cell. The critter cuts it by pawing it while carrying the `snippers`, which are not used up, and a cut bramble stays cut |
-| `shallow_water` | none | A gate on every cell it covers. It is open whenever the critter carries the `splash_boots`: from entering the map, and from the tick they are picked up. Once open it does not close while the critter is on the map |
+| `bramble` | none | A gate on its cell. The critter cuts it by pawing it while carrying the `snippers` (or any item with the `cut_bramble` ability), which are not used up, and a cut bramble stays cut |
+| `shallow_water` | none | A gate on every cell it covers. It is open whenever the critter carries the `splash_boots` (or any item with the `wade` ability): from entering the map, and from the tick they are picked up. Once open it does not close while the critter is on the map |
 
 Blocks, mushrooms, standing pots, closed doors, standing brambles and shallow
 water the critter cannot wade yet are solid; switches, step tiles, paintings,
@@ -426,7 +428,7 @@ way until the game says it is open, with these custom properties:
 
 | Property | Type | Needed | Meaning |
 |---|---|---|---|
-| `needs` | string | yes | What opens it: `light` opens for a companion that lights the dark (the firefly) or a `lantern` in the inventory; `quest` opens once the quest named by `quest` is done |
+| `needs` | string | yes | What opens it: `light` opens for a companion that lights the dark (the firefly) or a `lantern` (or any item with the `light` ability) in the inventory; `quest` opens once the quest named by `quest` is done |
 | `quest` | string | with `needs: quest` | The id of the quest whose end opens the gate |
 
 While closed, every tile the gate covers is solid, and the game draws a
