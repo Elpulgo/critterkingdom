@@ -125,7 +125,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	bossRewards, err := assets.LoadBossRewards()
+	rewards, err := assets.LoadBossRewards()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func main() {
 		startMap: opts.startMap,
 		quests:   quests,
 		items:    items,
-		rewards:  bossRewards,
+		rewards:  rewards,
 		opts:     sceneOpts,
 		species:  species,
 		stickers: stickers,

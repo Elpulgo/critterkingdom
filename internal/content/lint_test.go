@@ -53,7 +53,7 @@ func lint(c content) []string {
 	for _, d := range c.potDrops {
 		checkDrop(c, "pots", d, report)
 	}
-	for id, r := range c.bossRewards {
+	for id, r := range c.bosses {
 		lintBossReward(c, id, r, report)
 	}
 	for name, spawns := range c.maps {
@@ -683,10 +683,10 @@ func TestLint_ABossRewardNamingSomethingThatDoesNotExistIsReported(t *testing.T)
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			c := loadContent(t)
-			if _, ok := c.bossRewards["grumbling_grub"]; !ok {
+			if _, ok := c.bosses["grumbling_grub"]; !ok {
 				t.Fatal("the shipped data has no grumbling_grub reward to break")
 			}
-			tc.breakRef(c.bossRewards)
+			tc.breakRef(c.bosses)
 
 			if got := lint(c); !slices.Equal(got, tc.want) {
 				t.Errorf("lint() =\n%q\nwant\n%q", got, tc.want)
