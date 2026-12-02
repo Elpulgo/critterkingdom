@@ -234,11 +234,10 @@ word). Tests to update:
 
 - the manifest row in `assets-src/art_test.go` (above);
 - the species count in `TestLayout_EveryButtonIsABigTouchTargetOnScreenAndApart`
-  (`internal/title/layout_test.go`, `title.ButtonSpecies: 12`);
-- beyond twelve, the `Counts{Species: 12}` in
-  `TestLayout_TwelveSpeciesAreBigTouchTargetsOnScreenAndApart` and in the
-  label test, so the bigger grid is checked to stay big, on screen and
-  apart, and every name is checked against its narrower buttons.
+  (`internal/title/layout_test.go`, `title.ButtonSpecies: 12`), which then
+  checks that the bigger grid stays big, on screen and apart;
+- beyond twelve, the `Counts{Species: 12}` in the label test, so every name
+  is checked against the narrower buttons.
 
 ## A critter species
 

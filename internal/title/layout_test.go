@@ -37,7 +37,7 @@ func overlap(a, b geom.Rect) bool {
 }
 
 func TestLayout_EveryButtonIsABigTouchTargetOnScreenAndApart(t *testing.T) {
-	// want is how many buttons of each kind each screen has: 4 species,
+	// want is how many buttons of each kind each screen has: 12 species,
 	// 4 coats and 8 preset names come from avatar.
 	pages := []struct {
 		name   string
@@ -61,19 +61,6 @@ func TestLayout_EveryButtonIsABigTouchTargetOnScreenAndApart(t *testing.T) {
 				checkBigOnScreenAndApart(t, p, pg.want, screenW, screenH, least)
 			})
 		}
-	}
-}
-
-func TestLayout_TwelveSpeciesAreBigTouchTargetsOnScreenAndApart(t *testing.T) {
-	want := map[title.Kind]int{title.ButtonSpecies: 12, title.ButtonBack: 1}
-	for _, sc := range screens {
-		t.Run(sc.name, func(t *testing.T) {
-			screenW, screenH := sc.cssW*sc.unit, sc.cssH*sc.unit
-
-			p := title.Layout(screenW, screenH, sc.unit, title.Species, title.Counts{Species: 12})
-
-			checkBigOnScreenAndApart(t, p, want, screenW, screenH, 64*sc.unit)
-		})
 	}
 }
 
