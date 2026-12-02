@@ -28,10 +28,11 @@ const (
 	Bunny    = "bunny"
 	Hedgehog = "hedgehog"
 	Horse    = "horse"
+	Pony     = "pony"
 )
 
 // species lists the playable species in the order the title shows them.
-var species = []string{Fox, Bunny, Hedgehog, Horse}
+var species = []string{Fox, Bunny, Hedgehog, Horse, Pony}
 
 // Coats shared by every species after its own ART-BIBLE coat.
 var (
@@ -47,6 +48,7 @@ var coats = map[string][]Swatch{
 	Bunny:    {{ID: "cream", Fur: rgb(0xead4aa), Outline: rgb(0xc28569)}, grey, pink, yellow},
 	Hedgehog: {{ID: "brown", Fur: rgb(0xb86f50), Outline: rgb(0x733e39)}, grey, pink, yellow},
 	Horse:    {{ID: "chestnut", Fur: rgb(0xbe4a2f), Outline: rgb(0x733e39)}, grey, pink, yellow},
+	Pony:     {{ID: "white", Fur: rgb(0xffffff), Outline: rgb(0xc0cbdc)}, grey, pink, yellow},
 }
 
 // presetNames are names a child can tap instead of typing one. They read the
