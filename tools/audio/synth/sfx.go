@@ -47,6 +47,9 @@ var sfxList = []struct {
 	{"bristlecone_grumble", bristleconeGrumble},
 	{"crab_grumble", crabGrumble},
 	{"queen_grumble", queenGrumble},
+	{"bounce_low", bounceLow},
+	{"bounce_mid", bounceMid},
+	{"bounce_high", bounceHigh},
 }
 
 // pling is a short plucked note: quick attack, ringing decay.
@@ -285,3 +288,21 @@ func queenGrumble() []float64 {
 	}
 	return Finish(out)
 }
+
+// bounceNote is one flower's note in Follow the Bounce: a round bell pling
+// over a soft triangle an octave lower, so the three flowers are easy to
+// tell apart by ear.
+func bounceNote(midi float64) []float64 {
+	bell := pling(Bell, midi, 0.45, 0.16)
+	body := Tone{Wave: Triangle, Freq: Hz(midi - 12), Dur: 0.35, Amp: 0.4, Attack: 0.01, Decay: 0.12, Release: 0.08}.Render()
+	return Finish(Mix(bell, body, 0))
+}
+
+// bounceLow is the left, red flower's note in Follow the Bounce.
+func bounceLow() []float64 { return bounceNote(noteC5) }
+
+// bounceMid is the middle, yellow flower's note in Follow the Bounce.
+func bounceMid() []float64 { return bounceNote(noteE5) }
+
+// bounceHigh is the right, blue flower's note in Follow the Bounce.
+func bounceHigh() []float64 { return bounceNote(noteG5) }

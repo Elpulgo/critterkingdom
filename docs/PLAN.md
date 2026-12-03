@@ -145,12 +145,30 @@ Example quests for the vertical slice:
 - Some appear only under conditions: at night, after a quest, with a certain
   companion, or as the **daily visitor** (one special critter per real
   calendar day, a gentle reason to come back).
-- Press paw near a critter to start **Snack Time**: three big snack icons, and
+- Press paw near a critter of a species not yet befriended to start
+  **Snack Time**: three big snack icons, and
   the sticker book hints what the critter likes. Wrong: it giggles, try again
   (three tries, then it hops off and comes back later). Right: hearts,
   befriended, sticker unlocked. No reflexes needed.
-- Optional second mini-game later: **Follow the Bounce**, a three-step
-  Simon-says with coloured flowers.
+- A second mini-game, **Follow the Bounce**, a three-step Simon-says with
+  coloured flowers, meets a critter whose species is already befriended.
+  *Now:* pawing a wild critter whose species' sticker the critter already
+  holds opens Follow the Bounce instead of Snack Time (bosses and the
+  companion never open it). Three flowers stand in a row, red, yellow and
+  blue, each with its own note (`bounce_low`, `bounce_mid`, `bounce_high`).
+  The flowers bounce one after another in a three-step order drawn at random
+  each round, and a flower may come up more than once; then the child taps
+  them, or moves a highlight and presses paw, in the same order. A wrong
+  flower only wobbles to the `wrong_snack` sound, and the same order is shown
+  again: tries have no limit and no time limit, and a mistake costs nothing.
+  Menu leaves at any time before the win, and leaving costs nothing either:
+  the critter stays on the map and the inventory is unchanged. The win is
+  hearts only: hearts and the `hearts` sound in the mini-game, then hearts
+  and sparkles on the critter in the world; it gives no item and no sticker,
+  but befriends the species again (`Session.Befriend` publishes
+  `Befriended`), so a `befriend` quest step accepted after the first
+  befriending still moves on. The flowers are code-drawn placeholder art in
+  Endesga 32 colours, as Snack Time's snacks are.
 - **Sticker Book**: a grid of silhouettes that fill in. Tap a sticker for its
   habitat icon, favourite snack and a fun fact read aloud. Progress "5/20".
 - Any befriended critter can be chosen as companion.
@@ -490,8 +508,11 @@ sinks and the talker reports each talk; `internal/session` publishes them as
 which the quest log listens on. A solved puzzle reaches the session the same
 way and is published once as `PuzzleSolved`. A paw at a wild critter goes to
 the `WithWildEncounter` sink, where `cmd/game` pushes the Snack Time overlay
-from `internal/minigame`; the right snack calls `Session.Befriend`, which
-unlocks the species' sticker and publishes `Befriended`. `Session.TalkTo`
+from `internal/minigame`, or the Follow the Bounce overlay next to it when
+the species' sticker is already held; the right snack calls
+`Session.Befriend`, which unlocks the species' sticker and publishes
+`Befriended`, and a Follow the Bounce win calls it again, which gives
+nothing new but publishes `Befriended` once more. `Session.TalkTo`
 stamps the current companion's species and the time of day on every
 `TalkedTo`: `cmd/game` hands the scene's `TimeOfDay` to the session with
 `Session.SetTimeOfDay`, and the time of day is not saved. A quest talk step
@@ -727,9 +748,10 @@ critters, six more quests, three mini-dungeons with their own bosses, the full
 hats and house decoration, the Follow the Bounce mini-game.
 
 - [ ] Twelve playable characters: the fox, bunny and hedgehog, two horses, three dolls and four little monsters, all original characters drawn for this game. *Now:* the title's Species screen shows all twelve on one screen, in the order fox, bunny, hedgehog, `horse`, `pony`, `doll_star` (Star), `doll_dancer` (Dancer, a ballerina), `doll_explorer` (Explorer), `emberpup` (fire), `puddlefin` (water), `leafling` (leaf) and `zapbug` (spark), as a grid (six by two on a phone) that the arrows and gamepad steer by rows. Each has an SVG with three views, a rig with an idle and a walk, en and sv names, and four coats: its own, then the shared grey, pink and yellow. A horse's or monster's coat recolours its body, a doll's her outfit; manes, hair, skin, eyes and the monsters' flame, fin, leaf and spark markings keep their drawn colours. Saves need no change: the species and coat are stored as ids, and a test loads every species in every coat from a save. What is still a stub: the nine new characters' part PNGs and part sheets are placeholders made without Inkscape, so a human still runs `make art` and checks them (ART-BIBLE "Playable critters"), and no one has yet tried the twelve small previews on the tablet; if they are too small to tell apart, a four by three grid is the follow-up
-- [ ] Ten more critters. *Now:* `assets/critters.json` lists fifteen species: the five of M4, then `butterfly` (uncommon, berry) and `ladybug` (common, nut) in the meadow, `dragonfly` (uncommon, cookie) at the pond, `caterpillar` (common, berry), `fawn` (rare, nut) and `raccoon` (uncommon, cookie) in the new `woods` habitat, `turtle` (common, berry) and `seal` (rare, cookie) in `beach`, and `bat` (common, berry) and `mole` (uncommon, nut) in `cave`, each with an en and sv name and fact, a parts drawing and a sticker. The three new habitats have their words in both string tables and code-drawn icons, and one spawn zone each: `woods_west` on `woods`, `beach_west` on `pebble_beach` and `cave_entrance` in the Glow Cave's entrance room. The new species come out by day and by night and have no companion ability; the butterfly, dragonfly and bat flap their `wing` part in the shared idle. Snack Time, the Sticker Book ("n/15"), the companion choice and the house wall's sticker picker pick them up from the data with no code of their own, and the map lint now looks for a species' habitat on all five maps with zones (village, meadow, woods, pebble_beach and glow_cave). What is still a stub: the ten species' part PNGs, part sheets and sticker PNGs are placeholders made without Inkscape, so a human still runs `make art` and checks them (ART-BIBLE "Wild critters"); the Sticker Book and sticker picker have no paging, so on a 320 by 180 CSS pixel screen they show only the stickers that fit (the phone and tablet sizes the layout tests check, 568 by 320 and 1024 by 768 CSS pixels, show all of them); and section 2.1's biome table still lists critters that are not among the fifteen (the owl, fox kit, mushroom sprite, glow-worm and crab)
+- [ ] Ten more critters. *Now:* `assets/critters.json` lists fifteen species: the five of M4, then `butterfly` (uncommon, berry) and `ladybug` (common, nut) in the meadow, `dragonfly` (uncommon, cookie) at the pond, `caterpillar` (common, berry), `fawn` (rare, nut) and `raccoon` (uncommon, cookie) in the new `woods` habitat, `turtle` (common, berry) and `seal` (rare, cookie) in `beach`, and `bat` (common, berry) and `mole` (uncommon, nut) in `cave`, each with an en and sv name and fact, a parts drawing and a sticker. The three new habitats have their words in both string tables and code-drawn icons, and one spawn zone each: `woods_west` on `woods`, `beach_west` on `pebble_beach` and `cave_entrance` in the Glow Cave's entrance room. The new species come out by day and by night and have no companion ability; the butterfly, dragonfly and bat flap their `wing` part in the shared idle. Snack Time, Follow the Bounce, the Sticker Book ("n/15"), the companion choice and the house wall's sticker picker pick them up from the data with no code of their own, and the map lint now looks for a species' habitat on all five maps with zones (village, meadow, woods, pebble_beach and glow_cave). What is still a stub: the ten species' part PNGs, part sheets and sticker PNGs are placeholders made without Inkscape, so a human still runs `make art` and checks them (ART-BIBLE "Wild critters"); the Sticker Book and sticker picker have no paging, so on a 320 by 180 CSS pixel screen they show only the stickers that fit (the phone and tablet sizes the layout tests check, 568 by 320 and 1024 by 768 CSS pixels, show all of them); and section 2.1's biome table still lists critters that are not among the fifteen (the owl, fox kit, mushroom sprite, glow-worm and crab)
 - [ ] Three mini-dungeons with their own bosses. *Now:* the Bramble Thicket is a shady, not dark, four-room map off the Woods (entrance, a room that locks until its two Rolling Pinecones are defeated, a push-block room, and the Bristlecone's room), with a mossy stump checkpoint in the passage before the boss and the push-block puzzle gating the way there. "Shady" in this build means every solid wall carries a visible tree (decor), the same as the Woods, unlike the Grotto and Glow Cave's `dark` flag, which dims the whole room instead; there is no colour tint yet, placeholder art per Decision 14. The Bristlecone rolls at the critter, sheds a pinecone hazard when it bumps a wall, and is only vulnerable while dizzy from the bump; befriending it for the first time gives a Glow Seed and the Splash Boots, which open the `shallow_water` crossing toward Pebble Beach (M6). Pebble Beach is now a single sandy cove off that crossing: rocky cliffs (decor) ring a sea-facing edge of open water, and a signposted gap in the eastern cliff warps into the Shell Grotto. The Grotto is a dark, four-room dungeon (an entrance, a room that locks until its Sulky Slime and Grumpy Mushroom are both defeated, a step-tile puzzle room over a shallow-water floor, and the Cranky Crab's room), with a shell checkpoint in the passage before the boss and the step tiles gating the way there. The Crab scuttles sideways along the bottom row toward the critter's side, spits three slow bubbles, and is only vulnerable while tired after each spit; befriending it for the first time gives a Glow Seed, a Big Petal, which raises the critter's maximum petals by one, and the Sparkle Wand (see section 2.7). Beside Mayor Owl in the village stands the Big Tree, a `quest_prop` showing its sleepy sprite until the Sleepy Tree quest is done; behind a `shallow_water` brook its Roots warp opens once the critter holds the Splash Boots, into the Big Tree Roots: a four-room dungeon off the village (entrance, a push-block room, a key-under-pot room, and the Queen Grumblebee's room) peopled with Buzzy Bees and Rolling Pinecones. The Queen flies a wavy pass at the critter, puffs her cheeks and spits three honey-blobs (the Grub's blob rules reused), and is only vulnerable while she rests on her root knot after each spit; befriending her for the first time gives a Glow Seed and a Big Petal, filling the critter's five-petal maximum exactly. With all four bosses befriended and their Glow Seeds handed to Mayor Owl, "The Sleepy Tree" finishes: the Big Tree swaps to its awake sprite for good, and the reward is the `tree_waker` sticker and a Leaf Crown. What is still a stub: the awake Big Tree and the Leaf Crown are placeholder art (Decision 14)
 - [ ] Hats and house decoration. *Now:* Grandma's Hat, the Glow Hat and the Leaf Crown are hats, worn from the backpack's third tab, Hats, which shows the hats the critter holds: a tap wears one, a tap on the worn one takes it off, one hat at a time. The worn hat is drawn over the critter's head in the world (one drawing per hat, `sprites/hats/<item id>.png`, for every view), is cosmetic only (section 2.2), and is saved with the inventory. The house has four `wall_slot` objects on its back wall; an empty slot shows a faint dashed outline, and pawing a slot opens a sticker picker listing every sticker that has a drawing (the fifteen critter species in `critters.json` order, then `tree_waker`), where an unlocked sticker is tapped to put it up, a locked one is a dark silhouette that does nothing, and a "Take down" button empties a filled slot. The same sticker may hang in several slots, and the wall is saved with the session (`decor`); a save from before this loads with no hat worn and a bare wall. What is still a stub: the three hat PNGs are placeholders made without Inkscape, so a human still runs `make art` and checks them; the wall has four fixed slots, in the house only, and takes stickers only, with no items, furniture or free placement; and the hat is drawn on the critter in the world only, not on the title screen's critter previews, the companion, villagers or dialogue portraits. The quest stickers `hat_hero`, `pie_helper`, `slime_calmer` and `mouse_friend` and the boss stickers (`grumbling_grub`, `bristlecone`, `cranky_crab`, `queen_grumblebee`) are unlocked and saved but cannot go on the wall until they have a drawing; drawing them, and adding them to the Sticker Book, is a follow-up. Known mismatch left for later: Grandma's Hat stays in the inventory and can be worn, although "The Missing Hat" has the critter bring it back to Grandma; a new line from Grandma, or handing the hat over, would make the story and the game agree
+- [x] Follow the Bounce mini-game. *Now:* pawing a wild critter of an already befriended species opens it instead of Snack Time: three flowers, a three-step order with repeats allowed, unlimited tries with no penalty, Menu to leave, and a win that gives hearts only, no item or sticker; the flowers are code-drawn placeholder art; see the "Now" note in section 2.5
 
 ### Stretch goals (pick later)
 
@@ -935,8 +957,9 @@ befriend success (sparkle), wrong snack (a soft "bwomp", never harsh), menu
 tap, hearts, sparkle, zzz, swing whoosh, wand chime (a soft rising bell for
 a sparkle swing), hit pop, hurt "oof", poof, heart
 pickup, room lock and unlock chime, each boss's friendly grumble (the Grub,
-the Bristlecone, the Cranky Crab and the Queen Grumblebee). Keep
-everything soft and cap the master volume. *Now:* the 25 files in
+the Bristlecone, the Cranky Crab and the Queen Grumblebee), and Follow the
+Bounce's three flower notes (low, middle and high bell plings). Keep
+everything soft and cap the master volume. *Now:* the 28 files in
 `assets/audio/sfx/` are synthesised placeholders from `tools/audio` (`make
 audio`); a hand-made jsfxr or ChipTone sound can replace any of them under the
 same name (see 6.6).

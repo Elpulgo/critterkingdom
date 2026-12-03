@@ -216,7 +216,7 @@ name and readings.
 
 ## Controls
 
-| Input | Move | Paw: talk, act, Snack Time or swing | Backpack |
+| Input | Move | Paw: talk, act, Snack Time, Follow the Bounce or swing | Backpack |
 |---|---|---|---|
 | Touch | Tap where to walk, or hold and lead the critter. It walks around anything in the way, and if you tap something solid or out of reach it walks as near as it can get. Tap a villager to walk up and talk, or tap an enemy to walk straight up to it and swing until it is defeated. With the pad chosen in the settings (or `?pad=1`), drag on the left half. | The paw button at the bottom right, shown after the first touch | The backpack button at the top right |
 | Keyboard | Arrows or WASD | Space, Enter or E | Esc or Tab |
@@ -234,7 +234,8 @@ Enter or pressing the button again confirms the name. A name keeps at most
 12 letters, and an empty one becomes Pip.
 
 Paw talks to the villager in front of the critter, picks up the item in
-front of it, or opens Snack Time with the wild critter in front of it (see
+front of it, or opens Snack Time, or Follow the Bounce for a species already
+befriended, with the wild critter in front of it (see
 [Wild critters](#wild-critters)). Otherwise it acts on the puzzle piece in
 front of it: it pushes a block one cell, lights a mushroom, lifts a pot to
 carry over its head, or opens a key door by using up a key the critter has
@@ -263,8 +264,9 @@ screen.
 
 Rewards sparkle too: an item the critter picks up sends out a ring of
 sparkles where it lay, and a heart from a pot sends up little hearts. A boss
-that is fed, and a wild critter befriended in Snack Time, get hearts and
-sparkles in the world; for the wild critter they play as Snack Time closes.
+that is fed, and a wild critter befriended in Snack Time or cheered by a
+Follow the Bounce win, get hearts and sparkles in the world; for the wild
+critter they play as the mini-game closes.
 Walking through a warp to another map, and sleeping in a bed, dissolve the
 old picture into the new one over 0.4 seconds instead of cutting; the map
 and the time of day still change straight away, and the buttons and the
@@ -486,7 +488,8 @@ and counts the wild critters present.
 
 ## Wild critters
 
-Walk up to a wild critter and press paw in front of it to open Snack Time:
+Walk up to a wild critter of a species you have not befriended yet and
+press paw in front of it to open Snack Time:
 the world pauses and three big snack icons appear, with the critter's name
 above them and a row of three dots for the tries left. Tap a snack to offer
 it, or move the highlight left and right and press paw. The right snack is
@@ -495,8 +498,18 @@ critter is befriended and its sticker is unlocked. A wrong snack makes it
 giggle and empties one dot, and you pick again from all three. After three
 wrong snacks it hops off: it leaves the map, and its place in the spawn zone
 fills again after the zone's `respawn_s`. Snack Time takes nothing from the
-backpack, and a species you have already befriended can be befriended
-again; it keeps its one sticker.
+backpack.
+
+Pawing a wild critter of a species whose sticker you already hold opens
+Follow the Bounce instead of Snack Time. Three flowers, red, yellow and blue,
+stand under the critter's name, each with its own note. They bounce one after
+another in a three-step order, and a flower may come up more than once; then
+tap them, or move the highlight and press paw, in the same order. A wrong
+flower wobbles and the same order is shown again, as often as it takes, with
+no time limit. Menu leaves the game. A win brings hearts, in the game and on
+the critter in the world, and nothing else: no item and no new sticker. A
+mistake or leaving takes nothing, and the critter stays on the map. A win
+still counts as befriending the species for a quest that asks for it.
 
 ## Art
 
