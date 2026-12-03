@@ -1,6 +1,7 @@
 // Command art exports the Inkscape drawings in assets-src/ that changed
 // since their last export: character parts to PNGs plus a part JSON, and
-// props and tiles to one PNG each, at 8 PNG pixels per world pixel.
+// props, hats, tiles and every other drawing to one PNG each, at 8 PNG pixels
+// per world pixel.
 //
 //	go run ./tools/art [-src assets-src] [-out assets] [-inkscape inkscape] [-force]
 package main

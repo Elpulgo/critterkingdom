@@ -181,6 +181,23 @@ func TestRun_PropsAndTiles_ExportOnePagePNGAtTheMirroredPath_AndOtherFoldersAreI
 	}
 }
 
+// A hat is one drawing used whole in every view, so it is never split into
+// parts.
+func TestRun_HatDrawing_ExportsOnePagePNGNotParts(t *testing.T) {
+	src, out := t.TempDir(), t.TempDir()
+	writeSource(t, src, "sprites/hats/glow_hat.svg", sourceTime)
+	ink := &fakeInkscape{}
+
+	if err := artexport.Run(artexport.Options{SrcDir: src, OutDir: out, Inkscape: ink}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	want := []string{"sprites/hats/glow_hat.png"}
+	if got := outputFiles(t, out); !reflect.DeepEqual(got, want) {
+		t.Errorf("output files = %v, want %v", got, want)
+	}
+}
+
 func TestRun_SourceRootWithoutSpritesOrTiles_IsNotAnError(t *testing.T) {
 	src, out := t.TempDir(), t.TempDir()
 	ink := &fakeInkscape{}
