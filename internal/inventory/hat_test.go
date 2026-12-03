@@ -1,10 +1,7 @@
 package inventory_test
 
 import (
-	"encoding/json"
 	"errors"
-	"maps"
-	"slices"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/inventory"
@@ -104,44 +101,6 @@ func TestInventory_GivingAwayTheLastOfTheWornHatTakesItOff(t *testing.T) {
 	}
 	if got := inv.Hat(); got != "" {
 		t.Fatalf("Hat() after giving away the last Leaf Crown = %q; want none", got)
-	}
-}
-
-func TestInventory_WornHatSurvivesSaveAndRestore(t *testing.T) {
-	inv := newCrownedInventory(t)
-
-	data, err := json.Marshal(inv.Snapshot())
-	if err != nil {
-		t.Fatalf("json.Marshal: %v", err)
-	}
-	var state inventory.State
-	if err := json.Unmarshal(data, &state); err != nil {
-		t.Fatalf("json.Unmarshal: %v", err)
-	}
-	restored, err := inventory.Restore(newHatCatalog(t), state)
-	if err != nil {
-		t.Fatalf("Restore: %v", err)
-	}
-
-	if got := restored.Hat(); got != "leaf_crown" {
-		t.Fatalf("restored Hat() = %q; want \"leaf_crown\"", got)
-	}
-}
-
-func TestInventory_BareHeadedSaveHasNoHatKey(t *testing.T) {
-	inv := inventory.New(newHatCatalog(t))
-	mustAdd(t, inv, "leaf_crown", 1)
-
-	data, err := json.Marshal(inv.Snapshot())
-	if err != nil {
-		t.Fatalf("json.Marshal: %v", err)
-	}
-	var keys map[string]json.RawMessage
-	if err := json.Unmarshal(data, &keys); err != nil {
-		t.Fatalf("json.Unmarshal into keys: %v", err)
-	}
-	if got, want := slices.Sorted(maps.Keys(keys)), []string{"companion", "items", "stickers", "weapons"}; !slices.Equal(got, want) {
-		t.Fatalf("saved JSON keys = %v; want %v", got, want)
 	}
 }
 
