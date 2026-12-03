@@ -14,17 +14,28 @@ import (
 )
 
 // glowSeedBosses are the three mini-dungeon bosses, by the test room each
-// stands in, with the item each gives besides its Glow Seed and whether that
-// item is a Big Petal that raises the max petals by one.
+// stands in, with the item each gives besides its Glow Seed, whether that
+// item is a Big Petal that raises the max petals by one, and the weapon it
+// gives, "" for none.
 var glowSeedBosses = []struct {
 	name      string
 	room      string
 	extraItem string
 	petalRise int
+	weapon    string
 }{
-	{"the Bristlecone", "bristleconeroom", "splash_boots", 0},
-	{"the Crab", "crabroom", "big_petal", 1},
-	{"the Queen", "queenroom", "big_petal", 1},
+	{"the Bristlecone", "bristleconeroom", "splash_boots", 0, ""},
+	{"the Crab", "crabroom", "big_petal", 1, "sparkle_wand"},
+	{"the Queen", "queenroom", "big_petal", 1, ""},
+}
+
+// wantWeapons is the weapons a fresh playthrough owns after befriending a
+// boss that gives weapon, "" for none.
+func wantWeapons(weapon string) []string {
+	if weapon == "" {
+		return nil
+	}
+	return []string{weapon}
 }
 
 // befriendBossIn befriends the shipped boss in room for play, with the
@@ -69,6 +80,9 @@ func TestBoss_BefriendingAGlowSeedBossGivesAGlowSeedAndItsOwnReward(t *testing.T
 			if _, max := scene.Petals(); max != combat.StartPetals+tc.petalRise {
 				t.Errorf("max petals = %d; want %d", max, combat.StartPetals+tc.petalRise)
 			}
+			if got, _ := play.Inventory().Weapon(); got != tc.weapon {
+				t.Errorf("weapon in use = %q; want %q", got, tc.weapon)
+			}
 		})
 	}
 }
@@ -92,6 +106,9 @@ func TestBoss_BefriendingAGlowSeedBossAgainInTheSamePlaythroughGivesNoSecondRewa
 			}
 			if _, max := scene.Petals(); max != firstMax {
 				t.Errorf("max petals = %d; want still %d, no second rise", max, firstMax)
+			}
+			if got, want := play.Inventory().Weapons(), wantWeapons(tc.weapon); !slices.Equal(got, want) {
+				t.Errorf("weapons owned = %q; want still %q", got, want)
 			}
 			if want := []string{befriendSound}; !slices.Equal(sounds, want) {
 				t.Errorf("sounds played = %q; want %q, no reward sound", sounds, want)
