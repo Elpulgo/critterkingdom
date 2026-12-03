@@ -64,7 +64,7 @@ const (
 
 // tabIcons are the pictures on the page tabs, in the order of
 // BackpackLayout.Tabs.
-var tabIcons = [2]string{"speech", "sticker"}
+var tabIcons = [backpackTabs]string{"speech", "sticker", "hat"}
 
 // silhouette is the colour scale that turns a locked sticker into a dark
 // silhouette. Alpha is kept, so the sticker's shape still reads.
@@ -72,7 +72,7 @@ var silhouette = [3]float32{0.24, 0.2, 0.3}
 
 // DrawUI draws the backpack at the places layout gives: the world
 // dimmed, the panel with the page title and the close button and, with a
-// sticker book, the two page tabs. The quest page has a row per quest that
+// sticker book, the three page tabs. The quest page has a row per quest that
 // fits. A row is a card with, from the left, a checkmark when the quest is
 // done, the quest's title, and the step pictures, each with a small
 // checkmark when the step is finished. The sticker page has the book's
@@ -175,10 +175,14 @@ func (b *Backpack) drawFitted(screen *ebiten.Image, s string, r geom.Rect, align
 	engine.DrawText(screen, s, b.titleFace, x, top, align, cocoa)
 }
 
-// drawTabs draws the two page tabs, the shown page's as a white card and
-// the other as a plain outline.
+// drawTabs draws the page tabs, the shown page's as a white card and the
+// others as a plain outline. In a compact header, where the tabs touch, each
+// is drawn a little inside its place, so they still look apart.
 func (b *Backpack) drawTabs(screen *ebiten.Image, l BackpackLayout, u float64) {
 	for i, r := range l.Tabs {
+		if l.compact {
+			r = r.Inset(stickerCard * u)
+		}
 		if backpackPage(i) == b.page {
 			fillRoundRect(screen, r, cardRadius*u, white)
 			strokeRoundRect(screen, r, cardRadius*u, highlightOutline*u, warmTaupe)
