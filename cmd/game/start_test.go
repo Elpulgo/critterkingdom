@@ -176,3 +176,13 @@ func TestStartPlaythrough_ASavedCompanionIsFollowingAgain_AndOneThatIsNoSpeciesI
 		})
 	}
 }
+
+func TestStartPlaythrough_AHatWornBeforeTheSaveIsOnTheCritterBeforeAnyInput(t *testing.T) {
+	store := writeGlowHatSlot(t, true)
+
+	g := startHatSlot(t, store)
+
+	if got := g.hud.world.Hat(); got != "glow_hat" {
+		t.Errorf("hat in the world on resuming the slot = %q; want the saved %q", got, "glow_hat")
+	}
+}

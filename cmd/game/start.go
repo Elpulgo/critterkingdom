@@ -42,7 +42,10 @@ type playthroughs struct {
 	// chosen from; stickers are their sticker images by species id.
 	species  []critter.Species
 	stickers map[string]*ebiten.Image
-	wild     *rand.Rand
+	// hats are the hat drawings by item id, which the world draws on the
+	// critter's head and the backpack's hat page shows.
+	hats map[string]*ebiten.Image
+	wild *rand.Rand
 	// drops rolls what defeated enemies and lifted pots drop.
 	drops *rand.Rand
 	// preset is the -preset / ?preset= start option, "" when not given, and
@@ -151,6 +154,7 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	opts := append(slices.Clip(p.opts),
 		world.WithPreset(preset),
 		world.WithCritter(c.Species, c.Colour),
+		world.WithHatImages(p.hats),
 		world.WithItems(
 			shownItems(play),
 			func(mapName string, it world.ItemSpawn) {
@@ -212,6 +216,8 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	}
 	// A resumed save's companion follows from the start.
 	showCompanion(scene, play, p.species)
+	// And its worn hat is on the critter from the start.
+	scene.SetHat(play.Hat())
 	// The HUD starts with no arrow; the preset turns it on.
 	hud := newHUDScene(p.font, scene, play, nil)
 	hud.overlaid = p.stack.Overlaid
@@ -219,6 +225,7 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	hud.items = p.items
 	hud.species = p.species
 	hud.stickers = p.stickers
+	hud.hats = p.hats
 	hud.sound = p.sound
 	p.talk.stack = p.stack
 	p.talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}
