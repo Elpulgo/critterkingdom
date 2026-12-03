@@ -460,6 +460,21 @@ a bramble and one by shallow water, each leading to a room. For now the items
 lie only on `gate_test`, they show a placeholder star instead of an icon, and
 shallow water is a flat light-blue placeholder drawn in code.
 
+A wall slot is a rectangle of type `wall_slot` in the `objects` layer: a
+place on a wall where the player can put up a sticker. It has no custom
+properties. It must be exactly one tile in size and lie on one cell of the
+map, and it hangs above a walkable cell: the critter stands on the cell
+below the slot and paws up at it. A paw reaches a slot in front of the
+critter the way it reaches the bed, aiming at the point of the slot nearest
+the critter's feet; villagers, items, wild critters, a hungry boss and
+puzzle pieces in reach come first, and the slot comes before the bed. The
+game draws an empty slot as a faint dashed square and a decorated one with
+its sticker, and the stickers put up are kept in the save. A wall slot of
+another size, or not lying on a cell inside the map, stops the map from
+loading, and `make test` checks that the cell below every slot on the real
+maps is open ground that can be walked to from the map's first spawn. The
+house has four slots on its back wall.
+
 In a debug build (`make run TAGS=debug`) the overlay outlines every spawn
 zone of the current map in red, next to the outline of where you may walk,
 and counts the wild critters present.

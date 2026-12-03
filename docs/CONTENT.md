@@ -183,15 +183,18 @@ entry with `en` and `sv`. No art is needed.
 3. Objects in the `objects` layer: at least one `player_spawn`, `warp`s with
    `target_map` and `target_spawn` (and a warp back on the other map),
    `npc`, `enemy`, `item`, `spawn_zone`, `room`, `room_door`, `checkpoint`,
-   `gate`, `boss` and the puzzle pieces. The [Maps](../README.md#maps)
-   section of the README gives every object's properties and rules.
+   `gate`, `boss`, the puzzle pieces and `wall_slot`s (one tile on a wall,
+   above a walkable cell, where the player puts up a sticker). The
+   [Maps](../README.md#maps) section of the README gives every object's
+   properties and rules.
 
 Art: the tilesets `assets/tiles/tileset_*.png` and the props in
 `assets/sprites/props/` that the map uses must exist; a new tile sheet or
 prop kind is code (see below). `make test` checks that every warp leads to an
 existing map and spawn and can be walked to, that spawns, villagers,
-enemies, items and pots stand on open ground, and that the music is a
-shipped loop.
+enemies, items and pots stand on open ground, that every wall slot hangs
+above open ground that can be walked to, and that the music is a shipped
+loop.
 
 ## A playable character
 
