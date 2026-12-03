@@ -161,7 +161,12 @@ func main() {
 	// The talker and the snacker get the playthrough's session, the stack
 	// and the scene once a playthrough starts.
 	talk := &talker{font: font, dialogues: dialogues, portraits: portraits, images: uiImages}
-	snack := &snacker{font: font, catalog: items, sounds: sound}
+	snack := &snacker{
+		font: font, catalog: items, sounds: sound,
+		// Its own generator, seeded like the wild critters' and the drops'
+		// below, draws every round of Follow the Bounce.
+		rng: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
+	}
 	sceneOpts := []world.Option{
 		world.WithEnemies(enemies),
 		world.WithPots(potDrops),
