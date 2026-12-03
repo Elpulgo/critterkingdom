@@ -1,0 +1,255 @@
+package minigame
+
+import (
+	"image/color"
+	"math/rand/v2"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
+
+	"github.com/Elpulgo/critterkingdom/internal/critter"
+	"github.com/Elpulgo/critterkingdom/internal/engine"
+)
+
+// How long each part of showing the sequence lasts, in seconds. They are
+// slow enough for a five-year-old to follow.
+const (
+	// bounceLeadIn is the pause before the first flower bounces.
+	bounceLeadIn = 0.5
+	// bounceStepTime is how long each flower of the sequence bounces.
+	bounceStepTime = 0.6
+	// bouncePause is the pause between two flowers of the sequence.
+	bouncePause = 0.25
+	// bounceShowTime is how long showing the whole sequence takes.
+	bounceShowTime = bounceLeadIn + BounceSteps*bounceStepTime + (BounceSteps-1)*bouncePause
+)
+
+// BouncePhase is what the Follow the Bounce overlay is showing.
+type BouncePhase int
+
+// The phases of a round of Follow the Bounce.
+const (
+	// BounceShowing bounces the flowers of the sequence one at a time, in
+	// order. Input other than Menu is ignored.
+	BounceShowing BouncePhase = iota
+	// BounceRepeating waits for the player to press the flowers in order.
+	BounceRepeating
+	// BounceOops shows the wrong flower wobbling, before the sequence is
+	// shown again. Input other than Menu is ignored.
+	BounceOops
+	// BounceCheering shows the cheer of a won round. All input is ignored.
+	BounceCheering
+)
+
+// FollowTheBounce is the overlay for a round of Follow the Bounce with a
+// befriended critter: three flowers bounce in a three-step order, and the
+// player presses them in the same order.
+//
+// A tap on a flower presses it. Move left or right moves a highlight one
+// flower at a time, starting on the middle flower, and paw presses the
+// highlighted flower. Taps elsewhere do nothing, and so does all input but
+// Menu while the sequence is shown or a mistake is shown. A wrong flower
+// costs nothing: it wobbles, and the same sequence is shown again, as many
+// times as it takes. Menu closes the overlay without a win at any time but
+// the cheer; the third right flower wins, and the overlay closes once the
+// cheer has been shown.
+type FollowTheBounce struct {
+	species *critter.Species
+	rules   *Bounce
+	sounds  Sounds
+	onWin   func()
+	// nameFace draws the species name; nil draws no name.
+	nameFace *text.GoTextFace
+
+	phase BouncePhase
+	// elapsed is how long the current phase has been shown, in seconds.
+	elapsed float64
+	done    bool
+
+	highlight int
+	// wrong is the flower pressed last by mistake.
+	wrong int
+	// lastMoveX is the sign of Move.X on the previous tick, so holding a
+	// direction moves the highlight only once. It is kept while the sequence
+	// is shown too, so a direction already held when the overlay opened, or
+	// pressed during the showing, does not move the highlight afterwards.
+	lastMoveX float64
+}
+
+// A FollowTheBounce is an overlay on the scene stack.
+var _ engine.Overlay = (*FollowTheBounce)(nil)
+
+// NewFollowTheBounce returns the overlay for a round of Follow the Bounce
+// with a critter of species sp, with a sequence drawn from rng. font is the
+// game's font, for the species name; nil leaves the name out. sounds plays
+// its sound effects; nil is silent. onWin, when not nil, is called once on
+// the tick the round is won, before the cheer is shown.
+func NewFollowTheBounce(font *text.GoTextFaceSource, sp *critter.Species, rng *rand.Rand, sounds Sounds, onWin func()) *FollowTheBounce {
+	b := &FollowTheBounce{
+		species:   sp,
+		rules:     NewBounce(rng),
+		sounds:    sounds,
+		onWin:     onWin,
+		phase:     BounceShowing,
+		highlight: BounceFlowers / 2,
+	}
+	if font != nil {
+		b.nameFace = engine.NewFace(font, nameSize, nameWeight)
+	}
+	return b
+}
+
+// Phase returns what the overlay is showing.
+func (b *FollowTheBounce) Phase() BouncePhase {
+	return b.phase
+}
+
+// Sequence returns the flowers to press, in order.
+func (b *FollowTheBounce) Sequence() [BounceSteps]int {
+	return b.rules.Sequence()
+}
+
+// ShownFlower returns the flower bouncing while the sequence is shown, or -1
+// in the pauses between flowers and in the other phases.
+func (b *FollowTheBounce) ShownFlower() int {
+	if b.done || b.phase != BounceShowing {
+		return -1
+	}
+	t := b.elapsed + timeSlack - bounceLeadIn
+	if t < 0 {
+		return -1
+	}
+	step := int(t / (bounceStepTime + bouncePause))
+	if step >= BounceSteps || t-float64(step)*(bounceStepTime+bouncePause) >= bounceStepTime {
+		return -1
+	}
+	return b.rules.Sequence()[step]
+}
+
+// Done reports whether the overlay has closed, after the cheer or on Menu.
+func (b *FollowTheBounce) Done() bool {
+	return b.done
+}
+
+// Update runs the current phase on for f.DT seconds, and turns this tick's
+// Menu, taps, moves and paw press into leaving or pressing a flower.
+func (b *FollowTheBounce) Update(f engine.Frame) error {
+	moveX := sign(f.Input.Move.X)
+	pressedX := moveX != 0 && moveX != b.lastMoveX
+	b.lastMoveX = moveX
+
+	if b.done {
+		return nil
+	}
+	if f.Input.Menu && b.phase != BounceCheering {
+		b.done = true
+		return nil
+	}
+	if b.phase != BounceRepeating {
+		b.run(f.DT)
+		return nil
+	}
+
+	pick := -1
+	if f.Input.Tap {
+		l := LayoutBounce(f.ScreenW, f.ScreenH, f.Unit)
+		for i, r := range l.Flowers {
+			if r.Contains(f.Input.TapAt) {
+				pick = i
+			}
+		}
+	}
+	if pick < 0 && pressedX {
+		b.highlight = min(max(b.highlight+int(moveX), 0), BounceFlowers-1)
+	}
+	if pick < 0 && f.Input.Paw {
+		pick = b.highlight
+	}
+	if pick >= 0 {
+		b.press(pick)
+	}
+	return nil
+}
+
+// run counts dt seconds of the current phase, and moves on to the next
+// phase once this one has been shown long enough.
+func (b *FollowTheBounce) run(dt float64) {
+	b.elapsed += dt
+	var length float64
+	switch b.phase {
+	case BounceShowing:
+		length = bounceShowTime
+	case BounceOops:
+		length = giggleTime
+	default:
+		length = endTime
+	}
+	if b.elapsed+timeSlack < length {
+		return
+	}
+	b.elapsed = 0
+	switch b.phase {
+	case BounceShowing:
+		b.phase = BounceRepeating
+	case BounceOops:
+		b.phase = BounceShowing
+	default:
+		b.done = true
+	}
+}
+
+// press presses flower i and reacts to it.
+func (b *FollowTheBounce) press(i int) {
+	b.highlight = i
+	switch b.rules.Press(i) {
+	case BounceWrong:
+		b.phase = BounceOops
+		b.elapsed = 0
+		b.wrong = i
+		b.play(SoundWrongSnack)
+	case BounceWon:
+		b.phase = BounceCheering
+		b.elapsed = 0
+		if b.onWin != nil {
+			b.onWin()
+		}
+		b.play(SoundHearts)
+	}
+}
+
+func (b *FollowTheBounce) play(name string) {
+	if b.sounds != nil {
+		b.sounds.PlaySound(name)
+	}
+}
+
+// flowerColours are the flowers' colours, left to right: poppy red, sunny
+// yellow and a blue, from the Endesga 32 palette.
+var flowerColours = [BounceFlowers]color.NRGBA{
+	poppyRed,
+	sunnyYellow,
+	{0x00, 0x99, 0xdb, 0xff},
+}
+
+// DrawUI draws the overlay at the places LayoutBounce gives: the panel and
+// a flat disc of each flower's colour. Once the round is done it draws
+// nothing.
+func (b *FollowTheBounce) DrawUI(screen *ebiten.Image, ui engine.UI) {
+	if b.done {
+		return
+	}
+	u := ui.Unit
+	if u <= 0 {
+		u = 1
+	}
+	bounds := screen.Bounds()
+	l := LayoutBounce(float64(bounds.Dx()), float64(bounds.Dy()), u)
+	fillRoundRect(screen, l.Panel, panelRadius*u, panelCream)
+	for i, r := range l.Flowers {
+		rad := min(r.Max.X-r.Min.X, r.Max.Y-r.Min.Y) / 2
+		fillEllipse(screen, (r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2, rad, rad, flowerColours[i])
+	}
+}
+
+// DrawWorld draws nothing: Follow the Bounce is all interface.
+func (b *FollowTheBounce) DrawWorld(engine.Canvas) {}
