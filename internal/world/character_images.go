@@ -130,6 +130,43 @@ func partImageTransform(p *pen, feet geom.Vec, pp anim.PartPose, width, height i
 	return g
 }
 
+// hatSize is how large a hat is drawn, in world pixels: its 128 by 128 px
+// drawing at 8 px per world pixel, as docs/ART-BIBLE.md sizes hats.
+var hatSize = geom.Vec{X: 16, Y: 16}
+
+// SetHat makes the critter wear the hat with the item id id, drawn on its
+// head from the WithHatImages image of that id; "" takes the hat off. The
+// scene does not check the id: a hat it has no image for is not drawn, and
+// the critter looks bare-headed.
+func (s *Scene) SetHat(id string) {
+	s.hat = id
+}
+
+// Hat returns the item id of the hat SetHat last put on the critter, or ""
+// when it wears none.
+func (s *Scene) Hat() string {
+	return s.hat
+}
+
+// drawHat draws the hat the critter wears over its parts posed by poses,
+// with its feet at feet: placed on the head by anim.HatPose, so it moves,
+// turns, flashes and mirrors with the head. It draws nothing when no hat is
+// worn, the scene has no image for it, or the critter has no head.
+func (s *Scene) drawHat(feet geom.Vec, poses []anim.PartPose) {
+	if s.hat == "" {
+		return
+	}
+	img, ok := s.hatImages[s.hat]
+	if !ok || img == nil {
+		return
+	}
+	pp, ok := anim.HatPose(poses, hatSize)
+	if !ok {
+		return
+	}
+	drawPart(&s.pen, feet, pp, img)
+}
+
 func drawCharacterImages(p *pen, feet geom.Vec, poses []anim.PartPose, images map[string]*ebiten.Image) {
 	p.ellipse(feet.X, feet.Y, 5, 2, shadow)
 	drawCharacterParts(p, feet, poses, images, faceDefault)
@@ -174,17 +211,22 @@ func drawCharacterParts(p *pen, feet geom.Vec, poses []anim.PartPose, images map
 		if pp.Name == "eyes" && face == faceClosed && !hasClosed {
 			pp.ScaleY *= 0.1
 		}
-		img := images[pp.Image]
-		bounds := img.Bounds()
-		g := partImageTransform(p, feet, pp, bounds.Dx(), bounds.Dy())
-		flash := math.Max(0, math.Min(1, pp.Flash))
-		if flash == 0 {
-			p.c.Image.DrawImage(img, &ebiten.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
-			continue
-		}
-		var color colorm.ColorM
-		color.Scale(1-flash, 1-flash, 1-flash, 1)
-		color.Translate(flash, flash, flash, 0)
-		colorm.DrawImage(p.c.Image, img, color, &colorm.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
+		drawPart(p, feet, pp, images[pp.Image])
 	}
+}
+
+// drawPart draws img as the part posed by pp, for a character with its feet
+// at feet, blended toward white by the pose's flash.
+func drawPart(p *pen, feet geom.Vec, pp anim.PartPose, img *ebiten.Image) {
+	bounds := img.Bounds()
+	g := partImageTransform(p, feet, pp, bounds.Dx(), bounds.Dy())
+	flash := math.Max(0, math.Min(1, pp.Flash))
+	if flash == 0 {
+		p.c.Image.DrawImage(img, &ebiten.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
+		return
+	}
+	var color colorm.ColorM
+	color.Scale(1-flash, 1-flash, 1-flash, 1)
+	color.Translate(flash, flash, flash, 0)
+	colorm.DrawImage(p.c.Image, img, color, &colorm.DrawImageOptions{GeoM: g, Filter: ebiten.FilterLinear})
 }

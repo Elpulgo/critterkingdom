@@ -115,6 +115,14 @@ func WithCharacterImages(load CharacterImageLoader) Option {
 	}
 }
 
+// WithHatImages gives the scene the hat drawings by item id, such as
+// "glow_hat", as the hats' PNGs ready for drawing. The hat SetHat names is
+// drawn on the critter's head from its image here; without one the critter
+// is drawn bare-headed.
+func WithHatImages(images map[string]*ebiten.Image) Option {
+	return func(s *Scene) { s.hatImages = maps.Clone(images) }
+}
+
 // WorldArt holds exported scenery and character artwork, decoded before scene
 // creation. Known artwork is required; map types without exported art still
 // use code-drawn placeholders.

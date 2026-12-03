@@ -159,6 +159,10 @@ type Scene struct {
 	// with, by item id (see WithItemSprites).
 	itemSprites map[string]string
 	look        critterLook
+	// hatImages are the hat drawings by item id (see WithHatImages), and
+	// hat is the item id of the hat the critter wears, or "" (see SetHat).
+	hatImages map[string]*ebiten.Image
+	hat       string
 	// action is the animation the animator shows on top of idle and walk
 	// this tick (anim.AnimNap, anim.AnimSwing, anim.AnimHurt or "" for none),
 	// actionTime how many seconds into it.
@@ -2580,7 +2584,8 @@ func drawBossSpitHazards(s *Scene, view geom.Rect, size float64, spitHazardsOf f
 }
 
 // drawPlayer draws the critter from the parts of the view it faces, posed by
-// its animator and mirrored for the side view facing left, and during a swing
+// its animator and mirrored for the side view facing left, with the hat it
+// wears over all its parts (see drawHat), and during a swing
 // the stick and swoosh: behind the critter for a swing up, in front of it
 // otherwise. A napping critter shows no swing and has a sleep mark above it.
 func (s *Scene) drawPlayer() {
@@ -2601,6 +2606,7 @@ func (s *Scene) drawPlayer() {
 		panic("missing player character images")
 	}
 	drawCharacterImages(&s.pen, p.Pos, poses, s.characterImages)
+	s.drawHat(p.Pos, poses)
 	if swinging && !behind {
 		s.drawSwing(p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
 	}
