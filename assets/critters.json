@@ -79,5 +79,35 @@
     "sprite": "critters/dragonfly",
     "ability": "",
     "fact": {"en": "Dragonflies can fly backwards.", "sv": "Trollsländor kan flyga baklänges."}
+  },
+  {
+    "id": "caterpillar",
+    "name": {"en": "Caterpillar", "sv": "Larv"},
+    "habitat": "woods",
+    "likes": "berry",
+    "rarity": "common",
+    "sprite": "critters/caterpillar",
+    "ability": "",
+    "fact": {"en": "A caterpillar grows up to be a butterfly or a moth.", "sv": "En larv växer upp och blir en fjäril."}
+  },
+  {
+    "id": "fawn",
+    "name": {"en": "Fawn", "sv": "Rådjurskid"},
+    "habitat": "woods",
+    "likes": "nut",
+    "rarity": "rare",
+    "sprite": "critters/fawn",
+    "ability": "",
+    "fact": {"en": "A fawn's white spots help it hide in the sunny woods.", "sv": "Rådjurskidets vita prickar hjälper det att gömma sig i den soliga skogen."}
+  },
+  {
+    "id": "raccoon",
+    "name": {"en": "Raccoon", "sv": "Tvättbjörn"},
+    "habitat": "woods",
+    "likes": "cookie",
+    "rarity": "uncommon",
+    "sprite": "critters/raccoon",
+    "ability": "",
+    "fact": {"en": "Raccoons feel their food with their clever front paws.", "sv": "Tvättbjörnar känner på maten med sina fiffiga framtassar."}
   }
 ]

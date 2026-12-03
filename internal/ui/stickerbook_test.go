@@ -40,8 +40,8 @@ func TestStickerBook_ProgressCountsBefriendedSpeciesOnly_QuestAndBossStickersNei
 		t.Run(tc.name, func(t *testing.T) {
 			book := stickerBook(t, tc.unlocked, "", i18n.English)
 
-			if got := book.Progress(); got != "2/8" {
-				t.Errorf("Progress() = %q, want %q", got, "2/8")
+			if got := book.Progress(); got != "2/11" {
+				t.Errorf("Progress() = %q, want %q", got, "2/11")
 			}
 			var ids []string
 			var unlocked []string
@@ -51,7 +51,7 @@ func TestStickerBook_ProgressCountsBefriendedSpeciesOnly_QuestAndBossStickersNei
 					unlocked = append(unlocked, e.ID)
 				}
 			}
-			if want := []string{"firefly", "frog", "snail", "bird", "squirrel", "butterfly", "ladybug", "dragonfly"}; !reflect.DeepEqual(ids, want) {
+			if want := []string{"firefly", "frog", "snail", "bird", "squirrel", "butterfly", "ladybug", "dragonfly", "caterpillar", "fawn", "raccoon"}; !reflect.DeepEqual(ids, want) {
 				t.Errorf("entry ids = %v, want %v", ids, want)
 			}
 			if want := []string{"frog", "snail"}; !reflect.DeepEqual(unlocked, want) {
