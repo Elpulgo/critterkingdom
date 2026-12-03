@@ -239,6 +239,8 @@ front of it, or opens Snack Time with the wild critter in front of it (see
 front of it: it pushes a block one cell, lights a mushroom, lifts a pot to
 carry over its head, or opens a key door by using up a key the critter has
 picked up. Otherwise it
+opens the sticker picker for the wall slot in front of it (see
+[Maps](#maps)), or else
 sleeps in the bed in front of it, which turns day into night and back, the
 night tint softly fading in or out over 0.4 seconds rather than snapping. With
 none of these in front it swings the stick down, up or to the side, turning

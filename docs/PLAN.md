@@ -160,13 +160,7 @@ Stickers tab (the backpack still opens on its quest page). It lists the
 critter species of `assets/critters.json` only, in that order, so its
 progress in the header reads "n/5"; quest and boss stickers (`hat_hero`,
 `pie_helper`, `slime_calmer`, `mouse_friend`, `grumbling_grub`) are unlocked
-and saved but not in the book yet. Stickers that have a drawing (the five
-species and `tree_waker`) go on the house wall: pawing one of the four slots
-on its back wall opens a sticker picker, where an unlocked sticker is tapped
-to put it up and a locked one shows as a dark silhouette; the slot's sticker
-is saved (see the M8 item "Hats and house decoration"). The hats the critter
-holds are worn from the backpack's third tab, Hats (section 2.2). A
-befriended critter shows
+and saved but not in the book yet. A befriended critter shows
 its sticker; the others show a dark silhouette. Tapping a filled-in sticker
 opens its detail view: the sticker, the name, the habitat icon and word, the
 favourite snack's icon and name, and the fun fact. Tapping a silhouette opens
@@ -182,10 +176,10 @@ badge marks the companion's sticker. The companion walks the critter's own
 trail 14 world pixels behind and ignores walls, since the critter walked
 that trail; it starts at the critter's feet when chosen, after a map change,
 a nap and a resumed save. The paw pets it only when nothing else is there to
-act on (a villager, shown item, wild critter, hungry boss, puzzle piece or
-bed wins) and no live enemy or fighting boss stands in the aim cone in front
-(then the paw swings): hearts burst above it to the `hearts` sound, with no
-swing.
+act on (a villager, shown item, wild critter, hungry boss, puzzle piece,
+wall slot or bed wins) and no live enemy or fighting boss stands in the aim
+cone in front (then the paw swings): hearts burst above it to the `hearts`
+sound, with no swing.
 Tapping the companion on touch does not walk to it or pet it. Of the
 abilities only the firefly's works: it lights dark maps (section 6.4). The bird's pointing at hidden things waits for a
 follow-up item "Hidden things and the find quest step" (a hidden map object,
@@ -197,6 +191,14 @@ spawner's companion condition yet, and no species uses it. Left for a human
 on GitHub: a note on #44 about the `ui.Speaker` seam, a note on #30 about
 the frog's fetching, and opening the "Hidden things and the find quest step"
 item.
+
+Stickers that have a drawing (the five species and `tree_waker`) go on the
+house wall: pawing one of the four slots on its back wall opens a sticker
+picker, not the book. There an unlocked sticker is tapped to put it up, a
+locked one is a dark silhouette that does nothing (no hint, no detail view),
+and a "Take down" button empties a filled slot; the slot's sticker is saved
+(see the M8 item "Hats and house decoration"). The hats the critter holds
+are worn from the backpack's third tab, Hats (section 2.2).
 
 ### 2.6 Exploring and puzzles (the Zelda part)
 
