@@ -38,7 +38,7 @@ func TestLoadWallStickerImages_EveryShippedStickerDrawingCanGoOnTheWall(t *testi
 		got = append(got, id)
 	}
 	slices.Sort(got)
-	want := []string{"bird", "firefly", "frog", "snail", "squirrel", "tree_waker"}
+	want := []string{"bird", "butterfly", "dragonfly", "firefly", "frog", "ladybug", "snail", "squirrel", "tree_waker"}
 	if !slices.Equal(got, want) {
 		t.Errorf("wall stickers = %v; want %v", got, want)
 	}
