@@ -183,6 +183,19 @@ func WithSwingDamage(damage func() int) Option {
 	}
 }
 
+// WithSparkle gives the scene the function it asks, on each swing, whether
+// the swing shoots a sparkle, such as whether the newest weapon the player
+// owns is one that shoots. It is asked again on every swing, so a weapon
+// granted during a map visit applies at once. A swing that shoots launches a
+// sparkle from the swing's origin along the swing, which flies on and hits
+// the first enemy it touches for the swing's damage (see WithSwingDamage),
+// while the swing box itself hits no enemy. Without it no swing shoots.
+func WithSparkle(shoots func() bool) Option {
+	return func(s *Scene) {
+		s.shootSparkle = shoots
+	}
+}
+
 // BossBefriended is a boss the critter has fed and made a friend: Boss is
 // the boss id and Sticker the id of the sticker it earns.
 type BossBefriended struct {
