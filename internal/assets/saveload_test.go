@@ -233,3 +233,60 @@ func TestSaveLoad_TheWornHatComesBackAndASaveFromBeforeHatsLoadsBareHeaded(t *te
 		})
 	}
 }
+
+func TestSaveLoad_WallStickersComeBackInTheirSlotsAndASaveFromBeforeDecoratingLoadsABareWall(t *testing.T) {
+	left := session.ItemKey{Map: "house", ObjectID: 4}
+	right := session.ItemKey{Map: "house", ObjectID: 7}
+	tests := []struct {
+		name    string
+		decor   map[session.ItemKey]string // stickers put up before saving
+		wantKey bool                       // whether the encoded save holds a "decor" key
+	}{
+		{name: "two decorated slots hold the same stickers after loading", decor: map[session.ItemKey]string{left: "frog", right: "tree_waker"}, wantKey: true},
+		{name: "a save with no decor key loads with every slot empty", decor: nil, wantKey: false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			p := newPlaythrough(t)
+			p.s.UnlockSticker("frog")
+			p.s.UnlockSticker("tree_waker")
+			for key, sticker := range tc.decor {
+				if err := p.s.Decorate(key, sticker); err != nil {
+					t.Fatalf("Decorate(%v, %s): %v", key, sticker, err)
+				}
+			}
+			pip := save.Critter{Name: "Pip", Species: "fox", Colour: "red"}
+			where := func() (string, geom.Vec) { return "house", geom.Vec{X: 40, Y: 60} }
+			data, err := save.Encode(save.Capture(pip, p.s, where))
+			if err != nil {
+				t.Fatalf("Encode: %v", err)
+			}
+			if got := strings.Contains(string(data), `"decor"`); got != tc.wantKey {
+				t.Fatalf("encoded save holds a \"decor\" key = %v, want %v:\n%s", got, tc.wantKey, data)
+			}
+
+			loaded, err := save.Decode(data)
+			if err != nil {
+				t.Fatalf("Decode: %v", err)
+			}
+			defs, err := assets.LoadQuests()
+			if err != nil {
+				t.Fatalf("LoadQuests: %v", err)
+			}
+			catalog, err := assets.LoadItems()
+			if err != nil {
+				t.Fatalf("LoadItems: %v", err)
+			}
+			restored, err := session.Restore(defs, catalog, loaded.Progress.Session)
+			if err != nil {
+				t.Fatalf("Restore: %v", err)
+			}
+			for _, key := range []session.ItemKey{left, right} {
+				want := tc.decor[key]
+				if got, ok := restored.Decoration(key); got != want || ok != (want != "") {
+					t.Errorf("Decoration(%v) after loading = %q, %v; want %q, %v", key, got, ok, want, want != "")
+				}
+			}
+		})
+	}
+}

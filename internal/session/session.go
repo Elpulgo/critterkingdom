@@ -1,6 +1,7 @@
 // Package session holds one playthrough: the quest log, the inventory, the
 // map items already picked up, the puzzles solved, the key doors unlocked,
-// and the event bus that carries what happens in the world to the quest log.
+// the stickers put up on wall slots, and the event bus that carries what
+// happens in the world to the quest log.
 // It is pure Go, with no Ebitengine import, so a whole playthrough can be
 // tested without a window.
 package session
@@ -28,6 +29,10 @@ var ErrUnknownSpecies = errors.New("not a critter species")
 // whose sticker is not unlocked yet.
 var ErrNotBefriended = errors.New("critter not befriended")
 
+// ErrStickerLocked is wrapped by the error Decorate returns for a sticker
+// that is not unlocked yet.
+var ErrStickerLocked = errors.New("sticker not unlocked")
+
 // ItemKey names one item object on one map: the map's name and the object's
 // id in that map's objects layer.
 type ItemKey struct {
@@ -42,6 +47,14 @@ type PuzzleKey struct {
 	ID  string `json:"id"`
 }
 
+// Decoration is one sticker put up on one wall slot: the slot's map and its
+// object id in that map's objects layer, and the sticker's id.
+type Decoration struct {
+	Map      string `json:"map"`
+	ObjectID int    `json:"object"`
+	Sticker  string `json:"sticker"`
+}
+
 // KeyItem is the catalog id of the item UnlockDoor spends on a key door.
 const KeyItem = "key"
 
@@ -54,10 +67,11 @@ type Session struct {
 	bus       *quest.Bus
 	picked    map[ItemKey]bool
 	solved    map[PuzzleKey]bool
-	opened    map[ItemKey]bool // key doors, by map and door object id
-	cut       map[ItemKey]bool // brambles, by map and bramble object id
-	species   map[string]bool  // ids of the critter species, from SetSpecies
-	timeOfDay func() string    // the current time of day, from SetTimeOfDay
+	opened    map[ItemKey]bool   // key doors, by map and door object id
+	cut       map[ItemKey]bool   // brambles, by map and bramble object id
+	decor     map[ItemKey]string // sticker ids on wall slots, by map and slot object id
+	species   map[string]bool    // ids of the critter species, from SetSpecies
+	timeOfDay func() string      // the current time of day, from SetTimeOfDay
 	onChanges []func(quest.Change)
 	onSaves   []func()
 }
@@ -83,6 +97,7 @@ func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventor
 		solved: make(map[PuzzleKey]bool, len(state.Solved)),
 		opened: make(map[ItemKey]bool, len(state.Opened)),
 		cut:    make(map[ItemKey]bool, len(state.Cut)),
+		decor:  make(map[ItemKey]string, len(state.Decor)),
 	}
 	for _, d := range defs {
 		s.quests[d.ID] = true
@@ -98,6 +113,14 @@ func newSession(defs []quest.Definition, log *quest.Log, inv *inventory.Inventor
 	}
 	for _, k := range state.Cut {
 		s.cut[k] = true
+	}
+	for _, d := range state.Decor {
+		key := ItemKey{Map: d.Map, ObjectID: d.ObjectID}
+		if d.Sticker == "" {
+			delete(s.decor, key)
+			continue
+		}
+		s.decor[key] = d.Sticker
 	}
 	s.log.Listen(s.bus, s.changed)
 	return s
@@ -152,8 +175,9 @@ func (s *Session) OnChange(fn func(quest.Change)) {
 // quest.Change it causes), once per sticker Befriend newly unlocks
 // together with its rewards (after any quest.Change they cause), once per
 // bramble CutBramble newly cuts, once per change of companion through
-// SetCompanion or ClearCompanion, and once per change of worn hat through
-// WearHat or TakeOffHat; each
+// SetCompanion or ClearCompanion, once per change of worn hat through
+// WearHat or TakeOffHat, and once per change of a wall slot's sticker
+// through Decorate; each
 // time after the change is in place, so a Snapshot taken in fn shows it.
 func (s *Session) OnSavePoint(fn func()) {
 	s.onSaves = append(s.onSaves, fn)
@@ -280,6 +304,35 @@ func (s *Session) CutBramble(key ItemKey) {
 // BrambleCut reports whether the bramble key was cut this playthrough.
 func (s *Session) BrambleCut(key ItemKey) bool {
 	return s.cut[key]
+}
+
+// Decorate puts the unlocked sticker stickerID up on the wall slot key,
+// replacing any sticker there before; stickerID "" takes the slot's sticker
+// down. The same sticker may hang in several slots. A sticker that is not
+// unlocked (wrapping ErrStickerLocked) is an error and changes nothing. It
+// reaches a save point only when the slot's sticker changes; putting up the
+// sticker already there, or taking down from an empty slot, changes nothing.
+func (s *Session) Decorate(key ItemKey, stickerID string) error {
+	if stickerID != "" && !s.inv.HasSticker(stickerID) {
+		return fmt.Errorf("decorate map %q object %d with %q: %w", key.Map, key.ObjectID, stickerID, ErrStickerLocked)
+	}
+	if s.decor[key] == stickerID {
+		return nil
+	}
+	if stickerID == "" {
+		delete(s.decor, key)
+	} else {
+		s.decor[key] = stickerID
+	}
+	s.savePoint()
+	return nil
+}
+
+// Decoration returns the id of the sticker on the wall slot key, and false
+// when the slot is empty.
+func (s *Session) Decoration(key ItemKey) (string, bool) {
+	id, ok := s.decor[key]
+	return id, ok
 }
 
 // Spend takes one of the item itemID out of the inventory and returns true.
@@ -534,4 +587,20 @@ func (s *Session) cutKeys() []ItemKey {
 		return nil
 	}
 	return sortedItemKeys(s.cut)
+}
+
+// decorations returns the stickers on wall slots, sorted by map name and
+// then slot object id, or nil when no slot holds one.
+func (s *Session) decorations() []Decoration {
+	if len(s.decor) == 0 {
+		return nil
+	}
+	ds := make([]Decoration, 0, len(s.decor))
+	for k, id := range s.decor {
+		ds = append(ds, Decoration{Map: k.Map, ObjectID: k.ObjectID, Sticker: id})
+	}
+	slices.SortFunc(ds, func(a, b Decoration) int {
+		return cmp.Or(cmp.Compare(a.Map, b.Map), cmp.Compare(a.ObjectID, b.ObjectID))
+	})
+	return ds
 }

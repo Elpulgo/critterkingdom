@@ -9,9 +9,10 @@ import (
 
 // State is the saveable state of a playthrough: where the quests stand, what
 // the player carries, which map items were picked up, and which puzzles were
-// solved, key doors unlocked and brambles cut. It is a plain JSON value meant
-// to be embedded in a save game (solved, opened and cut are left out while
-// empty, so a save from before they existed reads as none of them). The worn
+// solved, key doors unlocked and brambles cut, and which stickers hang on wall
+// slots. It is a plain JSON value meant to be embedded in a save game (solved,
+// opened, cut and decor are left out while empty, so a save from before they
+// existed reads as none of them, with a bare wall). The worn
 // hat travels in the inventory's "hat" key, likewise left out while no hat is
 // worn, so a save from before hats loads bare-headed:
 //
@@ -30,6 +31,9 @@ type State struct {
 	Opened []ItemKey `json:"opened,omitempty"`
 	// Cut lists the cut brambles, sorted by map name and bramble object id.
 	Cut []ItemKey `json:"cut,omitempty"`
+	// Decor lists the stickers on wall slots, sorted by map name and slot
+	// object id.
+	Decor []Decoration `json:"decor,omitempty"`
 }
 
 // Snapshot returns the session's saveable state as a copy: later changes to
@@ -42,6 +46,7 @@ func (s *Session) Snapshot() State {
 		Solved:    s.solvedKeys(),
 		Opened:    s.openedKeys(),
 		Cut:       s.cutKeys(),
+		Decor:     s.decorations(),
 	}
 }
 
@@ -52,7 +57,9 @@ func (s *Session) Snapshot() State {
 // a negative item count or a worn hat that is not a held hat — and then
 // returns no session. A picked item,
 // solved puzzle, opened door or cut bramble listed more than once is kept
-// once. The session copies state, so later changes to
+// once; a wall slot listed more than once holds the sticker listed last, and
+// one listed with no sticker is empty. A decoration's sticker is not checked
+// against the unlocked stickers. The session copies state, so later changes to
 // state do not show in it.
 func Restore(defs []quest.Definition, catalog *inventory.Catalog, state State) (*Session, error) {
 	log, err := quest.Restore(defs, state.Quests)
