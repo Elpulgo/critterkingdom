@@ -16,11 +16,11 @@ func TestLoadStickerImages_ASpeciesWithoutAStickerIsNamed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	species = append(species, critter.Species{ID: "mole"})
+	species = append(species, critter.Species{ID: "test_mole"})
 
 	_, err = assets.LoadStickerImages(species)
-	if !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), `species "mole"`) {
-		t.Fatalf("LoadStickerImages error = %v; want a missing-file error naming species \"mole\"", err)
+	if !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), `species "test_mole"`) {
+		t.Fatalf("LoadStickerImages error = %v; want a missing-file error naming species \"test_mole\"", err)
 	}
 }
 

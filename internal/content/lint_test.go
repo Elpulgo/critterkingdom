@@ -507,11 +507,11 @@ func TestLint_ASpeciesWithoutAStickerImageIsReported(t *testing.T) {
 	// A copy of the frog under a new id has valid texts and snack, and no
 	// sticker image is exported for it.
 	mole := c.critters[si]
-	mole.ID = "mole"
+	mole.ID = "test_mole"
 	c.critters = append(c.critters, mole)
 	c.stickers = loadStickers(c.critters)
 
-	want := []string{`species mole: no sticker image sprites/stickers/mole.png`}
+	want := []string{`species test_mole: no sticker image sprites/stickers/test_mole.png`}
 	if got := lint(c); !slices.Equal(got, want) {
 		t.Errorf("lint() =\n%q\nwant\n%q", got, want)
 	}
