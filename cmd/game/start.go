@@ -197,12 +197,12 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 			play.EnterArea(mapName)
 			markSavePoint()
 		}),
-		world.WithSwingDamage(swingDamage(play)),
 		world.WithOpenGates(gateOpen(play, p.species)),
 		world.WithQuestDone(questDone(play)),
 	)
 	opts = append(opts, bossOptions(play, p.rewards, p.sound, func() { scene.GrowMaxPetals() })...)
 	opts = append(opts, fightOptions(play)...)
+	opts = append(opts, weaponOptions(play)...)
 	scene, err = startScene(p.font, loaded, opts)
 	if err != nil {
 		return nil, err
@@ -238,6 +238,16 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	return hud, nil
 }
 
+// weaponOptions returns the scene options that let the weapon in use in
+// play's inventory decide each swing: its damage (swingDamage) and whether it
+// shoots a sparkle (shootsSparkle).
+func weaponOptions(play *session.Session) []world.Option {
+	return []world.Option{
+		world.WithSwingDamage(swingDamage(play)),
+		world.WithSparkle(shootsSparkle(play)),
+	}
+}
+
 // swingDamage returns the function the scene asks on each swing for its
 // damage: that of the newest weapon play's inventory owns, read anew each
 // time so a weapon granted during play applies at once.
@@ -245,5 +255,16 @@ func swingDamage(play *session.Session) func() int {
 	return func() int {
 		weapon, _ := play.Inventory().Weapon()
 		return combat.WeaponDamage(weapon)
+	}
+}
+
+// shootsSparkle returns the function the scene asks on each swing whether it
+// shoots a sparkle: whether the newest weapon play's inventory owns is one
+// that shoots, such as the Sparkle Wand, read anew each time so a weapon
+// granted during play applies at once.
+func shootsSparkle(play *session.Session) func() bool {
+	return func() bool {
+		weapon, _ := play.Inventory().Weapon()
+		return combat.ShootsSparkle(weapon)
 	}
 }

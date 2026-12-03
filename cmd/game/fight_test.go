@@ -3,9 +3,11 @@ package main
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
+	"github.com/Elpulgo/critterkingdom/internal/combat"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/quest"
@@ -123,4 +125,79 @@ func newFightSession(t *testing.T, items *inventory.Catalog, step string) *sessi
 		t.Fatalf("Start: %v", err)
 	}
 	return play
+}
+
+// hallMap is a 6 by 10 tile Tiled map, 96 by 160 world pixels, with no
+// walls, whose objects layer holds the critter's spawn at (24,28) and a
+// Thistle Beast at (24,100), straight down the hall from it: 72 px below the
+// swing's origin, past the stick's reach and aim but within a sparkle's
+// 96 px range. Tiled positions are 8 times world pixels.
+var hallMap = []byte(`{
+	"orientation": "orthogonal", "infinite": false,
+	"width": 6, "height": 10, "tilewidth": 128, "tileheight": 128,
+	"properties": [{"name": "biome", "type": "string", "value": "arena"}],
+	"layers": [
+		{"name": "collision", "type": "objectgroup", "objects": []},
+		{"name": "objects", "type": "objectgroup", "objects": [
+			{"id": 1, "name": "start", "type": "player_spawn", "x": 192, "y": 224, "point": true},
+			{"id": 2, "type": "enemy", "x": 192, "y": 800, "point": true,
+				"properties": [{"name": "enemy", "type": "string", "value": "thistle_beast"}]}
+		]}
+	]
+}`)
+
+func TestFight_OnlyTheSparkleWandInUseShootsASparkleThatHitsAnOutOfReachEnemyForTwo(t *testing.T) {
+	enemies, err := assets.LoadEnemies()
+	if err != nil {
+		t.Fatalf("LoadEnemies: %v", err)
+	}
+	// The two-HP beast is defeated by one sparkle only if it hits for 2,
+	// and the Sturdy Stick's 2-damage swing cannot reach it.
+	tests := []struct {
+		name    string
+		weapons []string
+		want    []combat.EnemyDefeated
+	}{
+		{"the Sparkle Wand after the Sturdy Stick", []string{"sturdy_stick", "sparkle_wand"}, []combat.EnemyDefeated{{EnemyID: "thistle_beast"}}},
+		{"only the Sturdy Stick", []string{"sturdy_stick"}, nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			play := session.New(shippedContent(t))
+			for _, w := range tc.weapons {
+				play.GrantWeapon(w)
+			}
+			var defeated []combat.EnemyDefeated
+			load := func(name string) (*world.Map, error) {
+				if name != "hall" {
+					return nil, errors.New("not found")
+				}
+				return world.LoadMap(hallMap)
+			}
+			// Peaceful keeps the beast asleep where it stands.
+			opts := append(weaponOptions(play), world.WithEnemies(enemies), world.WithPeaceful(),
+				world.WithEnemyDefeated(func(ev combat.EnemyDefeated) { defeated = append(defeated, ev) }))
+			scene, err := world.NewScene(nil, load, "hall", opts...)
+			if err != nil {
+				t.Fatalf("NewScene: %v", err)
+			}
+
+			// One paw press swings down the hall; 1.5 s more is past the
+			// longest a sparkle flies.
+			view := engine.View{Scale: 1, W: 96, H: 160}
+			frames := []engine.Frame{{Input: engine.Input{Paw: true}, View: view, DT: 1.0 / 60}}
+			for range 90 {
+				frames = append(frames, engine.Frame{View: view, DT: 1.0 / 60})
+			}
+			for _, f := range frames {
+				if err := scene.Update(f); err != nil {
+					t.Fatalf("Update: %v", err)
+				}
+			}
+
+			if !slices.Equal(defeated, tc.want) {
+				t.Errorf("defeats after one paw press = %+v; want %+v", defeated, tc.want)
+			}
+		})
+	}
 }
