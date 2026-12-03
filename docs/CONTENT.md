@@ -79,10 +79,12 @@ there is code.
 
 Art: a `pickup` needs its PNG in `assets/sprites/ui/`, drawn as an SVG under
 `assets-src/sprites/ui/` and exported with `make art`. The lint reports an
-item whose `pickup` has no image. The game puts an item in the world through
-a map `item` object (`item_id`, optional `quest`), a pot's `holds`, an enemy
-or pot drop, a quest reward or a boss reward; the lint checks that each of
-those names an item of the catalog.
+item whose `pickup` has no image. A `hat` needs its drawing at
+`assets-src/sprites/hats/<id>.svg` (see the Art Bible's Hats section) and its
+PNG at `assets/sprites/hats/<id>.png`; the lint reports a hat with no PNG.
+The game puts an item in the world through a map `item` object (`item_id`,
+optional `quest`), a pot's `holds`, an enemy or pot drop, a quest reward or a
+boss reward; the lint checks that each of those names an item of the catalog.
 
 ## A quest
 

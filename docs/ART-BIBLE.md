@@ -98,6 +98,7 @@ so 1 px in the drawing is 1 pixel in the exported PNG). UI art is measured in
 | Terrain tile | 16 by 16 | 128 by 128 px | Seamless wrap across all four edges |
 | Player and villagers | 32 by 32 box | 256 by 256 px | Feet at bottom centre; collision box about 12 by 10 world px (96 by 80 px) at the feet |
 | Small critters and enemies | 16 by 16 or 24 by 24 | 128 by 128 px or 192 by 192 px | Sulky Slime fits 16 or 24 world px; birds and frogs use 16, larger critters 24 |
+| Hat | 16 by 16 | 128 by 128 px | Worn on the playable critter's head; the bottom quarter of the page overlaps the top of the head (see [Hats](#hats)) |
 | Boss (Grumbling Grub) | 48 by 48 | 384 by 384 px | Glow Cave mini-dungeon boss |
 | Tree | 32 by 48 | 256 by 384 px | Canopy in the upper two thirds, trunk base at bottom centre |
 | House | 64 by 64 | 512 by 512 px | Village exterior prop |
@@ -541,8 +542,9 @@ following every rule above. There are twelve playable characters (the fox,
 bunny and hedgehog, two horses, three dolls and four little monsters), five
 villagers, five wild critters, three enemies and the boss. With them come the
 wild critters' five Sticker Book stickers and the dialogue portraits of the
-six characters who speak. `make art` exports a character part by part (see
-[Animation](#animation)) and a sticker or portrait whole, like UI art.
+six characters who speak, and the three hats the playable critter can wear.
+`make art` exports a character part by part (see [Animation](#animation))
+and a sticker, portrait or hat whole, like UI art.
 
 ### One page, views side by side
 
@@ -725,6 +727,30 @@ sticker border at least 8 px wide (the drawings use 12 px) with a pale
 | `stickers/squirrel.svg` | 192 by 192 px | `#63c74d`, Sunny Meadow |
 | `stickers/tree_waker.svg` | 192 by 192 px | `#0099db`, sky blue, the Sleepy Tree quest reward |
 
+### Hats
+
+One drawing per hat item (an item with `"hat": true` in
+`assets/data/items.json`), named after its item id, at
+`assets-src/sprites/hats/<id>.svg`. Each is 128 by 128 px (16 by 16 world
+px) on a transparent page, drawn as seen from the front with the light from
+the top-left, an 8 px outline with round joins and caps, never in ink or
+black. The hat sits low on the page: the game rests it centred on the head
+part of the playable critter, with the bottom quarter of the page (32 px)
+overlapping the top of the head, so keep the brim or band in that quarter
+and the rest of the hat above it. The same drawing is used in the down, up
+and side views (mirrored with the side view).
+
+| Drawing | Page | Notes |
+|---|---|---|
+| `hats/grandmas_hat.svg` | 128 by 128 px | Grandma's Hat: the light tan sun hat of the `hat_64` icon, wood brown outline, poppy red band and a daisy |
+| `hats/glow_hat.svg` | 128 by 128 px | The Glow Hat: a sunny yellow pointed cap with a marigold band and outline, sky cyan sparkles and a white bobble |
+| `hats/leaf_crown.svg` | 128 by 128 px | The Leaf Crown: five leaf green leaves with a pine green outline on a wood brown headband, like the `leaf_crown_64` icon |
+
+**Placeholder exports.** The three were drawn where Inkscape could not run,
+so `assets/sprites/hats/<id>.png` are simple placeholders at the size `make
+art` would give them. A human runs `make art` (with `ART_ARGS=-force` if the
+SVGs are older than the placeholders) and checks them on the critter.
+
 ### Portraits
 
 Three faces for each character who speaks: the five villagers and the
@@ -763,9 +789,10 @@ worried brows and a tear, and a little frown.
   that gives each part's box and pivot from the `<view>_feet` marker, in
   `assets/sprites/<folder>/<name>/` (for example
   `assets/sprites/critters/fox/` with `fox.json`).
-- A sticker or portrait becomes one PNG of its page at the mirrored path,
-  `assets/sprites/stickers/<id>.png` or
-  `assets/sprites/portraits/<id>_<face>.png`.
+- A sticker, portrait or hat becomes one PNG of its page at the mirrored
+  path, `assets/sprites/stickers/<id>.png`,
+  `assets/sprites/portraits/<id>_<face>.png` or
+  `assets/sprites/hats/<id>.png`.
 - **The PNGs and part JSON are committed.** `make art` exported them from
   the SVG sources, and a human with Inkscape 1.x runs it again after changing
   a drawing (see the checklist below).
@@ -832,6 +859,15 @@ For every character drawing (`sprites/critters/`, `sprites/npcs/`,
   `assets-src/sprites/<sprite>.svg`, and every part its animations name is a
   `<view>_<part>` in that drawing (the game refuses a rig that names a part
   no view has).
+
+For hats:
+
+- every drawing in `sprites/hats/` has a row in the manifest in
+  `assets-src/art_test.go` (16 by 16 world px) and passes the palette,
+  gradient, filter, `<image>`, `<text>` and 4 px rules;
+- the content lint (`internal/content`) reports a hat item with no
+  `assets/sprites/hats/<id>.png`, for example `item glow_hat: no hat image
+  sprites/hats/glow_hat.png`.
 
 For stickers and portraits:
 
