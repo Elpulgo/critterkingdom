@@ -5,6 +5,10 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
+
+	"github.com/Elpulgo/critterkingdom/internal/assets"
 	"github.com/Elpulgo/critterkingdom/internal/critter"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
@@ -30,10 +34,16 @@ type bounceRound struct {
 
 // newBounceRound opens a round whose sequence is drawn from the seed.
 func newBounceRound(seed uint64) *bounceRound {
+	return newBounceRoundWithFont(nil, seed)
+}
+
+// newBounceRoundWithFont opens a round whose sequence is drawn from the
+// seed, drawing the species name in font; nil draws no name.
+func newBounceRoundWithFont(font *text.GoTextFaceSource, seed uint64) *bounceRound {
 	r := &bounceRound{sounds: &heard{}}
 	sp := &critter.Species{ID: "frog", Name: critter.Text{"en": "Frog"}}
 	rng := rand.New(rand.NewPCG(seed, seed))
-	r.FollowTheBounce = minigame.NewFollowTheBounce(nil, sp, rng, r.sounds, func() { r.wins++ })
+	r.FollowTheBounce = minigame.NewFollowTheBounce(font, sp, rng, r.sounds, func() { r.wins++ })
 	return r
 }
 
@@ -399,5 +409,62 @@ func TestFollowTheBounce_TapsOutsideTheFlowersDoNothing(t *testing.T) {
 				t.Errorf("wins %d and sounds %v, want none", r.wins, r.sounds.names)
 			}
 		})
+	}
+}
+
+func TestFollowTheBounce_DrawsEveryPhaseWithoutPanicking(t *testing.T) {
+	loaded, err := assets.LoadFont()
+	if err != nil {
+		t.Fatalf("LoadFont: %v", err)
+	}
+	phases := []struct {
+		name string
+		// to brings the round to the phase drawn.
+		to   func(t *testing.T, r *bounceRound)
+		want minigame.BouncePhase
+	}{
+		{"showing, the first flower bouncing", func(t *testing.T, r *bounceRound) { r.wait(t, leadInTicks) }, minigame.BounceShowing},
+		{"repeating, a right flower bouncing", func(t *testing.T, r *bounceRound) {
+			r.wait(t, showTicks)
+			r.tapFlowers(t, r.Sequence()[0])
+		}, minigame.BounceRepeating},
+		{"oops", func(t *testing.T, r *bounceRound) {
+			r.wait(t, showTicks)
+			r.tapFlowers(t, otherFlower(r.Sequence()[0]))
+		}, minigame.BounceOops},
+		{"cheering", func(t *testing.T, r *bounceRound) {
+			r.wait(t, showTicks)
+			seq := r.Sequence()
+			r.tapFlowers(t, seq[:]...)
+		}, minigame.BounceCheering},
+	}
+	for _, font := range []struct {
+		name string
+		src  *text.GoTextFaceSource
+	}{
+		{"with a font", loaded},
+		{"without a font", nil},
+	} {
+		for _, ph := range phases {
+			t.Run(font.name+"/"+ph.name, func(t *testing.T) {
+				r := newBounceRoundWithFont(font.src, 7)
+				ph.to(t, r)
+				if got := r.Phase(); got != ph.want {
+					t.Fatalf("phase = %v, want %v", got, ph.want)
+				}
+				screen := ebiten.NewImage(screenW, screenH)
+				defer screen.Deallocate()
+
+				// Draw tick by tick through the first part of the phase,
+				// while flowers bounce, sway and hearts rise, staying in it.
+				for range 30 {
+					if r.Phase() != ph.want {
+						break
+					}
+					r.FollowTheBounce.DrawUI(screen, engine.UI{Unit: unit})
+					r.wait(t, 1)
+				}
+			})
+		}
 	}
 }

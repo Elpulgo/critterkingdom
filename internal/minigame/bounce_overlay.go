@@ -1,10 +1,8 @@
 package minigame
 
 import (
-	"image/color"
 	"math/rand/v2"
 
-	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/Elpulgo/critterkingdom/internal/critter"
@@ -22,6 +20,8 @@ const (
 	bouncePause = 0.25
 	// bounceShowTime is how long showing the whole sequence takes.
 	bounceShowTime = bounceLeadIn + BounceSteps*bounceStepTime + (BounceSteps-1)*bouncePause
+	// bounceHopTime is how long a flower pressed right bounces.
+	bounceHopTime = 0.4
 )
 
 // BouncePhase is what the Follow the Bounce overlay is showing.
@@ -69,6 +69,10 @@ type FollowTheBounce struct {
 	highlight int
 	// wrong is the flower pressed last by mistake.
 	wrong int
+	// hopped is the flower pressed right last, while it bounces, and -1
+	// otherwise; hopTime is how long it has bounced, in seconds.
+	hopped  int
+	hopTime float64
 	// lastMoveX is the sign of Move.X on the previous tick, so holding a
 	// direction moves the highlight only once. It is kept while the sequence
 	// is shown too, so a direction already held when the overlay opened, or
@@ -92,6 +96,7 @@ func NewFollowTheBounce(font *text.GoTextFaceSource, sp *critter.Species, rng *r
 		onWin:     onWin,
 		phase:     BounceShowing,
 		highlight: BounceFlowers / 2,
+		hopped:    -1,
 	}
 	if font != nil {
 		b.nameFace = engine.NewFace(font, nameSize, nameWeight)
@@ -112,18 +117,27 @@ func (b *FollowTheBounce) Sequence() [BounceSteps]int {
 // ShownFlower returns the flower bouncing while the sequence is shown, or -1
 // in the pauses between flowers and in the other phases.
 func (b *FollowTheBounce) ShownFlower() int {
+	flower, _ := b.shown()
+	return flower
+}
+
+// shown returns the flower bouncing while the sequence is shown and how far
+// through its bounce it is, from 0 to 1, or -1 in the pauses between flowers
+// and in the other phases.
+func (b *FollowTheBounce) shown() (flower int, p float64) {
 	if b.done || b.phase != BounceShowing {
-		return -1
+		return -1, 0
 	}
 	t := b.elapsed + timeSlack - bounceLeadIn
 	if t < 0 {
-		return -1
+		return -1, 0
 	}
 	step := int(t / (bounceStepTime + bouncePause))
-	if step >= BounceSteps || t-float64(step)*(bounceStepTime+bouncePause) >= bounceStepTime {
-		return -1
+	in := t - float64(step)*(bounceStepTime+bouncePause)
+	if step >= BounceSteps || in >= bounceStepTime {
+		return -1, 0
 	}
-	return b.rules.Sequence()[step]
+	return b.rules.Sequence()[step], in / bounceStepTime
 }
 
 // Done reports whether the overlay has closed, after the cheer or on Menu.
@@ -141,6 +155,7 @@ func (b *FollowTheBounce) Update(f engine.Frame) error {
 	if b.done {
 		return nil
 	}
+	b.runHop(f.DT)
 	if f.Input.Menu && b.phase != BounceCheering {
 		b.done = true
 		return nil
@@ -198,16 +213,33 @@ func (b *FollowTheBounce) run(dt float64) {
 	}
 }
 
-// press presses flower i and reacts to it.
+// runHop counts dt seconds of the bounce of the flower pressed right last,
+// and ends the bounce once it has lasted bounceHopTime.
+func (b *FollowTheBounce) runHop(dt float64) {
+	if b.hopped < 0 {
+		return
+	}
+	b.hopTime += dt
+	if b.hopTime+timeSlack >= bounceHopTime {
+		b.hopped = -1
+	}
+}
+
+// press presses flower i and reacts to it: a right flower bounces, a wrong
+// one starts the oops.
 func (b *FollowTheBounce) press(i int) {
 	b.highlight = i
-	switch b.rules.Press(i) {
-	case BounceWrong:
+	result := b.rules.Press(i)
+	if result == BounceWrong {
 		b.phase = BounceOops
 		b.elapsed = 0
 		b.wrong = i
+		b.hopped = -1
 		b.play(SoundWrongSnack)
-	case BounceWon:
+		return
+	}
+	b.hopped, b.hopTime = i, 0
+	if result == BounceWon {
 		b.phase = BounceCheering
 		b.elapsed = 0
 		if b.onWin != nil {
@@ -220,34 +252,6 @@ func (b *FollowTheBounce) press(i int) {
 func (b *FollowTheBounce) play(name string) {
 	if b.sounds != nil {
 		b.sounds.PlaySound(name)
-	}
-}
-
-// flowerColours are the flowers' colours, left to right: poppy red, sunny
-// yellow and a blue, from the Endesga 32 palette.
-var flowerColours = [BounceFlowers]color.NRGBA{
-	poppyRed,
-	sunnyYellow,
-	{0x00, 0x99, 0xdb, 0xff},
-}
-
-// DrawUI draws the overlay at the places LayoutBounce gives: the panel and
-// a flat disc of each flower's colour. Once the round is done it draws
-// nothing.
-func (b *FollowTheBounce) DrawUI(screen *ebiten.Image, ui engine.UI) {
-	if b.done {
-		return
-	}
-	u := ui.Unit
-	if u <= 0 {
-		u = 1
-	}
-	bounds := screen.Bounds()
-	l := LayoutBounce(float64(bounds.Dx()), float64(bounds.Dy()), u)
-	fillRoundRect(screen, l.Panel, panelRadius*u, panelCream)
-	for i, r := range l.Flowers {
-		rad := min(r.Max.X-r.Min.X, r.Max.Y-r.Min.Y) / 2
-		fillEllipse(screen, (r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2, rad, rad, flowerColours[i])
 	}
 }
 

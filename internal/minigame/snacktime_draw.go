@@ -94,7 +94,7 @@ func (s *SnackTime) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if s.nameFace != nil {
 		s.nameFace.Size = nameSize * u
 		top := l.Name.Min.Y + (l.Name.Max.Y-l.Name.Min.Y-engine.LineHeight(s.nameFace))/2
-		engine.DrawText(screen, s.name(), s.nameFace, (l.Name.Min.X+l.Name.Max.X)/2, top, text.AlignCenter, cocoa)
+		engine.DrawText(screen, speciesName(s.species), s.nameFace, (l.Name.Min.X+l.Name.Max.X)/2, top, text.AlignCenter, cocoa)
 	}
 
 	s.drawTries(screen, l.Tries, u)
@@ -114,13 +114,13 @@ func (s *SnackTime) DrawUI(screen *ebiten.Image, ui engine.UI) {
 // DrawWorld draws nothing: Snack Time is all interface.
 func (s *SnackTime) DrawWorld(engine.Canvas) {}
 
-// name returns the species name in the player's language, or in English
-// when it has none in that language.
-func (s *SnackTime) name() string {
-	if n := s.species.Name[string(i18n.Language())]; n != "" {
+// speciesName returns the name of species sp in the player's language, or
+// in English when it has none in that language.
+func speciesName(sp *critter.Species) string {
+	if n := sp.Name[string(i18n.Language())]; n != "" {
 		return n
 	}
-	return s.species.Name[string(i18n.English)]
+	return sp.Name[string(i18n.English)]
 }
 
 // drawTries draws a row of critter.MaxTries pips centred in row: a filled
