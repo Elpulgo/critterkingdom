@@ -243,10 +243,15 @@ func openStickerPage(t *testing.T, book *ui.StickerBook) *ui.Backpack {
 	return b
 }
 
-// tapSticker taps the grid cell of the i-th sticker of five.
+// tapSticker taps the grid cell of the i-th sticker of the shipped book, one
+// per species of critters.json.
 func tapSticker(t *testing.T, b *ui.Backpack, i int) {
 	t.Helper()
-	cells := ui.LayoutStickerGrid(screenW, screenH, unit, 5)
+	species, err := assets.LoadCritters()
+	if err != nil {
+		t.Fatalf("LoadCritters: %v", err)
+	}
+	cells := ui.LayoutStickerGrid(screenW, screenH, unit, len(species))
 	if len(cells) <= i {
 		t.Fatalf("only %d sticker cells fit on the screen", len(cells))
 	}
