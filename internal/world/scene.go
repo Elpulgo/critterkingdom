@@ -900,8 +900,8 @@ func (s *Scene) startCrossfade() {
 // up sends up hearts, and a boss befriended by a paw gets both (see pickUp,
 // pickUpRevealed and feedBoss). A swing that shoots (see WithSparkle)
 // launches a sparkle instead of hitting with its box; each sparkle in flight
-// moves on every tick and lands its hit on the first enemy it touches like a
-// swing does (see flySparkles). Every burst ages by f.DT every tick, and so
+// moves on every tick and lands its hit on the first enemy or fighting boss
+// it touches like a swing does (see flySparkles). Every burst ages by f.DT every tick, and so
 // does the crossfade a warp or a sleep starts (see followWarp and sleep). On
 // the tick a swing or a sparkle hits at least one enemy a hitstop of
 // hitstopTime starts: for the ticks it lasts the world step is skipped, so
@@ -1999,16 +1999,17 @@ func (s *Scene) hurtCritter(damage int) {
 
 // updateBosses steps every boss toward the critter, hits each boss whose
 // hurt-box the swing box touches for the swing's damage when swinging is
-// true (a boss takes a hit only while it sulks, loses exactly one star
-// whatever the damage, and the hit ends the sulk, so a swing lands at most
-// once), and lets each hazard touching the critter's
-// hurt-box hit it for combat.GrubDamage (see hurtCritter).
+// true and the swing shot no sparkle (a boss takes a hit only while it
+// sulks, loses exactly one star whatever the damage, and the hit ends the
+// sulk, so a swing lands at most once; a sparkle swing's hits on bosses are
+// the sparkle's, see flySparkles), and lets each hazard touching the
+// critter's hurt-box hit it for combat.GrubDamage (see hurtCritter).
 func (s *Scene) updateBosses(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
 	for _, b := range s.bosses {
 		b.actor.Update(s.player.Pos, s.walkable)
-		if swinging && combat.Overlap(b.actor.HurtBox(), swing) {
+		if swinging && !s.swingShot && combat.Overlap(b.actor.HurtBox(), swing) {
 			b.actor.Hit(s.currentSwingDamage())
 		}
 		for _, h := range b.actor.Hazards() {

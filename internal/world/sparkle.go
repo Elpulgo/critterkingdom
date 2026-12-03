@@ -108,9 +108,14 @@ func (s *Scene) shootsSparkle() bool {
 // drops those that are done. A sparkle touching the hurt-box of an
 // undefeated enemy hits it for the swing's damage (see currentSwingDamage
 // and hitEnemy) and is gone, also when the enemy cannot be hit right now;
-// defeated enemies it flies past. A sparkle gone without landing a hit
-// leaves a pop where it ended. It reports whether a sparkle hit an enemy and
-// whether one defeated it, for updateEnemies' sounds and hitstop.
+// defeated enemies it flies past. Touching no enemy, a sparkle touching the
+// hurt-box of a fighting boss, one neither hungry nor a friend, hits it as a
+// swing box does (a boss loses one star per landed hit, only while
+// vulnerable, see bossActor.Hit) and is gone, also when the hit does not
+// land; hungry bosses and friends it flies past. A sparkle gone without
+// landing a hit leaves a pop where it ended. It reports whether a sparkle
+// hit an enemy and whether one defeated it, for updateEnemies' sounds and
+// hitstop; a boss hit, as a swing's, plays none.
 func (s *Scene) flySparkles(dt float64) (hit, defeated bool) {
 	kept := s.sparkles[:0]
 	for _, sp := range s.sparkles {
@@ -124,6 +129,13 @@ func (s *Scene) flySparkles(dt float64) (hit, defeated bool) {
 				landed = h
 				hit = hit || h
 				defeated = defeated || d
+				return true
+			}
+			for _, b := range s.bosses {
+				if b.actor.Hungry() || b.actor.Friend() || !combat.Overlap(b.actor.HurtBox(), box) {
+					continue
+				}
+				landed = b.actor.Hit(s.currentSwingDamage())
 				return true
 			}
 			return false
