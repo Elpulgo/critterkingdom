@@ -58,6 +58,7 @@ Edit `assets/data/items.json`, one array entry per item:
 | `snack` | no, false | A critter may be offered it in Snack Time. The catalog needs at least three snacks |
 | `ability` | no | What holding it lets the critter do: `light`, `cut_bramble`, `wade` or `extra_petal` (see below) |
 | `pickup` | no | The image it is drawn with while it lies in the world: a PNG under `assets/sprites/ui/`, named without `.png`, for example `icons/berry_64` or `petal_full`. Without it the item is drawn as a pulsing star |
+| `hat` | no, false | A hat the critter can wear on its head. Wearing it is only for looks: it changes no ability. Its drawing lives at `assets-src/sprites/hats/<id>.svg`, exported to `assets/sprites/hats/<id>.png` |
 
 The abilities:
 
