@@ -1,6 +1,9 @@
 package inventory
 
-import "slices"
+import (
+	"fmt"
+	"slices"
+)
 
 // Stickers, companion and weapons are opaque ids: the inventory does not check
 // them against a catalog. Sticker ids come from critter, enemy and quest data,
@@ -69,4 +72,28 @@ func (inv *Inventory) Weapon() (string, bool) {
 		return "", false
 	}
 	return inv.weapons[len(inv.weapons)-1], true
+}
+
+// Wear puts the hat id on the critter, replacing any hat worn before. It
+// refuses an item that is not a hat (ErrNotAHat) or a hat the player holds
+// none of (ErrNotEnough), and then changes nothing.
+func (inv *Inventory) Wear(id string) error {
+	if !inv.catalog.IsHat(id) {
+		return fmt.Errorf("wear %q: %w", id, ErrNotAHat)
+	}
+	if !inv.Has(id, 1) {
+		return fmt.Errorf("wear %q, holding none: %w", id, ErrNotEnough)
+	}
+	inv.hat = id
+	return nil
+}
+
+// TakeOffHat leaves the critter bare-headed. The hat stays held.
+func (inv *Inventory) TakeOffHat() {
+	inv.hat = ""
+}
+
+// Hat returns the worn hat's item id; "" when no hat is worn.
+func (inv *Inventory) Hat() string {
+	return inv.hat
 }

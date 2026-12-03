@@ -28,9 +28,9 @@ type Item struct {
 	Snack bool `json:"snack"`
 }
 
-// entry is one element of items.json: the item, its ability and its pickup
-// image, which the catalog keeps apart from Item and answers through
-// Catalog.Ability and Catalog.Pickups.
+// entry is one element of items.json: the item, its ability, its pickup
+// image and whether it is a hat, which the catalog keeps apart from Item and
+// answers through Catalog.Ability, Catalog.Pickups and Catalog.IsHat.
 type entry struct {
 	Item
 	// Ability is what holding the item lets the critter do: one of the
@@ -40,6 +40,9 @@ type entry struct {
 	// world, under sprites/ui/ without ".png", such as "icons/berry_64";
 	// empty for the pulsing star.
 	Pickup string `json:"pickup"`
+	// Hat marks an item the critter can wear on its head. Wearing it is
+	// cosmetic: it changes no ability.
+	Hat bool `json:"hat"`
 }
 
 // The item abilities an items.json entry may name. The behaviour behind each
@@ -67,6 +70,8 @@ type Catalog struct {
 	// pickups holds each item's pickup image by item id, without the items
 	// that have none.
 	pickups map[string]string
+	// hats holds the ids of the items that are hats.
+	hats map[string]bool
 }
 
 // ParseCatalog parses an items.json file: a JSON array of items. It rejects
@@ -82,6 +87,7 @@ func ParseCatalog(data []byte) (*Catalog, error) {
 		index:     make(map[string]int, len(entries)),
 		abilities: make(map[string]string),
 		pickups:   make(map[string]string),
+		hats:      make(map[string]bool),
 	}
 	for i, e := range entries {
 		it := e.Item
@@ -101,6 +107,9 @@ func ParseCatalog(data []byte) (*Catalog, error) {
 		}
 		if e.Pickup != "" {
 			c.pickups[it.ID] = e.Pickup
+		}
+		if e.Hat {
+			c.hats[it.ID] = true
 		}
 	}
 	return c, nil
@@ -150,6 +159,24 @@ func (c *Catalog) Ability(id string) string {
 // drawn with while it lies in the world. The map is a copy.
 func (c *Catalog) Pickups() map[string]string {
 	return maps.Clone(c.pickups)
+}
+
+// IsHat reports whether the item id is a hat the critter can wear; false for
+// an item that is not one or not in the catalog.
+func (c *Catalog) IsHat(id string) bool {
+	return c.hats[id]
+}
+
+// Hats returns every item that is a hat, in catalog order. The slice is a
+// copy.
+func (c *Catalog) Hats() []Item {
+	var out []Item
+	for _, it := range c.items {
+		if c.hats[it.ID] {
+			out = append(out, it)
+		}
+	}
+	return out
 }
 
 // Items returns every item in catalog order. The slice is a copy.

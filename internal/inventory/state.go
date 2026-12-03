@@ -17,6 +17,9 @@ type State struct {
 	Companion string `json:"companion"`
 	// Weapons lists owned weapon ids, oldest first; the last is in use.
 	Weapons []string `json:"weapons"`
+	// Hat is the worn hat's item id; "" means none, and leaves the key out
+	// so saves from before hats stay as they were.
+	Hat string `json:"hat,omitempty"`
 }
 
 // Snapshot returns the inventory's state as a copy: later changes to the
@@ -27,12 +30,14 @@ func (inv *Inventory) Snapshot() State {
 		Stickers:  slices.Clone(inv.stickers),
 		Companion: inv.companion,
 		Weapons:   slices.Clone(inv.weapons),
+		Hat:       inv.hat,
 	}
 }
 
 // Restore returns an inventory for catalog holding what state describes. It
-// refuses an item id not in the catalog or a negative count, so corrupt or
-// outdated saves reach the save layer as errors. Zero counts are dropped, and
+// refuses an item id not in the catalog, a negative count, or a worn hat that
+// is not a hat of the catalog or not held, so corrupt or outdated saves reach
+// the save layer as errors. Zero counts are dropped, and
 // repeated sticker or weapon ids keep only their first occurrence. The
 // inventory copies state, so later changes to state do not show in it.
 func Restore(catalog *Catalog, state State) (*Inventory, error) {
@@ -55,6 +60,11 @@ func Restore(catalog *Catalog, state State) (*Inventory, error) {
 	inv.companion = state.Companion
 	for _, id := range state.Weapons {
 		inv.GrantWeapon(id)
+	}
+	if state.Hat != "" {
+		if err := inv.Wear(state.Hat); err != nil {
+			return nil, fmt.Errorf("restore worn hat: %w", err)
+		}
 	}
 	return inv, nil
 }
