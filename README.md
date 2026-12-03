@@ -327,7 +327,7 @@ the `objects` layer with these custom properties:
 
 | Property | Type | Needed | Meaning |
 |---|---|---|---|
-| `habitat` | string | yes | Which critters appear here: those in `assets/critters.json` with the same `habitat`, for example `pond` or `meadow` |
+| `habitat` | string | yes | Which critters appear here: those in `assets/critters.json` with the same `habitat`, for example `pond`, `meadow`, `woods`, `beach` or `cave` |
 | `max` | int | no, 3 | How many critters the zone holds at once, at least 1 |
 | `respawn_s` | float | no, 60 | Seconds a freed place waits before a new critter fills it, at least 0 |
 
