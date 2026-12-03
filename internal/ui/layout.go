@@ -556,3 +556,90 @@ func LayoutPresetPicker(screenW, screenH, unit float64) PresetPickerLayout {
 		Explorer:       button(inner.Min.X + (pickerButtonWidth+pickerGap)*u),
 	}
 }
+
+// Sticker picker sizes, in CSS pixels. They are multiplied by the unit.
+const (
+	// stickerTakeDown is the height of the take-down button and its
+	// smallest width, the smallest touch target small fingers hit reliably;
+	// stickerTakeDownMax is its width in a header with room for it.
+	stickerTakeDown    = 64
+	stickerTakeDownMax = 128
+)
+
+// StickerPickerLayout is where the parts of the sticker picker go, in
+// screen pixels.
+type StickerPickerLayout struct {
+	// Panel is the page, centred on the screen. A tap outside it closes
+	// the picker.
+	Panel geom.Rect
+	// Close is the close button in the panel's top-right corner.
+	Close geom.Rect
+	// TakeDown is the take-down button's place, left of the close button,
+	// or under it in a compact picker. The button is only shown while the
+	// slot holds a sticker; its place is laid out either way.
+	TakeDown geom.Rect
+	// Title is the row for the title, left of the take-down button. It has
+	// no width in a compact picker.
+	Title geom.Rect
+	// Stickers are the stickers' cells, first to last in reading order.
+	Stickers []geom.Rect
+	// compact is true when the cells touch, as LayoutStickerPicker
+	// describes.
+	compact bool
+}
+
+// LayoutStickerPicker places the sticker picker on a screen screenW by
+// screenH screen pixels, with unit screen pixels per CSS pixel, with cells
+// for stickers stickers. The panel is the one LayoutBackpack gives: the close
+// button at the top right, the take-down button left of it and the title
+// left of that, and the stickers' grid below the header, placed as the
+// backpack's sticker grid is, cells from stickerCellMin to stickerCellMax.
+// When the stickers do not all fit below the header, as on a 320 by 180 CSS
+// pixel screen, the picker is compact instead: the panel fills the screen,
+// the close and take-down buttons stand in a column down its right edge,
+// there is no title, and the grid fills the rest of the panel with the cells
+// touching; DrawUI still draws their cards apart. When even then they do not
+// all fit, only the cells that fit are laid out.
+func LayoutStickerPicker(screenW, screenH, unit float64, stickers int) StickerPickerLayout {
+	u := unit
+	if u <= 0 {
+		u = 1
+	}
+	b := LayoutBackpack(screenW, screenH, u, 0)
+	inner := b.Panel.Inset(backpackPadding * u)
+	takeDown := geom.Rect{
+		Min: geom.Vec{X: b.Close.Min.X - backpackTabGap*u - stickerTakeDownMax*u, Y: b.Close.Min.Y},
+		Max: geom.Vec{X: b.Close.Min.X - backpackTabGap*u, Y: b.Close.Max.Y},
+	}
+	l := StickerPickerLayout{
+		Panel:    b.Panel,
+		Close:    b.Close,
+		TakeDown: takeDown,
+		Title: geom.Rect{
+			Min: b.Title.Min,
+			Max: geom.Vec{X: math.Max(b.Title.Min.X, takeDown.Min.X-backpackPadding*u), Y: b.Title.Max.Y},
+		},
+	}
+	if stickers <= 0 {
+		return l
+	}
+	area := geom.Rect{Min: geom.Vec{X: inner.Min.X, Y: b.Title.Max.Y + stickerCellGap*u}, Max: inner.Max}
+	if l.Stickers = stickerGrid(area, stickerCellGap*u, u, stickers); len(l.Stickers) == stickers {
+		return l
+	}
+
+	panel := geom.Rect{Max: geom.Vec{X: screenW, Y: screenH}}
+	column := panel.Max.X - stickerTakeDown*u
+	l = StickerPickerLayout{
+		Panel: panel,
+		Close: geom.Rect{Min: geom.Vec{X: column, Y: 0}, Max: geom.Vec{X: panel.Max.X, Y: backpackClose * u}},
+		TakeDown: geom.Rect{
+			Min: geom.Vec{X: column, Y: backpackClose * u},
+			Max: geom.Vec{X: panel.Max.X, Y: (backpackClose + stickerTakeDown) * u},
+		},
+		Title:   geom.Rect{Min: geom.Vec{X: column, Y: 0}, Max: geom.Vec{X: column, Y: backpackClose * u}},
+		compact: true,
+	}
+	l.Stickers = stickerGrid(geom.Rect{Max: geom.Vec{X: column, Y: panel.Max.Y}}, 0, u, stickers)
+	return l
+}

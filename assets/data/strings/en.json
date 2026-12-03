@@ -27,6 +27,8 @@
   "ui.sticker.unknown": "?",
   "ui.sticker.follow": "Follow me",
   "ui.sticker.stay": "Stay home",
+  "ui.wall.title": "Pick a sticker",
+  "ui.wall.takedown": "Take down",
   "habitat.meadow": "Meadow",
   "habitat.pond": "Pond",
   "ui.quest.done": "Well done!",
