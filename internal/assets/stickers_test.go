@@ -3,6 +3,7 @@ package assets_test
 import (
 	"errors"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,5 +21,25 @@ func TestLoadStickerImages_ASpeciesWithoutAStickerIsNamed(t *testing.T) {
 	_, err = assets.LoadStickerImages(species)
 	if !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), `species "mole"`) {
 		t.Fatalf("LoadStickerImages error = %v; want a missing-file error naming species \"mole\"", err)
+	}
+}
+
+func TestLoadWallStickerImages_EveryShippedStickerDrawingCanGoOnTheWall(t *testing.T) {
+	images, err := assets.LoadWallStickerImages()
+	if err != nil {
+		t.Fatalf("LoadWallStickerImages: %v", err)
+	}
+
+	var got []string
+	for id, img := range images {
+		if img == nil {
+			t.Errorf("sticker %q has a nil image", id)
+		}
+		got = append(got, id)
+	}
+	slices.Sort(got)
+	want := []string{"bird", "firefly", "frog", "snail", "squirrel", "tree_waker"}
+	if !slices.Equal(got, want) {
+		t.Errorf("wall stickers = %v; want %v", got, want)
 	}
 }
