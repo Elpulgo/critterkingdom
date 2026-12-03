@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math/rand/v2"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -129,13 +130,29 @@ type grove struct {
 	scene      *world.Scene
 	session    *session.Session
 	befriended []string
+	// sounds are the mini-games' sound effects played so far.
+	sounds *playedSounds
 }
+
+// playedSounds records the sound effects played, by name, in order; it
+// stands in for the audio device.
+type playedSounds []string
+
+func (p *playedSounds) PlaySound(name string) { *p = append(*p, name) }
 
 func newGrove(t *testing.T) *grove {
 	t.Helper()
-	catalog := parseCatalog(t, shopCatalog)
-	play := session.New(nil, catalog)
-	snack := &snacker{catalog: catalog, session: play}
+	return newGroveWith(t, shopCatalog, nil)
+}
+
+// newGroveWith is newGrove with the item catalog catalogData and a session
+// that knows the quests defs.
+func newGroveWith(t *testing.T, catalogData string, defs []quest.Definition) *grove {
+	t.Helper()
+	catalog := parseCatalog(t, catalogData)
+	play := session.New(defs, catalog)
+	sounds := &playedSounds{}
+	snack := &snacker{catalog: catalog, session: play, sounds: sounds, rng: rand.New(rand.NewPCG(11, 0))}
 	scene, err := world.NewScene(nil, func(name string) (*world.Map, error) {
 		if name != "grove" {
 			return nil, fmt.Errorf("map %q not found", name)
@@ -147,7 +164,7 @@ func newGrove(t *testing.T) *grove {
 	}
 	snail := critter.Species{ID: "snail", Habitat: "meadow", Likes: "cookie", Rarity: critter.Common}
 	scene.AddWildCritters([]critter.Species{snail}, rand.New(rand.NewPCG(7, 0)))
-	g := &grove{t: t, stack: engine.NewStack(scene), scene: scene, session: play}
+	g := &grove{t: t, stack: engine.NewStack(scene), scene: scene, session: play, sounds: sounds}
 	snack.stack, snack.scene = g.stack, scene
 	play.Bus().Subscribe(func(e quest.Event) {
 		if e.Kind == quest.Befriended {
@@ -194,6 +211,60 @@ func (g *grove) offer(i int) {
 	}
 }
 
+// pawForBounce paws the snail in front of the critter, checks Follow the
+// Bounce opened, and waits three seconds, long enough for the whole sequence
+// to be shown. It returns the sequence as the flowers' notes played it.
+func (g *grove) pawForBounce() [3]int {
+	g.t.Helper()
+	*g.sounds = nil
+	g.tick(engine.Input{Paw: true})
+	if !g.stack.Overlaid() {
+		g.t.Fatal("no overlay after pawing the snail; want Follow the Bounce open")
+	}
+	for range 180 {
+		g.tick(engine.Input{})
+	}
+	var seq [3]int
+	if len(*g.sounds) != len(seq) {
+		g.t.Fatalf("sounds while the overlay opened = %v; want Follow the Bounce showing three flowers' notes", *g.sounds)
+	}
+	for i, name := range *g.sounds {
+		if seq[i] = slices.Index(minigame.BounceNotes[:], name); seq[i] < 0 {
+			g.t.Fatalf("sounds while the overlay opened = %v; want Follow the Bounce showing three flowers' notes", *g.sounds)
+		}
+	}
+	return seq
+}
+
+// press taps flower i of Follow the Bounce.
+func (g *grove) press(i int) {
+	g.t.Helper()
+	flower := minigame.LayoutBounce(screenW, screenH, 1).Flowers[i]
+	g.tick(engine.Input{Tap: true, TapAt: flower.Min.Add(flower.Max).Scale(0.5)})
+}
+
+// pressWrong taps a flower other than right, then waits four seconds, long
+// enough for the mistake and the sequence shown again.
+func (g *grove) pressWrong(right int) {
+	g.t.Helper()
+	g.press((right + 1) % 3)
+	for range 240 {
+		g.tick(engine.Input{})
+	}
+}
+
+// winBounce paws the snail, repeats the sequence Follow the Bounce shows, and
+// waits two seconds, longer than the cheer.
+func (g *grove) winBounce() {
+	g.t.Helper()
+	for _, flower := range g.pawForBounce() {
+		g.press(flower)
+	}
+	for range 120 {
+		g.tick(engine.Input{})
+	}
+}
+
 // wildCritters returns how many wild critters the scene has, as its debug
 // lines show.
 func (g *grove) wildCritters() int {
@@ -215,7 +286,7 @@ const (
 	nutIcon
 )
 
-func TestSnackTime_PickingThePawedCrittersSnackBefriendsItAndUnlocksItsSticker_AgainAndAgain(t *testing.T) {
+func TestSnackTime_PickingThePawedCrittersSnackBefriendsItAndUnlocksItsSticker_ThenFollowTheBounceBefriendsItAgain(t *testing.T) {
 	g := newGrove(t)
 	if err := g.session.Inventory().Add("cookie", 1); err != nil {
 		t.Fatalf("Add cookie: %v", err)
@@ -240,15 +311,87 @@ func TestSnackTime_PickingThePawedCrittersSnackBefriendsItAndUnlocksItsSticker_A
 		t.Errorf("%d cookies after offering one; want the 1 carried, nothing used up", n)
 	}
 
-	// An already befriended snail is met again like any other.
-	g.pawSnail()
-	g.offer(cookieIcon)
+	// An already befriended snail is met again with Follow the Bounce.
+	before := g.session.Inventory().Snapshot()
+	g.winBounce()
 
+	if g.stack.Overlaid() {
+		t.Fatal("Follow the Bounce still open two seconds after the win; want it closed after the cheer")
+	}
 	if got := g.session.Inventory().Stickers(); !slices.Equal(got, []string{"snail"}) {
 		t.Errorf("stickers after befriending the snail twice = %v; want still one snail sticker", got)
 	}
 	if !slices.Equal(g.befriended, []string{"snail", "snail"}) {
 		t.Errorf("Befriended events after befriending the snail twice = %v; want two for snail", g.befriended)
+	}
+	if after := g.session.Inventory().Snapshot(); !reflect.DeepEqual(after, before) {
+		t.Errorf("inventory after winning Follow the Bounce = %+v; want it unchanged, %+v", after, before)
+	}
+	if n := g.wildCritters(); n != 1 {
+		t.Errorf("%d wild critters after winning Follow the Bounce; want the snail still on the map", n)
+	}
+}
+
+func TestFollowTheBounce_WrongFlowersAndLeavingGiveNothingTakeNothingAndKeepTheCritter(t *testing.T) {
+	tests := []struct {
+		name    string
+		catalog string
+	}{
+		{"the shop's three snacks", shopCatalog},
+		// Follow the Bounce needs no snacks, so it opens even where Snack
+		// Time could not.
+		{"a catalog with only two snacks", twoSnackCatalog},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			g := newGroveWith(t, tc.catalog, nil)
+			g.session.UnlockSticker("snail")
+			if err := g.session.Inventory().Add("berry", 2); err != nil {
+				t.Fatalf("Add berry: %v", err)
+			}
+			before := g.session.Inventory().Snapshot()
+
+			seq := g.pawForBounce()
+			g.pressWrong(seq[0])
+			g.press(seq[0])
+			g.pressWrong(seq[1])
+			g.tick(engine.Input{Menu: true})
+
+			if g.stack.Overlaid() {
+				t.Fatal("Follow the Bounce still open after Menu; want it closed")
+			}
+			if len(g.befriended) != 0 {
+				t.Errorf("Befriended events after leaving Follow the Bounce = %v; want none", g.befriended)
+			}
+			if after := g.session.Inventory().Snapshot(); !reflect.DeepEqual(after, before) {
+				t.Errorf("inventory after leaving Follow the Bounce = %+v; want it unchanged, %+v", after, before)
+			}
+			if n := g.wildCritters(); n != 1 {
+				t.Errorf("%d wild critters after leaving Follow the Bounce; want the snail still on the map", n)
+			}
+		})
+	}
+}
+
+func TestFollowTheBounce_WinningItMovesOnABefriendStepAcceptedAfterTheSpeciesWasFirstBefriended(t *testing.T) {
+	def, err := quest.Parse([]byte(`{
+		"id": "snail_friend", "giver": "granny", "title": {"en": "Snail Friend"},
+		"steps": [{"type": "befriend", "critter": "snail"}, {"type": "talk", "npc": "granny"}]
+	}`))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	g := newGroveWith(t, shopCatalog, []quest.Definition{def})
+	g.pawSnail()
+	g.offer(cookieIcon)
+	if err := g.session.Log().Start("snail_friend"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+
+	g.winBounce()
+
+	if step, _, _, ok := g.session.Log().Progress("snail_friend"); !ok || step != 1 {
+		t.Errorf("snail_friend at step %d (ok %v) after winning Follow the Bounce; want step 1, the talk", step, ok)
 	}
 }
 

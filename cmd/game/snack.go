@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"math/rand/v2"
 
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
@@ -14,14 +15,20 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/world"
 )
 
-// snacker opens Snack Time as an overlay on the scene stack when the critter
-// paws a wild critter, and applies how the round ends: a befriended critter
+// snacker opens a mini-game as an overlay on the scene stack when the critter
+// paws a wild critter, and applies how the round ends. A critter whose
+// species is not yet befriended is met with Snack Time: befriended, it
 // unlocks its species' sticker in the session and is cheered with hearts and
-// sparkles in the world, and a critter that hops off leaves the scene.
+// sparkles in the world, and a critter that hops off leaves the scene. A
+// critter whose species is already befriended is met with Follow the Bounce:
+// a win befriends it once more, which gives nothing new, and cheers it in the
+// world; a mistake or leaving changes nothing.
 type snacker struct {
 	font    *text.GoTextFaceSource
 	catalog *inventory.Catalog
 	session *session.Session
+	// rng draws the flower sequence of each round of Follow the Bounce.
+	rng *rand.Rand
 	// sounds plays the overlay's sound effects; nil is silent.
 	sounds minigame.Sounds
 	// stack and scene are filled in once the scene exists, as for the
@@ -30,15 +37,30 @@ type snacker struct {
 	scene *world.Scene
 }
 
-// encounter is the world's wild encounter sink: it pushes a round of Snack
-// Time with the pawed critter, offering snackChoices. Nothing is taken from
-// the inventory, so it opens whatever the critter carries, and it opens again
-// for a critter whose species is already befriended. When the round ends
-// befriended, the critter's species is befriended in the session and the
-// scene cheers the critter, the hearts and sparkles playing once Snack Time
-// closes; when it hops off, the critter leaves the scene. A catalog that
-// cannot give three snacks is logged and opens nothing.
+// encounter is the world's wild encounter sink. When the session holds the
+// sticker of the pawed critter's species, it pushes a round of Follow the
+// Bounce with it: a win befriends the species in the session again, which
+// unlocks and gives nothing but still counts for a befriend quest step, and
+// the scene cheers the critter; a mistake or Menu leaves the critter and the
+// inventory as they were.
+//
+// Otherwise it pushes a round of Snack Time with the pawed critter, offering
+// snackChoices. Nothing is taken from the inventory, so it opens whatever the
+// critter carries. When the round ends befriended, the critter's species is
+// befriended in the session and the scene cheers the critter; when it hops
+// off, the critter leaves the scene. A catalog that cannot give three snacks
+// is logged and opens nothing.
+//
+// The scene is paused under either overlay, so the cheer, or the critter
+// leaving, plays once the overlay closes.
 func (s *snacker) encounter(e world.WildEncounter) {
+	if s.session.Inventory().HasSticker(e.Species.ID) {
+		s.stack.Push(minigame.NewFollowTheBounce(s.font, e.Species, s.rng, s.sounds, func() {
+			s.session.Befriend(e.Species.ID, nil, "")
+			s.scene.CheerWildCritter(e.ID)
+		}))
+		return
+	}
 	snacks, err := snackChoices(e.Species, s.catalog)
 	if err != nil {
 		log.Printf("snack time with %q: %v", e.Species.ID, err)
