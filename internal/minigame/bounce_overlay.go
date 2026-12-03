@@ -24,6 +24,11 @@ const (
 	bounceHopTime = 0.4
 )
 
+// BounceNotes are the sound effects of the flowers, by flower, by name in
+// assets/audio/sfx: a flower's note plays each time it starts bouncing while
+// the sequence is shown, and when it is pressed right.
+var BounceNotes = [BounceFlowers]string{"bounce_low", "bounce_mid", "bounce_high"}
+
 // BouncePhase is what the Follow the Bounce overlay is showing.
 type BouncePhase int
 
@@ -73,6 +78,10 @@ type FollowTheBounce struct {
 	// otherwise; hopTime is how long it has bounced, in seconds.
 	hopped  int
 	hopTime float64
+	// sounded is the step of the sequence whose note played last while the
+	// sequence is shown, and -1 before the first; it is reset each time the
+	// sequence is shown again.
+	sounded int
 	// lastMoveX is the sign of Move.X on the previous tick, so holding a
 	// direction moves the highlight only once. It is kept while the sequence
 	// is shown too, so a direction already held when the overlay opened, or
@@ -97,6 +106,7 @@ func NewFollowTheBounce(font *text.GoTextFaceSource, sp *critter.Species, rng *r
 		phase:     BounceShowing,
 		highlight: BounceFlowers / 2,
 		hopped:    -1,
+		sounded:   -1,
 	}
 	if font != nil {
 		b.nameFace = engine.NewFace(font, nameSize, nameWeight)
@@ -125,6 +135,17 @@ func (b *FollowTheBounce) ShownFlower() int {
 // through its bounce it is, from 0 to 1, or -1 in the pauses between flowers
 // and in the other phases.
 func (b *FollowTheBounce) shown() (flower int, p float64) {
+	step, p := b.shownStep()
+	if step < 0 {
+		return -1, 0
+	}
+	return b.rules.Sequence()[step], p
+}
+
+// shownStep returns the step of the sequence whose flower is bouncing while
+// the sequence is shown and how far through its bounce it is, from 0 to 1,
+// or -1 in the pauses between flowers and in the other phases.
+func (b *FollowTheBounce) shownStep() (step int, p float64) {
 	if b.done || b.phase != BounceShowing {
 		return -1, 0
 	}
@@ -132,12 +153,12 @@ func (b *FollowTheBounce) shown() (flower int, p float64) {
 	if t < 0 {
 		return -1, 0
 	}
-	step := int(t / (bounceStepTime + bouncePause))
+	step = int(t / (bounceStepTime + bouncePause))
 	in := t - float64(step)*(bounceStepTime+bouncePause)
 	if step >= BounceSteps || in >= bounceStepTime {
 		return -1, 0
 	}
-	return b.rules.Sequence()[step], in / bounceStepTime
+	return step, in / bounceStepTime
 }
 
 // Done reports whether the overlay has closed, after the cheer or on Menu.
@@ -162,6 +183,7 @@ func (b *FollowTheBounce) Update(f engine.Frame) error {
 	}
 	if b.phase != BounceRepeating {
 		b.run(f.DT)
+		b.soundShown()
 		return nil
 	}
 
@@ -208,9 +230,21 @@ func (b *FollowTheBounce) run(dt float64) {
 		b.phase = BounceRepeating
 	case BounceOops:
 		b.phase = BounceShowing
+		b.sounded = -1
 	default:
 		b.done = true
 	}
+}
+
+// soundShown plays the note of the flower shown, on the tick it starts
+// bouncing.
+func (b *FollowTheBounce) soundShown() {
+	step, _ := b.shownStep()
+	if step < 0 || step == b.sounded {
+		return
+	}
+	b.sounded = step
+	b.play(BounceNotes[b.rules.Sequence()[step]])
 }
 
 // runHop counts dt seconds of the bounce of the flower pressed right last,
@@ -225,8 +259,8 @@ func (b *FollowTheBounce) runHop(dt float64) {
 	}
 }
 
-// press presses flower i and reacts to it: a right flower bounces, a wrong
-// one starts the oops.
+// press presses flower i and reacts to it: a right flower bounces and plays
+// its note, a wrong one starts the oops.
 func (b *FollowTheBounce) press(i int) {
 	b.highlight = i
 	result := b.rules.Press(i)
@@ -239,6 +273,7 @@ func (b *FollowTheBounce) press(i int) {
 		return
 	}
 	b.hopped, b.hopTime = i, 0
+	b.play(BounceNotes[i])
 	if result == BounceWon {
 		b.phase = BounceCheering
 		b.elapsed = 0

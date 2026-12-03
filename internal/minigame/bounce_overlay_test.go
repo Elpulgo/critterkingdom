@@ -3,6 +3,7 @@ package minigame_test
 import (
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -23,6 +24,10 @@ const (
 	pauseTicks  = 15
 	showTicks   = leadInTicks + 3*stepTicks + 2*pauseTicks
 )
+
+// flowerNotes is the sound effect of each flower, left to right: low, middle
+// and high.
+var flowerNotes = [3]string{"bounce_low", "bounce_mid", "bounce_high"}
 
 // bounceRound is a Follow the Bounce overlay, with what it played and how
 // often it reported a win.
@@ -155,6 +160,72 @@ func TestFollowTheBounce_ShowsTheSequenceOneFlowerAtATimeInOrderThenWaitsForTheC
 	}
 }
 
+func TestFollowTheBounce_EachFlowerPlaysItsNoteWhenItStartsBouncingAndWhenPressedRight(t *testing.T) {
+	cases := []struct {
+		name string
+		// fits picks the sequence the round is played with.
+		fits func(seq [3]int) bool
+	}{
+		{"three different flowers", func(seq [3]int) bool { return seq[0] != seq[1] && seq[1] != seq[2] && seq[0] != seq[2] }},
+		{"the same flower twice in a row", func(seq [3]int) bool { return seq[0] == seq[1] && seq[1] != seq[2] }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var r *bounceRound
+			for seed := uint64(1); seed < 1000 && r == nil; seed++ {
+				if c := newBounceRound(seed); tc.fits(c.Sequence()) {
+					r = c
+				}
+			}
+			if r == nil {
+				t.Fatalf("no seed gives such a sequence")
+			}
+			seq := r.Sequence()
+			// wantNotes is what showing seq plays, tick by tick: each
+			// step's note on the tick its flower starts bouncing.
+			wantNotes := func() []string {
+				var want []string
+				for i, fl := range wantShowing(seq) {
+					if fl >= 0 && (i == 0 || wantShowing(seq)[i-1] != fl) {
+						want = append(want, flowerNotes[fl])
+					} else {
+						want = append(want, "")
+					}
+				}
+				return want
+			}()
+			// listen runs the showing and returns the sound played on each
+			// tick, "" where none is.
+			listen := func() []string {
+				var got []string
+				for range showTicks {
+					r.sounds.names = nil
+					r.step(t, engine.Input{})
+					got = append(got, strings.Join(r.sounds.names, "+"))
+				}
+				return got
+			}
+
+			if got := listen(); !slices.Equal(got, wantNotes) {
+				t.Fatalf("sounds tick by tick =\n%q\nwant\n%q", got, wantNotes)
+			}
+
+			r.sounds.names = nil
+			r.tapFlowers(t, seq[0])
+			if want := []string{flowerNotes[seq[0]]}; !slices.Equal(r.sounds.names, want) {
+				t.Errorf("sounds of a right press = %v, want %v", r.sounds.names, want)
+			}
+
+			// After a mistake the sequence is shown again with its notes.
+			r.tapFlowers(t, otherFlower(seq[1]))
+			r.wait(t, giggleTicks)
+			if got := listen(); !slices.Equal(got, wantNotes) {
+				t.Errorf("sounds tick by tick when shown again =\n%q\nwant\n%q", got, wantNotes)
+			}
+		})
+	}
+}
+
 func TestFollowTheBounce_InputWhileTheSequenceIsShownIsIgnored(t *testing.T) {
 	cases := []struct {
 		name string
@@ -169,6 +240,7 @@ func TestFollowTheBounce_InputWhileTheSequenceIsShownIsIgnored(t *testing.T) {
 			r := newBounceRound(7)
 			seq := r.Sequence()
 			r.wait(t, leadInTicks+stepTicks/2)
+			r.sounds.names = nil
 
 			r.step(t, tc.in(seq))
 
@@ -205,12 +277,13 @@ func TestFollowTheBounce_RepeatingTheSequenceWinsReportsItOnceAndClosesAfterTheC
 	if r.wins != 0 {
 		t.Fatalf("wins after two of three flowers = %d, want 0", r.wins)
 	}
+	r.sounds.names = nil
 	r.tapFlowers(t, seq[2])
 
 	if r.wins != 1 {
 		t.Fatalf("wins after the third flower = %d, want 1", r.wins)
 	}
-	if want := []string{"hearts"}; !slices.Equal(r.sounds.names, want) {
+	if want := []string{flowerNotes[seq[2]], "hearts"}; !slices.Equal(r.sounds.names, want) {
 		t.Errorf("sounds = %v, want %v", r.sounds.names, want)
 	}
 	if got := r.Phase(); got != minigame.BounceCheering {
@@ -310,6 +383,7 @@ func TestFollowTheBounce_LeftRightAndPawPressTheHighlightedFlower(t *testing.T) 
 			for range showTicks {
 				r.step(t, tc.held)
 			}
+			r.sounds.names = nil
 			for _, in := range tc.moves {
 				r.step(t, in)
 			}
@@ -319,8 +393,8 @@ func TestFollowTheBounce_LeftRightAndPawPressTheHighlightedFlower(t *testing.T) 
 			if got := r.Phase(); got != minigame.BounceRepeating {
 				t.Errorf("phase = %v, want BounceRepeating: flower %d, the first of the sequence, pressed right", got, tc.flower)
 			}
-			if len(r.sounds.names) != 0 {
-				t.Errorf("sounds = %v, want no mistake", r.sounds.names)
+			if want := []string{flowerNotes[tc.flower]}; !slices.Equal(r.sounds.names, want) {
+				t.Errorf("sounds = %v, want only the note of flower %d, no mistake", r.sounds.names, tc.flower)
 			}
 		})
 	}
@@ -395,6 +469,7 @@ func TestFollowTheBounce_TapsOutsideTheFlowersDoNothing(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newBounceRound(7)
 			r.wait(t, showTicks)
+			r.sounds.names = nil
 
 			r.step(t, engine.Input{Tap: true, TapAt: tc.at})
 			r.wait(t, endTicks)
