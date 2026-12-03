@@ -11,7 +11,9 @@ import (
 // the player carries, which map items were picked up, and which puzzles were
 // solved, key doors unlocked and brambles cut. It is a plain JSON value meant
 // to be embedded in a save game (solved, opened and cut are left out while
-// empty, so a save from before they existed reads as none of them):
+// empty, so a save from before they existed reads as none of them). The worn
+// hat travels in the inventory's "hat" key, likewise left out while no hat is
+// worn, so a save from before hats loads bare-headed:
 //
 //	{"quests": {"quests": {"berry_pie": {"status": "active", "count": 2}}},
 //	 "inventory": {"items": {"berry": 2}, "stickers": null, "companion": "", "weapons": null},
@@ -46,8 +48,9 @@ func (s *Session) Snapshot() State {
 // Restore returns a playthrough over the quest definitions defs and the item
 // catalog standing where state says, with the quest log listening on a new
 // bus. It refuses a state the game data cannot hold — an unknown quest
-// status, a quest step or counter out of range, an item id not in the catalog
-// or a negative item count — and then returns no session. A picked item,
+// status, a quest step or counter out of range, an item id not in the catalog,
+// a negative item count or a worn hat that is not a held hat — and then
+// returns no session. A picked item,
 // solved puzzle, opened door or cut bramble listed more than once is kept
 // once. The session copies state, so later changes to
 // state do not show in it.

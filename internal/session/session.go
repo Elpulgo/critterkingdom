@@ -151,8 +151,9 @@ func (s *Session) OnChange(fn func(quest.Change)) {
 // weapon GrantWeapon newly grants, once per item Give hands over (after any
 // quest.Change it causes), once per sticker Befriend newly unlocks
 // together with its rewards (after any quest.Change they cause), once per
-// bramble CutBramble newly cuts, and once per change of companion through
-// SetCompanion or ClearCompanion; each
+// bramble CutBramble newly cuts, once per change of companion through
+// SetCompanion or ClearCompanion, and once per change of worn hat through
+// WearHat or TakeOffHat; each
 // time after the change is in place, so a Snapshot taken in fn shows it.
 func (s *Session) OnSavePoint(fn func()) {
 	s.onSaves = append(s.onSaves, fn)
@@ -449,6 +450,37 @@ func (s *Session) ClearCompanion() {
 // registered species.
 func (s *Session) Companion() (string, bool) {
 	return s.inv.Companion()
+}
+
+// WearHat puts the held hat itemID on the critter, replacing any hat worn
+// before. An item that is not a hat (wrapping inventory.ErrNotAHat) or a hat
+// the player holds none of (wrapping inventory.ErrNotEnough) is an error and
+// changes nothing. It reaches a save point only when the worn hat changes;
+// wearing the hat already worn changes nothing.
+func (s *Session) WearHat(itemID string) error {
+	if s.inv.Hat() == itemID && itemID != "" {
+		return nil
+	}
+	if err := s.inv.Wear(itemID); err != nil {
+		return fmt.Errorf("wear hat: %w", err)
+	}
+	s.savePoint()
+	return nil
+}
+
+// TakeOffHat leaves the critter bare-headed; the hat stays held. It reaches
+// a save point only when a hat was worn.
+func (s *Session) TakeOffHat() {
+	if s.inv.Hat() == "" {
+		return
+	}
+	s.inv.TakeOffHat()
+	s.savePoint()
+}
+
+// Hat returns the item id of the worn hat; "" when the critter wears none.
+func (s *Session) Hat() string {
+	return s.inv.Hat()
 }
 
 // Picked returns the keys of the map items picked up this playthrough,

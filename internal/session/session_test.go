@@ -973,3 +973,57 @@ func TestSession_ABossRewardIsInPlaceWithItsStickerAtEverySavePointAndCountsForT
 		}
 	}
 }
+
+// hatCatalogJSON holds two hats and an item that is not one.
+const hatCatalogJSON = `[
+	{"id": "berry", "name": {"en": "Berry", "sv": "Bär"}, "icon": "berry"},
+	{"id": "glow_hat", "name": {"en": "Glow Hat", "sv": "Lysmössa"}, "icon": "glow_hat", "hat": true},
+	{"id": "leaf_crown", "name": {"en": "Leaf Crown", "sv": "Lövkrona"}, "icon": "leaf_crown", "hat": true}
+]`
+
+func TestSession_WearingOrTakingOffAHatIsASavePointOnlyWhenWhatIsWornChanges(t *testing.T) {
+	catalog, err := inventory.ParseCatalog([]byte(hatCatalogJSON))
+	if err != nil {
+		t.Fatalf("ParseCatalog: %v", err)
+	}
+	s := session.New(nil, catalog)
+	for _, id := range []string{"berry", "glow_hat", "leaf_crown"} {
+		if err := s.Give(id); err != nil {
+			t.Fatalf("Give(%s): %v", id, err)
+		}
+	}
+	// Each save point keeps the hat a save taken right then would hold.
+	var saves []string
+	s.OnSavePoint(func() { saves = append(saves, s.Snapshot().Inventory.Hat) })
+
+	steps := []struct {
+		name      string
+		do        func() error
+		wantErr   error
+		wantSaves []string // the worn hat each save point saw
+		wantHat   string
+	}{
+		{"wearing a held hat", func() error { return s.WearHat("glow_hat") }, nil, []string{"glow_hat"}, "glow_hat"},
+		{"wearing the same hat again", func() error { return s.WearHat("glow_hat") }, nil, nil, "glow_hat"},
+		{"wearing another held hat", func() error { return s.WearHat("leaf_crown") }, nil, []string{"leaf_crown"}, "leaf_crown"},
+		{"wearing an item that is not a hat", func() error { return s.WearHat("berry") }, inventory.ErrNotAHat, nil, "leaf_crown"},
+		{"taking the hat off", func() error { s.TakeOffHat(); return nil }, nil, []string{""}, ""},
+		{"taking off with no hat worn", func() error { s.TakeOffHat(); return nil }, nil, nil, ""},
+	}
+	for _, st := range steps {
+		saves = nil
+		err := st.do()
+		if st.wantErr == nil && err != nil {
+			t.Errorf("%s: error %v, want nil", st.name, err)
+		}
+		if st.wantErr != nil && !errors.Is(err, st.wantErr) {
+			t.Errorf("%s: error %v, want one wrapping %v", st.name, err, st.wantErr)
+		}
+		if !slices.Equal(saves, st.wantSaves) {
+			t.Errorf("%s: save points saw hats %q, want %q", st.name, saves, st.wantSaves)
+		}
+		if got := s.Hat(); got != st.wantHat {
+			t.Errorf("%s: Hat() = %q, want %q", st.name, got, st.wantHat)
+		}
+	}
+}

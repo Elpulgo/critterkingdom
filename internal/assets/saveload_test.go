@@ -2,6 +2,7 @@ package assets_test
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/Elpulgo/critterkingdom/internal/assets"
@@ -177,5 +178,58 @@ func TestSaveLoad_BothShippedQuestsPlayOnToDoneAfterLoading(t *testing.T) {
 	}
 	if !reflect.DeepEqual(p.completed, want) {
 		t.Errorf("Completed changes after loading = %+v, want %+v", p.completed, want)
+	}
+}
+
+func TestSaveLoad_TheWornHatComesBackAndASaveFromBeforeHatsLoadsBareHeaded(t *testing.T) {
+	tests := []struct {
+		name    string
+		wear    string // hat worn before saving; "" wears none
+		wantKey bool   // whether the encoded save holds a "hat" key
+	}{
+		{name: "a worn Glow Hat is worn again after loading", wear: "glow_hat", wantKey: true},
+		{name: "a save with no hat key loads with no hat worn", wear: "", wantKey: false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			p := newPlaythrough(t)
+			if err := p.s.Give("glow_hat"); err != nil {
+				t.Fatalf("Give(glow_hat): %v", err)
+			}
+			if tc.wear != "" {
+				if err := p.s.WearHat(tc.wear); err != nil {
+					t.Fatalf("WearHat(%s): %v", tc.wear, err)
+				}
+			}
+			pip := save.Critter{Name: "Pip", Species: "fox", Colour: "red"}
+			where := func() (string, geom.Vec) { return "village", geom.Vec{X: 40, Y: 60} }
+			data, err := save.Encode(save.Capture(pip, p.s, where))
+			if err != nil {
+				t.Fatalf("Encode: %v", err)
+			}
+			if got := strings.Contains(string(data), `"hat"`); got != tc.wantKey {
+				t.Fatalf("encoded save holds a \"hat\" key = %v, want %v:\n%s", got, tc.wantKey, data)
+			}
+
+			loaded, err := save.Decode(data)
+			if err != nil {
+				t.Fatalf("Decode: %v", err)
+			}
+			defs, err := assets.LoadQuests()
+			if err != nil {
+				t.Fatalf("LoadQuests: %v", err)
+			}
+			catalog, err := assets.LoadItems()
+			if err != nil {
+				t.Fatalf("LoadItems: %v", err)
+			}
+			restored, err := session.Restore(defs, catalog, loaded.Progress.Session)
+			if err != nil {
+				t.Fatalf("Restore: %v", err)
+			}
+			if got := restored.Hat(); got != tc.wear {
+				t.Errorf("Hat() after loading = %q, want %q", got, tc.wear)
+			}
+		})
 	}
 }
