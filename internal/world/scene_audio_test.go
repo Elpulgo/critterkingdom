@@ -119,3 +119,26 @@ func TestScene_ReportsWalkingOnlyOnTicksTheCritterMoved(t *testing.T) {
 		}
 	}
 }
+
+func TestScene_TheWandsSwingSoundsWandAndTheSticksStillSoundsSwing(t *testing.T) {
+	// Nothing stands in the hall: the wand's sparkle fades at the end of its
+	// range without a sound.
+	tests := []struct {
+		name   string
+		weapon Option
+		want   []string
+	}{
+		{"wand", wand, []string{"tick 1: wand"}},
+		{"stick", WithSparkle(func() bool { return false }), []string{"tick 1: swing"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a := &recordingAudio{}
+			s := newSparkleScene(t, sparkleHall, []Option{tt.weapon, WithAudio(a)})
+
+			if got := soundTicks(t, s, a, swingFrames...); !slices.Equal(got, tt.want) {
+				t.Errorf("sounds played = %q; want %q", got, tt.want)
+			}
+		})
+	}
+}

@@ -45,6 +45,9 @@ const (
 	defaultSwingDamage = 1
 	// swingSound is the sound effect played on the tick a swing starts.
 	swingSound = "swing"
+	// wandSound is the sound effect played instead of swingSound on the
+	// tick a swing that shoots a sparkle starts.
+	wandSound = "wand"
 	// hitSound is the sound effect played on a tick a swing hits at least
 	// one enemy.
 	hitSound = "hit_pop"
@@ -471,7 +474,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 	}
 	if rendering || s.uiImages != nil {
-		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/star_64", "icons/stick_64", "icons/speech_32", "icons/heart_64", "petal_full", "petal_empty"); err != nil {
+		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/star_64", "icons/stick_64", "icons/wand_64", "icons/speech_32", "icons/heart_64", "petal_full", "petal_empty"); err != nil {
 			return nil, fmt.Errorf("world UI art: %w", err)
 		}
 		for _, id := range slices.Sorted(maps.Keys(s.itemSprites)) {
@@ -1522,15 +1525,18 @@ func (s *Scene) swingTargetInFront() bool {
 // startSwing swings the stick along dir, with no enemy hit by it yet, and
 // plays swingSound, unless a swing is under way. When WithSparkle says the
 // swing shoots (see shootsSparkle), it launches a sparkle from the swing's
-// origin along the swing, and the swing box hits no enemy.
+// origin along the swing and plays wandSound instead, and the swing box hits
+// no enemy.
 func (s *Scene) startSwing(dir geom.Vec) {
 	if s.player.Swing(dir) {
 		s.swingHit = s.swingHit[:0]
 		s.swingShot = s.shootsSparkle()
+		sound := swingSound
 		if s.swingShot {
 			s.launchSparkle()
+			sound = wandSound
 		}
-		s.playSound(swingSound)
+		s.playSound(sound)
 	}
 }
 
@@ -2264,6 +2270,8 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 			tp := s.thrown
 			drawPotShadow(&s.pen, tp.pos.X, tp.pos.Y)
 			drawPot(&s.pen, tp.pos.X, tp.pos.Y-carryLift*(1-tp.flown/throwRange))
+		case actorSparkle:
+			s.drawSparkleShot(s.sparkles[a.i].pos)
 		case actorCarried:
 			drawPot(&s.pen, s.player.Pos.X, s.player.Pos.Y-carryLift)
 		case actorGate:
@@ -2309,6 +2317,8 @@ const (
 	actorContent
 	// actorThrown is the pot in flight.
 	actorThrown
+	// actorSparkle is a sparkle in flight.
+	actorSparkle
 	// actorCarried is the pot the critter carries over its head.
 	actorCarried
 	// actorDrop is a ground drop a defeated enemy left.
@@ -2321,9 +2331,9 @@ const (
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
 // s.wild, s.enemies, s.bosses, the objects of the props layer, the map's
-// items, checkpoint areas or puzzle pieces, the board's blocks, s.revealed
-// or s.drops (none for the critter, its companion and the pots it carries or
-// threw), and the Y of its feet.
+// items, checkpoint areas or puzzle pieces, the board's blocks, s.revealed,
+// s.drops or s.sparkles (none for the critter, its companion and the pots it
+// carries or threw), and the Y of its feet.
 type actor struct {
 	kind actorKind
 	i    int
@@ -2336,7 +2346,8 @@ type actor struct {
 // whatever stands lower in the view overlaps whatever stands behind it. A
 // prop's feet are the bottom edge of its rectangle, and a flat prop such as a
 // rug goes behind everything else; an item's or a ground drop's feet are its
-// position. Puzzle pieces are placed as appendPieces says. At the same Y an
+// position. Puzzle pieces, the pot in flight and the sparkles in flight are
+// placed as appendPieces says. At the same Y an
 // item or a drop is drawn over a prop or sunflower, a piece over those, a
 // character over all of them, the companion over the other characters and the
 // critter over the companion. The pot the critter carries comes right after
@@ -2423,7 +2434,8 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 // mushrooms, paintings, standing pots, closed doors, standing brambles and
 // the hearts and items lifted pots left behind stand up, with their feet at
 // the bottom edge of their cells. A lifted pot and a cut bramble are not
-// among them; the pot in flight is, with its feet at the point it flies at.
+// among them; the pot in flight is, with its feet at the point it flies at,
+// and so is every sparkle in flight.
 func (s *Scene) appendPieces(view geom.Rect) {
 	if s.board == nil || s.walls == nil || s.walls.TileSize <= 0 {
 		return
@@ -2469,6 +2481,11 @@ func (s *Scene) appendPieces(view geom.Rect) {
 	}
 	if s.thrown != nil && view.Inset(-potReach).Contains(s.thrown.pos) {
 		s.actors = append(s.actors, actor{kind: actorThrown, y: s.thrown.pos.Y})
+	}
+	for i, sp := range s.sparkles {
+		if view.Inset(-sparkleSize).Contains(sp.pos) {
+			s.actors = append(s.actors, actor{kind: actorSparkle, i: i, y: sp.pos.Y})
+		}
 	}
 }
 
