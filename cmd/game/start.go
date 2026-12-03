@@ -248,23 +248,27 @@ func weaponOptions(play *session.Session) []world.Option {
 	}
 }
 
+// weaponInUse returns the weapon in use among those play's inventory owns:
+// the newest in combat's weapon order, whatever order they were granted in.
+func weaponInUse(play *session.Session) string {
+	return combat.WeaponInUse(play.Inventory().Weapons())
+}
+
 // swingDamage returns the function the scene asks on each swing for its
-// damage: that of the newest weapon play's inventory owns, read anew each
-// time so a weapon granted during play applies at once.
+// damage: that of the weapon in use (weaponInUse), read anew each time so a
+// weapon granted during play applies at once.
 func swingDamage(play *session.Session) func() int {
 	return func() int {
-		weapon, _ := play.Inventory().Weapon()
-		return combat.WeaponDamage(weapon)
+		return combat.WeaponDamage(weaponInUse(play))
 	}
 }
 
 // shootsSparkle returns the function the scene asks on each swing whether it
-// shoots a sparkle: whether the newest weapon play's inventory owns is one
-// that shoots, such as the Sparkle Wand, read anew each time so a weapon
-// granted during play applies at once.
+// shoots a sparkle: whether the weapon in use (weaponInUse) is one that
+// shoots, such as the Sparkle Wand, read anew each time so a weapon granted
+// during play applies at once.
 func shootsSparkle(play *session.Session) func() bool {
 	return func() bool {
-		weapon, _ := play.Inventory().Weapon()
-		return combat.ShootsSparkle(weapon)
+		return combat.ShootsSparkle(weaponInUse(play))
 	}
 }

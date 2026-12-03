@@ -80,7 +80,7 @@ func TestBoss_BefriendingAGlowSeedBossGivesAGlowSeedAndItsOwnReward(t *testing.T
 			if _, max := scene.Petals(); max != combat.StartPetals+tc.petalRise {
 				t.Errorf("max petals = %d; want %d", max, combat.StartPetals+tc.petalRise)
 			}
-			if got, _ := play.Inventory().Weapon(); got != tc.weapon {
+			if got := weaponInUse(play); got != tc.weapon {
 				t.Errorf("weapon in use = %q; want %q", got, tc.weapon)
 			}
 		})
@@ -117,5 +117,21 @@ func TestBoss_BefriendingAGlowSeedBossAgainInTheSamePlaythroughGivesNoSecondRewa
 				t.Errorf("save points on the second befriending = %d; want 0", saves)
 			}
 		})
+	}
+}
+
+func TestBoss_BefriendingTheGrubAfterTheCrabKeepsTheSparkleWandInUse(t *testing.T) {
+	// The Crab's Grotto does not need the Glow Cave's light, so a player can
+	// earn the Sparkle Wand before the Grub's Sturdy Stick.
+	play := session.New(shippedContent(t))
+	befriendBossIn(t, play, "crabroom")
+
+	befriendGrub(t, play)
+
+	if got := weaponInUse(play); got != "sparkle_wand" {
+		t.Errorf("weapon in use = %q; want %q, never back to an older weapon", got, "sparkle_wand")
+	}
+	if !shootsSparkle(play)() {
+		t.Error("a swing shoots no sparkle; want the Sparkle Wand's sparkle")
 	}
 }
