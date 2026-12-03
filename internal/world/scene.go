@@ -45,6 +45,9 @@ const (
 	defaultSwingDamage = 1
 	// swingSound is the sound effect played on the tick a swing starts.
 	swingSound = "swing"
+	// wandSound is the sound effect played instead of swingSound on the
+	// tick a swing that shoots a sparkle starts.
+	wandSound = "wand"
 	// hitSound is the sound effect played on a tick a swing hits at least
 	// one enemy.
 	hitSound = "hit_pop"
@@ -187,8 +190,11 @@ type Scene struct {
 	// swingDamage, when set, is asked on each swing how many hit points it
 	// takes off each enemy it hits.
 	swingDamage func() int
-	onDefeat    func(combat.EnemyDefeated)
-	enemies     []*entity.Enemy
+	// shootSparkle, when set, is asked on each swing whether it shoots a
+	// sparkle instead of hitting with the swing box.
+	shootSparkle func() bool
+	onDefeat     func(combat.EnemyDefeated)
+	enemies      []*entity.Enemy
 	// rooms is the state of each of the map's rooms on this visit, in the
 	// order of Map.Rooms.
 	rooms []roomState
@@ -213,6 +219,9 @@ type Scene struct {
 	// swingHit holds the enemies the swing under way has already hit, so
 	// each takes at most one hit per swing.
 	swingHit []*entity.Enemy
+	// swingShot is whether the swing under way shot a sparkle; its swing box
+	// then hits nothing.
+	swingShot bool
 	// hitstop is how much of the hitstop started by a landed swing is left;
 	// while it is above zero Update skips the world step. pawHeld remembers a
 	// paw press made during the hitstop for the first tick after it.
@@ -307,6 +316,9 @@ type Scene struct {
 	// board drops them, and its pots stand again.
 	carrying bool
 	thrown   *thrownPot
+	// sparkles are the sparkles in flight, oldest first. A new board drops
+	// them, like the thrown pot, and so does the start of a nap.
+	sparkles []sparkleShot
 	// revealed holds what the pots lifted on the current board left on their
 	// cells, in the order they were lifted. It belongs to the board too: a
 	// new board forgets it, as its pots stand again.
@@ -462,7 +474,7 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 	}
 	if rendering || s.uiImages != nil {
-		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/star_64", "icons/stick_64", "icons/speech_32", "icons/heart_64", "petal_full", "petal_empty"); err != nil {
+		if err := engine.ValidateImages(s.uiImages, "star_full", "star_empty", "icons/star_64", "icons/stick_64", "icons/wand_64", "icons/speech_32", "icons/heart_64", "petal_full", "petal_empty"); err != nil {
 			return nil, fmt.Errorf("world UI art: %w", err)
 		}
 		for _, id := range slices.Sorted(maps.Keys(s.itemSprites)) {
@@ -785,6 +797,7 @@ func (s *Scene) buildBoard() {
 	s.pushTime = 0
 	s.carrying = false
 	s.thrown = nil
+	s.sparkles = s.sparkles[:0]
 	s.revealed = s.revealed[:0]
 	s.planned = false
 	s.reportSolved()
@@ -888,13 +901,17 @@ func (s *Scene) startCrossfade() {
 // sounds of a swing hit but no hitstop (see updateCompanionAssist); no
 // hazard ever acts on the companion. Each item picked up sparkles where it lay, each pot heart picked
 // up sends up hearts, and a boss befriended by a paw gets both (see pickUp,
-// pickUpRevealed and feedBoss). Every burst ages by f.DT every tick, and so
+// pickUpRevealed and feedBoss). A swing that shoots (see WithSparkle)
+// launches a sparkle instead of hitting with its box; each sparkle in flight
+// moves on every tick and lands its hit on the first enemy or fighting boss
+// it touches like a swing does (see flySparkles). Every burst ages by f.DT every tick, and so
 // does the crossfade a warp or a sleep starts (see followWarp and sleep). On
-// the tick a swing hits at least one enemy a hitstop of hitstopTime starts:
-// for the ticks it lasts the world step is skipped, so the game clock, the
-// critter, its swing, the enemies, bosses, villagers and wild critters hold
-// still, while the bursts and the crossfade keep ageing, the audio hears a
-// tick without walking and the camera follows the view size. A paw press
+// the tick a swing or a sparkle hits at least one enemy a hitstop of
+// hitstopTime starts: for the ticks it lasts the world step is skipped, so
+// the game clock, the critter, its swing, the sparkles, the enemies, bosses,
+// villagers and wild critters hold still, while the bursts and the
+// crossfade keep ageing, the audio hears a tick without walking and the
+// camera follows the view size. A paw press
 // during the hitstop is acted on in the first tick after it, and the pointer's
 // press state is left as it was, so a press made during the hitstop still
 // counts as one afterwards. It returns an error when that warp's target map or
@@ -973,7 +990,7 @@ func (s *Scene) Update(f engine.Frame) error {
 			s.villagerAnim[i].Update(f.DT, n.Pos != before)
 		}
 	}
-	s.updateEnemies(swinging)
+	s.updateEnemies(swinging, f.DT)
 	s.updateBosses(swinging)
 	s.updateCompanionAssist()
 	s.cheerOpenField()
@@ -1506,11 +1523,20 @@ func (s *Scene) swingTargetInFront() bool {
 }
 
 // startSwing swings the stick along dir, with no enemy hit by it yet, and
-// plays swingSound, unless a swing is under way.
+// plays swingSound, unless a swing is under way. When WithSparkle says the
+// swing shoots (see shootsSparkle), it launches a sparkle from the swing's
+// origin along the swing and plays wandSound instead, and the swing box hits
+// no enemy.
 func (s *Scene) startSwing(dir geom.Vec) {
 	if s.player.Swing(dir) {
 		s.swingHit = s.swingHit[:0]
-		s.playSound(swingSound)
+		s.swingShot = s.shootsSparkle()
+		sound := swingSound
+		if s.swingShot {
+			s.launchSparkle()
+			sound = wandSound
+		}
+		s.playSound(sound)
 	}
 }
 
@@ -1879,14 +1905,16 @@ func (s *Scene) TakeInteraction() (Interaction, bool) {
 
 // updateEnemies steps every enemy toward the critter, hits each enemy whose
 // hurt-box the swing box touches for the swing's damage (see
-// currentSwingDamage) when swinging is true and the swing has not hit it yet,
-// lets each hazard that touches the critter's hurt-box hit it for the enemy's
-// damage (see hurtCritter), and drops the enemies that have run off after
-// their defeat, rolling the drops of each enemy on the tick it is defeated
-// (see rollDrops). On a tick the swing hits at
-// least one enemy it plays hitSound once, and poofSound once as well when at
-// least one of them is defeated, and starts a hitstop of hitstopTime.
-func (s *Scene) updateEnemies(swinging bool) {
+// currentSwingDamage) when swinging is true, the swing shot no sparkle and
+// it has not hit the enemy yet, lets each hazard that touches the critter's
+// hurt-box hit it for the enemy's damage (see hurtCritter), drops the
+// enemies that have run off after their defeat, and then moves the sparkles
+// in flight on by dt seconds, each hitting the first enemy it touches (see
+// flySparkles). Swing and sparkle hits are landed alike (see hitEnemy). On a
+// tick a swing or a sparkle hits at least one enemy it plays hitSound once,
+// and poofSound once as well when at least one of them is defeated, and
+// starts a hitstop of hitstopTime.
+func (s *Scene) updateEnemies(swinging bool, dt float64) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
 	hit, defeated := false, false
@@ -1895,21 +1923,13 @@ func (s *Scene) updateEnemies(swinging bool) {
 	kept := s.enemies[:0]
 	for _, e := range s.enemies {
 		e.Update(s.player.Pos, s.walkable)
-		if swinging && !slices.Contains(s.swingHit, e) && combat.Overlap(e.HurtBox(), swing) {
-			wasDefeated := e.Defeated()
-			if e.Hit(damage) {
+		if swinging && !s.swingShot && !slices.Contains(s.swingHit, e) && combat.Overlap(e.HurtBox(), swing) {
+			h, d := s.hitEnemy(e, damage)
+			if h {
 				s.swingHit = append(s.swingHit, e)
-				hit = true
-				s.fx.add(burstPop, rectCenter(e.HurtBox()))
-				if e.Defeated() {
-					defeated = true
-					s.tickDefeats = append(s.tickDefeats, e)
-					s.fx.add(burstPoof, rectCenter(e.Box()))
-				}
 			}
-			if !wasDefeated && e.Defeated() {
-				s.rollDrops(e.Def().Drops, e.Pos)
-			}
+			hit = hit || h
+			defeated = defeated || d
 		}
 		for _, h := range e.Hazards() {
 			if combat.Overlap(h, hurt) {
@@ -1922,6 +1942,9 @@ func (s *Scene) updateEnemies(swinging bool) {
 	}
 	clear(s.enemies[len(kept):])
 	s.enemies = kept
+	h, d := s.flySparkles(dt)
+	hit = hit || h
+	defeated = defeated || d
 	if hit {
 		s.playSound(hitSound)
 		s.hitstop = hitstopTime
@@ -1929,6 +1952,26 @@ func (s *Scene) updateEnemies(swinging bool) {
 	if defeated {
 		s.playSound(poofSound)
 	}
+}
+
+// hitEnemy hits e for damage, as a swing or a sparkle does, and reports
+// whether the hit landed and whether it defeated e. A landed hit pops at e's
+// hurt-box; a defeat also poofs, joins tickDefeats and rolls e's drops (see
+// rollDrops).
+func (s *Scene) hitEnemy(e *entity.Enemy, damage int) (hit, defeated bool) {
+	// Hit lands on no enemy already defeated, so a defeat seen after a
+	// landed hit is new.
+	if !e.Hit(damage) {
+		return false, false
+	}
+	s.fx.add(burstPop, rectCenter(e.HurtBox()))
+	if !e.Defeated() {
+		return true, false
+	}
+	s.tickDefeats = append(s.tickDefeats, e)
+	s.fx.add(burstPoof, rectCenter(e.Box()))
+	s.rollDrops(e.Def().Drops, e.Pos)
+	return true, true
 }
 
 // currentSwingDamage returns how many hit points a swing takes off each
@@ -1955,22 +1998,24 @@ func (s *Scene) hurtCritter(damage int) {
 	s.fx.add(burstPop, rectCenter(s.player.HurtBox()))
 	if s.health.Napping() {
 		s.napAt = s.now()
+		s.sparkles = s.sparkles[:0]
 	}
 	s.playSound(hurtSound)
 }
 
 // updateBosses steps every boss toward the critter, hits each boss whose
 // hurt-box the swing box touches for the swing's damage when swinging is
-// true (a boss takes a hit only while it sulks, loses exactly one star
-// whatever the damage, and the hit ends the sulk, so a swing lands at most
-// once), and lets each hazard touching the critter's
-// hurt-box hit it for combat.GrubDamage (see hurtCritter).
+// true and the swing shot no sparkle (a boss takes a hit only while it
+// sulks, loses exactly one star whatever the damage, and the hit ends the
+// sulk, so a swing lands at most once; a sparkle swing's hits on bosses are
+// the sparkle's, see flySparkles), and lets each hazard touching the
+// critter's hurt-box hit it for combat.GrubDamage (see hurtCritter).
 func (s *Scene) updateBosses(swinging bool) {
 	hurt := s.player.HurtBox()
 	swing := s.player.SwingBox()
 	for _, b := range s.bosses {
 		b.actor.Update(s.player.Pos, s.walkable)
-		if swinging && combat.Overlap(b.actor.HurtBox(), swing) {
+		if swinging && !s.swingShot && combat.Overlap(b.actor.HurtBox(), swing) {
 			b.actor.Hit(s.currentSwingDamage())
 		}
 		for _, h := range b.actor.Hazards() {
@@ -2225,6 +2270,8 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 			tp := s.thrown
 			drawPotShadow(&s.pen, tp.pos.X, tp.pos.Y)
 			drawPot(&s.pen, tp.pos.X, tp.pos.Y-carryLift*(1-tp.flown/throwRange))
+		case actorSparkle:
+			s.drawSparkleShot(s.sparkles[a.i].pos)
 		case actorCarried:
 			drawPot(&s.pen, s.player.Pos.X, s.player.Pos.Y-carryLift)
 		case actorGate:
@@ -2270,6 +2317,8 @@ const (
 	actorContent
 	// actorThrown is the pot in flight.
 	actorThrown
+	// actorSparkle is a sparkle in flight.
+	actorSparkle
 	// actorCarried is the pot the critter carries over its head.
 	actorCarried
 	// actorDrop is a ground drop a defeated enemy left.
@@ -2282,9 +2331,9 @@ const (
 
 // actor is one thing in the draw order: its kind, its index in s.npcs,
 // s.wild, s.enemies, s.bosses, the objects of the props layer, the map's
-// items, checkpoint areas or puzzle pieces, the board's blocks, s.revealed
-// or s.drops (none for the critter, its companion and the pots it carries or
-// threw), and the Y of its feet.
+// items, checkpoint areas or puzzle pieces, the board's blocks, s.revealed,
+// s.drops or s.sparkles (none for the critter, its companion and the pots it
+// carries or threw), and the Y of its feet.
 type actor struct {
 	kind actorKind
 	i    int
@@ -2297,7 +2346,8 @@ type actor struct {
 // whatever stands lower in the view overlaps whatever stands behind it. A
 // prop's feet are the bottom edge of its rectangle, and a flat prop such as a
 // rug goes behind everything else; an item's or a ground drop's feet are its
-// position. Puzzle pieces are placed as appendPieces says. At the same Y an
+// position. Puzzle pieces, the pot in flight and the sparkles in flight are
+// placed as appendPieces says. At the same Y an
 // item or a drop is drawn over a prop or sunflower, a piece over those, a
 // character over all of them, the companion over the other characters and the
 // critter over the companion. The pot the critter carries comes right after
@@ -2384,7 +2434,8 @@ func (s *Scene) drawOrder(view geom.Rect) []actor {
 // mushrooms, paintings, standing pots, closed doors, standing brambles and
 // the hearts and items lifted pots left behind stand up, with their feet at
 // the bottom edge of their cells. A lifted pot and a cut bramble are not
-// among them; the pot in flight is, with its feet at the point it flies at.
+// among them; the pot in flight is, with its feet at the point it flies at,
+// and so is every sparkle in flight.
 func (s *Scene) appendPieces(view geom.Rect) {
 	if s.board == nil || s.walls == nil || s.walls.TileSize <= 0 {
 		return
@@ -2430,6 +2481,11 @@ func (s *Scene) appendPieces(view geom.Rect) {
 	}
 	if s.thrown != nil && view.Inset(-potReach).Contains(s.thrown.pos) {
 		s.actors = append(s.actors, actor{kind: actorThrown, y: s.thrown.pos.Y})
+	}
+	for i, sp := range s.sparkles {
+		if view.Inset(-sparkleSize).Contains(sp.pos) {
+			s.actors = append(s.actors, actor{kind: actorSparkle, i: i, y: sp.pos.Y})
+		}
 	}
 }
 

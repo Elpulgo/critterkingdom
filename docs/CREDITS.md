@@ -26,7 +26,7 @@ an Inkscape swatch palette at
 - Licence: free to use (Lospec palette list; credit appreciated).
 
 **Sound effects, music and critter voices** in [assets/audio/](../assets/audio/)
-are made by the Critter Kingdom project. Every file, the 21 sound effects in
+are made by the Critter Kingdom project. Every file, the 25 sound effects in
 `sfx/`, the four music loops in `music/` and the 20 syllables in each voice in
 `voices/high/` and `voices/low/`, is synthesised by our own Go code in
 [tools/audio/](../tools/audio/) and encoded to OGG Vorbis with ffmpeg by

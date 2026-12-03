@@ -15,7 +15,7 @@ type State struct {
 	Stickers []string `json:"stickers"`
 	// Companion is the chosen companion's id; "" means none.
 	Companion string `json:"companion"`
-	// Weapons lists owned weapon ids, oldest first; the last is in use.
+	// Weapons lists owned weapon ids in the order they were granted.
 	Weapons []string `json:"weapons"`
 }
 

@@ -36,6 +36,7 @@ var sfxList = []struct {
 	{"sparkle", sparkle},
 	{"zzz", zzz},
 	{"swing", swing},
+	{"wand", wand},
 	{"hit_pop", hitPop},
 	{"hurt", hurt},
 	{"poof", poof},
@@ -173,6 +174,14 @@ func swing() []float64 {
 		return 300 + 2200*4*x*(1-x)
 	}
 	return Finish(filteredNoise(37, dur, cutoff, 0.1, 0, 0.15))
+}
+
+// wand is the Sparkle Wand's swing: a soft bell gliding up, with a quiet
+// ping on top as the sparkle flies off.
+func wand() []float64 {
+	glide := Tone{Wave: Bell, Freq: Hz(noteE5), EndFreq: Hz(noteC6), Dur: 0.3, Amp: 0.8, Attack: 0.03, Decay: 0.15, Release: 0.08}.Render()
+	ping := Tone{Wave: Bell, Freq: Hz(noteE6), Dur: 0.25, Amp: 0.45, Attack: 0.004, Decay: 0.07, Release: 0.05}.Render()
+	return Finish(Mix(glide, ping, 0.12))
 }
 
 // hitPop is a bubbly pop: a quick downward blip with a tiny soft tap.
