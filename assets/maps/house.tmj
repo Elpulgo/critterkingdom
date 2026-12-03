@@ -10,7 +10,7 @@
   "tilewidth": 128,
   "tileheight": 128,
   "nextlayerid": 7,
-  "nextobjectid": 9,
+  "nextobjectid": 13,
   "properties": [
     {
       "name": "biome",
@@ -750,6 +750,46 @@
               "value": "from_house"
             }
           ]
+        },
+        {
+          "id": 9,
+          "name": "wall_slot_1",
+          "type": "wall_slot",
+          "x": 256,
+          "y": 128,
+          "width": 128,
+          "height": 128,
+          "visible": true
+        },
+        {
+          "id": 10,
+          "name": "wall_slot_2",
+          "type": "wall_slot",
+          "x": 384,
+          "y": 128,
+          "width": 128,
+          "height": 128,
+          "visible": true
+        },
+        {
+          "id": 11,
+          "name": "wall_slot_3",
+          "type": "wall_slot",
+          "x": 512,
+          "y": 128,
+          "width": 128,
+          "height": 128,
+          "visible": true
+        },
+        {
+          "id": 12,
+          "name": "wall_slot_4",
+          "type": "wall_slot",
+          "x": 896,
+          "y": 128,
+          "width": 128,
+          "height": 128,
+          "visible": true
         }
       ]
     }
