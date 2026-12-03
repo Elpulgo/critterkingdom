@@ -534,12 +534,14 @@ game, a human checks:
 
 ## Characters, stickers and portraits
 
-The characters of the vertical slice (PLAN §6.3 and §6.7) are hand-written SVG
-sources under `assets-src/sprites/`, built from the style sheet's fox and
-slime and following every rule above. There are three playable critters, five
+The characters of the vertical slice (PLAN §6.3 and §6.7) and the playable
+characters added in M8 are hand-written SVG sources under
+`assets-src/sprites/`, built from the style sheet's fox and slime and
+following every rule above. There are twelve playable characters (the fox,
+bunny and hedgehog, two horses, three dolls and four little monsters), five
 villagers, five wild critters, three enemies and the boss. With them come the
-wild critters' five Sticker Book stickers and the dialogue portraits of the six
-characters who speak. `make art` exports a character part by part (see
+wild critters' five Sticker Book stickers and the dialogue portraits of the
+six characters who speak. `make art` exports a character part by part (see
 [Animation](#animation)) and a sticker or portrait whole, like UI art.
 
 ### One page, views side by side
@@ -587,25 +589,62 @@ stacked just behind the part it replaces (the open `eyes` or the pouting
 other part, and the game keeps a spare part hidden unless a rig shows it: the
 closed eyes for a blink (or the boss's sulk), the happy eyes for joy, and for
 a defeated enemy the happy mouth in place of the pout with the `brows` hidden.
-No rig shows them yet: the playable critters' rigs in `assets/data/rigs/`
-(`fox.json`, `bunny.json`, `hedgehog.json`) blink by squashing the open
+No rig shows them yet: the playable characters' rigs in `assets/data/rigs/`
+(one `<id>.json` per species, such as `fox.json`) blink by squashing the open
 `eyes` in code.
 
 ### Playable critters
 
-In `assets-src/sprites/critters/`, a 32 world px box, three views. The bunny
-and the hedgehog are recoloured copies of the fox with their own ears and tail
-(and spines).
+In `assets-src/sprites/critters/`, a 32 world px box, three views, one
+drawing per species in `internal/avatar`, in the order the title shows them.
+The bunny and the hedgehog are recoloured copies of the fox with their own
+ears and tail (and spines). The pony is built on the horse's parts, and the
+dancer and the explorer on the star doll's body (the same round head, ears,
+legs and pivots), each with its own hair and outfit. The four little monsters
+are drawn from scratch, each with its own silhouette. Every character is an
+original drawn for this game.
+
+Every playable character has the fox's parts in every view (`tail`, `body`,
+`foot_left`, `foot_right`, `ear_left`, `ear_right`, `head`) and `eyes` in
+`down` and `side`, which a test in `internal/assets/characters_test.go`
+requires of every species in `internal/avatar`. Each also has the spare
+`eyes_closed` and `eyes_happy` in `down` and `side`, and pivots on `body`,
+`head`, both ears and `tail`. A character without real ears or a tail gives
+those parts another job: a doll's ears are skin and her tail is something at
+her back, the puddlefin's ears are its cheek fins, the leafling's tail is its
+leaf, and the zapbug's ears are its antennae.
 
 | Drawing | Page | Coat (fill / outline) | Parts in every view | Extra parts | Pivots |
 |---|---|---|---|---|---|
 | `fox.svg` | 768 by 256 px | `#f77622` / `#be4a2f`, cream belly and muzzle | `tail`, `body`, `foot_left`, `foot_right`, `ear_left`, `ear_right`, `head` | `muzzle`, `nose`, `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` | `body`, `head`, `ear_left`, `ear_right`, `tail`; `muzzle` and `nose` in `down` and `side` |
 | `bunny.svg` | 768 by 256 px | `#ead4aa` / `#c28569`, long ears, puff tail | as the fox | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` (the muzzle and nose are drawn inside `head`) | `body`, `head`, `ear_left`, `ear_right`, `tail` |
 | `hedgehog.svg` | 768 by 256 px | `#b86f50` / `#733e39`, cream face | as the fox, plus `spines` | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` (the muzzle and nose are drawn inside `head`) | `body`, `head`, `ear_left`, `ear_right`, `tail`, `spines` |
+| `horse.svg` | 768 by 256 px | `#be4a2f` / `#733e39` chestnut; flaxen `#ead4aa` mane and tail hair, tan muzzle, white blaze and dark hooves keep their colours | as the fox, plus `mane` | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` (the muzzle is drawn inside `head`) | `body`, `head`, `ear_left`, `ear_right`, `tail`, `mane` |
+| `pony.svg` | 768 by 256 px | `#ffffff` / `#c0cbdc` white; a wider, lower body, short legs and small round ears; purple `#b55088` mane and tail hair, peach muzzle and dark hooves keep their colours | as the horse | as the horse | as the horse |
+| `doll_star.svg` | 768 by 256 px | `#0099db` / `#124e89`, the blue dress and shoes; peach skin, dark brown curly hair in two puffs with a yellow star clip, white collar and white bow (`tail`) keep their colours | as the fox, plus `hair` | `hair_back` and `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` | `body`, `head`, `ear_left`, `ear_right`, `tail`, `hair`; `hair_back` in `down` and `side` |
+| `doll_dancer.svg` | 768 by 256 px | `#b55088` / `#68386c`, the leotard, tutu and slippers; brown skin, navy-black hair in a bun with a white ribbon, and the slippers' ribbons keep their colours; the back layer of the tutu is her `tail` | as the star doll | as the star doll | as the star doll |
+| `doll_explorer.svg` | 768 by 256 px | `#3e8948` / `#265c42`, the shirt and shorts; peach freckled skin, ginger braids, sand sun hat, belt, boots, socks and the brown backpack (`tail`) keep their colours | as the star doll | as the star doll (the sun hat is drawn inside `hair`) | as the star doll |
+| `emberpup.svg` | 768 by 256 px | `#e43b44` / `#a22633` red fur; cream belly and muzzle, peach cheeks, ember spots and the yellow-orange flames keep their colours | as the fox, plus `flame` and `tail_flame` | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` | `body`, `head`, `ear_left`, `ear_right`, `tail`, `flame`, `tail_flame` (at the tail's pivot) |
+| `puddlefin.svg` | 768 by 256 px | `#0099db` / `#124e89` blue skin, a water-drop head; pale belly and face and the cyan fins (the cheek fins are `ear_left` and `ear_right`) keep their colours | as the fox, plus `tail_fin` | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` | `body`, `head`, `ear_left`, `ear_right`, `tail`, `tail_fin` (at the tail's pivot) |
+| `leafling.svg` | 768 by 256 px | `#b86f50` / `#733e39` seed brown, a bean-shaped head; cream belly and face and the green leaves (the big leaf is `tail`) keep their colours | as the fox, plus `sprout` | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` | `body`, `head`, `ear_left`, `ear_right`, `tail`, `sprout` |
+| `zapbug.svg` | 768 by 256 px | `#68386c` / `#3e2731` purple shell; cream face plate and belly, cyan wings and the yellow sparks keep their colours; the antennae are `ear_left` and `ear_right`, whose stalks take the coat's outline | as the fox, plus `wing_left` and `wing_right` | `eyes`, `eyes_closed`, `eyes_happy` in `down` and `side` | `body`, `head`, `ear_left`, `ear_right`, `tail`, `wing_left`, `wing_right` |
 
 The coat column is each species' first coat, the one its PNGs are drawn
 in; the game makes the other coats from them (see
-[Coats recolour the fur parts](#export)).
+[Coats recolour the fur parts](#export)). Every colour of a new character
+that should keep its colour in every coat (a mane, hair, skin, a marking) is
+drawn more than 24 RGB units off the blend from that fill to that outline,
+and where it sits on the coat it also differs from every shared coat's fill
+and outline so it stays visible on each.
+
+**Placeholder exports.** The exports of the fox, bunny and hedgehog are real
+`make art` exports. The nine added after them (`horse`, `pony`, `doll_star`,
+`doll_dancer`, `doll_explorer`, `emberpup`, `puddlefin`, `leafling`,
+`zapbug`) were drawn where Inkscape could not run, so their part PNGs and
+part sheets in `assets/sprites/critters/<id>/` are placeholders at the names,
+sizes and positions `make art` would give them. A human runs `make art` (with
+`ART_ARGS=-force` if the SVGs are older than the placeholders) and checks
+these characters with the checklist below.
 
 The fox's muzzle and nose are their own parts because its rig,
 `assets/data/rigs/fox.json`, bobs them on its walk. The bunny's and
@@ -735,9 +774,11 @@ worried brows and a tear, and a little frown.
   by their exported part sheets; no character is a shape drawn in code. The
   bunny's and hedgehog's sheets, `assets/sprites/critters/bunny/bunny.json`
   and `hedgehog/hedgehog.json`, are exported from `bunny.svg` and
-  `hedgehog.svg` like the fox's, not written by hand, and the rigs
-  `assets/data/rigs/fox.json`, `bunny.json` and `hedgehog.json` name only
-  parts those sheets have. The dialogue box shows the villagers' portraits;
+  `hedgehog.svg` like the fox's, not written by hand. The nine newer
+  playable characters' sheets and PNGs are still placeholders until `make
+  art` runs (see [Playable critters](#playable-critters)). Every playable
+  character's rig, `assets/data/rigs/<id>.json`, names only parts its sheet
+  has. The dialogue box shows the villagers' portraits;
   the quest celebration still draws a placeholder head in code; the
   backpack's Sticker Book shows the exported stickers.
 - **Coats recolour the fur parts.** A playable critter is drawn in the coat
@@ -817,12 +858,13 @@ grumpy-not-scary; the checklist below is for that.
       `INKSCAPE=/path/to/inkscape` when it is not on `PATH`).
 - [ ] Run the game and check that the fox stands, blinks and walks with its
       exported parts.
-- [ ] Pick every coat of the fox, the bunny and the hedgehog on the title
-      and play a little with each: the fur and outline take the coat's
+- [ ] Pick every coat of every playable character on the title and play a
+      little with each: the fur (a doll's outfit) and outline take the coat's
       colours with no stray unrecoloured pixels, and the eyes, muzzle, nose,
-      cream belly or face and the hedgehog's spines keep theirs. If a coat
-      looks wrong, the fallback is one coat per species with the title's
-      colour step hidden.
+      cream belly or face, the hedgehog's spines, the manes, the dolls' skin
+      and hair and the little monsters' markings keep theirs. If a coat looks
+      wrong, the fallback is one coat per species with the title's colour
+      step hidden.
 - [ ] Check the part PNGs and JSON in `assets/sprites/critters/<name>/`,
       `assets/sprites/npcs/<name>/` and `assets/sprites/enemies/<name>/`: one
       PNG for every part in the tables above, spare parts included, nothing

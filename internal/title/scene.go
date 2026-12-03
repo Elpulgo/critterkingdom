@@ -38,7 +38,8 @@ type Sounds interface {
 // up, and modal, so the touch pad and the paw button stay away.
 //
 // A tap on a button presses it. Move steps a highlight through the screen's
-// buttons in the layout's order, Continue first on Home, and Paw presses the
+// buttons in the layout's order, Continue first on Home, up and down moving
+// a row on the Species grid (see Page.Steer), and Paw presses the
 // highlighted one. Menu steps one screen back. Every press plays TapSound,
 // except on a slot that cannot be read, which does nothing.
 //
@@ -265,7 +266,7 @@ func (s *Scene) Update(f engine.Frame) error {
 			s.typing = false
 		}
 	} else {
-		s.steer(in.Move, len(page.Buttons))
+		s.steer(page, in.Move)
 		switch {
 		case pressed != nil:
 			// A tap on a button wins over paw and menu.
@@ -293,18 +294,13 @@ func (s *Scene) Update(f engine.Frame) error {
 	return nil
 }
 
-// steer moves the highlight one button on when Move has just been pushed:
-// right or down to the next button, left or up to the one before, wrapping
-// round. A held direction steps once.
-func (s *Scene) steer(move geom.Vec, n int) {
-	if n == 0 || move.IsZero() || move == s.lastMove {
+// steer moves the highlight on page as Page.Steer says when Move has just
+// been pushed. A held direction steps once.
+func (s *Scene) steer(page Page, move geom.Vec) {
+	if move == s.lastMove {
 		return
 	}
-	step := 1
-	if move.X < 0 || (move.X == 0 && move.Y < 0) {
-		step = -1
-	}
-	s.highlight = ((s.highlight+step)%n + n) % n
+	s.highlight = page.Steer(s.highlight, move)
 }
 
 // press does what button b does and plays TapSound. A slot that cannot be

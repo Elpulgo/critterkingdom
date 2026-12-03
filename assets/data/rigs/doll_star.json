@@ -1,0 +1,17 @@
+{
+  "sprite": "critters/doll_star",
+  "animations": {
+    "idle": [
+      {"motion": "breathe", "parts": ["body"], "size": 0.06, "period": 2.4},
+      {"motion": "blink", "parts": ["eyes"], "period": 4, "duration": 0.15},
+      {"motion": "wiggle", "parts": ["tail"], "size": 4, "period": 3}
+    ],
+    "walk": [
+      {"motion": "bob", "parts": ["body", "head", "hair", "hair_back", "ear_left", "ear_right", "eyes", "tail"], "size": 1.5, "period": 0.3},
+      {"motion": "patter", "parts": ["foot_left"], "size": 1, "period": 0.3},
+      {"motion": "patter", "parts": ["foot_right"], "size": 1, "period": 0.3, "phase": 0.5},
+      {"motion": "wiggle", "parts": ["hair_back"], "size": 4, "period": 0.6, "phase": 0.25},
+      {"motion": "wiggle", "parts": ["tail"], "size": 10, "period": 0.6}
+    ]
+  }
+}

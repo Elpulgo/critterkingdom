@@ -13,7 +13,7 @@ import "embed"
 // data/items.json, the enemy definitions data/enemies.json, the pot drop table
 // data/pots.json, the boss rewards data/bosses.json, the string tables
 // data/strings/sv.json and data/strings/en.json, critters.json, the playable
-// critters' character data data/rigs/<id>.json (fox, bunny and hedgehog) with
+// characters' data data/rigs/<id>.json (one per internal/avatar.Species) with
 // their exported part sheets and PNGs in sprites/critters/<id>/, which
 // internal/assets.LoadCharacter joins, villager parts in sprites/npcs/<id>/
 // (one folder per villager, which internal/assets.VillagerIDs lists) and

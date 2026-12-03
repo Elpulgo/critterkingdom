@@ -1,0 +1,232 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="256" viewBox="0 0 768 256">
+  <!-- Star, a playable dress-up doll and an original character of this game: a small round-faced doll with peach
+       #e8b796 skin (#c28569 outline), dark brown #733e39 curly hair (#3e2731 outline) in two round puffs, a yellow
+       #fee761 star clip (#feae34 outline) in her hair, rosy cheeks, and a blue dress with a white collar and blue
+       shoes. The dress and shoes are her coat: #0099db with a #124e89 outline, recoloured in every other coat. Her
+       skin, hair, star clip, collar and eyes keep their colours. The hair is its own parts (hair in front of the
+       head, hair_back behind it), outside the coat's parts. Her ears are skin and her tail is the white bow at the
+       back of her dress, so both keep their colours too; her arms are skin, drawn in the body with the dress.
+       Three 32 by 32 world px views (256 by 256 px at 8 px per world pixel)
+       side by side, left to right: down, up, side (facing right; the engine
+       mirrors it for left). Every <view>_<part> object is one part make art
+       exports; <view>_<part>_pivot circles mark the point a part turns
+       about and <view>_feet marks the ground point under the feet. Parts are
+       listed back to front. The spare eyes (eyes_closed, eyes_happy) sit
+       under the open eyes; the rig shows them in place of the eyes. -->
+
+  <!-- Down view (facing the camera): x 0 to 256 -->
+  <g id="view_down">
+    <!-- Hair behind the head with a round puff on each side; sways about the neck -->
+    <g id="down_hair_back">
+      <circle cx="68" cy="66" r="26" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="188" cy="66" r="26" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="128" cy="100" rx="58" ry="56" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 58 56 C 64 52 72 52 78 56" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 178 56 C 184 52 192 52 198 56" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- The ribbon ends of the white bow at the back of her dress, peeking out behind the hem; sway about the waist -->
+    <g id="down_tail">
+      <path d="M 92 178 L 70 204 L 80 212 L 102 186 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 164 178 L 186 204 L 176 212 L 154 186 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Legs with blue shoes (viewer's left, then right), under the dress's hem -->
+    <g id="down_foot_left">
+      <path d="M 104 206 L 104 226 L 120 226 L 120 206 Z" fill="#e8b796" stroke="#c28569" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 98 228 C 98 220 122 220 122 228 L 122 232 C 122 238 98 238 98 232 Z" fill="#0099db" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="down_foot_right">
+      <path d="M 136 206 L 136 226 L 152 226 L 152 206 Z" fill="#e8b796" stroke="#c28569" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 134 228 C 134 220 158 220 158 228 L 158 232 C 158 238 134 238 134 232 Z" fill="#0099db" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Blue dress flaring out to a wavy hem, with a white collar, and her skin arms hanging from it; squashes
+         about the bottom centre -->
+    <g id="down_body">
+      <path d="M 104 150 L 152 150 C 160 160 172 190 180 208 C 168 216 156 212 146 216 C 136 220 120 220 110 216 C 100 212 88 216 76 208 C 84 190 96 160 104 150 Z" fill="#0099db" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 102 158 C 92 170 86 184 84 196" fill="none" stroke="#c28569" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 102 158 C 92 170 86 184 84 196" fill="none" stroke="#e8b796" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 154 158 C 164 170 170 184 172 196" fill="none" stroke="#c28569" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 154 158 C 164 170 170 184 172 196" fill="none" stroke="#e8b796" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 108 154 C 116 166 140 166 148 154 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 102 194 C 118 200 138 200 154 194" fill="none" stroke="#124e89" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Small round ears beside the face (viewer's left, then right), behind it -->
+    <g id="down_ear_left">
+      <ellipse cx="80" cy="114" rx="10" ry="13" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="down_ear_right">
+      <ellipse cx="176" cy="114" rx="10" ry="13" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Round face with rosy cheeks and a small smile (eyes are their own parts); turns about the neck -->
+    <g id="down_head">
+      <ellipse cx="128" cy="108" rx="48" ry="44" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="96" cy="126" rx="9" ry="6" fill="#f6757a"/>
+      <ellipse cx="160" cy="126" rx="9" ry="6" fill="#f6757a"/>
+      <path d="M 120 132 Q 128 138 136 132" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Curly fringe over the forehead and the yellow star clip on the viewer's right, in front of the head -->
+    <g id="down_hair">
+      <path d="M 82 100 C 76 70 100 52 128 52 C 156 52 180 70 174 100 C 168 90 160 86 152 90 C 146 80 136 78 128 86 C 120 78 110 80 104 90 C 96 86 88 90 82 100 Z" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 166 54 L 171 66 L 184 66 L 174 74 L 178 87 L 166 79 L 154 87 L 158 74 L 148 66 L 161 66 Z" fill="#fee761" stroke="#feae34" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare closed eyes for the blink; sits under the open eyes so only the open eyes show here -->
+    <g id="down_eyes_closed">
+      <path d="M 100 112 Q 108 118 116 112" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 140 112 Q 148 118 156 112" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy eyes; sits under the open eyes as well -->
+    <g id="down_eyes_happy">
+      <path d="M 100 114 Q 108 102 116 114" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 140 114 Q 148 102 156 114" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlight dots -->
+    <g id="down_eyes">
+      <ellipse cx="108" cy="110" rx="10" ry="13" fill="#181425"/>
+      <circle cx="104" cy="104" r="4" fill="#ffffff"/>
+      <ellipse cx="148" cy="110" rx="10" ry="13" fill="#181425"/>
+      <circle cx="144" cy="104" r="4" fill="#ffffff"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="down_feet" cx="128" cy="240" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="128" cy="216" r="2" fill="#e43b44"/>
+    <circle id="down_head_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="down_hair_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="down_hair_back_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="down_tail_pivot" cx="128" cy="180" r="2" fill="#e43b44"/>
+    <circle id="down_ear_left_pivot" cx="84" cy="114" r="2" fill="#e43b44"/>
+    <circle id="down_ear_right_pivot" cx="172" cy="114" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Up view (seen from behind): x 256 to 512 -->
+  <g id="view_up" transform="translate(256, 0)">
+    <!-- Legs with blue shoes (viewer's left, then right) -->
+    <g id="up_foot_left">
+      <path d="M 104 206 L 104 226 L 120 226 L 120 206 Z" fill="#e8b796" stroke="#c28569" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 98 228 C 98 220 122 220 122 228 L 122 232 C 122 238 98 238 98 232 Z" fill="#0099db" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="up_foot_right">
+      <path d="M 136 206 L 136 226 L 152 226 L 152 206 Z" fill="#e8b796" stroke="#c28569" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 134 228 C 134 220 158 220 158 228 L 158 232 C 158 238 134 238 134 232 Z" fill="#0099db" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- The dress from behind with her skin arms hanging beside it -->
+    <g id="up_body">
+      <path d="M 104 150 L 152 150 C 160 160 172 190 180 208 C 168 216 156 212 146 216 C 136 220 120 220 110 216 C 100 212 88 216 76 208 C 84 190 96 160 104 150 Z" fill="#0099db" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 102 158 C 92 170 86 184 84 196" fill="none" stroke="#c28569" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 102 158 C 92 170 86 184 84 196" fill="none" stroke="#e8b796" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 154 158 C 164 170 170 184 172 196" fill="none" stroke="#c28569" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 154 158 C 164 170 170 184 172 196" fill="none" stroke="#e8b796" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Back of the head: skin, all but hidden by the hair in front of it -->
+    <g id="up_head">
+      <ellipse cx="128" cy="108" rx="48" ry="44" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Hair from behind: the back of the head, both puffs and the star clip on the viewer's left -->
+    <g id="up_hair">
+      <circle cx="68" cy="66" r="26" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="188" cy="66" r="26" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 72 100 C 72 66 98 48 128 48 C 158 48 184 66 184 100 C 184 126 168 146 150 152 C 136 156 120 156 106 152 C 88 146 72 126 72 100 Z" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 104 70 C 98 94 100 120 110 142" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 152 70 C 158 94 156 120 146 142" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 90 54 L 95 66 L 108 66 L 98 74 L 102 87 L 90 79 L 78 87 L 82 74 L 72 66 L 85 66 Z" fill="#fee761" stroke="#feae34" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Small round ears poking out of the hair (viewer's left, then right) -->
+    <g id="up_ear_left">
+      <ellipse cx="74" cy="114" rx="10" ry="13" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="up_ear_right">
+      <ellipse cx="182" cy="114" rx="10" ry="13" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- The white bow on the back of her dress, its ribbon ends hanging down; sways about its knot -->
+    <g id="up_tail">
+      <path d="M 124 182 L 112 204 L 120 208 L 128 188 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 132 182 L 144 204 L 136 208 L 128 188 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 128 180 L 108 168 L 108 192 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 128 180 L 148 168 L 148 192 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="128" cy="180" r="6" fill="#ffffff" stroke="#c0cbdc" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="up_feet" cx="128" cy="240" r="2" fill="#262b44"/>
+    <circle id="up_body_pivot" cx="128" cy="216" r="2" fill="#e43b44"/>
+    <circle id="up_head_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="up_hair_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="up_tail_pivot" cx="128" cy="180" r="2" fill="#e43b44"/>
+    <circle id="up_ear_left_pivot" cx="78" cy="114" r="2" fill="#e43b44"/>
+    <circle id="up_ear_right_pivot" cx="178" cy="114" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Side view (facing right): x 512 to 768 -->
+  <g id="view_side" transform="translate(512, 0)">
+    <!-- Hair behind the head with the back puff; sways about the neck -->
+    <g id="side_hair_back">
+      <circle cx="78" cy="78" r="26" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="120" cy="100" rx="52" ry="54" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 68 68 C 74 64 82 64 88 68" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- The white bow at the back of her waist, its ribbon end hanging down; sways about its knot -->
+    <g id="side_tail">
+      <path d="M 100 178 L 80 166 L 80 190 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 100 180 L 84 204 L 92 210 L 104 186 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Far leg, behind the dress -->
+    <g id="side_foot_left">
+      <path d="M 108 206 L 108 226 L 124 226 L 124 206 Z" fill="#e8b796" stroke="#c28569" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 104 228 C 104 220 134 220 136 228 L 136 232 C 136 238 104 238 104 232 Z" fill="#0099db" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- The dress in profile, flaring a little more at the back, her far arm behind it and her near arm in front -->
+    <g id="side_body">
+      <path d="M 134 158 C 144 170 150 182 152 194" fill="none" stroke="#c28569" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 134 158 C 144 170 150 182 152 194" fill="none" stroke="#e8b796" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 110 150 L 144 150 C 152 164 162 190 166 208 C 156 216 144 214 134 218 C 122 220 108 218 98 214 C 90 212 84 212 80 208 C 88 190 100 164 110 150 Z" fill="#0099db" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 116 154 C 124 164 138 164 142 154 Z" fill="#ffffff" stroke="#c0cbdc" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 96 196 C 112 202 134 202 156 196" fill="none" stroke="#124e89" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 122 158 C 128 172 130 184 128 196" fill="none" stroke="#c28569" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 122 158 C 128 172 130 184 128 196" fill="none" stroke="#e8b796" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Near leg, in front of the dress's hem -->
+    <g id="side_foot_right">
+      <path d="M 130 206 L 130 226 L 146 226 L 146 206 Z" fill="#e8b796" stroke="#c28569" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 126 228 C 126 220 156 220 158 228 L 158 232 C 158 238 126 238 126 232 Z" fill="#0099db" stroke="#124e89" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Far ear, hidden behind the head -->
+    <g id="side_ear_left">
+      <ellipse cx="122" cy="112" rx="10" ry="13" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Round face in profile facing right: a small nose bump, a rosy cheek and a smile (the eye is its own part) -->
+    <g id="side_head">
+      <path d="M 82 108 C 82 80 104 62 132 62 C 160 62 176 82 176 104 C 182 108 184 114 178 118 C 176 140 158 152 132 152 C 104 152 82 136 82 108 Z" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="152" cy="126" rx="9" ry="6" fill="#f6757a"/>
+      <path d="M 156 136 Q 164 140 170 134" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Curly fringe over the top and back of the head with the star clip, in front of the head; turns with it -->
+    <g id="side_hair">
+      <path d="M 80 112 C 72 74 98 50 132 52 C 160 54 180 72 176 96 C 168 88 160 86 152 90 C 146 82 136 80 128 88 C 116 86 108 96 108 110 C 108 128 112 140 120 150 C 100 148 84 134 80 112 Z" fill="#733e39" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 96 82 C 90 98 92 120 102 138" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 116 50 L 121 62 L 134 62 L 124 70 L 128 83 L 116 75 L 104 83 L 108 70 L 98 62 L 111 62 Z" fill="#fee761" stroke="#feae34" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Near ear, in front of the hair -->
+    <g id="side_ear_right">
+      <ellipse cx="114" cy="114" rx="10" ry="13" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare closed eye, under the open eye -->
+    <g id="side_eyes_closed">
+      <path d="M 150 106 Q 158 112 166 106" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Spare happy eye, under the open eye -->
+    <g id="side_eyes_happy">
+      <path d="M 150 108 Q 158 96 166 108" fill="none" stroke="#3e2731" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- One big eye on the right half, facing right -->
+    <g id="side_eyes">
+      <ellipse cx="158" cy="104" rx="9" ry="12" fill="#181425"/>
+      <circle cx="155" cy="99" r="4" fill="#ffffff"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="side_feet" cx="128" cy="240" r="2" fill="#262b44"/>
+    <circle id="side_body_pivot" cx="124" cy="216" r="2" fill="#e43b44"/>
+    <circle id="side_head_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="side_hair_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="side_hair_back_pivot" cx="128" cy="150" r="2" fill="#e43b44"/>
+    <circle id="side_tail_pivot" cx="100" cy="180" r="2" fill="#e43b44"/>
+    <circle id="side_ear_left_pivot" cx="122" cy="112" r="2" fill="#e43b44"/>
+    <circle id="side_ear_right_pivot" cx="114" cy="114" r="2" fill="#e43b44"/>
+  </g>
+</svg>

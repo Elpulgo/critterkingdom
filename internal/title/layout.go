@@ -87,6 +87,11 @@ type Page struct {
 	// Buttons are the screen's buttons in highlight order: the main buttons
 	// first (Continue before the slots on Home), then Back and the flags.
 	Buttons []Button
+
+	// rows is the grid Steer moves up and down by rows: its first n
+	// buttons in rows of cols. It is zero on screens steered one button at
+	// a time.
+	rows struct{ n, cols int }
 }
 
 // Layout places the buttons of screen on a screen screenW by screenH screen
@@ -119,7 +124,9 @@ func cssLayout(w, h float64, screen Screen, counts Counts) Page {
 	case Slots:
 		p.Buttons = grid(ButtonSlot, save.SlotCount, area, bigChoice, bigChoice)
 	case Species:
-		p.Buttons = grid(ButtonSpecies, counts.Species, area, bigChoice, bigChoice)
+		var cols int
+		p.Buttons, cols = gridCols(ButtonSpecies, counts.Species, area, bigChoice, bigChoice)
+		p.rows.n, p.rows.cols = len(p.Buttons), cols
 	case Colour:
 		p.Buttons = grid(ButtonCoat, counts.Coats, area, coatSize, coatSize)
 	case Name:
@@ -197,12 +204,46 @@ func names(area geom.Rect, n int) []Button {
 	}})
 }
 
+// Steer returns the button the highlight goes to from button i when Move
+// is pushed to move. Right steps to the next button and left to the one
+// before; up and down do the same on most screens. On the Species screen,
+// up and down move one row of the species grid instead, keeping the column:
+// up from the top row goes to the bottom row and down from the bottom row
+// to the top, and a column the short last row does not reach lands on that
+// row's last button. Every step wraps round.
+func (p Page) Steer(i int, move geom.Vec) int {
+	n := len(p.Buttons)
+	if n == 0 || move.IsZero() {
+		return i
+	}
+	if g := p.rows; move.X == 0 && g.cols > 0 && i >= 0 && i < g.n {
+		rows := (g.n + g.cols - 1) / g.cols
+		dy := 1
+		if move.Y < 0 {
+			dy = -1
+		}
+		row := ((i/g.cols+dy)%rows + rows) % rows
+		return min(row*g.cols+i%g.cols, g.n-1)
+	}
+	step := 1
+	if move.X < 0 || (move.X == 0 && move.Y < 0) {
+		step = -1
+	}
+	return ((i+step)%n + n) % n
+}
+
 // grid places n buttons of kind, each at most maxW by maxH, in rows centred
 // in area. It picks the number of columns that lets the buttons be biggest,
 // shrinking them evenly when even the best grid does not fit at full size.
 func grid(kind Kind, n int, area geom.Rect, maxW, maxH float64) []Button {
+	out, _ := gridCols(kind, n, area, maxW, maxH)
+	return out
+}
+
+// gridCols is grid that also returns the number of columns it picked.
+func gridCols(kind Kind, n int, area geom.Rect, maxW, maxH float64) ([]Button, int) {
 	if n <= 0 {
-		return nil
+		return nil, 0
 	}
 	aw, ah := area.Max.X-area.Min.X, area.Max.Y-area.Min.Y
 	cols, s := 1, -1.0
@@ -233,7 +274,7 @@ func grid(kind Kind, n int, area geom.Rect, maxW, maxH float64) []Button {
 			Max: geom.Vec{X: x + bw, Y: y + bh},
 		}})
 	}
-	return out
+	return out, cols
 }
 
 func scale(r geom.Rect, u float64) geom.Rect {

@@ -4,14 +4,16 @@ A cosy top-down adventure for children aged 5 to 9, written in Go with
 [Ebitengine](https://ebitengine.org/). It runs in a browser on a tablet and as
 a desktop game. The plan, the roadmap and the reasons behind them are in
 [docs/PLAN.md](docs/PLAN.md). How to add an item, a quest, a villager, a map,
-a critter, an enemy or a boss reward, mostly without touching Go, is in
+a critter, a playable character, an enemy or a boss reward, mostly without
+touching Go, is in
 [docs/CONTENT.md](docs/CONTENT.md).
 
 Status: an early playable prototype. The game opens on a title screen where
 a child continues with their critter or picks one of three slots and makes a
-new fox, bunny or hedgehog. The critter, built from parts animated in code,
-starts in a small village, walks into a house and out to the meadow, talks to
-the villagers and swings its stick at grumpy enemies.
+new one from twelve playable characters: a fox, a bunny, a hedgehog, two
+horses, three dolls and four little monsters. The critter, built from parts
+animated in code, starts in a small village, walks into a house and out to
+the meadow, talks to the villagers and swings its stick at grumpy enemies.
 
 ## Getting started
 
@@ -509,32 +511,36 @@ section lists every character drawing and what a human checks after
 exporting.
 
 Characters are built from parts that the game moves in code, not from drawn
-frames. The player critters (fox, bunny and hedgehog), villagers, enemies, boss and wild critters use exported parts;
-villagers also have dialogue portraits. The existing maps use exported ground
-tiles, decor and props where matching art exists. Dialogue panels and buttons,
-touch controls, boss stars, item icons and the talk indicator use exported UI
-art. The stick swing, flower and sparkle effects and the Grub's sweat emote
-also use exported art. Unmatched graphics such as the Grub's projectiles, map
-roofs and doors, and the dialogue close cross are still drawn in code, as are
+frames. The twelve playable characters, villagers, enemies, boss and wild
+critters use exported parts (the nine characters added after the fox, bunny
+and hedgehog still use placeholder exports until `make art` runs, see the Art
+Bible's [Playable critters](docs/ART-BIBLE.md#playable-critters)); villagers
+also have dialogue portraits. The existing maps use exported ground tiles,
+decor and props where matching art exists. Dialogue panels and buttons, touch
+controls, boss stars, item icons and the talk indicator use exported UI art.
+The stick swing, flower and sparkle effects and the Grub's sweat emote also
+use exported art. Unmatched graphics such as the Grub's projectiles, map roofs
+and doors, and the dialogue close cross are still drawn in code, as are
 dynamic lighting and shadows. Replaced character, scenery and interface
 artwork requires its PNGs; the old shape fallbacks are removed.
 
 The player critter's coat is not drawn separately: each species' PNGs are
-drawn in its first coat (the fox orange, the bunny cream, the hedgehog
-brown), and for another coat picked on the title (grey, pink or yellow) the
-game recolours the fur parts' images once, when it loads them. A fur pixel
-on the blend from the art's fur colour to its outline colour becomes the same
-blend of the coat's fur and outline colours, keeping its alpha; every other
-pixel, such as the eyes, a cream belly or the hedgehog's dark spines, keeps
-its colour. The fur parts are `body`, `head`, the ears, `tail`, the feet and
-`spines`; the eyes, muzzle and nose are never recoloured. The title's critter
-pictures use the same recoloured images. The coats are listed in
-`internal/avatar`.
+drawn in its first coat (the fox orange, the bunny cream, the hedgehog brown,
+and so on; a doll's coat is her outfit), and for another coat picked on the
+title (grey, pink or yellow) the game recolours the fur parts' images once,
+when it loads them. A fur pixel on the blend from the art's fur colour to its
+outline colour becomes the same blend of the coat's fur and outline colours,
+keeping its alpha; every other pixel, such as the eyes, a cream belly or the
+hedgehog's dark spines, keeps its colour. The fur parts are `body`, `head`,
+the ears, `tail`, the feet and `spines`; the eyes, muzzle and nose are never
+recoloured. The title's critter pictures use the same recoloured images. The
+coats are listed in `internal/avatar`.
 
 A character's own data file, `assets/data/rigs/<id>.json`, picks its motions,
-sizes and speeds. The playable species are the fox, bunny and hedgehog listed
-in `internal/avatar`; making another one selectable needs a rig, a part
-sheet and an entry there. The rig's
+sizes and speeds. The twelve playable species are listed in
+`internal/avatar`; making another one selectable needs a drawing, a rig, a
+part sheet, names and an entry there (see
+[A playable character](docs/CONTENT.md#a-playable-character)). The rig's
 `sprite` names the part sheet (`"critters/fox"` reads
 `sprites/critters/fox/fox.json`), and its `animations` have an `idle` and a
 `walk` list. Each entry is a shared motion with `parts` (the part names it

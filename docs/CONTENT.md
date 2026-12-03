@@ -190,6 +190,55 @@ existing map and spawn and can be walked to, that spawns, villagers,
 enemies, items and pots stand on open ground, and that the music is a
 shipped loop.
 
+## A playable character
+
+A playable character is one a child can pick on the title's Species screen,
+such as the fox, the pony or the leafling. There are twelve. Each needs five
+kinds of file, all named after its species id (lower_snake_case, final once
+shipped, because saves store it):
+
+1. The drawing, `assets-src/sprites/critters/<id>.svg`: three 32 world px
+   views on a 96 by 32 world px page, with the parts, markers and colour
+   rules in the Art Bible's
+   [Playable critters](ART-BIBLE.md#playable-critters), and a row
+   `"sprites/critters/<id>.svg": {96, 32}` in the manifest in
+   `assets-src/art_test.go`. Draw an original character: no character,
+   name or look from another game, film or toy.
+2. The exports, `assets/sprites/critters/<id>/`: one PNG per part per view
+   (`down_body.png` and so on) and the part sheet `<id>.json`, both made by
+   `make art`.
+3. The rig, `assets/data/rigs/<id>.json`: its `sprite` is
+   `critters/<id>`, with an `idle` and a `walk` that only name parts the
+   sheet has (see the README's [Art](../README.md#art) section for the
+   motions).
+4. The entry in `internal/avatar/avatar.go` (Go, not data): a constant for
+   the id, its place in `species` (the order the title shows), and its
+   coats in `coats`, its own drawn coat first, then the shared `grey`, `pink`
+   and `yellow`. Coat ids are stored in saves too, so never rename one.
+5. Its name, `ui.title.species.<id>`, in both `assets/data/strings/en.json`
+   and `sv.json`.
+
+The save needs no change: it stores the species and coat as ids, and an
+unknown id falls back to the fox and the first coat.
+
+Tests that cover it with no edit, as long as the files above are right:
+`TestLoadCharacter_EveryPlayableSpeciesHasItsPartsAndAnIdleAndAWalkInEveryView`
+(`internal/assets/characters_test.go`; add the species to its `ownParts`
+when the character has a required part of its own, like the hedgehog's
+`spines`),
+`TestCritterFromASave_EveryPlayableSpeciesInEveryCoatStartsTheWorldAsThatCritter`
+(`internal/world/critter_save_test.go`) and
+`TestSpeciesLabel_EveryNameFitsItsButtonOnThePhonesTwelveSpeciesGridAtTheSmallestLabelSize`
+(`internal/title/label_test.go`; if a name does not fit, pick a shorter
+word). Tests to update:
+
+- the manifest row in `assets-src/art_test.go` (above);
+- the species count in `TestLayout_EveryButtonIsABigTouchTargetOnScreenAndApart`
+  (`internal/title/layout_test.go`, `title.ButtonSpecies: 12`), which then
+  checks that the bigger grid stays big, on screen and apart;
+- beyond twelve, the `Counts{Species: 12}` in the label test, so every name
+  is checked against the narrower buttons.
+
 ## A critter species
 
 Edit `assets/critters.json`, one array entry per species:
