@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Fawn sticker for the Sticker Book, 192 by 192 px (96 by 96 CSS px at
+       2 px per CSS px). The fawn's down view from sprites/critters/fawn.svg, scaled
+       by 0.8 and centred, on a rounded square in forest green #3e8948 for the Whispering Woods,
+       inside a 12 px white #ffffff sticker border with a pale #c0cbdc edge.
+       Drawn back to front. -->
+
+  <!-- Pale edge just outside the white border, so the sticker stands out on a white page -->
+  <rect id="sticker_edge" x="6" y="6" width="180" height="180" rx="50" fill="#c0cbdc" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- White sticker border around the coloured background -->
+  <rect id="sticker_border" x="14" y="14" width="164" height="164" rx="44" fill="#3e8948" stroke="#ffffff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- The fawn facing the camera, its parts back to front -->
+  <g id="fawn" transform="translate(19.2 6.4) scale(0.8)">
+    <!-- Spotty body behind the head, thin legs with dark hooves, big ears, pale muzzle and a smile; squashes about the bottom centre -->
+    <g id="fawn_body">
+      <ellipse cx="96" cy="128" rx="40" ry="28" fill="#b86f50" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="66" cy="120" r="6" fill="#ead4aa"/>
+      <circle cx="126" cy="120" r="6" fill="#ead4aa"/>
+      <circle cx="70" cy="140" r="5" fill="#ead4aa"/>
+      <circle cx="122" cy="140" r="5" fill="#ead4aa"/>
+      <rect x="70" y="128" width="16" height="48" rx="7" ry="7" fill="#b86f50" stroke="#733e39" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="106" y="128" width="16" height="48" rx="7" ry="7" fill="#b86f50" stroke="#733e39" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="70" y="166" width="16" height="12" rx="5" ry="5" fill="#3e2731" stroke="#3e2731" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <rect x="106" y="166" width="16" height="12" rx="5" ry="5" fill="#3e2731" stroke="#3e2731" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="42" cy="66" rx="30" ry="14" transform="rotate(-24 42 66)" fill="#b86f50" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="150" cy="66" rx="30" ry="14" transform="rotate(24 150 66)" fill="#b86f50" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="44" cy="66" rx="18" ry="6" transform="rotate(-24 44 66)" fill="#f6757a"/>
+      <ellipse cx="148" cy="66" rx="18" ry="6" transform="rotate(24 148 66)" fill="#f6757a"/>
+      <ellipse cx="96" cy="84" rx="40" ry="36" fill="#b86f50"/>
+      <ellipse cx="78" cy="60" rx="16" ry="7" transform="rotate(-16 78 60)" fill="#e4a672"/>
+      <ellipse cx="96" cy="106" rx="22" ry="16" fill="#e8b796"/>
+      <ellipse cx="62" cy="100" rx="7" ry="4" fill="#f6757a"/>
+      <ellipse cx="130" cy="100" rx="7" ry="4" fill="#f6757a"/>
+      <ellipse cx="96" cy="84" rx="40" ry="36" fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="96" cy="100" rx="8" ry="6" fill="#3e2731"/>
+      <path d="M 86 110 Q 96 118 106 110" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlights -->
+    <g id="fawn_eyes">
+      <ellipse cx="76" cy="80" rx="9" ry="12" fill="#181425"/>
+      <circle cx="72.4" cy="74" r="4" fill="#ffffff"/>
+      <ellipse cx="116" cy="80" rx="9" ry="12" fill="#181425"/>
+      <circle cx="112.4" cy="74" r="4" fill="#ffffff"/>
+    </g>
+  </g>
+</svg>

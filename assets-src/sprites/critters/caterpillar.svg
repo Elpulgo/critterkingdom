@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="128" viewBox="0 0 384 128">
+  <!-- Caterpillar, a common wild critter of the woods: a chain of round leaf green #63c74d segments
+       outlined in dark green #265c42 with yellow #fee761 spots, a round head with two antennae,
+       rosy cheeks and a smile. Parts per view: body (segments, stubby feet and head) and eyes
+       (not from behind).
+       Three 16 by 16 world px views (128 by 128 px at 8 px per world pixel)
+       side by side, left to right: down, up, side (facing right; the engine
+       mirrors it for left). Every <view>_<part> object is one part make art
+       exports; <view>_<part>_pivot circles mark the point a part turns or
+       squashes about and <view>_feet marks the ground point under the critter.
+       Parts are listed back to front. -->
+
+  <!-- Down view (facing the camera): x 0 to 128 -->
+  <g id="view_down">
+    <!-- Segments trailing back behind the round head, stubby feet, antennae, rosy cheeks and a smile; squashes about the bottom centre -->
+    <g id="down_body">
+      <circle cx="64" cy="22" r="12" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="40" r="16" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="36" r="4" fill="#fee761"/>
+      <circle cx="64" cy="62" r="20" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="52" cy="58" r="4" fill="#fee761"/>
+      <circle cx="76" cy="58" r="4" fill="#fee761"/>
+      <path d="M 40 108 L 40 116" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 88 108 L 88 116" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 50 62 Q 44 44 34 40" fill="none" stroke="#265c42" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 78 62 Q 84 44 94 40" fill="none" stroke="#265c42" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="33" cy="39" r="5" fill="#fee761" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="95" cy="39" r="5" fill="#fee761" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="88" r="28" fill="#63c74d"/>
+      <ellipse cx="50" cy="74" rx="9" ry="4" transform="rotate(-30 50 74)" fill="#fee761"/>
+      <ellipse cx="44" cy="98" rx="5" ry="3" fill="#f6757a"/>
+      <ellipse cx="84" cy="98" rx="5" ry="3" fill="#f6757a"/>
+      <circle cx="64" cy="88" r="28" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 57 100 Q 64 106 71 100" fill="none" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlights -->
+    <g id="down_eyes">
+      <ellipse cx="53" cy="86" rx="6" ry="8" fill="#181425"/>
+      <circle cx="51" cy="83" r="2.5" fill="#ffffff"/>
+      <ellipse cx="75" cy="86" rx="6" ry="8" fill="#181425"/>
+      <circle cx="73" cy="83" r="2.5" fill="#ffffff"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="down_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="64" cy="116" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Up view (seen from behind): x 128 to 256 -->
+  <g id="view_up" transform="translate(128, 0)">
+    <!-- From behind: the tail segment nearest, the segments rising to the round head and its antennae -->
+    <g id="up_body">
+      <path d="M 50 32 Q 44 16 34 12" fill="none" stroke="#265c42" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 78 32 Q 84 16 94 12" fill="none" stroke="#265c42" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="33" cy="11" r="5" fill="#fee761" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="95" cy="11" r="5" fill="#fee761" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="40" r="22" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="64" r="20" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="52" cy="60" r="4" fill="#fee761"/>
+      <circle cx="76" cy="60" r="4" fill="#fee761"/>
+      <path d="M 42 108 L 42 116" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 86 108 L 86 116" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="86" r="22" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="52" cy="82" r="4" fill="#fee761"/>
+      <circle cx="76" cy="82" r="4" fill="#fee761"/>
+      <circle cx="64" cy="104" r="12" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Markers -->
+    <circle id="up_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="up_body_pivot" cx="64" cy="116" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Side view (facing right): x 256 to 384 -->
+  <g id="view_side" transform="translate(256, 0)">
+    <!-- A row of humped segments with stubby feet, the round head at the right with an antenna, rosy cheek and smile -->
+    <g id="side_body">
+      <path d="M 18 106 L 18 116" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 42 106 L 42 116" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 66 106 L 66 116" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="18" cy="98" r="12" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="40" cy="92" r="16" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="40" cy="84" r="4" fill="#fee761"/>
+      <circle cx="66" cy="90" r="18" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="66" cy="80" r="4" fill="#fee761"/>
+      <path d="M 92 66 Q 96 48 108 42" fill="none" stroke="#265c42" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="109" cy="41" r="5" fill="#fee761" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="94" cy="86" r="24" fill="#63c74d"/>
+      <ellipse cx="84" cy="74" rx="8" ry="4" transform="rotate(-30 84 74)" fill="#fee761"/>
+      <ellipse cx="106" cy="98" rx="5" ry="3" fill="#f6757a"/>
+      <circle cx="94" cy="86" r="24" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 106 104 Q 112 106 116 100" fill="none" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Eye looking right -->
+    <g id="side_eyes">
+      <ellipse cx="104" cy="83" rx="5" ry="7" fill="#181425"/>
+      <circle cx="102.5" cy="80.5" r="2" fill="#ffffff"/>
+    </g>
+    <!-- Markers -->
+    <circle id="side_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="side_body_pivot" cx="64" cy="116" r="2" fill="#e43b44"/>
+  </g>
+</svg>

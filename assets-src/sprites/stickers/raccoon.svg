@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Raccoon sticker for the Sticker Book, 192 by 192 px (96 by 96 CSS px at
+       2 px per CSS px). The raccoon's down view from sprites/critters/raccoon.svg, scaled
+       by 0.85 and centred, on a rounded square in forest green #3e8948 for the Whispering Woods,
+       inside a 12 px white #ffffff sticker border with a pale #c0cbdc edge.
+       Drawn back to front. -->
+
+  <!-- Pale edge just outside the white border, so the sticker stands out on a white page -->
+  <rect id="sticker_edge" x="6" y="6" width="180" height="180" rx="50" fill="#c0cbdc" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- White sticker border around the coloured background -->
+  <rect id="sticker_border" x="14" y="14" width="164" height="164" rx="44" fill="#3e8948" stroke="#ffffff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- The raccoon facing the camera, its parts back to front -->
+  <g id="raccoon" transform="translate(1.65 6.3) scale(0.85)">
+    <!-- Ringed tail curling up behind to the right, round body with a pale belly and dark paws, round head with ears, mask, white brows and muzzle; squashes about the bottom centre -->
+    <g id="raccoon_body">
+      <ellipse cx="150" cy="122" rx="22" ry="44" transform="rotate(20 150 122)" fill="#8b9bb4" stroke="#3a4466" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 148 98 Q 160 94 167 105" fill="none" stroke="#3a4466" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 137 119 Q 152 116 162 128" fill="none" stroke="#3a4466" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 133 141 Q 145 137 151 148" fill="none" stroke="#3a4466" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="78" cy="176" rx="15" ry="8" fill="#3a4466" stroke="#3a4466" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="114" cy="176" rx="15" ry="8" fill="#3a4466" stroke="#3a4466" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="96" cy="142" rx="40" ry="34" fill="#8b9bb4"/>
+      <ellipse cx="96" cy="150" rx="24" ry="22" fill="#c0cbdc"/>
+      <ellipse cx="96" cy="142" rx="40" ry="34" fill="none" stroke="#3a4466" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="74" cy="146" rx="9" ry="8" fill="#5a6988" stroke="#3a4466" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="118" cy="146" rx="9" ry="8" fill="#5a6988" stroke="#3a4466" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 46 70 L 50 28 L 82 50 Z" fill="#8b9bb4" stroke="#3a4466" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 146 70 L 142 28 L 110 50 Z" fill="#8b9bb4" stroke="#3a4466" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 56 58 L 58 40 L 70 50 Z" fill="#c0cbdc" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 136 58 L 134 40 L 122 50 Z" fill="#c0cbdc" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="96" cy="86" rx="50" ry="40" fill="#8b9bb4"/>
+      <ellipse cx="74" cy="66" rx="16" ry="6" transform="rotate(-14 74 66)" fill="#ffffff"/>
+      <ellipse cx="118" cy="66" rx="16" ry="6" transform="rotate(14 118 66)" fill="#ffffff"/>
+      <path d="M 50 84 C 54 70 72 68 86 80 L 96 86 L 106 80 C 120 68 138 70 142 84 C 140 98 122 102 106 94 L 96 90 L 86 94 C 70 102 52 98 50 84 Z" fill="#3a4466"/>
+      <ellipse cx="96" cy="106" rx="24" ry="16" fill="#ffffff"/>
+      <ellipse cx="96" cy="86" rx="50" ry="40" fill="none" stroke="#3a4466" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="96" cy="100" rx="8" ry="5" fill="#181425"/>
+      <path d="M 86 110 Q 96 118 106 110" fill="none" stroke="#3a4466" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- White-backed eyes in the mask with dark pupils and top-left highlights -->
+    <g id="raccoon_eyes">
+      <ellipse cx="74" cy="84" rx="10" ry="11" fill="#ffffff"/>
+      <ellipse cx="118" cy="84" rx="10" ry="11" fill="#ffffff"/>
+      <ellipse cx="75" cy="85" rx="6" ry="8" fill="#181425"/>
+      <circle cx="72.6" cy="81" r="2.5" fill="#ffffff"/>
+      <ellipse cx="117" cy="85" rx="6" ry="8" fill="#181425"/>
+      <circle cx="114.6" cy="81" r="2.5" fill="#ffffff"/>
+    </g>
+  </g>
+</svg>

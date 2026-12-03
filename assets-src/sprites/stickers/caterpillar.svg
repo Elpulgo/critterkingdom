@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Caterpillar sticker for the Sticker Book, 192 by 192 px (96 by 96 CSS px at
+       2 px per CSS px). The caterpillar's down view from sprites/critters/caterpillar.svg, scaled
+       by 1.05 and centred, on a rounded square in forest green #3e8948 for the Whispering Woods,
+       inside a 12 px white #ffffff sticker border with a pale #c0cbdc edge.
+       Drawn back to front. -->
+
+  <!-- Pale edge just outside the white border, so the sticker stands out on a white page -->
+  <rect id="sticker_edge" x="6" y="6" width="180" height="180" rx="50" fill="#c0cbdc" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- White sticker border around the coloured background -->
+  <rect id="sticker_border" x="14" y="14" width="164" height="164" rx="44" fill="#3e8948" stroke="#ffffff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- The caterpillar facing the camera, its parts back to front -->
+  <g id="caterpillar" transform="translate(28.8 29.3) scale(1.05)">
+    <!-- Segments trailing back behind the round head, stubby feet, antennae, rosy cheeks and a smile; squashes about the bottom centre -->
+    <g id="caterpillar_body">
+      <circle cx="64" cy="22" r="12" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="40" r="16" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="36" r="4" fill="#fee761"/>
+      <circle cx="64" cy="62" r="20" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="52" cy="58" r="4" fill="#fee761"/>
+      <circle cx="76" cy="58" r="4" fill="#fee761"/>
+      <path d="M 40 108 L 40 116" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 88 108 L 88 116" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 50 62 Q 44 44 34 40" fill="none" stroke="#265c42" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 78 62 Q 84 44 94 40" fill="none" stroke="#265c42" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="33" cy="39" r="5" fill="#fee761" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="95" cy="39" r="5" fill="#fee761" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="88" r="28" fill="#63c74d"/>
+      <ellipse cx="50" cy="74" rx="9" ry="4" transform="rotate(-30 50 74)" fill="#fee761"/>
+      <ellipse cx="44" cy="98" rx="5" ry="3" fill="#f6757a"/>
+      <ellipse cx="84" cy="98" rx="5" ry="3" fill="#f6757a"/>
+      <circle cx="64" cy="88" r="28" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 57 100 Q 64 106 71 100" fill="none" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlights -->
+    <g id="caterpillar_eyes">
+      <ellipse cx="53" cy="86" rx="6" ry="8" fill="#181425"/>
+      <circle cx="51" cy="83" r="2.5" fill="#ffffff"/>
+      <ellipse cx="75" cy="86" rx="6" ry="8" fill="#181425"/>
+      <circle cx="73" cy="83" r="2.5" fill="#ffffff"/>
+    </g>
+  </g>
+</svg>
