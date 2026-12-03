@@ -175,7 +175,8 @@ func TestBackpack_TheTabsSwitchBetweenTheQuestAndStickerPagesWithoutClosingIt(t 
 
 func TestBackpack_OnTheSmallestScreenOnlyTheStickerPageWidensThePanelToTheScreenEdge(t *testing.T) {
 	// 320 by 180 CSS pixels: the quest-only panel keeps its 12 px margin,
-	// while the sticker page needs the whole width for five stickers.
+	// while the sticker page needs the whole width for a row of five
+	// stickers.
 	const w, h = 320, 180
 	edge := geom.Vec{X: 6, Y: 90}
 	tests := []struct {

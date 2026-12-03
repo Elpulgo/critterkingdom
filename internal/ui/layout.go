@@ -119,12 +119,15 @@ const (
 	// backpackTabs is the number of page tabs: quests, stickers and hats.
 	backpackTabs = 3
 	// backpackMinWidth is the narrowest panel of a backpack with a sticker
-	// page, room for its five stickers side by side at stickerCellMin. On a
-	// screen too narrow for it with backpackMargin, the margin shrinks, down
-	// to none. A backpack without a sticker page keeps its margin.
+	// page, room for a row of five stickers side by side at stickerCellMin
+	// (on a 320 by 180 CSS pixel screen the page shows only the stickers
+	// that fit, see LayoutStickerGrid). On a screen too narrow for it with
+	// backpackMargin, the margin shrinks, down to none. A backpack without a
+	// sticker page keeps its margin.
 	backpackMinWidth = 5 * stickerCellMin
 	// stickerProgress is the width of the slot for the sticker book's
-	// progress at the end of the header, room for "5/5" at the title size.
+	// progress at the end of the header, room for "5/5" at the title size;
+	// a wider progress, such as "15/15", is drawn smaller to fit it.
 	stickerProgress = 64
 )
 
