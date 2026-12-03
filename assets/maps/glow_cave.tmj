@@ -10,7 +10,7 @@
   "tilewidth": 128,
   "tileheight": 128,
   "nextlayerid": 7,
-  "nextobjectid": 22,
+  "nextobjectid": 23,
   "properties": [
     {
       "name": "biome",
@@ -5737,6 +5737,23 @@
               "name": "target_spawn",
               "type": "string",
               "value": "from_cave"
+            }
+          ]
+        },
+        {
+          "id": 22,
+          "name": "cave_entrance",
+          "type": "spawn_zone",
+          "x": 1152,
+          "y": 1920,
+          "width": 512,
+          "height": 512,
+          "visible": true,
+          "properties": [
+            {
+              "name": "habitat",
+              "type": "string",
+              "value": "cave"
             }
           ]
         }

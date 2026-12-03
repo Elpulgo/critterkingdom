@@ -53,11 +53,11 @@ func TestBoss_TheBefriendedGrubsStickerIsUnlockedInThePlaythroughButIsNoStickerB
 		t.Errorf("sounds played = %q; want %q", device.sounds, want)
 	}
 	book := ui.NewStickerBook(species, play.Inventory().HasSticker, "", items, i18n.English)
-	if got := len(book.Entries()); got != 11 {
-		t.Errorf("sticker book entries = %d; want the 11 critter species", got)
+	if got := len(book.Entries()); got != 15 {
+		t.Errorf("sticker book entries = %d; want the 15 critter species", got)
 	}
-	if got := book.Progress(); got != "0/11" {
-		t.Errorf("sticker book progress = %q; want %q, the Grub is no entry", got, "0/11")
+	if got := book.Progress(); got != "0/15" {
+		t.Errorf("sticker book progress = %q; want %q, the Grub is no entry", got, "0/15")
 	}
 }
 

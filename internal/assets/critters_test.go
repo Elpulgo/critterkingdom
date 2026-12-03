@@ -118,6 +118,42 @@ func TestLoadCritters_LoadsTheShippedSpeciesFromTheEmbeddedFile(t *testing.T) {
 			Sprite:  "critters/raccoon",
 			Fact:    critter.Text{"en": "Raccoons feel their food with their clever front paws.", "sv": "Tvättbjörnar känner på maten med sina fiffiga framtassar."},
 		},
+		{
+			ID:      "turtle",
+			Name:    critter.Text{"en": "Turtle", "sv": "Sköldpadda"},
+			Habitat: "beach",
+			Likes:   "berry",
+			Rarity:  critter.Common,
+			Sprite:  "critters/turtle",
+			Fact:    critter.Text{"en": "A turtle's shell is part of its body, so it can never take it off.", "sv": "En sköldpaddas skal är en del av kroppen, så den kan aldrig ta av det."},
+		},
+		{
+			ID:      "seal",
+			Name:    critter.Text{"en": "Seal", "sv": "Säl"},
+			Habitat: "beach",
+			Likes:   "cookie",
+			Rarity:  critter.Rare,
+			Sprite:  "critters/seal",
+			Fact:    critter.Text{"en": "A seal's whiskers help it feel where the fish are swimming.", "sv": "Sälens morrhår hjälper den att känna var fiskarna simmar."},
+		},
+		{
+			ID:      "bat",
+			Name:    critter.Text{"en": "Bat", "sv": "Fladdermus"},
+			Habitat: "cave",
+			Likes:   "berry",
+			Rarity:  critter.Common,
+			Sprite:  "critters/bat",
+			Fact:    critter.Text{"en": "Bats sleep upside down, hanging by their feet.", "sv": "Fladdermöss sover upp och ner och hänger i fötterna."},
+		},
+		{
+			ID:      "mole",
+			Name:    critter.Text{"en": "Mole", "sv": "Mullvad"},
+			Habitat: "cave",
+			Likes:   "nut",
+			Rarity:  critter.Uncommon,
+			Sprite:  "critters/mole",
+			Fact:    critter.Text{"en": "A mole digs long tunnels with its big front paws.", "sv": "En mullvad gräver långa tunnlar med sina stora framtassar."},
+		},
 	}
 	if !reflect.DeepEqual(species, want) {
 		t.Errorf("LoadCritters() =\n%+v\nwant\n%+v", species, want)

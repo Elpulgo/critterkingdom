@@ -109,5 +109,45 @@
     "sprite": "critters/raccoon",
     "ability": "",
     "fact": {"en": "Raccoons feel their food with their clever front paws.", "sv": "Tvättbjörnar känner på maten med sina fiffiga framtassar."}
+  },
+  {
+    "id": "turtle",
+    "name": {"en": "Turtle", "sv": "Sköldpadda"},
+    "habitat": "beach",
+    "likes": "berry",
+    "rarity": "common",
+    "sprite": "critters/turtle",
+    "ability": "",
+    "fact": {"en": "A turtle's shell is part of its body, so it can never take it off.", "sv": "En sköldpaddas skal är en del av kroppen, så den kan aldrig ta av det."}
+  },
+  {
+    "id": "seal",
+    "name": {"en": "Seal", "sv": "Säl"},
+    "habitat": "beach",
+    "likes": "cookie",
+    "rarity": "rare",
+    "sprite": "critters/seal",
+    "ability": "",
+    "fact": {"en": "A seal's whiskers help it feel where the fish are swimming.", "sv": "Sälens morrhår hjälper den att känna var fiskarna simmar."}
+  },
+  {
+    "id": "bat",
+    "name": {"en": "Bat", "sv": "Fladdermus"},
+    "habitat": "cave",
+    "likes": "berry",
+    "rarity": "common",
+    "sprite": "critters/bat",
+    "ability": "",
+    "fact": {"en": "Bats sleep upside down, hanging by their feet.", "sv": "Fladdermöss sover upp och ner och hänger i fötterna."}
+  },
+  {
+    "id": "mole",
+    "name": {"en": "Mole", "sv": "Mullvad"},
+    "habitat": "cave",
+    "likes": "nut",
+    "rarity": "uncommon",
+    "sprite": "critters/mole",
+    "ability": "",
+    "fact": {"en": "A mole digs long tunnels with its big front paws.", "sv": "En mullvad gräver långa tunnlar med sina stora framtassar."}
   }
 ]
