@@ -28,6 +28,7 @@ type worldSize struct{ w, h int }
 // pixels. A drawing missing from the folders, or a drawing in the folders but
 // not listed here, fails TestArt_EveryDrawingFollowsTheArtBible.
 var manifest = map[string]worldSize{
+	"sprites/critters/bat.svg":               {48, 16},
 	"sprites/critters/bird.svg":              {48, 16},
 	"sprites/critters/bunny.svg":             {96, 32},
 	"sprites/critters/butterfly.svg":         {48, 16},
@@ -44,12 +45,15 @@ var manifest = map[string]worldSize{
 	"sprites/critters/hedgehog.svg":          {96, 32},
 	"sprites/critters/ladybug.svg":           {48, 16},
 	"sprites/critters/leafling.svg":          {96, 32},
+	"sprites/critters/mole.svg":              {48, 16},
 	"sprites/critters/horse.svg":             {96, 32},
 	"sprites/critters/pony.svg":              {96, 32},
 	"sprites/critters/puddlefin.svg":         {96, 32},
 	"sprites/critters/raccoon.svg":           {72, 24},
+	"sprites/critters/seal.svg":              {72, 24},
 	"sprites/critters/snail.svg":             {48, 16},
 	"sprites/critters/squirrel.svg":          {72, 24},
+	"sprites/critters/turtle.svg":            {48, 16},
 	"sprites/critters/zapbug.svg":            {96, 32},
 	"sprites/decor/clover.svg":               {16, 16},
 	"sprites/decor/flower_pink.svg":          {16, 16},

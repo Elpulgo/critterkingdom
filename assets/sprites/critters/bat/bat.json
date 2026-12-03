@@ -1,0 +1,97 @@
+{
+  "pxPerWorldPixel": 8,
+  "views": {
+    "down": {
+      "parts": [
+        {
+          "name": "wing",
+          "image": "down_wing.png",
+          "x": -7.25,
+          "y": -10.75,
+          "w": 14.5,
+          "h": 6.25,
+          "pivotX": 0,
+          "pivotY": -6.25
+        },
+        {
+          "name": "body",
+          "image": "down_body.png",
+          "x": -3.5,
+          "y": -13.75,
+          "w": 7,
+          "h": 12.375,
+          "pivotX": 0,
+          "pivotY": -1.5
+        },
+        {
+          "name": "eyes",
+          "image": "down_eyes.png",
+          "x": -1.625,
+          "y": -9.125,
+          "w": 3.25,
+          "h": 1.75,
+          "pivotX": 0,
+          "pivotY": -8.25
+        }
+      ]
+    },
+    "side": {
+      "parts": [
+        {
+          "name": "wing",
+          "image": "side_wing.png",
+          "x": -7,
+          "y": -11.375,
+          "w": 6.75,
+          "h": 6.375,
+          "pivotX": -1,
+          "pivotY": -6
+        },
+        {
+          "name": "body",
+          "image": "side_body.png",
+          "x": -3,
+          "y": -13.5,
+          "w": 7.5,
+          "h": 11.875,
+          "pivotX": 0,
+          "pivotY": -1.75
+        },
+        {
+          "name": "eyes",
+          "image": "side_eyes.png",
+          "x": 2.125,
+          "y": -8.875,
+          "w": 1.25,
+          "h": 1.75,
+          "pivotX": 2.75,
+          "pivotY": -8
+        }
+      ]
+    },
+    "up": {
+      "parts": [
+        {
+          "name": "wing",
+          "image": "up_wing.png",
+          "x": -7.25,
+          "y": -10.75,
+          "w": 14.5,
+          "h": 6.25,
+          "pivotX": 0,
+          "pivotY": -6.25
+        },
+        {
+          "name": "body",
+          "image": "up_body.png",
+          "x": -3.5,
+          "y": -13.75,
+          "w": 7,
+          "h": 12.375,
+          "pivotX": 0,
+          "pivotY": -1.5
+        }
+      ]
+    }
+  }
+}

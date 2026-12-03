@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Mole sticker for the Sticker Book, 192 by 192 px (96 by 96 CSS px at
+       2 px per CSS px). The mole's down view from sprites/critters/mole.svg, scaled
+       by 1.2 and centred, on a rounded square in slate blue #5a6988 for the Glow Cave,
+       inside a 12 px white #ffffff sticker border with a pale #c0cbdc edge.
+       Drawn back to front. -->
+
+  <!-- Pale edge just outside the white border, so the sticker stands out on a white page -->
+  <rect id="sticker_edge" x="6" y="6" width="180" height="180" rx="50" fill="#c0cbdc" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- White sticker border around the coloured background -->
+  <rect id="sticker_border" x="14" y="14" width="164" height="164" rx="44" fill="#5a6988" stroke="#ffffff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- The mole facing the camera, its parts back to front -->
+  <g id="mole" transform="translate(19.2 7.2) scale(1.2)">
+    <!-- A round furry body, a pale face with a big pink nose, rosy cheeks and a smile, and two wide digging paws in front; squashes about the bottom centre -->
+    <g id="mole_body">
+      <ellipse cx="64" cy="74" rx="44" ry="40" fill="#733e39"/>
+      <ellipse cx="44" cy="52" rx="12" ry="6" transform="rotate(-30 44 52)" fill="#b86f50"/>
+      <ellipse cx="64" cy="84" rx="28" ry="22" fill="#b86f50"/>
+      <ellipse cx="64" cy="74" rx="44" ry="40" fill="none" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="44" cy="94" rx="5" ry="3" fill="#f6757a"/>
+      <ellipse cx="84" cy="94" rx="5" ry="3" fill="#f6757a"/>
+      <ellipse cx="64" cy="90" rx="10" ry="8" fill="#f6757a" stroke="#b55088" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 57 102 Q 64 107 71 102" fill="none" stroke="#3e2731" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="26" cy="104" rx="16" ry="10" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="102" cy="104" rx="16" ry="10" fill="#e8b796" stroke="#c28569" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 20 100 L 20 106" fill="none" stroke="#c28569" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 30 100 L 30 106" fill="none" stroke="#c28569" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 98 100 L 98 106" fill="none" stroke="#c28569" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 108 100 L 108 106" fill="none" stroke="#c28569" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Little dark eyes with top-left highlights -->
+    <g id="mole_eyes">
+      <ellipse cx="53" cy="74" rx="5" ry="6" fill="#181425"/>
+      <circle cx="51.2" cy="71.5" r="2" fill="#ffffff"/>
+      <ellipse cx="75" cy="74" rx="5" ry="6" fill="#181425"/>
+      <circle cx="73.2" cy="71.5" r="2" fill="#ffffff"/>
+    </g>
+  </g>
+</svg>

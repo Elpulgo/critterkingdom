@@ -113,6 +113,10 @@ var uiArt = []struct {
 	{"stickers/caterpillar.svg", 192, 192},
 	{"stickers/fawn.svg", 192, 192},
 	{"stickers/raccoon.svg", 192, 192},
+	{"stickers/turtle.svg", 192, 192},
+	{"stickers/seal.svg", 192, 192},
+	{"stickers/bat.svg", 192, 192},
+	{"stickers/mole.svg", 192, 192},
 	// Quest-reward sticker for finishing the Sleepy Tree.
 	{"stickers/tree_waker.svg", 192, 192},
 	// Dialogue portraits, 160 CSS px, three faces per speaking character (the
