@@ -47,3 +47,26 @@ func TestShootsSparkle_OnlyTheSparkleWandShoots(t *testing.T) {
 		})
 	}
 }
+
+func TestWeaponInUse_TheNewestWeaponInTheOrderIsUsedWhateverOrderItWasGranted(t *testing.T) {
+	tests := []struct {
+		name  string
+		owned []string
+		want  string
+	}{
+		{"no weapon yet", nil, ""},
+		{"the stick alone", []string{"stick"}, "stick"},
+		{"the Sturdy Stick after the stick", []string{"stick", "sturdy_stick"}, "sturdy_stick"},
+		{"the Sturdy Stick granted after the Sparkle Wand", []string{"sparkle_wand", "sturdy_stick"}, "sparkle_wand"},
+		{"the stick granted after the Sturdy Stick", []string{"sturdy_stick", "stick"}, "sturdy_stick"},
+		{"a weapon from a newer save beside the stick", []string{"golden_branch", "stick"}, "stick"},
+		{"only a weapon from a newer save", []string{"golden_branch"}, "golden_branch"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := combat.WeaponInUse(tc.owned); got != tc.want {
+				t.Errorf("WeaponInUse(%q) = %q; want %q", tc.owned, got, tc.want)
+			}
+		})
+	}
+}
