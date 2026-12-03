@@ -89,6 +89,10 @@ type hudScene struct {
 	// which lists the session's held hats and is part of the sticker
 	// page's tabbed backpack.
 	hats map[string]*ebiten.Image
+	// wall decorates the wall slots of the playthrough: its sticker method
+	// is the scene's source of each slot's sticker. Nil when the hud was
+	// made without a playthrough's start.
+	wall *decorator
 	// speaker reads a befriended sticker's name and fact aloud in the
 	// sticker page's detail view. It is nil, which is silent, until a speech
 	// voice is wired in.

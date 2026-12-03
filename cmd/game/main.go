@@ -145,6 +145,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	wallStickers, err := loadWallStickerImages()
+	if err != nil {
+		log.Fatal(err)
+	}
 	// The manager holds the start map's music until the audio device is
 	// ready: at once on the desktop, after the first tap in the browser.
 	sound := audio.NewManager(audio.NewEbitenBackend(assets.LoadMusic, assets.LoadSound))
@@ -198,6 +202,8 @@ func main() {
 		species:  species,
 		stickers: stickers,
 		hats:     hats,
+		// Every sticker with a drawing can go on a wall slot.
+		wallStickers: wallStickers,
 		// One generator, seeded once from the runtime's random source,
 		// drives every wild critter for the whole run.
 		wild: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
