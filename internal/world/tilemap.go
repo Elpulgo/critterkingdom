@@ -54,6 +54,7 @@ type Map struct {
 	items        []ItemSpawn
 	puzzles      []PuzzlePiece
 	gates        []Gate
+	wallSlots    []WallSlot
 }
 
 // Size returns the map's dimensions in world pixels.
@@ -198,6 +199,41 @@ func (l *TileLayer) At(col, row int) uint32 {
 		return 0
 	}
 	return l.GIDs[row*l.Cols+col]
+}
+
+// wallSlotType is the Tiled object type of a place on a wall where the
+// player can put up a sticker.
+const wallSlotType = "wall_slot"
+
+// WallSlot is a wall_slot object of the objects layer: one tile of a wall
+// where a sticker can hang.
+type WallSlot struct {
+	// ObjectID is the slot's Tiled object id, unique within the map.
+	ObjectID int
+	// Rect is the tile the slot covers, in world pixels.
+	Rect geom.Rect
+}
+
+// WallSlots returns every wall_slot object of the objects layer, in layer
+// order. The slice is a copy; changing it does not change the map.
+func (m *Map) WallSlots() []WallSlot {
+	return append([]WallSlot(nil), m.wallSlots...)
+}
+
+// readWallSlot turns the wall_slot object o into a WallSlot on a map of cols
+// x rows cells of tile world pixels. It returns an error naming the object id
+// when o is not a rectangle exactly one tile in size lying on a cell of the
+// map.
+func readWallSlot(o Object, cols, rows int, tile float64) (WallSlot, error) {
+	if o.W != tile || o.H != tile {
+		return WallSlot{}, fmt.Errorf("%s object %d: %s has size %vx%v; want one tile, %vx%v", objectsLayer, o.ID, wallSlotType, o.W, o.H, tile, tile)
+	}
+	r := o.Rect()
+	col, row := r.Min.X/tile, r.Min.Y/tile
+	if col != math.Trunc(col) || row != math.Trunc(row) || col < 0 || row < 0 || int(col) >= cols || int(row) >= rows {
+		return WallSlot{}, fmt.Errorf("%s object %d: %s starts at %v; want it on a cell of the map's %dx%d cells", objectsLayer, o.ID, wallSlotType, r.Min, cols, rows)
+	}
+	return WallSlot{ObjectID: o.ID, Rect: r}, nil
 }
 
 // ObjectLayer is a named list of map objects.

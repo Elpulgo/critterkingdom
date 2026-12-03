@@ -929,3 +929,31 @@ func anyCellReached(m *world.Map, reached map[[2]int]bool, rect geom.Rect) bool 
 func overlaps(a, b geom.Rect) bool {
 	return a.Min.X < b.Max.X && b.Min.X < a.Max.X && a.Min.Y < b.Max.Y && b.Min.Y < a.Max.Y
 }
+
+// A child decorates a wall slot by standing on the cell below it and pawing
+// up, so that cell must be open ground the critter can walk to.
+func TestEmbeddedMaps_EveryWallSlotHangsAboveGroundTheCritterCanWalkTo(t *testing.T) {
+	for name, m := range loadEmbeddedMaps(t) {
+		spawn, ok := m.DefaultSpawn()
+		if !ok {
+			continue // TestEmbeddedMaps_SpawnsStandOnOpenGroundOutsideEveryWarp reports it
+		}
+		reached := openCellsReachableFrom(m, int(spawn.X/m.TileSize), int(spawn.Y/m.TileSize))
+		for _, w := range m.WallSlots() {
+			col, row := int(w.Rect.Min.X/m.TileSize), int(w.Rect.Max.Y/m.TileSize)
+			if !reached[[2]int{col, row}] {
+				t.Errorf("map %s: wall slot object %d at %v hangs above cell (%d, %d), which the critter cannot stand on and walk to from the map's first spawn", name, w.ObjectID, w.Rect, col, row)
+			}
+		}
+	}
+}
+
+func TestEmbeddedMaps_TheHouseHasFourWallSlotsForStickers(t *testing.T) {
+	m, err := assets.LoadMap("house")
+	if err != nil {
+		t.Fatalf("LoadMap(house): %v", err)
+	}
+	if got := len(m.WallSlots()); got != 4 {
+		t.Errorf("the house has %d wall slots; want 4", got)
+	}
+}

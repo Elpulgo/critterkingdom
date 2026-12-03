@@ -36,7 +36,10 @@ type content struct {
 	items map[string]inventory.Item
 	// pickups is the image each item lying in the world is drawn with, by
 	// item id, as the catalog's Pickups gives it.
-	pickups  map[string]string
+	pickups map[string]string
+	// hats is the id of every item the critter can wear, in catalog order,
+	// as the catalog's Hats gives them.
+	hats     []string
 	critters []critter.Species
 	// stickers holds the sticker image of each species that has one, keyed
 	// by species id.
@@ -78,6 +81,9 @@ func loadContent(t *testing.T) content {
 		c.items[it.ID] = it
 	}
 	c.pickups = catalog.Pickups()
+	for _, it := range catalog.Hats() {
+		c.hats = append(c.hats, it.ID)
+	}
 	if c.critters, err = assets.LoadCritters(); err != nil {
 		t.Fatalf("LoadCritters: %v", err)
 	}

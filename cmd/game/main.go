@@ -141,6 +141,14 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	hats, err := loadHatImages(items)
+	if err != nil {
+		log.Fatal(err)
+	}
+	wallStickers, err := loadWallStickerImages()
+	if err != nil {
+		log.Fatal(err)
+	}
 	// The manager holds the start map's music until the audio device is
 	// ready: at once on the desktop, after the first tap in the browser.
 	sound := audio.NewManager(audio.NewEbitenBackend(assets.LoadMusic, assets.LoadSound))
@@ -193,6 +201,9 @@ func main() {
 		opts:     sceneOpts,
 		species:  species,
 		stickers: stickers,
+		hats:     hats,
+		// Every sticker with a drawing can go on a wall slot.
+		wallStickers: wallStickers,
 		// One generator, seeded once from the runtime's random source,
 		// drives every wild critter for the whole run.
 		wild: rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64())),
@@ -332,6 +343,19 @@ func loadStickerImages(species []critter.Species) (map[string]*ebiten.Image, err
 		stickers[id] = ebiten.NewImageFromImage(img)
 	}
 	return stickers, nil
+}
+
+// loadHatImages loads the drawing of each hat in items, by item id.
+func loadHatImages(items *inventory.Catalog) (map[string]*ebiten.Image, error) {
+	data, err := assets.LoadHatImages(items)
+	if err != nil {
+		return nil, err
+	}
+	hats := make(map[string]*ebiten.Image, len(data))
+	for id, img := range data {
+		hats[id] = ebiten.NewImageFromImage(img)
+	}
+	return hats, nil
 }
 
 // speciesIDs returns the ids of species in their order, the critter species

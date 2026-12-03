@@ -4,6 +4,8 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/hajimehoshi/ebiten/v2"
+
 	"github.com/Elpulgo/critterkingdom/internal/geom"
 )
 
@@ -30,6 +32,24 @@ var (
 var (
 	debugColor color.Color = color.NRGBA{0xfe, 0xe7, 0x61, 0xff}
 	zoneDebug  color.Color = color.NRGBA{0xff, 0x00, 0x44, 0xff}
+)
+
+// slotOutline is the colour of an empty wall slot's dashed outline: white,
+// faint enough to read as a hint on any wall, boxed once so drawing the
+// dashes every frame does not box it again.
+var slotOutline color.Color = color.NRGBA{0xff, 0xff, 0xff, 0x59}
+
+const (
+	// slotInset is how far inside its tile an empty wall slot's outline
+	// lies, slotLine how thick the outline is, and slotDash and slotGap the
+	// length of each dash and of the space between two, all in world pixels.
+	slotInset = 1.5
+	slotLine  = 0.5
+	slotDash  = 2.0
+	slotGap   = 1.0
+	// stickerInset is how far inside its slot a sticker on the wall lies, in
+	// world pixels.
+	stickerInset = 1.0
 )
 
 const (
@@ -477,4 +497,34 @@ func mix(a, b color.NRGBA, f float64) color.NRGBA {
 		return uint8(math.Round(float64(x) + (float64(y)-float64(x))*f))
 	}
 	return color.NRGBA{lerp(a.R, b.R), lerp(a.G, b.G), lerp(a.B, b.B), 0xff}
+}
+
+// drawEmptyWallSlot draws the wall slot covering r with no sticker in it: a
+// faint dashed square slotInset inside r.
+func drawEmptyWallSlot(p *pen, r geom.Rect) {
+	x0, y0 := r.Min.X+slotInset, r.Min.Y+slotInset
+	x1, y1 := r.Max.X-slotInset, r.Max.Y-slotInset
+	for x := x0; x < x1; x += slotDash + slotGap {
+		w := math.Min(slotDash, x1-x)
+		p.rect(x, y0, w, slotLine, slotOutline)
+		p.rect(x, y1-slotLine, w, slotLine, slotOutline)
+	}
+	for y := y0; y < y1; y += slotDash + slotGap {
+		h := math.Min(slotDash, y1-y)
+		p.rect(x0, y, slotLine, h, slotOutline)
+		p.rect(x1-slotLine, y, slotLine, h, slotOutline)
+	}
+}
+
+// drawStickerOnWall draws the sticker img in the wall slot covering r: as
+// large as fits stickerInset inside r, keeping its shape, and centred.
+func drawStickerOnWall(p *pen, img *ebiten.Image, r geom.Rect) {
+	b := img.Bounds()
+	if b.Dx() <= 0 || b.Dy() <= 0 {
+		return
+	}
+	boxW, boxH := r.Max.X-r.Min.X-2*stickerInset, r.Max.Y-r.Min.Y-2*stickerInset
+	scale := math.Min(boxW/float64(b.Dx()), boxH/float64(b.Dy()))
+	w, h := float64(b.Dx())*scale, float64(b.Dy())*scale
+	drawWorldImage(p, img, (r.Min.X+r.Max.X-w)/2, (r.Min.Y+r.Max.Y-h)/2, w, h)
 }

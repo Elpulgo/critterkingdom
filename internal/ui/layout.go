@@ -113,9 +113,11 @@ const (
 	questRowGap    = 8
 	// backpackTab is the side of a page tab in the header, the smallest
 	// touch target small fingers hit reliably, and backpackTabGap the gap
-	// between the two tabs and between the tabs and the close button.
+	// between two tabs and between the tabs and the close button.
 	backpackTab    = 64
 	backpackTabGap = 8
+	// backpackTabs is the number of page tabs: quests, stickers and hats.
+	backpackTabs = 3
 	// backpackMinWidth is the narrowest panel of a backpack with a sticker
 	// page, room for its five stickers side by side at stickerCellMin. On a
 	// screen too narrow for it with backpackMargin, the margin shrinks, down
@@ -136,9 +138,12 @@ type BackpackLayout struct {
 	// Title is the row for the page title, left of the close button.
 	Title geom.Rect
 	// Tabs are the page tabs in the header, left of the close button: the
-	// quest page's first, then the sticker page's. Only
-	// LayoutTabbedBackpack places them.
-	Tabs [2]geom.Rect
+	// quest page's first, then the sticker page's, then the hat page's.
+	// Only LayoutTabbedBackpack places them. On a screen too narrow for
+	// them with the panel's padding and the gaps between them, as a 320 by
+	// 180 CSS pixel one, the tabs and the close button touch and the header
+	// spans the panel's whole width; DrawUI still draws the tabs apart.
+	Tabs [backpackTabs]geom.Rect
 	// TabbedTitle is the row for the page title when the tabs are shown,
 	// left of them; the quest page's title goes there.
 	TabbedTitle geom.Rect
@@ -150,6 +155,8 @@ type BackpackLayout struct {
 	// Rows are the quest rows under the header, first to last. Only rows
 	// that fit in the panel are laid out.
 	Rows []geom.Rect
+	// compact is true when the tabs touch, as Tabs describes.
+	compact bool
 }
 
 // LayoutBackpack places the panel of a backpack without a sticker page on a
@@ -160,8 +167,8 @@ func LayoutBackpack(screenW, screenH, unit float64, rows int) BackpackLayout {
 }
 
 // LayoutTabbedBackpack places a backpack with a sticker page as
-// LayoutBackpack does, and also its two page tabs and the title and progress
-// slots beside them. Its panel is at least backpackMinWidth wide while the
+// LayoutBackpack does, and also its three page tabs and the title and
+// progress slots beside them. Its panel is at least backpackMinWidth wide while the
 // screen allows, so the sticker grid fits.
 func LayoutTabbedBackpack(screenW, screenH, unit float64, rows int) BackpackLayout {
 	return layoutBackpack(screenW, screenH, unit, rows, true)
@@ -212,20 +219,22 @@ func layoutBackpack(screenW, screenH, unit float64, rows int, tabbed bool) Backp
 
 // layoutTabs places the tabs left of the close button and splits the header
 // room left of them into TabbedTitle, Progress and StickerTitle; inner is
-// the panel inside its padding.
+// the panel inside its padding. When that leaves TabbedTitle narrower than
+// stickerProgress, it lays the header out compact instead, as
+// BackpackLayout.Tabs describes.
 func (l *BackpackLayout) layoutTabs(inner geom.Rect, u float64) {
-	right := l.Close.Min.X
-	for i := len(l.Tabs) - 1; i >= 0; i-- {
-		right -= backpackTabGap * u
-		l.Tabs[i] = geom.Rect{
-			Min: geom.Vec{X: right - backpackTab*u, Y: inner.Min.Y},
-			Max: geom.Vec{X: right, Y: inner.Min.Y + backpackTab*u},
-		}
-		right -= backpackTab * u
-	}
+	l.placeTabs(l.Close.Min.X, inner.Min.Y, backpackTabGap*u, u)
 	t := geom.Rect{
 		Min: inner.Min,
 		Max: geom.Vec{X: math.Max(inner.Min.X, l.Tabs[0].Min.X-backpackPadding*u), Y: l.Title.Max.Y},
+	}
+	if t.Max.X-t.Min.X < stickerProgress*u {
+		// The close button keeps its row; only its place across moves.
+		l.Close.Min.X, l.Close.Max.X = l.Panel.Max.X-backpackClose*u, l.Panel.Max.X
+		l.placeTabs(l.Close.Min.X, inner.Min.Y, 0, u)
+		t.Min.X = math.Min(l.Panel.Min.X+stickerCellGap*u, l.Tabs[0].Min.X)
+		t.Max.X = l.Tabs[0].Min.X
+		l.compact = true
 	}
 	l.TabbedTitle = t
 	progressLeft := math.Max(t.Min.X, t.Max.X-stickerProgress*u)
@@ -233,6 +242,19 @@ func (l *BackpackLayout) layoutTabs(inner geom.Rect, u float64) {
 	l.StickerTitle = geom.Rect{
 		Min: t.Min,
 		Max: geom.Vec{X: math.Max(t.Min.X, progressLeft-backpackPadding*u), Y: t.Max.Y},
+	}
+}
+
+// placeTabs lays the tabs out right to left, the last one gap screen pixels
+// left of right, each gap left of the one after it, with their tops at top.
+func (l *BackpackLayout) placeTabs(right, top, gap, u float64) {
+	for i := len(l.Tabs) - 1; i >= 0; i-- {
+		right -= gap
+		l.Tabs[i] = geom.Rect{
+			Min: geom.Vec{X: right - backpackTab*u, Y: top},
+			Max: geom.Vec{X: right, Y: top + backpackTab*u},
+		}
+		right -= backpackTab * u
 	}
 }
 
@@ -281,6 +303,15 @@ func LayoutStickerGrid(screenW, screenH, unit float64, stickers int) []geom.Rect
 		Max: l.Panel.Max,
 	}
 	return stickerGrid(compact, 0, u, stickers)
+}
+
+// LayoutHatGrid places the cells of the backpack's hat page for hats hats,
+// first to last in reading order, on a screen screenW by screenH screen
+// pixels with unit screen pixels per CSS pixel. The hat page is a grid like
+// the sticker page's, so the cells are placed as LayoutStickerGrid places
+// that many stickers; no hats get no cells.
+func LayoutHatGrid(screenW, screenH, unit float64, hats int) []geom.Rect {
+	return LayoutStickerGrid(screenW, screenH, unit, hats)
 }
 
 // stickerGrid lays out up to n cells in area, gap screen pixels apart, as
@@ -388,9 +419,12 @@ func LayoutStickerDetail(screenW, screenH, unit float64) StickerDetailLayout {
 	gap := stickerCellGap * u
 
 	var d StickerDetailLayout
+	// The back button starts where the title would, or further left when
+	// that would run it into the first tab, as in a compact header.
+	backLeft := math.Max(l.Panel.Min.X, math.Min(l.TabbedTitle.Min.X, l.Tabs[0].Min.X-stickerBack*u))
 	d.Back = geom.Rect{
-		Min: l.TabbedTitle.Min,
-		Max: geom.Vec{X: l.TabbedTitle.Min.X + stickerBack*u, Y: l.TabbedTitle.Min.Y + stickerBack*u},
+		Min: geom.Vec{X: backLeft, Y: l.TabbedTitle.Min.Y},
+		Max: geom.Vec{X: backLeft + stickerBack*u, Y: l.TabbedTitle.Min.Y + stickerBack*u},
 	}
 
 	area := geom.Rect{Min: geom.Vec{X: inner.Min.X, Y: l.Title.Max.Y + gap}, Max: inner.Max}
@@ -521,4 +555,91 @@ func LayoutPresetPicker(screenW, screenH, unit float64) PresetPickerLayout {
 		LittleExplorer: button(inner.Min.X),
 		Explorer:       button(inner.Min.X + (pickerButtonWidth+pickerGap)*u),
 	}
+}
+
+// Sticker picker sizes, in CSS pixels. They are multiplied by the unit.
+const (
+	// stickerTakeDown is the height of the take-down button and its
+	// smallest width, the smallest touch target small fingers hit reliably;
+	// stickerTakeDownMax is its width in a header with room for it.
+	stickerTakeDown    = 64
+	stickerTakeDownMax = 128
+)
+
+// StickerPickerLayout is where the parts of the sticker picker go, in
+// screen pixels.
+type StickerPickerLayout struct {
+	// Panel is the page, centred on the screen. A tap outside it closes
+	// the picker.
+	Panel geom.Rect
+	// Close is the close button in the panel's top-right corner.
+	Close geom.Rect
+	// TakeDown is the take-down button's place, left of the close button,
+	// or under it in a compact picker. The button is only shown while the
+	// slot holds a sticker; its place is laid out either way.
+	TakeDown geom.Rect
+	// Title is the row for the title, left of the take-down button. It has
+	// no width in a compact picker.
+	Title geom.Rect
+	// Stickers are the stickers' cells, first to last in reading order.
+	Stickers []geom.Rect
+	// compact is true when the cells touch, as LayoutStickerPicker
+	// describes.
+	compact bool
+}
+
+// LayoutStickerPicker places the sticker picker on a screen screenW by
+// screenH screen pixels, with unit screen pixels per CSS pixel, with cells
+// for stickers stickers. The panel is the one LayoutBackpack gives: the close
+// button at the top right, the take-down button left of it and the title
+// left of that, and the stickers' grid below the header, placed as the
+// backpack's sticker grid is, cells from stickerCellMin to stickerCellMax.
+// When the stickers do not all fit below the header, as on a 320 by 180 CSS
+// pixel screen, the picker is compact instead: the panel fills the screen,
+// the close and take-down buttons stand in a column down its right edge,
+// there is no title, and the grid fills the rest of the panel with the cells
+// touching; DrawUI still draws their cards apart. When even then they do not
+// all fit, only the cells that fit are laid out.
+func LayoutStickerPicker(screenW, screenH, unit float64, stickers int) StickerPickerLayout {
+	u := unit
+	if u <= 0 {
+		u = 1
+	}
+	b := LayoutBackpack(screenW, screenH, u, 0)
+	inner := b.Panel.Inset(backpackPadding * u)
+	takeDown := geom.Rect{
+		Min: geom.Vec{X: b.Close.Min.X - backpackTabGap*u - stickerTakeDownMax*u, Y: b.Close.Min.Y},
+		Max: geom.Vec{X: b.Close.Min.X - backpackTabGap*u, Y: b.Close.Max.Y},
+	}
+	l := StickerPickerLayout{
+		Panel:    b.Panel,
+		Close:    b.Close,
+		TakeDown: takeDown,
+		Title: geom.Rect{
+			Min: b.Title.Min,
+			Max: geom.Vec{X: math.Max(b.Title.Min.X, takeDown.Min.X-backpackPadding*u), Y: b.Title.Max.Y},
+		},
+	}
+	if stickers <= 0 {
+		return l
+	}
+	area := geom.Rect{Min: geom.Vec{X: inner.Min.X, Y: b.Title.Max.Y + stickerCellGap*u}, Max: inner.Max}
+	if l.Stickers = stickerGrid(area, stickerCellGap*u, u, stickers); len(l.Stickers) == stickers {
+		return l
+	}
+
+	panel := geom.Rect{Max: geom.Vec{X: screenW, Y: screenH}}
+	column := panel.Max.X - stickerTakeDown*u
+	l = StickerPickerLayout{
+		Panel: panel,
+		Close: geom.Rect{Min: geom.Vec{X: column, Y: 0}, Max: geom.Vec{X: panel.Max.X, Y: backpackClose * u}},
+		TakeDown: geom.Rect{
+			Min: geom.Vec{X: column, Y: backpackClose * u},
+			Max: geom.Vec{X: panel.Max.X, Y: (backpackClose + stickerTakeDown) * u},
+		},
+		Title:   geom.Rect{Min: geom.Vec{X: column, Y: 0}, Max: geom.Vec{X: column, Y: backpackClose * u}},
+		compact: true,
+	}
+	l.Stickers = stickerGrid(geom.Rect{Max: geom.Vec{X: column, Y: panel.Max.Y}}, 0, u, stickers)
+	return l
 }

@@ -85,6 +85,18 @@ deterministic.
   firefly lights dark places, the bird points at hidden things, the frog
   fetches from shallow water. Companions also help in fights (see 2.7).
 
+*Now:* hats are cosmetic: wearing one changes no ability, gate, light or
+fight. Grandma's Hat, the Glow Hat and the Leaf Crown are hats (`"hat": true`
+in `items.json`). The backpack's third tab, Hats, after Quests and Stickers,
+shows the hats the critter holds (an empty page when it holds none); tapping
+one puts it on the critter's head, the worn one is marked, and tapping it
+again takes it off. One hat is worn at a time, and it is drawn over the
+critter's head in the world, following it as it bobs and walks. The worn hat
+is saved with the inventory (`hat`), and when the last one leaves the
+inventory it is taken off. Scarves are not built. Stickers go on the house
+wall: see the *Now* note in section 2.5 and the M8 item "Hats and house
+decoration".
+
 ### 2.3 Talking
 
 - Walk near a villager and a "…" bubble appears above them. Press paw: a
@@ -148,8 +160,7 @@ Stickers tab (the backpack still opens on its quest page). It lists the
 critter species of `assets/critters.json` only, in that order, so its
 progress in the header reads "n/5"; quest and boss stickers (`hat_hero`,
 `pie_helper`, `slime_calmer`, `mouse_friend`, `grumbling_grub`) are unlocked
-and saved but not in the book yet, and there are no stickers on the house
-wall. A befriended critter shows
+and saved but not in the book yet. A befriended critter shows
 its sticker; the others show a dark silhouette. Tapping a filled-in sticker
 opens its detail view: the sticker, the name, the habitat icon and word, the
 favourite snack's icon and name, and the fun fact. Tapping a silhouette opens
@@ -165,10 +176,10 @@ badge marks the companion's sticker. The companion walks the critter's own
 trail 14 world pixels behind and ignores walls, since the critter walked
 that trail; it starts at the critter's feet when chosen, after a map change,
 a nap and a resumed save. The paw pets it only when nothing else is there to
-act on (a villager, shown item, wild critter, hungry boss, puzzle piece or
-bed wins) and no live enemy or fighting boss stands in the aim cone in front
-(then the paw swings): hearts burst above it to the `hearts` sound, with no
-swing.
+act on (a villager, shown item, wild critter, hungry boss, puzzle piece,
+wall slot or bed wins) and no live enemy or fighting boss stands in the aim
+cone in front (then the paw swings): hearts burst above it to the `hearts`
+sound, with no swing.
 Tapping the companion on touch does not walk to it or pet it. Of the
 abilities only the firefly's works: it lights dark maps (section 6.4). The bird's pointing at hidden things waits for a
 follow-up item "Hidden things and the find quest step" (a hidden map object,
@@ -180,6 +191,14 @@ spawner's companion condition yet, and no species uses it. Left for a human
 on GitHub: a note on #44 about the `ui.Speaker` seam, a note on #30 about
 the frog's fetching, and opening the "Hidden things and the find quest step"
 item.
+
+Stickers that have a drawing (the five species and `tree_waker`) go on the
+house wall: pawing one of the four slots on its back wall opens a sticker
+picker, not the book. There an unlocked sticker is tapped to put it up, a
+locked one is a dark silhouette that does nothing (no hint, no detail view),
+and a "Take down" button empties a filled slot; the slot's sticker is saved
+(see the M8 item "Hats and house decoration"). The hats the critter holds
+are worn from the backpack's third tab, Hats (section 2.2).
 
 ### 2.6 Exploring and puzzles (the Zelda part)
 
@@ -281,7 +300,8 @@ unlocks it and hands over the Grub's rewards (a Glow Seed, the Glow Hat and
 the Sturdy Stick) together at one save point, and the `chest` sound follows;
 befriending it again, after a reload for example, finds the sticker already
 unlocked and gives nothing. The sticker is not in the sticker book, which lists
-the critter species only (section 2.5). The Grub itself is remembered as a
+the critter species only (section 2.5), and it has no drawing yet, so it
+cannot go on the house wall either. The Grub itself is remembered as a
 friend only while the game runs (saving is #46).
 
 **Weapons**: the Stick (start), then the Sturdy Stick (Glow Cave reward, two
@@ -434,17 +454,17 @@ critterkingdom/
     dialogue/          data model + runner (conditions, choices, actions)   [pure Go]
     quest/             definitions, runtime state, event bus, step types    [pure Go]
     session/           one playthrough: quest log, inventory, picked-up map items, solved puzzles,
-                       opened key doors, event bus; answers dialogue conditions and runs
+                       opened key doors, cut brambles, wall stickers, event bus; answers dialogue conditions and runs
                        dialogue actions                                     [pure Go]
     puzzle/            ordered-sequence solve rule for mushrooms and step tiles  [pure Go]
     critter/           species data, spawn zones, befriend rules            [pure Go]
     avatar/            playable species, coat colours, preset names, name rule  [pure Go]
-    inventory/         items, stickers, companion, weapons                  [pure Go]
+    inventory/         items, stickers, companion, worn hat, weapons        [pure Go]
     save/              SaveGame struct, versioning, Store interface (localStorage on js, file on desktop)
     i18n/              string tables sv/en, T(key)
     tts/               read-aloud: speechSynthesis on js, no-op elsewhere
     title/             title scene: Continue, three slots, species, coat and name steps, language flags
-    ui/                dialogue box, HUD, backpack, sticker book, virtual pad and paw button (from engine/), 9-slice, buttons
+    ui/                dialogue box, HUD, backpack (quests, sticker book, hats), sticker picker, virtual pad and paw button (from engine/), 9-slice, buttons
     minigame/          snack time, follow the bounce
     audio/             music and sfx manager, volume, unlock
     content/           content lint: validates all data cross-references    [test]
@@ -487,7 +507,12 @@ other way: the button on the sticker page of the backpack calls
 `Session.SetCompanion` (or `Session.ClearCompanion`), and `cmd/game` then
 hands the session's companion species to the World scene with
 `Scene.SetCompanion`, as it also does when a playthrough starts with the
-loaded session.
+loaded session. The worn hat takes the same route: the backpack's Hats page
+calls `Session.WearHat` (or `Session.TakeOffHat`), and `cmd/game` hands
+`Session.Hat` to `Scene.SetHat`. A pawed wall slot goes to the
+`WithWallSlots` sink, where `cmd/game` pushes the sticker picker from
+`internal/ui`; a pick calls `Session.Decorate`, and the scene draws each
+slot from `Session.Decoration`.
 There is no Boot scene yet: the game starts on the Title scene
 (`internal/title`), a modal base scene that keeps the touch controls away,
 and once a slot is picked `cmd/game` starts its playthrough and swaps the
@@ -673,7 +698,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
 - [x] Darkness with a light radius (firefly companion or lantern) using a light-mask image
 - [ ] Rooms that lock until cleared; sunflower checkpoint
 - [x] Boss: the Grumbling Grub with three telegraphed phases, star health bar, berry ending and sticker
-- [x] Glow Cave map (five rooms), Glow Seed, Sturdy Stick, main quest skeleton; "Fix the Bridge" opens the Woods. *Now:* `glow_cave` is one dark map of five rooms (an entrance with a heart pot, a slime room that locks, a push-block room, a thistle and mushroom room that locks, and the Grub's room), with the sunflower checkpoint in the passage before the Grub. It opens from a gap in the meadow's east border behind a `light` gate, for a firefly companion or a held lantern. The Grub's first befriending gives a Glow Seed, the Glow Hat and the Sturdy Stick (see section 2.7). "The Sleepy Tree" is offered by Mayor Owl: collect four Glow Seeds, then talk to Mayor Owl again; a Glow Seed already held when the quest is accepted counts towards the four. "Fix the Bridge" is offered by the Beaver Woodcutter beside the broken bridge in the meadow's north border: collect the three planks lying nearby and hand them over by talking to the Beaver again, and the bridge's `quest` gate opens the way to `woods`. What is still a stub: "The Sleepy Tree" needs the other three Glow Seeds from the mini-dungeon bosses (M8) to finish; the Glow Hat is only held in the inventory: no backpack page lists items yet, and it cannot be worn; the lantern item opens the cave but nothing gives it yet; and `woods` has a path, Thistle Beasts and the Snippers in front of a bramble gate to the Bramble Thicket (M8), plus a `shallow_water` crossing toward Pebble Beach (M8), but no quests of its own yet. Not yet tried with a 6-year-old (issue #7)
+- [x] Glow Cave map (five rooms), Glow Seed, Sturdy Stick, main quest skeleton; "Fix the Bridge" opens the Woods. *Now:* `glow_cave` is one dark map of five rooms (an entrance with a heart pot, a slime room that locks, a push-block room, a thistle and mushroom room that locks, and the Grub's room), with the sunflower checkpoint in the passage before the Grub. It opens from a gap in the meadow's east border behind a `light` gate, for a firefly companion or a held lantern. The Grub's first befriending gives a Glow Seed, the Glow Hat and the Sturdy Stick (see section 2.7). "The Sleepy Tree" is offered by Mayor Owl: collect four Glow Seeds, then talk to Mayor Owl again; a Glow Seed already held when the quest is accepted counts towards the four. "Fix the Bridge" is offered by the Beaver Woodcutter beside the broken bridge in the meadow's north border: collect the three planks lying nearby and hand them over by talking to the Beaver again, and the bridge's `quest` gate opens the way to `woods`. What is still a stub: "The Sleepy Tree" needs the other three Glow Seeds from the mini-dungeon bosses (M8) to finish; the Glow Hat is worn from the backpack's Hats page (section 2.2), but no backpack page lists the other carried items yet; the Grub's `grumbling_grub` sticker has no drawing yet, so it is not among the stickers with art that go on the house wall; the lantern item opens the cave but nothing gives it yet; and `woods` has a path, Thistle Beasts and the Snippers in front of a bramble gate to the Bramble Thicket (M8), plus a `shallow_water` crossing toward Pebble Beach (M8), but no quests of its own yet. Not yet tried with a 6-year-old (issue #7)
 
 **Done when** a 6-year-old finishes the cave with at most one hint from an adult and beats the Grub within three tries.
 
@@ -702,6 +727,7 @@ hats and house decoration, the Follow the Bounce mini-game.
 
 - [ ] Twelve playable characters: the fox, bunny and hedgehog, two horses, three dolls and four little monsters, all original characters drawn for this game. *Now:* the title's Species screen shows all twelve on one screen, in the order fox, bunny, hedgehog, `horse`, `pony`, `doll_star` (Star), `doll_dancer` (Dancer, a ballerina), `doll_explorer` (Explorer), `emberpup` (fire), `puddlefin` (water), `leafling` (leaf) and `zapbug` (spark), as a grid (six by two on a phone) that the arrows and gamepad steer by rows. Each has an SVG with three views, a rig with an idle and a walk, en and sv names, and four coats: its own, then the shared grey, pink and yellow. A horse's or monster's coat recolours its body, a doll's her outfit; manes, hair, skin, eyes and the monsters' flame, fin, leaf and spark markings keep their drawn colours. Saves need no change: the species and coat are stored as ids, and a test loads every species in every coat from a save. What is still a stub: the nine new characters' part PNGs and part sheets are placeholders made without Inkscape, so a human still runs `make art` and checks them (ART-BIBLE "Playable critters"), and no one has yet tried the twelve small previews on the tablet; if they are too small to tell apart, a four by three grid is the follow-up
 - [ ] Three mini-dungeons with their own bosses. *Now:* the Bramble Thicket is a shady, not dark, four-room map off the Woods (entrance, a room that locks until its two Rolling Pinecones are defeated, a push-block room, and the Bristlecone's room), with a mossy stump checkpoint in the passage before the boss and the push-block puzzle gating the way there. "Shady" in this build means every solid wall carries a visible tree (decor), the same as the Woods, unlike the Grotto and Glow Cave's `dark` flag, which dims the whole room instead; there is no colour tint yet, placeholder art per Decision 14. The Bristlecone rolls at the critter, sheds a pinecone hazard when it bumps a wall, and is only vulnerable while dizzy from the bump; befriending it for the first time gives a Glow Seed and the Splash Boots, which open the `shallow_water` crossing toward Pebble Beach (M6). Pebble Beach is now a single sandy cove off that crossing: rocky cliffs (decor) ring a sea-facing edge of open water, and a signposted gap in the eastern cliff warps into the Shell Grotto. The Grotto is a dark, four-room dungeon (an entrance, a room that locks until its Sulky Slime and Grumpy Mushroom are both defeated, a step-tile puzzle room over a shallow-water floor, and the Cranky Crab's room), with a shell checkpoint in the passage before the boss and the step tiles gating the way there. The Crab scuttles sideways along the bottom row toward the critter's side, spits three slow bubbles, and is only vulnerable while tired after each spit; befriending it for the first time gives a Glow Seed, a Big Petal, which raises the critter's maximum petals by one, and the Sparkle Wand (see section 2.7). Beside Mayor Owl in the village stands the Big Tree, a `quest_prop` showing its sleepy sprite until the Sleepy Tree quest is done; behind a `shallow_water` brook its Roots warp opens once the critter holds the Splash Boots, into the Big Tree Roots: a four-room dungeon off the village (entrance, a push-block room, a key-under-pot room, and the Queen Grumblebee's room) peopled with Buzzy Bees and Rolling Pinecones. The Queen flies a wavy pass at the critter, puffs her cheeks and spits three honey-blobs (the Grub's blob rules reused), and is only vulnerable while she rests on her root knot after each spit; befriending her for the first time gives a Glow Seed and a Big Petal, filling the critter's five-petal maximum exactly. With all four bosses befriended and their Glow Seeds handed to Mayor Owl, "The Sleepy Tree" finishes: the Big Tree swaps to its awake sprite for good, and the reward is the `tree_waker` sticker and a Leaf Crown. What is still a stub: the awake Big Tree and the Leaf Crown are placeholder art (Decision 14)
+- [ ] Hats and house decoration. *Now:* Grandma's Hat, the Glow Hat and the Leaf Crown are hats, worn from the backpack's third tab, Hats, which shows the hats the critter holds: a tap wears one, a tap on the worn one takes it off, one hat at a time. The worn hat is drawn over the critter's head in the world (one drawing per hat, `sprites/hats/<item id>.png`, for every view), is cosmetic only (section 2.2), and is saved with the inventory. The house has four `wall_slot` objects on its back wall; an empty slot shows a faint dashed outline, and pawing a slot opens a sticker picker listing every sticker that has a drawing (the five critter species in `critters.json` order, then `tree_waker`), where an unlocked sticker is tapped to put it up, a locked one is a dark silhouette that does nothing, and a "Take down" button empties a filled slot. The same sticker may hang in several slots, and the wall is saved with the session (`decor`); a save from before this loads with no hat worn and a bare wall. What is still a stub: the three hat PNGs are placeholders made without Inkscape, so a human still runs `make art` and checks them; the wall has four fixed slots, in the house only, and takes stickers only, with no items, furniture or free placement; and the hat is drawn on the critter in the world only, not on the title screen's critter previews, the companion, villagers or dialogue portraits. The quest stickers `hat_hero`, `pie_helper`, `slime_calmer` and `mouse_friend` and the boss stickers (`grumbling_grub`, `bristlecone`, `cranky_crab`, `queen_grumblebee`) are unlocked and saved but cannot go on the wall until they have a drawing; drawing them, and adding them to the Sticker Book, is a follow-up. Known mismatch left for later: Grandma's Hat stays in the inventory and can be worn, although "The Missing Hat" has the critter bring it back to Grandma; a new line from Grandma, or handing the hat over, would make the story and the game agree
 
 ### Stretch goals (pick later)
 
@@ -862,7 +888,8 @@ only face down). Small critters: 5 to 10. Enemies: about 12. The boss: about
    `colour`, `painting`, `step_tile` with `order`, `pot` with optional
    `holds`, `door` with `key` or `puzzle`, and the gates `bramble` (one
    cell, cut by the Snippers) and `shallow_water` (a rectangle, waded with
-   the Splash Boots); switches, mushrooms,
+   the Splash Boots), and `wall_slot` (one tile on a wall where a sticker
+   can be put up); switches, mushrooms,
    paintings, step tiles and puzzle doors name their puzzle with `puzzle`,
    and a block may), and `gate` rectangles with `needs` (`light` or
    `quest`) and, for `needs: quest`, `quest` naming the quest whose end

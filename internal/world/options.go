@@ -115,6 +115,37 @@ func WithCharacterImages(load CharacterImageLoader) Option {
 	}
 }
 
+// WithHatImages gives the scene the hat drawings by item id, such as
+// "glow_hat", as the hats' PNGs ready for drawing. The hat SetHat names is
+// drawn on the critter's head from its image here; without one the critter
+// is drawn bare-headed.
+func WithHatImages(images map[string]*ebiten.Image) Option {
+	return func(s *Scene) { s.hatImages = maps.Clone(images) }
+}
+
+// WithStickerImages gives the scene the sticker drawings by sticker id, such
+// as "frog", ready for drawing. A wall slot whose sticker has an image here
+// shows it; a slot whose sticker has none is drawn empty.
+func WithStickerImages(images map[string]*ebiten.Image) Option {
+	return func(s *Scene) { s.stickerImages = maps.Clone(images) }
+}
+
+// WithWallSlots lets the critter decorate the wall slots of a map (see
+// Map.WallSlots). sticker is asked, each frame the scene draws a slot, which
+// sticker hangs in the slot with Tiled object id objectID on the map mapName,
+// "" for none; the slot is drawn with that sticker's WithStickerImages image,
+// or as an empty outline. onPaw is called once when the critter paws a slot
+// in front of it: after villagers, items, wild critters, the boss and puzzle
+// pieces, and before the bed. Without WithWallSlots, or with onPaw nil, the
+// paw ignores wall slots and none is drawn; with sticker nil every slot is
+// drawn empty.
+func WithWallSlots(sticker func(mapName string, objectID int) string, onPaw func(mapName string, objectID int)) Option {
+	return func(s *Scene) {
+		s.wallSticker = sticker
+		s.onWallSlot = onPaw
+	}
+}
+
 // WorldArt holds exported scenery and character artwork, decoded before scene
 // creation. Known artwork is required; map types without exported art still
 // use code-drawn placeholders.

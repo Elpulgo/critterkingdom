@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- The Leaf Crown, worn on the playable critter's head. 16 by 16 world px.
+       Five leaf green leaves, the middle one tallest, standing up from a wood
+       brown headband, like the leaf_crown_64 icon. The band sits low on the
+       page; the game rests the page's bottom quarter over the top of the
+       head. One drawing serves the down, up and side views. The leaves have
+       a pine green 8 px round outline and a meadow green highlight on each
+       one's top-left; the band a bark brown 8 px round outline. -->
+  <g stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" fill="#3e8948">
+    <ellipse cx="34" cy="86" rx="9" ry="18" transform="rotate(-35 34 86)"/>
+    <ellipse cx="94" cy="86" rx="9" ry="18" transform="rotate(35 94 86)"/>
+    <ellipse cx="48" cy="76" rx="9" ry="20" transform="rotate(-15 48 76)"/>
+    <ellipse cx="80" cy="76" rx="9" ry="20" transform="rotate(15 80 76)"/>
+    <ellipse cx="64" cy="70" rx="10" ry="22"/>
+  </g>
+  <path d="M 24 100 Q 64 112 104 100 V 110 Q 64 122 24 110 Z" fill="#b86f50" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <g fill="#63c74d" stroke="none">
+    <ellipse cx="30" cy="80" rx="3" ry="6" transform="rotate(-35 30 80)"/>
+    <ellipse cx="45" cy="68" rx="3" ry="7" transform="rotate(-15 45 68)"/>
+    <ellipse cx="60" cy="60" rx="3" ry="8"/>
+    <ellipse cx="77" cy="68" rx="3" ry="7" transform="rotate(15 77 68)"/>
+    <ellipse cx="91" cy="80" rx="3" ry="6" transform="rotate(35 91 80)"/>
+  </g>
+</svg>

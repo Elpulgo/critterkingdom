@@ -111,10 +111,10 @@ func (m *Map) WarpAt(pos geom.Vec) (Warp, bool) {
 }
 
 // loadMarkers reads the player_spawn, warp, spawn_zone, npc, enemy, boss,
-// item, room, room_door, checkpoint, gate and puzzle objects of the objects layer
-// into m. It returns an error naming the object id for any invalid marker,
-// including a puzzle object that readPiece or checkPuzzles rejects. A
-// room_door may come before its room.
+// item, room, room_door, checkpoint, gate, wall_slot and puzzle objects of the
+// objects layer into m. It returns an error naming the object id for any
+// invalid marker, including a puzzle object that readPiece or checkPuzzles
+// rejects. A room_door may come before its room.
 func (m *Map) loadMarkers() error {
 	layer := m.ObjectLayer(objectsLayer)
 	if layer == nil {
@@ -217,6 +217,13 @@ func (m *Map) loadMarkers() error {
 				return err
 			}
 			m.gates = append(m.gates, g)
+
+		case wallSlotType:
+			w, err := readWallSlot(o, m.Cols, m.Rows, m.TileSize)
+			if err != nil {
+				return err
+			}
+			m.wallSlots = append(m.wallSlots, w)
 
 		default:
 			if k, ok := pieceKind(o.Type); ok {

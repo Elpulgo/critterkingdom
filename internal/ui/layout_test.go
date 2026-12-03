@@ -163,3 +163,56 @@ func TestLayoutPresetPicker_ButtonsAreBigOnScreenAndApartWithLittleExplorerOnThe
 		})
 	}
 }
+
+func TestLayoutTabbedBackpack_TheThreeTabsAreFingerSizedApartFromTheCloseBackAndProgressInTheHeader(t *testing.T) {
+	cases := []struct {
+		name       string
+		cssW, cssH float64
+		unit       float64
+	}{
+		{"smallest screen at unit 1", 320, 180, 1},
+		{"smallest screen at unit 2", 320, 180, 2},
+		{"phone at unit 1", 568, 320, 1},
+		{"tablet at unit 2", 1024, 768, 2},
+	}
+	overlap := func(a, b geom.Rect) bool {
+		return a.Min.X < b.Max.X && b.Min.X < a.Max.X && a.Min.Y < b.Max.Y && b.Min.Y < a.Max.Y
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			screenW, screenH := tc.cssW*tc.unit, tc.cssH*tc.unit
+			least := 64 * tc.unit
+
+			l := ui.LayoutTabbedBackpack(screenW, screenH, tc.unit, 0)
+			back := ui.LayoutStickerDetail(screenW, screenH, tc.unit).Back
+
+			others := map[string]geom.Rect{"close button": l.Close, "progress slot": l.Progress, "back button": back}
+			for i, r := range l.Tabs {
+				if w, h := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y; w < least || h < least {
+					t.Errorf("tab %d is %.0fx%.0f screen px, want at least %.0f each way", i, w, h, least)
+				}
+				if r.Min.X < l.Panel.Min.X || r.Max.X > l.Panel.Max.X || r.Min.Y < l.Title.Min.Y || r.Max.Y > l.Title.Max.Y {
+					t.Errorf("tab %d at %v is outside the header of the panel %v", i, r, l.Panel)
+				}
+				for name, o := range others {
+					if overlap(r, o) {
+						t.Errorf("tab %d %v overlaps the %s %v", i, r, name, o)
+					}
+				}
+				for j, o := range l.Tabs[:i] {
+					if overlap(r, o) {
+						t.Errorf("tabs %d %v and %d %v overlap", j, o, i, r)
+					}
+				}
+			}
+			for name, r := range map[string]geom.Rect{"close button": l.Close, "back button": back} {
+				if w, h := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y; w < least || h < least {
+					t.Errorf("%s is %.0fx%.0f screen px, want at least %.0f each way", name, w, h, least)
+				}
+				if r.Min.X < l.Panel.Min.X || r.Max.X > l.Panel.Max.X {
+					t.Errorf("%s at %v is outside the panel %v", name, r, l.Panel)
+				}
+			}
+		})
+	}
+}

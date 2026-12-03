@@ -58,6 +58,7 @@ Edit `assets/data/items.json`, one array entry per item:
 | `snack` | no, false | A critter may be offered it in Snack Time. The catalog needs at least three snacks |
 | `ability` | no | What holding it lets the critter do: `light`, `cut_bramble`, `wade` or `extra_petal` (see below) |
 | `pickup` | no | The image it is drawn with while it lies in the world: a PNG under `assets/sprites/ui/`, named without `.png`, for example `icons/berry_64` or `petal_full`. Without it the item is drawn as a pulsing star |
+| `hat` | no, false | A hat the critter can wear on its head. Wearing it is only for looks: it changes no ability. Its drawing lives at `assets-src/sprites/hats/<id>.svg`, exported to `assets/sprites/hats/<id>.png` |
 
 The abilities:
 
@@ -78,10 +79,12 @@ there is code.
 
 Art: a `pickup` needs its PNG in `assets/sprites/ui/`, drawn as an SVG under
 `assets-src/sprites/ui/` and exported with `make art`. The lint reports an
-item whose `pickup` has no image. The game puts an item in the world through
-a map `item` object (`item_id`, optional `quest`), a pot's `holds`, an enemy
-or pot drop, a quest reward or a boss reward; the lint checks that each of
-those names an item of the catalog.
+item whose `pickup` has no image. A `hat` needs its drawing at
+`assets-src/sprites/hats/<id>.svg` (see the Art Bible's Hats section) and its
+PNG at `assets/sprites/hats/<id>.png`; the lint reports a hat with no PNG.
+The game puts an item in the world through a map `item` object (`item_id`,
+optional `quest`), a pot's `holds`, an enemy or pot drop, a quest reward or a
+boss reward; the lint checks that each of those names an item of the catalog.
 
 ## A quest
 
@@ -180,15 +183,18 @@ entry with `en` and `sv`. No art is needed.
 3. Objects in the `objects` layer: at least one `player_spawn`, `warp`s with
    `target_map` and `target_spawn` (and a warp back on the other map),
    `npc`, `enemy`, `item`, `spawn_zone`, `room`, `room_door`, `checkpoint`,
-   `gate`, `boss` and the puzzle pieces. The [Maps](../README.md#maps)
-   section of the README gives every object's properties and rules.
+   `gate`, `boss`, the puzzle pieces and `wall_slot`s (one tile on a wall,
+   above a walkable cell, where the player puts up a sticker). The
+   [Maps](../README.md#maps) section of the README gives every object's
+   properties and rules.
 
 Art: the tilesets `assets/tiles/tileset_*.png` and the props in
 `assets/sprites/props/` that the map uses must exist; a new tile sheet or
 prop kind is code (see below). `make test` checks that every warp leads to an
 existing map and spawn and can be walked to, that spawns, villagers,
-enemies, items and pots stand on open ground, and that the music is a
-shipped loop.
+enemies, items and pots stand on open ground, that every wall slot hangs
+above open ground that can be walked to, and that the music is a shipped
+loop.
 
 ## A playable character
 

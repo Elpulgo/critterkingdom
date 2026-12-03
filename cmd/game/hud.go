@@ -85,6 +85,14 @@ type hudScene struct {
 	// the backpack has no sticker page.
 	species  []critter.Species
 	stickers map[string]*ebiten.Image
+	// hats are the hat drawings by item id for the backpack's hat page,
+	// which lists the session's held hats and is part of the sticker
+	// page's tabbed backpack.
+	hats map[string]*ebiten.Image
+	// wall decorates the wall slots of the playthrough: its sticker method
+	// is the scene's source of each slot's sticker. Nil when the hud was
+	// made without a playthrough's start.
+	wall *decorator
 	// speaker reads a befriended sticker's name and fact aloud in the
 	// sticker page's detail view. It is nil, which is silent, until a speech
 	// voice is wired in.
@@ -205,9 +213,11 @@ func (h *hudScene) Update(f engine.Frame) error {
 
 // openBackpack pushes the backpack with the quest page of the quests as they
 // are now and, when the hud has species, the sticker page of the session's
-// stickers and companion; the world is paused while it is open, so the pages
-// do not change. The sticker page's companion button chooses the companion
-// in the session, through chooseCompanion.
+// stickers and companion and the hat page of the session's held hats; the
+// world is paused while it is open, so the pages do not change. The sticker
+// page's companion button chooses the companion in the session, through
+// chooseCompanion, and a tap on a hat wears it or takes it off, through
+// wearHat.
 func (h *hudScene) openBackpack() {
 	if h.push == nil {
 		return
@@ -218,7 +228,8 @@ func (h *hudScene) openBackpack() {
 	if len(h.species) > 0 && h.items != nil {
 		companion, _ := h.play.Companion()
 		book := ui.NewStickerBook(h.species, h.play.Inventory().HasSticker, companion, h.items, lang)
-		b.WithStickers(book, h.stickers).WithSpeaker(h.speaker).WithChooser(h.chooseCompanion)
+		b.WithStickers(book, h.stickers).WithSpeaker(h.speaker).WithChooser(h.chooseCompanion).
+			WithHats(heldHats(h.play, h.items), h.hats, h.wearHat)
 	}
 	h.push(b)
 }
@@ -236,6 +247,34 @@ func (h *hudScene) chooseCompanion(id string) {
 	}
 	if err := h.play.SetCompanion(id); err != nil {
 		log.Printf("sticker book: %v", err)
+	}
+}
+
+// heldHats returns the hats of catalog that play holds, in catalog order,
+// with the one the critter wears marked.
+func heldHats(play *session.Session, catalog *inventory.Catalog) []ui.HatEntry {
+	var hats []ui.HatEntry
+	worn := play.Hat()
+	for _, it := range catalog.Hats() {
+		if play.Inventory().Count(it.ID) > 0 {
+			hats = append(hats, ui.HatEntry{ID: it.ID, Worn: it.ID == worn})
+		}
+	}
+	return hats
+}
+
+// wearHat puts the hat itemID on the critter in the session, or takes the
+// worn hat off when itemID is empty, as a tap on the hat page asks, and then
+// has the world scene show the session's hat. The page lists only held hats,
+// so the session refusing one is a bug, which is logged.
+func (h *hudScene) wearHat(itemID string) {
+	defer func() { h.world.SetHat(h.play.Hat()) }()
+	if itemID == "" {
+		h.play.TakeOffHat()
+		return
+	}
+	if err := h.play.WearHat(itemID); err != nil {
+		log.Printf("hat page: %v", err)
 	}
 }
 

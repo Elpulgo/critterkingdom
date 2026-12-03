@@ -162,6 +162,16 @@ type Scene struct {
 	// with, by item id (see WithItemSprites).
 	itemSprites map[string]string
 	look        critterLook
+	// hatImages are the hat drawings by item id (see WithHatImages), and
+	// hat is the item id of the hat the critter wears, or "" (see SetHat).
+	hatImages map[string]*ebiten.Image
+	hat       string
+	// stickerImages are the sticker drawings by sticker id (see
+	// WithStickerImages); wallSticker and onWallSlot are the sinks of
+	// WithWallSlots, either may be nil.
+	stickerImages map[string]*ebiten.Image
+	wallSticker   func(mapName string, objectID int) string
+	onWallSlot    func(mapName string, objectID int)
 	// action is the animation the animator shows on top of idle and walk
 	// this tick (anim.AnimNap, anim.AnimSwing, anim.AnimHurt or "" for none),
 	// actionTime how many seconds into it.
@@ -372,6 +382,9 @@ type Scene struct {
 	// from: the feet of each and its kind and index.
 	pawFeet  []geom.Vec
 	pawCands []pawCandidate
+	// slotPoints is reused by wallSlotInFront for the point of each wall
+	// slot nearest the critter's feet.
+	slotPoints []geom.Vec
 	// colours is reused by paintingColours for the colours of the painting
 	// being drawn.
 	colours []color.NRGBA
@@ -1439,7 +1452,9 @@ func (s *Scene) reachTapTarget() bool {
 // cuts a bramble when the critter carries the Snippers. A block that cannot
 // move, a mushroom of a solved puzzle, a key door that stays locked, or a
 // bramble without the Snippers, is still what the paw acts on: nothing else
-// happens. With no piece in front it sleeps when a bed is in front of it,
+// happens. With no piece in front it reports the wall slot in front of it to
+// the WithWallSlots sink (see wallSlotInFront), sleeps when a bed is in front
+// of it,
 // pets the companion when pawTarget picked it and the stick has nothing to
 // swing at in front (see swingTargetInFront and petCompanion), or otherwise
 // swings the stick, aimed by combat.Aim along the facing at the live enemies.
@@ -1478,6 +1493,10 @@ func (s *Scene) paw() {
 		case Bramble:
 			s.cut(p.objectID)
 		}
+		return
+	}
+	if id, ok := s.wallSlotInFront(); ok {
+		s.onWallSlot(s.mapName, id)
 		return
 	}
 	if s.bedInReach() {
@@ -1695,6 +1714,52 @@ func (s *Scene) flyThrown(dt float64) {
 // Carrying reports whether the critter carries a pot over its head.
 func (s *Scene) Carrying() bool {
 	return s.carrying
+}
+
+// wallSlotInFront returns the Tiled object id of the wall slot the paw would
+// reach: the slot whose rectangle's point nearest the critter's feet the
+// critter would pick to interact with, as bedInReach aims at the bed. ok is
+// false when WithWallSlots gave no onPaw sink or no slot is in reach.
+func (s *Scene) wallSlotInFront() (objectID int, ok bool) {
+	if s.onWallSlot == nil || len(s.m.wallSlots) == 0 {
+		return 0, false
+	}
+	s.slotPoints = s.slotPoints[:0]
+	for _, w := range s.m.wallSlots {
+		s.slotPoints = append(s.slotPoints, w.Rect.Clamp(s.player.Pos))
+	}
+	i, ok := entity.PickInteractable(s.player.Pos, s.player.Facing, s.slotPoints)
+	if !ok {
+		return 0, false
+	}
+	return s.m.wallSlots[i].ObjectID, true
+}
+
+// drawWallSlots draws every wall slot of the map near view, when WithWallSlots
+// gave an onPaw sink: the slot's sticker, as the wallSticker sink names it,
+// fitted in the slot's rectangle when WithStickerImages has its image, and
+// otherwise a faint dashed outline that shows the child where to paw.
+func (s *Scene) drawWallSlots(view geom.Rect) {
+	if s.onWallSlot == nil {
+		return
+	}
+	near := view.Inset(-reach)
+	for _, w := range s.m.wallSlots {
+		if !rectsOverlap(w.Rect, near) {
+			continue
+		}
+		var img *ebiten.Image
+		if s.wallSticker != nil {
+			if id := s.wallSticker(s.mapName, w.ObjectID); id != "" {
+				img = s.stickerImages[id]
+			}
+		}
+		if img == nil {
+			drawEmptyWallSlot(&s.pen, w.Rect)
+			continue
+		}
+		drawStickerOnWall(&s.pen, img, w.Rect)
+	}
 }
 
 // bedInReach reports whether the paw would reach a bed: a prop of type bed
@@ -2183,7 +2248,8 @@ func (s *Scene) NightTint() bool {
 	return s.timeOfDay == critter.Night && !s.m.Dark
 }
 
-// DrawWorld draws the ground and decor layers, room doors, props, checkpoint
+// DrawWorld draws the ground and decor layers, room doors, wall slots (see
+// drawWallSlots), props, checkpoint
 // sunflowers, items, ground drops, puzzle pieces, closed gates, the critter
 // with the pot it carries, its companion, villagers, wild critters, enemies and
 // bosses back to front by the Y of their feet (see drawOrder), then the
@@ -2218,6 +2284,7 @@ func (s *Scene) drawWorld(c engine.Canvas) {
 	drawTileLayer(&s.pen, s.scenery, s.m, s.m.TileLayer("ground"), c0, r0, c1, r1, elapsed)
 	drawTileLayer(&s.pen, s.scenery, s.m, s.m.TileLayer("decor"), c0, r0, c1, r1, elapsed)
 	drawRoomDoors(&s.pen, s.scenery, s.rooms, view)
+	s.drawWallSlots(view)
 	props := s.m.ObjectLayer("props")
 	for _, a := range s.drawOrder(view) {
 		switch a.kind {
@@ -2636,7 +2703,8 @@ func drawBossSpitHazards(s *Scene, view geom.Rect, size float64, spitHazardsOf f
 }
 
 // drawPlayer draws the critter from the parts of the view it faces, posed by
-// its animator and mirrored for the side view facing left, and during a swing
+// its animator and mirrored for the side view facing left, with the hat it
+// wears over all its parts (see drawHat), and during a swing
 // the stick and swoosh: behind the critter for a swing up, in front of it
 // otherwise. A napping critter shows no swing and has a sleep mark above it.
 func (s *Scene) drawPlayer() {
@@ -2657,6 +2725,7 @@ func (s *Scene) drawPlayer() {
 		panic("missing player character images")
 	}
 	drawCharacterImages(&s.pen, p.Pos, poses, s.characterImages)
+	s.drawHat(p.Pos, poses)
 	if swinging && !behind {
 		s.drawSwing(p.SwingOrigin(), p.SwingDir(), p.SwingProgress())
 	}

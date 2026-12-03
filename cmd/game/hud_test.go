@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math/rand/v2"
 	"slices"
 	"testing"
 
@@ -11,7 +12,9 @@ import (
 	"github.com/Elpulgo/critterkingdom/internal/dialogue"
 	"github.com/Elpulgo/critterkingdom/internal/engine"
 	"github.com/Elpulgo/critterkingdom/internal/geom"
+	"github.com/Elpulgo/critterkingdom/internal/inventory"
 	"github.com/Elpulgo/critterkingdom/internal/quest"
+	"github.com/Elpulgo/critterkingdom/internal/save"
 	"github.com/Elpulgo/critterkingdom/internal/session"
 	"github.com/Elpulgo/critterkingdom/internal/settings"
 	"github.com/Elpulgo/critterkingdom/internal/ui"
@@ -441,5 +444,112 @@ func TestHUD_AnyBefriendedCritterCanBeChosenAsCompanionFromItsStickerAndSentHome
 				t.Errorf("companion in the world at %v after a second tap on the button; want it gone at once", pos)
 			}
 		})
+	}
+}
+
+// hatSlot is a playthrough started from save slot 1 of a store as the
+// title starts it, with the shipped content and hat drawings, ticked
+// through the autosaving stack on a 1280x720 screen at unit 1.
+type hatSlot struct {
+	run *autosavingStack
+	hud *hudScene
+}
+
+// startHatSlot starts slot 1 of store.
+func startHatSlot(t *testing.T, store save.Store) *hatSlot {
+	t.Helper()
+	quests, items := shippedContent(t)
+	species, err := assets.LoadCritters()
+	if err != nil {
+		t.Fatalf("LoadCritters: %v", err)
+	}
+	hats, err := loadHatImages(items)
+	if err != nil {
+		t.Fatalf("loadHatImages: %v", err)
+	}
+	stack := engine.NewStack(nil)
+	run := &autosavingStack{Stack: stack}
+	plays := &playthroughs{
+		store: store, quests: quests, items: items, species: species, hats: hats,
+		wild: rand.New(rand.NewPCG(1, 2)), talk: &talker{}, snack: &snacker{},
+		stack: stack, run: run,
+	}
+	base, err := plays.start(1, save.Critter{})
+	if err != nil {
+		t.Fatalf("start(1): %v", err)
+	}
+	stack.SetBase(base)
+	return &hatSlot{run: run, hud: base.(*hudScene)}
+}
+
+// tap ticks once with a tap at the centre of r.
+func (s *hatSlot) tap(t *testing.T, r geom.Rect) {
+	t.Helper()
+	s.tick(t, engine.Input{Tap: true, TapAt: r.Min.Add(r.Max).Scale(0.5)})
+}
+
+func (s *hatSlot) tick(t *testing.T, in engine.Input) {
+	t.Helper()
+	f := engine.Frame{Input: in, View: engine.View{Scale: 4, W: 320, H: 180}, DT: 1.0 / 60, ScreenW: 1280, ScreenH: 720, Unit: 1}
+	if err := s.run.Update(f); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+}
+
+// tapOnlyHat opens the backpack, turns to the hat page and taps its one hat.
+func (s *hatSlot) tapOnlyHat(t *testing.T) {
+	t.Helper()
+	s.tick(t, engine.Input{Menu: true})
+	s.tap(t, ui.LayoutTabbedBackpack(1280, 720, 1, 0).Tabs[2])
+	s.tap(t, ui.LayoutHatGrid(1280, 720, 1, 1)[0])
+}
+
+// writeGlowHatSlot writes slot 1 of a new store: a game in the village
+// holding the Glow Hat, worn when worn is true.
+func writeGlowHatSlot(t *testing.T, worn bool) save.Store {
+	t.Helper()
+	inv := inventory.State{Items: map[string]int{"glow_hat": 1}}
+	if worn {
+		inv.Hat = "glow_hat"
+	}
+	store := save.FileStore{Dir: t.TempDir()}
+	sg := save.SaveGame{Progress: &save.Progress{Map: "village", X: 100, Y: 100, Session: session.State{Inventory: inv}}}
+	if err := save.Write(store, "slot1", sg); err != nil {
+		t.Fatalf("Write(slot1): %v", err)
+	}
+	return store
+}
+
+func TestHUD_AHatPickedInTheBackpackIsWornInTheWorld_AndStillWornAfterLoadingTheSave(t *testing.T) {
+	store := writeGlowHatSlot(t, false)
+	g := startHatSlot(t, store)
+
+	g.tapOnlyHat(t)
+
+	if got := g.hud.play.Hat(); got != "glow_hat" {
+		t.Errorf("session hat after the tap = %q; want %q", got, "glow_hat")
+	}
+	if got := g.hud.world.Hat(); got != "glow_hat" {
+		t.Errorf("hat in the world after the tap = %q; want %q", got, "glow_hat")
+	}
+	if got := startHatSlot(t, store).hud.world.Hat(); got != "glow_hat" {
+		t.Errorf("hat in the world after loading the autosave = %q; want %q", got, "glow_hat")
+	}
+}
+
+func TestHUD_TakingTheWornHatOffInTheBackpackTakesItOffInTheWorld(t *testing.T) {
+	store := writeGlowHatSlot(t, true)
+	g := startHatSlot(t, store)
+
+	g.tapOnlyHat(t)
+
+	if got := g.hud.play.Hat(); got != "" {
+		t.Errorf("session hat after tapping the worn hat = %q; want none", got)
+	}
+	if got := g.hud.world.Hat(); got != "" {
+		t.Errorf("hat in the world after tapping the worn hat = %q; want none", got)
+	}
+	if got := startHatSlot(t, store).hud.world.Hat(); got != "" {
+		t.Errorf("hat in the world after loading the autosave = %q; want none", got)
 	}
 }

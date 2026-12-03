@@ -41,6 +41,9 @@ func lint(c content) []string {
 	for id, pickup := range c.pickups {
 		checkPickup(id, pickup, report)
 	}
+	for _, id := range c.hats {
+		checkHatImage(id, report)
+	}
 	// The sprite fields of critters and enemies are not checked: both are
 	// still drawn in code, so their sprite files do not exist yet. Add a
 	// sprite rule when code loads those sprites from files.
@@ -143,6 +146,15 @@ func checkPickup(id, pickup string, report func(string, ...any)) {
 	filename := "sprites/ui/" + pickup + ".png"
 	if _, err := fs.Stat(embedded.FS, filename); err != nil {
 		report("item %s: pickup %q has no image %s", id, pickup, filename)
+	}
+}
+
+// checkHatImage reports a hat item with no drawing at sprites/hats/<id>.png,
+// which assets.LoadHatImages would fail to load.
+func checkHatImage(id string, report func(string, ...any)) {
+	filename := "sprites/hats/" + id + ".png"
+	if _, err := fs.Stat(embedded.FS, filename); err != nil {
+		report("item %s: no hat image %s", id, filename)
 	}
 }
 
@@ -500,6 +512,18 @@ func TestLint_ASpeciesWithoutAStickerImageIsReported(t *testing.T) {
 	c.stickers = loadStickers(c.critters)
 
 	want := []string{`species mole: no sticker image sprites/stickers/mole.png`}
+	if got := lint(c); !slices.Equal(got, want) {
+		t.Errorf("lint() =\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestLint_AHatWithoutAHatImageIsReported(t *testing.T) {
+	c := loadContent(t)
+	// A hat the catalog would list after the shipped ones, with no drawing
+	// exported for it.
+	c.hats = append(c.hats, "top_hat")
+
+	want := []string{`item top_hat: no hat image sprites/hats/top_hat.png`}
 	if got := lint(c); !slices.Equal(got, want) {
 		t.Errorf("lint() =\n%q\nwant\n%q", got, want)
 	}

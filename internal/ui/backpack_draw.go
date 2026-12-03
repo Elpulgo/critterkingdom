@@ -64,7 +64,7 @@ const (
 
 // tabIcons are the pictures on the page tabs, in the order of
 // BackpackLayout.Tabs.
-var tabIcons = [2]string{"speech", "sticker"}
+var tabIcons = [backpackTabs]string{"speech", "sticker", "hat"}
 
 // silhouette is the colour scale that turns a locked sticker into a dark
 // silhouette. Alpha is kept, so the sticker's shape still reads.
@@ -72,7 +72,7 @@ var silhouette = [3]float32{0.24, 0.2, 0.3}
 
 // DrawUI draws the backpack at the places layout gives: the world
 // dimmed, the panel with the page title and the close button and, with a
-// sticker book, the two page tabs. The quest page has a row per quest that
+// sticker book, the three page tabs. The quest page has a row per quest that
 // fits. A row is a card with, from the left, a checkmark when the quest is
 // done, the quest's title, and the step pictures, each with a small
 // checkmark when the step is finished. The sticker page has the book's
@@ -80,7 +80,8 @@ var silhouette = [3]float32{0.24, 0.2, 0.3}
 // a dark silhouette for each sticker not unlocked yet and a heart on the
 // companion's; while a sticker's view
 // is open the header has the back button instead, and the view is drawn as
-// drawDetail describes.
+// drawDetail describes. The hat page has its title in the header and the
+// hats as drawHats describes.
 func (b *Backpack) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if b.done {
 		return
@@ -122,8 +123,12 @@ func (b *Backpack) DrawUI(screen *ebiten.Image, ui engine.UI) {
 		b.drawDetail(screen, detail, u)
 		return
 	}
-	if b.page == stickerPage {
+	switch b.page {
+	case stickerPage:
 		b.drawStickers(screen, float64(sb.Dx()), float64(sb.Dy()), u)
+		return
+	case hatPage:
+		b.drawHats(screen, float64(sb.Dx()), float64(sb.Dy()), u)
 		return
 	}
 	for i, r := range l.Rows {
@@ -132,7 +137,7 @@ func (b *Backpack) DrawUI(screen *ebiten.Image, ui engine.UI) {
 }
 
 // drawTabbedTitle draws the header text of a backpack with tabs: on the
-// quest page the title in TabbedTitle, on the sticker page the title in
+// quest and hat pages the title in TabbedTitle, on the sticker page the title in
 // StickerTitle and the book's progress in Progress. Each is drawn smaller to
 // fit its slot, and not at all when it would be smaller than
 // backpackTitleMinSize, so it never runs over the tabs or the other text;
@@ -147,24 +152,29 @@ func (b *Backpack) drawTabbedTitle(screen *ebiten.Image, l BackpackLayout, u flo
 	b.drawFitted(screen, b.Title(), l.TabbedTitle, text.AlignStart, backpackTitleMinSize, u)
 }
 
-// drawFitted draws s with the title face in r, vertically centred and
-// aligned to r's start, centre or end, at backpackTitleSize or smaller to fit r's
-// width and, with its line height, r's height. It draws nothing when that
-// would take a size under minSize CSS pixels.
+// drawFitted draws s with the title face in r, as drawFittedText does.
 func (b *Backpack) drawFitted(screen *ebiten.Image, s string, r geom.Rect, align text.Align, minSize, u float64) {
+	drawFittedText(screen, s, b.titleFace, r, align, minSize, u)
+}
+
+// drawFittedText draws s with face in r, vertically centred and aligned to
+// r's start, centre or end, at backpackTitleSize or smaller to fit r's width
+// and, with its line height, r's height. It draws nothing when that would
+// take a size under minSize CSS pixels.
+func drawFittedText(screen *ebiten.Image, s string, face *text.GoTextFace, r geom.Rect, align text.Align, minSize, u float64) {
 	room := r.Max.X - r.Min.X
-	b.titleFace.Size = backpackTitleSize * u
-	if w := text.Advance(s, b.titleFace); w > room {
+	face.Size = backpackTitleSize * u
+	if w := text.Advance(s, face); w > room {
 		if w <= 0 {
 			return
 		}
-		b.titleFace.Size *= room / w
+		face.Size *= room / w
 	}
-	fitHeight(b.titleFace, r.Max.Y-r.Min.Y)
-	if b.titleFace.Size < minSize*u {
+	fitHeight(face, r.Max.Y-r.Min.Y)
+	if face.Size < minSize*u {
 		return
 	}
-	top := r.Min.Y + (r.Max.Y-r.Min.Y-engine.LineHeight(b.titleFace))/2
+	top := r.Min.Y + (r.Max.Y-r.Min.Y-engine.LineHeight(face))/2
 	x := r.Min.X
 	switch align {
 	case text.AlignEnd:
@@ -172,13 +182,17 @@ func (b *Backpack) drawFitted(screen *ebiten.Image, s string, r geom.Rect, align
 	case text.AlignCenter:
 		x = (r.Min.X + r.Max.X) / 2
 	}
-	engine.DrawText(screen, s, b.titleFace, x, top, align, cocoa)
+	engine.DrawText(screen, s, face, x, top, align, cocoa)
 }
 
-// drawTabs draws the two page tabs, the shown page's as a white card and
-// the other as a plain outline.
+// drawTabs draws the page tabs, the shown page's as a white card and the
+// others as a plain outline. In a compact header, where the tabs touch, each
+// is drawn a little inside its place, so they still look apart.
 func (b *Backpack) drawTabs(screen *ebiten.Image, l BackpackLayout, u float64) {
 	for i, r := range l.Tabs {
+		if l.compact {
+			r = r.Inset(stickerCard * u)
+		}
 		if backpackPage(i) == b.page {
 			fillRoundRect(screen, r, cardRadius*u, white)
 			strokeRoundRect(screen, r, cardRadius*u, highlightOutline*u, warmTaupe)
@@ -207,11 +221,38 @@ func (b *Backpack) drawStickers(screen *ebiten.Image, screenW, screenH, u float6
 	}
 }
 
+// drawHats draws the hat page's grid: a card per hat that fits, a little
+// inside its cell as the sticker cards are, with the hat's image, and the
+// worn hat's card outlined in pink with a checkmark in its top-right corner.
+// With no hats the page is empty.
+func (b *Backpack) drawHats(screen *ebiten.Image, screenW, screenH, u float64) {
+	for i, cell := range LayoutHatGrid(screenW, screenH, u, len(b.hats)) {
+		h := b.hats[i]
+		r := cell.Inset(stickerCard * u)
+		fillRoundRect(screen, r, cardRadius*u, white)
+		if h.Worn {
+			strokeRoundRect(screen, r, cardRadius*u, highlightOutline*u, stickerPink)
+		} else {
+			strokeRoundRect(screen, r, cardRadius*u, cardOutline*u, warmTaupe)
+		}
+		drawFittedImage(screen, b.hatImages[h.ID], r.Inset(stickerInset*u), false)
+		if h.Worn {
+			drawIcon(screen, "check", r.Max.X-stickerBadge*u/2, r.Min.Y+stickerBadge*u/2, stickerBadge*u/2, u)
+		}
+	}
+}
+
 // drawStickerImage draws e's sticker image as big as fits, centred in r,
 // dark as a silhouette while e is locked. It draws nothing when the
 // backpack has no image for e.
 func (b *Backpack) drawStickerImage(screen *ebiten.Image, e StickerEntry, r geom.Rect) {
-	img := b.stickers[e.ID]
+	drawFittedImage(screen, b.stickers[e.ID], r, !e.Unlocked)
+}
+
+// drawFittedImage draws img as a square as big as fits, centred in r, dark
+// as a silhouette when dark is true. It draws nothing for a nil or empty
+// img.
+func drawFittedImage(screen, img *ebiten.Image, r geom.Rect, dark bool) {
 	if img == nil || img.Bounds().Empty() {
 		return
 	}
@@ -223,7 +264,7 @@ func (b *Backpack) drawStickerImage(screen *ebiten.Image, e StickerEntry, r geom
 	op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
 	op.GeoM.Scale(side/float64(bounds.Dx()), side/float64(bounds.Dy()))
 	op.GeoM.Translate(r.Min.X+(r.Max.X-r.Min.X-side)/2, r.Min.Y+(r.Max.Y-r.Min.Y-side)/2)
-	if !e.Unlocked {
+	if dark {
 		op.ColorScale.Scale(silhouette[0], silhouette[1], silhouette[2], 1)
 	}
 	screen.DrawImage(img, op)

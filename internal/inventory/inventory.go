@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// Errors returned by Add and Remove. Check them with errors.Is.
+// Errors returned by Add, Remove and Wear. Check them with errors.Is.
 var (
 	// ErrUnknownItem means the item id is not in the catalog.
 	ErrUnknownItem = errors.New("unknown item")
@@ -13,6 +13,8 @@ var (
 	ErrInvalidCount = errors.New("count must be at least 1")
 	// ErrNotEnough means a removal asked for more than the player holds.
 	ErrNotEnough = errors.New("not enough items")
+	// ErrNotAHat means an item to wear is not a hat in the catalog.
+	ErrNotAHat = errors.New("not a hat")
 )
 
 // Stack is a held item and how many of it the player carries.
@@ -31,6 +33,9 @@ type Inventory struct {
 	companion string
 	// weapons holds owned weapon ids in the order they were granted.
 	weapons []string
+	// hat is the worn hat's item id; "" means none. A worn hat is always
+	// held.
+	hat string
 }
 
 // New returns an empty inventory for the items in catalog.
@@ -51,6 +56,7 @@ func (inv *Inventory) Add(id string, n int) error {
 // Remove takes n of the item id out of the inventory, for example to deliver
 // it to a quest. It refuses an id not in the catalog, n below 1, or n above
 // what is held, and then changes nothing: there is no partial removal.
+// Removing the last of the worn hat also takes it off.
 func (inv *Inventory) Remove(id string, n int) error {
 	if err := inv.check(id, n); err != nil {
 		return fmt.Errorf("remove %d %q: %w", n, id, err)
@@ -61,6 +67,9 @@ func (inv *Inventory) Remove(id string, n int) error {
 	}
 	if have == n {
 		delete(inv.counts, id)
+		if inv.hat == id {
+			inv.hat = ""
+		}
 	} else {
 		inv.counts[id] = have - n
 	}

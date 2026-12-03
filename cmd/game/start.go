@@ -42,7 +42,13 @@ type playthroughs struct {
 	// chosen from; stickers are their sticker images by species id.
 	species  []critter.Species
 	stickers map[string]*ebiten.Image
-	wild     *rand.Rand
+	// hats are the hat drawings by item id, which the world draws on the
+	// critter's head and the backpack's hat page shows.
+	hats map[string]*ebiten.Image
+	// wallStickers are the sticker drawings that can go on a wall slot, by
+	// sticker id; see decorator.
+	wallStickers map[string]*ebiten.Image
+	wild         *rand.Rand
 	// drops rolls what defeated enemies and lifted pots drop.
 	drops *rand.Rand
 	// preset is the -preset / ?preset= start option, "" when not given, and
@@ -151,6 +157,7 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	opts := append(slices.Clip(p.opts),
 		world.WithPreset(preset),
 		world.WithCritter(c.Species, c.Colour),
+		world.WithHatImages(p.hats),
 		world.WithItems(
 			shownItems(play),
 			func(mapName string, it world.ItemSpawn) {
@@ -203,6 +210,15 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	opts = append(opts, bossOptions(play, p.rewards, p.sound, func() { scene.GrowMaxPetals() })...)
 	opts = append(opts, fightOptions(play)...)
 	opts = append(opts, weaponOptions(play)...)
+	// Pawing a wall slot opens the sticker picker over the world.
+	wall := &decorator{
+		font:     p.font,
+		play:     play,
+		stickers: wallStickerOrder(p.species, p.wallStickers),
+		images:   p.wallStickers,
+		push:     p.stack.Push,
+	}
+	opts = append(opts, wall.options()...)
 	scene, err = startScene(p.font, loaded, opts)
 	if err != nil {
 		return nil, err
@@ -212,6 +228,8 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	}
 	// A resumed save's companion follows from the start.
 	showCompanion(scene, play, p.species)
+	// And its worn hat is on the critter from the start.
+	scene.SetHat(play.Hat())
 	// The HUD starts with no arrow; the preset turns it on.
 	hud := newHUDScene(p.font, scene, play, nil)
 	hud.overlaid = p.stack.Overlaid
@@ -219,6 +237,8 @@ func (p *playthroughs) start(slot int, chosen save.Critter) (engine.Scene, error
 	hud.items = p.items
 	hud.species = p.species
 	hud.stickers = p.stickers
+	hud.hats = p.hats
+	hud.wall = wall
 	hud.sound = p.sound
 	p.talk.stack = p.stack
 	p.talk.conditions = conditions{timeOfDay: scene.TimeOfDay, quests: play}

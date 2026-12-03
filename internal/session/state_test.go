@@ -303,3 +303,99 @@ func TestRestore_CutBramblesStayCutAndASaveFromBeforeCuttingReadsAsNoneCut(t *te
 		}
 	})
 }
+
+func TestDecorate_OnlyAnUnlockedStickerGoesOnTheWallAndOnlyAChangeIsASavePoint(t *testing.T) {
+	catalog, defs := stateCatalog(t)
+	s := session.New(defs, catalog)
+	s.UnlockSticker("frog")
+	s.UnlockSticker("bird")
+	slot := session.ItemKey{Map: "house", ObjectID: 7}
+	// Each save point keeps the walls a save taken right then would hold.
+	var saves [][]session.Decoration
+	s.OnSavePoint(func() { saves = append(saves, s.Snapshot().Decor) })
+	put := func(id string) func() error { return func() error { return s.Decorate(slot, id) } }
+	frog := []session.Decoration{{Map: "house", ObjectID: 7, Sticker: "frog"}}
+	bird := []session.Decoration{{Map: "house", ObjectID: 7, Sticker: "bird"}}
+
+	steps := []struct {
+		name      string
+		do        func() error
+		wantErr   error
+		wantSaves [][]session.Decoration // the walls each save point saw
+		wantOn    string                 // the slot's sticker afterwards; "" for empty
+	}{
+		{"putting up a sticker not unlocked", put("snail"), session.ErrStickerLocked, nil, ""},
+		{"putting up an unlocked sticker", put("frog"), nil, [][]session.Decoration{frog}, "frog"},
+		{"putting up the sticker already there", put("frog"), nil, nil, "frog"},
+		{"putting up another unlocked sticker in the same slot", put("bird"), nil, [][]session.Decoration{bird}, "bird"},
+		{"putting up a locked sticker over one already there", put("snail"), session.ErrStickerLocked, nil, "bird"},
+		{"taking the sticker down", put(""), nil, [][]session.Decoration{nil}, ""},
+		{"taking down from an empty slot", put(""), nil, nil, ""},
+	}
+	for _, st := range steps {
+		saves = nil
+		err := st.do()
+		if st.wantErr == nil && err != nil {
+			t.Errorf("%s: error %v, want nil", st.name, err)
+		}
+		if st.wantErr != nil && !errors.Is(err, st.wantErr) {
+			t.Errorf("%s: error %v, want one wrapping %v", st.name, err, st.wantErr)
+		}
+		if !reflect.DeepEqual(saves, st.wantSaves) {
+			t.Errorf("%s: save points saw walls %+v, want %+v", st.name, saves, st.wantSaves)
+		}
+		got, ok := s.Decoration(slot)
+		if got != st.wantOn || ok != (st.wantOn != "") {
+			t.Errorf("%s: Decoration = %q, %v; want %q, %v", st.name, got, ok, st.wantOn, st.wantOn != "")
+		}
+	}
+}
+
+func TestSnapshot_ListsWallStickersByMapThenSlotAndLeavesDecorOutForABareWall(t *testing.T) {
+	catalog, defs := stateCatalog(t)
+	s := session.New(defs, catalog)
+	s.UnlockSticker("frog")
+	s.UnlockSticker("bird")
+	// The same sticker may hang in more than one slot.
+	walls := []struct {
+		key     session.ItemKey
+		sticker string
+	}{
+		{session.ItemKey{Map: "village", ObjectID: 3}, "bird"},
+		{session.ItemKey{Map: "house", ObjectID: 12}, "frog"},
+		{session.ItemKey{Map: "house", ObjectID: 4}, "frog"},
+	}
+	for _, w := range walls {
+		if err := s.Decorate(w.key, w.sticker); err != nil {
+			t.Fatalf("Decorate(%v, %s): %v", w.key, w.sticker, err)
+		}
+	}
+
+	data, err := json.Marshal(s.Snapshot())
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	const wantJSON = `{"quests":{"quests":{}},` +
+		`"inventory":{"items":{},"stickers":["frog","bird"],"companion":"","weapons":null},` +
+		`"picked":[],` +
+		`"decor":[{"map":"house","object":4,"sticker":"frog"},{"map":"house","object":12,"sticker":"frog"},{"map":"village","object":3,"sticker":"bird"}]}`
+	if string(data) != wantJSON {
+		t.Errorf("JSON = %s\nwant   %s", data, wantJSON)
+	}
+
+	for _, w := range walls {
+		if err := s.Decorate(w.key, ""); err != nil {
+			t.Fatalf("Decorate(%v, \"\"): %v", w.key, err)
+		}
+	}
+	data, err = json.Marshal(s.Snapshot())
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	const bareJSON = `{"quests":{"quests":{}},` +
+		`"inventory":{"items":{},"stickers":["frog","bird"],"companion":"","weapons":null},` +
+		`"picked":[]}`
+	if string(data) != bareJSON {
+		t.Errorf("JSON with every sticker taken down = %s\nwant   %s", data, bareJSON)
+	}
+}

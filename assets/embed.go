@@ -17,7 +17,9 @@ import "embed"
 // their exported part sheets and PNGs in sprites/critters/<id>/, which
 // internal/assets.LoadCharacter joins, villager parts in sprites/npcs/<id>/
 // (one folder per villager, which internal/assets.VillagerIDs lists) and
-// portraits in sprites/portraits/, scenery in sprites/ and tiles/, the music
+// portraits in sprites/portraits/, the hats worn on the playable critter in
+// sprites/hats/<item id>.png (internal/assets.LoadHatImages), scenery in
+// sprites/ and tiles/, the music
 // loops audio/music/*.ogg (internal/assets.LoadMusic) and the
 // sound effects audio/sfx/*.ogg (internal/assets.LoadSound). The critter voices
 // in audio/voices are not embedded.

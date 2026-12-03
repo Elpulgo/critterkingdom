@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- The Glow Hat, worn on the playable critter's head. 16 by 16 world px.
+       A soft sunny yellow pointed cap with a marigold brim band and a white
+       glowing bobble on its tip, dotted with sky cyan sparkles. The band sits
+       low on the page; the game rests the page's bottom quarter over the top
+       of the head. One drawing serves the down, up and side views. Marigold
+       8 px round outline; the bobble has a pale slate edge. -->
+  <g stroke="#feae34" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M 30 104 Q 40 64 64 36 Q 88 64 98 104 Z" fill="#fee761"/>
+    <path d="M 26 100 Q 64 112 102 100 V 110 Q 64 122 26 110 Z" fill="#feae34"/>
+  </g>
+  <circle cx="64" cy="30" r="11" fill="#ffffff" stroke="#c0cbdc" stroke-width="6"/>
+  <g fill="#2ce8f5" stroke="none">
+    <circle cx="54" cy="72" r="4"/>
+    <circle cx="72" cy="86" r="4"/>
+    <circle cx="62" cy="56" r="3"/>
+    <circle cx="80" cy="66" r="3"/>
+  </g>
+</svg>
