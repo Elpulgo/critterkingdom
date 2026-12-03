@@ -312,7 +312,7 @@ each item in `items` in order, and the `weapon` when it is set. A boss with
 no entry gives only its sticker. The `id` must be a registered boss
 (`grumbling_grub`, `bristlecone`, `cranky_crab`, `queen_grumblebee`), each
 item an item of the catalog, and the weapon one combat knows (`stick`,
-`sturdy_stick`). An empty or repeated id, or an empty item, stops the file
+`sturdy_stick`, `sparkle_wand`). An empty or repeated id, or an empty item, stops the file
 from loading; the lint reports the rest. Give an item an `ability`, such as
 `extra_petal`, to make a reward do something. No art is needed.
 
@@ -326,7 +326,7 @@ These are behaviour, so they are Go. Each row names the file to edit.
 | An enemy's per-id pose tweaks (how its parts squash or tilt in each phase) | `enemyImagePose` in `internal/world/creature_images.go` |
 | A new boss: its script, entity and registration | its script in `internal/combat` (like `grub.go`), its wrapper in `internal/entity`, and `bossKinds` in `internal/world/bosses.go`; its rewards are then data in `bosses.json` |
 | A new prop, tile sheet or puzzle kind | `propKeys`, the tile key tables and `WorldImageNames` in `internal/world/scenery_images.go`, and the puzzle pieces in `internal/world/puzzle.go` |
-| A new weapon or its damage | `weaponDamage` in `internal/combat/weapons.go` |
+| A new weapon or its damage | `weaponDamage` and `weaponOrder` (which weapon is newer, the newest owned is in use) in `internal/combat/weapons.go`, and `ShootsSparkle` there too for a weapon that shoots a sparkle |
 | A new item ability | the `Ability` constants and `knownAbility` in `internal/inventory/catalog.go`, and what it does in `cmd/game` |
 | A new interface icon (quest step, reward or snack picture) | `internal/ui/icons.go` |
 | A new Snack Time snack picture | `drawSnack` in `internal/minigame/snacktime_draw.go` |

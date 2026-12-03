@@ -287,15 +287,32 @@ friend only while the game runs (saving is #46).
 **Weapons**: the Stick (start), then the Sturdy Stick (Glow Cave reward, two
 damage), then the Sparkle Wand (M8, shoots a slow sparkle for enemies that are
 hard to reach). The newest one is always used. *Now:* the Sturdy Stick comes
-from the Grub, the first time it is befriended, through `Session.Befriend`,
-which grants it like `Session.GrantWeapon`: a weapon not owned yet becomes
-the one in use, and one already owned changes nothing, so a repeated reward
-never swaps back to an older weapon. On each swing the scene asks
-`world.WithSwingDamage`, where `cmd/game` answers with
-`combat.WeaponDamage` of the inventory's weapon in use: 1 for the Stick,
-2 for the Sturdy Stick, and 1 for no weapon or an id it does not know, so
-the Sturdy Stick calms a Thistle Beast with one swing. The Grub still loses
-exactly one star per sulking hit. The Sparkle Wand does not exist yet.
+from the Grub and the Sparkle Wand from the Cranky Crab, each the first time
+the boss is befriended, through `Session.Befriend`, which grants it like
+`Session.GrantWeapon`: a weapon not owned yet is added, and one already owned
+changes nothing. The weapon in use is the newest one owned in the order
+Stick, Sturdy Stick, Sparkle Wand (`combat.WeaponInUse`), whatever order the
+bosses were befriended in, so no reward ever swaps back to an older weapon.
+On each swing the scene asks `world.WithSwingDamage`, where `cmd/game`
+answers with `combat.WeaponDamage` of the weapon in use: 1 for the Stick,
+2 for the Sturdy Stick, 2 for the Sparkle Wand, and 1 for no weapon or an id
+it does not know, so the Sturdy Stick calms a Thistle Beast with one swing.
+The scene also asks `world.WithSparkle`, where `cmd/game` answers with
+`combat.ShootsSparkle` of the weapon in use, true only for the Sparkle Wand.
+A wand swing hits nothing with its own swing box: it plays the `wand` sound
+instead of `swing`, shows the wand in the critter's paw, and shoots a sparkle
+(the `hit_spark` effect, pulsing) from the swing's origin along the swing,
+aim assist included. The sparkle flies slowly, 90 px a second, and stops
+after 96 px (over twice the stick's reach), at a solid wall cell or the map
+edge, or at the first undefeated enemy or fighting boss it touches; it flies
+past defeated enemies, hungry bosses and friends. It hits what it touches
+like a swing, for the wand's damage, with the same pop, poof, drops and
+sounds; it is gone after that touch even when the hit does not land, and a
+sparkle gone without a hit leaves a pop. Any number can fly at once, one per
+swing; a map change or a nap clears them. A boss still loses exactly one
+star per hit while it is vulnerable, whatever the weapon, so the Grub loses
+one per sulking hit, from the stick's swing box or a sparkle. Tapping an
+enemy still walks the critter up to it before the paw swings.
 
 **Companion in fights**: your companion follows a step behind, cannot be hurt,
 and helps on its own: it nips at nearby enemies for small damage every few
@@ -684,7 +701,7 @@ critters, six more quests, three mini-dungeons with their own bosses, the full
 hats and house decoration, the Follow the Bounce mini-game.
 
 - [ ] Twelve playable characters: the fox, bunny and hedgehog, two horses, three dolls and four little monsters, all original characters drawn for this game. *Now:* the title's Species screen shows all twelve on one screen, in the order fox, bunny, hedgehog, `horse`, `pony`, `doll_star` (Star), `doll_dancer` (Dancer, a ballerina), `doll_explorer` (Explorer), `emberpup` (fire), `puddlefin` (water), `leafling` (leaf) and `zapbug` (spark), as a grid (six by two on a phone) that the arrows and gamepad steer by rows. Each has an SVG with three views, a rig with an idle and a walk, en and sv names, and four coats: its own, then the shared grey, pink and yellow. A horse's or monster's coat recolours its body, a doll's her outfit; manes, hair, skin, eyes and the monsters' flame, fin, leaf and spark markings keep their drawn colours. Saves need no change: the species and coat are stored as ids, and a test loads every species in every coat from a save. What is still a stub: the nine new characters' part PNGs and part sheets are placeholders made without Inkscape, so a human still runs `make art` and checks them (ART-BIBLE "Playable critters"), and no one has yet tried the twelve small previews on the tablet; if they are too small to tell apart, a four by three grid is the follow-up
-- [ ] Three mini-dungeons with their own bosses. *Now:* the Bramble Thicket is a shady, not dark, four-room map off the Woods (entrance, a room that locks until its two Rolling Pinecones are defeated, a push-block room, and the Bristlecone's room), with a mossy stump checkpoint in the passage before the boss and the push-block puzzle gating the way there. "Shady" in this build means every solid wall carries a visible tree (decor), the same as the Woods, unlike the Grotto and Glow Cave's `dark` flag, which dims the whole room instead; there is no colour tint yet, placeholder art per Decision 14. The Bristlecone rolls at the critter, sheds a pinecone hazard when it bumps a wall, and is only vulnerable while dizzy from the bump; befriending it for the first time gives a Glow Seed and the Splash Boots, which open the `shallow_water` crossing toward Pebble Beach (M6). Pebble Beach is now a single sandy cove off that crossing: rocky cliffs (decor) ring a sea-facing edge of open water, and a signposted gap in the eastern cliff warps into the Shell Grotto. The Grotto is a dark, four-room dungeon (an entrance, a room that locks until its Sulky Slime and Grumpy Mushroom are both defeated, a step-tile puzzle room over a shallow-water floor, and the Cranky Crab's room), with a shell checkpoint in the passage before the boss and the step tiles gating the way there. The Crab scuttles sideways along the bottom row toward the critter's side, spits three slow bubbles, and is only vulnerable while tired after each spit; befriending it for the first time gives a Glow Seed and a Big Petal, which raises the critter's maximum petals by one. Beside Mayor Owl in the village stands the Big Tree, a `quest_prop` showing its sleepy sprite until the Sleepy Tree quest is done; behind a `shallow_water` brook its Roots warp opens once the critter holds the Splash Boots, into the Big Tree Roots: a four-room dungeon off the village (entrance, a push-block room, a key-under-pot room, and the Queen Grumblebee's room) peopled with Buzzy Bees and Rolling Pinecones. The Queen flies a wavy pass at the critter, puffs her cheeks and spits three honey-blobs (the Grub's blob rules reused), and is only vulnerable while she rests on her root knot after each spit; befriending her for the first time gives a Glow Seed and a Big Petal, filling the critter's five-petal maximum exactly. With all four bosses befriended and their Glow Seeds handed to Mayor Owl, "The Sleepy Tree" finishes: the Big Tree swaps to its awake sprite for good, and the reward is the `tree_waker` sticker and a Leaf Crown. What is still a stub: the awake Big Tree and the Leaf Crown are placeholder art (Decision 14)
+- [ ] Three mini-dungeons with their own bosses. *Now:* the Bramble Thicket is a shady, not dark, four-room map off the Woods (entrance, a room that locks until its two Rolling Pinecones are defeated, a push-block room, and the Bristlecone's room), with a mossy stump checkpoint in the passage before the boss and the push-block puzzle gating the way there. "Shady" in this build means every solid wall carries a visible tree (decor), the same as the Woods, unlike the Grotto and Glow Cave's `dark` flag, which dims the whole room instead; there is no colour tint yet, placeholder art per Decision 14. The Bristlecone rolls at the critter, sheds a pinecone hazard when it bumps a wall, and is only vulnerable while dizzy from the bump; befriending it for the first time gives a Glow Seed and the Splash Boots, which open the `shallow_water` crossing toward Pebble Beach (M6). Pebble Beach is now a single sandy cove off that crossing: rocky cliffs (decor) ring a sea-facing edge of open water, and a signposted gap in the eastern cliff warps into the Shell Grotto. The Grotto is a dark, four-room dungeon (an entrance, a room that locks until its Sulky Slime and Grumpy Mushroom are both defeated, a step-tile puzzle room over a shallow-water floor, and the Cranky Crab's room), with a shell checkpoint in the passage before the boss and the step tiles gating the way there. The Crab scuttles sideways along the bottom row toward the critter's side, spits three slow bubbles, and is only vulnerable while tired after each spit; befriending it for the first time gives a Glow Seed, a Big Petal, which raises the critter's maximum petals by one, and the Sparkle Wand (see section 2.7). Beside Mayor Owl in the village stands the Big Tree, a `quest_prop` showing its sleepy sprite until the Sleepy Tree quest is done; behind a `shallow_water` brook its Roots warp opens once the critter holds the Splash Boots, into the Big Tree Roots: a four-room dungeon off the village (entrance, a push-block room, a key-under-pot room, and the Queen Grumblebee's room) peopled with Buzzy Bees and Rolling Pinecones. The Queen flies a wavy pass at the critter, puffs her cheeks and spits three honey-blobs (the Grub's blob rules reused), and is only vulnerable while she rests on her root knot after each spit; befriending her for the first time gives a Glow Seed and a Big Petal, filling the critter's five-petal maximum exactly. With all four bosses befriended and their Glow Seeds handed to Mayor Owl, "The Sleepy Tree" finishes: the Big Tree swaps to its awake sprite for good, and the reward is the `tree_waker` sticker and a Leaf Crown. What is still a stub: the awake Big Tree and the Leaf Crown are placeholder art (Decision 14)
 
 ### Stretch goals (pick later)
 
@@ -886,9 +903,11 @@ only face down). Small critters: 5 to 10. Enemies: about 12. The boss: about
 44100 -c:a libvorbis -q:a 4 x.ogg`, mono at 44100 Hz): step, talk blip,
 pickup, door, chest, quest start (three notes up), quest done (fanfare),
 befriend success (sparkle), wrong snack (a soft "bwomp", never harsh), menu
-tap, hearts, sparkle, zzz, swing whoosh, hit pop, hurt "oof", poof, heart
-pickup, room lock and unlock chime, the Grub's friendly grumble. Keep
-everything soft and cap the master volume. *Now:* the 21 files in
+tap, hearts, sparkle, zzz, swing whoosh, wand chime (a soft rising bell for
+a sparkle swing), hit pop, hurt "oof", poof, heart
+pickup, room lock and unlock chime, each boss's friendly grumble (the Grub,
+the Bristlecone, the Cranky Crab and the Queen Grumblebee). Keep
+everything soft and cap the master volume. *Now:* the 25 files in
 `assets/audio/sfx/` are synthesised placeholders from `tools/audio` (`make
 audio`); a hand-made jsfxr or ChipTone sound can replace any of them under the
 same name (see 6.6).
