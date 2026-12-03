@@ -64,6 +64,33 @@ func TestLoadCritters_LoadsTheShippedSpeciesFromTheEmbeddedFile(t *testing.T) {
 			Sprite:  "critters/squirrel",
 			Fact:    critter.Text{"en": "Squirrels hide nuts to eat in winter.", "sv": "Ekorrar gömmer nötter att äta på vintern."},
 		},
+		{
+			ID:      "butterfly",
+			Name:    critter.Text{"en": "Butterfly", "sv": "Fjäril"},
+			Habitat: "meadow",
+			Likes:   "berry",
+			Rarity:  critter.Uncommon,
+			Sprite:  "critters/butterfly",
+			Fact:    critter.Text{"en": "Butterflies taste with their feet.", "sv": "Fjärilar smakar med fötterna."},
+		},
+		{
+			ID:      "ladybug",
+			Name:    critter.Text{"en": "Ladybug", "sv": "Nyckelpiga"},
+			Habitat: "meadow",
+			Likes:   "nut",
+			Rarity:  critter.Common,
+			Sprite:  "critters/ladybug",
+			Fact:    critter.Text{"en": "Ladybugs keep their wings folded under their spotty shell.", "sv": "Nyckelpigor har vingarna gömda under sitt prickiga skal."},
+		},
+		{
+			ID:      "dragonfly",
+			Name:    critter.Text{"en": "Dragonfly", "sv": "Trollslända"},
+			Habitat: "pond",
+			Likes:   "cookie",
+			Rarity:  critter.Uncommon,
+			Sprite:  "critters/dragonfly",
+			Fact:    critter.Text{"en": "Dragonflies can fly backwards.", "sv": "Trollsländor kan flyga baklänges."},
+		},
 	}
 	if !reflect.DeepEqual(species, want) {
 		t.Errorf("LoadCritters() =\n%+v\nwant\n%+v", species, want)

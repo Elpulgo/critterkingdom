@@ -394,8 +394,8 @@ func TestHUD_ABefriendedCritterShowsUpInTheStickerBookTheBackpackOpens(t *testin
 	if b.Book() == nil {
 		t.Fatal("the backpack has no sticker book")
 	}
-	if got := b.Book().Progress(); got != "1/5" {
-		t.Errorf("sticker book progress = %q; want %q", got, "1/5")
+	if got := b.Book().Progress(); got != "1/8" {
+		t.Errorf("sticker book progress = %q; want %q", got, "1/8")
 	}
 }
 

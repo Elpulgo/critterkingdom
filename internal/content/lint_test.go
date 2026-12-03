@@ -576,6 +576,9 @@ func TestLint_ACatalogWithFewerThanThreeSnacksIsReported(t *testing.T) {
 	}
 	nut.Snack = false
 	c.items["nut"] = nut
+	// The species that like nuts would now also be reported; their own snack
+	// check is the "critter liking an item that is not a snack" case.
+	c.critters = slices.DeleteFunc(c.critters, func(sp critter.Species) bool { return sp.Likes == "nut" })
 
 	want := []string{`item catalog: 2 snacks, want at least 3 for Snack Time`}
 	if got := lint(c); !slices.Equal(got, want) {
