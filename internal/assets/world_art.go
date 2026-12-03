@@ -147,7 +147,7 @@ func LoadUIImages(items *inventory.Catalog) (map[string]image.Image, error) {
 	for _, name := range []string{
 		"paw_button", "joystick_ring", "joystick_knob", "arrow_next", "checkmark", "panel", "button", "button_pressed",
 		"star_full", "star_empty",
-		"icons/star_64", "icons/stick_64", "icons/speech_32", "icons/heart_64",
+		"icons/star_64", "icons/stick_64", "icons/wand_64", "icons/speech_32", "icons/heart_64",
 		"petal_full", "petal_empty", "icons/gear_64",
 		"logo", "icons/flag_sv_64", "icons/flag_en_64",
 	} {

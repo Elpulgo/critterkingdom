@@ -342,10 +342,10 @@ func (s *Session) Spend(itemID string) bool {
 	return s.inv.Remove(itemID, 1) == nil
 }
 
-// GrantWeapon gives the player the weapon id. A weapon not owned yet becomes
-// the one in use, the newest owned, and reaches a save point; a weapon already
-// owned changes nothing and reaches none, so a repeated reward never swaps
-// back to an older weapon.
+// GrantWeapon gives the player the weapon id. A weapon not owned yet is added
+// and reaches a save point; a weapon already owned changes nothing and reaches
+// none. The weapon in use is the newest owned in combat's weapon order
+// (combat.WeaponInUse), so no grant ever swaps back to an older weapon.
 func (s *Session) GrantWeapon(id string) {
 	if s.inv.HasWeapon(id) {
 		return
@@ -430,8 +430,8 @@ func (s *Session) deliveryFor(id, npc string) (item string, n int, ok bool) {
 // ItemCollected, so an active collect step counts it, before that save point
 // (a quest.Change it causes reaches its own, with every reward already in
 // place). An item not in the catalog is skipped, so the sticker and the
-// other rewards are never lost. A weapon not owned yet becomes the one in
-// use; one already owned changes nothing, as with GrantWeapon.
+// other rewards are never lost. A weapon not owned yet is added; one already
+// owned changes nothing, as with GrantWeapon.
 //
 // Befriended is published on every call, after that save point, so a
 // befriend step started after the first befriending can still move on. A

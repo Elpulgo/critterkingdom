@@ -520,3 +520,133 @@ func TestScene_FeedingTheGrubTakesABerryWhenThereIsOneAndBefriendsItEvenWithout(
 		})
 	}
 }
+
+// grubHall is the Grub room made 10 tiles, 160 world pixels, tall, with the
+// wall column x 48..64 running its whole height, so the critter can wait out
+// of the Grub's reach east of the wall and then shoot at it from 70 px below
+// its feet, far beyond the stick's swing box.
+var grubHall = mapsLoader(map[string][]byte{
+	"grubhall": roomMap(20, 10, "grubroom", strings.Join([]string{
+		`{"id": 1, "name": "start", "type": "player_spawn", "x": 1024, "y": 384, "point": true}`,
+		bossObject(3, 36, 48, "grumbling_grub"),
+	}, ","), `{"id": 5, "x": 384, "y": 0, "width": 128, "height": 1280}`),
+})
+
+// newGrubHallScene starts a scene on the Grub hall with opts.
+func newGrubHallScene(t *testing.T, opts ...Option) *Scene {
+	t.Helper()
+	s, err := NewScene(nil, grubHall, "grubhall", opts...)
+	if err != nil {
+		t.Fatalf("NewScene: %v", err)
+	}
+	return s
+}
+
+// waitForGrubStage stands the critter east of the Grub's wall until the
+// Grub is in stage.
+func waitForGrubStage(t *testing.T, s *Scene, stage combat.GrubStage) {
+	t.Helper()
+	walkEastTo(t, s, 200)
+	for tick := 0; s.Boss().Stage() != stage; tick++ {
+		if tick == 1000 {
+			t.Fatalf("no %v in 1000 ticks; the Grub is in %v", stage, s.Boss().Stage())
+		}
+		run(t, s, standFrame)
+	}
+}
+
+// shootUpAt places the critter at offset from the Grub's feet, turns it up
+// with one tick of walking and presses paw.
+func shootUpAt(t *testing.T, s *Scene, offset geom.Vec) {
+	t.Helper()
+	s.player.Place(s.Boss().Pos.Add(offset))
+	run(t, s, walkFrame(geom.Vec{Y: -1}), pawFrame)
+}
+
+func TestScene_ASparkleTakesOneStarFromASulkingGrubBeyondStickReachAndNoneOutsideTheSulk(t *testing.T) {
+	// From 70 px below the Grub's feet the swing starts about 61 px below
+	// the bottom of its hurt-box (25.6 to 6.4 px above its feet), so only
+	// the sparkle reaches it, after about 42 ticks. 50 ticks after the paw
+	// a sparkle that had flown on past the Grub would still be in flight:
+	// its 96 px range takes 64 ticks.
+	tests := []struct {
+		name      string
+		stage     combat.GrubStage
+		wantStars int
+	}{
+		{"sulking", combat.GrubSulk, 4},
+		{"winding up its spit", combat.GrubSpitWindUp, 5},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// The wand hits for 2; a boss still loses one star a hit.
+			s := newGrubHallScene(t, wand, WithSwingDamage(func() int { return 2 }))
+			waitForGrubStage(t, s, tc.stage)
+
+			shootUpAt(t, s, geom.Vec{Y: 70})
+			run(t, s, repeat(50, standFrame)...)
+
+			if got := s.Boss().Stars(); got != tc.wantStars {
+				t.Errorf("Grub has %d stars; want %d", got, tc.wantStars)
+			}
+			if len(s.sparkles) != 0 {
+				t.Errorf("%d sparkles in flight 50 ticks after the paw; want none, gone at the Grub", len(s.sparkles))
+			}
+		})
+	}
+}
+
+func TestScene_OnASparkleSwingTheSwingBoxTakesNoStarFromASulkingGrub(t *testing.T) {
+	// 18 px left of and 15.2 px below the Grub's feet, the swing up's box,
+	// x from 29 to 7 px left of the Grub, overlaps its hurt-box, which
+	// reaches 9.6 px left of it, while the sparkle flying straight up, its
+	// box 23 to 13 px left of the Grub, passes it by.
+	tests := []struct {
+		name      string
+		opts      []Option
+		wantStars int
+	}{
+		{"a stick swing", nil, 4},
+		{"a wand swing", []Option{wand}, 5},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newGrubHallScene(t, tc.opts...)
+			waitForGrubStage(t, s, combat.GrubSulk)
+
+			shootUpAt(t, s, geom.Vec{X: -18, Y: 15.2})
+			run(t, s, repeat(20, standFrame)...)
+
+			if got := s.Boss().Stars(); got != tc.wantStars {
+				t.Errorf("Grub has %d stars after %s in its sulk; want %d", got, tc.name, tc.wantStars)
+			}
+		})
+	}
+}
+
+func TestScene_ASparkleFliesPastAHungryGrubAndAFriend(t *testing.T) {
+	// In Peaceful mode the Grub starts hungry. A sparkle shot from 70 px
+	// below its feet is 94.5 px up, past the top of its hurt-box, 63 ticks
+	// after the paw, one tick short of the end of its range.
+	s := newGrubHallScene(t, wand, WithPeaceful())
+	if !s.Boss().Hungry() {
+		t.Fatal("the Grub is not hungry in Peaceful mode")
+	}
+
+	shootUpAt(t, s, geom.Vec{Y: 70})
+	run(t, s, repeat(62, standFrame)...)
+	if len(s.sparkles) != 1 {
+		t.Errorf("%d sparkles in flight past the hungry Grub; want 1", len(s.sparkles))
+	}
+	run(t, s, repeat(30, standFrame)...)
+
+	pawBesideTheGrub(t, s)
+	if !s.Boss().Friend() {
+		t.Fatal("the Grub is not a friend after a paw beside it")
+	}
+	shootUpAt(t, s, geom.Vec{Y: 70})
+	run(t, s, repeat(62, standFrame)...)
+	if len(s.sparkles) != 1 {
+		t.Errorf("%d sparkles in flight past the befriended Grub; want 1", len(s.sparkles))
+	}
+}

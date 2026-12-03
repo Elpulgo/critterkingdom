@@ -244,8 +244,11 @@ opens the sticker picker for the wall slot in front of it (see
 sleeps in the bed in front of it, which turns day into night and back, the
 night tint softly fading in or out over 0.4 seconds rather than snapping. With
 none of these in front it swings the stick down, up or to the side, turning
-toward the nearest enemy a little ahead of it. A swing never hits a
-villager. While the critter carries a pot, the paw always throws it the way
+toward the nearest enemy a little ahead of it. Once the critter has the
+Sparkle Wand, the Cranky Crab's reward, it swings the wand instead, with a
+soft rising chime, and the swing shoots a slow sparkle that flies ahead and
+hits the first enemy or boss it meets, even one out of the stick's reach. A
+swing never hits a villager. While the critter carries a pot, the paw always throws it the way
 the critter faces, and the pot breaks where it lands. Walking straight into
 a block for a moment (0.3 seconds), with the stick, the keys or a held
 finger, also pushes it one cell, and again after each further moment, but

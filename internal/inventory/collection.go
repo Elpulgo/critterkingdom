@@ -45,9 +45,9 @@ func (inv *Inventory) Companion() (string, bool) {
 	return inv.companion, inv.companion != ""
 }
 
-// GrantWeapon gives the player the weapon id. A newly owned weapon becomes
-// the one in use; a weapon already owned changes nothing, so a repeated reward
-// never swaps back to an older weapon.
+// GrantWeapon gives the player the weapon id, after the ones already owned; a
+// weapon already owned changes nothing. Which owned weapon is in use is
+// combat's rule (combat.WeaponInUse of Weapons), not the inventory's.
 func (inv *Inventory) GrantWeapon(id string) {
 	if inv.HasWeapon(id) {
 		return
@@ -60,13 +60,14 @@ func (inv *Inventory) HasWeapon(id string) bool {
 	return slices.Contains(inv.weapons, id)
 }
 
-// Weapons returns the owned weapon ids, oldest first.
+// Weapons returns the owned weapon ids in the order they were granted.
 func (inv *Inventory) Weapons() []string {
 	return slices.Clone(inv.weapons)
 }
 
-// Weapon returns the weapon in use, the newest one owned, and false when the
-// player owns none.
+// Weapon returns the weapon granted last, and false when the player owns
+// none. The weapon in use is combat.WeaponInUse of Weapons, which differs
+// when an older weapon was granted after a newer one.
 func (inv *Inventory) Weapon() (string, bool) {
 	if len(inv.weapons) == 0 {
 		return "", false

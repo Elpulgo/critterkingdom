@@ -15,7 +15,7 @@ type State struct {
 	Stickers []string `json:"stickers"`
 	// Companion is the chosen companion's id; "" means none.
 	Companion string `json:"companion"`
-	// Weapons lists owned weapon ids, oldest first; the last is in use.
+	// Weapons lists owned weapon ids in the order they were granted.
 	Weapons []string `json:"weapons"`
 	// Hat is the worn hat's item id; "" means none, and leaves the key out
 	// so saves from before hats stay as they were.

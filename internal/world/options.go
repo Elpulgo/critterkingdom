@@ -205,12 +205,25 @@ func WithPeaceful() Option {
 
 // WithSwingDamage gives the scene the function it asks, on each swing, how
 // many hit points the swing takes off each enemy it hits, such as the damage
-// of the newest weapon the player owns. It is asked again on every swing, so
+// of the player's weapon in use. It is asked again on every swing, so
 // a weapon granted during a map visit applies at once. A boss still loses one
 // star per hit whatever the damage. Without it every swing does 1.
 func WithSwingDamage(damage func() int) Option {
 	return func(s *Scene) {
 		s.swingDamage = damage
+	}
+}
+
+// WithSparkle gives the scene the function it asks, on each swing, whether
+// the swing shoots a sparkle, such as whether the newest weapon the player
+// owns is one that shoots. It is asked again on every swing, so a weapon
+// granted during a map visit applies at once. A swing that shoots launches a
+// sparkle from the swing's origin along the swing, which flies on and hits
+// the first enemy it touches for the swing's damage (see WithSwingDamage),
+// while the swing box itself hits no enemy. Without it no swing shoots.
+func WithSparkle(shoots func() bool) Option {
+	return func(s *Scene) {
+		s.shootSparkle = shoots
 	}
 }
 

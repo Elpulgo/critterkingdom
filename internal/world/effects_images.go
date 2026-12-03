@@ -28,6 +28,10 @@ func swingStickTransform(p *pen, img *ebiten.Image, origin, dir geom.Vec, progre
 	return g
 }
 
+// drawSwing draws a swing along dir from origin, progress from 0 to 1 of the
+// way through it: the fading swoosh and, in the critter's hand, the wand
+// (icons/wand_64) when the swing shot a sparkle and the stick
+// (icons/stick_64) otherwise.
 func (s *Scene) drawSwing(origin, dir geom.Vec, progress float64) {
 	v := stickDir(dir, progress)
 	if progress > 0 {
@@ -45,9 +49,20 @@ func (s *Scene) drawSwing(origin, dir geom.Vec, progress float64) {
 		op.Filter = ebiten.FilterLinear
 		s.pen.c.Image.DrawImage(img, &op)
 	}
-	img := engine.RequireImage(s.uiImages, "icons/stick_64")
+	held := "icons/stick_64"
+	if s.swingShot {
+		held = "icons/wand_64"
+	}
+	img := engine.RequireImage(s.uiImages, held)
 	op := ebiten.DrawImageOptions{GeoM: swingStickTransform(&s.pen, img, origin, dir, progress), Filter: ebiten.FilterLinear}
 	s.pen.c.Image.DrawImage(img, &op)
+}
+
+// drawSparkleShot draws a sparkle in flight centred on pos: the hit spark,
+// about sparkleSize wide, pulsing.
+func (s *Scene) drawSparkleShot(pos geom.Vec) {
+	w := sparkleSize * (0.85 + 0.15*math.Sin(2*sparklePace*s.elapsed))
+	s.drawWorldImage("effects/hit_spark", pos.X-w/2, pos.Y-w/2, w, w)
 }
 
 func (s *Scene) drawSparkle(x, y, t, phase float64) {

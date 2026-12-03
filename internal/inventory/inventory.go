@@ -31,7 +31,7 @@ type Inventory struct {
 	stickers []string
 	// companion is the chosen companion's id; "" means none.
 	companion string
-	// weapons holds owned weapon ids, oldest first; the last is in use.
+	// weapons holds owned weapon ids in the order they were granted.
 	weapons []string
 	// hat is the worn hat's item id; "" means none. A worn hat is always
 	// held.
