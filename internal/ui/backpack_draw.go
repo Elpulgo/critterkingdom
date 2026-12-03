@@ -152,24 +152,29 @@ func (b *Backpack) drawTabbedTitle(screen *ebiten.Image, l BackpackLayout, u flo
 	b.drawFitted(screen, b.Title(), l.TabbedTitle, text.AlignStart, backpackTitleMinSize, u)
 }
 
-// drawFitted draws s with the title face in r, vertically centred and
-// aligned to r's start, centre or end, at backpackTitleSize or smaller to fit r's
-// width and, with its line height, r's height. It draws nothing when that
-// would take a size under minSize CSS pixels.
+// drawFitted draws s with the title face in r, as drawFittedText does.
 func (b *Backpack) drawFitted(screen *ebiten.Image, s string, r geom.Rect, align text.Align, minSize, u float64) {
+	drawFittedText(screen, s, b.titleFace, r, align, minSize, u)
+}
+
+// drawFittedText draws s with face in r, vertically centred and aligned to
+// r's start, centre or end, at backpackTitleSize or smaller to fit r's width
+// and, with its line height, r's height. It draws nothing when that would
+// take a size under minSize CSS pixels.
+func drawFittedText(screen *ebiten.Image, s string, face *text.GoTextFace, r geom.Rect, align text.Align, minSize, u float64) {
 	room := r.Max.X - r.Min.X
-	b.titleFace.Size = backpackTitleSize * u
-	if w := text.Advance(s, b.titleFace); w > room {
+	face.Size = backpackTitleSize * u
+	if w := text.Advance(s, face); w > room {
 		if w <= 0 {
 			return
 		}
-		b.titleFace.Size *= room / w
+		face.Size *= room / w
 	}
-	fitHeight(b.titleFace, r.Max.Y-r.Min.Y)
-	if b.titleFace.Size < minSize*u {
+	fitHeight(face, r.Max.Y-r.Min.Y)
+	if face.Size < minSize*u {
 		return
 	}
-	top := r.Min.Y + (r.Max.Y-r.Min.Y-engine.LineHeight(b.titleFace))/2
+	top := r.Min.Y + (r.Max.Y-r.Min.Y-engine.LineHeight(face))/2
 	x := r.Min.X
 	switch align {
 	case text.AlignEnd:
@@ -177,7 +182,7 @@ func (b *Backpack) drawFitted(screen *ebiten.Image, s string, r geom.Rect, align
 	case text.AlignCenter:
 		x = (r.Min.X + r.Max.X) / 2
 	}
-	engine.DrawText(screen, s, b.titleFace, x, top, align, cocoa)
+	engine.DrawText(screen, s, face, x, top, align, cocoa)
 }
 
 // drawTabs draws the page tabs, the shown page's as a white card and the
