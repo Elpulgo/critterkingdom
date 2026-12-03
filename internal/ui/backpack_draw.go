@@ -80,7 +80,8 @@ var silhouette = [3]float32{0.24, 0.2, 0.3}
 // a dark silhouette for each sticker not unlocked yet and a heart on the
 // companion's; while a sticker's view
 // is open the header has the back button instead, and the view is drawn as
-// drawDetail describes.
+// drawDetail describes. The hat page has its title in the header and the
+// hats as drawHats describes.
 func (b *Backpack) DrawUI(screen *ebiten.Image, ui engine.UI) {
 	if b.done {
 		return
@@ -122,8 +123,12 @@ func (b *Backpack) DrawUI(screen *ebiten.Image, ui engine.UI) {
 		b.drawDetail(screen, detail, u)
 		return
 	}
-	if b.page == stickerPage {
+	switch b.page {
+	case stickerPage:
 		b.drawStickers(screen, float64(sb.Dx()), float64(sb.Dy()), u)
+		return
+	case hatPage:
+		b.drawHats(screen, float64(sb.Dx()), float64(sb.Dy()), u)
 		return
 	}
 	for i, r := range l.Rows {
@@ -132,7 +137,7 @@ func (b *Backpack) DrawUI(screen *ebiten.Image, ui engine.UI) {
 }
 
 // drawTabbedTitle draws the header text of a backpack with tabs: on the
-// quest page the title in TabbedTitle, on the sticker page the title in
+// quest and hat pages the title in TabbedTitle, on the sticker page the title in
 // StickerTitle and the book's progress in Progress. Each is drawn smaller to
 // fit its slot, and not at all when it would be smaller than
 // backpackTitleMinSize, so it never runs over the tabs or the other text;
@@ -211,11 +216,38 @@ func (b *Backpack) drawStickers(screen *ebiten.Image, screenW, screenH, u float6
 	}
 }
 
+// drawHats draws the hat page's grid: a card per hat that fits, a little
+// inside its cell as the sticker cards are, with the hat's image, and the
+// worn hat's card outlined in pink with a checkmark in its top-right corner.
+// With no hats the page is empty.
+func (b *Backpack) drawHats(screen *ebiten.Image, screenW, screenH, u float64) {
+	for i, cell := range LayoutHatGrid(screenW, screenH, u, len(b.hats)) {
+		h := b.hats[i]
+		r := cell.Inset(stickerCard * u)
+		fillRoundRect(screen, r, cardRadius*u, white)
+		if h.Worn {
+			strokeRoundRect(screen, r, cardRadius*u, highlightOutline*u, stickerPink)
+		} else {
+			strokeRoundRect(screen, r, cardRadius*u, cardOutline*u, warmTaupe)
+		}
+		drawFittedImage(screen, b.hatImages[h.ID], r.Inset(stickerInset*u), false)
+		if h.Worn {
+			drawIcon(screen, "check", r.Max.X-stickerBadge*u/2, r.Min.Y+stickerBadge*u/2, stickerBadge*u/2, u)
+		}
+	}
+}
+
 // drawStickerImage draws e's sticker image as big as fits, centred in r,
 // dark as a silhouette while e is locked. It draws nothing when the
 // backpack has no image for e.
 func (b *Backpack) drawStickerImage(screen *ebiten.Image, e StickerEntry, r geom.Rect) {
-	img := b.stickers[e.ID]
+	drawFittedImage(screen, b.stickers[e.ID], r, !e.Unlocked)
+}
+
+// drawFittedImage draws img as a square as big as fits, centred in r, dark
+// as a silhouette when dark is true. It draws nothing for a nil or empty
+// img.
+func drawFittedImage(screen, img *ebiten.Image, r geom.Rect, dark bool) {
 	if img == nil || img.Bounds().Empty() {
 		return
 	}
@@ -227,7 +259,7 @@ func (b *Backpack) drawStickerImage(screen *ebiten.Image, e StickerEntry, r geom
 	op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
 	op.GeoM.Scale(side/float64(bounds.Dx()), side/float64(bounds.Dy()))
 	op.GeoM.Translate(r.Min.X+(r.Max.X-r.Min.X-side)/2, r.Min.Y+(r.Max.Y-r.Min.Y-side)/2)
-	if !e.Unlocked {
+	if dark {
 		op.ColorScale.Scale(silhouette[0], silhouette[1], silhouette[2], 1)
 	}
 	screen.DrawImage(img, op)

@@ -59,9 +59,10 @@ func QuestPageRows(entries []quest.Entry, lang i18n.Lang) []QuestPageRow {
 
 // Backpack is the overlay that shows the backpack's quest page: a panel
 // with the page title and one row per started quest, from QuestPageRows.
-// Given a sticker book with WithStickers, it also has a sticker page, and two
-// tabs in the header switch between the pages; it always opens on the quest
-// page.
+// Given a sticker book with WithStickers, it also has a sticker page and a
+// hat page, and three tabs in the header switch between the pages; it always
+// opens on the quest page. The hat page shows the hats given with WithHats,
+// as HatEntry describes.
 //
 // On the sticker page a tap on a sticker opens its view. A befriended
 // critter's detail view shows its sticker, name, habitat, favourite snack and
@@ -73,6 +74,9 @@ func QuestPageRows(entries []quest.Entry, lang i18n.Lang) []QuestPageRow {
 // companion button: on the current companion it reports choose("") and
 // otherwise choose with the critter's id; a hint view has no button. The
 // grid marks the companion's sticker with a heart.
+//
+// On the hat page a tap on a hat wears it and a tap on the worn hat takes it
+// off, as WithHats describes; the backpack stays open.
 //
 // Menu on a page, a tap on the close button or a tap outside the panel
 // closes it. A tap on a tab shows its page's start; any other tap inside the
@@ -91,6 +95,12 @@ type Backpack struct {
 	// choose is told the species id of a newly chosen companion, or "" when
 	// the companion is sent home; nil shows no companion button.
 	choose func(speciesID string)
+	// hats are the hat page's hats, the worn one marked, and hatImages
+	// their images by item id; wear is told a newly worn hat's id, or ""
+	// when the hat is taken off, and nil makes a tap on a hat do nothing.
+	hats      []HatEntry
+	hatImages map[string]*ebiten.Image
+	wear      func(itemID string)
 	// page is the page shown.
 	page backpackPage
 	// detail is the sticker view shown on the sticker page, as Detail
@@ -111,6 +121,7 @@ type backpackPage int
 const (
 	questPage backpackPage = iota
 	stickerPage
+	hatPage
 )
 
 // A Backpack is an overlay on the scene stack.
@@ -190,8 +201,11 @@ func (b *Backpack) Book() *StickerBook {
 
 // Title returns the title of the page shown.
 func (b *Backpack) Title() string {
-	if b.page == stickerPage {
+	switch b.page {
+	case stickerPage:
 		return b.text("ui.backpack.stickers")
+	case hatPage:
+		return b.text("ui.backpack.hats")
 	}
 	return b.text("ui.backpack.quests")
 }
@@ -221,8 +235,10 @@ func (b *Backpack) layout(screenW, screenH, unit float64) BackpackLayout {
 // outside the panel, and with a sticker book shows the page of a tapped tab.
 // On the sticker page a tap on a sticker opens its view, and Menu or a tap on
 // the back button returns from it to the grid; a tap on the companion button
-// of a detail view chooses or sends home its critter. All are placed as layout,
-// LayoutStickerGrid and LayoutStickerDetail give for this frame's screen.
+// of a detail view chooses or sends home its critter. On the hat page a tap
+// on a hat wears it or takes it off. All are placed as layout,
+// LayoutStickerGrid, LayoutStickerDetail and LayoutHatGrid give for this
+// frame's screen.
 func (b *Backpack) Update(f engine.Frame) error {
 	if b.done {
 		return nil
@@ -241,7 +257,7 @@ func (b *Backpack) Update(f engine.Frame) error {
 	}
 	l := b.layout(f.ScreenW, f.ScreenH, f.Unit)
 	if b.book != nil {
-		for i, page := range []backpackPage{questPage, stickerPage} {
+		for i, page := range []backpackPage{questPage, stickerPage, hatPage} {
 			if l.Tabs[i].Contains(in.TapAt) {
 				b.page = page
 				b.viewing = false
@@ -251,6 +267,15 @@ func (b *Backpack) Update(f engine.Frame) error {
 	}
 	if l.Close.Contains(in.TapAt) || !l.Panel.Contains(in.TapAt) {
 		b.done = true
+		return nil
+	}
+	if b.page == hatPage {
+		for i, cell := range LayoutHatGrid(f.ScreenW, f.ScreenH, f.Unit, len(b.hats)) {
+			if cell.Contains(in.TapAt) {
+				b.tapHat(i)
+				return nil
+			}
+		}
 		return nil
 	}
 	if b.page != stickerPage {
