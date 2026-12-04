@@ -36,14 +36,18 @@ serve: ## Serve the browser build, rebuilt on every reload
 	@echo "Open http://localhost:$(PORT)/web/ here, or this computer's IP address instead of localhost on a tablet."
 	$(GO) tool wasmserve -http :$(PORT) -tags '$(TAGS)' ./cmd/game
 
-web: ## Build the browser bundle into build/web and check its size
+web: ## Build the browser bundle (main.wasm plus assets.pack) into build/web and check its size
 	@mkdir -p $(WEB_OUT)
-	GOOS=js GOARCH=wasm $(GO) build -tags '$(TAGS)' -trimpath -ldflags '$(LDFLAGS)' -o $(WEB_OUT)/main.wasm ./cmd/game
+	GOOS=js GOARCH=wasm $(GO) build -tags 'packassets $(TAGS)' -trimpath -ldflags '$(LDFLAGS)' -o $(WEB_OUT)/main.wasm ./cmd/game
+	$(GO) run ./tools/pack -src assets -out $(WEB_OUT)/assets.pack
 	cp -R web/. $(WEB_OUT)/
 	rm -f $(WEB_OUT)/*_test.go
 	cp "$$($(GO) env GOROOT)/lib/wasm/wasm_exec.js" $(WEB_OUT)/
-	sed "s/__WASM_SIZE__/$$(wc -c < $(WEB_OUT)/main.wasm | tr -d ' ')/" web/index.html > $(WEB_OUT)/index.html
-	@echo "$(WEB_OUT)/main.wasm is $$(wc -c < $(WEB_OUT)/main.wasm | tr -d ' ') bytes"
+	sed -e "s/__WASM_SIZE__/$$(wc -c < $(WEB_OUT)/main.wasm | tr -d ' ')/" \
+		-e "s/__ASSETS_SIZE__/$$(wc -c < $(WEB_OUT)/assets.pack | tr -d ' ')/" \
+		web/index.html > $(WEB_OUT)/index.html
+	@if grep -q '__' $(WEB_OUT)/index.html; then echo "$(WEB_OUT)/index.html still has a __ placeholder"; exit 1; fi
+	@echo "$(WEB_OUT)/main.wasm is $$(wc -c < $(WEB_OUT)/main.wasm | tr -d ' ') bytes, $(WEB_OUT)/assets.pack $$(wc -c < $(WEB_OUT)/assets.pack | tr -d ' ') bytes"
 	$(SIZE)
 
 size: ## Check build/web against the 15 MB gzip budget (fails over it)
