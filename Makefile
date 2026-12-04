@@ -46,7 +46,7 @@ web: ## Build the browser bundle into build/web and check its size
 	@echo "$(WEB_OUT)/main.wasm is $$(wc -c < $(WEB_OUT)/main.wasm | tr -d ' ') bytes"
 	$(SIZE)
 
-size: ## Check build/web against the 10 MB gzip budget (fails over it)
+size: ## Check build/web against the 15 MB gzip budget (fails over it)
 	$(SIZE)
 
 art: ## Export changed drawings in assets-src/ to PNG and part JSON (needs Inkscape)

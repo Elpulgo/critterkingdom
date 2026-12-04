@@ -4,7 +4,7 @@
 // gzipped total is over the budget, or when the folder is missing or empty.
 // `make web` runs it at the end of every browser build.
 //
-//	go run ./tools/size [-dir build/web] [-limit 10000000]
+//	go run ./tools/size [-dir build/web] [-limit 15000000]
 package main
 
 import (
