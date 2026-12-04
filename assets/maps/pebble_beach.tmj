@@ -10,7 +10,7 @@
     "tilewidth": 128,
     "tileheight": 128,
     "nextlayerid": 7,
-    "nextobjectid": 6,
+    "nextobjectid": 7,
     "properties": [
         {
             "name": "biome",
@@ -1027,6 +1027,23 @@
                             "name": "target_spawn",
                             "type": "string",
                             "value": "from_pebble_beach"
+                        }
+                    ]
+                },
+                {
+                    "id": 6,
+                    "name": "beach_west",
+                    "type": "spawn_zone",
+                    "x": 256,
+                    "y": 256,
+                    "width": 768,
+                    "height": 512,
+                    "visible": true,
+                    "properties": [
+                        {
+                            "name": "habitat",
+                            "type": "string",
+                            "value": "beach"
                         }
                     ]
                 }

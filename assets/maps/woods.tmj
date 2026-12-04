@@ -10,7 +10,7 @@
   "tilewidth": 128,
   "tileheight": 128,
   "nextlayerid": 7,
-  "nextobjectid": 22,
+  "nextobjectid": 23,
   "properties": [
     {
       "name": "biome",
@@ -1998,6 +1998,23 @@
               "name": "enemy",
               "type": "string",
               "value": "thistle_beast"
+            }
+          ]
+        },
+        {
+          "id": 22,
+          "name": "woods_west",
+          "type": "spawn_zone",
+          "x": 256,
+          "y": 1152,
+          "width": 1024,
+          "height": 384,
+          "visible": true,
+          "properties": [
+            {
+              "name": "habitat",
+              "type": "string",
+              "value": "woods"
             }
           ]
         }

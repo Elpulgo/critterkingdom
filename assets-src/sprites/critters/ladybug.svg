@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="128" viewBox="0 0 384 128">
+  <!-- Ladybug, a wild critter of Sunny Meadow: a round red #e43b44 shell outlined in #a22633 with
+       dark #262b44 spots, and a slate #3a4466 head outlined in #262b44 with white-backed eyes so
+       they read on the dark head. Parts per view: body (shell, head and legs) and eyes (not from
+       behind).
+       Three 16 by 16 world px views (128 by 128 px at 8 px per world pixel)
+       side by side, left to right: down, up, side (facing right; the engine
+       mirrors it for left). Every <view>_<part> object is one part make art
+       exports; <view>_<part>_pivot circles mark the point a part turns or
+       squashes about and <view>_feet marks the ground point under the critter.
+       Parts are listed back to front. -->
+
+  <!-- Down view (facing the camera): x 0 to 128 -->
+  <g id="view_down">
+    <!-- Spotty shell rising behind the round head, little legs, antennae, rosy cheeks and a smile; squashes about the bottom centre -->
+    <g id="down_body">
+      <path d="M 42 102 L 34 116" fill="none" stroke="#262b44" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 86 102 L 94 116" fill="none" stroke="#262b44" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="62" r="44" fill="#e43b44"/>
+      <ellipse cx="42" cy="36" rx="12" ry="6" transform="rotate(-35 42 36)" fill="#f6757a"/>
+      <circle cx="38" cy="58" r="8" fill="#262b44"/>
+      <circle cx="90" cy="58" r="8" fill="#262b44"/>
+      <circle cx="76" cy="32" r="6" fill="#262b44"/>
+      <circle cx="64" cy="62" r="44" fill="none" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 56 70 Q 50 60 42 58" fill="none" stroke="#262b44" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 72 70 Q 78 60 86 58" fill="none" stroke="#262b44" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="64" cy="90" rx="30" ry="22" fill="#3a4466"/>
+      <ellipse cx="52" cy="80" rx="8" ry="4" transform="rotate(-25 52 80)" fill="#5a6988"/>
+      <ellipse cx="44" cy="98" rx="5" ry="3" fill="#f6757a"/>
+      <ellipse cx="84" cy="98" rx="5" ry="3" fill="#f6757a"/>
+      <ellipse cx="64" cy="90" rx="30" ry="22" fill="none" stroke="#262b44" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 58 100 Q 64 105 70 100" fill="none" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- White-backed eyes with dark pupils and top-left highlights -->
+    <g id="down_eyes">
+      <ellipse cx="53" cy="88" rx="8" ry="9" fill="#ffffff"/>
+      <ellipse cx="75" cy="88" rx="8" ry="9" fill="#ffffff"/>
+      <ellipse cx="54" cy="89" rx="5" ry="6" fill="#181425"/>
+      <circle cx="52" cy="86" r="2" fill="#ffffff"/>
+      <ellipse cx="74" cy="89" rx="5" ry="6" fill="#181425"/>
+      <circle cx="72" cy="86" r="2" fill="#ffffff"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="down_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="64" cy="116" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Up view (seen from behind): x 128 to 256 -->
+  <g id="view_up" transform="translate(128, 0)">
+    <!-- The spotty shell from behind, split down the middle, with little legs below -->
+    <g id="up_body">
+      <path d="M 40 104 L 32 116" fill="none" stroke="#262b44" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 88 104 L 96 116" fill="none" stroke="#262b44" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="68" r="46" fill="#e43b44"/>
+      <ellipse cx="40" cy="40" rx="12" ry="6" transform="rotate(-35 40 40)" fill="#f6757a"/>
+      <circle cx="42" cy="62" r="8" fill="#262b44"/>
+      <circle cx="86" cy="62" r="8" fill="#262b44"/>
+      <circle cx="46" cy="94" r="7" fill="#262b44"/>
+      <circle cx="82" cy="94" r="7" fill="#262b44"/>
+      <path d="M 64 24 L 64 112" fill="none" stroke="#a22633" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="68" r="46" fill="none" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Markers -->
+    <circle id="up_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="up_body_pivot" cx="64" cy="116" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Side view (facing right): x 256 to 384 -->
+  <g id="view_side" transform="translate(256, 0)">
+    <!-- Domed spotty shell with the round head at the right, three legs, antenna, rosy cheek and smile -->
+    <g id="side_body">
+      <path d="M 34 102 L 28 116" fill="none" stroke="#262b44" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 58 102 L 58 116" fill="none" stroke="#262b44" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 82 102 L 88 116" fill="none" stroke="#262b44" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 12 102 C 12 60 34 42 58 42 C 82 42 100 60 100 102 Z" fill="#e43b44"/>
+      <ellipse cx="34" cy="58" rx="12" ry="6" transform="rotate(-40 34 58)" fill="#f6757a"/>
+      <circle cx="40" cy="80" r="8" fill="#262b44"/>
+      <circle cx="68" cy="60" r="7" fill="#262b44"/>
+      <circle cx="78" cy="88" r="7" fill="#262b44"/>
+      <path d="M 12 102 C 12 60 34 42 58 42 C 82 42 100 60 100 102 Z" fill="none" stroke="#a22633" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 104 78 Q 108 64 118 60" fill="none" stroke="#262b44" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="100" cy="94" r="18" fill="#3a4466"/>
+      <ellipse cx="94" cy="84" rx="6" ry="3" transform="rotate(-30 94 84)" fill="#5a6988"/>
+      <ellipse cx="108" cy="102" rx="4" ry="3" fill="#f6757a"/>
+      <circle cx="100" cy="94" r="18" fill="none" stroke="#262b44" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 104 105 Q 108 108 112 105" fill="none" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- White-backed eye looking right -->
+    <g id="side_eyes">
+      <ellipse cx="106" cy="90" rx="6" ry="8" fill="#ffffff"/>
+      <ellipse cx="107" cy="91" rx="4" ry="5" fill="#181425"/>
+      <circle cx="105.4" cy="88.4" r="2" fill="#ffffff"/>
+    </g>
+    <!-- Markers -->
+    <circle id="side_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="side_body_pivot" cx="64" cy="116" r="2" fill="#e43b44"/>
+  </g>
+</svg>

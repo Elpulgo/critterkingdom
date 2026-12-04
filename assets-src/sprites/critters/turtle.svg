@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="128" viewBox="0 0 384 128">
+  <!-- Turtle, a common wild critter of Pebble Beach: a wood brown #b86f50 shell outlined in
+       #733e39 with light tan #e4a672 plates, and meadow green #63c74d skin outlined in #265c42
+       on the head and the four flippers. Parts per view: body (shell, flippers and head) and
+       eyes (not from behind).
+       Three 16 by 16 world px views (128 by 128 px at 8 px per world pixel)
+       side by side, left to right: down, up, side (facing right; the engine
+       mirrors it for left). Every <view>_<part> object is one part make art
+       exports; <view>_<part>_pivot circles mark the point a part turns or
+       squashes about and <view>_feet marks the ground point under the critter.
+       Parts are listed back to front. -->
+
+  <!-- Down view (facing the camera): x 0 to 128 -->
+  <g id="view_down">
+    <!-- The domed shell behind, two front flippers, the big round head in front with rosy cheeks and a smile; squashes about the bottom centre -->
+    <g id="down_body">
+      <ellipse cx="22" cy="98" rx="16" ry="9" transform="rotate(30 22 98)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="106" cy="98" rx="16" ry="9" transform="rotate(-30 106 98)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="64" cy="58" rx="46" ry="32" fill="#b86f50"/>
+      <circle cx="64" cy="42" r="10" fill="#e4a672"/>
+      <circle cx="38" cy="52" r="8" fill="#e4a672"/>
+      <circle cx="90" cy="52" r="8" fill="#e4a672"/>
+      <ellipse cx="64" cy="58" rx="46" ry="32" fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="86" r="26" fill="#63c74d"/>
+      <ellipse cx="52" cy="72" rx="8" ry="4" transform="rotate(-30 52 72)" fill="#fee761"/>
+      <ellipse cx="46" cy="96" rx="5" ry="3" fill="#f6757a"/>
+      <ellipse cx="82" cy="96" rx="5" ry="3" fill="#f6757a"/>
+      <circle cx="64" cy="86" r="26" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 57 98 Q 64 104 71 98" fill="none" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlights -->
+    <g id="down_eyes">
+      <ellipse cx="54" cy="84" rx="5" ry="7" fill="#181425"/>
+      <circle cx="52.2" cy="81" r="2" fill="#ffffff"/>
+      <ellipse cx="74" cy="84" rx="5" ry="7" fill="#181425"/>
+      <circle cx="72.2" cy="81" r="2" fill="#ffffff"/>
+    </g>
+    <!-- Markers: the feet anchor on the ground and the pivots each part turns about -->
+    <circle id="down_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="down_body_pivot" cx="64" cy="116" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Up view (seen from behind): x 128 to 256 -->
+  <g id="view_up" transform="translate(128, 0)">
+    <!-- From behind: the head peeking over the big shell with its plates, four flippers and a little tail -->
+    <g id="up_body">
+      <circle cx="64" cy="30" r="16" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="18" cy="66" rx="14" ry="8" transform="rotate(-30 18 66)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="110" cy="66" rx="14" ry="8" transform="rotate(30 110 66)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="34" cy="106" rx="12" ry="7" transform="rotate(30 34 106)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="94" cy="106" rx="12" ry="7" transform="rotate(-30 94 106)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="110" r="6" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="64" cy="74" rx="44" ry="36" fill="#b86f50"/>
+      <circle cx="64" cy="74" r="12" fill="#e4a672"/>
+      <circle cx="40" cy="62" r="8" fill="#e4a672"/>
+      <circle cx="88" cy="62" r="8" fill="#e4a672"/>
+      <circle cx="42" cy="88" r="8" fill="#e4a672"/>
+      <circle cx="86" cy="88" r="8" fill="#e4a672"/>
+      <ellipse cx="64" cy="74" rx="44" ry="36" fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Markers -->
+    <circle id="up_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="up_body_pivot" cx="64" cy="116" r="2" fill="#e43b44"/>
+  </g>
+
+  <!-- Side view (facing right): x 256 to 384 -->
+  <g id="view_side" transform="translate(256, 0)">
+    <!-- The domed shell over two flippers and a little tail, the round head at the right on a short neck with a rosy cheek and smile -->
+    <g id="side_body">
+      <ellipse cx="30" cy="106" rx="12" ry="7" transform="rotate(-20 30 106)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="80" cy="106" rx="14" ry="7" transform="rotate(20 80 106)" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="12" cy="92" r="6" fill="#63c74d" stroke="#265c42" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="88" cy="88" rx="14" ry="10" fill="#63c74d" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 14 96 Q 18 50 54 48 Q 88 50 92 96 Z" fill="#b86f50"/>
+      <circle cx="42" cy="70" r="9" fill="#e4a672"/>
+      <circle cx="68" cy="72" r="9" fill="#e4a672"/>
+      <path d="M 14 96 Q 18 50 54 48 Q 88 50 92 96 Z" fill="none" stroke="#733e39" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="100" cy="78" r="18" fill="#63c74d"/>
+      <ellipse cx="94" cy="68" rx="6" ry="3" transform="rotate(-30 94 68)" fill="#fee761"/>
+      <ellipse cx="108" cy="88" rx="5" ry="3" fill="#f6757a"/>
+      <circle cx="100" cy="78" r="18" fill="none" stroke="#265c42" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 106 92 Q 110 95 114 90" fill="none" stroke="#265c42" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Eye looking right -->
+    <g id="side_eyes">
+      <ellipse cx="106" cy="76" rx="5" ry="7" fill="#181425"/>
+      <circle cx="104.2" cy="73" r="2" fill="#ffffff"/>
+    </g>
+    <!-- Markers -->
+    <circle id="side_feet" cx="64" cy="120" r="2" fill="#262b44"/>
+    <circle id="side_body_pivot" cx="64" cy="116" r="2" fill="#e43b44"/>
+  </g>
+</svg>

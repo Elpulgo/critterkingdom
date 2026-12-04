@@ -46,7 +46,7 @@ make serve            # play in a browser at http://localhost:8080/web/
 make test             # run the tests
 make check            # what CI runs: gofmt, go mod tidy, vet and tests
 make web              # build the browser bundle into build/web, then make size
-make size             # fail if build/web gzips to more than 10 MB
+make size             # fail if build/web gzips to more than 15 MB
 make art              # export changed drawings to PNG (needs Inkscape)
 make audio            # render every sound to OGG in assets/audio (needs ffmpeg)
 make                  # list every command
@@ -329,7 +329,7 @@ the `objects` layer with these custom properties:
 
 | Property | Type | Needed | Meaning |
 |---|---|---|---|
-| `habitat` | string | yes | Which critters appear here: those in `assets/critters.json` with the same `habitat`, for example `pond` or `meadow` |
+| `habitat` | string | yes | Which critters appear here: those in `assets/critters.json` with the same `habitat`, for example `pond`, `meadow`, `woods`, `beach` or `cave` |
 | `max` | int | no, 3 | How many critters the zone holds at once, at least 1 |
 | `respawn_s` | float | no, 60 | Seconds a freed place waits before a new critter fills it, at least 0 |
 

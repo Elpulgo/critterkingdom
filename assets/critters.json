@@ -49,5 +49,105 @@
     "sprite": "critters/squirrel",
     "ability": "",
     "fact": {"en": "Squirrels hide nuts to eat in winter.", "sv": "Ekorrar gömmer nötter att äta på vintern."}
+  },
+  {
+    "id": "butterfly",
+    "name": {"en": "Butterfly", "sv": "Fjäril"},
+    "habitat": "meadow",
+    "likes": "berry",
+    "rarity": "uncommon",
+    "sprite": "critters/butterfly",
+    "ability": "",
+    "fact": {"en": "Butterflies taste with their feet.", "sv": "Fjärilar smakar med fötterna."}
+  },
+  {
+    "id": "ladybug",
+    "name": {"en": "Ladybug", "sv": "Nyckelpiga"},
+    "habitat": "meadow",
+    "likes": "nut",
+    "rarity": "common",
+    "sprite": "critters/ladybug",
+    "ability": "",
+    "fact": {"en": "Ladybugs keep their wings folded under their spotty shell.", "sv": "Nyckelpigor har vingarna gömda under sitt prickiga skal."}
+  },
+  {
+    "id": "dragonfly",
+    "name": {"en": "Dragonfly", "sv": "Trollslända"},
+    "habitat": "pond",
+    "likes": "cookie",
+    "rarity": "uncommon",
+    "sprite": "critters/dragonfly",
+    "ability": "",
+    "fact": {"en": "Dragonflies can fly backwards.", "sv": "Trollsländor kan flyga baklänges."}
+  },
+  {
+    "id": "caterpillar",
+    "name": {"en": "Caterpillar", "sv": "Larv"},
+    "habitat": "woods",
+    "likes": "berry",
+    "rarity": "common",
+    "sprite": "critters/caterpillar",
+    "ability": "",
+    "fact": {"en": "A caterpillar grows up to be a butterfly or a moth.", "sv": "En larv växer upp och blir en fjäril."}
+  },
+  {
+    "id": "fawn",
+    "name": {"en": "Fawn", "sv": "Rådjurskid"},
+    "habitat": "woods",
+    "likes": "nut",
+    "rarity": "rare",
+    "sprite": "critters/fawn",
+    "ability": "",
+    "fact": {"en": "A fawn's white spots help it hide in the sunny woods.", "sv": "Rådjurskidets vita prickar hjälper det att gömma sig i den soliga skogen."}
+  },
+  {
+    "id": "raccoon",
+    "name": {"en": "Raccoon", "sv": "Tvättbjörn"},
+    "habitat": "woods",
+    "likes": "cookie",
+    "rarity": "uncommon",
+    "sprite": "critters/raccoon",
+    "ability": "",
+    "fact": {"en": "Raccoons feel their food with their clever front paws.", "sv": "Tvättbjörnar känner på maten med sina fiffiga framtassar."}
+  },
+  {
+    "id": "turtle",
+    "name": {"en": "Turtle", "sv": "Sköldpadda"},
+    "habitat": "beach",
+    "likes": "berry",
+    "rarity": "common",
+    "sprite": "critters/turtle",
+    "ability": "",
+    "fact": {"en": "A turtle's shell is part of its body, so it can never take it off.", "sv": "En sköldpaddas skal är en del av kroppen, så den kan aldrig ta av det."}
+  },
+  {
+    "id": "seal",
+    "name": {"en": "Seal", "sv": "Säl"},
+    "habitat": "beach",
+    "likes": "cookie",
+    "rarity": "rare",
+    "sprite": "critters/seal",
+    "ability": "",
+    "fact": {"en": "A seal's whiskers help it feel where the fish are swimming.", "sv": "Sälens morrhår hjälper den att känna var fiskarna simmar."}
+  },
+  {
+    "id": "bat",
+    "name": {"en": "Bat", "sv": "Fladdermus"},
+    "habitat": "cave",
+    "likes": "berry",
+    "rarity": "common",
+    "sprite": "critters/bat",
+    "ability": "",
+    "fact": {"en": "Bats sleep upside down, hanging by their feet.", "sv": "Fladdermöss sover upp och ner och hänger i fötterna."}
+  },
+  {
+    "id": "mole",
+    "name": {"en": "Mole", "sv": "Mullvad"},
+    "habitat": "cave",
+    "likes": "nut",
+    "rarity": "uncommon",
+    "sprite": "critters/mole",
+    "ability": "",
+    "fact": {"en": "A mole digs long tunnels with its big front paws.", "sv": "En mullvad gräver långa tunnlar med sina stora framtassar."}
   }
 ]

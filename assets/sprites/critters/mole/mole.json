@@ -1,0 +1,67 @@
+{
+  "pxPerWorldPixel": 8,
+  "views": {
+    "down": {
+      "parts": [
+        {
+          "name": "body",
+          "image": "down_body.png",
+          "x": -7.25,
+          "y": -11.25,
+          "w": 14.5,
+          "h": 11,
+          "pivotX": 0,
+          "pivotY": -0.5
+        },
+        {
+          "name": "eyes",
+          "image": "down_eyes.png",
+          "x": -2,
+          "y": -6.5,
+          "w": 4,
+          "h": 1.5,
+          "pivotX": 0,
+          "pivotY": -5.75
+        }
+      ]
+    },
+    "side": {
+      "parts": [
+        {
+          "name": "body",
+          "image": "side_body.png",
+          "x": -7.5,
+          "y": -9,
+          "w": 14.625,
+          "h": 9.125,
+          "pivotX": 0,
+          "pivotY": -0.5
+        },
+        {
+          "name": "eyes",
+          "image": "side_eyes.png",
+          "x": 3.125,
+          "y": -6,
+          "w": 1.25,
+          "h": 1.5,
+          "pivotX": 3.75,
+          "pivotY": -5.25
+        }
+      ]
+    },
+    "up": {
+      "parts": [
+        {
+          "name": "body",
+          "image": "up_body.png",
+          "x": -8,
+          "y": -11.5,
+          "w": 16,
+          "h": 11.5,
+          "pivotX": 0,
+          "pivotY": -0.5
+        }
+      ]
+    }
+  }
+}

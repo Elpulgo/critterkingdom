@@ -536,13 +536,13 @@ game, a human checks:
 ## Characters, stickers and portraits
 
 The characters of the vertical slice (PLAN §6.3 and §6.7) and the playable
-characters added in M8 are hand-written SVG sources under
+characters and wild critters added in M8 are hand-written SVG sources under
 `assets-src/sprites/`, built from the style sheet's fox and slime and
 following every rule above. There are twelve playable characters (the fox,
 bunny and hedgehog, two horses, three dolls and four little monsters), five
-villagers, five wild critters, three enemies and the boss. With them come the
-wild critters' five Sticker Book stickers and the dialogue portraits of the
-six characters who speak, and the three hats the playable critter can wear.
+villagers, fifteen wild critters, three enemies and the boss. With them come
+the wild critters' fifteen Sticker Book stickers and the dialogue portraits
+of the six characters who speak, and the three hats the playable critter can wear.
 `make art` exports a character part by part (see [Animation](#animation))
 and a sticker, portrait or hat whole, like UI art.
 
@@ -683,6 +683,29 @@ In `assets-src/sprites/critters/`, three views. `eyes` is in `down` and
 | `snail.svg` | 16 | 384 by 128 px | `body`, `shell`, `eyes` (on stalks) | `body`, `shell`, `eyes` |
 | `bird.svg` | 16 | 384 by 128 px | `body`, `wing`, `tail`; `eyes` in `down` and `side` | `body`, `wing`, `tail` |
 | `squirrel.svg` | 24 | 576 by 192 px | `body`, `tail`; `eyes` in `down` and `side` | `body`, `tail` |
+| `butterfly.svg` | 16 | 384 by 128 px | `body`, `wing`; `eyes` in `down` and `side` | `body`, `wing` |
+| `ladybug.svg` | 16 | 384 by 128 px | `body`; `eyes` in `down` and `side` | `body` |
+| `dragonfly.svg` | 16 | 384 by 128 px | `body`, `wing`; `eyes` in `down` and `side` | `body`, `wing` |
+| `caterpillar.svg` | 16 | 384 by 128 px | `body`; `eyes` in `down` and `side` | `body` |
+| `fawn.svg` | 24 | 576 by 192 px | `body`; `eyes` in `down` and `side` | `body` |
+| `raccoon.svg` | 24 | 576 by 192 px | `body`; `eyes` in `down` and `side` | `body` |
+| `turtle.svg` | 16 | 384 by 128 px | `body`; `eyes` in `down` and `side` | `body` |
+| `seal.svg` | 24 | 576 by 192 px | `body`; `eyes` in `down` and `side` | `body` |
+| `bat.svg` | 16 | 384 by 128 px | `body`, `wing`; `eyes` in `down` and `side` | `body`, `wing` |
+| `mole.svg` | 16 | 384 by 128 px | `body`; `eyes` in `down` and `side` | `body` |
+
+The three new fliers, the butterfly, the dragonfly and the bat, keep their
+wings a part of their own with a pivot: every wild critter's idle is the
+shared `wing` wiggle, so they flap with no rig of their own. The other seven
+new critters have no `wing` part.
+
+**Placeholder exports.** The ten wild critters added in M8 (the PLAN item
+"Ten more critters") were drawn where Inkscape could not run, so their part
+PNGs and part sheets in `assets/sprites/critters/<id>/` and their stickers
+`assets/sprites/stickers/<id>.png` are placeholders at the names, sizes and
+positions `make art` would give them. A human runs `make art` (with
+`ART_ARGS=-force` if the SVGs are older than the placeholders) and checks
+them with the checklist below.
 
 ### Enemies and the boss
 
@@ -725,6 +748,16 @@ sticker border at least 8 px wide (the drawings use 12 px) with a pale
 | `stickers/frog.svg` | 192 by 192 px | `#2ce8f5`, the Lily Pond |
 | `stickers/snail.svg` | 192 by 192 px | `#63c74d`, Sunny Meadow |
 | `stickers/squirrel.svg` | 192 by 192 px | `#63c74d`, Sunny Meadow |
+| `stickers/butterfly.svg` | 192 by 192 px | `#63c74d`, Sunny Meadow |
+| `stickers/ladybug.svg` | 192 by 192 px | `#63c74d`, Sunny Meadow |
+| `stickers/dragonfly.svg` | 192 by 192 px | `#2ce8f5`, the Lily Pond |
+| `stickers/caterpillar.svg` | 192 by 192 px | `#3e8948`, the Woods |
+| `stickers/fawn.svg` | 192 by 192 px | `#3e8948`, the Woods |
+| `stickers/raccoon.svg` | 192 by 192 px | `#3e8948`, the Woods |
+| `stickers/turtle.svg` | 192 by 192 px | `#e8b796`, Pebble Beach |
+| `stickers/seal.svg` | 192 by 192 px | `#e8b796`, Pebble Beach |
+| `stickers/bat.svg` | 192 by 192 px | `#5a6988`, the Glow Cave |
+| `stickers/mole.svg` | 192 by 192 px | `#5a6988`, the Glow Cave |
 | `stickers/tree_waker.svg` | 192 by 192 px | `#0099db`, sky blue, the Sleepy Tree quest reward |
 
 ### Hats
@@ -803,7 +836,9 @@ worried brows and a tear, and a little frown.
   and `hedgehog/hedgehog.json`, are exported from `bunny.svg` and
   `hedgehog.svg` like the fox's, not written by hand. The nine newer
   playable characters' sheets and PNGs are still placeholders until `make
-  art` runs (see [Playable critters](#playable-critters)). Every playable
+  art` runs (see [Playable critters](#playable-critters)), and so are the
+  ten M8 wild critters' sheets, PNGs and stickers (see
+  [Wild critters](#wild-critters)). Every playable
   character's rig, `assets/data/rigs/<id>.json`, names only parts its sheet
   has. The dialogue box shows the villagers' portraits;
   the quest celebration still draws a placeholder head in code; the

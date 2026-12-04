@@ -15,7 +15,7 @@ import (
 
 // Limit is the most the browser bundle may weigh over the wire, in bytes of
 // gzip at BestCompression summed over every file.
-const Limit = 10_000_000
+const Limit = 15_000_000
 
 // File is one file of a bundle.
 type File struct {

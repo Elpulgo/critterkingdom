@@ -124,28 +124,33 @@ func TestStickerPicker_ClosingThePickerChoosesNothing(t *testing.T) {
 }
 
 func TestLayoutStickerPicker_EveryShippedStickerAndTheButtonsAreFingerSizedTargetsInsideThePanel(t *testing.T) {
+	// The first cases hold six stickers: bird, firefly, frog, snail,
+	// squirrel and tree_waker. The last hold all sixteen shipped ones: one
+	// per critter species and tree_waker.
 	cases := []struct {
 		name       string
 		cssW, cssH float64
 		unit       float64
+		stickers   int
 	}{
-		{"smallest screen at unit 1", 320, 180, 1},
-		{"smallest screen at unit 2", 320, 180, 2},
-		{"phone at unit 1", 568, 320, 1},
-		{"tablet at unit 2", 1024, 768, 2},
+		{"smallest screen at unit 1", 320, 180, 1, 6},
+		{"smallest screen at unit 2", 320, 180, 2, 6},
+		{"phone at unit 1", 568, 320, 1, 6},
+		{"tablet at unit 2", 1024, 768, 2, 6},
+		{"all 16 shipped stickers on a phone at unit 1", 568, 320, 1, 16},
+		{"all 16 shipped stickers on a phone at unit 2", 568, 320, 2, 16},
+		{"all 16 shipped stickers on a tablet at unit 1", 1024, 768, 1, 16},
+		{"all 16 shipped stickers on a tablet at unit 2", 1024, 768, 2, 16},
 	}
-	// The six stickers with art: bird, firefly, frog, snail, squirrel and
-	// tree_waker.
-	const stickers = 6
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			screenW, screenH := tc.cssW*tc.unit, tc.cssH*tc.unit
 			least := 64 * tc.unit
 
-			l := ui.LayoutStickerPicker(screenW, screenH, tc.unit, stickers)
+			l := ui.LayoutStickerPicker(screenW, screenH, tc.unit, tc.stickers)
 
-			if len(l.Stickers) != stickers {
-				t.Fatalf("got %d cells, want %d", len(l.Stickers), stickers)
+			if len(l.Stickers) != tc.stickers {
+				t.Fatalf("got %d cells, want %d", len(l.Stickers), tc.stickers)
 			}
 			buttons := []geom.Rect{l.Close, l.TakeDown}
 			for i, r := range append(slices.Clone(buttons), l.Stickers...) {

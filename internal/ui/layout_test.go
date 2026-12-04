@@ -53,25 +53,30 @@ func TestLayoutStickerGrid_EveryStickerIsAFingerSizedTargetInsideThePanelBelowTh
 		name       string
 		cssW, cssH float64
 		unit       float64
+		stickers   int
 	}{
-		{"smallest screen at unit 1", 320, 180, 1},
-		{"smallest screen at unit 2", 320, 180, 2},
-		{"phone at unit 1", 568, 320, 1},
-		{"phone at unit 2", 568, 320, 2},
-		{"tablet at unit 1", 1024, 768, 1},
-		{"tablet at unit 2", 1024, 768, 2},
+		{"smallest screen at unit 1", 320, 180, 1, 5},
+		{"smallest screen at unit 2", 320, 180, 2, 5},
+		{"phone at unit 1", 568, 320, 1, 5},
+		{"phone at unit 2", 568, 320, 2, 5},
+		{"tablet at unit 1", 1024, 768, 1, 5},
+		{"tablet at unit 2", 1024, 768, 2, 5},
+		// The fifteen shipped critter species, one sticker each.
+		{"all 15 shipped stickers on a phone at unit 1", 568, 320, 1, 15},
+		{"all 15 shipped stickers on a phone at unit 2", 568, 320, 2, 15},
+		{"all 15 shipped stickers on a tablet at unit 1", 1024, 768, 1, 15},
+		{"all 15 shipped stickers on a tablet at unit 2", 1024, 768, 2, 15},
 	}
-	const stickers = 5
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			screenW, screenH := tc.cssW*tc.unit, tc.cssH*tc.unit
 			least := 64 * tc.unit
 			l := ui.LayoutTabbedBackpack(screenW, screenH, tc.unit, 0)
 
-			cells := ui.LayoutStickerGrid(screenW, screenH, tc.unit, stickers)
+			cells := ui.LayoutStickerGrid(screenW, screenH, tc.unit, tc.stickers)
 
-			if len(cells) != stickers {
-				t.Fatalf("got %d cells, want %d", len(cells), stickers)
+			if len(cells) != tc.stickers {
+				t.Fatalf("got %d cells, want %d", len(cells), tc.stickers)
 			}
 			for i, r := range cells {
 				if w, h := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y; w < least || h < least {

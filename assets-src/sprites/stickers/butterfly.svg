@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <!-- Butterfly sticker for the Sticker Book, 192 by 192 px (96 by 96 CSS px at
+       2 px per CSS px). The butterfly's down view from sprites/critters/butterfly.svg, scaled
+       by 1.25 and centred, on a rounded square in meadow green #63c74d for Sunny Meadow,
+       inside a 12 px white #ffffff sticker border with a pale #c0cbdc edge.
+       Drawn back to front. -->
+
+  <!-- Pale edge just outside the white border, so the sticker stands out on a white page -->
+  <rect id="sticker_edge" x="6" y="6" width="180" height="180" rx="50" fill="#c0cbdc" stroke="#c0cbdc" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- White sticker border around the coloured background -->
+  <rect id="sticker_border" x="14" y="14" width="164" height="164" rx="44" fill="#63c74d" stroke="#ffffff" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- The butterfly facing the camera, its parts back to front -->
+  <g id="butterfly" transform="translate(16 17.9) scale(1.25)">
+    <!-- Four round wings spread behind the body, with yellow spots; flap about the middle of the back -->
+    <g id="butterfly_wing">
+      <ellipse cx="38" cy="48" rx="26" ry="20" transform="rotate(-20 38 48)" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="90" cy="48" rx="26" ry="20" transform="rotate(20 90 48)" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="44" cy="84" rx="18" ry="15" transform="rotate(20 44 84)" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="84" cy="84" rx="18" ry="15" transform="rotate(-20 84 84)" fill="#f77622" stroke="#be4a2f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="30" cy="44" r="8" fill="#fee761"/>
+      <circle cx="98" cy="44" r="8" fill="#fee761"/>
+      <circle cx="42" cy="88" r="5" fill="#fee761"/>
+      <circle cx="86" cy="88" r="5" fill="#fee761"/>
+    </g>
+    <!-- Long plum body, round orchid head with antennae, rosy cheeks and a smile; bobs in the air -->
+    <g id="butterfly_body">
+      <path d="M 58 40 Q 52 24 44 18" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 70 40 Q 76 24 84 18" fill="none" stroke="#3e2731" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="44" cy="18" r="5" fill="#68386c" stroke="#3e2731" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="84" cy="18" r="5" fill="#68386c" stroke="#3e2731" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      <ellipse cx="64" cy="86" rx="10" ry="22" fill="#68386c" stroke="#3e2731" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="64" cy="56" r="20" fill="#b55088"/>
+      <ellipse cx="54" cy="46" rx="7" ry="4" transform="rotate(-30 54 46)" fill="#f6757a"/>
+      <ellipse cx="50" cy="64" rx="5" ry="3" fill="#f6757a"/>
+      <ellipse cx="78" cy="64" rx="5" ry="3" fill="#f6757a"/>
+      <circle cx="64" cy="56" r="20" fill="none" stroke="#68386c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M 59 66 Q 64 70 69 66" fill="none" stroke="#3e2731" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Big dark eyes with top-left highlights -->
+    <g id="butterfly_eyes">
+      <ellipse cx="56" cy="56" rx="5" ry="7" fill="#181425"/>
+      <circle cx="54.2" cy="53" r="2" fill="#ffffff"/>
+      <ellipse cx="72" cy="56" rx="5" ry="7" fill="#181425"/>
+      <circle cx="70.2" cy="53" r="2" fill="#ffffff"/>
+    </g>
+  </g>
+</svg>

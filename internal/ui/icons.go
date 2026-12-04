@@ -24,13 +24,15 @@ var (
 	pondBlue     = color.NRGBA{0x00, 0x99, 0xdb, 0xff}
 	pondDeep     = color.NRGBA{0x12, 0x4e, 0x89, 0xff}
 	paleSky      = color.NRGBA{0x2c, 0xe8, 0xf5, 0xff}
+	pineGreen    = color.NRGBA{0x26, 0x5c, 0x42, 0xff}
+	caveDark     = color.NRGBA{0x26, 0x2b, 0x44, 0xff}
 )
 
 // DrawIcon draws the icon called name to fit a circle of radius r centred
 // on cx, cy, with unit screen pixels per CSS pixel. It knows the step, item
 // and interface icons "berry", "hat", "footsteps", "speech", "cookie",
-// "sticker", "backpack", "back" and "heart", the habitat icons "meadow" and "pond",
-// and the choice icons "check" and "cross"; any other name, the empty one
+// "sticker", "backpack", "back" and "heart", the habitat icons "meadow",
+// "pond", "woods", "beach" and "cave", and the choice icons "check" and "cross"; any other name, the empty one
 // included, draws a yellow star.
 func DrawIcon(screen *ebiten.Image, name string, cx, cy, r, unit float64) {
 	if !drawIcon(screen, name, cx, cy, r, unit) {
@@ -67,6 +69,12 @@ func drawIcon(screen *ebiten.Image, name string, cx, cy, r, u float64) bool {
 		drawMeadow(screen, cx, cy, r)
 	case "pond":
 		drawPond(screen, cx, cy, r)
+	case "woods":
+		drawWoods(screen, cx, cy, r)
+	case "beach":
+		drawBeach(screen, cx, cy, r)
+	case "cave":
+		drawCave(screen, cx, cy, r)
 	case "heart":
 		drawHeart(screen, cx, cy, r)
 	default:
@@ -226,6 +234,43 @@ func drawPond(screen *ebiten.Image, cx, cy, r float64) {
 	fillEllipse(screen, cx-0.3*r, cy-0.2*r, 0.3*r, 0.08*r, paleSky)
 	fillEllipse(screen, cx+0.3*r, cy+0.3*r, 0.34*r, 0.2*r, leafGreen)
 	fillEllipse(screen, cx+0.24*r, cy+0.22*r, 0.1*r, 0.1*r, stickerPink)
+}
+
+// drawWoods draws a placeholder wood: a round green tree with a brown
+// trunk, and a dark pine behind it.
+func drawWoods(screen *ebiten.Image, cx, cy, r float64) {
+	var pine vector.Path
+	pine.MoveTo(float32(cx+0.45*r), float32(cy-0.85*r))
+	pine.LineTo(float32(cx+0.9*r), float32(cy+0.55*r))
+	pine.LineTo(float32(cx), float32(cy+0.55*r))
+	pine.Close()
+	fillPath(screen, &pine, pineGreen)
+	trunk := geom.Rect{Min: geom.Vec{X: cx - 0.3*r, Y: cy + 0.05*r}, Max: geom.Vec{X: cx - 0.06*r, Y: cy + 0.9*r}}
+	fillRoundRect(screen, trunk, 0.06*r, chocolate)
+	fillEllipse(screen, cx-0.18*r, cy-0.2*r, 0.62*r, 0.55*r, leafGreen)
+	fillEllipse(screen, cx-0.3*r, cy-0.35*r, 0.36*r, 0.3*r, grassGreen)
+}
+
+// drawBeach draws a placeholder beach: blue sea with a white wave above
+// yellow sand with a red shell.
+func drawBeach(screen *ebiten.Image, cx, cy, r float64) {
+	fillEllipse(screen, cx, cy-0.15*r, 0.95*r, 0.65*r, pondBlue)
+	var wave vector.Path
+	wave.MoveTo(float32(cx-0.7*r), float32(cy-0.25*r))
+	wave.QuadTo(float32(cx-0.35*r), float32(cy-0.5*r), float32(cx), float32(cy-0.25*r))
+	wave.QuadTo(float32(cx+0.35*r), float32(cy), float32(cx+0.7*r), float32(cy-0.25*r))
+	strokePath(screen, &wave, 0.1*r, white)
+	fillEllipse(screen, cx, cy+0.5*r, 0.95*r, 0.45*r, cookieTan)
+	fillEllipse(screen, cx+0.35*r, cy+0.55*r, 0.15*r, 0.11*r, poppyRed)
+}
+
+// drawCave draws a placeholder cave: a grey rock with a dark arched
+// opening.
+func drawCave(screen *ebiten.Image, cx, cy, r float64) {
+	fillEllipse(screen, cx, cy+0.15*r, 0.95*r, 0.8*r, headOutline)
+	fillEllipse(screen, cx-0.25*r, cy-0.2*r, 0.4*r, 0.3*r, headGrey)
+	fillEllipse(screen, cx, cy+0.4*r, 0.42*r, 0.5*r, caveDark)
+	fillEllipse(screen, cx, cy+0.85*r, 0.6*r, 0.12*r, headOutline)
 }
 
 // drawHeart draws a pink heart with a white outline, so it reads on a

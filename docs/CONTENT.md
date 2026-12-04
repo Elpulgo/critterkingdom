@@ -253,7 +253,7 @@ Edit `assets/critters.json`, one array entry per species:
 |---|---|---|
 | `id` | yes | Unique id; also the sticker id |
 | `name`, `fact` | yes | Text with both `en` and `sv`; the fact is shown in the sticker book |
-| `habitat` | yes | Where it appears: spawn zones with the same `habitat`, such as `pond` or `meadow`. Needs `habitat.<habitat>` in both string tables |
+| `habitat` | yes | Where it appears: spawn zones with the same `habitat`, such as `pond`, `meadow`, `woods`, `beach` or `cave`. Needs `habitat.<habitat>` in both string tables; a new habitat also needs its icon in `internal/ui/icons.go`, or the Sticker Book shows a star |
 | `activeAt` | no | `["day"]`, `["night"]` or both; empty is any time |
 | `likes` | yes | The id of the snack item that befriends it; must be an item with `"snack": true` |
 | `rarity` | yes | `common`, `uncommon` or `rare` |
@@ -263,12 +263,26 @@ Edit `assets/critters.json`, one array entry per species:
 
 Art: the parts in `assets-src/sprites/critters/<id>.svg` and the sticker in
 `assets-src/sprites/stickers/<id>.svg`, exported by `make art` to
-`assets/sprites/critters/<id>/` and `assets/sprites/stickers/<id>.png`.
+`assets/sprites/critters/<id>/` and `assets/sprites/stickers/<id>.png`, with
+the parts, markers and sizes in the Art Bible's
+[Wild critters](ART-BIBLE.md#wild-critters) and
+[Stickers](ART-BIBLE.md#stickers). Each drawing needs a manifest row: the
+parts page in `assets-src/art_test.go`, sized by the critter's box,
 
-Map: a `spawn_zone` with its `habitat` on the village or the meadow, so the
-species can be met. `make test` reports a species without a sticker, a
-`likes` that is not a snack, a missing name, fact or habitat string, and a
-species no village or meadow zone can show.
+| Box | Row | Example |
+|---|---|---|
+| 16 world px (small) | `"sprites/critters/<id>.svg": {48, 16}` | the snail, the ladybug |
+| 24 world px (larger) | `"sprites/critters/<id>.svg": {72, 24}` | the squirrel, the fawn |
+
+and the 192 by 192 px sticker, `{"stickers/<id>.svg", 192, 192}`, in
+`assets-src/sprites/ui_art_test.go`.
+
+Map: a `spawn_zone` with its `habitat` on one of the five playable maps
+that have zones (`village`, `meadow`, `woods`, `pebble_beach` and
+`glow_cave`), so the species can be met. `make test` reports a species
+without a sticker, a `likes` that is not a snack, a missing name, fact or
+habitat string, and a species no zone on those five maps can show (a zone on
+another map counts once the map lint's list names that map).
 
 ## An enemy
 

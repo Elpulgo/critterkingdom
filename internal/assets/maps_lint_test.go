@@ -176,7 +176,7 @@ func TestEmbeddedMaps_EverySpawnZoneHasASpeciesThatComesOutByDay(t *testing.T) {
 	}
 }
 
-func TestEmbeddedMaps_EverySpeciesCanBeMetOnTheVillageOrTheMeadowByDayOrByNight(t *testing.T) {
+func TestEmbeddedMaps_EverySpeciesCanBeMetOnAPlayableMapByDayOrByNight(t *testing.T) {
 	species, err := assets.LoadCritters()
 	if err != nil {
 		t.Fatalf("LoadCritters: %v", err)
@@ -184,9 +184,11 @@ func TestEmbeddedMaps_EverySpeciesCanBeMetOnTheVillageOrTheMeadowByDayOrByNight(
 	if len(species) == 0 {
 		t.Fatal("LoadCritters returned no species")
 	}
-	// The playable world: the maps the critter can walk to from the start.
+	// The playable world: the maps the critter can walk to from the start,
+	// some only once a bridge, gate or light lets it through. A fixed list,
+	// so a species only a test map shows is still reported.
 	habitats := map[string]bool{}
-	for _, name := range []string{"village", "meadow"} {
+	for _, name := range []string{"village", "meadow", "woods", "pebble_beach", "glow_cave"} {
 		m, err := assets.LoadMap(name)
 		if err != nil {
 			t.Fatalf("LoadMap(%s): %v", name, err)
@@ -198,7 +200,7 @@ func TestEmbeddedMaps_EverySpeciesCanBeMetOnTheVillageOrTheMeadowByDayOrByNight(
 	for i := range species {
 		sp := &species[i]
 		if !habitats[sp.Habitat] {
-			t.Errorf("species %s lives in habitat %q, but neither village nor meadow has a spawn zone of it, so it can never be met", sp.ID, sp.Habitat)
+			t.Errorf("species %s lives in habitat %q, but none of the playable maps village, meadow, woods, pebble_beach and glow_cave has a spawn zone of it, so it can never be met", sp.ID, sp.Habitat)
 		}
 		// Quest flags, companions and the daily visitor do not reach the
 		// spawner yet, so only the time of day can let a species out.
