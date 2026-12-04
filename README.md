@@ -45,9 +45,10 @@ make run ARGS='-title=false -slot 2'  # skip the title and play in save slot 2 (
 make serve            # play in a browser at http://localhost:8080/web/
 make test             # run the tests
 make check            # what CI runs: gofmt, go mod tidy, vet and tests
-make web              # build the browser bundle into build/web, then make size
+make web              # build the browser bundle (main.wasm and assets.pack) into build/web, then make size
 make size             # fail if build/web gzips to more than 15 MB
 make art              # export changed drawings to PNG (needs Inkscape)
+make artopt           # shrink the PNGs already in assets/ and web/icons/ (no Inkscape)
 make audio            # render every sound to OGG in assets/audio (needs ffmpeg)
 make                  # list every command
 ```
@@ -191,6 +192,10 @@ logs why and keeps saves in memory until it quits.
    [Saving](#saving).
 
 Every reload rebuilds the game, so edit, save and reload the tablet.
+`make serve` builds the game with its art and audio embedded, so it serves no
+`assets.pack` and the page starts without one. The bundle from `make web`
+embeds nothing and fetches `assets.pack` beside `main.wasm` instead (see
+section 4.4 of [docs/PLAN.md](docs/PLAN.md)).
 
 To read the frame rate and memory on the tablet, run `make serve TAGS=debug`
 instead. It serves a debug build, whose overlay is shown from the start
@@ -597,6 +602,15 @@ A drawing is exported again when its SVG is newer than its JSON or PNG;
 `make art ART_ARGS=-force` exports everything. If Inkscape is not on your
 `PATH`, give its path, for example on a Mac
 `make art INKSCAPE=/Applications/Inkscape.app/Contents/MacOS/inkscape`.
+
+Every PNG `make art` exports is reduced to 256 colours and compressed as
+tightly as it goes, which keeps the browser download small; its size, shape
+and transparency never change. A PNG whose path is listed in
+`tools/art/lossless.txt` (one path or glob per line, relative to `assets/`)
+keeps every colour instead. `make artopt` does the same to the PNGs already
+in `assets/`, and keeps every colour of the install icons in `web/icons/`,
+without Inkscape: it rewrites only the PNGs that get smaller and prints the
+files changed and the bytes saved.
 
 ## Licence
 

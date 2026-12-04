@@ -77,6 +77,9 @@ const rewardSound = "chest"
 const bossSnack = "berry"
 
 func main() {
+	// The browser bundle reads its files from assets.pack: mount it before
+	// anything is loaded. Other builds use the embedded files.
+	mountAssets()
 	opts := parseOptions()
 	font, err := assets.LoadFont()
 	if err != nil {
@@ -129,7 +132,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	worldArt, err := assets.LoadWorldArt()
+	worldArt, err := loadWorldArt()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -174,7 +177,7 @@ func main() {
 		world.WithWildEncounter(snack.encounter),
 		world.WithCharacters(assets.LoadCharacter),
 		world.WithCharacterImages(assets.LoadCharacterImages),
-		world.WithWorldArt(worldArt),
+		world.WithPreparedWorldArt(worldArt),
 		world.WithUIImages(uiImages),
 		world.WithItemSprites(items.Pickups()),
 		world.WithAudio(sound),
@@ -304,6 +307,17 @@ func startScene(font *text.GoTextFaceSource, p playthrough, opts []world.Option)
 	}
 	log.Printf("saved map %q: %v; starting on %s", p.startMap, err, defaultStartMap)
 	return world.NewScene(font, assets.LoadMap, defaultStartMap, opts...)
+}
+
+// loadWorldArt loads the embedded world art and prepares it for drawing, once
+// for the whole run: every playthrough's scene draws from the same images.
+// The decoded art is not returned, so nothing keeps it once this returns.
+func loadWorldArt() (*world.PreparedArt, error) {
+	art, err := assets.LoadWorldArt()
+	if err != nil {
+		return nil, err
+	}
+	return world.PrepareWorldArt(art)
 }
 
 // loadInterfaceImages loads the villager portraits, by villager id and then

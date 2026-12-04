@@ -465,7 +465,7 @@ critterkingdom/
   internal/
     engine/            game loop glue, scene stack, camera, input abstraction (Move vector, Paw, Menu, Pointing),
                        touch controls (paw button, pad) until ui/ exists
-    assets/            embed.FS + loaders (images, part layouts, audio, fonts), caching
+    assets/            loaders over assets.FS, embedded or the mounted pack (images, part layouts, audio, fonts), caching
     world/             Tiled map loading, layers, collision grid, warps, triggers, y-sorting, A* pathfinding
     entity/            player, npc, critter, enemy, item, prop; animation controller
     combat/            hitboxes, petals and damage rules, invulnerability, knockback, aim assist,
@@ -487,7 +487,7 @@ critterkingdom/
     minigame/          snack time, follow the bounce
     audio/             music and sfx manager, volume, unlock
     content/           content lint: validates all data cross-references    [test]
-  assets/              exported, embedded game data (see 6.6)
+  assets/              exported game data, embedded or packed (see 6.6)
   assets-src/          Inkscape, Tiled and BeepBox sources (not embedded)
   web/                 index.html and loader.js (loading bar, tap-to-start), manifest.webmanifest, sw.js, icons/
   tools/               asset export helpers
@@ -550,7 +550,7 @@ World scene, built with `world.WithCritter`, in with `engine.Stack.SetBase`;
 | Art | Smooth shapes at full screen resolution, never scaled-up pixels. Placeholders are drawn in code. Real art is drawn in Inkscape and exported to PNG at 8 px per world pixel, which is 1:1 at scale 8 (a 2048 by 1536 iPad) and a little softer at other scales. Characters are sets of parts that the engine moves, turns and squashes (section 6.3). | Chosen over pixel art after comparing the two. Animating parts in code avoids drawing every frame, which is the slow part of smooth art. |
 | Maps | Tiled, exported as JSON (`.tmj`), read by a small loader of our own (the format is plain JSON: layers, tile ids, objects with properties). `go-tiled` reads the TMX format if you would rather not write one. | Mature, free, terrain brushes, object layers for spawns, warps and triggers. LDtk is the alternative. |
 | Content | Data-driven JSON: critters, enemies, quests, dialogue, strings, items (with their abilities and pickup images), pot drops and boss rewards; villagers are found from their art folders. Adding a quest means adding a file, not code; [CONTENT.md](CONTENT.md) says how to add each kind. | Fast iteration, testable, and later the kids' ideas go in as data. |
-| Assets | `embed.FS` into the binary to start. Move large audio, then art, to fetched-at-runtime if the compressed WASM passes about 10 MB. | Simplest first; optimise when measured. Smooth art at 8 px per world pixel takes more space than pixel art would. |
+| Assets | `embed.FS` in the desktop build, `make serve` and the tests. The browser bundle from `make web` embeds nothing: the art, audio, maps, data and fonts are fetched as `assets.pack` beside `main.wasm` and mounted at start (section 4.4). PNGs are reduced to 256 colours (`make art`, `make artopt`) and music is encoded at `-q:a 0`. | Simplest first; optimise when measured. Smooth art at 8 px per world pixel takes more space than pixel art would. The size and memory pass of 2026-12-04 found the media held twice while inside the module, once in the module and once in Go's memory, so they moved out. |
 | Save | A versioned JSON `SaveGame`; a `Store` interface with a localStorage implementation (js build tag) and a file implementation (desktop). Autosave. | Offline, no accounts. The version number allows migrations. |
 | Languages | Swedish and English from day one. All text goes through `i18n.T(key)`. The font must include å, ä and ö. | Retrofitting i18n is painful; both are needed at home. |
 | Read-aloud | Web Speech API (`speechSynthesis`) through `syscall/js`, with a settings toggle. | Free, instant, supports sv and en. Voice quality varies by device; recorded voices can replace it later. |
@@ -564,13 +564,20 @@ World scene, built with `world.WithCritter`, in with `engine.Stack.SetBase`;
 - `web/index.html`: full-screen canvas, a "Tap to start" overlay (unlocks
   audio, requests fullscreen on touch devices), `touch-action: none`, no pinch
   zoom, no text selection, a loading bar.
-- `web/loader.js` downloads `main.wasm` with progress. The size comes from the
-  page, where `make web` writes it, or from `Content-Length` under wasmserve.
-  The game starts on the tap. Ebitengine adds its own viewport tag at start,
-  so the loader keeps ours in force.
+- `web/loader.js` downloads `main.wasm` and `assets.pack` side by side behind
+  one progress bar over both sizes. The sizes come from the page, where
+  `make web` writes them, or from `Content-Length` under wasmserve. Before
+  the game runs, the loader hands the pack to it in
+  `globalThis.critterKingdomAssets`. A 404 on `assets.pack`, which is what
+  `make serve` gives because its build embeds the assets, starts the game
+  without it; any other failed download shows "The game did not load. Tap
+  to try again." The game starts on the tap. Ebitengine adds its own
+  viewport tag at start, so the loader keeps ours in force.
 - PWA: `manifest.webmanifest`, app icons in `web/icons/` and a service worker
   (`web/sw.js`), so the game can be added to the tablet home screen and works
-  offline. The worker stores the whole bundle when it installs, then answers
+  offline. The worker stores the whole bundle when it installs, `assets.pack`
+  included (a 404 on the pack, as under `make serve`, does not stop it), and
+  its cache is `critter-kingdom-v2`. It then answers
   network-first with a cache fallback: an online visit always gets the newest
   build, and the stored copy is used only when the network fails. `loader.js`
   registers it only where service workers exist (not on plain http over the
@@ -581,15 +588,88 @@ World scene, built with `world.WithCritter`, in with `engine.Stack.SetBase`;
   JavaScript, so it also covers the loading screen.
 - Serve `.wasm` as `application/wasm` with Brotli or gzip. Cloudflare Pages,
   Netlify and GitHub Pages all work as free static hosts; verify compression.
-- Build with `-trimpath -ldflags="-s -w"`; optionally try `wasm-opt -Oz` for a
-  further size cut. M0 measured 18.9 MB raw and 4.4 MB with gzip -9. After
-  M6 (2026-11-30) `main.wasm` measured 26.1 MB raw and 8.48 MB with gzip -9,
-  and the whole of `build/web` 26.2 MB raw and 8.56 MB with Go's
-  `compress/gzip` at best compression (what `make size` counts), so audio
-  and art stay embedded. `make web` ends with `make size`, which gzips every
-  file of `build/web` at the best compression and fails when the total passes
-  the 15 MB budget (15,000,000 bytes, set in `tools/size/budget`), so the CI job
-  that runs `make web` fails over it too.
+- Build with `-trimpath -ldflags="-s -w"`. M0 measured 18.9 MB raw and
+  4.4 MB with gzip -9.
+  After M6 (2026-11-30) `main.wasm` measured 26.1 MB raw and 8.48 MB with
+  gzip -9, and the whole of `build/web` 26.2 MB raw and 8.56 MB with Go's
+  `compress/gzip` at best compression (what `make size` counts), with audio
+  and art still embedded in `main.wasm`. Before the size and memory pass
+  (2026-12-04, measured on 8b4065a) `main.wasm` was 28,140,047 bytes raw and
+  9,843,815 with gzip -9; the art was 884 PNGs of 3,416,341 bytes, 45.0 MB
+  once decoded to RGBA, and the four music loops 1,475,535 bytes. After it,
+  `make web` gives `main.wasm` 22,277,961 bytes raw and 5,100,736 gzipped
+  (5,055,483 with gzip -9), `assets.pack` 3,972,712 raw and 2,603,171
+  gzipped (2,589,501 with gzip -9), and the whole of `build/web` 26,298,924
+  bytes raw and 7,726,051 gzipped, 51.5% of the budget. With gzip -9,
+  `main.wasm` plus `assets.pack` is 7,644,984 bytes, 2.2 MB less to download
+  than `main.wasm` alone before. The 884 PNGs are now 1,814,016 bytes (the
+  same 45.0 MB decoded) and the music loops 854,914 bytes. `make web` ends
+  with `make size`, which gzips every file of `build/web` at the best
+  compression and fails when the total passes the 15 MB budget (15,000,000
+  bytes, set in `tools/size/budget`), so the CI job that runs `make web`
+  fails over it too.
+- What the size and memory pass changed:
+  - **Art.** `make art` reduces every PNG it exports to at most 256 colours
+    (a median cut, no dithering) and keeps the smallest of the palette and
+    truecolour encodings at the best deflate, never anything larger than
+    before (`tools/art/pngopt`). Size, shape and transparency never change.
+    A PNG listed in `tools/art/lossless.txt` keeps every colour. `make artopt`
+    does the same to the PNGs already in `assets/` (and, keeping every
+    colour, `web/icons/`) without Inkscape, rewriting only those that get
+    smaller.
+  - **Music.** `make audio` renders the loops at Vorbis `-q:a 0` instead of
+    the earlier quality 3, still mono at 44,100 Hz so nothing is resampled
+    while playing. Sound effects and voices stay at `-q:a 4`.
+  - **Media outside the module.** `make web` builds `main.wasm` with the
+    `packassets` build tag, which embeds nothing, and `tools/pack` writes the
+    fonts, maps, data, art, music and sound effects to `build/web/assets.pack`,
+    an uncompressed zip (the host's compression handles it). At start
+    `cmd/game` copies the pack from `globalThis.critterKingdomAssets` into
+    Go, deletes the global and mounts it as `assets.FS` before anything
+    loads; a missing pack, or bytes that are not one, stop the game with a
+    message naming `assets.pack`. The desktop build, `make serve` and the
+    tests build without the tag and keep the embedded files.
+- Memory findings. The decoded world art (scenery, tiles and villagers,
+  about 22 MB of RGBA) stayed reachable for the whole run through the world
+  scene's options and was turned into GPU images again on every playthrough
+  start. And the 8.4 MB of media sat inside the WebAssembly module, so the
+  browser held it in the module and Go held it again in linear memory. Now
+  `cmd/game` calls `world.PrepareWorldArt` once and starts every scene with
+  `world.WithPreparedWorldArt`, so the decoded copy is released and a new
+  playthrough draws from the same GPU images. The media are one copy of the
+  pack, about 4 MB, kept in the Go heap for the whole run, because maps,
+  playable critters and music load lazily. No GC limit (`GOGC`, a memory
+  limit) is set: after these changes the live heap is small, and a limit
+  trades frame time for memory with no device to measure on. Frame rate is
+  guarded by the zero-allocation tests (M7) and was not measured in a
+  browser.
+- Levers not taken, with their measured or expected effect:
+  - Export density 8 to 4 px per world pixel: the decoded art goes from
+    45 to about 11 MB and the PNGs shrink with it, but the art is softer on
+    a 2048 by 1536 screen, where scale 8 would draw it at 2 screen pixels
+    per PNG pixel.
+  - Portraits on demand: the portraits decode to 11 MB; loading them when a
+    conversation opens would save that, at the cost of a pause before the
+    dialogue shows.
+  - Art per map: loading only the art a map uses would keep less decoded
+    and on the GPU, at the cost of a loading pause at every warp.
+  - `wasm-opt -Oz` on `main.wasm`: expected to cut a few percent more; not
+    measured, because binaryen is not part of the Go-only build.
+  - Brotli at the host: expected to be noticeably smaller than gzip for
+    `main.wasm`; hosting is outside the repo and `make size` counts gzip.
+  - Draw side, not measured: a part drawn with a hit flash goes through
+    `colorm` (`internal/world/character_images.go`), a tinted draw that can
+    break Ebitengine's batching; and art drawn smaller than 1:1 with
+    `FilterLinear` (every scale below 8) makes Ebitengine build mipmaps,
+    which costs GPU memory and draw time.
+- Still for a human: compare a few critters and portraits against their
+  drawings, and listen to the four music loops, on a tablet, since the
+  256-colour art and the `-q:a 0` music were only checked by tests here.
+  Read the memory with `make serve TAGS=debug` (its overlay's
+  `heap … MB  sys … MB` line, see the README) on the village and the meadow;
+  that build embeds the media in the module's static data, which neither
+  `heap` nor `sys` counts, instead of mounting the pack in the Go heap, so
+  both read about 4 MB lower than they would in the `make web` bundle.
 
 ### 4.5 Developer loop
 
@@ -734,7 +814,7 @@ work in section 6 kicks in. Each milestone ends with a kid playtest.
   stored switch: it changes nothing until issue #44 lands.
 - [x] Juice: sparkles, hearts, confetti, soft screen transitions; no harsh flashes. *Now:* an item picked up sparkles where it lay, a pot heart sends up hearts, and a fed boss and a wild critter befriended in Snack Time get hearts and sparkles; confetti falls on quest completion only; every warp and every sleep in a bed crossfades the world picture over 0.4 s (the HUD stays steady); nothing fills the screen with white or red, strobes or shakes, and the M5 white hit flash and hurt blink stay as they are, on the enemy or critter only
 - [ ] Loading screen with progress; PWA manifest and offline; orientation hint
-- [ ] Performance and size pass on a tablet (60 fps, under about 15 MB over the wire). *Now:* the size and the allocations are guarded automatically, the tablet readings are not. `make web`, and with it CI, fails when `build/web` gzips to more than 15 MB (8.56 MB after M6, section 4.4); a lint test in `internal/content` fails when the embedded art would decode to more than 64 MB (29.1 MB after M6); and `testing.AllocsPerRun` tests hold tile image keys, character poses, a dark map's lights, and the scene's `Update` and draw order on the busiest play maps (the village, 42 actors in a tablet's view, and the meadow, the busiest with critters and enemies that move) at zero allocations per frame. Draw-only code that no test can reach was cleared by reading it, and the `debug` overlay's heap, system memory and allocations-per-frame line shows what is left on a device. Still to do: read 60 fps and memory under about 300 MB on an iPad with `make serve TAGS=debug` on the village and the meadow (see the README), and open an issue naming any room that falls short, with its readings
+- [ ] Performance and size pass on a tablet (60 fps, under about 15 MB over the wire). *Now:* the size and the allocations are guarded automatically, the tablet readings are not. `make web`, and with it CI, fails when `build/web` gzips to more than 15 MB (8.56 MB after M6 and 7.73 MB after the size pass of 2026-12-04, which moved the art and audio into `assets.pack`; section 4.4); a lint test in `internal/content` fails when the embedded art would decode to more than 64 MB (29.1 MB after M6); and `testing.AllocsPerRun` tests hold tile image keys, character poses, a dark map's lights, and the scene's `Update` and draw order on the busiest play maps (the village, 42 actors in a tablet's view, and the meadow, the busiest with critters and enemies that move) at zero allocations per frame. Draw-only code that no test can reach was cleared by reading it, and the `debug` overlay's heap, system memory and allocations-per-frame line shows what is left on a device. Still to do: read 60 fps and memory under about 300 MB on an iPad with `make serve TAGS=debug` on the village and the meadow (see the README), and open an issue naming any room that falls short, with its readings
 - [ ] Three playtests with target-age kids; fix the top five confusions; tune enemy numbers per preset from the notes
 - [ ] `CREDITS.md`, licences checked
 
@@ -964,7 +1044,7 @@ everything soft and cap the master volume. *Now:* the 28 files in
 audio`); a hand-made jsfxr or ChipTone sound can replace any of them under the
 same name (see 6.6).
 
-**Music** (BeepBox or Bosca Ceoil to WAV, then OGG the same way at `-q:a 3`,
+**Music** (BeepBox or Bosca Ceoil to WAV, then OGG the same way at `-q:a 0`,
 mono at 44100 Hz): four loops of 45 to 60 seconds for village, meadow, cave
 and boss; 90 to 120 BPM, major or pentatonic, soft instruments. The boss track
 is bouncy, not scary. Music is the biggest asset, so keep loops short. *Now:*
@@ -972,8 +1052,9 @@ the four loops in `assets/audio/music/` are synthesised placeholders from
 `tools/audio`; a BeepBox or Bosca Ceoil track can replace any of them under
 the same name (see 6.6).
 
-**Audio manager** (`internal/audio`): the game embeds
-`assets/audio/music/` and `assets/audio/sfx/`, but not the critter voices.
+**Audio manager** (`internal/audio`): the game ships
+`assets/audio/music/` and `assets/audio/sfx/`, embedded or in `assets.pack`
+for the browser bundle (section 4.4), but not the critter voices.
 The manager caps the master volume at 0.8, plays each map's `music` loop once
 the browser unlocks audio on the first tap (on the desktop at once), and plays
 the `step` sound at most every 0.3 seconds while the critter walks.
@@ -995,7 +1076,7 @@ text in `CREDITS.md`).
 
 ```
 assets-src/   Inkscape .svg, .tmx/.tsx, BeepBox .json   (sources of truth; the audio's source of truth is the Go code in tools/audio/synth/)
-assets/       exported and embedded
+assets/       exported; embedded, or packed into assets.pack for the browser bundle
   sprites/    critters/fox/*.png + fox.json (where parts sit and turn), npcs/, enemies/, props/, decor/, effects/, ui/, emotes/, stickers/, portraits/
   tiles/      tileset_outdoor.png ...
   maps/       village.tmj, meadow.tmj, ...
@@ -1019,7 +1100,12 @@ assets/       exported and embedded
   mirrored path, for example `assets/tiles/tileset_outdoor.png` or
   `assets/sprites/portraits/mayor_owl_happy.png`. Everything is exported at
   1 drawing px per PNG px: 8 px per world pixel for world art, 2 px per CSS
-  pixel for UI art, stickers and portraits. Only whole parts get a `<view>_` id: a named object
+  pixel for UI art, stickers and portraits. Every exported PNG is then
+  reduced to at most 256 colours and compressed as tightly as it goes
+  (`tools/art/pngopt`), unless its path is listed in
+  `tools/art/lossless.txt`; `make artopt` does the same to the PNGs already
+  in `assets/`, and keeps every colour of `web/icons/`, without Inkscape.
+  Only whole parts get a `<view>_` id: a named object
   inside a part, such as `down_head_shine`, is exported as a part of its own.
   The player, villagers and their portraits, enemies, boss, wild critters,
   matching scenery, the stick swing, flowers, sparkles, sweat and parts of the
@@ -1034,7 +1120,7 @@ assets/       exported and embedded
   `tools/audio/synth` (sound effects, music loops and critter-voice syllables,
   all synthesised in code) to a mono 44100 Hz WAV in `build/audio-src/`, which
   is not committed, and encodes it with ffmpeg (`-map_metadata -1 -bitexact
-  -ac 1 -c:a libvorbis`, `-q:a 4` for sound effects and voices, `-q:a 3` for
+  -ac 1 -c:a libvorbis`, `-q:a 4` for sound effects and voices, `-q:a 0` for
   music) to its OGG under `assets/audio/` (`FFMPEG=/path/to/ffmpeg` when it is
   not on `PATH`). It always re-encodes everything and deletes OGG files under
   `assets/audio/` that the catalog no longer lists. The exporter's tests use a
@@ -1045,7 +1131,7 @@ assets/       exported and embedded
   audio` overwrites it.
 - `make check` runs gofmt, `go mod tidy -diff`, vet for desktop and browser
   and every test, which will include the content lint test; `make web` builds
-  the wasm bundle into `build/web/`.
+  the wasm bundle, `main.wasm` plus `assets.pack`, into `build/web/`.
 - Naming: lower_snake_case, one drawing per character, parts named
   `<view>_<part>`.
 - Licences: prefer CC0; CC-BY needs an entry in `CREDITS.md`; avoid NC and ND
@@ -1154,6 +1240,7 @@ a legitimate shortcut.
 | 2026-11-28 | Solved puzzles, opened key doors and collected keys are remembered for the playthrough; unsolved puzzles and pots start over on entering a map or napping | Everything starts over on every visit; every piece's state is kept | A solved room must stay solved and a spent key must never leave a door locked, while starting an unsolved room over is how a block pushed into a corner is freed, and pots standing again keep their hearts coming. The save keeps the solved puzzles and unlocked key doors with the inventory and picked items, so a reload never finds a key spent on a door that is locked again |
 | 2026-11-30 | A quest's first step may be a collect step with `"count_held": true`: on accept it counts the items already held, capped at its count, and moves on when that fills it. Only "The Sleepy Tree" uses it, for Glow Seeds | Count only pickups made while the step is current, as every other collect step does; hand out the Grub's seed only once the quest is active | The Grub gives its Glow Seed once, guarded by its sticker, and a child may beat the cave before talking to Mayor Owl. Without counting held seeds, that seed could never count and the main quest could never be finished. The inventory is read once, at the accept, and an `ItemCollected` only counts while the quest is active, so no seed counts twice. Other collect steps keep counting only new pickups, so berries picked earlier do not finish Berry Pie on the spot |
 | 2026-11-29 | Cut brambles stay cut; shallow water opens while the boots are carried | Brambles grow back on every visit; water that closes again when the boots are not carried | What opens the way stays open, as with key doors, and the save keeps the cut brambles. The Splash Boots are a key item that is never used up, so the water needs no saved state: it opens whenever the boots are carried, also on the tick they are picked up, and never closes on a critter standing in it |
+| 2026-12-04 | The browser bundle fetches its art, audio, maps, data and fonts as `assets.pack`, an uncompressed zip mounted at start under the `packassets` build tag; PNGs are reduced to 256 colours and music is encoded at `-q:a 0` | Keep everything embedded; fetch each file on its own; lower the export density to 4 px per world pixel | Media inside the module was held twice in memory and made `main.wasm` 3.7 MB bigger; one fetched file keeps loading to one request and needs no async loading in the game loop. The colour and music cuts take about 2.2 MB off the gzipped download without changing size, shape, transparency or sample rate, where a lower density would soften the art on an iPad (section 4.4) |
 
 ## Appendix A: data format sketches
 
@@ -1315,21 +1402,24 @@ go tool wasmserve ./cmd/game                                # then open http://l
 
 # build the web bundle
 make web    # ends with make size; or by hand:
-GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o build/web/main.wasm ./cmd/game
+GOOS=js GOARCH=wasm go build -tags packassets -trimpath -ldflags="-s -w" -o build/web/main.wasm ./cmd/game
+go run ./tools/pack -src assets -out build/web/assets.pack   # art, audio, maps, data and fonts
 cp -R web/. build/web/ && rm -f build/web/*_test.go         # page, loader, manifest, icons, worker
 cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" build/web/      # Go 1.23 and older: misc/wasm/wasm_exec.js
+# then write both sizes into build/web/index.html in place of __WASM_SIZE__ and __ASSETS_SIZE__
 make size   # gzip every file of build/web and fail over the 15 MB budget; by hand:
 go run ./tools/size -dir build/web
 
 # assets
 make art    # export changed drawings; ART_ARGS=-force for all, INKSCAPE=/path/to/inkscape if not on PATH
+make artopt # shrink the PNGs already in assets/ (256 colours) and web/icons/ (lossless); no Inkscape
 make audio  # render every sound to assets/audio/*.ogg; FFMPEG=/path/to/ffmpeg if not on PATH
 # what make art runs for each part of a character, by hand:
 inkscape assets-src/sprites/critters/fox.svg --query-all    # id,x,y,width,height of every object
 inkscape assets-src/sprites/critters/fox.svg --export-type=png --export-id=down_head --export-id-only \
   --export-area-snap --export-dpi=96 \
   --export-filename=assets/sprites/critters/fox/down_head.png   # one part, at 8 px per world pixel
-# what make audio runs per sound, by hand (-q:a 3 for music); -ac 1 makes it mono, which the lint test
+# what make audio runs per sound, by hand (-q:a 0 for music); -ac 1 makes it mono, which the lint test
 # requires, and -map_metadata -1 -bitexact keep the output the same from run to run:
 ffmpeg -y -i in.wav -map_metadata -1 -bitexact -ac 1 -c:a libvorbis -q:a 4 out.ogg
 

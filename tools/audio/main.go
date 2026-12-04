@@ -1,6 +1,6 @@
 // Command audio renders every sound in the tools/audio/synth catalog to a
 // WAV file and encodes it to OGG Vorbis with ffmpeg: sound effects and
-// voices at -q:a 4, music at -q:a 3. It always re-encodes everything and
+// voices at -q:a 4, music at -q:a 0. It always re-encodes everything and
 // deletes OGG files under the output folder that the catalog no longer
 // lists.
 //

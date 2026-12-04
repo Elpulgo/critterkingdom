@@ -10,6 +10,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/Elpulgo/critterkingdom/tools/art/pngopt"
 )
 
 // Inkscape is the part of Inkscape's command line the exporter needs.
@@ -36,6 +38,10 @@ type Options struct {
 	Inkscape Inkscape
 	// Log receives one line per exported drawing; nil discards it.
 	Log io.Writer
+	// Lossless lists the PNGs, as slash paths relative to OutDir, that keep
+	// every colour; every other exported PNG is reduced to 256 colours. Nil
+	// lists none.
+	Lossless *pngopt.LosslessList
 }
 
 // sourceFolders are the folders under SrcDir that hold drawings to export.
@@ -48,8 +54,9 @@ var partCategories = map[string]bool{"critters": true, "npcs": true, "enemies": 
 // since its last export (or all of them with Force). Drawings in
 // sprites/critters, sprites/npcs and sprites/enemies become one PNG per part
 // plus a part JSON in a folder named after the drawing; every other drawing
-// becomes one PNG of its page at the mirrored path. It stops at the first
-// drawing that fails and returns an error naming its SVG.
+// becomes one PNG of its page at the mirrored path. Every PNG it exports is
+// passed through pngopt.Optimize, lossless when Lossless lists it. It stops
+// at the first drawing that fails and returns an error naming its SVG.
 func Run(o Options) error {
 	if o.SrcDir == "" {
 		o.SrcDir = "assets-src"
@@ -142,6 +149,9 @@ func exportDrawing(o Options, svg, rel string) (bool, error) {
 	if err := o.Inkscape.ExportPage(svg, png); err != nil {
 		return true, err
 	}
+	if err := optimize(o, png); err != nil {
+		return true, err
+	}
 	fmt.Fprintf(o.Log, "exported %s\n", svg)
 	return true, nil
 }
@@ -171,7 +181,11 @@ func exportParts(o Options, svg, dir, jsonPath string) error {
 		for _, p := range sheet.Views[v].Parts {
 			keep[p.Image] = true
 			id := strings.TrimSuffix(p.Image, ".png")
-			if err := o.Inkscape.ExportID(svg, id, filepath.Join(dir, p.Image)); err != nil {
+			png := filepath.Join(dir, p.Image)
+			if err := o.Inkscape.ExportID(svg, id, png); err != nil {
+				return err
+			}
+			if err := optimize(o, png); err != nil {
 				return err
 			}
 		}
@@ -190,6 +204,27 @@ func exportParts(o Options, svg, dir, jsonPath string) error {
 	}
 	fmt.Fprintf(o.Log, "exported %s: %d parts\n", svg, len(keep))
 	return nil
+}
+
+// optimize rewrites the exported PNG at file with its pngopt.Optimize
+// output, lossless when o.Lossless lists its path under OutDir.
+func optimize(o Options, file string) error {
+	rel, err := filepath.Rel(o.OutDir, file)
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	out, err := pngopt.Optimize(data, o.Lossless.Match(filepath.ToSlash(rel)))
+	if err != nil {
+		return fmt.Errorf("optimise %s: %w", file, err)
+	}
+	if len(out) == len(data) { // Optimize returns data itself unless it found something smaller
+		return nil
+	}
+	return os.WriteFile(file, out, 0o644)
 }
 
 // removeStalePNGs deletes the *.png files directly in dir whose names are not in keep.

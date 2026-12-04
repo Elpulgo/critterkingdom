@@ -1,0 +1,5 @@
+# PNGs that make art and make artopt keep lossless (every colour kept)
+# instead of reducing them to 256 colours. One asset path or glob per line,
+# slash-separated and relative to the asset root, for example
+# sprites/critters/fox/down_head.png or sprites/critters/fox/*.png
+# (a * does not cross a /). Blank lines and lines starting with # are ignored.

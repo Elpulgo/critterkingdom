@@ -21,7 +21,7 @@ LDFLAGS := -s -w
 # the budget in tools/size/budget.
 SIZE = $(GO) run ./tools/size -dir $(WEB_OUT)
 
-.PHONY: help run build serve web size art audio test check clean
+.PHONY: help run build serve web size art artopt audio test check clean
 
 help: ## List the commands
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN { FS = ":.*## " } { printf "  make %-6s %s\n", $$1, $$2 }'
@@ -36,14 +36,18 @@ serve: ## Serve the browser build, rebuilt on every reload
 	@echo "Open http://localhost:$(PORT)/web/ here, or this computer's IP address instead of localhost on a tablet."
 	$(GO) tool wasmserve -http :$(PORT) -tags '$(TAGS)' ./cmd/game
 
-web: ## Build the browser bundle into build/web and check its size
+web: ## Build the browser bundle (main.wasm plus assets.pack) into build/web and check its size
 	@mkdir -p $(WEB_OUT)
-	GOOS=js GOARCH=wasm $(GO) build -tags '$(TAGS)' -trimpath -ldflags '$(LDFLAGS)' -o $(WEB_OUT)/main.wasm ./cmd/game
+	GOOS=js GOARCH=wasm $(GO) build -tags 'packassets $(TAGS)' -trimpath -ldflags '$(LDFLAGS)' -o $(WEB_OUT)/main.wasm ./cmd/game
+	$(GO) run ./tools/pack -src assets -out $(WEB_OUT)/assets.pack
 	cp -R web/. $(WEB_OUT)/
 	rm -f $(WEB_OUT)/*_test.go
 	cp "$$($(GO) env GOROOT)/lib/wasm/wasm_exec.js" $(WEB_OUT)/
-	sed "s/__WASM_SIZE__/$$(wc -c < $(WEB_OUT)/main.wasm | tr -d ' ')/" web/index.html > $(WEB_OUT)/index.html
-	@echo "$(WEB_OUT)/main.wasm is $$(wc -c < $(WEB_OUT)/main.wasm | tr -d ' ') bytes"
+	sed -e "s/__WASM_SIZE__/$$(wc -c < $(WEB_OUT)/main.wasm | tr -d ' ')/" \
+		-e "s/__ASSETS_SIZE__/$$(wc -c < $(WEB_OUT)/assets.pack | tr -d ' ')/" \
+		web/index.html > $(WEB_OUT)/index.html
+	@if grep -q '__' $(WEB_OUT)/index.html; then echo "$(WEB_OUT)/index.html still has a __ placeholder"; exit 1; fi
+	@echo "$(WEB_OUT)/main.wasm is $$(wc -c < $(WEB_OUT)/main.wasm | tr -d ' ') bytes, $(WEB_OUT)/assets.pack $$(wc -c < $(WEB_OUT)/assets.pack | tr -d ' ') bytes"
 	$(SIZE)
 
 size: ## Check build/web against the 15 MB gzip budget (fails over it)
@@ -52,20 +56,26 @@ size: ## Check build/web against the 15 MB gzip budget (fails over it)
 art: ## Export changed drawings in assets-src/ to PNG and part JSON (needs Inkscape)
 	$(GO) run ./tools/art -inkscape '$(INKSCAPE)' $(ART_ARGS)
 
+artopt: ## Shrink the PNGs already in assets/ and (lossless) web/icons/
+	$(GO) run ./tools/art -optimize assets
+	$(GO) run ./tools/art -optimize -lossless web/icons
+
 audio: ## Render every sound to OGG in assets/audio/ (needs ffmpeg)
 	$(GO) run ./tools/audio -ffmpeg '$(FFMPEG)'
 
 test: ## Run the tests
 	$(GO) test ./...
 
-check: ## Formatting, go.mod, vet for desktop and browser, and tests
+check: ## Formatting, go.mod, vet for desktop and browser (embedded and packed assets), and tests
 	@unformatted="$$(gofmt -l .)"; if [ -n "$$unformatted" ]; then echo "gofmt needed:"; echo "$$unformatted"; exit 1; fi
 	$(GO) mod tidy -diff
 	$(GO) vet ./...
 	$(GO) vet -tags debug ./...
 	GOOS=js GOARCH=wasm $(GO) vet ./...
 	GOOS=js GOARCH=wasm $(GO) vet -tags debug ./...
+	GOOS=js GOARCH=wasm $(GO) vet -tags packassets ./...
 	$(GO) test ./...
+	$(GO) test -tags packassets ./assets
 
 clean: ## Remove build output
 	rm -rf build

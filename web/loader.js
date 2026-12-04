@@ -1,7 +1,7 @@
-// Downloads and compiles main.wasm behind a progress bar, then waits for a
-// tap on the play button before the game starts. Starting from a tap lets the
-// page go fullscreen and play the game's music and sounds, which browsers only
-// allow in response to a user gesture.
+// Downloads main.wasm and assets.pack side by side behind one progress bar,
+// compiles the game, then waits for a tap on the play button before it
+// starts. Starting from a tap lets the page go fullscreen and play the game's
+// music and sounds, which browsers only allow in response to a user gesture.
 'use strict';
 
 (() => {
@@ -14,9 +14,16 @@
   const message = document.getElementById('message');
   const details = document.getElementById('details');
 
-  // `make web` writes the byte size of main.wasm into the page. Under
-  // wasmserve the placeholder stays, so the size comes from the response.
-  const sizeHint = Number(document.documentElement.dataset.wasmSize);
+  // `make web` writes the byte sizes of main.wasm and assets.pack into the
+  // page. Under wasmserve the placeholders stay, so the sizes come from the
+  // responses.
+  const sizeHints = {
+    'main.wasm': Number(document.documentElement.dataset.wasmSize),
+    'assets.pack': Number(document.documentElement.dataset.assetsSize),
+  };
+
+  // The game reads the pack's bytes from this global when it starts.
+  const packGlobal = 'critterKingdomAssets';
 
   // Pinch zoom is off in the viewport tag, but Safari still zooms unless its
   // gesture events are cancelled. A long press must not open a menu either.
@@ -27,6 +34,38 @@
     const percent = Math.min(100, Math.round(fraction * 100));
     bar.firstElementChild.style.width = percent + '%';
     bar.setAttribute('aria-valuenow', String(percent));
+  }
+
+  // The downloads under way. Each has `total`: its size in bytes, undefined
+  // until known, or 0 when the size cannot be known; and `loaded`: the bytes
+  // read so far. The bar moves over the sum of all of them.
+  const downloads = new Set();
+
+  function track(url) {
+    const hint = sizeHints[url];
+    const download = { total: hint > 0 ? hint : undefined, loaded: 0 };
+    downloads.add(download);
+    return download;
+  }
+
+  function updateProgress() {
+    let total = 0;
+    let loaded = 0;
+    for (const download of downloads) {
+      if (download.total === undefined) {
+        return;
+      }
+      if (download.total === 0) {
+        bar.classList.add('waiting');
+        return;
+      }
+      total += download.total;
+      loaded += download.loaded;
+    }
+    bar.classList.remove('waiting');
+    if (total) {
+      showProgress(loaded / total);
+    }
   }
 
   // fail replaces the loading screen with a message. When the game can be
@@ -46,52 +85,81 @@
     }
   }
 
-  // fetchWithProgress fetches a wasm file and moves the progress bar as it
-  // arrives. The response it returns is always labelled application/wasm, so
-  // streaming compilation works whatever type the server sent.
-  async function fetchWithProgress(url) {
-    const resp = await fetch(url);
-    if (!resp.ok) {
-      const err = new Error(`${url}: ${resp.status} ${resp.statusText}`);
-      err.detail = await resp.text().catch(() => '');
-      throw err;
-    }
+  async function httpError(url, resp) {
+    const err = new Error(`${url}: ${resp.status} ${resp.statusText}`);
+    err.detail = await resp.text().catch(() => '');
+    return err;
+  }
 
-    let total = sizeHint > 0 ? sizeHint : 0;
+  // withProgress returns the body of resp as a stream that counts its bytes
+  // into download as they arrive, or null when the browser gives no stream.
+  function withProgress(resp, download) {
+    let total = download.total || 0;
     // The Content-Length of a compressed response counts compressed bytes,
     // while the reader below counts bytes after decompression.
     if (!total && !resp.headers.has('Content-Encoding')) {
       total = Number(resp.headers.get('Content-Length')) || 0;
     }
-
-    const headers = { 'Content-Type': 'application/wasm' };
+    download.total = total;
+    updateProgress();
     if (!resp.body) {
-      return new Response(await resp.arrayBuffer(), { headers });
-    }
-    if (!total) {
-      bar.classList.add('waiting');
+      return null;
     }
 
     const reader = resp.body.getReader();
-    let loaded = 0;
-    const body = new ReadableStream({
+    return new ReadableStream({
       async pull(controller) {
         const { done, value } = await reader.read();
         if (done) {
           controller.close();
           return;
         }
-        loaded += value.byteLength;
-        if (total) {
-          showProgress(loaded / total);
-        }
+        download.loaded += value.byteLength;
+        updateProgress();
         controller.enqueue(value);
       },
       cancel(reason) {
         return reader.cancel(reason);
       },
     });
-    return new Response(body, { headers });
+  }
+
+  // fetchWasm fetches main.wasm with progress. The response it returns is
+  // always labelled application/wasm, so streaming compilation works
+  // whatever type the server sent.
+  async function fetchWasm(signal) {
+    const url = 'main.wasm';
+    const download = track(url);
+    const resp = await fetch(url, { signal });
+    if (!resp.ok) {
+      throw await httpError(url, resp);
+    }
+    const headers = { 'Content-Type': 'application/wasm' };
+    const body = withProgress(resp, download);
+    return new Response(body || (await resp.arrayBuffer()), { headers });
+  }
+
+  // fetchPack fetches assets.pack with progress and returns its bytes. A 404
+  // means a build that embeds its assets (`make serve`), which needs no pack,
+  // so it returns null.
+  async function fetchPack(signal) {
+    const url = 'assets.pack';
+    const download = track(url);
+    const resp = await fetch(url, { signal });
+    if (resp.status === 404) {
+      downloads.delete(download);
+      updateProgress();
+      await resp.body?.cancel().catch(() => {});
+      return null;
+    }
+    if (!resp.ok) {
+      throw await httpError(url, resp);
+    }
+    const body = withProgress(resp, download);
+    if (!body) {
+      return new Uint8Array(await resp.arrayBuffer());
+    }
+    return new Uint8Array(await new Response(body).arrayBuffer());
   }
 
   async function instantiate(resp, importObject) {
@@ -160,14 +228,25 @@
     }
 
     const go = new Go();
+    // When one download fails, the other one stops too.
+    const abort = new AbortController();
     let instance;
+    let pack;
     try {
-      const resp = await fetchWithProgress('main.wasm');
-      instance = (await instantiate(resp, go.importObject)).instance;
+      [instance, pack] = await Promise.all([
+        fetchWasm(abort.signal)
+          .then((resp) => instantiate(resp, go.importObject))
+          .then((result) => result.instance),
+        fetchPack(abort.signal),
+      ]);
     } catch (err) {
+      abort.abort();
       console.error(err);
       fail('The game did not load. Tap to try again.', err.detail || String(err), true);
       return;
+    }
+    if (pack) {
+      globalThis[packGlobal] = pack;
     }
 
     showProgress(1);

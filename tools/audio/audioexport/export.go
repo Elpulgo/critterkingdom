@@ -38,10 +38,11 @@ type Options struct {
 }
 
 // Quality returns the Vorbis quality a sound of the given kind is encoded
-// with: 3 for music, the biggest files, and 4 for everything else.
+// with: 0 for music, the biggest files, to keep the browser download small,
+// and 4 for everything else.
 func Quality(k synth.Kind) int {
 	if k == synth.Music {
-		return 3
+		return 0
 	}
 	return 4
 }

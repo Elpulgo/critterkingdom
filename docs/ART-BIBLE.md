@@ -18,7 +18,10 @@ Smooth vector shapes drawn at full screen resolution, never scaled-up pixels.
 Real art is drawn in Inkscape at **8 px per world pixel** and exported to PNG,
 which is 1:1 at scale 8 (a 2048 by 1536 iPad) and a little softer at other
 scales. UI and text are drawn at full screen resolution too, with UI art exported
-at **2 px per CSS pixel**.
+at **2 px per CSS pixel**. `make art` reduces every exported PNG to at most
+**256 colours** (no dithering) to keep the browser download small; size,
+shape and transparency never change, and a PNG listed in
+`tools/art/lossless.txt` keeps every colour (see [Export](#export)).
 
 ## Palette
 
@@ -829,6 +832,17 @@ worried brows and a tear, and a little frown.
 - **The PNGs and part JSON are committed.** `make art` exported them from
   the SVG sources, and a human with Inkscape 1.x runs it again after changing
   a drawing (see the checklist below).
+- **Exported PNGs have at most 256 colours.** `make art` passes every PNG it
+  writes through `tools/art/pngopt`: a median cut to 256 colours with no
+  dithering, then whichever of the palette and truecolour encodings is
+  smallest. A PNG with 256 colours or fewer keeps its exact pixels, fully
+  transparent and fully opaque pixels stay so, and the size never changes.
+  Soft edges and gradients can lose a little colour precision. A PNG that
+  must keep every colour (because a test or a recolour depends on its exact
+  pixels) goes in `tools/art/lossless.txt`, one path or glob per line
+  relative to `assets/`. `make artopt` applies the same to the PNGs already
+  in `assets/` without Inkscape. After an export, compare a few critters and
+  portraits on the tablet against their drawings.
 - **The game draws the exported parts.** The playable critters, villagers,
   wild critters, enemies and the boss are built from their part PNGs, placed
   by their exported part sheets; no character is a shape drawn in code. The

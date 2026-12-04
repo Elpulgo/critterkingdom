@@ -4,7 +4,7 @@
 // and falls back to the stored copy only when the network fails.
 'use strict';
 
-const CACHE = 'critter-kingdom-v1';
+const CACHE = 'critter-kingdom-v2';
 const CACHE_PREFIX = 'critter-kingdom-';
 
 // Every file of the bundle, relative to this script. Keep one plain string
@@ -15,6 +15,7 @@ const PRECACHE = [
   'loader.js',
   'wasm_exec.js',
   'main.wasm',
+  'assets.pack',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -22,12 +23,34 @@ const PRECACHE = [
   'icons/apple-touch-icon.png',
 ];
 
+// The asset pack. `make serve` builds a game that embeds its assets and
+// serves no pack, so a 404 for it is no reason to give up working offline.
+const PACK = 'assets.pack';
+
 self.addEventListener('install', (event) => {
   // A new worker takes over at once. Network-first means it never serves a
   // build older than the one it just fetched.
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await cache.addAll(PRECACHE.filter((url) => url !== PACK));
+      await precachePack(cache);
+    })(),
+  );
 });
+
+// precachePack stores the asset pack, if the server has one.
+async function precachePack(cache) {
+  const response = await fetch(PACK);
+  if (response.status === 404) {
+    return;
+  }
+  if (!response.ok) {
+    throw new Error(`${PACK}: ${response.status} ${response.statusText}`);
+  }
+  await cache.put(PACK, response);
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
