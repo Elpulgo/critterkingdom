@@ -34,59 +34,85 @@ func WorldImageNames() []string {
 	}
 }
 
-func (s *Scene) prepareWorldArt() error {
-	s.scenery = make(map[string]*ebiten.Image, len(s.worldArt.Images))
-	for name, img := range s.worldArt.Images {
+// PreparedArt is world art turned into images ready for drawing: the
+// scenery with its tile sheets and trees sliced, and the villagers' and wild
+// critters' and enemies' part images. It keeps no decoded image, and any
+// number of scenes can draw from the same PreparedArt, one after the other or
+// side by side; none of them changes it.
+type PreparedArt struct {
+	scenery   map[string]*ebiten.Image
+	villagers map[string]characterArt
+	creatures map[string]characterArt
+}
+
+// PrepareWorldArt turns art into images ready for drawing, once, so that the
+// decoded art can be dropped and every scene started afterwards (see
+// WithPreparedWorldArt) draws from the same images. It returns an error for
+// art NewScene cannot draw with: a nil or empty image, a missing required
+// image (see WorldImageNames), a character part image that is missing, a tile
+// sheet whose size is not a whole number of 128-pixel tiles or holds too few
+// of them, or a tree or flower burst of the wrong size.
+func PrepareWorldArt(art WorldArt) (*PreparedArt, error) {
+	p, err := prepareWorldArt(art)
+	if err != nil {
+		return nil, fmt.Errorf("world art: %w", err)
+	}
+	return p, nil
+}
+
+func prepareWorldArt(art WorldArt) (*PreparedArt, error) {
+	p := &PreparedArt{scenery: make(map[string]*ebiten.Image, len(art.Images))}
+	for name, img := range art.Images {
 		if img == nil || img.Bounds().Empty() {
-			return fmt.Errorf("missing image %q", name)
+			return nil, fmt.Errorf("missing image %q", name)
 		}
-		s.scenery[name] = ebiten.NewImageFromImage(img)
+		p.scenery[name] = ebiten.NewImageFromImage(img)
 	}
 	var err error
-	s.villagerArt, err = prepareCharacters(s.worldArt.Villagers, s.worldArt.Parts)
+	p.villagers, err = prepareCharacters(art.Villagers, art.Parts)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := engine.ValidateImages(s.scenery, WorldImageNames()...); err != nil {
-		return err
+	if err := engine.ValidateImages(p.scenery, WorldImageNames()...); err != nil {
+		return nil, err
 	}
-	s.creatureArt, err = prepareCharacters(s.worldArt.Creatures, s.worldArt.CreatureParts)
+	p.creatures, err = prepareCharacters(art.Creatures, art.CreatureParts)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// Slice sheets once, not once per visible tile.
 	for _, sheet := range []struct {
 		name string
 		min  int
 	}{{"outdoor", 60}, {"indoor", 3}, {"cave", 4}, {"roots", 4}} {
-		img := s.scenery["tiles/"+sheet.name]
+		img := p.scenery["tiles/"+sheet.name]
 		if img == nil {
-			return fmt.Errorf("missing tiles/%s", sheet.name)
+			return nil, fmt.Errorf("missing tiles/%s", sheet.name)
 		}
 		b := img.Bounds()
 		if b.Dx()%128 != 0 || b.Dy()%128 != 0 || (b.Dx()/128)*(b.Dy()/128) < sheet.min {
-			return fmt.Errorf("tiles/%s has invalid dimensions %v", sheet.name, b)
+			return nil, fmt.Errorf("tiles/%s has invalid dimensions %v", sheet.name, b)
 		}
 		cols := b.Dx() / 128
 		for i := 0; i < cols*(b.Dy()/128); i++ {
 			x, y := (i%cols)*128, (i/cols)*128
-			s.scenery[tileKey(sheet.name, i)] = img.SubImage(image.Rect(x, y, x+128, y+128)).(*ebiten.Image)
+			p.scenery[tileKey(sheet.name, i)] = img.SubImage(image.Rect(x, y, x+128, y+128)).(*ebiten.Image)
 		}
 	}
-	if tree := s.scenery["props/tree"]; tree != nil {
+	if tree := p.scenery["props/tree"]; tree != nil {
 		b := tree.Bounds()
 		if b.Dx() != 256 || b.Dy() != 384 {
-			return fmt.Errorf("props/tree has invalid dimensions %v", b)
+			return nil, fmt.Errorf("props/tree has invalid dimensions %v", b)
 		}
-		s.scenery["tree_bottom"] = tree.SubImage(image.Rect(0, 192, 256, 384)).(*ebiten.Image)
-		s.scenery["tree_top"] = tree.SubImage(image.Rect(0, 0, 256, 192)).(*ebiten.Image)
+		p.scenery["tree_bottom"] = tree.SubImage(image.Rect(0, 192, 256, 384)).(*ebiten.Image)
+		p.scenery["tree_top"] = tree.SubImage(image.Rect(0, 0, 256, 192)).(*ebiten.Image)
 	}
-	flower := s.scenery["effects/flower_burst"]
+	flower := p.scenery["effects/flower_burst"]
 	if b := flower.Bounds(); b.Dx() != 192 || b.Dy() != 192 {
-		return fmt.Errorf("effects/flower_burst has invalid dimensions %v", b)
+		return nil, fmt.Errorf("effects/flower_burst has invalid dimensions %v", b)
 	}
-	s.scenery["effects/flower"] = flower.SubImage(image.Rect(52, 52, 140, 140)).(*ebiten.Image)
-	return nil
+	p.scenery["effects/flower"] = flower.SubImage(image.Rect(52, 52, 140, 140)).(*ebiten.Image)
+	return p, nil
 }
 
 func prepareCharacters(characters map[string]anim.Character, allParts map[string]map[string]image.Image) (map[string]characterArt, error) {
@@ -111,7 +137,7 @@ func prepareCharacters(characters map[string]anim.Character, allParts map[string
 
 // Tile and prop keys are built once here, so looking up a tile's image each
 // frame allocates nothing. The tables hold the tiles sceneryKey can name;
-// prepareWorldArt registers every tile of a sheet under the same strings
+// PrepareWorldArt registers every tile of a sheet under the same strings
 // through tileKey.
 var (
 	outdoorTileKeys = tileKeys("outdoor", 60)

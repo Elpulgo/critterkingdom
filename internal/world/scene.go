@@ -152,7 +152,8 @@ type Scene struct {
 	animator            *anim.Animator
 	loadCharacterImages CharacterImageLoader
 	characterImages     map[string]*ebiten.Image
-	worldArt            *WorldArt
+	worldArt            *WorldArt    // the WithWorldArt art until NewScene prepares it
+	art                 *PreparedArt // shared with every scene given the same art
 	scenery             map[string]*ebiten.Image
 	villagerArt         map[string]characterArt
 	villagerAnim        []*anim.Animator
@@ -476,12 +477,15 @@ func NewScene(font *text.GoTextFaceSource, load MapLoader, startMap string, opts
 		}
 	}
 	s.animator = anim.NewAnimator(character)
-	rendering := s.worldArt != nil
-	if rendering {
-		if err := s.prepareWorldArt(); err != nil {
-			return nil, fmt.Errorf("world art: %w", err)
+	if s.worldArt != nil {
+		if s.art, err = PrepareWorldArt(*s.worldArt); err != nil {
+			return nil, err
 		}
 		s.worldArt = nil
+	}
+	rendering := s.art != nil
+	if rendering {
+		s.scenery, s.villagerArt, s.creatureArt = s.art.scenery, s.art.villagers, s.art.creatures
 		if s.loadCharacter == nil || s.characterImages == nil {
 			return nil, fmt.Errorf("critter character %q: images are required", s.look.species)
 		}

@@ -157,9 +157,28 @@ type WorldArt struct {
 	CreatureParts map[string]map[string]image.Image
 }
 
-// WithWorldArt supplies the exported scenery and villager art.
+// WithWorldArt supplies the exported scenery and villager art, which
+// NewScene prepares for drawing as PrepareWorldArt does. A game that starts
+// more than one scene prepares the art once and passes it with
+// WithPreparedWorldArt instead. Of WithWorldArt and WithPreparedWorldArt, the
+// one given last applies.
 func WithWorldArt(art WorldArt) Option {
-	return func(s *Scene) { s.worldArt = &art }
+	return func(s *Scene) {
+		s.worldArt = &art
+		s.art = nil
+	}
+}
+
+// WithPreparedWorldArt supplies the exported scenery and villager art as
+// PrepareWorldArt prepared it. The scene draws from art's images without
+// copying them, so every scene given the same art shares one set of images.
+// A nil art is the same as giving no art. Of WithWorldArt and
+// WithPreparedWorldArt, the one given last applies.
+func WithPreparedWorldArt(art *PreparedArt) Option {
+	return func(s *Scene) {
+		s.art = art
+		s.worldArt = nil
+	}
 }
 
 // WithUIImages supplies shared UI images for world indicators and items.
