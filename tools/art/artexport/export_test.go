@@ -1,7 +1,11 @@
 package artexport_test
 
 import (
+	"bytes"
 	"errors"
+	"image"
+	"image/color"
+	"image/png"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,12 +16,33 @@ import (
 	"time"
 
 	"github.com/Elpulgo/critterkingdom/tools/art/artexport"
+	"github.com/Elpulgo/critterkingdom/tools/art/pngopt"
 )
 
 // fakeInkscape stands in for the Inkscape process (an external program).
 type fakeInkscape struct {
 	queries map[string]string // SVG path -> canned --query-all stdout
 	calls   []string          // SVG path of every call, in order
+	png     []byte            // bytes every export writes; nil writes placeholderPNG
+}
+
+// placeholderPNG is a 2 by 2 PNG the fake writes unless told otherwise.
+var placeholderPNG = encodePNG(image.NewNRGBA(image.Rect(0, 0, 2, 2)), png.DefaultCompression)
+
+func encodePNG(img image.Image, level png.CompressionLevel) []byte {
+	var buf bytes.Buffer
+	if err := (&png.Encoder{CompressionLevel: level}).Encode(&buf, img); err != nil {
+		panic(err)
+	}
+	return buf.Bytes()
+}
+
+func (f *fakeInkscape) write(png string) error {
+	data := f.png
+	if data == nil {
+		data = placeholderPNG
+	}
+	return os.WriteFile(png, data, 0o644)
 }
 
 func (f *fakeInkscape) QueryAll(svg string) ([]byte, error) {
@@ -31,12 +56,12 @@ func (f *fakeInkscape) QueryAll(svg string) ([]byte, error) {
 
 func (f *fakeInkscape) ExportID(svg, id, png string) error {
 	f.calls = append(f.calls, svg)
-	return os.WriteFile(png, []byte("png of "+id), 0o644)
+	return f.write(png)
 }
 
 func (f *fakeInkscape) ExportPage(svg, png string) error {
 	f.calls = append(f.calls, svg)
-	return os.WriteFile(png, []byte("png of page"), 0o644)
+	return f.write(png)
 }
 
 // foxQuery is the worked example from the spec: two parts in the down view.
@@ -293,5 +318,93 @@ func TestRun_DrawingThatFailsValidation_WritesNoJSONAndTheErrorNamesTheSVG(t *te
 	}
 	if got := outputFiles(t, out); len(got) != 0 {
 		t.Errorf("output files = %v, want none", got)
+	}
+}
+
+// gradient is a 64 by 64 PNG with 4096 colours, stored uncompressed.
+func gradient() (*image.NRGBA, []byte) {
+	img := image.NewNRGBA(image.Rect(0, 0, 64, 64))
+	for y := 0; y < 64; y++ {
+		for x := 0; x < 64; x++ {
+			img.SetNRGBA(x, y, color.NRGBA{R: uint8(x * 4), G: uint8(y * 4), B: 128, A: 255})
+		}
+	}
+	return img, encodePNG(img, png.NoCompression)
+}
+
+// readPixels decodes the PNG at p into 8-bit non-premultiplied pixels.
+func readPixels(t *testing.T, p string) *image.NRGBA {
+	t.Helper()
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("%s: %v", p, err)
+	}
+	b := img.Bounds()
+	out := image.NewNRGBA(b)
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			out.SetNRGBA(x, y, color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA))
+		}
+	}
+	return out
+}
+
+func colourCount(img *image.NRGBA) int {
+	seen := map[color.NRGBA]bool{}
+	for i := 0; i < len(img.Pix); i += 4 {
+		seen[color.NRGBA{R: img.Pix[i], G: img.Pix[i+1], B: img.Pix[i+2], A: img.Pix[i+3]}] = true
+	}
+	return len(seen)
+}
+
+func TestRun_ExportedPNGs_AreReducedTo256Colours_ExceptPathsListedLossless(t *testing.T) {
+	src, out := t.TempDir(), t.TempDir()
+	fox := writeSource(t, src, "sprites/critters/fox.svg", sourceTime)
+	writeSource(t, src, "sprites/props/tree.svg", sourceTime)
+	pixels, exported := gradient()
+	ink := &fakeInkscape{queries: map[string]string{fox: foxQuery}, png: exported}
+	lossless, err := pngopt.ParseLosslessList(strings.NewReader("# kept\nsprites/critters/fox/down_head.png\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := artexport.Run(artexport.Options{SrcDir: src, OutDir: out, Inkscape: ink, Lossless: lossless}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	for _, rel := range []string{"sprites/props/tree.png", "sprites/critters/fox/down_body.png"} {
+		p := filepath.Join(out, rel)
+		if n := colourCount(readPixels(t, p)); n > 256 {
+			t.Errorf("%s has %d colours, want at most 256", rel, n)
+		}
+		st, err := os.Stat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.Size() >= int64(len(exported)) {
+			t.Errorf("%s is %d bytes, want fewer than the %d Inkscape wrote", rel, st.Size(), len(exported))
+		}
+	}
+	head := readPixels(t, filepath.Join(out, "sprites/critters/fox/down_head.png"))
+	if !bytes.Equal(head.Pix, pixels.Pix) {
+		t.Errorf("down_head.png is listed lossless but has %d colours, want all %d kept", colourCount(head), colourCount(pixels))
+	}
+}
+
+func TestRun_ExportThatIsNotAPNG_FailsNamingTheSVG(t *testing.T) {
+	src, out := t.TempDir(), t.TempDir()
+	tree := writeSource(t, src, "sprites/props/tree.svg", sourceTime)
+	ink := &fakeInkscape{png: []byte("png of page")}
+
+	err := artexport.Run(artexport.Options{SrcDir: src, OutDir: out, Inkscape: ink})
+	if err == nil {
+		t.Fatal("Run returned nil, want an error naming tree.svg")
+	}
+	if !strings.Contains(err.Error(), tree) {
+		t.Errorf("error = %q, want it to name %s", err, tree)
 	}
 }
