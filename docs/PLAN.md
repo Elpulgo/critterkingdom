@@ -667,8 +667,9 @@ World scene, built with `world.WithCritter`, in with `engine.Stack.SetBase`;
   256-colour art and the `-q:a 0` music were only checked by tests here.
   Read the memory with `make serve TAGS=debug` (its overlay's
   `heap … MB  sys … MB` line, see the README) on the village and the meadow;
-  that build embeds the media instead of mounting the pack, so it reads a
-  little higher than the `make web` bundle.
+  that build embeds the media in the module's static data, which neither
+  `heap` nor `sys` counts, instead of mounting the pack in the Go heap, so
+  both read about 4 MB lower than they would in the `make web` bundle.
 
 ### 4.5 Developer loop
 
