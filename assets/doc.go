@@ -1,10 +1,11 @@
 // Package assets holds the game's data files and serves them as FS.
 //
 // Without the packassets build tag (the desktop build, `make serve` and the
-// tests) FS is the files embedded by embed.go, so the game is a single file.
-// With the tag (the browser bundle) nothing is embedded: the game hands the
-// asset pack that tools/pack writes to Mount, which keeps the media out of
-// main.wasm. Both hold the same files; a test in tools/pack/packer checks that.
+// tests) FS is the files embedded by embed.go, built into the program. With
+// the tag (the browser bundle from `make web`) nothing is embedded: the page
+// fetches assets.pack, which tools/pack writes, beside main.wasm, and the
+// game hands it to Mount at start, which keeps the media out of main.wasm.
+// Both hold the same files; a test in tools/pack/packer checks that.
 //
 // FS holds the fonts, such as fonts/Fredoka.ttf, the Tiled maps
 // maps/*.tmj (village, house, meadow, dark_test, testroom with one of each

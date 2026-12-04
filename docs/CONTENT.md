@@ -4,8 +4,9 @@ Most of Critter Kingdom is data: JSON files in `assets/data/`,
 `assets/critters.json`, Tiled maps in `assets/maps/` and exported art in
 `assets/sprites/`. This page says, file by file, how to add each kind of
 content, and which kinds still need a Go change. Every file under `assets/`
-is embedded into the game, so a new file is picked up by the next build with
-no code edit.
+is embedded into the game (or, for the browser bundle, packed into
+`assets.pack`), so a new file is picked up by the next build with no code
+edit.
 
 [PLAN.md](PLAN.md) explains why: behaviours are code, stats are data.
 [ART-BIBLE.md](ART-BIBLE.md) says how to draw the art, and the
