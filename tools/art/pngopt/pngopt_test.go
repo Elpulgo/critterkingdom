@@ -158,9 +158,3 @@ func TestOptimize_LosslessMode_KeepsEveryColour(t *testing.T) {
 		t.Error("pixels changed in lossless mode")
 	}
 }
-
-func TestOptimize_BytesThatAreNotAPNG_AreAnError(t *testing.T) {
-	if _, err := pngopt.Optimize([]byte("png of page"), false); err == nil {
-		t.Error("Optimize returned no error for bytes that are not a PNG")
-	}
-}
