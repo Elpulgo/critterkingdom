@@ -77,6 +77,9 @@ const rewardSound = "chest"
 const bossSnack = "berry"
 
 func main() {
+	// The browser bundle reads its files from assets.pack: mount it before
+	// anything is loaded. Other builds use the embedded files.
+	mountAssets()
 	opts := parseOptions()
 	font, err := assets.LoadFont()
 	if err != nil {
