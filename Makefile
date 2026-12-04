@@ -21,7 +21,7 @@ LDFLAGS := -s -w
 # the budget in tools/size/budget.
 SIZE = $(GO) run ./tools/size -dir $(WEB_OUT)
 
-.PHONY: help run build serve web size art audio test check clean
+.PHONY: help run build serve web size art artopt audio test check clean
 
 help: ## List the commands
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN { FS = ":.*## " } { printf "  make %-6s %s\n", $$1, $$2 }'
@@ -51,6 +51,10 @@ size: ## Check build/web against the 15 MB gzip budget (fails over it)
 
 art: ## Export changed drawings in assets-src/ to PNG and part JSON (needs Inkscape)
 	$(GO) run ./tools/art -inkscape '$(INKSCAPE)' $(ART_ARGS)
+
+artopt: ## Shrink the PNGs already in assets/ and (lossless) web/icons/
+	$(GO) run ./tools/art -optimize assets
+	$(GO) run ./tools/art -optimize -lossless web/icons
 
 audio: ## Render every sound to OGG in assets/audio/ (needs ffmpeg)
 	$(GO) run ./tools/audio -ffmpeg '$(FFMPEG)'
