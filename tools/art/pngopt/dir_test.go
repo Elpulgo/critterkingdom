@@ -46,14 +46,26 @@ func TestOptimizeDir_RewritesOnlyPNGsThatShrink_KeepsListedPathsLossless_AndRepo
 	optimal := encode(t, grey, png.BestCompression)
 	notes := []byte("not a png, never touched\n")
 
+	// An opaque pattern whose quantised palette, in median-cut order,
+	// compresses a few bytes worse than the same colours sorted: a second
+	// run must not find that smaller encoding.
+	pattern := image.NewNRGBA(image.Rect(0, 0, 70, 70))
+	for y := 0; y < 70; y++ {
+		for x := 0; x < 70; x++ {
+			pattern.SetNRGBA(x, y, color.NRGBA{R: uint8(x * 6), G: uint8(y * 3), B: uint8((x ^ y) * 6), A: 255})
+		}
+	}
+
 	shrink := filepath.Join(root, "sprites", "blob.png")
 	listed := filepath.Join(root, "sprites", "keep", "blob.png")
 	best := filepath.Join(root, "tiles", "grey.png")
 	text := filepath.Join(root, "tiles", "notes.txt")
+	patterned := filepath.Join(root, "tiles", "pattern.png")
 	writeFile(t, shrink, stored)
 	writeFile(t, listed, stored)
 	writeFile(t, best, optimal)
 	writeFile(t, text, notes)
+	writeFile(t, patterned, encode(t, pattern, png.NoCompression))
 
 	list, err := pngopt.ParseLosslessList(strings.NewReader("# keep these\nsprites/keep/*.png\n"))
 	if err != nil {
@@ -86,9 +98,10 @@ func TestOptimizeDir_RewritesOnlyPNGsThatShrink_KeepsListedPathsLossless_AndRepo
 		t.Error("notes.txt changed; only PNGs may be rewritten")
 	}
 
-	wantSaved := int64(2*len(stored) - len(gotShrink) - len(gotListed))
-	if res.Files != 3 || res.Changed != 2 || res.Saved != wantSaved {
-		t.Errorf("result = %+v, want 3 files, 2 changed, %d bytes saved", res, wantSaved)
+	gotPattern := readFile(t, patterned)
+	wantSaved := int64(2*len(stored)-len(gotShrink)-len(gotListed)) + int64(len(encode(t, pattern, png.NoCompression))-len(gotPattern))
+	if res.Files != 4 || res.Changed != 3 || res.Saved != wantSaved {
+		t.Errorf("result = %+v, want 4 files, 3 changed, %d bytes saved", res, wantSaved)
 	}
 	if !strings.Contains(log.String(), shrink) || !strings.Contains(log.String(), listed) || strings.Contains(log.String(), best) {
 		t.Errorf("log names the wrong files:\n%s", log.String())
@@ -101,7 +114,7 @@ func TestOptimizeDir_RewritesOnlyPNGsThatShrink_KeepsListedPathsLossless_AndRepo
 	if again.Changed != 0 || again.Saved != 0 {
 		t.Errorf("second run = %+v, want no file changed", again)
 	}
-	if !bytes.Equal(readFile(t, shrink), gotShrink) || !bytes.Equal(readFile(t, listed), gotListed) {
+	if !bytes.Equal(readFile(t, shrink), gotShrink) || !bytes.Equal(readFile(t, listed), gotListed) || !bytes.Equal(readFile(t, patterned), gotPattern) {
 		t.Error("second run rewrote a file")
 	}
 }

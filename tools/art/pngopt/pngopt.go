@@ -40,7 +40,10 @@ func Optimize(data []byte, lossless bool) ([]byte, error) {
 		candidates = append(candidates, img)
 	} else {
 		reduced, pal := quantize(img)
-		candidates = append(candidates, paletted(reduced, pal), reduced)
+		// The reduced image's sorted palette is what a second pass would
+		// try, so offering it now leaves a second pass nothing smaller.
+		sorted, _ := exactPalette(reduced)
+		candidates = append(candidates, paletted(reduced, pal), paletted(reduced, sorted), reduced)
 	}
 
 	best := data
