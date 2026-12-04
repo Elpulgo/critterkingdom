@@ -156,7 +156,7 @@ func TestManifest_URLsAreRelativeForSubPathDeployment(t *testing.T) {
 
 // buildProducts are the files `make web` adds next to the copy of web/; they
 // never exist in web/ itself.
-var buildProducts = []string{"main.wasm", "wasm_exec.js"}
+var buildProducts = []string{"main.wasm", "wasm_exec.js", "assets.pack"}
 
 var stringLiteral = regexp.MustCompile(`'([^']*)'|"([^"]*)"`)
 
