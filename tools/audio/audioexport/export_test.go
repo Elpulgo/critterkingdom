@@ -78,7 +78,7 @@ func filesUnder(t *testing.T, dir string) []string {
 	return files
 }
 
-func TestRun_WritesOneOGGPerCatalogEntry_MusicAtQuality3AndTheRestAt4(t *testing.T) {
+func TestRun_WritesOneOGGPerCatalogEntry_MusicAtQuality0AndTheRestAt4(t *testing.T) {
 	out, wav := t.TempDir(), t.TempDir()
 	enc := &fakeEncoder{out: out}
 
@@ -91,7 +91,7 @@ func TestRun_WritesOneOGGPerCatalogEntry_MusicAtQuality3AndTheRestAt4(t *testing
 	if got := filesUnder(t, out); !reflect.DeepEqual(got, want) {
 		t.Errorf("files under the output folder = %v, want %v", got, want)
 	}
-	wantQ := map[string]int{"sfx/pickup.ogg": 4, "music/village.ogg": 3, "voices/high/ba.ogg": 4}
+	wantQ := map[string]int{"sfx/pickup.ogg": 4, "music/village.ogg": 0, "voices/high/ba.ogg": 4}
 	if !reflect.DeepEqual(enc.qualities, wantQ) {
 		t.Errorf("qualities asked for = %v, want %v", enc.qualities, wantQ)
 	}
