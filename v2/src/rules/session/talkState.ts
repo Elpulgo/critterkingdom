@@ -1,13 +1,9 @@
+import { Catalog } from "../inventory/catalog";
 import type { Quest } from "../quest/definition";
+import type { QuestStatus } from "../quest/log";
+import { createSession } from "./session";
 
-/** Where a quest stands for the player. */
-export type QuestStatus = "not_started" | "active" | "done";
-
-/**
- * The game state that villagers' dialogues ask about and change. Quest
- * progress, items and companions are not in v2 yet; the systems that bring them
- * can stand behind this interface.
- */
+/** The game state that villagers' dialogues ask about and change. */
 export interface TalkState {
   /** Where the quest stands; undefined for an unknown quest. */
   questStatus(id: string): QuestStatus | undefined;
@@ -45,59 +41,13 @@ export interface InitialTalkState {
   readonly items?: Readonly<Record<string, number>>;
 }
 
-/** How many quests of each kind may be active at the same time. */
-const MAX_ACTIVE = { main: 1, side: 2 } as const;
-
-/** A talk state kept in memory, over the given quests. */
+/**
+ * A talk state kept in memory, over the given quests: a session that knows no
+ * items, so nothing can be picked up and a quest's reward item is not given.
+ */
 export function createTalkState(
   quests: readonly Quest[],
   initial: InitialTalkState = {},
 ): TalkState {
-  const known = new Map(quests.map((quest) => [quest.id, quest]));
-  const started = new Map(Object.entries(initial.quests ?? {}));
-  const items = new Map(Object.entries(initial.items ?? {}));
-
-  function questStatus(id: string): QuestStatus | undefined {
-    return known.has(id)
-      ? (started.get(id)?.status ?? "not_started")
-      : undefined;
-  }
-
-  /** Why the quest cannot start now; undefined when it can. */
-  function refusal(id: string): string | undefined {
-    const quest = known.get(id);
-    if (!quest) {
-      return "unknown quest";
-    }
-    const status = questStatus(id);
-    if (status !== "not_started") {
-      return `already ${status}`;
-    }
-    const active = [...known.values()].filter(
-      (other) =>
-        other.main === quest.main && questStatus(other.id) === "active",
-    );
-    const kind = quest.main ? "main" : "side";
-    return active.length >= MAX_ACTIVE[kind]
-      ? `too many active ${kind} quests`
-      : undefined;
-  }
-
-  return {
-    questStatus,
-    questStep(id) {
-      const quest = known.has(id) ? started.get(id) : undefined;
-      return quest?.status === "active" ? (quest.step ?? 0) : undefined;
-    },
-    canStart: (id) => refusal(id) === undefined,
-    startQuest(id) {
-      const reason = refusal(id);
-      if (reason) {
-        throw new Error(`quest "${id}": ${reason}`);
-      }
-      started.set(id, { status: "active", step: 0 });
-    },
-    companion: () => initial.companion,
-    itemCount: (id) => items.get(id) ?? 0,
-  };
+  return createSession(quests, new Catalog(new Map()), initial);
 }
