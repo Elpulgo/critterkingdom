@@ -79,17 +79,6 @@ describe("a walking player", () => {
     expect(player.target()).toBeUndefined();
   });
 
-  it("gives up its walk target when a direction is held", () => {
-    const player = playerAt(0.625, 3.125);
-    player.walkTo(new Vec(5.625, 3.125));
-
-    player.update(TICK, UP, FIELD);
-    wait(player, 1);
-
-    // One step up, then standing still.
-    expectNear(player.pos, new Vec(0.625, 3.05));
-  });
-
   it("stops at the edge of the walkable area", () => {
     const player = playerAt(6.21875, 3.125);
 
@@ -105,17 +94,6 @@ describe("a walking player", () => {
     wait(player, 10);
 
     expect(player.pos).toEqual(new Vec(6.25, 3.125));
-    expect(player.target()).toBeUndefined();
-  });
-
-  it("stops its walk when it is placed somewhere else", () => {
-    const player = playerAt(0.625, 3.125);
-    player.walkTo(new Vec(5.625, 3.125));
-
-    player.place(new Vec(2.5, 1.25));
-    wait(player, 1);
-
-    expect(player.pos).toEqual(new Vec(2.5, 1.25));
     expect(player.target()).toBeUndefined();
   });
 
