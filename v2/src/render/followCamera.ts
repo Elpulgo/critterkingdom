@@ -138,7 +138,7 @@ export function createFollowCamera(mapSize: MapSize): FollowCamera {
   const pitch = MathUtils.degToRad(CAMERA_PITCH_DEGREES);
   // The angle is the same for every focus, so it is set only here.
   camera.rotation.x = -pitch;
-  const height = CAMERA_DISTANCE * Math.sin(pitch);
+  const above = CAMERA_DISTANCE * Math.sin(pitch);
   const behind = CAMERA_DISTANCE * Math.cos(pitch);
 
   const middle = toWorld(new Vec(mapSize.cols / 2, mapSize.rows / 2));
@@ -174,7 +174,7 @@ export function createFollowCamera(mapSize: MapSize): FollowCamera {
     },
     apply(alpha) {
       const drawn = lerp(previousFocus, focus, alpha);
-      camera.position.set(drawn.x, height, drawn.z + behind);
+      camera.position.set(drawn.x, above, drawn.z + behind);
     },
   };
 }

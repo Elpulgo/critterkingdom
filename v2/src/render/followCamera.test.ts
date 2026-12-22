@@ -119,14 +119,15 @@ describe("the follow camera", () => {
     follow.snap();
     follow.setTarget({ x: 25, z: 15 });
     follow.update(0.1);
+    follow.update(0.1);
 
-    // The tick goes 0.451188 of the way from 15 to 25.
+    // From 15 to 25, one tick goes 0.451188 of the way and two go 0.698806.
     follow.apply(0);
-    expect(follow.camera.position.x).toBeCloseTo(15, 5);
-    follow.apply(0.5);
-    expect(follow.camera.position.x).toBeCloseTo(17.25594, 5);
-    follow.apply(1);
     expect(follow.camera.position.x).toBeCloseTo(19.51188, 5);
+    follow.apply(0.5);
+    expect(follow.camera.position.x).toBeCloseTo(20.74997, 5);
+    follow.apply(1);
+    expect(follow.camera.position.x).toBeCloseTo(21.98806, 5);
   });
 
   it("has the corner of the map in the corner of the picture when its target is there", () => {
@@ -140,11 +141,11 @@ describe("the follow camera", () => {
     expect(topLeft.y).toBeCloseTo(1, 10);
   });
 
-  it("has the bottom edge of the map at the bottom of the picture when its target is there", () => {
+  it("has the bottom edge of the map at the bottom of the picture after easing towards it", () => {
     const follow = villageCamera();
     follow.setTarget({ x: 20, z: 30 });
-    follow.snap();
-    follow.apply(0);
+    follow.update(10);
+    follow.apply(1);
 
     expect(drawnAt(follow.camera, 20, 30).y).toBeCloseTo(-1, 10);
   });
@@ -154,7 +155,7 @@ describe("the follow camera", () => {
     follow.setTarget({ x: 0, z: 0 });
     follow.snap();
     follow.resize(1600, 768);
-    follow.apply(0);
+    follow.apply(0.5);
 
     expect(drawnAt(follow.camera, 0, 0).x).toBeCloseTo(-1, 10);
   });
