@@ -10,8 +10,10 @@ import { loadTalkContent } from "./talkContent";
 
 const repoFolder = fileURLToPath(new URL("../../..", import.meta.url));
 
-/** Loads the game's own assets, except for a file that the server refuses. */
-function newLoader(refusedFile?: string): AssetLoader<Blob, ArrayBuffer> {
+const mayorFile = "data/dialogue/mayor_owl.json";
+
+/** Loads the game's own assets, but with this answer for the mayor's file. */
+function newLoader(mayorAnswer?: Response): AssetLoader<Blob, ArrayBuffer> {
   return createAssetLoader({
     manifest: buildManifest(collectAssets(join(repoFolder, "assets")), {
       hashed: false,
@@ -19,8 +21,8 @@ function newLoader(refusedFile?: string): AssetLoader<Blob, ArrayBuffer> {
     baseUrl: repoFolder,
     // Stands in for the network: the unhashed URLs are paths in the repository.
     fetch: async (file) =>
-      refusedFile !== undefined && file.endsWith(refusedFile)
-        ? new Response(null, { status: 503 })
+      mayorAnswer && file.endsWith(mayorFile)
+        ? mayorAnswer
         : new Response(await readFile(file)),
     // Stand in for the browser's image and audio decoding.
     decodeImage: async (content) => content,
@@ -64,6 +66,26 @@ it.each<{ lang: Lang; mayor: string }>([
   },
 );
 
+it("loads a quest that a dialogue only asks about, and one that it only starts", async () => {
+  const lines = [{ text: "mayor.chat.1", face: "happy" }];
+  const choices = [{ text: "ui.yes", do: [{ startQuest: "berry_pie" }] }];
+  const dialogue = {
+    npc: "mayor_owl",
+    nodes: {
+      thanks: { if: [{ quest: "missing_hat", is: "done" }], lines },
+      start: { if: [{ time: "day" }], lines, choices },
+    },
+  };
+
+  const { quests } = await loadTalkContent(
+    newLoader(Response.json(dialogue)),
+    ["mayor_owl"],
+    "sv",
+  );
+
+  expect(quests.map(({ id }) => id)).toEqual(["missing_hat", "berry_pie"]);
+});
+
 it("leaves out a villager without a dialogue file, with a warning", async () => {
   const { dialogues, quests, warnings } = await loadTalkContent(
     newLoader(),
@@ -79,9 +101,9 @@ it("leaves out a villager without a dialogue file, with a warning", async () => 
 });
 
 it("fails when a villager's dialogue file is there but cannot be loaded", async () => {
-  const file = "data/dialogue/mayor_owl.json";
+  const loader = newLoader(new Response(null, { status: 503 }));
 
-  await expect(
-    loadTalkContent(newLoader(file), ["mayor_owl"], "sv"),
-  ).rejects.toThrow(file);
+  await expect(loadTalkContent(loader, ["mayor_owl"], "sv")).rejects.toThrow(
+    mayorFile,
+  );
 });
