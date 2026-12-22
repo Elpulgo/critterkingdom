@@ -1,0 +1,51 @@
+import { readFileSync } from "node:fs";
+import { join, posix } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { type GameMap, parseMap } from "../../src/rules/world/tilemap.ts";
+import { listFiles } from "../assets/assetList.ts";
+
+const assetsDir = fileURLToPath(new URL("../../../assets", import.meta.url));
+
+/** Parses every map of the assets folder, by map name. */
+function parseShippedMaps(): Map<string, GameMap> {
+  const files = listFiles(assetsDir).filter((file) =>
+    /^maps\/[^/]+\.tmj$/.test(file),
+  );
+  return new Map(
+    files.map((file) => {
+      const json: unknown = JSON.parse(
+        readFileSync(join(assetsDir, file), "utf8"),
+      );
+      try {
+        return [posix.parse(file).name, parseMap(json)];
+      } catch (error) {
+        throw new Error(`${file} does not parse`, { cause: error });
+      }
+    }),
+  );
+}
+
+describe("the shipped maps", () => {
+  it("all parse", () => {
+    expect([...parseShippedMaps().keys()].sort()).toEqual([
+      "bramble_thicket",
+      "bristleconeroom",
+      "crabroom",
+      "dark_test",
+      "gate_test",
+      "glow_cave",
+      "grubroom",
+      "house",
+      "meadow",
+      "pebble_beach",
+      "puzzle_test",
+      "queenroom",
+      "shell_grotto",
+      "testroom",
+      "tree_roots",
+      "village",
+      "woods",
+    ]);
+  });
+});
