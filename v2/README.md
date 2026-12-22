@@ -309,8 +309,8 @@ The villagers who give these are in the village:
 | Scared Little Mouse       | Pip Mouse        | Befriending a firefly (#139), and night (#140)                              |
 | The Sleepy Tree           | Mayor Owl        | Travel (#135) and the bosses (#138), who give the glow seeds                |
 
-All but Slimes in the Berry Patch can be accepted. Such a quest then stays on its first
-step, with a row in the tracker but no arrow. Opening the meadow with `?map=` does not
+All but Slimes in the Berry Patch can be accepted. Such a quest then gets no further than
+its first step, with a row in the tracker but no arrow. Opening the meadow with `?map=` does not
 help, because it loads a new page, and that [forgets the quests](#what-is-not-there-yet).
 
 ### The code for quests
