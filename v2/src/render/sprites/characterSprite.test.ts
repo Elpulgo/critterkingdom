@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import {
+  type BufferAttribute,
   type BufferGeometry,
   Mesh,
   MeshLambertMaterial,
@@ -125,20 +126,23 @@ describe("a character's sprite", () => {
     expect(edgesOf(object, "down_nose.png")).toBeDefined();
   });
 
-  it("moves its parts from one update to the next while it walks", () => {
+  it("lifts a foot from one update to the next while it walks", () => {
     const { object, update } = foxSprite();
     const camera = cameraTurnedBy(0);
-    const walking = { ...standing, walking: true, dtSeconds: 0.1 };
-    update(walking, camera);
+    const walking = { ...standing, walking: true };
+    const footHeight = () => edgesOf(object, "down_foot_left.png")!.bottom;
+    // One whole step of 0.3 seconds, so the foot is back on the ground.
+    update({ ...walking, dtSeconds: 0.3 }, camera);
     const { position } = meshesOf(object)[0].geometry.attributes;
-    const before = [...position.array];
-    const uploads = (position as { version?: number }).version!;
+    const uploads = (position as BufferAttribute).version;
+    const onGround = footHeight();
 
-    update(walking, camera);
+    update({ ...walking, dtSeconds: 0.075 }, camera);
 
-    expect([...position.array]).not.toEqual(before);
+    // A quarter of a step later the foot is at its highest, 1 world pixel up.
+    expect(footHeight() - onGround).toBeCloseTo((1 / 16) * 2, 6);
     // three.js uploads the numbers again only when the version goes up.
-    expect((position as { version?: number }).version).toBeGreaterThan(uploads);
+    expect((position as BufferAttribute).version).toBeGreaterThan(uploads);
   });
 
   it("closes an idle fox's eyes at the end of each blink period", () => {

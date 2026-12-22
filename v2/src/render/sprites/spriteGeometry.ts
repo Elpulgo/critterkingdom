@@ -68,8 +68,8 @@ export function createSpriteVertices(quads: number): SpriteVertices {
  * part's box.
  *
  * The shadow lies in the plane of the ground, and feet drawn toward the viewer
- * reach a little below it, so the material must be drawn in front of the ground
- * at the same depth, as with three.js's polygonOffset.
+ * reach a little below it, so the material must bring the sprite nearer in the
+ * depth test, or the ground hides them. See DEPTH_PULL in characterSprite.ts.
  *
  * Throws when the atlas lacks the image of a part.
  */
