@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { listFiles } from "../assets/assetList.ts";
+import { lint } from "./lint.ts";
 import { readContent } from "./readContent.ts";
 
 const assetsDir = fileURLToPath(new URL("../../../assets", import.meta.url));
@@ -68,5 +69,10 @@ describe("the shipped content", () => {
       (path) => /\.(json|tmj)$/.test(path) && !filesRead.has(path),
     );
     expect(unread).toEqual([]);
+  });
+
+  // A failure lists the problems, each starting with the file to correct.
+  it("has no broken references and no missing texts", () => {
+    expect(lint(readContent(assetsDir))).toEqual([]);
   });
 });
