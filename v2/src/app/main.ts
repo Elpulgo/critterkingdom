@@ -28,6 +28,7 @@ fitToWindow();
 
 let previousAngle = 0;
 let angle = 0;
+let drawnAngle = 0;
 
 const gameLoop = createGameLoop({
   stepSeconds: TICK_SECONDS,
@@ -38,10 +39,19 @@ const gameLoop = createGameLoop({
     angle = advanceSpin(angle, TICK_SECONDS);
   },
   render(alpha) {
-    cubeScene.draw(renderer, lerpAngle(previousAngle, angle, alpha));
+    drawnAngle = lerpAngle(previousAngle, angle, alpha);
+    cubeScene.draw(renderer, drawnAngle);
   },
   requestFrame: requestAnimationFrame,
   cancelFrame: cancelAnimationFrame,
+});
+
+// Resizing wipes the canvas, and a paused loop does not draw it again. This
+// matters for a page that is visible without the focus, as in a split screen.
+window.addEventListener("resize", () => {
+  if (!gameLoop.running && !document.hidden) {
+    cubeScene.draw(renderer, drawnAngle);
+  }
 });
 
 // Starts the loop too, unless the page is opened in a tab in the background.
