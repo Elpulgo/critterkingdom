@@ -11,7 +11,7 @@ import {
 import { uprightStretch } from "../render/sprites/spriteGeometry";
 import { createMapScene } from "../render/world/mapScene";
 import { Vec } from "../rules/geom/geom";
-import { type TapTarget, worldCommands } from "../rules/input/commands";
+import { worldCommands } from "../rules/input/commands";
 import { TICKS_PER_SECOND } from "../rules/tick";
 import { toWorld } from "../rules/world/space";
 import { groundPoint, pickTarget } from "../rules/world/tapPick";
@@ -34,15 +34,10 @@ import { readMapName, readSettings } from "./settings";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
-type Loader = Awaited<ReturnType<typeof createBrowserLoader>>;
-
-/** What a tap can pick. Nobody but the player is on the map yet. */
-const TAP_TARGETS: readonly TapTarget[] = [];
-
 try {
   const loader = await createBrowserLoader();
   const map = await loadMap(loader, readMapName(window.location.search));
-  showMap(map, await loadSprites(loader, map));
+  showMap(map, await loadSprites(loader, map), loader);
 } catch (error) {
   console.error(error);
   showError(error);
@@ -84,7 +79,11 @@ function showError(error: unknown) {
 }
 
 /** Puts the map and everybody on it on the page and starts the game loop. */
-function showMap(map: GameMap, sprites: readonly CharacterSprite[]) {
+function showMap(
+  map: GameMap,
+  sprites: readonly CharacterSprite[],
+  loader: AssetLoader<Texture, unknown>,
+) {
   const settings = readSettings(window.location.search);
   const actors = createActors(map, Math.random, {
     demoWalk: settings.demoWalk,

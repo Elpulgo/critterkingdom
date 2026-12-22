@@ -2,13 +2,14 @@
 
 A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
 [three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). For
-now the game shows one map as a lit [3D world](#the-3d-world) with [the fox and the map's villagers](#characters) in it
-with a [HUD](#the-ui-layer) over it, and you [walk around in it](#controls) as an orange
-marker. Two pages for developers stand beside it: the [test page](#the-test-page)
-shows the asset loader at work, and the
+now the game shows one map as a lit [3D world](#the-3d-world), with
+[the fox and the map's villagers](#characters) in it and a [HUD](#the-ui-layer)
+over it. You [walk around](#controls) as the fox, and the villagers wander about by
+themselves. Three pages for developers stand beside the game: the
+[test page](#the-test-page) shows the asset loader at work, the
 [memory test page](#the-memory-test-page) checks that leaving a map frees its GPU
-memory and the
-[sprite test page](#the-sprite-test-page) shows the characters and their animations.
+memory, and the [sprite test page](#the-sprite-test-page) shows the characters and
+their animations.
 
 v1, the Go game in the rest of this repository, stays playable beside v2 until
 v2 can replace it. The two share the content in [`../assets`](../assets) but no
@@ -491,7 +492,7 @@ These need a real browser or tablet, and none of them has been done yet:
 - A keyboard and a gamepad both move the fox, and each press of their
   [backpack buttons](#controls) adds one to the count in the `?debug` overlay.
 - With `?pad`, [the joystick](#the-joystick) shows under a finger on the left half,
-  steers the critter, and disappears when the finger lifts.
+  steers the fox, and disappears when the finger lifts.
 - [The HUD](#the-hud) looks right on a phone and on the tablet, in portrait and
   landscape: the pictures are sharp, the text is in Fredoka, and nothing overlaps.
 - The paw button and the backpack button each add one to their count in the
@@ -566,10 +567,11 @@ of the UI, so in both modes a broken picture is only left out, and without the
 font the text is shown in another one. A picture that is not in the manifest stops
 the game from starting.
 
-Maps and part sheets have no fallback, so a map does not load in production
-either when its own file or a villager's part sheet is missing or broken. A map
-that fails while it is only being preloaded gives a warning in both modes, and is
-tried again when the player enters it.
+Maps, part sheets and rigs have no fallback, so a map does not load in production
+either when its own file or a villager's part sheet is missing or broken, and the
+game does not start without the fox's rig and part sheet. A map that fails while it
+is only being preloaded gives a warning in both modes, and is tried again when the
+player enters it.
 
 When the game cannot show the map it opens on or its characters, in either mode, the
 page shows the error's message instead, and the console logs the error.
@@ -940,7 +942,7 @@ sprite in `loadSprites` in `main.ts`, in the same order.
 | `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                    |
 | `src/render/world/`   | The [3D world](#the-3d-world) of a map                                       |
 | `src/render/sprites/` | The flat sprites of the [characters](#how-a-sprite-is-built)                 |
-| `src/ui/`             | Menus, buttons and text on the scene; so far a debug overlay and a joystick  |
+| `src/ui/`             | [UI layer](#the-ui-layer): overlay, HUD, screens; joystick and debug overlay |
 | `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)             |
 | `src/app/`            | The entry point, `main.ts`, which connects the other folders to the page     |
 | `src/app/input/`      | Listening to the page for the [controls](#controls)                          |
@@ -976,7 +978,6 @@ The folders in `src/rules/` have the names of the v1 packages in
 | `critter/`             | The critter species                                          |
 | `quest/`               | The quests and their steps                                   |
 | `dialogue/`            | The conversations with villagers                             |
-| `anim/`                | Part sheets, and the rigs that say how a character moves     |
 | `ui/`                  | Where the parts of the [HUD](#the-hud) go                    |
 | `anim/`                | Part sheets, rigs, and posing a character's parts over time  |
 | `avatar/`              | The coats a critter can have, and recolouring its art        |
