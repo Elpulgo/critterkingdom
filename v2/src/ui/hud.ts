@@ -89,7 +89,7 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
   const { arrow, arrowDrawing } = createArrow();
 
   const element = document.createElement("div");
-  // The first two never cover a button.
+  // The bubble and the arrow first, so that they never cover a button.
   element.append(bubble, arrow, petalRow, tracker, backpack, paw);
 
   let maxPetals = 0;
