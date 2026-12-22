@@ -1,0 +1,60 @@
+import { PALETTE, type PaletteColor } from "../palette";
+
+/** How the light, the air and the sky of a biome look. */
+export interface BiomeLook {
+  readonly sun: { readonly color: PaletteColor; readonly intensity: number };
+  /** The soft light from all around, which also reaches the shadows. */
+  readonly hemisphere: {
+    /** What falls on a face that looks up. */
+    readonly skyColor: PaletteColor;
+    /** What falls on a face that looks down. */
+    readonly groundColor: PaletteColor;
+    readonly intensity: number;
+  };
+  /** Starts at near and hides everything at far, in units from the camera. */
+  readonly fog: {
+    readonly color: PaletteColor;
+    readonly near: number;
+    readonly far: number;
+  };
+  /** What shows where there is no map. */
+  readonly sky: PaletteColor;
+}
+
+/**
+ * The look of every biome without an entry of its own. In every look the sun
+ * and the hemisphere light together bring flat ground close to its own palette
+ * colour: with three.js's Lambert material that takes about π of light.
+ */
+export const DEFAULT_LOOK: BiomeLook = {
+  sun: { color: PALETTE.white, intensity: 2 },
+  hemisphere: {
+    skyColor: PALETTE.white,
+    groundColor: PALETTE.lightTan,
+    intensity: 1.5,
+  },
+  fog: { color: PALETTE.paleSlate, near: 14, far: 40 },
+  sky: PALETTE.paleSlate,
+};
+
+const LOOKS: ReadonlyMap<string, BiomeLook> = new Map([
+  ["village", DEFAULT_LOOK],
+  [
+    "woods",
+    {
+      sun: { color: PALETTE.cream, intensity: 2.2 },
+      hemisphere: {
+        skyColor: PALETTE.paleSlate,
+        groundColor: PALETTE.leafGreen,
+        intensity: 1.6,
+      },
+      fog: { color: PALETTE.pineGreen, near: 12, far: 32 },
+      sky: PALETTE.pineGreen,
+    },
+  ],
+]);
+
+/** The look of a map's biome; DEFAULT_LOOK when it has none of its own. */
+export function biomeLook(biome: string): BiomeLook {
+  return LOOKS.get(biome) ?? DEFAULT_LOOK;
+}
