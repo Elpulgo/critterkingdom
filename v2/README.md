@@ -165,7 +165,7 @@ goes through to the canvas.
 `main.ts` connects them. The joystick and the debug overlay are not in the
 overlay; they are elements of their own on the page.
 
-A test that needs a page starts with the line
+A test that needs the DOM starts with the line
 `// @vitest-environment happy-dom`, as `hud.test.ts` does. happy-dom does no
 layout, so how the UI looks has to be [checked by hand](#still-to-check-by-hand).
 
@@ -183,7 +183,8 @@ Two parts wait for the rules behind them:
 - **The tracker slot** is empty and hidden.
 
 `hudLayout` gives each part a rectangle, in CSS pixels, for the size of the
-overlay. The parts keep the same size on every screen. The tests hold the layout
+overlay. The parts keep the same size on every screen, except that the tracker slot
+gets narrower where it would reach the backpack button. The tests hold the layout
 to phone and tablet sizes in portrait and landscape, with up to 5 petals: 320 by
 568, 568 by 320, 768 by 1024 and 1024 by 768.
 
