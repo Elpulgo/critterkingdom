@@ -61,10 +61,16 @@
 }
 
 /* The HUD. hud.ts sets the place and the size of each part. */
+.hud-bubble,
 .hud-petals,
 .hud-tracker,
 .hud-button {
   position: absolute;
+}
+
+.hud-bubble {
+  /* A tap on it is a tap on the villager below. */
+  pointer-events: none;
 }
 
 .hud-petals {

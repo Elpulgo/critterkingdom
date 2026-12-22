@@ -1,4 +1,5 @@
-import type { Rect } from "../rules/geom/geom";
+import type { Rect, Vec } from "../rules/geom/geom";
+import { bubbleBox } from "../rules/ui/bubbleLayout";
 import { hudLayout, type OverlaySize } from "../rules/ui/hudLayout";
 import type { AssetUrl } from "./theme";
 
@@ -27,6 +28,11 @@ export interface Hud {
   readonly element: HTMLElement;
   /** Shows the state of the player. */
   update(state: HudState): void;
+  /**
+   * Shows the speech bubble above a head at this point of the overlay, in CSS
+   * pixels, or hides it without one. Made to be called on every frame.
+   */
+  showBubble(head: Vec | undefined): void;
   /** Places the parts in an overlay of this size, in CSS pixels. */
   resize(size: OverlaySize): void;
 }
@@ -34,8 +40,8 @@ export interface Hud {
 /**
  * Makes what is always on the screen while the player walks around: the petals,
  * the paw button, the backpack button and a hidden slot for the quest tracker.
- * It shows no petals before the first update, and has no places for the parts
- * before the first resize.
+ * The speech bubble over a villager is under them. It shows no petals before the
+ * first update, and has no places for the parts before the first resize.
  */
 export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
   const petalRow = document.createElement("div");
@@ -52,8 +58,13 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
   tracker.dataset.slot = "quest-tracker";
   tracker.hidden = true;
 
+  const bubble = createPicture(url("sprites/ui/icons/speech_64.png"));
+  bubble.className = "hud-bubble";
+  bubble.hidden = true;
+
   const element = document.createElement("div");
-  element.append(petalRow, tracker, backpack, paw);
+  // First, so that it never covers a button.
+  element.append(bubble, petalRow, tracker, backpack, paw);
 
   let maxPetals = 0;
   let size: OverlaySize | undefined;
@@ -86,6 +97,12 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
       maxPetals = state.maxPetals;
       // The row is as wide as the most petals it can show.
       layOut();
+    },
+    showBubble(head) {
+      bubble.hidden = !head || !size;
+      if (head && size) {
+        place(bubble, bubbleBox(head, size));
+      }
     },
     resize(newSize) {
       size = newSize;

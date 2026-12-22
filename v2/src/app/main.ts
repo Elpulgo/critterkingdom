@@ -4,6 +4,7 @@ import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera } from "../render/followCamera";
 import { pointerRay } from "../render/pointerRay";
 import { createRenderer, type Renderer } from "../render/renderer";
+import { screenPoint } from "../render/screenPoint";
 import {
   type CharacterSprite,
   createCharacterSprite,
@@ -208,6 +209,29 @@ function showMap(
     ? showDebugOverlay(renderer, inputStats)
     : undefined;
 
+  /**
+   * Where the head of the villager that paw would talk to shows in the overlay.
+   * There is none during a conversation. Call it after drawing the villagers.
+   */
+  function pawTargetHead(): Vec | undefined {
+    const target = talker.speaker() ? undefined : actors.pawTarget();
+    if (!target) {
+      return undefined;
+    }
+    // The fox comes before the villagers.
+    const sprite = sprites[actors.tapTargets.indexOf(target) + 1];
+    const { clientWidth, clientHeight } = canvas;
+    const head = screenPoint(
+      followCamera.camera,
+      sprite.overhead(),
+      clientWidth,
+      clientHeight,
+    );
+    // The overlay leaves out the notch and the home bar, and the canvas does not.
+    const { left, top } = overlay.root.getBoundingClientRect();
+    return head?.sub(new Vec(left, top));
+  }
+
   let drawnAlpha = 0;
   /** How far the animations must still advance in the next frame. */
   let undrawnSeconds = 0;
@@ -226,6 +250,7 @@ function showMap(
       ),
     );
     undrawnSeconds = 0;
+    hud.showBubble(pawTargetHead());
     renderer.render(scene, followCamera.camera);
     joystick?.update(input.pad());
   }
