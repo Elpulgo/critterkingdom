@@ -21,7 +21,7 @@ const STEPS: readonly Cell[] = [
  * It is written out because Math.SQRT2 - 2 is rounded twice and ends up one bit
  * off v1's constant, which can order two equally long paths differently.
  */
-const DIAGONAL_SAVING = -0.5857864376269049512;
+const DIAGONAL_SAVING = -0.585786437626905;
 
 /**
  * The cheapest path of open cells between two cells, both included. It moves in
