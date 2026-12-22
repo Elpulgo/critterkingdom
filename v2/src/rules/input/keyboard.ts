@@ -8,6 +8,19 @@ const LEFT = ["ArrowLeft", "KeyA"];
 const RIGHT = ["ArrowRight", "KeyD"];
 const PAW = ["Space", "Enter", "KeyE"];
 const BACKPACK = ["Escape", "Tab"];
+const GAME_KEYS = new Set([
+  ...UP,
+  ...DOWN,
+  ...LEFT,
+  ...RIGHT,
+  ...PAW,
+  ...BACKPACK,
+]);
+
+/** Whether the game does something with a key, by its KeyboardEvent.code. */
+export function isGameKey(code: string): boolean {
+  return GAME_KEYS.has(code);
+}
 
 /**
  * The keys that are held, and what was pressed since the last read. Keys are
