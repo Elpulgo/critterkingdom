@@ -83,4 +83,12 @@ it("hears each of two gamepads, and walks with the first that is pushed", () => 
     paw: false,
     backpack: false,
   });
+
+  // The first lets go and presses both buttons again; the second is idle.
+  reader.read([pad([]), pad([])]);
+  expect(reader.read([pad([0, 9]), pad([])])).toEqual({
+    move: { x: 0, y: 0 },
+    paw: true,
+    backpack: true,
+  });
 });
