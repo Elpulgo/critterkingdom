@@ -15,6 +15,9 @@ import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { standingWalls, walkableArea } from "../rules/world/walls";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createJoystick } from "../ui/joystick";
+import { createOverlay } from "../ui/overlay";
+import { applyTheme, loadUiFont } from "../ui/theme";
+import "../ui/ui.css";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
 import { guardCanvas } from "./input/gestures";
@@ -24,18 +27,21 @@ import { readMapName, readSettings } from "./settings";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
+type Loader = Awaited<ReturnType<typeof createBrowserLoader>>;
+
 /** What a tap can pick. Nobody but the player is on the map yet. */
 const TAP_TARGETS: readonly TapTarget[] = [];
 
 try {
-  showMap(await loadMap(readMapName(window.location.search)));
+  const loader = await createBrowserLoader();
+  const map = await loadMap(loader, readMapName(window.location.search));
+  showMap(map, loader);
 } catch (error) {
   console.error(error);
   showError(error);
 }
 
-async function loadMap(name: string): Promise<GameMap> {
-  const loader = await createBrowserLoader();
+async function loadMap(loader: Loader, name: string): Promise<GameMap> {
   const { map } = await loader.loadMap(name);
   return parseMap(map);
 }
@@ -48,7 +54,7 @@ function showError(error: unknown) {
 }
 
 /** Puts the map on the page and starts the game loop. */
-function showMap(map: GameMap) {
+function showMap(map: GameMap, loader: Loader) {
   const settings = readSettings(window.location.search);
   const { scene, unknown } = createMapScene(map);
   if (unknown.length > 0) {
@@ -56,7 +62,10 @@ function showMap(map: GameMap) {
   }
 
   const canvas = document.createElement("canvas");
-  document.body.append(canvas);
+  const overlay = createOverlay();
+  applyTheme(overlay.root, loader.url);
+  void loadUiFont(loader.url);
+  document.body.append(canvas, overlay.root);
   const renderer = createRenderer(canvas, {
     maxPixelRatio: settings.maxPixelRatio,
   });
