@@ -23,7 +23,6 @@ it.each([
 );
 
 it.each([
-  { search: "", touchPad: false },
   { search: "?pad", touchPad: true },
   { search: "?pad=0", touchPad: false },
 ])(

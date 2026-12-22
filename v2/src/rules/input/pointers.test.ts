@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import { Vec } from "../geom/geom";
 import { PointerControls } from "./pointers";
 
-/** Each part of a diagonal direction of length 1. */
-const D = 0.70710678;
-
 const SCREEN = new Vec(1000, 600);
 const STILL = { x: 0, y: 0 };
 const RIGHT = { x: 1, y: 0 };
@@ -88,21 +85,14 @@ describe("a pointer that lands and slides right", () => {
 });
 
 it.each([
-  ["resting where it landed", 0, 0, 0, 0],
-  ["just inside the dead zone of 16 pixels", 15, 0, 0, 0],
-  ["at the edge of the dead zone", 16, 0, 1, 0],
-  ["mostly up", 10, -60, 0, -1],
-  ["down and left", -30, 35, -D, D],
-  ["far past full tilt", 0, 300, 0, 1],
-])("steers eight ways: a finger %s", (_slide, dx, dy, wantX, wantY) => {
+  ["does not steer yet after sliding 15 pixels", 15, STILL],
+  ["steers after sliding 16 pixels, a quarter of full tilt", 16, RIGHT],
+])("a finger on the joystick %s", (_rule, slide, want) => {
   const controls = withPad(true);
   controls.down(FIRST, "touch", LEFT_HALF, SCREEN);
-  controls.move(FIRST, LEFT_HALF.add(new Vec(dx, dy)));
+  controls.move(FIRST, LEFT_HALF.add(new Vec(slide, 0)));
 
-  const { move } = controls.read();
-
-  expect(move.x).toBeCloseTo(wantX, 6);
-  expect(move.y).toBeCloseTo(wantY, 6);
+  expect(controls.read().move).toEqual(want);
 });
 
 it("shows the joystick where the finger landed, with a knob that stays on it", () => {

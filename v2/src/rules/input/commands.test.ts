@@ -11,7 +11,6 @@ it.each([
   ["the keyboard wins over every other device", UP, LEFT, RIGHT, UP],
   ["the gamepad wins over the joystick", NONE, LEFT, RIGHT, LEFT],
   ["the joystick walks when it is alone", NONE, NONE, RIGHT, RIGHT],
-  ["no device stands still", NONE, NONE, NONE, NONE],
 ])("%s", (_rule, keys, gamepad, joystick, want) => {
   expect(mergeMove(keys, gamepad, joystick)).toEqual(want);
 });

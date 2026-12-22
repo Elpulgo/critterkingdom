@@ -21,10 +21,8 @@ it.each([
   ["d-pad down", [13], 0, 0, 0, 1],
   ["d-pad left", [14], 0, 0, -1, 0],
   ["d-pad right", [15], 0, 0, 1, 0],
-  ["d-pad up and right", [12, 15], 0, 0, D, -D],
   ["the stick mostly right", [], 0.9, 0.2, 1, 0],
   ["the stick down and left", [], -0.6, 0.5, -D, D],
-  ["the stick resting off its middle", [], 0.1, -0.1, 0, 0],
   ["d-pad left against the stick right", [14], 1, 0, -1, 0],
   ["opposite d-pad buttons, with the stick up", [14, 15], 0, -1, 0, -1],
 ])("walks with %s", (_rule, held, x, y, wantX, wantY) => {

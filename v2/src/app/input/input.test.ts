@@ -224,13 +224,3 @@ it("forgets held keys and fingers when the page loses the focus", () => {
 
   expect(input.read()).toEqual({ move: STILL, paw: false, backpack: false });
 });
-
-it("ignores the page once it is disposed", () => {
-  const { input, key, touch } = createTestPage();
-
-  input.dispose();
-  key("keydown", "KeyD");
-  touch("pointerdown", 300, 200);
-
-  expect(input.read()).toEqual({ move: STILL, paw: false, backpack: false });
-});

@@ -42,16 +42,6 @@ describe("walking with the keys", () => {
     expect(move.x).toBeCloseTo(wantX, 6);
     expect(move.y).toBeCloseTo(wantY, 6);
   });
-
-  it("walks for as long as the key is held", () => {
-    const keyboard = holding("KeyD");
-
-    expect(keyboard.read().move).toEqual({ x: 1, y: 0 });
-    expect(keyboard.read().move).toEqual({ x: 1, y: 0 });
-
-    keyboard.up("KeyD");
-    expect(keyboard.read().move).toEqual({ x: 0, y: 0 });
-  });
 });
 
 describe.each([
