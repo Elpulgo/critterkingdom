@@ -17,7 +17,12 @@ describe("advanceSpin", () => {
   );
 
   it.each([
-    { name: "past a full turn", from: 1.5 * Math.PI, dtSeconds: 2, want: 0.5 * Math.PI },
+    {
+      name: "past a full turn",
+      from: 1.5 * Math.PI,
+      dtSeconds: 2,
+      want: 0.5 * Math.PI,
+    },
     { name: "below zero", from: 0, dtSeconds: -1, want: 1.5 * Math.PI },
   ])("wraps an angle $name back into [0, 2π)", ({ from, dtSeconds, want }) => {
     expect(advanceSpin(from, dtSeconds)).toBeCloseTo(want, 10);
