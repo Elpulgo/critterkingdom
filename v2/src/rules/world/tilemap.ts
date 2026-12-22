@@ -1,6 +1,6 @@
 import { Fields, kindOf } from "../content/fields";
 import { Rect, Vec } from "../geom/geom";
-import { buildCollisionGrid, type Grid } from "./collision";
+import { buildCollisionGrid, cellRange, type Grid } from "./collision";
 import {
   type BossMarker,
   type EnemyMarker,
@@ -12,6 +12,7 @@ import {
   type SpawnZone,
   type Warp,
 } from "./markers";
+import { type HeightArea, type Prop, readHeight, readProps } from "./props";
 import type { PuzzlePiece } from "./puzzle";
 import type { Gate, Room, WallSlot } from "./rooms";
 
@@ -90,6 +91,11 @@ export interface Tile {
   readonly properties: Properties;
   /** Empty when the tile stands still. */
   readonly animation: readonly Frame[];
+  /**
+   * How far the top of a cell with the tile is above the ground plane, in world
+   * units; undefined when the tileset does not say.
+   */
+  readonly height?: number;
 }
 
 /** A tile that its tileset says nothing about. */
@@ -242,10 +248,16 @@ export class GameMap {
   readonly wallSlots: readonly WallSlot[];
   /** The puzzle pieces, brambles and shallow water, in layer order. */
   readonly puzzles: readonly PuzzlePiece[];
+  /** The things that stand on the map, in layer order. */
+  readonly props: readonly Prop[];
+  private readonly heightAreas: readonly HeightArea[];
   private readonly tileLayers: ReadonlyMap<string, TileLayer>;
   private readonly objectLayers: ReadonlyMap<string, ObjectLayer>;
 
-  /** Throws when music, biome or dark is set to a value of the wrong type. */
+  /**
+   * Throws when music, biome or dark is set to a value of the wrong type, or
+   * readProps rejects a prop.
+   */
   constructor(parts: MapParts) {
     this.cols = parts.cols;
     this.rows = parts.rows;
@@ -269,6 +281,8 @@ export class GameMap {
     this.gates = parts.markers.gates;
     this.wallSlots = parts.markers.wallSlots;
     this.puzzles = parts.markers.puzzles;
+    this.heightAreas = parts.markers.heightAreas;
+    this.props = readProps(this.objectLayer("props"), (gid) => this.tile(gid));
   }
 
   /** The tile layer with this name, or undefined when the map has none. */
@@ -315,6 +329,32 @@ export class GameMap {
         pos.y < rect.max.y,
     );
   }
+
+  /**
+   * How far the top of a cell is above the ground plane, in world units: the
+   * largest height among the cell's tiles in every tile layer and the height
+   * areas that overlap the cell with positive area. 0 when none of them sets a
+   * height, and for a cell outside the map.
+   */
+  heightAt(col: number, row: number): number {
+    if (col < 0 || col >= this.cols || row < 0 || row >= this.rows) {
+      return 0;
+    }
+    const heights: number[] = [];
+    for (const layer of this.tileLayers.values()) {
+      const height = this.tile(layer.at(col, row))?.height;
+      if (height !== undefined) {
+        heights.push(height);
+      }
+    }
+    for (const { rect, height } of this.heightAreas) {
+      const { minCol, minRow, maxCol, maxRow } = cellRange(rect);
+      if (col >= minCol && col <= maxCol && row >= minRow && row <= maxRow) {
+        heights.push(height);
+      }
+    }
+    return heights.length > 0 ? Math.max(...heights) : 0;
+  }
 }
 
 /**
@@ -324,7 +364,8 @@ export class GameMap {
  * has no first id or tiles; a layer whose name or type the game does not use or
  * that is there twice, holds encoded data or has another size than the map; a
  * tile id that is in no tileset; a field of the wrong JSON type, the properties
- * music, biome and dark included; and a marker that readMarkers rejects.
+ * music, biome and dark included; a tile height that is not a finite number;
+ * and a marker that readMarkers or a prop that readProps rejects.
  */
 export function parseMap(json: unknown): GameMap {
   const fields = new Fields(json, "map");
@@ -410,15 +451,18 @@ function parseTileset(json: unknown, index: number): Tileset {
 /** The tile with its id within the tileset. */
 function parseTile(fields: Fields, tilesetOwner: string): [number, Tile] {
   const id = fields.wholeNumber("id");
+  const owner = `${tilesetOwner} tile ${id}`;
+  const properties = parseProperties(fields, owner);
   return [
     id,
     {
       type: typeOf(fields),
-      properties: parseProperties(fields, `${tilesetOwner} tile ${id}`),
+      properties,
       animation: fields.objects("animation").map((frame) => ({
         tileId: frame.wholeNumber("tileid"),
         durationMs: frame.wholeNumber("duration"),
       })),
+      height: readHeight(properties, owner),
     },
   ];
 }

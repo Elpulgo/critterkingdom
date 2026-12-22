@@ -6,6 +6,7 @@ import {
   markerError,
   requiredText,
 } from "./markerObject";
+import { type HeightArea, readHeightArea } from "./props";
 import {
   checkPuzzles,
   isPieceKind,
@@ -117,6 +118,7 @@ export interface Markers {
   readonly gates: readonly Gate[];
   readonly wallSlots: readonly WallSlot[];
   readonly puzzles: readonly PuzzlePiece[];
+  readonly heightAreas: readonly HeightArea[];
 }
 
 /**
@@ -128,8 +130,8 @@ export interface Markers {
  * whose max or respawn_s is not a usable number; a room door whose room is not
  * there or does not lock its doors; a gate that nothing opens; a wall slot that
  * is not one tile on a cell of the map; a puzzle piece that readPiece or
- * checkPuzzles rejects; and a spawn name, zone id, villager id or room name that
- * is used twice.
+ * checkPuzzles rejects; a height area that readHeightArea rejects; and a spawn
+ * name, zone id, villager id or room name that is used twice.
  */
 export function readMarkers(
   layer: ObjectLayer | undefined,
@@ -149,6 +151,7 @@ export function readMarkers(
   const gates: Gate[] = [];
   const wallSlots: WallSlot[] = [];
   const puzzles: PuzzlePiece[] = [];
+  const heightAreas: HeightArea[] = [];
   const spawnNames = new Map<string, number>();
   const zoneIds = new Map<string, number>();
   const npcIds = new Map<string, number>();
@@ -204,6 +207,9 @@ export function readMarkers(
       case "wall_slot":
         wallSlots.push(readWallSlot(object, cols, rows));
         break;
+      case "height_area":
+        heightAreas.push(readHeightArea(object));
+        break;
       default:
         if (isPieceKind(object.type)) {
           puzzles.push(readPiece(object, object.type, cols, rows));
@@ -224,6 +230,7 @@ export function readMarkers(
     gates,
     wallSlots,
     puzzles,
+    heightAreas,
   };
 }
 
