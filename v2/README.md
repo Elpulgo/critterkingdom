@@ -266,8 +266,8 @@ with `hud.showBubble()` on every frame, and a tap on it goes through to the canv
 Two parts wait for the rules behind them:
 
 - **The petals** are fixed at 3 of 3, because nothing can hurt the critter yet.
-  `main.ts` passes them to `hud.update({ petals: 3, maxPetals: 3 })`; call that
-  again when they change.
+  `main.ts` passes them, as `PETALS`, to `hud.update`; call that again when they
+  change.
 - **The tracker slot** is empty and hidden.
 
 `hudLayout` gives each part but the bubble a rectangle, in CSS pixels, for the size of

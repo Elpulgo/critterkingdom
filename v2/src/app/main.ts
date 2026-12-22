@@ -17,11 +17,13 @@ import {
 import { createMapScene } from "../render/world/mapScene";
 import type { TimeOfDay } from "../rules/critter/species";
 import { Vec } from "../rules/geom/geom";
+import { createAtlas, type Here } from "../rules/guide/guide";
 import { t, use } from "../rules/i18n/i18n";
 import { worldCommands } from "../rules/input/commands";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
 import { createSession } from "../rules/session/session";
 import { TICKS_PER_SECOND } from "../rules/tick";
+import type { Arrow } from "../rules/ui/arrow";
 import {
   sameTrackerRows,
   type TrackerRow,
@@ -42,6 +44,7 @@ import { createActors } from "./actors";
 import { type CharacterSource, loadCharacterArt } from "./characterArt";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
+import { guideArrow, guideTarget } from "./guideArrow";
 import { guardCanvas } from "./input/gestures";
 import { createInput } from "./input/input";
 import { loadItemCatalog } from "./itemCatalog";
@@ -54,6 +57,9 @@ import { createTalker } from "./talk";
 import { loadTalkContent, type TalkContent } from "./talkContent";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
+
+/** Nothing can hurt the critter yet, so it keeps the petals it starts with. */
+const PETALS = { petals: 3, maxPetals: 3 };
 
 try {
   const settings = readSettings(window.location.search);
@@ -241,8 +247,7 @@ function showMap(
     onPaw: () => input.press("paw"),
     onBackpack: () => input.press("backpack"),
   });
-  // Nothing can hurt the critter yet, so it keeps the petals it starts with.
-  hud.update({ petals: 3, maxPetals: 3 });
+  hud.update(PETALS);
   overlay.hud.append(hud.element);
   // Also reports the size once at the start, before the first frame is shown.
   new ResizeObserver(([{ contentRect }]) => hud.resize(contentRect)).observe(
@@ -259,6 +264,45 @@ function showMap(
       hud.showQuests(rows);
       shownQuests = rows;
     }
+  }
+
+  // Only this map: there is no way to another one yet.
+  const { npcs, items: spawns, warps } = map;
+  const atlas = createAtlas([
+    { name: saving.start.map, npcs, items: spawns, warps },
+  ]);
+  const here: Here = {
+    map: saving.start.map,
+    get player() {
+      return actors.player.pos;
+    },
+    npcPos: (id) =>
+      actors.tapTargets.find(
+        (target) => target.kind === "villager" && target.id === id,
+      )?.pos,
+    itemShown: (_map, spawn) => items.shown(spawn),
+  };
+  /**
+   * The arrow to the goal of the top quest in the tracker. There is none while a
+   * screen is open. Call it after placing the camera.
+   */
+  function arrowToGoal(): Arrow | undefined {
+    if (!settings.guideArrow || screens.isOpen()) {
+      return undefined;
+    }
+    const target = guideTarget(atlas, session.questEntries(), here);
+    return (
+      target &&
+      guideArrow(target, {
+        map,
+        critter: actors.player.pos,
+        camera: followCamera.camera,
+        canvas: { width: canvas.clientWidth, height: canvas.clientHeight },
+        overlay: overlay.root.getBoundingClientRect(),
+        maxPetals: PETALS.maxPetals,
+        questCount: shownQuests.length,
+      })
+    );
   }
 
   const joystick = settings.touchPad ? createJoystick() : undefined;
@@ -317,8 +361,13 @@ function showMap(
     );
     undrawnSeconds = 0;
     itemSprites.update(items.shown);
-    hud.showBubble(pawTargetHead());
     showQuests();
+    // Both are worked out before either is shown: a change to the page between
+    // them would make the browser lay it out twice.
+    const head = pawTargetHead();
+    const arrow = arrowToGoal();
+    hud.showBubble(head);
+    hud.showArrow(arrow);
     renderer.render(scene, followCamera.camera);
     joystick?.update(input.pad());
   }
