@@ -12,9 +12,14 @@ const body = restPose({
 
 describe("applyPose", () => {
   // Two world pixels right of the pivot.
-  const point = new Vec(2, -5);
+  const besidePivot = new Vec(2, -5);
 
-  it.each<{ name: string; moves: Partial<PartPose>; want: Vec }>([
+  it.each<{
+    name: string;
+    moves: Partial<PartPose>;
+    point?: Vec;
+    want: Vec;
+  }>([
     {
       name: "leaves a point of a part at rest where it is",
       moves: {},
@@ -36,6 +41,12 @@ describe("applyPose", () => {
       want: new Vec(0, -1),
     },
     {
+      name: "squashes a point above the pivot down toward it",
+      moves: { scaleX: 2, scaleY: 0.5 },
+      point: new Vec(2, -10),
+      want: new Vec(4, -7.5),
+    },
+    {
       name: "mirrors about the feet after everything else",
       moves: { offset: new Vec(1, -1), turn: Math.PI / 2, mirrored: true },
       want: new Vec(-1, -4),
@@ -45,7 +56,7 @@ describe("applyPose", () => {
       moves: { mirrored: true },
       want: new Vec(-2, -5),
     },
-  ])("$name", ({ moves, want }) => {
+  ])("$name", ({ moves, point = besidePivot, want }) => {
     const got = applyPose({ ...body, ...moves }, point);
     expect(got.x).toBeCloseTo(want.x, 9);
     expect(got.y).toBeCloseTo(want.y, 9);
