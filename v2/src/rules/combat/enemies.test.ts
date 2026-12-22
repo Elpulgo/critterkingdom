@@ -88,14 +88,12 @@ describe("parseEnemies", () => {
     {
       name: "a telegraph of 0.59 seconds",
       change: { telegraphSeconds: 0.59 },
-      want:
-        'enemy "thistle_beast": telegraphSeconds 0.59 is below the minimum 0.6',
+      want: 'enemy "thistle_beast": telegraphSeconds 0.59 is below the minimum 0.6',
     },
     {
       name: "a missing telegraph",
       change: { telegraphSeconds: undefined },
-      want:
-        'enemy "thistle_beast": telegraphSeconds 0 is below the minimum 0.6',
+      want: 'enemy "thistle_beast": telegraphSeconds 0 is below the minimum 0.6',
     },
     {
       name: "a drop with an empty item",
@@ -110,8 +108,7 @@ describe("parseEnemies", () => {
     {
       name: "a drop with a chance above 1",
       change: { drops: [{ item: "heart", chance: 1.01 }] },
-      want:
-        'enemy "thistle_beast": drop 0 "heart": chance 1.01 is outside (0, 1]',
+      want: 'enemy "thistle_beast": drop 0 "heart": chance 1.01 is outside (0, 1]',
     },
     {
       name: "a little explorer hp of 0",
@@ -266,8 +263,7 @@ describe("forPreset", () => {
       want: { hp: 3, damage: 2, speed: 40 },
     },
     {
-      name:
-        "little explorer with an empty override block keeps the base values",
+      name: "little explorer with an empty override block keeps the base values",
       overrides: {},
       preset: "little-explorer",
       want: { hp: 3, damage: 2, speed: 60 },

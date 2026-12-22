@@ -26,8 +26,7 @@ describe("parseBossRewards", () => {
     {
       name: "a number for a reward item",
       entry: { id: "bristlecone", rewards: { items: ["glow_seed", 7] } },
-      want:
-        'boss 1 "bristlecone": field "rewards.items[1]" is a number, want a string',
+      want: 'boss 1 "bristlecone": field "rewards.items[1]" is a number, want a string',
     },
   ])("refuses $name, naming the entry", ({ entry, want }) => {
     expect(() => parseBossRewards([grub, entry])).toThrow(new Error(want));

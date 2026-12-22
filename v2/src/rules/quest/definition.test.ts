@@ -212,8 +212,7 @@ describe("parseQuest", () => {
     {
       name: "count_held on a collect step that is not the first",
       broken: { type: "collect", item: "berry", count_held: true },
-      want:
-        "count_held is only for a quest's first step, and only a collect step",
+      want: "count_held is only for a quest's first step, and only a collect step",
     },
     {
       name: "a talk step at an unknown time",
