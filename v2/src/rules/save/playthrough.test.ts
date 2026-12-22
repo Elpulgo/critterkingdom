@@ -79,80 +79,66 @@ describe("a save that cannot be used", () => {
   const newer = '{"version": 99, "critter": {"name": "Pip"}}';
 
   it("is copied unchanged before a new game may overwrite it when it is corrupt", () => {
-    const store = new FaultyStore({ slot1: corrupt });
+    const store = new MemoryStore();
+    store.save("slot1", corrupt);
 
     expect(loadPlaythrough(store, "slot1")).toEqual({
       ...newGame,
       autosave: true,
       problem: expect.stringContaining("slot1-broken"),
     });
-    expect(store.texts).toEqual({ slot1: corrupt, "slot1-broken": corrupt });
+    expect(store.load("slot1")).toBe(corrupt);
+    expect(store.load("slot1-broken")).toBe(corrupt);
   });
 
   it("is never overwritten when it is corrupt and cannot be copied", () => {
-    const store = new FaultyStore({ slot1: corrupt }, "save");
+    // Stands in for browser storage that is full.
+    const store: Store = {
+      load: () => corrupt,
+      save: () => {
+        throw new Error("storage is full");
+      },
+    };
 
     expect(loadPlaythrough(store, "slot1")).toEqual({
       ...newGame,
       autosave: false,
-      problem: expect.stringContaining("storage refused the save"),
+      problem: expect.stringContaining("storage is full"),
     });
-    expect(store.texts).toEqual({ slot1: corrupt });
   });
 
   it("is left alone when it is from a newer game", () => {
-    const store = new FaultyStore({ slot1: newer });
+    const store = new MemoryStore();
+    store.save("slot1", newer);
 
     expect(loadPlaythrough(store, "slot1")).toEqual({
       ...newGame,
       autosave: false,
       problem: expect.stringContaining("version 99"),
     });
-    expect(store.texts).toEqual({ slot1: newer });
+    expect(store.load("slot1")).toBe(newer);
+    expect(() => store.load("slot1-broken")).toThrow(
+      expect.objectContaining({ name: "SaveError", code: "not-found" }),
+    );
   });
 
   it("is left alone when the store fails to load it", () => {
-    const store = new FaultyStore({ slot1: corrupt }, "load");
+    const written: string[] = [];
+    // Stands in for browser storage that throws when it is read.
+    const store: Store = {
+      load: () => {
+        throw new Error("storage refused the read");
+      },
+      save: (key) => {
+        written.push(key);
+      },
+    };
 
     expect(loadPlaythrough(store, "slot1")).toEqual({
       ...newGame,
       autosave: false,
-      problem: expect.stringContaining("storage refused the load"),
+      problem: expect.stringContaining("storage refused the read"),
     });
-    expect(store.texts).toEqual({ slot1: corrupt });
+    expect(written).toEqual([]);
   });
 });
-
-/**
- * Stands in for browser storage: shows every text it holds, and can refuse
- * all loads or all saves.
- */
-class FaultyStore implements Store {
-  readonly texts: Record<string, string>;
-  private readonly refused: "load" | "save" | undefined;
-
-  constructor(texts: Record<string, string>, refused?: "load" | "save") {
-    this.texts = texts;
-    this.refused = refused;
-  }
-
-  load(key: string): string {
-    this.refuse("load");
-    const text = this.texts[key];
-    if (text === undefined) {
-      throw new Error(`the test holds no ${key}`);
-    }
-    return text;
-  }
-
-  save(key: string, data: string): void {
-    this.refuse("save");
-    this.texts[key] = data;
-  }
-
-  private refuse(call: "load" | "save"): void {
-    if (this.refused === call) {
-      throw new Error(`storage refused the ${call}`);
-    }
-  }
-}
