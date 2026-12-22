@@ -3,3 +3,6 @@ package-lock.json
 
 # Vitest writes its reports here.
 .vitest/
+
+# Save files exactly as v1 wrote them.
+src/rules/save/testdata/v1/

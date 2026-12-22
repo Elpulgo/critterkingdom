@@ -30,14 +30,22 @@ import { createGameLoop } from "./gameLoop";
 import { guardCanvas } from "./input/gestures";
 import { createInput } from "./input/input";
 import { createPauseController } from "./pause";
-import { readMapName, readSettings } from "./settings";
+import { openStore } from "./save/localStorageStore";
+import { openSaving, type Place, type Saving } from "./save/saving";
+import { readMapOverride, readSettings } from "./settings";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
 try {
   const loader = await createBrowserLoader();
-  const map = await loadMap(loader, readMapName(window.location.search));
-  showMap(map, await loadSprites(loader, map), loader);
+  const saving = openSaving({
+    store: openStore(() => window.localStorage),
+    mapOverride: readMapOverride(window.location.search),
+    // Browsers leave it out on a page that is served without https.
+    storageManager: navigator.storage,
+  });
+  const map = await loadMap(loader, saving.start.map);
+  showMap(map, await loadSprites(loader, map), loader, saving);
 } catch (error) {
   console.error(error);
   showError(error);
@@ -78,15 +86,24 @@ function showError(error: unknown) {
   document.body.append(message);
 }
 
-/** Puts the map and everybody on it on the page and starts the game loop. */
+/**
+ * Puts the map and everybody on it on the page and starts the game loop. The
+ * critter starts where saving says, and saving gets every save from then on.
+ */
 function showMap(
   map: GameMap,
   sprites: readonly CharacterSprite[],
   loader: AssetLoader<Texture, unknown>,
+  saving: Saving,
 ) {
   const settings = readSettings(window.location.search);
   const actors = createActors(map, Math.random, {
+    start: saving.start.position,
     demoWalk: settings.demoWalk,
+  });
+  const whereabouts = (): Place => ({
+    map: saving.start.map,
+    position: actors.player.pos,
   });
   const mapScene = createMapScene(map);
   const { scene, unknown } = mapScene;
@@ -207,6 +224,7 @@ function showMap(
       undrawnSeconds += TICK_SECONDS;
       followCamera.setTarget(toWorld(actors.player.pos));
       followCamera.update(TICK_SECONDS);
+      saving.flush(whereabouts());
     },
     render(alpha) {
       drawnAlpha = alpha;
@@ -234,7 +252,14 @@ function showMap(
     targets: [{ pause: () => gameLoop.stop(), resume: () => gameLoop.start() }],
   });
 
+  // Closing the tab hides the page, but not every browser sends both events.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      saving.saveNow(whereabouts());
+    }
+  });
   window.addEventListener("pagehide", ({ persisted }) => {
+    saving.saveNow(whereabouts());
     // The browser can show a persisted page again, just as it was.
     if (!persisted) {
       gameLoop.stop();
