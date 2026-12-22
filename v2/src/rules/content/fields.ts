@@ -29,6 +29,11 @@ export class Fields {
     this.path = path;
   }
 
+  /** The names of the fields, in the key order of the object. */
+  names(): string[] {
+    return Object.keys(this.values);
+  }
+
   /** Whether the field is present and not null. */
   has(name: string): boolean {
     const value = this.values[name];
@@ -87,7 +92,8 @@ export class Fields {
     );
   }
 
-  private list(name: string): readonly unknown[] {
+  /** The elements of a list field as they are in the file, of any type. */
+  list(name: string): readonly unknown[] {
     const value = this.values[name] ?? [];
     if (!Array.isArray(value)) {
       throw this.wrongType(name, kindOf(value), "a list");
