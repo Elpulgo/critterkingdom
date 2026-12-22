@@ -131,6 +131,11 @@ These need a real browser or tablet, and none of them has been done yet:
   carries on without a jump.
 - The [memory test page](#the-memory-test-page) ends in `PASS`, on the tablet too
   if possible.
+- The same tiles and props stop the player as in v1. This can only be checked
+  once the village is drawn (#125) and the player takes input (#128): walk around
+  the village in both versions, into houses, bushes, trees, rocks and the brook.
+  Until then, [`villageWalk.test.ts`](tools/content/villageWalk.test.ts) checks a
+  few such walks without a browser.
 
 ## Bundle size
 
@@ -295,6 +300,10 @@ root folder, which needs Go:
 go test ./internal/world -run TestV2VillageFile -update
 ```
 
+The positions in [`villageWalk.test.ts`](tools/content/villageWalk.test.ts), which
+walks a player around the village, are worked out by hand from that file. Correct
+them too if the move changes where a walk starts or stops.
+
 ### How the real files are checked
 
 `npm test` checks the files in `../assets` themselves, not samples of them. The
@@ -354,6 +363,31 @@ after changing content. They notice mistakes that v2 does not, above all these:
 The first two are rules of v1's lint. Port each to `lint.ts` together with its
 list.
 
+## Characters
+
+[`src/rules/entity/`](src/rules/entity) holds how the player, the villagers, the
+follower and the wild critters move, and picks what the player can interact with.
+None of them moves on screen yet: that needs the village to be drawn (#125) and
+the player to take input (#128).
+
+**Units.** Positions, sizes and distances are in world units, like
+[the maps](#maps), and speeds in world units per second. v1 measures them in world
+pixels, 16 to a tile, so divide a length or speed from v1 by 16: its walking speed
+of 72 is 4.5 here. Times are in seconds in both.
+
+**Randomness.** Villagers and wild critters take a random source, an `Rng`, when
+they are made. Get one from `seededRng(seed)` in
+[`src/rules/random.ts`](src/rules/random.ts); the same seed gives the same numbers
+every time. Do not call `Math.random` in the rules, because a test cannot repeat
+its numbers.
+
+**Walls.** `standingWalls(map)` in [`world/walls.ts`](src/rules/world/walls.ts)
+gives the walls of a map as play starts. Set it as the `walls` of the player, the
+villagers and the wild critters; without it they walk through everything. The
+player's `update()` also takes the area its feet may not leave, which is
+`walkableArea(map)`. The follower needs neither, because it only walks where the
+player has walked.
+
 ## Folder layout
 
 | Folder           | What belongs there                                                           |
@@ -385,7 +419,7 @@ The folders in `src/rules/` have the names of the v1 packages in
 | Folder in `src/rules/` | What it holds                                                |
 | ---------------------- | ------------------------------------------------------------ |
 | `geom/`                | Vectors and rectangles                                       |
-| `entity/`              | The four directions a character can face                     |
+| `entity/`              | The player, villagers, the follower and wild critters        |
 | `i18n/`                | The texts in Swedish and English, and switching between them |
 | `inventory/`           | The item catalog                                             |
 | `combat/`              | Enemies, what enemies and pots drop, and what bosses give    |
@@ -393,5 +427,5 @@ The folders in `src/rules/` have the names of the v1 packages in
 | `quest/`               | The quests and their steps                                   |
 | `dialogue/`            | The conversations with villagers                             |
 | `anim/`                | Part sheets, and the rigs that say how a character moves     |
-| `world/`               | The maps: their tiles, solid cells, objects and props        |
+| `world/`               | The maps: tiles, objects, props, walls and the walkable area |
 | `content/`             | The helper that the parsers read fields with                 |
