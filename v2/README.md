@@ -847,8 +847,8 @@ beside v1. Nothing does this by itself yet: a human has to add it to the deploy.
 its public address. [`docs/PLAN.md`](../docs/PLAN.md) still has "Deployed to a URL from
 CI" unticked.
 
-1. Build v2 for the address it will have. The base has to match the folder's path,
-   with a slash at both ends, or the page stays blank:
+1. Build v2 for the address it will have. The base has to match the folder's path
+   and end with a slash, or the game does not find its files:
 
    ```sh
    # A project site, https://<owner>.github.io/critterkingdom/
