@@ -1,20 +1,25 @@
 import { createCubeScene } from "../render/cubeScene";
+import { createRenderer } from "../render/renderer";
 import { advanceSpin } from "../rules/spin";
+import { readSettings } from "./settings";
 
 /** Keeps the cube from jumping after a pause, such as a hidden tab. */
 const MAX_FRAME_SECONDS = 0.1;
 
+const settings = readSettings(window.location.search);
+
 const canvas = document.createElement("canvas");
 document.body.append(canvas);
 
-const cubeScene = createCubeScene(canvas);
+const renderer = createRenderer(canvas, {
+  maxPixelRatio: settings.maxPixelRatio,
+});
+const cubeScene = createCubeScene();
 
 function fitToWindow() {
-  cubeScene.resize(
-    window.innerWidth,
-    window.innerHeight,
-    window.devicePixelRatio,
-  );
+  const { innerWidth, innerHeight, devicePixelRatio } = window;
+  renderer.resize(innerWidth, innerHeight, devicePixelRatio);
+  cubeScene.resize(innerWidth, innerHeight);
 }
 window.addEventListener("resize", fitToWindow);
 fitToWindow();
@@ -27,7 +32,7 @@ function frame(nowMs: number) {
   lastFrameMs = nowMs;
 
   angle = advanceSpin(angle, Math.min(elapsedSeconds, MAX_FRAME_SECONDS));
-  cubeScene.draw(angle);
+  cubeScene.draw(renderer, angle);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
