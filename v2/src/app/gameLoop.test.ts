@@ -7,12 +7,13 @@ function createTestLoop() {
   const pendingFrames = new Map<number, (nowMs: number) => void>();
   let lastRequest = 0;
 
-  const count = { ticks: 0, renders: 0 };
+  let tickCount = 0;
+  const drawnAlphas: number[] = [];
   const loop = createGameLoop({
     stepSeconds: 1 / 60,
     maxFrameSeconds: 0.1,
-    update: () => count.ticks++,
-    render: () => count.renders++,
+    update: () => tickCount++,
+    render: (alpha) => drawnAlphas.push(alpha),
     requestFrame(callback) {
       pendingFrames.set(++lastRequest, callback);
       return lastRequest;
@@ -24,15 +25,16 @@ function createTestLoop() {
   function runFrame(nowMs: number) {
     const callbacks = [...pendingFrames.values()];
     pendingFrames.clear();
-    const before = { ...count };
+    const ticksBefore = tickCount;
+    const rendersBefore = drawnAlphas.length;
     callbacks.forEach((callback) => callback(nowMs));
     return {
-      ticks: count.ticks - before.ticks,
-      renders: count.renders - before.renders,
+      ticks: tickCount - ticksBefore,
+      renders: drawnAlphas.length - rendersBefore,
     };
   }
 
-  return { loop, pendingFrames, runFrame };
+  return { loop, pendingFrames, drawnAlphas, runFrame };
 }
 
 describe("createGameLoop", () => {
@@ -65,15 +67,18 @@ describe("createGameLoop", () => {
     expect(runFrame(100)).toEqual({ ticks: 0, renders: 0 });
   });
 
-  it("does not catch up on the 10 seconds it was stopped for", () => {
-    const { loop, runFrame } = createTestLoop();
+  it("goes on from where it was after 10 seconds stopped, without catching up", () => {
+    const { loop, drawnAlphas, runFrame } = createTestLoop();
     loop.start();
     runFrame(0);
+    runFrame(1000 / 120);
+    expect(drawnAlphas.at(-1)).toBeCloseTo(0.5, 10);
     loop.stop();
 
     loop.start();
 
     expect(runFrame(10_000)).toEqual({ ticks: 0, renders: 1 });
+    expect(drawnAlphas.at(-1)).toBeCloseTo(0.5, 10);
     expect(runFrame(10_050)).toEqual({ ticks: 3, renders: 1 });
   });
 
