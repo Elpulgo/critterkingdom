@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- Only for development: the build leaves this page out. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sprite test</title>
+    <style>
+      /* Wide enough for the whole row, so a narrow window scrolls sideways. */
+      canvas {
+        width: 1800px;
+        height: 600px;
+      }
+      /* Keeps the text in view while the row scrolls. */
+      h1,
+      p,
+      pre {
+        position: sticky;
+        left: 8px;
+        width: fit-content;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Sprite test</h1>
+    <p>A character without the animation keeps idling, or stands still.</p>
+    <pre>Loading the characters</pre>
+    <canvas></canvas>
+    <script type="module" src="/src/app/spritesTest.ts"></script>
+  </body>
+</html>

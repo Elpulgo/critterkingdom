@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Vec } from "../geom/geom";
-import { type Facing, toward, view } from "./facing";
+import { type Facing, toward, view, viewFrom } from "./facing";
 
 describe("toward", () => {
   it.each<{ name: string; from: Facing; move: Vec; want: Facing }>([
@@ -67,6 +67,35 @@ describe("view", () => {
     "$facing shows the $name view, mirrored: $mirrored",
     ({ facing, name, mirrored }) => {
       expect(view(facing)).toEqual({ name, mirrored });
+    },
+  );
+});
+
+describe("viewFrom", () => {
+  // The camera's turn is counterclockwise seen from above: after a quarter
+  // turn it stands to the right of the character and looks left.
+  it.each<[turn: number, facing: Facing, name: string, mirrored: boolean]>([
+    [0, "down", "down", false],
+    [0, "up", "up", false],
+    [0, "right", "side", false],
+    [0, "left", "side", true],
+    [90, "down", "side", true],
+    [90, "up", "side", false],
+    [90, "right", "down", false],
+    [90, "left", "up", false],
+    [-90, "down", "side", false],
+    [-90, "up", "side", true],
+    [-90, "right", "up", false],
+    [-90, "left", "down", false],
+    [180, "down", "up", false],
+    [180, "up", "down", false],
+    [180, "right", "side", true],
+    [180, "left", "side", false],
+  ])(
+    "a camera turned %i degrees sees a critter facing %s in the %s view, mirrored: %s",
+    (turn, facing, name, mirrored) => {
+      const yaw = (turn * Math.PI) / 180;
+      expect(viewFrom(facing, yaw)).toEqual({ name, mirrored });
     },
   );
 });

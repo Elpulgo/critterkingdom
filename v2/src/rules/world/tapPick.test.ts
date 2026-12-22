@@ -73,6 +73,19 @@ describe("the target of a tap", () => {
     );
   });
 
+  it.each([
+    { where: "on its forehead", y: 2, hit: true },
+    { where: "over its head", y: 2.4, hit: false },
+    { where: "further below its feet", y: -0.15, hit: false },
+  ])(
+    "a tap $where picks a villager that is drawn 1.5557 times as tall: $hit",
+    ({ y, hit }) => {
+      expect(pickTarget(sightThrough(5, y, 8), [villager], 1.5557)).toBe(
+        hit ? villager : undefined,
+      );
+    },
+  );
+
   it("is never something behind the viewer", () => {
     const ray = {
       origin: { x: 5, y: 1, z: 6 },

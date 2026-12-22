@@ -8,11 +8,16 @@ import {
   Light,
   Mesh,
   type Object3D,
+  Texture,
   Vector3,
   WebGLRenderTarget,
 } from "three";
 import { describe, expect, it } from "vitest";
+import { staticCharacter } from "../../rules/anim/character";
+import { parseLayout } from "../../rules/anim/layout";
 import { type GameMap, parseMap } from "../../rules/world/tilemap";
+import { buildAtlas } from "../sprites/atlas";
+import { createCharacterSprite } from "../sprites/characterSprite";
 import { createMapScene, DRAW_CALL_BUDGET } from "./mapScene";
 
 /** A meadow of 6 by 4 cells with a tree in its top left corner. */
@@ -46,6 +51,25 @@ function meadow(biome = "village"): GameMap {
 function readShippedMap(name: string): GameMap {
   const file = new URL(`../../../../assets/maps/${name}.tmj`, import.meta.url);
   return parseMap(JSON.parse(readFileSync(file, "utf8")));
+}
+
+/** A character with the shipped part sheet of a folder under sprites/. */
+function readShippedCharacter(folder: string): Object3D {
+  const id = folder.slice(folder.lastIndexOf("/") + 1);
+  const file = new URL(
+    `../../../../assets/sprites/${folder}/${id}.json`,
+    import.meta.url,
+  );
+  const layout = parseLayout(JSON.parse(readFileSync(file, "utf8")));
+  const parts = [...layout.views.values()].flatMap((view) => view.parts);
+  // What the images show does not matter for how often three.js draws.
+  const blank = { pixels: new Uint8ClampedArray(4), width: 1, height: 1 };
+  const atlas = buildAtlas(
+    layout,
+    new Map(parts.map(({ image }) => [image, blank])),
+  );
+  const character = staticCharacter(folder, layout);
+  return createCharacterSprite(character, new Texture(), atlas).object;
 }
 
 /** Everything of one class in a scene. */
@@ -85,6 +109,23 @@ it.each([
   const drawn = all(scene, InstancedMesh).map(({ count }) => count);
   expect(drawn.reduce((sum, count) => sum + count)).toBe(props);
 });
+
+it.each([
+  { name: "village", characters: 5 },
+  { name: "woods", characters: 1 },
+])(
+  "draws the $name with the fox and its villagers within the draw call budget",
+  ({ name, characters }) => {
+    const map = readShippedMap(name);
+    const { scene } = createMapScene(map);
+    const folders = ["critters/fox", ...map.npcs.map(({ id }) => `npcs/${id}`)];
+    expect(folders).toHaveLength(characters);
+
+    folders.forEach((folder) => scene.add(readShippedCharacter(folder)));
+
+    expect(all(scene, Mesh).length).toBeLessThanOrEqual(DRAW_CALL_BUDGET);
+  },
+);
 
 describe("the light of a map", () => {
   it("is one sun from the top left that casts shadows on the ground, and one hemisphere light", () => {

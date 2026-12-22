@@ -117,6 +117,22 @@ export function parseCharacter(layout: Layout, json: unknown): Character {
   };
 }
 
+/**
+ * A character that has a part sheet but no rig, such as a villager. All its
+ * animations are empty, so it holds its rest pose.
+ */
+export function staticCharacter(sprite: string, layout: Layout): Character {
+  return {
+    sprite,
+    layout,
+    idle: [],
+    walk: [],
+    swing: [],
+    hurt: [],
+    nap: [],
+  };
+}
+
 function readMotion(fields: Fields, layout: Layout, owner: string): Motion {
   const kind = fields.text("motion");
   const values = {

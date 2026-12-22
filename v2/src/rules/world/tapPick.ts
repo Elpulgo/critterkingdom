@@ -11,7 +11,7 @@ export interface Ray {
 
 /** How far the tap box of a target reaches to each side of its feet. */
 const TAP_HALF_WIDTH = 0.625;
-/** How far the tap box of a target reaches above its feet. */
+/** How far the tap box of a target reaches above its feet, before stretching. */
 const TAP_ABOVE = 1.5;
 /** How far the tap box of a target reaches below its feet. */
 const TAP_BELOW = 0.125;
@@ -35,15 +35,19 @@ export function groundPoint({ origin, direction }: Ray): Vec | undefined {
  * The target whose tap box the ray hits, or undefined when it hits none. Of
  * several, the one nearest the viewer wins; of equally near ones, the last in
  * the list.
+ *
+ * The stretch is how many times taller than their own size the targets are
+ * drawn. The tap boxes grow upwards from the feet by as much.
  */
 export function pickTarget(
   ray: Ray,
   targets: readonly TapTarget[],
+  stretch = 1,
 ): TapTarget | undefined {
   let picked: TapTarget | undefined;
   for (const target of targets) {
     if (
-      hitsTapBox(ray, target.pos) &&
+      hitsTapBox(ray, target.pos, stretch) &&
       (!picked || target.pos.y >= picked.pos.y)
     ) {
       picked = target;
@@ -57,7 +61,11 @@ export function pickTarget(
  * rectangle that faces the viewer, so that a tap on the body counts and not only
  * one on the ground at the feet.
  */
-function hitsTapBox({ origin, direction }: Ray, feet: Vec): boolean {
+function hitsTapBox(
+  { origin, direction }: Ray,
+  feet: Vec,
+  stretch: number,
+): boolean {
   // A ray along the rectangle's plane gives no finite number here, and then the
   // comparisons below cannot all hold.
   const steps = (feet.y - origin.z) / direction.z;
@@ -67,6 +75,6 @@ function hitsTapBox({ origin, direction }: Ray, feet: Vec): boolean {
     steps >= 0 &&
     Math.abs(aside) <= TAP_HALF_WIDTH &&
     height >= -TAP_BELOW &&
-    height <= TAP_ABOVE
+    height <= TAP_ABOVE * stretch
   );
 }
