@@ -1,0 +1,21 @@
+/*
+ * The UI over the canvas. theme.ts sets the --color-* and --img-* variables on
+ * the overlay root; every colour here is one of them.
+ */
+
+.overlay {
+  position: fixed;
+  /* Keeps the UI clear of a notch, rounded corners and the home bar. */
+  inset: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  color: var(--color-ink);
+  font-family: Fredoka, sans-serif;
+  /* Lets every touch beside a part of the UI through to the canvas below. */
+  pointer-events: none;
+}
+
+.overlay-hud,
+.overlay-screens {
+  position: absolute;
+  inset: 0;
+}
