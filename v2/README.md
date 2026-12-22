@@ -144,7 +144,9 @@ until the next one.
 | [`src/ui/joystick.ts`](src/ui/joystick.ts)                         | Draws the joystick                                                                 |
 
 A button on the screen calls `input.press("paw")` or `input.press("backpack")`,
-as `main.ts` lets those of the HUD do.
+as `main.ts` lets those of the HUD do. Those press as soon as a finger lands on
+them, not on the click: a browser may send no click for a finger that taps while
+another one is held on the ground.
 
 ## The UI layer
 

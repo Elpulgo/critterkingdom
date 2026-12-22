@@ -2,12 +2,15 @@ import type { Rect } from "../rules/geom/geom";
 import { hudLayout, type OverlaySize } from "../rules/ui/hudLayout";
 import type { AssetUrl } from "./theme";
 
+/** MouseEvent.button for the left button. */
+const LEFT_BUTTON = 0;
+
 export interface HudOptions {
   /** Tells where the browser can fetch the pictures. */
   url: AssetUrl;
-  /** Called when the player taps the paw button. */
+  /** Called when the player presses the paw button. */
   onPaw: () => void;
-  /** Called when the player taps the backpack button. */
+  /** Called when the player presses the backpack button. */
   onBackpack: () => void;
 }
 
@@ -94,13 +97,26 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
 function createButton(
   name: string,
   className: string,
-  onClick: () => void,
+  onPress: () => void,
 ): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = className;
   button.setAttribute("aria-label", name);
-  button.addEventListener("click", onClick);
+  // Browsers send no click for a finger that taps while another one is down, as
+  // when the player leads the critter with the other hand.
+  button.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "mouse" || event.button === LEFT_BUTTON) {
+      onPress();
+    }
+  });
+  button.addEventListener("click", (event) => {
+    // A click by a pointer counts its clicks from 1, and has pressed already. A
+    // keyboard or a screen reader sends 0.
+    if (event.detail === 0) {
+      onPress();
+    }
+  });
   return button;
 }
 

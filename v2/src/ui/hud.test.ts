@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { createInput } from "../app/input/input";
 import { createHud, type HudOptions } from "./hud";
 
@@ -28,10 +28,8 @@ function placeOf({ style }: HTMLElement) {
   return { left, top, width, height };
 }
 
-it.each([
-  ["Paw", { paw: true, backpack: false }],
-  ["Backpack", { paw: false, backpack: true }],
-])("a tap on the %s button is a press for exactly one tick", (name, seen) => {
+/** The HUD's buttons with the real input, and one of them to press. */
+function createButtonTest(name: string) {
   const input = createInput({
     canvas: document.createElement("canvas"),
     page: window,
@@ -39,16 +37,55 @@ it.each([
     pick: () => undefined,
     touchPad: false,
   });
+  onTestFinished(() => input.dispose());
   const { find } = createTestHud({
     onPaw: () => input.press("paw"),
     onBackpack: () => input.press("backpack"),
   });
+  return { input, button: find(`button[aria-label="${name}"]`) };
+}
 
-  find(`button[aria-label="${name}"]`).click();
+const NO_PRESS = { paw: false, backpack: false };
 
-  expect(input.read()).toMatchObject(seen);
-  expect(input.read()).toMatchObject({ paw: false, backpack: false });
-  input.dispose();
+describe.each([
+  ["Paw", { paw: true, backpack: false }],
+  ["Backpack", { paw: false, backpack: true }],
+])("the %s button", (name, pressed) => {
+  it.each([
+    ["finger", { pointerType: "touch" }],
+    ["left mouse button", { pointerType: "mouse", button: 0 }],
+  ])(
+    "presses once when a %s goes down, and not again for its click",
+    (_pointer, init) => {
+      const { input, button } = createButtonTest(name);
+
+      button.dispatchEvent(new PointerEvent("pointerdown", init));
+      expect(input.read()).toMatchObject(pressed);
+      expect(input.read()).toMatchObject(NO_PRESS);
+
+      button.dispatchEvent(new PointerEvent("click", { ...init, detail: 1 }));
+      expect(input.read()).toMatchObject(NO_PRESS);
+    },
+  );
+
+  it("presses once for a click without a pointer, as a screen reader sends", () => {
+    const { input, button } = createButtonTest(name);
+
+    button.click();
+
+    expect(input.read()).toMatchObject(pressed);
+    expect(input.read()).toMatchObject(NO_PRESS);
+  });
+});
+
+it("a right mouse button on the paw button presses nothing", () => {
+  const { input, button } = createButtonTest("Paw");
+
+  button.dispatchEvent(
+    new PointerEvent("pointerdown", { pointerType: "mouse", button: 2 }),
+  );
+
+  expect(input.read()).toMatchObject(NO_PRESS);
 });
 
 it("shows a full petal for each one left and an empty one for each lost", () => {
