@@ -278,8 +278,8 @@ The arrow leads to the goal of the quest in the top row of the tracker:
 - or the nearest item to pick up.
 
 It bobs above a goal that is in view, if there is room above it. Otherwise it sits at the
-edge of the screen and points the way. It keeps clear of the tracker, the petals and the buttons, and a tap on
-it goes through to the world.
+edge of the screen and points the way. It keeps clear of the tracker, the petals and the
+buttons, and a tap on it goes through to the world.
 
 There is no arrow while a screen is open, or when the step has no goal on this map. The
 arrow can also lead to the way out towards another map, but `main.ts` only tells it about
