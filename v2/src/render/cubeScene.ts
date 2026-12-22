@@ -8,6 +8,7 @@ import {
   PerspectiveCamera,
   Scene,
 } from "three";
+import { disposeObject3D } from "./dispose";
 import type { Renderer } from "./renderer";
 
 export interface CubeScene {
@@ -15,6 +16,8 @@ export interface CubeScene {
   resize(width: number, height: number): void;
   /** Draws one frame with the cube turned to this angle, in radians. */
   draw(renderer: Renderer, angle: number): void;
+  /** Frees what the scene holds on the GPU. Call it when leaving the scene. */
+  dispose(): void;
 }
 
 /** Builds a lit cube, seen from slightly above. */
@@ -44,6 +47,9 @@ export function createCubeScene(): CubeScene {
     draw(renderer, angle) {
       cube.rotation.y = angle;
       renderer.render(scene, camera);
+    },
+    dispose() {
+      disposeObject3D(scene);
     },
   };
 }
