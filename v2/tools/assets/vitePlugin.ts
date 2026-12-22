@@ -17,6 +17,7 @@ const CONTENT_TYPES: Record<string, string> = {
   ".tmj": "application/json",
   ".png": "image/png",
   ".ogg": "audio/ogg",
+  ".ttf": "font/ttf",
 };
 
 /**

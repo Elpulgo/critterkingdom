@@ -14,6 +14,7 @@ export const ASSET_ALLOWLIST: readonly RegExp[] = [
   /^sprites\/.+\.(png|json)$/,
   /^tiles\/[^/]+\.png$/,
   /^audio\/.+\.ogg$/,
+  /^fonts\/[^/]+\.ttf$/,
 ];
 
 /** One allowlisted file of the assets folder. */

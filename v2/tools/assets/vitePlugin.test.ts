@@ -133,6 +133,16 @@ describe("dev server", () => {
     });
   });
 
+  it("serves a font as a font", async () => {
+    write("assets/fonts/F.ttf", "glyphs");
+    const { port } = http.address() as AddressInfo;
+
+    const response = await fetch(`http://127.0.0.1:${port}/assets/fonts/F.ttf`);
+
+    expect(response.headers.get("Content-Type")).toBe("font/ttf");
+    expect(await response.text()).toBe("glyphs");
+  });
+
   it.each([
     ["a file v2 does not use", "/assets/notes.json"],
     ["a missing asset", "/assets/maps/b.tmj"],
