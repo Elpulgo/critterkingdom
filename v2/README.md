@@ -5,11 +5,11 @@ A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
 now the game shows one map as a lit [3D world](#the-3d-world), with
 [the fox and the map's villagers](#characters) in it and a [HUD](#the-ui-layer)
 over it. You [walk around](#controls) as the fox and [talk](#talking) to the
-villagers, who wander about by themselves. The game continues from its
-[save](#saves) when you open it again. Three pages for developers stand beside the
-game: the [test page](#the-test-page) shows the asset loader at work, the
-[memory test page](#the-memory-test-page) checks that leaving a map frees its GPU
-memory, and the [sprite test page](#the-sprite-test-page) shows the characters and
+villagers, who wander about by themselves. One [quest](#quests) can be played from
+beginning to end. The game continues from its [save](#saves) when you open it again.
+Three pages for developers stand beside the game: the [test page](#the-test-page) shows
+the asset loader at work, the [memory test page](#the-memory-test-page) checks that
+leaving a map frees its GPU memory, and the [sprite test page](#the-sprite-test-page) shows the characters and
 their animations.
 
 v1, the Go game in the rest of this repository, stays playable beside v2 until
@@ -56,6 +56,7 @@ There is no settings menu yet. Add these to the address of the game, for example
 | `?lang=en`   | Shows the game's texts in English; anything else, or no `?lang=`, gives Swedish, the default                |
 | `?dpr=2`     | Caps the pixel ratio at 2 instead of 1.5                                                                    |
 | `?pad`       | Turns on the [joystick](#the-joystick); `?pad=0` leaves it off                                              |
+| `?arrow=0`   | Turns off the [guide arrow](#the-guide-arrow); anything else leaves it on                                   |
 
 `?map=` takes the name of a file in `../assets/maps`, without `.tmj`. The fox starts
 at that map's default spawn, and the game still [saves](#saves), so it continues on
@@ -109,9 +110,9 @@ the debug overlay counts the presses of both.
 
 Tapping a villager walks the fox straight up to it, and the two start to talk when
 the fox gets there. A tapped item is picked up in the same way; the fox also picks up
-every item it walks over. The items of a quest are only there while the quest is
-active. If a wall stops the fox on the way, nothing happens. Critters can be tapped in
-the rules too, but the game has none of them on the map yet: `tapTargets` in
+every item it walks over. The items of a [quest](#quests) are only there while the
+quest is active. If a wall stops the fox on the way, nothing happens. Critters can be
+tapped in the rules too, but the game has none of them on the map yet: `tapTargets` in
 [`src/app/actors.ts`](src/app/actors.ts) holds only the villagers and the items. A
 tapped enemy counts as the ground under the tap until #137.
 
@@ -197,12 +198,12 @@ The world gets no commands during a conversation, but it
 
 ### What is not there yet
 
-- **Quest progress** (#131). Saying yes to a villager starts the quest, which changes
-  what the villager says next, but the quest stays on its first step for good. As in
-  v1, one main quest and two side quests can be active at once.
-- **Saves** (#134). The started quests are forgotten when the page is reloaded.
-- **Items** (#136) **and companions** (#139). The player holds nothing and nobody
-  follows the fox, so a line that asks for either never shows.
+- **Saves** (#135). Progress is forgotten when the page is reloaded: the quests, the
+  items the player holds and the items picked up from the map.
+- **Items** (#136). The player can pick up items and hand them over, but there is no
+  backpack to see or use them in.
+- **Companions** (#139). Nobody follows the fox, so a line that asks for a companion
+  never shows.
 - **Night** (#140). It is always day, so a line for the night never shows.
 - **Reading aloud** (#143). There is no speaker button, and talking makes no sound.
 
@@ -232,6 +233,113 @@ lines for handing in a quest that the talk finishes.
 dialogue file, with its conditions and actions. A new kind of condition or action goes
 in `talkRules.ts`.
 
+## Quests
+
+A villager gives a quest in a [conversation](#talking), and the player follows it with
+the [quest tracker](#the-quest-tracker) and the [guide arrow](#the-guide-arrow). The
+quests are v1's, from `../assets/data/quests/`. As in v1, one main quest and two side
+quests can be active at once.
+
+### Playing "Fix the Bridge"
+
+This is the one quest that can be finished so far. Everything in it is on one map:
+
+1. Open the game with `/?map=meadow&lang=en`. The fox starts at the left edge of the
+   meadow, and Beaver Woodcutter is near its top right corner, by the bridge.
+2. Talk to the Beaver and answer "Yes!". Three planks appear in the grass nearby. A row
+   with 0/3 shows in the tracker, and the arrow leads to the nearest plank.
+3. Pick up the planks. After the third one the arrow leads to the Beaver. The tracker
+   shows 0/3 again, now for the planks to hand over.
+4. Talk to the Beaver, who takes the planks. When the conversation closes, the
+   celebration opens.
+
+The bridge itself stays as it was, because gates come with #140.
+
+### Picking up items
+
+An item is picked up when the critter walks over it, when the player presses paw with the
+item in front of the critter and no villager there, or when the player taps it. An item
+that belongs to a quest is only on the map while that quest is active, and an item that
+was picked up does not come back. [Items on the map](#items-on-the-map) says how they are
+drawn.
+
+### The quest tracker
+
+The tracker is on the [HUD](#the-hud), under the petals. It has a row for each active
+quest, the main quest first, and is hidden without any. A row shows the icon of the
+quest's current step and, when the step needs more than one of something, a count such as
+2/3. An icon without a picture, such as the plank's, shows as a star.
+
+### The guide arrow
+
+The arrow leads to the goal of the quest in the top row of the tracker:
+
+- the villager to talk to or to bring something to, wherever that villager has wandered
+- or the nearest item to pick up.
+
+It bobs above a goal that is in view, if there is room above it. Otherwise it sits at the
+edge of the screen and points the way. It keeps clear of the tracker, the petals and the buttons, and a tap on
+it goes through to the world.
+
+There is no arrow while a screen is open, or when the step has no goal on this map. The
+arrow can also lead to the way out towards another map, but `main.ts` only tells it about
+the loaded map until the player can travel (#135). [`?arrow=0`](#settings-in-the-url)
+turns the arrow off. v1 ties it to the age preset, which v2 cannot choose yet.
+
+### The celebration
+
+When a quest ends, a screen shows its title, the happy villager who gave it and the
+reward, if it has one, under falling confetti. It opens as soon as no other screen is
+open, so after the conversation that ended the quest. Several finished quests are
+celebrated one at a time, the one finished first before the others.
+
+Paw or a tap anywhere closes it. It ignores both for the first 0.6 seconds, so that a
+player who is still tapping through the conversation gets to see it. It makes no sound yet
+(#143).
+
+### Quests that cannot be finished yet
+
+The villagers who give these are in the village:
+
+| Quest                     | Giver            | What it waits for                                                           |
+| ------------------------- | ---------------- | --------------------------------------------------------------------------- |
+| Berry Pie                 | Baker Badger     | Travel between maps (#135): the berries are in the meadow                   |
+| The Missing Hat           | Grandma Hedgehog | Travel (#135): the hat is in the meadow                                     |
+| Slimes in the Berry Patch | Baker Badger     | Travel (#135) and enemies (#137); it is only offered once Berry Pie is done |
+| Scared Little Mouse       | Pip Mouse        | Befriending a firefly (#139), and night (#140)                              |
+| The Sleepy Tree           | Mayor Owl        | Travel (#135) and the bosses (#138), who give the glow seeds                |
+
+All but Slimes in the Berry Patch can be accepted. Such a quest then stays on its first
+step, with a row in the tracker but no arrow. Opening the meadow with `?map=` does not
+help, because it loads a new page, and that [forgets the quests](#what-is-not-there-yet).
+
+### The code for quests
+
+| Where                                                                | What it does                                                                           |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [`src/rules/quest/log.ts`](src/rules/quest/log.ts)                   | The quest log: where each quest stands, and which events move it                       |
+| [`src/rules/quest/state.ts`](src/rules/quest/state.ts)               | Turns the log into a value to save, and back; the game does not save it yet (#135)     |
+| [`src/rules/session/session.ts`](src/rules/session/session.ts)       | The session: the quest log, the items held and picked up, the rewards and the stickers |
+| [`src/app/itemCatalog.ts`](src/app/itemCatalog.ts)                   | Loads `items.json`                                                                     |
+| [`src/app/sessionItems.ts`](src/app/sessionItems.ts)                 | Connects the items of the map to the session                                           |
+| [`src/app/actors.ts`](src/app/actors.ts)                             | Lets the critter pick up items                                                         |
+| [`src/render/world/itemSprites.ts`](src/render/world/itemSprites.ts) | Draws the items of the map                                                             |
+| [`src/rules/ui/tracker.ts`](src/rules/ui/tracker.ts)                 | Works out the rows of the tracker and where they go; `hud.ts` draws them               |
+| [`src/rules/guide/guide.ts`](src/rules/guide/guide.ts)               | Finds the place on the map that a step leads to                                        |
+| [`src/rules/ui/arrow.ts`](src/rules/ui/arrow.ts)                     | Places the arrow on the screen, clear of the rest of the HUD                           |
+| [`src/app/guideArrow.ts`](src/app/guideArrow.ts)                     | Combines those two for the top quest and the camera; `hud.ts` draws the arrow          |
+| [`src/app/celebrate.ts`](src/app/celebrate.ts)                       | The celebrator: queues the finished quests, and opens and closes their celebrations    |
+| [`src/rules/ui/celebration.ts`](src/rules/ui/celebration.ts)         | What a celebration shows, and when it may close                                        |
+| [`src/ui/celebrationView.ts`](src/ui/celebrationView.ts)             | Draws the celebration and its confetti in HTML, and takes the taps                     |
+
+`main.ts` connects them. A quest only moves through the session: `talkTo`, `collect` and
+`enterArea` tell the quest log what happened. Nothing calls `enterArea` yet (#135). The
+log already knows the events of every type of step, so a new one, such as a defeated enemy
+(#137), only needs a method on the session that passes it on.
+
+[`questPlay.test.ts`](src/app/questPlay.test.ts) plays Fix the Bridge with the real map
+and data files, from the first talk to the end of the celebration.
+
 ## The UI layer
 
 The buttons, pictures and text over the 3D world are HTML and CSS, in one element
@@ -247,6 +355,7 @@ beside the HUD's buttons goes through to the canvas.
 | [`src/ui/hud.ts`](src/ui/hud.ts)                         | Makes the HUD                                                           |
 | [`src/rules/ui/hudLayout.ts`](src/rules/ui/hudLayout.ts) | Works out where each part of the HUD goes                               |
 | [`src/ui/screens.ts`](src/ui/screens.ts)                 | Shows and hides screens                                                 |
+| [`src/ui/parts.ts`](src/ui/parts.ts)                     | Finds the pictures of icons and portraits, for the HUD and the screens  |
 
 `main.ts` connects them. The joystick and the debug overlay are not in the
 overlay; they are elements of their own on the page.
@@ -258,23 +367,26 @@ layout, so how the UI looks has to be [checked by hand](#still-to-check-by-hand)
 ### The HUD
 
 The HUD shows the petals (the player's health) top left, the backpack button top
-right and the paw button bottom right. Under the petals is a slot for the quest
-tracker, the element with `data-slot="quest-tracker"`. The
-[speech bubble](#talking) is in the HUD too, under the other parts. `main.ts` places it
-with `hud.showBubble()` on every frame, and a tap on it goes through to the canvas.
+right and the paw button bottom right. Under the petals is the
+[quest tracker](#the-quest-tracker), the element with `data-slot="quest-tracker"`. The
+[speech bubble](#talking) and the [guide arrow](#the-guide-arrow) are in the HUD too,
+under the other parts, and a tap on either goes through to the canvas.
 
-Two parts wait for the rules behind them:
+`main.ts` keeps the HUD up to date:
 
 - **The petals** are fixed at 3 of 3, because nothing can hurt the critter yet.
   `main.ts` passes them, as `PETALS`, to `hud.update`; call that again when they
   change.
-- **The tracker slot** is empty and hidden.
+- **The tracker** gets its rows from `hud.showQuests()`, whenever they have changed.
+- **The bubble and the arrow** are placed on every frame, with `hud.showBubble()` and
+  `hud.showArrow()`.
 
-`hudLayout` gives each part but the bubble a rectangle, in CSS pixels, for the size of
-the overlay. The parts keep the same size on every screen, except that the tracker slot
-gets narrower where it would reach the backpack button. The tests hold the layout
-to phone and tablet sizes in portrait and landscape, with up to 5 petals: 320 by
-568, 568 by 320, 768 by 1024 and 1024 by 768.
+`hudLayout` gives each part but the bubble and the arrow a rectangle, in CSS pixels, for
+the size of the overlay. That of the tracker is its first row; `trackerRowBoxes` puts the
+others below it, as big as the first. The parts keep the same size on every screen, except
+that the tracker gets narrower where it would reach the backpack button. The tests hold
+the layout to phone and tablet sizes in portrait and landscape, with up to 5 petals: 320
+by 568, 568 by 320, 768 by 1024 and 1024 by 768.
 
 **Everything to tap is at least 64 by 64 CSS pixels.** For a part of the HUD, use
 `MIN_TOUCH_TARGET` in `hudLayout.ts`, and add the part to the check in
@@ -296,7 +408,7 @@ screens.hide();
 
 `show` moves the focus to the element, and `hide` gives it back to what had it
 before. The screens so far are the box in which a villager [talks](#talking) and the
-celebration of a finished quest; the backpack (#136) will be another.
+[celebration](#the-celebration) of a finished quest; the backpack (#136) will be another.
 
 #### While a screen is open
 
@@ -372,7 +484,8 @@ it again. A save holds:
 - the critter (name, species and coat) and the age preset. v2 has no screen to choose
   them yet and always shows the fox, so it only keeps what the slot already had.
 - the session: the quests, the inventory and the items picked up from the maps. v2
-  does not use it yet (#135), and writes it back unchanged.
+  does not use it yet (#135), and writes it back unchanged. So it forgets the
+  [quests](#quests) you play in v2 when the page is reloaded.
 
 **When.** The game saves when its page is hidden, which includes closing the tab,
 reloading and switching to another tab. Save points during play, such as a finished
@@ -519,7 +632,7 @@ has no model either, as for a `quest_prop`, its `sprite_before` decides:
 
 A prop without a model is not shown, and neither is one whose `model` is not in
 this table. The game names them in one console warning. A `quest_prop` keeps
-showing its `sprite_before`, because no quest can be finished in v2 yet.
+showing its `sprite_before`, also when its quest is done, until #140.
 
 A prop stands in the middle of its rectangle, on top of the cell there. Each model
 has a size of its own, which the prop's `scale` multiplies. Only the house is
@@ -691,6 +804,10 @@ These need a real browser or tablet, and none of them has been done yet:
   with `?lang=en`: once with taps only, once with the keyboard and once with a gamepad.
   The bubble sits over the mayor's head before it, and the camera eases to the mayor
   and back.
+- [Fix the Bridge](#playing-fix-the-bridge) can be played to the end on the tablet. The
+  arrow points the right way and bobs over the planks and the Beaver, the tracker is easy
+  to read, and the confetti falls smoothly.
+- The celebration looks right on a phone and on the tablet, in portrait and landscape.
 - The dialogue box looks right on a phone and on the tablet, in portrait and landscape,
   also with two choices.
 - On the tablet, nothing scrolls, zooms or opens a long-press menu on the canvas:
@@ -773,9 +890,11 @@ a console warning:
 The browser itself fetches the pictures and the [font](#colours-pictures-and-font)
 of the UI, so in both modes a broken picture is only left out, and without the
 font the text is shown in another one. A picture of the HUD that is not in the
-manifest stops the game from starting. A villager's portrait is only fetched when a
-conversation shows it. A face without a portrait shows the `neutral` one; without that
-one too, the conversation does not open, or closes, and the console logs the error.
+manifest stops the game from starting, but an icon of a quest or a reward that is not
+there shows as a star. A villager's portrait is only fetched when a conversation or a
+celebration shows it. A face without a portrait shows the `neutral` one; without that
+one too, the conversation does not open, or closes, the celebration is skipped, and the
+console logs the error.
 
 Maps, part sheets and rigs have no fallback, so a map does not load in production
 either when its own file or a villager's part sheet is missing or broken, and the
@@ -1195,11 +1314,11 @@ also the slot loading of [`cmd/game/load.go`](../cmd/game/load.go).
 | `inventory/`           | The item catalog                                             |
 | `combat/`              | Enemies, what enemies and pots drop, and what bosses give    |
 | `critter/`             | The critter species                                          |
-| `quest/`               | The quests and their steps                                   |
+| `quest/`               | The [quests](#quests), and where each one stands             |
 | `guide/`               | The place on the map that a quest step leads to              |
 | `dialogue/`            | The conversations with villagers, and stepping through one   |
-| `session/`             | What [talking](#talking) asks about and changes in the game  |
-| `ui/`                  | The [HUD](#the-hud) layout, and how the dialogue box works   |
+| `session/`             | The quests, items and stickers of one playthrough            |
+| `ui/`                  | The rules of the [HUD](#the-hud) and the screens             |
 | `anim/`                | Part sheets, rigs, and posing a character's parts over time  |
 | `avatar/`              | The coats a critter can have, and recolouring its art        |
 | `world/`               | The maps, their walls, and finding the way to a tapped spot  |
