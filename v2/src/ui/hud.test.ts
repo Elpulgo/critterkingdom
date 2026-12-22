@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, onTestFinished } from "vitest";
 import { createInput } from "../app/input/input";
+import { createAssetLoader } from "../assets/loader";
 import { createHud, type HudOptions } from "./hud";
 
 function createTestHud(options: Partial<HudOptions> = {}) {
@@ -104,6 +105,52 @@ it("shows a full petal for each one left and an empty one for each lost", () => 
     "/assets/sprites/ui/petal_empty.png",
   ]);
   expect(row.getAttribute("aria-label")).toBe("Petals: 2 of 5");
+});
+
+describe("the quest tracker", () => {
+  const { url } = createAssetLoader({
+    manifest: Object.fromEntries(
+      ["backpack", "speech", "berry", "star"]
+        .map((icon) => `sprites/ui/icons/${icon}_64.png`)
+        .map((path) => [path, { url: path, bytes: 1 }]),
+    ),
+    baseUrl: "/assets/",
+    // Stand in for the network and the browser's decoding: only url is used.
+    fetch: () => Promise.reject(new Error("nothing is loaded here")),
+    decodeImage: () => Promise.resolve(undefined),
+    decodeAudio: () => Promise.resolve(undefined),
+    strict: true,
+    fallbacks: { image: undefined, audio: undefined },
+  });
+
+  it("shows each quest's counter and icon, and a star for an icon without a picture", () => {
+    const { hud, find } = createTestHud({ url });
+
+    hud.showQuests([
+      { quest: "fix_bridge", icon: "plank", counter: "0/3" },
+      { quest: "berry_pie", icon: "berry", counter: "2/5" },
+    ]);
+
+    const tracker = find('[data-slot="quest-tracker"]');
+    expect(tracker.hidden).toBe(false);
+    const rows = [...tracker.children].map((row) => ({
+      icon: row.querySelector("img")?.getAttribute("src"),
+      text: row.textContent,
+    }));
+    expect(rows).toEqual([
+      { icon: "/assets/sprites/ui/icons/star_64.png", text: "0/3" },
+      { icon: "/assets/sprites/ui/icons/berry_64.png", text: "2/5" },
+    ]);
+  });
+
+  it("is hidden again when no quest is active any more", () => {
+    const { hud, find } = createTestHud({ url });
+    hud.showQuests([{ quest: "berry_pie", icon: "berry", counter: "2/5" }]);
+
+    hud.showQuests([]);
+
+    expect(find('[data-slot="quest-tracker"]').hidden).toBe(true);
+  });
 });
 
 it("moves its parts to their places when the overlay is resized", () => {

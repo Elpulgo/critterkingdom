@@ -1,10 +1,15 @@
-import type { Rect, Vec } from "../rules/geom/geom";
+import { AssetError } from "../assets/assetError";
+import { Rect, Vec } from "../rules/geom/geom";
 import { bubbleBox } from "../rules/ui/bubbleLayout";
 import { hudLayout, type OverlaySize } from "../rules/ui/hudLayout";
+import { type TrackerRow, trackerRowBoxes } from "../rules/ui/tracker";
 import type { AssetUrl } from "./theme";
 
 /** MouseEvent.button for the left button. */
 const LEFT_BUTTON = 0;
+
+/** The icon of a quest step whose own icon has no picture. */
+const UNKNOWN_ICON = "star";
 
 export interface HudOptions {
   /** Tells where the browser can fetch the pictures. */
@@ -29,6 +34,11 @@ export interface Hud {
   /** Shows the state of the player. */
   update(state: HudState): void;
   /**
+   * Shows a row in the quest tracker for each of these, from the top, or hides
+   * the tracker without any.
+   */
+  showQuests(rows: readonly TrackerRow[]): void;
+  /**
    * Shows the speech bubble above a head at this point of the overlay, in CSS
    * pixels, or hides it without one. Made to be called on every frame.
    */
@@ -39,9 +49,10 @@ export interface Hud {
 
 /**
  * Makes what is always on the screen while the player walks around: the petals,
- * the paw button, the backpack button and a hidden slot for the quest tracker.
- * The speech bubble over a villager is under them. It shows no petals before the
- * first update, and has no places for the parts before the first resize.
+ * the paw button, the backpack button and the quest tracker. The speech
+ * bubble over a villager is under them. It shows no petals before the first
+ * update, no quests before the first showQuests, and has no places for the parts
+ * before the first resize.
  */
 export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
   const petalRow = document.createElement("div");
@@ -54,7 +65,7 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
   backpack.append(createPicture(url("sprites/ui/icons/backpack_64.png")));
 
   const tracker = document.createElement("div");
-  tracker.className = "hud-tracker panel";
+  tracker.className = "hud-tracker";
   tracker.dataset.slot = "quest-tracker";
   tracker.hidden = true;
 
@@ -67,6 +78,7 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
   element.append(bubble, petalRow, tracker, backpack, paw);
 
   let maxPetals = 0;
+  let questRows: HTMLElement[] = [];
   let size: OverlaySize | undefined;
 
   function layOut() {
@@ -78,6 +90,12 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
     place(paw, layout.paw);
     place(backpack, layout.backpack);
     place(tracker, layout.tracker);
+    // The rows are in the tracker's element, so their places start at its corner.
+    const { min, max } = layout.tracker;
+    const slot = new Rect(new Vec(0, 0), max.sub(min));
+    trackerRowBoxes(slot, questRows.length).forEach((box, i) =>
+      place(questRows[i], box),
+    );
   }
 
   return {
@@ -96,6 +114,12 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
       );
       maxPetals = state.maxPetals;
       // The row is as wide as the most petals it can show.
+      layOut();
+    },
+    showQuests(rows) {
+      questRows = rows.map((row) => createQuestRow(url, row));
+      tracker.replaceChildren(...questRows);
+      tracker.hidden = rows.length === 0;
       layOut();
     },
     showBubble(head) {
@@ -135,6 +159,28 @@ function createButton(
     }
   });
   return button;
+}
+
+function createQuestRow(
+  url: AssetUrl,
+  { icon, counter }: TrackerRow,
+): HTMLElement {
+  const row = document.createElement("div");
+  row.className = "hud-quest panel";
+  row.append(createPicture(stepIconUrl(url, icon)), counter);
+  return row;
+}
+
+/** Where the picture of a quest step's icon is. */
+function stepIconUrl(url: AssetUrl, icon: string): string {
+  try {
+    return url(`sprites/ui/icons/${icon}_64.png`);
+  } catch (error) {
+    if (!(error instanceof AssetError) || icon === UNKNOWN_ICON) {
+      throw error;
+    }
+    return stepIconUrl(url, UNKNOWN_ICON);
+  }
 }
 
 /** Makes a picture without a name: what it is in has one. */
