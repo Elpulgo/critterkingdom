@@ -8,7 +8,7 @@ export const MIN_TOUCH_TARGET = 64;
 /** Between the edges of the overlay and the petals, tracker and backpack. */
 const MARGIN = 12;
 /** Between two parts, so they never touch. */
-const PART_GAP = 8;
+export const PART_GAP = 8;
 
 const PETAL_SIZE = 32;
 const PETAL_GAP = 4;
