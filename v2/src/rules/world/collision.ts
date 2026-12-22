@@ -1,6 +1,12 @@
 import { Rect, Vec } from "../geom/geom";
 import type { GameMap } from "./tilemap";
 
+/** A cell of a map, by its column and row. */
+export interface Cell {
+  readonly col: number;
+  readonly row: number;
+}
+
 /** A block of cells, from its first to its last column and row, both included. */
 export interface CellRange {
   readonly minCol: number;
@@ -51,6 +57,14 @@ export class Grid {
     }
     const cell = row * this.cols + col;
     return this.walls[cell] || this.blocked[cell];
+  }
+
+  /**
+   * Whether a cell is inside the grid and not solid. A cell outside the grid is
+   * neither solid nor open: nobody can ever stand there.
+   */
+  open(col: number, row: number): boolean {
+    return this.has(col, row) && !this.solid(col, row);
   }
 
   /** Makes a cell a wall or not. A cell outside the grid stays not solid. */

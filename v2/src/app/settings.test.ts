@@ -17,7 +17,22 @@ it.each([
 ])(
   "caps the pixel ratio at $maxPixelRatio with debug $debug and demo walk $demoWalk for the URL query '$search'",
   ({ search, maxPixelRatio, debug, demoWalk }) => {
-    expect(readSettings(search)).toEqual({ maxPixelRatio, debug, demoWalk });
+    expect(readSettings(search)).toEqual({
+      maxPixelRatio,
+      debug,
+      demoWalk,
+      touchPad: false,
+    });
+  },
+);
+
+it.each([
+  { search: "?pad", touchPad: true },
+  { search: "?pad=0", touchPad: false },
+])(
+  "sets the joystick to $touchPad for the URL query '$search'",
+  ({ search, touchPad }) => {
+    expect(readSettings(search).touchPad).toBe(touchPad);
   },
 );
 

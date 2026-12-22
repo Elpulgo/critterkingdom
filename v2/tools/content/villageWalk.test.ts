@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Player } from "../../src/rules/entity/player.ts";
 import { type Rect, Vec } from "../../src/rules/geom/geom.ts";
+import type { Grid } from "../../src/rules/world/collision.ts";
+import { PointerWalk } from "../../src/rules/world/pointerWalk.ts";
 import { parseMap } from "../../src/rules/world/tilemap.ts";
 import { standingWalls, walkableArea } from "../../src/rules/world/walls.ts";
 
@@ -18,17 +20,41 @@ const RIGHT = new Vec(1, 0);
 const UP_RIGHT = new Vec(1, -1).normalized();
 
 /** Puts a player on a spawn of the shipped village, as play starts there. */
-function enterVillage(spawn: string): { player: Player; area: Rect } {
+function enterVillage(spawn: string): {
+  player: Player;
+  walls: Grid;
+  area: Rect;
+} {
   const village = parseMap(JSON.parse(readFileSync(villageFile, "utf8")));
   const player = new Player(village.spawn(spawn)!);
-  player.walls = standingWalls(village);
-  return { player, area: walkableArea(village) };
+  const walls = standingWalls(village);
+  player.walls = walls;
+  return { player, walls, area: walkableArea(village) };
 }
 
 /** Holds a direction for some seconds, at 60 ticks per second. */
 function hold(player: Player, dir: Vec, seconds: number, area: Rect): void {
   for (let tick = 0; tick < seconds * 60; tick++) {
     player.update(1 / 60, dir, area);
+  }
+}
+
+/** Holds the pointer on a spot for some seconds, at 60 ticks per second. */
+function holdPointer(
+  { player, walls, area }: ReturnType<typeof enterVillage>,
+  point: Vec,
+  seconds: number,
+): void {
+  const pointerWalk = new PointerWalk();
+  const commands = {
+    move: NO_INPUT,
+    pointer: { point },
+    paw: false,
+    backpack: false,
+  };
+  for (let tick = 0; tick < seconds * 60; tick++) {
+    pointerWalk.steer(player, commands, walls, area);
+    player.update(1 / 60, commands.move, area);
   }
 }
 
@@ -93,5 +119,17 @@ describe("a player in the shipped village", () => {
     // Against the row of walls along the top of the map, cell 20, 0.
     expectNear(player.box().min, 20.125, 1);
     expectNear(player.box().max, 20.875, 1.625);
+  });
+
+  it("walks around the house to a spot behind it that the pointer is held on", () => {
+    const village = enterVillage("start");
+
+    // From (20.5, 19.5) to cell 8, 3. A straight walk there ends against the
+    // front of the house, cells 8 to 14, 5 to 10, and does not slide off it.
+    holdPointer(village, new Vec(8.25, 3.5), 8);
+
+    expectNear(village.player.pos, 8.25, 3.5);
+    expect(village.player.target()).toBeUndefined();
+    expect(village.player.moved()).toBe(false);
   });
 });

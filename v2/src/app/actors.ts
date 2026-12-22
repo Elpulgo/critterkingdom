@@ -2,7 +2,9 @@ import type { Facing } from "../rules/entity/facing";
 import { Npc } from "../rules/entity/npc";
 import { Player } from "../rules/entity/player";
 import { Vec } from "../rules/geom/geom";
+import type { Commands, TapTarget } from "../rules/input/commands";
 import type { Rng } from "../rules/random";
+import { PointerWalk } from "../rules/world/pointerWalk";
 import { toWorld, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
 import { standingWalls, walkableArea } from "../rules/world/walls";
@@ -19,8 +21,10 @@ export interface ActorState {
 /** The critter that the child plays and the villagers of one map. */
 export interface Actors {
   readonly player: Player;
-  /** Runs one tick. */
-  update(dtSeconds: number): void;
+  /** Whom a tap can pick: the villagers, wherever they have wandered to. */
+  readonly tapTargets: readonly TapTarget[];
+  /** Runs one tick, in which the critter does what the player asks for. */
+  update(dtSeconds: number, commands: Commands): void;
   /**
    * How to draw everybody, alpha of the way between the last two ticks: the
    * critter first, then the villagers in the order of the map.
@@ -29,7 +33,10 @@ export interface Actors {
 }
 
 export interface ActorsOptions {
-  /** Makes the critter walk round and round the place where it arrives. */
+  /**
+   * Makes the critter walk round and round the place where it arrives, whatever
+   * the player asks for.
+   */
   readonly demoWalk?: boolean;
 }
 
@@ -44,7 +51,7 @@ const DEMO_LOOP: readonly Vec[] = [
   new Vec(-2, -1.5),
 ];
 
-const NO_INPUT = new Vec(0, 0);
+const NOWHERE = new Vec(0, 0);
 
 /**
  * Puts the critter on the map's default spawn, or in the middle of a map
@@ -68,6 +75,14 @@ export function createActors(
     return villager;
   });
 
+  const tapTargets = villagers.map((villager): TapTarget => ({
+    id: villager.id,
+    kind: "villager",
+    get pos() {
+      return villager.pos;
+    },
+  }));
+
   const everybody = [player, ...villagers];
   /** Where everybody was a tick ago, in the same order. */
   let previous = everybody.map(({ pos }) => pos);
@@ -84,14 +99,29 @@ export function createActors(
     }
   }
 
+  const pointerWalk = new PointerWalk();
+  /** Does what the player asks for, and returns the direction to walk in. */
+  function obey(commands: Commands): Vec {
+    pointerWalk.steer(player, commands, walls, mapArea);
+    if (commands.paw) {
+      // Along the way the critter faces.
+      player.swing(NOWHERE);
+    }
+    return commands.move;
+  }
+
   return {
     player,
-    update(dtSeconds) {
+    tapTargets,
+    update(dtSeconds, commands) {
       previous = everybody.map(({ pos }) => pos);
+      let move = NOWHERE;
       if (demoWalk) {
         keepWalkingTheLoop();
+      } else {
+        move = obey(commands);
       }
-      player.update(dtSeconds, NO_INPUT, mapArea);
+      player.update(dtSeconds, move, mapArea);
       villagers.forEach((villager) => villager.update(dtSeconds, player.pos));
     },
     states(alpha) {

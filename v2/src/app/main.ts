@@ -2,20 +2,26 @@ import type { Texture } from "three";
 import { createBrowserLoader } from "../assets/browserLoader";
 import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera } from "../render/followCamera";
+import { pointerRay } from "../render/pointerRay";
 import { createRenderer, type Renderer } from "../render/renderer";
 import {
   type CharacterSprite,
   createCharacterSprite,
 } from "../render/sprites/characterSprite";
 import { createMapScene } from "../render/world/mapScene";
+import { Vec } from "../rules/geom/geom";
 import { TICKS_PER_SECOND } from "../rules/tick";
 import { toWorld } from "../rules/world/space";
+import { groundPoint, pickTarget } from "../rules/world/tapPick";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
-import { createDebugOverlay } from "../ui/debugOverlay";
+import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
+import { createJoystick } from "../ui/joystick";
 import { createActors } from "./actors";
 import { type CharacterSource, loadCharacterArt } from "./characterArt";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
+import { guardCanvas } from "./input/gestures";
+import { createInput } from "./input/input";
 import { createPauseController } from "./pause";
 import { readMapName, readSettings } from "./settings";
 
@@ -97,8 +103,38 @@ function showMap(map: GameMap, sprites: readonly CharacterSprite[]) {
   followCamera.setTarget(toWorld(actors.player.pos));
   followCamera.snap();
 
+  guardCanvas(canvas);
+  const input = createInput({
+    canvas,
+    page: window,
+    // Browsers leave it out on a page that is served without https.
+    getGamepads: () => navigator.getGamepads?.() ?? [],
+    pick(x, y) {
+      const { clientWidth, clientHeight } = canvas;
+      const ray = pointerRay(
+        followCamera.camera,
+        x,
+        y,
+        clientWidth,
+        clientHeight,
+      );
+      const point = groundPoint(ray);
+      return point && { point, target: pickTarget(ray, actors.tapTargets) };
+    },
+    touchPad: settings.touchPad,
+  });
+  const joystick = settings.touchPad ? createJoystick() : undefined;
+  if (joystick) {
+    document.body.append(joystick.element);
+  }
+  const inputStats: InputStats = {
+    move: new Vec(0, 0),
+    pawPresses: 0,
+    backpackPresses: 0,
+  };
+
   const updateDebugOverlay = settings.debug
-    ? showDebugOverlay(renderer)
+    ? showDebugOverlay(renderer, inputStats)
     : undefined;
 
   let drawnAlpha = 0;
@@ -120,6 +156,7 @@ function showMap(map: GameMap, sprites: readonly CharacterSprite[]) {
     );
     undrawnSeconds = 0;
     renderer.render(scene, followCamera.camera);
+    joystick?.update(input.pad());
   }
 
   const gameLoop = createGameLoop({
@@ -127,7 +164,12 @@ function showMap(map: GameMap, sprites: readonly CharacterSprite[]) {
     // A longer frame slows the game down instead of making it catch up.
     maxFrameSeconds: 0.1,
     update() {
-      actors.update(TICK_SECONDS);
+      const commands = input.read();
+      inputStats.move = commands.move;
+      inputStats.pawPresses += Number(commands.paw);
+      inputStats.backpackPresses += Number(commands.backpack);
+
+      actors.update(TICK_SECONDS, commands);
       undrawnSeconds += TICK_SECONDS;
       followCamera.setTarget(toWorld(actors.player.pos));
       followCamera.update(TICK_SECONDS);
@@ -168,8 +210,11 @@ function showMap(map: GameMap, sprites: readonly CharacterSprite[]) {
   });
 }
 
+/** What the debug overlay shows of the player's input; every tick updates it. */
+type InputStats = Pick<DebugStats, "move" | "pawPresses" | "backpackPresses">;
+
 /** Puts the overlay on the page; call the result after drawing each frame. */
-function showDebugOverlay(renderer: Renderer) {
+function showDebugOverlay(renderer: Renderer, inputStats: InputStats) {
   const frameMeter = createFrameMeter();
   const overlay = createDebugOverlay();
   document.body.append(overlay.element);
@@ -184,6 +229,7 @@ function showDebugOverlay(renderer: Renderer) {
       triangles: render.triangles,
       textures: memory.textures,
       geometries: memory.geometries,
+      ...inputStats,
     });
   };
 }

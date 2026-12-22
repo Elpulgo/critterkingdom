@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { Vec } from "../rules/geom/geom";
+import type { Commands } from "../rules/input/commands";
 import type { Rng } from "../rules/random";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { type Actors, createActors } from "./actors";
@@ -48,11 +50,28 @@ function spawnAt(col: number, row: number) {
 /** Only villagers draw from it. */
 const rng: Rng = () => 0.5;
 
-function run(actors: Actors, ticks: number): void {
+const NO_COMMANDS: Commands = {
+  move: new Vec(0, 0),
+  paw: false,
+  backpack: false,
+};
+
+function run(actors: Actors, ticks: number, commands = NO_COMMANDS): void {
   for (let i = 0; i < ticks; i++) {
-    actors.update(TICK);
+    actors.update(TICK, commands);
   }
 }
+
+/** A villager that stands still at (6, 5). */
+const owl = {
+  id: 2,
+  type: "npc",
+  x: 6 * 128,
+  y: 5 * 128,
+  width: 0,
+  height: 0,
+  properties: [{ name: "id", type: "string", value: "mayor_owl" }],
+};
 
 it("walks the fox round and round its spawn in the demo, facing the way it goes", () => {
   const actors = createActors(field([spawnAt(4, 6)]), rng, { demoWalk: true });
@@ -60,7 +79,7 @@ it("walks the fox round and round its spawn in the demo, facing the way it goes"
   // One round of 16.5 units takes 3.7 s at 4.5 units a second.
   const facings: string[] = [];
   for (let tick = 0; tick < 4 / TICK; tick++) {
-    actors.update(TICK);
+    run(actors, 1);
     const [fox] = actors.states(1);
     expect(fox.walking).toBe(true);
     // The loop reaches 2 units to each side and 1.5 up and down.
@@ -84,6 +103,31 @@ it("leaves the fox standing in the middle of a map without a spawn when there is
   ]);
 });
 
+it("walks the fox the way the player steers", () => {
+  const actors = createActors(field([spawnAt(4, 6)]), rng);
+
+  run(actors, 30, { ...NO_COMMANDS, move: new Vec(-1, 0) });
+
+  const [fox] = actors.states(1);
+  // Half a second at 4.5 units a second.
+  expect(fox.position.x).toBeCloseTo(1.75, 9);
+  expect(fox).toMatchObject({ facing: "left", walking: true });
+});
+
+it("walks the fox up to a tapped villager and stops in front of it", () => {
+  const actors = createActors(field([spawnAt(1, 5), owl]), rng);
+  const [target] = actors.tapTargets;
+
+  run(actors, 1, { ...NO_COMMANDS, pointer: { point: target.pos, target } });
+  run(actors, 120);
+
+  const [fox] = actors.states(1);
+  expect(fox).toMatchObject({ facing: "right", walking: false });
+  // It stops within reach, 1.5 units, and not on the villager's own place.
+  expect(6 - fox.position.x).toBeGreaterThan(1);
+  expect(6 - fox.position.x).toBeLessThanOrEqual(1.5);
+});
+
 it("draws the fox halfway between the last two ticks at alpha 0.5", () => {
   const actors = createActors(field([spawnAt(4, 6)]), rng, { demoWalk: true });
 
@@ -96,9 +140,6 @@ it("draws the fox halfway between the last two ticks at alpha 0.5", () => {
 });
 
 it("draws a villager after the fox, on its own place and turned to the fox when that is near", () => {
-  const properties = [{ name: "id", type: "string", value: "mayor_owl" }];
-  const area = { x: 6 * 128, y: 5 * 128, width: 0, height: 0 };
-  const owl = { id: 2, type: "npc", ...area, properties };
   const actors = createActors(field([spawnAt(4, 5), owl]), rng);
 
   run(actors, 1);

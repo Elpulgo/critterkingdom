@@ -6,6 +6,8 @@ export interface Settings {
   debug: boolean;
   /** True when the critter should walk a loop by itself. */
   demoWalk: boolean;
+  /** True when a finger on the left half of the screen steers with a joystick. */
+  touchPad: boolean;
 }
 
 /** Sharper than this costs a tablet a lot of fill rate for little gain. */
@@ -17,15 +19,21 @@ const HIGHEST_MAX_PIXEL_RATIO = 3;
 /**
  * Reads the settings from the query part of a URL: `?dpr=2` caps the pixel
  * ratio at 2, `?debug` turns the debug overlay on (`?debug=0` does not), and
- * `?demo=walk` makes the critter walk a loop.
+ * `?pad` turns the joystick on in the same way. `?demo=walk` makes the critter
+ * walk a loop.
  */
 export function readSettings(search: string): Settings {
   const params = new URLSearchParams(search);
   return {
     maxPixelRatio: readMaxPixelRatio(params.get("dpr")),
-    debug: params.has("debug") && params.get("debug") !== "0",
+    debug: isOn(params, "debug"),
     demoWalk: params.get("demo") === "walk",
+    touchPad: isOn(params, "pad"),
   };
+}
+
+function isOn(params: URLSearchParams, name: string): boolean {
+  return params.has(name) && params.get(name) !== "0";
 }
 
 /** The map the game opens on when the URL does not name another one. */
