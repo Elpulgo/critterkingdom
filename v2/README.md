@@ -547,16 +547,17 @@ player has walked.
 
 ## Folder layout
 
-| Folder              | What belongs there                                                           |
-| ------------------- | ---------------------------------------------------------------------------- |
-| `src/rules/`        | The rules of the game, as plain TypeScript that can be tested without a page |
-| `src/render/`       | Drawing with three.js: scenes, cameras, lights and models                    |
-| `src/render/world/` | The [3D world](#the-3d-world) of a map                                       |
-| `src/ui/`           | Menus, buttons and text on top of the scene; so far only the debug overlay   |
-| `src/assets/`       | Loading maps, data, images and sound from [`../assets`](#assets)             |
-| `src/app/`          | The entry point, `main.ts`, which connects the other folders to the page     |
-| `tools/`            | Scripts for development that are not part of the game                        |
-| `tools/content/`    | Reading and checking the [content data](#content-data) in the tests          |
+| Folder                | What belongs there                                                           |
+| --------------------- | ---------------------------------------------------------------------------- |
+| `src/rules/`          | The rules of the game, as plain TypeScript that can be tested without a page |
+| `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                    |
+| `src/render/world/`   | The [3D world](#the-3d-world) of a map                                       |
+| `src/render/sprites/` | The flat sprites of the characters                                           |
+| `src/ui/`             | Menus, buttons and text on top of the scene; so far only the debug overlay   |
+| `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)             |
+| `src/app/`            | The entry point, `main.ts`, which connects the other folders to the page     |
+| `tools/`              | Scripts for development that are not part of the game                        |
+| `tools/content/`      | Reading and checking the [content data](#content-data) in the tests          |
 
 **`src/rules/` must not import three.js or anything from `src/render/`,
 `src/ui/`, `src/app/` or `src/assets/`, and must not touch the DOM.** The other
