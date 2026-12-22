@@ -219,9 +219,12 @@ The world gets no commands during a conversation, but it
 | [`src/rules/ui/bubbleLayout.ts`](src/rules/ui/bubbleLayout.ts) | Works out where the speech bubble goes, above a head and inside the screen                             |
 | [`src/render/screenPoint.ts`](src/render/screenPoint.ts)       | Finds where a point of the world, such as that head, shows on the canvas                               |
 
-`main.ts` connects them. It makes one `TalkState` for as long as the page is open.
-That is an interface, so the quests, the backpack and the companions can take its
-place when they come.
+`main.ts` connects them. It makes one session, from
+[`session.ts`](src/rules/session/session.ts), for as long as the page is open. The
+dialogues ask about it and change it through the `TalkState` interface, and the talker
+tells it about every talk, also with a villager who has nothing to say. It hears of the
+talk after the conversation has picked where it starts, so a villager still says the
+lines for handing in a quest that the talk finishes.
 
 [Appendix A of the plan](../docs/PLAN.md#appendix-a-data-format-sketches) describes a
 dialogue file, with its conditions and actions. A new kind of condition or action goes
@@ -766,13 +769,13 @@ is only being preloaded gives a warning in both modes, and is tried again when t
 player enters it.
 
 The texts and what the villagers say have no fallback either: the game does not start
-when a string table, a dialogue, or a quest that a dialogue names is broken or cannot
-be loaded. Only a villager without any dialogue file is let through, and has nothing
-to say.
+when a string table, a dialogue, a quest that a dialogue names or `items.json` is
+broken or cannot be loaded. Only a villager without any dialogue file is let through,
+and has nothing to say.
 
-When the game cannot show the map it opens on or its characters, or cannot load what
-the villagers say, in either mode, the page shows the error's message instead, and the
-console logs the error.
+When the game cannot show the map it opens on or its characters, or cannot load the
+items or what the villagers say, in either mode, the page shows the error's message
+instead, and the console logs the error.
 
 ### The test page
 
@@ -850,8 +853,8 @@ is wrong. The parsers are as strict as v1's, except that they cannot see
 They read their fields with the helper in
 [`src/rules/content/fields.ts`](src/rules/content/fields.ts). So far the game
 itself uses only `parseMap`, `parseLayout`, `parseCharacter` and, for
-[talking](#talking), `parseDialogue`, `parseQuest` and `parseTable`; the tests use them
-all.
+[talking](#talking) and the quests, `parseDialogue`, `parseQuest`, `parseTable` and
+`parseCatalog`; the tests use them all.
 
 ### Maps
 

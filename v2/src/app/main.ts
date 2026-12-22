@@ -11,10 +11,12 @@ import {
 } from "../render/sprites/characterSprite";
 import { uprightStretch } from "../render/sprites/spriteGeometry";
 import { createMapScene } from "../render/world/mapScene";
+import type { TimeOfDay } from "../rules/critter/species";
 import { Vec } from "../rules/geom/geom";
 import { t, use } from "../rules/i18n/i18n";
 import { worldCommands } from "../rules/input/commands";
-import { createTalkState } from "../rules/session/talkState";
+import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
+import { createSession } from "../rules/session/session";
 import { TICKS_PER_SECOND } from "../rules/tick";
 import { toWorld } from "../rules/world/space";
 import { groundPoint, pickTarget } from "../rules/world/tapPick";
@@ -33,6 +35,7 @@ import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
 import { guardCanvas } from "./input/gestures";
 import { createInput } from "./input/input";
+import { loadItemCatalog } from "./itemCatalog";
 import { createPauseController } from "./pause";
 import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
@@ -52,15 +55,16 @@ try {
     storageManager: navigator.storage,
   });
   const map = await loadMap(loader, saving.start.map);
-  const [sprites, talkContent] = await Promise.all([
+  const [sprites, talkContent, itemCatalog] = await Promise.all([
     loadSprites(loader, map),
     loadTalkContent(
       loader,
       map.npcs.map(({ id }) => id),
       settings.lang,
     ),
+    loadItemCatalog(loader),
   ]);
-  showMap(map, sprites, talkContent, loader, settings, saving);
+  showMap(map, sprites, talkContent, itemCatalog, loader, settings, saving);
 } catch (error) {
   console.error(error);
   showError(error);
@@ -109,6 +113,7 @@ function showMap(
   map: GameMap,
   sprites: readonly CharacterSprite[],
   { catalog, dialogues, quests, warnings }: TalkContent,
+  itemCatalog: ItemCatalog,
   loader: AssetLoader<Texture, unknown>,
   settings: Settings,
   saving: Saving,
@@ -153,11 +158,14 @@ function showMap(
   followCamera.snap();
 
   const screens = createScreens(overlay.screens);
+  // There is no night yet.
+  const timeOfDay = (): TimeOfDay => "day";
+  const session = createSession(quests, itemCatalog, {}, timeOfDay);
   const talker = createTalker({
     dialogues,
-    state: createTalkState(quests),
-    // There is no night yet.
-    timeOfDay: () => "day",
+    state: session,
+    timeOfDay,
+    onTalked: session.talkTo,
     t,
     screens,
     view: createDialogueView({
