@@ -1,3 +1,5 @@
+import type { Vec } from "../rules/geom/geom";
+
 /** Rewriting the text costs frame time too, so it is not done every frame. */
 const REWRITE_INTERVAL_MS = 500;
 
@@ -9,6 +11,11 @@ export interface DebugStats {
   /** Textures and geometries that are on the GPU now. */
   textures: number;
   geometries: number;
+  /** The way the player asked to walk in the last tick. */
+  move: Vec;
+  /** How often paw and backpack were pressed since the page was opened. */
+  pawPresses: number;
+  backpackPresses: number;
 }
 
 export interface DebugOverlay {
@@ -18,7 +25,10 @@ export interface DebugOverlay {
   update(nowMs: number, stats: DebugStats): void;
 }
 
-/** Makes the text in the corner that shows how hard the game is working. */
+/**
+ * Makes the text in the corner that shows how hard the game is working and what
+ * the player asks for.
+ */
 export function createDebugOverlay(): DebugOverlay {
   const element = document.createElement("div");
   Object.assign(element.style, {
@@ -49,6 +59,7 @@ export function createDebugOverlay(): DebugOverlay {
         `Triangles  ${stats.triangles}`,
         `Textures   ${stats.textures}`,
         `Geometries ${stats.geometries}`,
+        `Input      move ${stats.move.x.toFixed(2)} ${stats.move.y.toFixed(2)}, paw ${stats.pawPresses}, backpack ${stats.backpackPresses}`,
       ].join("\n");
     },
   };

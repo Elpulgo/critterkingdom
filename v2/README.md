@@ -2,11 +2,11 @@
 
 A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
 [three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). For
-now the game shows one map as a lit [3D world](#the-3d-world), and nobody walks
-around in it yet. Two pages for developers stand beside it: the
-[test page](#the-test-page) shows the asset loader at work, and the
-[memory test page](#the-memory-test-page) checks that leaving a map frees its
-GPU memory.
+now the game shows one map as a lit [3D world](#the-3d-world), and you
+[walk around in it](#controls) as an orange marker. Two pages for developers
+stand beside it: the [test page](#the-test-page) shows the asset loader at work,
+and the [memory test page](#the-memory-test-page) checks that leaving a map frees
+its GPU memory.
 
 v1, the Go game in the rest of this repository, stays playable beside v2 until
 v2 can replace it. The two share the content in [`../assets`](../assets) but no
@@ -43,11 +43,12 @@ reload it yourself.
 There is no settings menu yet. Add these to the address of the game, for example
 `/?debug&dpr=2`; they work in the production build too.
 
-| Setting      | What it does                                      |
-| ------------ | ------------------------------------------------- |
-| `?map=woods` | Opens `maps/woods.tmj` instead of the village     |
-| `?debug`     | Shows the debug overlay; `?debug=0` leaves it off |
-| `?dpr=2`     | Caps the pixel ratio at 2 instead of 1.5          |
+| Setting      | What it does                                                   |
+| ------------ | -------------------------------------------------------------- |
+| `?map=woods` | Opens `maps/woods.tmj` instead of the village                  |
+| `?debug`     | Shows the debug overlay; `?debug=0` leaves it off              |
+| `?dpr=2`     | Caps the pixel ratio at 2 instead of 1.5                       |
+| `?pad`       | Turns on the [joystick](#the-joystick); `?pad=0` leaves it off |
 
 `?map=` takes the name of a file in `../assets/maps`, without `.tmj`. A name with
 anything but a-z, 0-9 and \_ in it opens the village. If there is no map with the
@@ -63,6 +64,82 @@ The overlay shows the frame rate, the frame time, the draw calls and triangles
 of the last frame, and how many textures and geometries are on the GPU. The
 frame rate and frame time are averages over the last half second, and the text
 changes at most twice a second.
+
+Its last line, `Input`, shows the [direction](#controls) of the last tick, x and
+then y, and how often paw and backpack were pressed since the page was opened. A
+tap on the ground gives no direction, so `move` stays at 0 then.
+
+## Controls
+
+This is what works now of the controls in [`docs/PLAN.md`](../docs/PLAN.md), §3:
+
+| Device   | Walk                                                               | Paw               | Backpack       |
+| -------- | ------------------------------------------------------------------ | ----------------- | -------------- |
+| Touch    | Tap the ground, or hold and lead; or [the joystick](#the-joystick) | Not yet (#129)    | Not yet (#129) |
+| Mouse    | Click the ground, or hold the left button and lead                 | Not yet (#129)    | Not yet (#129) |
+| Keyboard | Arrows or WASD                                                     | Space, Enter or E | Esc or Tab     |
+| Gamepad  | Left stick or d-pad                                                | A                 | Start or Y     |
+
+- **A tap** walks the critter to that spot, around anything solid. If the spot is
+  solid or out of reach, the critter walks to the nearest cell it can reach.
+- **Directions** are eight, and the critter always walks at the same speed.
+- **Keys** go by their place on the keyboard, so WASD is the same block of keys on
+  every layout. With Ctrl, Alt or Cmd held, a key is left to the browser.
+- **A gamepad** only works when the browser gives it the standard layout. A
+  browser may offer no gamepads at all on a page without https, such as
+  `npm run dev -- --host` opened on the tablet.
+
+**Paw** swings the stick the way the critter faces. No swing is drawn yet: the
+critter only stands still for a quarter of a second. **Backpack** does nothing
+yet, because there is no backpack screen (#136). With [`?debug`](#settings-in-the-url)
+the overlay counts the presses of both.
+
+Tapping a villager, critter or item to walk up to it is in the rules, but the
+game has none of them on the map yet: `TAP_TARGETS` in `src/app/main.ts` is empty.
+A tapped enemy counts as the ground under the tap until #137.
+
+### Which device wins
+
+Every device works at any time. When several are used in the same tick:
+
+- The keyboard's direction wins over the gamepad's, which wins over the
+  joystick's. On a gamepad the d-pad wins over the stick.
+- A direction wins over a tap and ends its walk.
+- Of several fingers that tap or lead, the newest wins, and a finger wins over the
+  mouse.
+- Paw and backpack work from the keyboard and every gamepad alike.
+
+### The joystick
+
+With `?pad` in the URL, a finger that lands on the left half of the screen steers
+instead of tapping. A joystick shows where it landed, and the critter walks once
+the finger has slid 16 CSS pixels from there. A second finger on the left half
+does nothing, and the right half still takes taps. What a finger does is decided
+where it lands and stays so until it lifts.
+
+### Where the code is
+
+Once per [tick](#ticks-and-frames), `input.read()` merges all devices into one
+`Commands` object: a direction, the point held on the ground, paw and backpack.
+The rules see only that, never an event of the browser. A tap, a click or a press
+of a key that begins and ends between two ticks is still in exactly one
+`Commands`. A gamepad is only looked at once per tick, so there a press must last
+until the next one.
+
+| Where                                                              | What it does                                                                       |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| [`src/app/input/input.ts`](src/app/input/input.ts)                 | Listens to the page, asks for the gamepads and makes the `Commands`                |
+| [`src/app/input/gestures.ts`](src/app/input/gestures.ts)           | Stops the long-press menu, and pinch zoom in old versions of Safari, on the canvas |
+| [`index.html`](index.html)                                         | Stops scrolling, zooming and selecting with CSS                                    |
+| [`src/rules/input/`](src/rules/input)                              | `Commands`, and what each key, gamepad button and finger means                     |
+| [`src/render/pointerRay.ts`](src/render/pointerRay.ts)             | Turns a point of the canvas into a line of sight                                   |
+| [`src/rules/world/tapPick.ts`](src/rules/world/tapPick.ts)         | Finds the ground or the character on that line                                     |
+| [`src/rules/world/pointerWalk.ts`](src/rules/world/pointerWalk.ts) | Walks the player to what was tapped                                                |
+| [`src/rules/world/route.ts`](src/rules/world/route.ts)             | Plans the route there, with the A\* search in [`path.ts`](src/rules/world/path.ts) |
+| [`src/ui/joystick.ts`](src/ui/joystick.ts)                         | Draws the joystick                                                                 |
+
+A button on the screen, such as those of #129, calls `input.press("paw")` or
+`input.press("backpack")`.
 
 ## Ticks and frames
 
@@ -99,7 +176,10 @@ and the sky. All of it is in flat colours, without textures. Every colour comes
 from `PALETTE` in [`src/render/palette.ts`](src/render/palette.ts), the Endesga 32
 palette of the [art bible](../docs/ART-BIBLE.md).
 
-Characters are not part of it. They will be flat sprites (#126).
+Characters are not part of it. They will be flat sprites (#126). Until then
+`main.ts` adds an orange capsule from
+[`playerMarker.ts`](src/render/world/playerMarker.ts) to the scene, which stands
+where the player is.
 
 ### Ground
 
@@ -188,8 +268,8 @@ close to its own palette colour.
 ### Shadows
 
 The props cast shadows on the ground and on each other; raised ground casts none.
-Nothing in the scene moves, so the shadows are drawn once and then kept. The
-[renderer](src/render/renderer.ts) has two methods for this:
+Nothing that casts a shadow moves, so the shadows are drawn once and then kept.
+The [renderer](src/render/renderer.ts) has two methods for this:
 
 - `enableStaticShadows()` turns the shadows on. `main.ts` calls it once.
 - `renderShadowsNextFrame()` draws the shadows again in the next frame. **Call it
@@ -198,7 +278,7 @@ Nothing in the scene moves, so the shadows are drawn once and then kept. The
   the call, the old shadows stay.
 
 Do not let anything that moves cast a shadow this way: its shadow would stay
-behind.
+behind. That is why the player's marker casts none.
 
 ### Camera
 
@@ -217,10 +297,10 @@ These constants set the view. They are starting values, to be tuned on the table
 | `CAMERA_PITCH_DEGREES` | 50    | How steeply it looks down; 90 would be straight down       |
 | `CAMERA_EASE_RATE`     | 6     | How fast it catches up; the higher, the closer it follows  |
 
-There is no player yet, so the camera looks at the map's default spawn, or at the
-middle of a map without one, and stays there. The player (#126) will pass its
-position to `setTarget()`. Call `snap()` after that to jump there at once, as when
-entering a map.
+The camera follows the player, who starts at the map's default spawn, or in the
+middle of a map without one. `main.ts` passes the player's position to
+`setTarget()` on every tick. Call `snap()` after that to jump there at once, as
+when entering a map.
 
 ## Performance budget
 
@@ -273,8 +353,8 @@ These need a real browser or tablet, and none of them has been done yet:
   desktop browser, then click the page, because the game is also paused while the
   browser's developer tools have the focus. Switch to another tab for a while and
   come back. The recording shows no frames while the tab was hidden, and frames
-  again after it. Once something moves on the map (#126), check too that it
-  carries on without a jump.
+  again after it. Do it once more just after a tap far away: the critter walks on
+  from where it was, without a jump.
 - The village and the woods (`?map=woods`) look right and calm on the tablet: the
   colours, the light, the shadows, the fog and the angle of the camera.
 - `Draw calls` in the `?debug` overlay stays under 100 in the village. It should be
@@ -284,11 +364,18 @@ These need a real browser or tablet, and none of them has been done yet:
   and then it stays the same as long as the page is not resized.
 - The [memory test page](#the-memory-test-page) ends in `PASS`, on the tablet too
   if possible.
-- The same tiles and props stop the player as in v1. This can only be checked
-  once the village is drawn (#125) and the player takes input (#128): walk around
-  the village in both versions, into houses, bushes, trees, rocks and the brook.
-  Until then, [`villageWalk.test.ts`](tools/content/villageWalk.test.ts) checks a
-  few such walks without a browser.
+- On the tablet, tapping the ground walks the critter there, around obstacles such
+  as the house.
+- On the tablet, nothing scrolls, zooms or opens a long-press menu on the canvas:
+  slide, pinch, double-tap and hold.
+- A keyboard and a gamepad both move the critter, and each press of their
+  [backpack buttons](#controls) adds one to the count in the `?debug` overlay.
+- With `?pad`, [the joystick](#the-joystick) shows under a finger on the left half,
+  steers the critter, and disappears when the finger lifts.
+- The same tiles and props stop the player as in v1. Walk around the village in both
+  versions, into houses, bushes, trees, rocks and the brook.
+  [`villageWalk.test.ts`](tools/content/villageWalk.test.ts) checks a few such walks
+  without a browser.
 
 ## Bundle size
 
@@ -524,8 +611,8 @@ list.
 
 [`src/rules/entity/`](src/rules/entity) holds how the player, the villagers, the
 follower and the wild critters move, and picks what the player can interact with.
-None of them moves on screen yet: that needs the village to be drawn (#125) and
-the player to take input (#128).
+So far only the player is in the game. It [walks around](#controls) as a
+[marker](#the-3d-world) that shows neither which way it faces nor its swing.
 
 **Units.** Positions, sizes and distances are in world units, like
 [the maps](#maps), and speeds in world units per second. v1 measures them in world
@@ -552,9 +639,10 @@ player has walked.
 | `src/rules/`        | The rules of the game, as plain TypeScript that can be tested without a page |
 | `src/render/`       | Drawing with three.js: scenes, cameras, lights and models                    |
 | `src/render/world/` | The [3D world](#the-3d-world) of a map                                       |
-| `src/ui/`           | Menus, buttons and text on top of the scene; so far only the debug overlay   |
+| `src/ui/`           | Menus, buttons and text on the scene; so far a debug overlay and a joystick  |
 | `src/assets/`       | Loading maps, data, images and sound from [`../assets`](#assets)             |
 | `src/app/`          | The entry point, `main.ts`, which connects the other folders to the page     |
+| `src/app/input/`    | Listening to the page for the [controls](#controls)                          |
 | `tools/`            | Scripts for development that are not part of the game                        |
 | `tools/content/`    | Reading and checking the [content data](#content-data) in the tests          |
 
@@ -562,9 +650,9 @@ player has walked.
 `src/ui/`, `src/app/` or `src/assets/`, and must not touch the DOM.** The other
 folders may import from `src/rules/`. For example, `src/rules/world/tilemap.ts`
 says where the map's default spawn is, `src/render/followCamera.ts` works out the
-camera's focus, the point it looks at, and `src/app/main.ts` passes the spawn to
-the camera, moves the focus on every tick and, on every frame, draws with a focus
-between the last two.
+camera's focus, the point it looks at, and `src/app/main.ts` puts the player on
+the spawn, passes the player's position to the camera and moves the focus on every
+tick and, on every frame, draws with a focus between the last two.
 
 `npm run lint` enforces this with the `src/rules/**` block in
 [`eslint.config.js`](eslint.config.js). It catches the DOM through the globals
@@ -572,13 +660,15 @@ between the last two.
 when they come up.
 
 The folders in `src/rules/` have the names of the v1 packages in
-[`../internal`](../internal) that they port, except for `content/`: v1's
-`internal/content` holds its lint, which is in `tools/content/` here.
+[`../internal`](../internal) that they port, except for two. v1's
+`internal/content` holds its lint, which is in `tools/content/` here, and what
+`input/` ports is part of v1's `internal/engine`.
 
 | Folder in `src/rules/` | What it holds                                                |
 | ---------------------- | ------------------------------------------------------------ |
 | `geom/`                | Vectors and rectangles                                       |
 | `entity/`              | The player, villagers, the follower and wild critters        |
+| `input/`               | The commands, and how each device gives them                 |
 | `i18n/`                | The texts in Swedish and English, and switching between them |
 | `inventory/`           | The item catalog                                             |
 | `combat/`              | Enemies, what enemies and pots drop, and what bosses give    |
@@ -586,5 +676,5 @@ The folders in `src/rules/` have the names of the v1 packages in
 | `quest/`               | The quests and their steps                                   |
 | `dialogue/`            | The conversations with villagers                             |
 | `anim/`                | Part sheets, and the rigs that say how a character moves     |
-| `world/`               | The maps: tiles, objects, props, walls and the walkable area |
+| `world/`               | The maps, their walls, and finding the way to a tapped spot  |
 | `content/`             | The helper that the parsers read fields with                 |
