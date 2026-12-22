@@ -41,7 +41,8 @@ export async function loadTalkContent(
   return { catalog, dialogues, quests, warnings };
 }
 
-async function loadCatalog(
+/** Loads the string table of every language. The catalog starts in current. */
+export async function loadCatalog(
   loader: AssetLoader<unknown, unknown>,
   current: Lang,
 ): Promise<Catalog> {

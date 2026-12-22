@@ -38,6 +38,7 @@ import { createHud } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
 import { createScreens } from "../ui/screens";
+import { createStartScreen } from "../ui/startScreen";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import "../ui/ui.css";
 import { createActors } from "./actors";
@@ -55,16 +56,48 @@ import { openSaving, type Place, type Saving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
 import { readMapOverride, readSettings, type Settings } from "./settings";
 import { createTalker } from "./talk";
-import { loadTalkContent, type TalkContent } from "./talkContent";
+import { loadCatalog, loadTalkContent, type TalkContent } from "./talkContent";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
 /** Nothing can hurt the critter yet, so it keeps the petals it starts with. */
 const PETALS = { petals: 3, maxPetals: 3 };
 
+const canvas = document.createElement("canvas");
+const overlay = createOverlay();
+const screens = createScreens(overlay.screens);
+document.body.append(canvas, overlay.root);
+
 try {
   const settings = readSettings(window.location.search);
   const loader = await createBrowserLoader();
+  applyTheme(overlay.root, loader.url);
+  void loadUiFont(loader.url);
+  // Before everything else, because the start button has a text.
+  use(await loadCatalog(loader, settings.lang));
+  const startScreen = createStartScreen({
+    label: t("ui.title.continue"),
+    // Uses what is loaded below: the button cannot be pressed before setReady.
+    onStart() {
+      screens.hide();
+      try {
+        showMap(
+          map,
+          sprites,
+          itemSprites,
+          talkContent,
+          itemCatalog,
+          loader,
+          settings,
+          saving,
+        );
+      } catch (error) {
+        showError(error);
+      }
+    },
+  });
+  screens.show(startScreen);
+
   const saving = openSaving({
     store: openStore(() => window.localStorage),
     mapOverride: readMapOverride(window.location.search),
@@ -86,18 +119,9 @@ try {
     itemCatalog,
     loader.loadImage,
   );
-  showMap(
-    map,
-    sprites,
-    itemSprites,
-    talkContent,
-    itemCatalog,
-    loader,
-    settings,
-    saving,
-  );
+  startScreen.setReady();
 } catch (error) {
-  console.error(error);
+  screens.hide();
   showError(error);
 }
 
@@ -130,6 +154,7 @@ function loadSprites(
 }
 
 function showError(error: unknown) {
+  console.error(error);
   const message = document.createElement("p");
   message.setAttribute("role", "alert");
   message.textContent = error instanceof Error ? error.message : String(error);
@@ -137,21 +162,20 @@ function showError(error: unknown) {
 }
 
 /**
- * Puts the map, with everybody and every item on it, on the page and starts the
- * game loop. The critter starts where saving says, and saving gets every save
- * from then on.
+ * Draws the map, with everybody and every item on it, on the canvas and starts
+ * the game loop. The critter starts where saving says, and saving gets every
+ * save from then on.
  */
 function showMap(
   map: GameMap,
   sprites: readonly CharacterSprite[],
   itemSprites: ItemSprites,
-  { catalog, dialogues, quests, warnings }: TalkContent,
+  { dialogues, quests, warnings }: TalkContent,
   itemCatalog: ItemCatalog,
   loader: AssetLoader<Texture, unknown>,
   settings: Settings,
   saving: Saving,
 ) {
-  use(catalog);
   warnings.forEach((warning) => console.warn(warning));
   // There is no night yet.
   const timeOfDay = (): TimeOfDay => "day";
@@ -174,11 +198,6 @@ function showMap(
     console.warn(`Props without a model are not shown: ${unknown.join(", ")}`);
   }
 
-  const canvas = document.createElement("canvas");
-  const overlay = createOverlay();
-  applyTheme(overlay.root, loader.url);
-  void loadUiFont(loader.url);
-  document.body.append(canvas, overlay.root);
   const renderer = createRenderer(canvas, {
     maxPixelRatio: settings.maxPixelRatio,
   });
@@ -196,7 +215,6 @@ function showMap(
   followCamera.setTarget(toWorld(actors.player.pos));
   followCamera.snap();
 
-  const screens = createScreens(overlay.screens);
   const talker = createTalker({
     dialogues,
     state: session,
