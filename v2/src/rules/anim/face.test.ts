@@ -76,10 +76,15 @@ describe("visibleParts", () => {
 describe("posedTop", () => {
   it.each<{ name: string; poses: PartPose[]; want: number }>([
     {
-      name: "the top corner of a turned part",
+      name: "the left top corner of a part turned clockwise",
       // Turned 45 degrees about the feet, the corner (-5, -10) lands highest,
       // at -(5 + 10) / sqrt(2).
       poses: [part("tail"), { ...part("head"), turn: Math.PI / 4 }],
+      want: -10.606601717798213,
+    },
+    {
+      name: "the right top corner of a part turned the other way",
+      poses: [part("tail"), { ...part("head"), turn: -Math.PI / 4 }],
       want: -10.606601717798213,
     },
     {
