@@ -22,7 +22,7 @@ export interface AssetEntry {
   path: string;
   /** The size in bytes. */
   bytes: number;
-  /** The first 8 hex characters of the SHA-256 of the content. */
+  /** The contentHash of the file. */
   hash: string;
 }
 
@@ -41,9 +41,14 @@ export function collectAssets(assetsDir: string): AssetEntry[] {
         .split(sep)
         .join("/"),
     )
-    .filter((path) => ASSET_ALLOWLIST.some((pattern) => pattern.test(path)))
+    .filter(isAllowlisted)
     .sort((a, b) => (a < b ? -1 : 1))
     .map((path) => describeAsset(assetsDir, path));
+}
+
+/** Tells whether v2 uses the asset with this logical path. */
+export function isAllowlisted(path: string): boolean {
+  return ASSET_ALLOWLIST.some((pattern) => pattern.test(path));
 }
 
 function describeAsset(assetsDir: string, path: string): AssetEntry {
@@ -51,8 +56,13 @@ function describeAsset(assetsDir: string, path: string): AssetEntry {
   return {
     path,
     bytes: content.length,
-    hash: createHash("sha256").update(content).digest("hex").slice(0, 8),
+    hash: contentHash(content),
   };
+}
+
+/** The first 8 hex characters of the SHA-256 of the content. */
+export function contentHash(content: string | Buffer): string {
+  return createHash("sha256").update(content).digest("hex").slice(0, 8);
 }
 
 /**
