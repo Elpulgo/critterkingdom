@@ -6,6 +6,10 @@ const REWRITE_INTERVAL_MS = 500;
 export interface DebugStats {
   framesPerSecond: number;
   frameMs: number;
+  /** From opening the page until the start button could be pressed. */
+  readyMs: number | undefined;
+  /** From the press on the start button until the first frame was drawn. */
+  firstFrameMs: number | undefined;
   drawCalls: number;
   triangles: number;
   /** Textures and geometries that are on the GPU now. */
@@ -55,6 +59,7 @@ export function createDebugOverlay(): DebugOverlay {
       element.textContent = [
         `FPS        ${stats.framesPerSecond.toFixed(0)}`,
         `Frame time ${stats.frameMs.toFixed(1)} ms`,
+        `Start      ready ${milliseconds(stats.readyMs)}, first frame ${milliseconds(stats.firstFrameMs)}`,
         `Draw calls ${stats.drawCalls}`,
         `Triangles  ${stats.triangles}`,
         `Textures   ${stats.textures}`,
@@ -63,4 +68,9 @@ export function createDebugOverlay(): DebugOverlay {
       ].join("\n");
     },
   };
+}
+
+/** A time that is not known yet shows as "-". */
+function milliseconds(ms: number | undefined): string {
+  return `${ms?.toFixed(0) ?? "-"} ms`;
 }

@@ -55,6 +55,7 @@ import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
 import { readMapOverride, readSettings, type Settings } from "./settings";
+import { createStartTimer } from "./startTimer";
 import { createTalker } from "./talk";
 import { loadCatalog, loadTalkContent, type TalkContent } from "./talkContent";
 
@@ -63,6 +64,7 @@ const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 /** Nothing can hurt the critter yet, so it keeps the petals it starts with. */
 const PETALS = { petals: 3, maxPetals: 3 };
 
+const startTimer = createStartTimer();
 const canvas = document.createElement("canvas");
 const overlay = createOverlay();
 const screens = createScreens(overlay.screens);
@@ -79,6 +81,7 @@ try {
     label: t("ui.title.continue"),
     // Uses what is loaded below: the button cannot be pressed before setReady.
     onStart() {
+      startTimer.pressed(performance.now());
       screens.hide();
       try {
         showMap(
@@ -120,6 +123,7 @@ try {
     loader.loadImage,
   );
   startScreen.setReady();
+  startTimer.ready(performance.now());
 } catch (error) {
   screens.hide();
   showError(error);
@@ -401,6 +405,7 @@ function showMap(
     hud.showBubble(head);
     hud.showArrow(arrow);
     renderer.render(scene, followCamera.camera);
+    startTimer.firstFrame(performance.now());
     joystick?.update(input.pad());
   }
 
@@ -492,6 +497,7 @@ function showDebugOverlay(renderer: Renderer, inputStats: InputStats) {
     const { render, memory } = renderer.info;
     overlay.update(nowMs, {
       ...frameMeter.read(),
+      ...startTimer.read(),
       drawCalls: render.calls,
       triangles: render.triangles,
       textures: memory.textures,
