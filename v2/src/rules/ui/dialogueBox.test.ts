@@ -1,0 +1,161 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { parseDialogue } from "../dialogue/dialogue";
+import { startDialogue } from "../dialogue/runner";
+import { parseQuest } from "../quest/definition";
+import { talkRules } from "../session/talkRules";
+import type { InitialTalkState } from "../session/talkState";
+import { createTalkState } from "../session/talkState";
+import type { DialogueInput } from "./dialogueBox";
+import { DialogueBox } from "./dialogueBox";
+
+/** Reads one of the game's own data files, such as "quests/berry_pie". */
+function shipped(name: string): unknown {
+  const file = new URL(`../../../../assets/data/${name}.json`, import.meta.url);
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+const quests = [
+  "sleepy_tree",
+  "berry_pie",
+  "slimes_in_the_berry_patch",
+  "missing_hat",
+  "fix_bridge",
+].map((id) => parseQuest(shipped(`quests/${id}`)));
+
+/**
+ * Opens the box on the villager's shipped conversation. Every string-table key
+ * is shown as itself, so a test can tell which line is up.
+ */
+function open(npc: string, initial?: InitialTalkState) {
+  const state = createTalkState(quests, initial);
+  const rules = talkRules(state, () => "day");
+  const runner = startDialogue(
+    parseDialogue(shipped(`dialogue/${npc}`)),
+    rules,
+    rules,
+  );
+  return { box: new DialogueBox(runner, npc, (key) => key), state };
+}
+
+const nothing: DialogueInput = { press: false, moveX: 0 };
+const press: DialogueInput = { press: true, moveX: 0 };
+
+/** Runs one tick with the input in. */
+function step(box: DialogueBox, input: DialogueInput): void {
+  box.update(1 / 60, input);
+}
+
+const choiceTexts = (box: DialogueBox) => box.choices().map(({ text }) => text);
+
+describe("DialogueBox", () => {
+  it("shows a typing line at once on a press, and moves on with the next", () => {
+    const { box } = open("mayor_owl", {
+      quests: { sleepy_tree: { status: "done" } },
+    });
+    step(box, nothing);
+    expect(box.text()).not.toBe("mayor.tree.done.1");
+
+    step(box, press);
+    expect(box.text()).toBe("mayor.tree.done.1");
+
+    step(box, press);
+    expect(box.text()).not.toBe("mayor.tree.done.2");
+    step(box, press);
+    expect(box.text()).toBe("mayor.tree.done.2");
+    expect(box.done()).toBe(false);
+
+    step(box, press);
+    expect(box.done()).toBe(true);
+  });
+
+  /**
+   * Presses the baker's chatter up to its yes/no question, with its buttons
+   * showing. With two side quests active the baker has no quest to offer.
+   */
+  function question(): DialogueBox {
+    const { box } = open("baker_badger", {
+      quests: {
+        missing_hat: { status: "active" },
+        fix_bridge: { status: "active" },
+      },
+    });
+    step(box, press); // shows baker.chat.1
+    expect(box.face()).toBe("happy");
+    step(box, press); // moves on to baker.chat.2, the question
+    expect(box.face()).toBe("neutral");
+    expect(box.choices()).toEqual([]);
+    step(box, press); // shows the question and its buttons
+    expect(box.text()).toBe("baker.chat.2");
+    expect(choiceTexts(box)).toEqual(["ui.yes", "ui.no"]);
+    return box;
+  }
+
+  it("keeps a question up until a button is picked", () => {
+    const box = question();
+
+    step(box, press);
+    step(box, press);
+
+    expect(box.text()).toBe("baker.chat.2");
+    expect(choiceTexts(box)).toEqual(["ui.yes", "ui.no"]);
+    expect(box.highlighted()).toBeUndefined();
+  });
+
+  it.each<{ name: string; inputs: DialogueInput[]; reply: string }>([
+    {
+      name: "a tap on the second button takes the second choice's goto",
+      inputs: [{ press: false, moveX: 0, pick: 1 }],
+      reply: "baker.no.1",
+    },
+    {
+      name: "paw after moving right takes the second choice's goto",
+      inputs: [{ press: false, moveX: 1 }, press],
+      reply: "baker.no.1",
+    },
+    {
+      name: "paw after moving left takes the first choice's goto",
+      inputs: [{ press: false, moveX: -1 }, press],
+      reply: "baker.yes.1",
+    },
+  ])("$name", ({ inputs, reply }) => {
+    const box = question();
+
+    for (const input of inputs) {
+      step(box, input);
+    }
+    step(box, press); // shows the reply
+
+    expect(box.text()).toBe(reply);
+    expect(box.choices()).toEqual([]);
+  });
+
+  it("highlights the button that a direction points at, until another one does", () => {
+    const box = question();
+
+    step(box, { press: false, moveX: 1 });
+    step(box, nothing);
+    expect(box.highlighted()).toBe(1);
+
+    step(box, { press: false, moveX: -1 });
+    expect(box.highlighted()).toBe(0);
+  });
+
+  it("passes on a failing action and stays on the question", () => {
+    const { box, state } = open("baker_badger");
+    for (let i = 0; i < 3; i++) {
+      step(box, press); // to the end of baker.pie.offer.2, the question
+    }
+    // No room is left for the pie quest that yes starts.
+    state.startQuest("missing_hat");
+    state.startQuest("fix_bridge");
+
+    expect(() => step(box, { press: false, moveX: 0, pick: 0 })).toThrow(
+      "too many active side quests",
+    );
+
+    expect(box.done()).toBe(false);
+    expect(box.text()).toBe("baker.pie.offer.2");
+    expect(choiceTexts(box)).toEqual(["ui.yes", "ui.later"]);
+  });
+});
