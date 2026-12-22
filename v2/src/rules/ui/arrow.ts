@@ -61,6 +61,10 @@ export function placeArrow(view: Rect, target: Vec, margin: number): Arrow {
  * goes before right, left and up. A moved arrow points straight at the target
  * and no longer hovers. An arrow that is clear of every rectangle, or that has
  * no way out, stays as it is.
+ *
+ * It leaves one rectangle at a time and does not look ahead. In a stack nearly
+ * as high as the inset view it can go up and down between two of them and end
+ * under one; give such a stack as one rectangle.
  */
 export function avoidRects(
   arrow: Arrow,
@@ -73,8 +77,8 @@ export function avoidRects(
   const inset = insetView(view, margin);
   const reaches = keepOut.map((rect) => rect.inset(-radius));
   let pos = arrow.pos;
-  // Each step leaves one rectangle; this many are enough to walk out of a stack
-  // of them, and the arrow cannot go back and forth forever.
+  // Each step leaves one rectangle. The limit gives room to walk out of a stack
+  // of them, and stops an arrow that goes back and forth between two.
   for (let step = 0; step <= 4 * keepOut.length; step++) {
     const reach = reaches.find((rect) => strictlyInside(rect, pos));
     const exit = reach && shortestExit(reach, pos, inset);
