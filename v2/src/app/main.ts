@@ -22,6 +22,11 @@ import { worldCommands } from "../rules/input/commands";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
 import { createSession } from "../rules/session/session";
 import { TICKS_PER_SECOND } from "../rules/tick";
+import {
+  sameTrackerRows,
+  type TrackerRow,
+  trackerRows,
+} from "../rules/ui/tracker";
 import { toWorld } from "../rules/world/space";
 import { groundPoint, pickTarget } from "../rules/world/tapPick";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
@@ -244,6 +249,18 @@ function showMap(
     overlay.root,
   );
 
+  let shownQuests: readonly TrackerRow[] = [];
+  /** Brings the quest tracker up to date with the session. */
+  function showQuests() {
+    // Asked for instead of told: the session's onChange leaves out a quest that
+    // was just started.
+    const rows = trackerRows(session.questEntries());
+    if (!sameTrackerRows(rows, shownQuests)) {
+      hud.showQuests(rows);
+      shownQuests = rows;
+    }
+  }
+
   const joystick = settings.touchPad ? createJoystick() : undefined;
   if (joystick) {
     document.body.append(joystick.element);
@@ -301,6 +318,7 @@ function showMap(
     undrawnSeconds = 0;
     itemSprites.update(items.shown);
     hud.showBubble(pawTargetHead());
+    showQuests();
     renderer.render(scene, followCamera.camera);
     joystick?.update(input.pad());
   }

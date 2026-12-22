@@ -1,7 +1,7 @@
 import type { TimeOfDay } from "../critter/species";
 import type { Catalog } from "../inventory/catalog";
 import type { Quest, Reward } from "../quest/definition";
-import type { Change } from "../quest/log";
+import type { Change, Entry } from "../quest/log";
 import { restoreQuestLog } from "../quest/state";
 import type { InitialTalkState, TalkState } from "./talkState";
 
@@ -43,6 +43,8 @@ export interface Session extends TalkState {
   talkTo(npc: string): void;
   /** The player enters the area with this id. */
   enterArea(id: string): void;
+  /** Where every quest stands, in definition order. */
+  questEntries(): Entry[];
   /** The ids of the unlocked stickers, in the order they were unlocked. */
   stickers(): string[];
   /**
@@ -160,6 +162,7 @@ export function createSession(
     enterArea(id) {
       report(log.handle({ kind: "entered_area", id }));
     },
+    questEntries: () => log.entries(),
     stickers: () => [...stickers],
     onChange(listener) {
       listeners.push(listener);
