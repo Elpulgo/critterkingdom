@@ -22,6 +22,15 @@ describe("src/rules boundary", () => {
     );
   });
 
+  it("rejects the asset loader in rules code", async () => {
+    expect(
+      await brokenLintRules(
+        "src/rules/probe.ts",
+        'import { createAssetLoader } from "../assets/loader";\ncreateAssetLoader;\n',
+      ),
+    ).toContain("no-restricted-imports");
+  });
+
   it("rejects reading the DOM in rules code", async () => {
     expect(
       await brokenLintRules("src/rules/probe.ts", "document.title;\n"),

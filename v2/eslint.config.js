@@ -19,9 +19,9 @@ export default defineConfig(
               message: "src/rules/ must not use three.js; draw in src/render/.",
             },
             {
-              regex: "^\\.{0,2}/(.*/)?(render|ui|app)(/|$)",
+              regex: "^\\.{0,2}/(.*/)?(render|ui|app|assets)(/|$)",
               message:
-                "src/rules/ must not import from src/render/, src/ui/ or src/app/.",
+                "src/rules/ must not import from src/render/, src/ui/, src/app/ or src/assets/.",
             },
           ],
         },
