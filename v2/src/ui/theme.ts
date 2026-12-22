@@ -2,7 +2,7 @@ import type { AssetLoader } from "../assets/loader";
 import { PALETTE } from "../render/palette";
 
 /** Tells where the browser can fetch an asset. */
-type AssetUrl = AssetLoader<unknown, unknown>["url"];
+export type AssetUrl = AssetLoader<unknown, unknown>["url"];
 
 /** The pictures ui.css draws with: sprites/ui/<name>.png as --img-<name>. */
 const PICTURES = ["panel", "button", "button_pressed", "paw_button"];

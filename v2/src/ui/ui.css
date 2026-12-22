@@ -54,3 +54,46 @@
 .button:active {
   border-image-source: var(--img-button-pressed);
 }
+
+/* The HUD. hud.ts sets the place and the size of each part. */
+.hud-petals,
+.hud-tracker,
+.hud-button {
+  position: absolute;
+}
+
+.hud-petals {
+  display: flex;
+  /* The row is as wide as the petals and the gaps between them. */
+  justify-content: space-between;
+}
+
+.hud-petals img {
+  height: 100%;
+  aspect-ratio: 1;
+}
+
+.hud-button {
+  /* Centres the picture, also where it reaches over the border. */
+  display: grid;
+  place-content: center;
+  pointer-events: auto;
+  /* As on the canvas in index.html: no zoom, selection or long-press menu. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.hud-button img {
+  width: 48px;
+  height: 48px;
+  /* A long press or a drag is on the button, not on a picture to save. */
+  pointer-events: none;
+}
+
+.hud-paw {
+  padding: 0;
+  border: 0;
+  background: var(--img-paw-button) center / 100% 100% no-repeat;
+}
