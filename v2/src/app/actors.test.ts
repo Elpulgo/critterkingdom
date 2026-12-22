@@ -1,9 +1,13 @@
 import { expect, it } from "vitest";
 import { Vec } from "../rules/geom/geom";
 import type { Commands } from "../rules/input/commands";
+import { parseCatalog } from "../rules/inventory/catalog";
+import { parseQuest } from "../rules/quest/definition";
 import type { Rng } from "../rules/random";
+import { createSession } from "../rules/session/session";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { type Actors, createActors } from "./actors";
+import { sessionItems } from "./sessionItems";
 
 const TICK = 1 / 60;
 
@@ -262,4 +266,133 @@ it.each([
   const actors = createActors(field([spawnAt(4, row)], 2), rng);
 
   expect(actors.states(1)[0].position).toEqual({ x: 4, y: height, z: row });
+});
+
+function itemAt(
+  col: number,
+  row: number,
+  { id = 4, item = "berry", quest = "" } = {},
+) {
+  const properties = [
+    { name: "item_id", type: "string", value: item },
+    { name: "quest", type: "string", value: quest },
+  ];
+  return { id, type: "item", x: col * 128, y: row * 128, properties };
+}
+
+/**
+ * A new session that knows berries and planks, and the quest "pie" for one of
+ * each, in that order. It keeps the items of the field.
+ */
+function newSession() {
+  const item = (id: string) => ({ id, name: { en: id, sv: id }, icon: id });
+  const collect = (id: string) => ({ type: "collect", item: id, count: 1 });
+  const session = createSession(
+    [parseQuest({ id: "pie", steps: [collect("berry"), collect("plank")] })],
+    parseCatalog([item("berry"), item("plank")]),
+  );
+  return { session, items: sessionItems(session, "field") };
+}
+
+const RIGHT: Commands = { ...NO_COMMANDS, move: new Vec(1, 0) };
+const LEFT: Commands = { ...NO_COMMANDS, move: new Vec(-1, 0) };
+
+it("picks up an item once, when the fox comes within half a unit of it", () => {
+  const { session, items } = newSession();
+  const map = field([spawnAt(4, 6), itemAt(6, 6)]);
+  const actors = createActors(map, rng, { items });
+
+  // At 0.075 units a tick: 0.575 units from the berry, and then 0.425.
+  run(actors, 19, RIGHT);
+  expect(session.itemCount("berry")).toBe(0);
+  run(actors, 2, RIGHT);
+  expect(session.itemCount("berry")).toBe(1);
+
+  run(actors, 30, RIGHT);
+  run(actors, 30, LEFT);
+  expect(session.itemCount("berry")).toBe(1);
+  expect(actors.tapTargets).toEqual([]);
+});
+
+it("picks up items that lie together in the order of the map", () => {
+  const { session, items } = newSession();
+  session.startQuest("pie");
+  const map = field([
+    spawnAt(4, 6),
+    itemAt(4.2, 6, { id: 5, item: "berry" }),
+    itemAt(4, 6, { id: 4, item: "plank" }),
+  ]);
+
+  run(createActors(map, rng, { items }), 1);
+
+  // The plank only counts after the berry.
+  expect(session.questStatus("pie")).toBe("done");
+});
+
+it.each([
+  { name: "of a quest that is not active", given: true },
+  { name: "on a map played without items", given: false },
+])("walks past an item $name, and swings at it on paw", ({ given }) => {
+  const { session, items } = newSession();
+  const map = field([
+    spawnAt(4, 6),
+    itemAt(5, 6, { quest: given ? "pie" : "" }),
+  ]);
+  const actors = createActors(map, rng, given ? { items } : {});
+
+  expect(actors.tapTargets).toEqual([]);
+  // One tick to face the item.
+  run(actors, 1, RIGHT);
+  run(actors, 1, PAW);
+  expect(actors.player.swinging()).toBe(true);
+
+  run(actors, 60, RIGHT);
+  expect(actors.player.pos.x).toBeGreaterThan(6);
+  expect(session.itemCount("berry")).toBe(0);
+});
+
+// The fox faces down when it arrives on a map.
+it("picks up the item in front of the fox on paw, instead of swinging the stick", () => {
+  const { session, items } = newSession();
+  const map = field([spawnAt(6, 3.5), itemAt(6, 4.5)]);
+  const actors = createActors(map, rng, { items });
+
+  expect(run(actors, 1, PAW)).toEqual([]);
+
+  expect(session.itemCount("berry")).toBe(1);
+  expect(actors.player.swinging()).toBe(false);
+});
+
+it("talks on paw to a villager in front of the fox, even with an item nearer", () => {
+  const { session, items } = newSession();
+  const map = field([spawnAt(6, 3.5), itemAt(6, 4.5), owl]);
+  const actors = createActors(map, rng, { items });
+
+  expect(run(actors, 1, PAW)).toEqual(["mayor_owl"]);
+
+  expect(session.itemCount("berry")).toBe(0);
+});
+
+it("walks the fox to a tapped item and picks it up on arrival", () => {
+  const { session, items } = newSession();
+  const map = field([spawnAt(1, 5), itemAt(6, 5), { ...owl, y: 8 * 128 }]);
+  const actors = createActors(map, rng, { items });
+  expect(actors.tapTargets).toMatchObject([
+    { id: "mayor_owl", kind: "villager" },
+    { id: "berry", kind: "item", pos: { x: 6, y: 5 } },
+  ]);
+  const target = actors.tapTargets[1];
+
+  // 3.5 units to go until the berry is in reach, at 0.075 units a tick.
+  const pointer = { point: target.pos, target };
+  run(actors, 1, { ...NO_COMMANDS, pointer });
+  run(actors, 45);
+  expect(session.itemCount("berry")).toBe(0);
+  expect(run(actors, 3)).toEqual([]);
+
+  expect(session.itemCount("berry")).toBe(1);
+  expect(actors.states(1)[0]).toMatchObject({
+    facing: "right",
+    walking: false,
+  });
 });

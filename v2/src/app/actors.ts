@@ -1,12 +1,13 @@
 import { feetBox } from "../rules/entity/body";
 import type { Facing } from "../rules/entity/facing";
-import { pickInteractable } from "../rules/entity/interact";
+import { PICKUP_REACH, pickInteractable } from "../rules/entity/interact";
 import { Npc } from "../rules/entity/npc";
 import { Player } from "../rules/entity/player";
 import { type Rect, Vec } from "../rules/geom/geom";
 import type { Commands, TapTarget } from "../rules/input/commands";
 import type { Rng } from "../rules/random";
 import { cellRange, type Grid } from "../rules/world/collision";
+import type { ItemSpawn } from "../rules/world/markers";
 import { PointerWalk } from "../rules/world/pointerWalk";
 import { toWorld, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
@@ -24,16 +25,20 @@ export interface ActorState {
 /** The critter that the child plays and the villagers of one map. */
 export interface Actors {
   readonly player: Player;
-  /** Whom a tap can pick: the villagers, wherever they have wandered to. */
+  /**
+   * What a tap can pick: the villagers in the order of the map, wherever they
+   * have wandered to, and after them the items that are shown now.
+   */
   readonly tapTargets: readonly TapTarget[];
   /**
    * The villager that paw would talk to now, right in front of the critter.
-   * Without one, paw swings the stick. The demo walk hears no paw, so it never
-   * has one.
+   * Without one, paw picks up the item in front, or else swings the stick. The
+   * demo walk hears no paw, so it never has one.
    */
   pawTarget(): TapTarget | undefined;
   /**
-   * Runs one tick, in which the critter does what the player asks for. Returns
+   * Runs one tick, in which the critter does what the player asks for and picks
+   * up every shown item that it then stands on, in the order of the map. Returns
    * the id of the villager that it starts to talk to on this tick, by paw or by
    * arriving at the villager that was tapped.
    */
@@ -43,6 +48,14 @@ export interface Actors {
    * critter first, then the villagers in the order of the map.
    */
   states(alpha: number): ActorState[];
+}
+
+/** Which of the map's items lie there, and who gets the ones picked up. */
+export interface ActorItems {
+  /** Whether the item lies on the map now. It is asked again on every tick. */
+  shown(spawn: ItemSpawn): boolean;
+  /** Takes a shown item that the critter picks up. From then on it is not shown. */
+  pick(spawn: ItemSpawn): void;
 }
 
 export interface ActorsOptions {
@@ -57,6 +70,8 @@ export interface ActorsOptions {
    * the player asks for.
    */
   readonly demoWalk?: boolean;
+  /** Without it, the map's items are not there. */
+  readonly items?: ActorItems;
 }
 
 /**
@@ -80,7 +95,7 @@ const NOWHERE = new Vec(0, 0);
 export function createActors(
   map: GameMap,
   rng: Rng,
-  { start: wantedStart, demoWalk = false }: ActorsOptions = {},
+  { start: wantedStart, demoWalk = false, items }: ActorsOptions = {},
 ): Actors {
   const walls = standingWalls(map);
   const mapArea = walkableArea(map);
@@ -97,13 +112,40 @@ export function createActors(
     return villager;
   });
 
-  const tapTargets = villagers.map((villager): TapTarget => ({
+  const villagerTargets = villagers.map((villager): TapTarget => ({
     id: villager.id,
     kind: "villager",
     get pos() {
       return villager.pos;
     },
   }));
+
+  /** Every item of the map, shown or not, with what a tap on it picks. */
+  const mapItems = map.items.map((spawn) => {
+    const target: TapTarget = {
+      id: spawn.itemId,
+      kind: "item",
+      pos: spawn.pos,
+    };
+    return { spawn, target };
+  });
+  const shownItems = () =>
+    mapItems.filter(({ spawn }) => items?.shown(spawn) ?? false);
+
+  /** Picks up the item, unless it is no longer shown. */
+  function pickUp(spawn: ItemSpawn) {
+    if (items?.shown(spawn)) {
+      items.pick(spawn);
+    }
+  }
+
+  function pickUpUnderfoot() {
+    for (const spawn of map.items) {
+      if (spawn.pos.sub(player.pos).len() <= PICKUP_REACH) {
+        pickUp(spawn);
+      }
+    }
+  }
 
   const everybody = [player, ...villagers];
   /** Where everybody was a tick ago, in the same order. */
@@ -130,33 +172,56 @@ export function createActors(
       player.facing,
       villagers.map(({ pos }) => pos),
     );
-    return picked === undefined ? undefined : tapTargets[picked];
+    return picked === undefined ? undefined : villagerTargets[picked];
+  }
+
+  /** The shown item that paw would pick up when no villager is in front. */
+  function itemInFront(): ItemSpawn | undefined {
+    const candidates = shownItems();
+    const picked = pickInteractable(
+      player.pos,
+      player.facing,
+      candidates.map(({ spawn }) => spawn.pos),
+    );
+    return picked === undefined ? undefined : candidates[picked].spawn;
   }
 
   const pointerWalk = new PointerWalk();
   /**
-   * Lets the critter walk, talk or swing as the player asks for, and returns
-   * the villager that it starts to talk to.
+   * Lets the critter walk, talk, pick up an item or swing as the player asks
+   * for, and returns the villager that it starts to talk to.
    */
   function obey(commands: Commands): TapTarget | undefined {
     const reached = pointerWalk.steer(player, commands, walls, mapArea);
+    const reachedItem = mapItems.find(({ target }) => target === reached);
+    if (reachedItem) {
+      pickUp(reachedItem.spawn);
+      return undefined;
+    }
     if (reached || !commands.paw) {
       return reached;
     }
-    const inFront = pawTarget();
-    if (inFront) {
+    const villager = pawTarget();
+    if (villager) {
       // It would walk on during the conversation, away from the villager.
       player.walkAlong([]);
+      return villager;
+    }
+    const item = itemInFront();
+    if (item) {
+      pickUp(item);
     } else {
       // Along the way the critter faces.
       player.swing(NOWHERE);
     }
-    return inFront;
+    return undefined;
   }
 
   return {
     player,
-    tapTargets,
+    get tapTargets() {
+      return [...villagerTargets, ...shownItems().map(({ target }) => target)];
+    },
     pawTarget,
     update(dtSeconds, commands) {
       previous = everybody.map(({ pos }) => pos);
@@ -170,6 +235,7 @@ export function createActors(
       }
       player.update(dtSeconds, move, mapArea);
       villagers.forEach((villager) => villager.update(dtSeconds, player.pos));
+      pickUpUnderfoot();
       return talkTo?.id;
     },
     states(alpha) {
