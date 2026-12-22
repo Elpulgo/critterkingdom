@@ -8,7 +8,7 @@ async function brokenLintRules(filePath: string, source: string) {
 }
 
 describe("src/rules boundary", () => {
-  const importsThree = 'import * as THREE from "three";\nTHREE.warn("");\n';
+  const importsThree = "import * as THREE from 'three';\nTHREE.warn('');\n";
 
   it("rejects three.js in rules code", async () => {
     expect(await brokenLintRules("src/rules/probe.ts", importsThree)).toEqual([
