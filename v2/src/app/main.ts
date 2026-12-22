@@ -14,6 +14,7 @@ import { groundPoint, pickTarget } from "../rules/world/tapPick";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { standingWalls, walkableArea } from "../rules/world/walls";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
+import { createHud } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
 import { applyTheme, loadUiFont } from "../ui/theme";
@@ -113,6 +114,19 @@ function showMap(map: GameMap, loader: Loader) {
     },
     touchPad: settings.touchPad,
   });
+  const hud = createHud({
+    url: loader.url,
+    onPaw: () => input.press("paw"),
+    onBackpack: () => input.press("backpack"),
+  });
+  // Nothing can hurt the critter yet, so it keeps the petals it starts with.
+  hud.update({ petals: 3, maxPetals: 3 });
+  overlay.hud.append(hud.element);
+  // Also reports the size once at the start, before the first frame is shown.
+  new ResizeObserver(([{ contentRect }]) => hud.resize(contentRect)).observe(
+    overlay.root,
+  );
+
   const joystick = settings.touchPad ? createJoystick() : undefined;
   if (joystick) {
     document.body.append(joystick.element);
