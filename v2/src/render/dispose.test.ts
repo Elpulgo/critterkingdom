@@ -1,8 +1,6 @@
 import {
   BoxGeometry,
-  type BufferGeometry,
   Group,
-  type Material,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -14,7 +12,9 @@ import { expect, it } from "vitest";
 import { disposeObject3D } from "./dispose";
 
 /** Counts the events that make three.js free the resource on the GPU. */
-function countDisposals(resource: BufferGeometry | Material | Texture) {
+function countDisposals(resource: {
+  addEventListener(type: "dispose", listener: () => void): void;
+}) {
   const count = { disposals: 0 };
   resource.addEventListener("dispose", () => count.disposals++);
   return count;
