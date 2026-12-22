@@ -240,10 +240,60 @@ is wrong. The parsers are as strict as v1's, except that they cannot see
 | `data/strings/*.json`                 | `parseTable` in [`i18n/i18n.ts`](src/rules/i18n/i18n.ts)                    |
 | `critters.json`                       | `parseSpecies` in [`critter/species.ts`](src/rules/critter/species.ts)      |
 | `sprites/*/*/*.json`, the part sheets | `parseLayout` in [`anim/layout.ts`](src/rules/anim/layout.ts)               |
+| `maps/*.tmj`                          | `parseMap` in [`world/tilemap.ts`](src/rules/world/tilemap.ts)              |
 
 They read their fields with the helper in
 [`src/rules/content/fields.ts`](src/rules/content/fields.ts). The game itself
 does not use the parsers yet; for now only the tests do.
+
+### Maps
+
+`parseMap` turns a Tiled map into a `GameMap`: its tiles, the cells that are
+solid, what the `objects` layer marks (spawns, warps, villagers, rooms, puzzle
+pieces and so on) and the props. The [Maps](../README.md#maps) section of the root
+README lists the objects and their properties. `parseMap` throws an error on a map
+that is broken in itself, such as one with a warp that has no `target_map`.
+
+**Units.** One tile is one world unit. `parseMap` divides Tiled's pixels by 128,
+the size of a tile, so an object at (256, 384) in Tiled is at (2, 3) in the model.
+
+**Axes.** The model is a flat floor plan, as in Tiled: x grows to the right and y
+grows down the map. `toWorld(p, height)` in
+[`world/space.ts`](src/rules/world/space.ts) turns a point on it into three.js
+axes: x stays x, y becomes z, and the height, 0 if left out, becomes y. Use it
+wherever a position goes from the map to the scene, so that the axes are decided
+in one place.
+
+These custom properties are for 3D only. They are all optional, no shipped map
+sets them yet, and v1 ignores them:
+
+| Property   | Type           | Default | Set it on                               | Meaning                                                                      |
+| ---------- | -------------- | ------- | --------------------------------------- | ---------------------------------------------------------------------------- |
+| `height`   | number         | 0       | A tile of a tileset, or a `height_area` | How far the top of the cell is above the ground plane, in world units        |
+| `rotation` | number         | 0       | An object in the `props` layer          | The turn around the vertical axis, in degrees clockwise seen from above      |
+| `scale`    | number above 0 | 1       | An object in the `props` layer          | How many times its usual size the prop is                                    |
+| `model`    | string         | `""`    | An object in the `props` layer          | The model to show; `""` leaves the choice to the prop's kind, such as `tree` |
+
+A `height_area` is a rectangle of that type in the `objects` layer. It raises
+every cell it overlaps, and must have a size and a `height`. Where several heights
+meet on a cell, `GameMap.heightAt(col, row)` gives the largest. The `rotation`
+here is a custom property: Tiled's own Rotation field is ignored. A value of the
+wrong type or out of range is an error, not the default.
+
+[`shippedMaps.test.ts`](tools/content/shippedMaps.test.ts) parses every map in
+`../assets/maps` and compares their names with a list, so add a new map to that
+list. It also expects that no map sets the properties above; change that test when
+the first one does.
+
+The same test checks that the village has the spawns and solid cells that v1 gives
+it. v1's side is in
+[`v2_village.json`](../internal/world/testdata/v2_village.json), which a Go test
+writes. After moving a spawn or a wall in the village, refresh the file from the
+root folder, which needs Go:
+
+```sh
+go test ./internal/world -run TestV2VillageFile -update
+```
 
 ### How the real files are checked
 
@@ -251,7 +301,8 @@ does not use the parsers yet; for now only the tests do.
 code for that is in `tools/content/`:
 
 - [`readContent.ts`](tools/content/readContent.ts) reads every data file, map and
-  part sheet. It stops at the first one that is missing or broken.
+  part sheet. It stops at the first one that is missing or broken. Of a map it
+  only takes the villagers; `shippedMaps.test.ts` parses the [whole map](#maps).
 - [`lint.ts`](tools/content/lint.ts) then checks that the files fit together. For
   example, a quest may only name items, villagers, critters, enemies and maps that
   exist, every critter needs a sticker image, and every text must be in both
@@ -295,8 +346,10 @@ after changing content. They notice mistakes that v2 does not, above all these:
   `weaponDamage` in `internal/combat`, which v2 does not have yet either.
 - **Two nodes with the same id in one dialogue file.** `JSON.parse` keeps only the
   last of them, so v2 never sees the first.
-- **Mistakes inside a map**, such as a warp that leads nowhere. v2 only reads
-  which villagers a map places.
+- **A map that does not fit the other files or its own walls**, such as a warp that
+  leads nowhere, or a spawn or villager on solid ground. v2 rejects a map that is
+  [broken in itself](#maps), but the only thing on it that it compares with other
+  files is the villagers.
 
 The first two are rules of v1's lint. Port each to `lint.ts` together with its
 list.
@@ -340,4 +393,5 @@ The folders in `src/rules/` have the names of the v1 packages in
 | `quest/`               | The quests and their steps                                   |
 | `dialogue/`            | The conversations with villagers                             |
 | `anim/`                | Part sheets, and the rigs that say how a character moves     |
+| `world/`               | The maps: their tiles, solid cells, objects and props        |
 | `content/`             | The helper that the parsers read fields with                 |
