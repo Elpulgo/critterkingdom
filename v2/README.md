@@ -3,7 +3,10 @@
 A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
 [three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). For
 now the game only shows a spinning cube, which proves that the tools work
-together. A separate [test page](#the-test-page) shows the asset loader at work.
+together. Two pages for developers stand beside it: the
+[test page](#the-test-page) shows the asset loader at work, and the
+[memory test page](#the-memory-test-page) checks that leaving a map frees its
+GPU memory.
 
 v1, the Go game in the rest of this repository, stays playable beside v2 until
 v2 can replace it. The two share the content in [`../assets`](../assets) but no
@@ -34,6 +37,100 @@ reload it yourself.
 | `npm run build`   | Checks the types, then writes the finished game to `dist/`           |
 | `npm run preview` | Serves `dist/` as built, so run `npm run build` first                |
 | `npm run size`    | Checks the bundle in `dist/` against the [size budget](#bundle-size) |
+
+## Settings in the URL
+
+There is no settings menu yet. Add these to the address of the game, for example
+`/?debug&dpr=2`; they work in the production build too.
+
+| Setting  | What it does                                      |
+| -------- | ------------------------------------------------- |
+| `?debug` | Shows the debug overlay; `?debug=0` leaves it off |
+| `?dpr=2` | Caps the pixel ratio at 2 instead of 1.5          |
+
+The pixel ratio is how many pixels the game draws per CSS pixel, in each
+direction. It is the screen's own ratio, but never more than the cap. `?dpr=`
+takes a number and keeps it between 0.5 and 3; anything else gives the default,
+which is `DEFAULT_MAX_PIXEL_RATIO` in
+[`src/app/settings.ts`](src/app/settings.ts).
+
+The overlay shows the frame rate, the frame time, the draw calls and triangles
+of the last frame, and how many textures and geometries are on the GPU. The
+frame rate and frame time are averages over the last half second, and the text
+changes at most twice a second.
+
+## Ticks and frames
+
+The rules advance in ticks of one fixed length, 60 a second as in v1
+(`TICKS_PER_SECOND` in [`src/rules/tick.ts`](src/rules/tick.ts)). Drawing
+happens once per frame, at whatever rate the screen and the device manage. A
+frame can fall between two ticks, so the game draws a state between the last two
+ticks: movement looks smooth, and the game runs at the same speed on every
+screen.
+
+[`src/app/gameLoop.ts`](src/app/gameLoop.ts) runs this. It calls `update()` once
+per tick and then `render(alpha)` once per frame, where `alpha` says how far the
+time is into the next tick, from 0 up to 1. One frame adds at most 0.1 seconds,
+so below 10 FPS the game slows down instead of trying to catch up.
+
+### Pausing
+
+The game pauses while its page is hidden or does not have the focus. No frames
+are asked for, so no rules run and nothing is drawn, except that a page that is
+still visible is redrawn when it is resized. The game resumes once the page is
+visible and focused again, and does not catch up on the time in between.
+
+[`src/app/pause.ts`](src/app/pause.ts) does this for a list of targets. The game
+loop is the only one so far, because the game plays no sound yet. When it does,
+pass `audioPauseTarget(context)` as another target in `src/app/main.ts` to pause
+the sound too.
+
+## Performance budget
+
+The players use tablets, and the tablet's GPU is the first limit. Open the game
+with [`?debug`](#settings-in-the-url) to see the overlay that this table refers
+to:
+
+| What                                                                     | Budget                                      | How to read it                                                   |
+| ------------------------------------------------------------------------ | ------------------------------------------- | ---------------------------------------------------------------- |
+| Frame rate on the test iPad (2048 by 1536 screen, model to be filled in) | 60 FPS                                      | `FPS` in the overlay                                             |
+| Draw calls per frame                                                     | At most 100                                 | `Draw calls` in the overlay                                      |
+| Texture memory on the GPU at once                                        | At most 64 MB                               | Add up the textures; the overlay only counts them, as `Textures` |
+| [Bundle size](#bundle-size)                                              | At most 250 000 bytes of gzipped JavaScript | `npm run size`; not in the overlay                               |
+| Pixel ratio cap                                                          | 1.5                                         | Set it with `?dpr=`; not in the overlay                          |
+
+A texture counts as width × height × 4 bytes, however small its file is, so one
+of 1024 by 1024 pixels takes about 4 MB.
+
+These are starting values that nobody has measured on a device yet. Tighten them
+after measuring. Only the bundle size is checked by a command. `npm test` also
+limits [all the PNGs together](#how-the-real-files-are-checked), but it does not
+see what is on the GPU.
+
+### Leaving a map
+
+three.js does not free GPU memory by itself. When the game leaves a map, take
+the map out of the scene and call `disposeObject3D(root)` from
+[`src/render/dispose.ts`](src/render/dispose.ts) on it. That frees every
+geometry, every material and every texture on a material under `root`. It leaves
+alone a texture that is not on a material, such as a scene's background.
+
+Only the copy on the GPU goes. The asset loader keeps its textures, and three.js
+uploads them again when they are next drawn.
+
+### Still to check by hand
+
+These need a real browser or tablet, and none of them has been done yet:
+
+- The game runs at 60 FPS on the test iPad, read with `?debug`. Open it there
+  with `npm run dev -- --host`, as for the memory test page.
+- A hidden tab draws nothing. Start a recording in the performance panel of a
+  desktop browser, then click the page, because the game is also paused while the
+  browser's developer tools have the focus. Switch to another tab for a while and
+  come back. The recording shows no frames while the tab was hidden, and the cube
+  carries on without a jump.
+- The [memory test page](#the-memory-test-page) ends in `PASS`, on the tablet too
+  if possible.
 
 ## Bundle size
 
@@ -103,6 +200,26 @@ Run `npm run dev` and open `/loader-test.html` at the address it prints. The pag
 loads the village, `items.json` and the frog's sprites behind a progress bar,
 then shows a summary, or the error if something fails to load. It is not part of
 the production build.
+
+### The memory test page
+
+This page checks that [leaving a map](#leaving-a-map) frees its GPU memory. Run
+`npm run dev` and open `/memory-test.html` at the address it prints. To open it
+from the tablet, on the same network, run this instead and use the network
+address it prints:
+
+```sh
+npm run dev -- --host
+```
+
+v2 draws no maps yet, so a group of planes stands in for one, each with a
+texture of the frog or of one of the village's villagers. The page draws the
+group once and leaves it, ten times over, and prints how many geometries and
+textures are left on the GPU after each round. It ends in `PASS` when round 10
+leaves as many as round 1 and leaving has freed textures, and otherwise in
+`FAIL`.
+
+It is not part of the production build.
 
 ## Content data
 
@@ -243,7 +360,7 @@ list.
 | ---------------- | ---------------------------------------------------------------------------- |
 | `src/rules/`     | The rules of the game, as plain TypeScript that can be tested without a page |
 | `src/render/`    | Drawing with three.js: scenes, cameras, lights and models                    |
-| `src/ui/`        | Menus, buttons and text on top of the scene; empty so far                    |
+| `src/ui/`        | Menus, buttons and text on top of the scene; so far only the debug overlay   |
 | `src/assets/`    | Loading maps, data, images and sound from [`../assets`](#assets)             |
 | `src/app/`       | The entry point, `main.ts`, which connects the other folders to the page     |
 | `tools/`         | Scripts for development that are not part of the game                        |
@@ -253,7 +370,8 @@ list.
 `src/ui/`, `src/app/` or `src/assets/`, and must not touch the DOM.** The other
 folders may import from `src/rules/`. For example, `src/rules/spin.ts` works out
 the cube's angle, `src/render/cubeScene.ts` draws the cube at an angle, and
-`src/app/main.ts` passes the one to the other on every frame.
+`src/app/main.ts` advances the angle on every tick and, on every frame, passes
+the cube an angle between the last two.
 
 `npm run lint` enforces this with the `src/rules/**` block in
 [`eslint.config.js`](eslint.config.js). It catches the DOM through the globals
