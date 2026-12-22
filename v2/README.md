@@ -178,9 +178,6 @@ root folder, which needs Go:
 go test ./internal/world -run TestV2VillageFile -update
 ```
 
-The names of the village's spawns and the number of its solid cells are also
-written out in `shippedMaps.test.ts`; change them there by hand.
-
 ### How the real files are checked
 
 `npm test` checks the files in `../assets` themselves, not samples of them. The

@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { Vec } from "../../src/rules/geom/geom.ts";
 import { type GameMap, parseMap } from "../../src/rules/world/tilemap.ts";
 import { listFiles } from "../assets/assetList.ts";
 
@@ -53,34 +52,6 @@ describe("the shipped maps", () => {
       "village",
       "woods",
     ]);
-  });
-
-  it("give the village its size and its solid cells", () => {
-    const grid = parseShippedMaps().get("village")!.collision;
-
-    let solidCells = 0;
-    for (let row = 0; row < grid.rows; row++) {
-      for (let col = 0; col < grid.cols; col++) {
-        solidCells += grid.solid(col, row) ? 1 : 0;
-      }
-    }
-    expect({ cols: grid.cols, rows: grid.rows, solidCells }).toEqual({
-      cols: 40,
-      rows: 30,
-      solidCells: 217,
-    });
-  });
-
-  it("give the village its spawns, in the order of the map", () => {
-    const village = parseShippedMaps().get("village")!;
-
-    expect(village.spawns.map((spawn) => spawn.name)).toEqual([
-      "start",
-      "from_house",
-      "from_meadow",
-      "from_roots",
-    ]);
-    expect(village.spawn("start")).toEqual(new Vec(20.5, 19.5));
   });
 
   it("give the village the spawns and the blocked tiles that v1 gives it", () => {
