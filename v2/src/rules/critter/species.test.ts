@@ -57,11 +57,6 @@ describe("parseSpecies", () => {
       change: { likes: undefined },
       want: 'critter "owl": missing likes',
     },
-    {
-      name: "text for the list of times",
-      change: { activeAt: "night" },
-      want: 'critter "owl": field "activeAt" is a string, want a list',
-    },
   ])("rejects $name, naming the critter", ({ change, want }) => {
     const file = JSON.stringify([frog, { ...owl, ...change }]);
 

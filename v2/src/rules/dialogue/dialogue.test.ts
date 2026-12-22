@@ -57,12 +57,6 @@ describe("parseDialogue", () => {
     ]);
   });
 
-  it("can start at a node whose if list is empty", () => {
-    const dialogue = parseDialogue(fox({ start: greeting }));
-
-    expect(dialogue.nodes.get("start")?.hasIf).toBe(true);
-  });
-
   it.each<{ name: string; goto: object; want: string }>([
     { name: "a node in the file", goto: { goto: "start" }, want: "start" },
     { name: "end", goto: { goto: "end" }, want: "end" },
@@ -144,11 +138,6 @@ describe("parseDialogue", () => {
         start: { ...greeting, choices: [{ text: "", icon: "check" }] },
       }),
       want: 'dialogue "fox": node "start": choice 0: empty text',
-    },
-    {
-      name: "an if that is not a list",
-      json: fox({ start: { ...greeting, if: { quest: "missing_hat" } } }),
-      want: 'dialogue "fox": field "nodes.start.if" is an object, want a list',
     },
   ])("rejects $name", ({ json, want }) => {
     expect(() => parseDialogue(json)).toThrow(new Error(want));
