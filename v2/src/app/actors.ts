@@ -1,10 +1,12 @@
+import { feetBox } from "../rules/entity/body";
 import type { Facing } from "../rules/entity/facing";
 import { pickInteractable } from "../rules/entity/interact";
 import { Npc } from "../rules/entity/npc";
 import { Player } from "../rules/entity/player";
-import { Vec } from "../rules/geom/geom";
+import { type Rect, Vec } from "../rules/geom/geom";
 import type { Commands, TapTarget } from "../rules/input/commands";
 import type { Rng } from "../rules/random";
+import { cellRange, type Grid } from "../rules/world/collision";
 import { PointerWalk } from "../rules/world/pointerWalk";
 import { toWorld, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
@@ -45,6 +47,12 @@ export interface Actors {
 
 export interface ActorsOptions {
   /**
+   * Where the critter's feet start, as in a saved game, instead of on the map's
+   * default spawn. Ignored when the critter cannot stand there, because the map
+   * has changed since or a door that was open is closed again.
+   */
+  readonly start?: Vec;
+  /**
    * Makes the critter walk round and round the place where it arrives, whatever
    * the player asks for.
    */
@@ -65,18 +73,21 @@ const DEMO_LOOP: readonly Vec[] = [
 const NOWHERE = new Vec(0, 0);
 
 /**
- * Puts the critter on the map's default spawn, or in the middle of a map
- * without one, and every villager on its own place. The map's walls stop them
- * all, and rng makes the villagers' choices.
+ * Puts the critter on the start position, or else on the map's default spawn,
+ * or in the middle of a map without one, and every villager on its own place.
+ * The map's walls stop them all, and rng makes the villagers' choices.
  */
 export function createActors(
   map: GameMap,
   rng: Rng,
-  { demoWalk = false }: ActorsOptions = {},
+  { start: wantedStart, demoWalk = false }: ActorsOptions = {},
 ): Actors {
   const walls = standingWalls(map);
   const mapArea = walkableArea(map);
-  const start = map.defaultSpawn() ?? new Vec(map.cols / 2, map.rows / 2);
+  const start =
+    wantedStart && canStand(wantedStart, walls, mapArea)
+      ? wantedStart
+      : (map.defaultSpawn() ?? new Vec(map.cols / 2, map.rows / 2));
 
   const player = new Player(start);
   player.walls = walls;
@@ -173,6 +184,22 @@ export function createActors(
       });
     },
   };
+}
+
+/** Whether the critter's feet box at pos is inside the area and in no wall. */
+function canStand(pos: Vec, walls: Grid, area: Rect): boolean {
+  if (!area.contains(pos)) {
+    return false;
+  }
+  const { minCol, minRow, maxCol, maxRow } = cellRange(feetBox(pos));
+  for (let row = minRow; row <= maxRow; row++) {
+    for (let col = minCol; col <= maxCol; col++) {
+      if (walls.solid(col, row)) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 /**

@@ -41,16 +41,22 @@ function isOn(params: URLSearchParams, name: string): boolean {
   return params.has(name) && params.get(name) !== "0";
 }
 
-/** The map the game opens on when the URL does not name another one. */
-const DEFAULT_MAP = "village";
+/** The map the game opens on when neither the URL nor a save names one. */
+export const DEFAULT_MAP = "village";
 
 /**
  * Reads which map to open from the query part of a URL: `?map=woods` opens
- * maps/woods.tmj. A name with anything but a-z, 0-9 and _ is ignored.
+ * maps/woods.tmj. A name with anything but a-z, 0-9 and _ is ignored. Gives
+ * undefined when the URL names no map.
  */
-export function readMapName(search: string): string {
+export function readMapOverride(search: string): string | undefined {
   const name = new URLSearchParams(search).get("map") ?? "";
-  return /^[a-z0-9_]+$/.test(name) ? name : DEFAULT_MAP;
+  return /^[a-z0-9_]+$/.test(name) ? name : undefined;
+}
+
+/** The map to open for the query part of a URL when there is no save. */
+export function readMapName(search: string): string {
+  return readMapOverride(search) ?? DEFAULT_MAP;
 }
 
 function readMaxPixelRatio(value: string | null): number {

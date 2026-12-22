@@ -5,8 +5,9 @@ A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
 now the game shows one map as a lit [3D world](#the-3d-world), with
 [the fox and the map's villagers](#characters) in it and a [HUD](#the-ui-layer)
 over it. You [walk around](#controls) as the fox and [talk](#talking) to the
-villagers, who wander about by themselves. Three pages for developers stand beside
-the game: the [test page](#the-test-page) shows the asset loader at work, the
+villagers, who wander about by themselves. The game continues from its
+[save](#saves) when you open it again. Three pages for developers stand beside the
+game: the [test page](#the-test-page) shows the asset loader at work, the
 [memory test page](#the-memory-test-page) checks that leaving a map frees its GPU
 memory, and the [sprite test page](#the-sprite-test-page) shows the characters and
 their animations.
@@ -14,7 +15,8 @@ their animations.
 v1, the Go game in the rest of this repository, stays playable beside v2 until
 v2 can replace it. The two share the content in [`../assets`](../assets) but no
 code, and nothing here changes how v1 is built or run: see the
-[root README](../README.md) for that.
+[root README](../README.md) for that. v2 can also
+[continue a save from v1](#saves-from-v1).
 
 ## Getting started
 
@@ -48,16 +50,19 @@ There is no settings menu yet. Add these to the address of the game, for example
 
 | Setting      | What it does                                                                                                |
 | ------------ | ----------------------------------------------------------------------------------------------------------- |
-| `?map=woods` | Opens `maps/woods.tmj` instead of the village                                                               |
+| `?map=woods` | Opens `maps/woods.tmj` instead of the saved map, or the village without a save                              |
 | `?debug`     | Shows the debug overlay; `?debug=0` leaves it off                                                           |
 | `?demo=walk` | Makes the fox walk a loop around where it starts, and the controls do nothing; any other value does nothing |
 | `?lang=en`   | Shows the game's texts in English; anything else, or no `?lang=`, gives Swedish, the default                |
 | `?dpr=2`     | Caps the pixel ratio at 2 instead of 1.5                                                                    |
 | `?pad`       | Turns on the [joystick](#the-joystick); `?pad=0` leaves it off                                              |
 
-`?map=` takes the name of a file in `../assets/maps`, without `.tmj`. A name with
-anything but a-z, 0-9 and \_ in it opens the village. If there is no map with the
-name, the page shows an error message instead of the game.
+`?map=` takes the name of a file in `../assets/maps`, without `.tmj`. The fox starts
+at that map's default spawn, and the game still [saves](#saves), so it continues on
+that map when you open it without `?map=` later. A name with anything but a-z, 0-9
+and \_ in it is ignored: the game opens the saved map, or the village without a save.
+If there is no map with the name, the page shows an error message instead of the
+game.
 
 The pixel ratio is how many pixels the game draws per CSS pixel, in each
 direction. It is the screen's own ratio, but never more than the cap. `?dpr=`
@@ -352,6 +357,105 @@ loop is the only one so far, because the game plays no sound yet. When it does,
 pass `audioPauseTarget(context)` as another target in `src/app/main.ts` to pause
 the sound too.
 
+## Saves
+
+The game saves to the browser's `localStorage`, and continues from there when you open
+it again. A save holds:
+
+- the map, and where the critter stands on it
+- the critter (name, species and coat) and the age preset. v2 has no screen to choose
+  them yet and always shows the fox, so it only keeps what the slot already had.
+- the session: the quests, the inventory and the items picked up from the maps. v2
+  does not use it yet (#135), and writes it back unchanged.
+
+**When.** The game saves when its page is hidden, which includes closing the tab,
+reloading and switching to another tab. Save points during play, such as a finished
+quest step, come with #135. They only have to call `markDirty()`, because the game
+loop already calls `flush()` after every [tick](#ticks-and-frames).
+
+**Which slot.** There are three slots, as in v1. The game plays the one that was
+played last, which is `lastSlot` in the device settings, or else slot 1. v2 has no
+title screen to pick a slot on and never writes the device settings, so `lastSlot` can
+only come [from v1](#saves-from-v1), and follows the slot that is played there.
+
+**Where it starts.** The game opens the saved map at the saved position, or the
+village when the slot has no position yet. If the critter cannot stand on the saved
+position, for example because the map has changed, it starts at the map's default
+spawn. [`?map=`](#settings-in-the-url) wins over the saved map and position. It is
+also the way out when the saved map no longer exists, which shows an error message
+instead of the game.
+
+**Keys.** v2 only writes keys that start with `critterkingdom.v2.save.`, never v1's
+`critterkingdom.save.`, so you can play both without one overwriting the other:
+
+| Key                                                              | What it holds                                                                         |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `critterkingdom.v2.save.slot1` to `critterkingdom.v2.save.slot3` | The save in that slot, as JSON                                                        |
+| `critterkingdom.v2.save.slot1-broken` to `…slot3-broken`         | A copy of a save that the game could not read                                         |
+| `critterkingdom.v2.save.settings`                                | The device settings: the language and `lastSlot`. v2 reads it but never writes it yet |
+
+### When saving goes wrong
+
+None of these stops the game or shows the player a message; the console logs why.
+
+- **The save is damaged.** The game copies it unchanged to the slot's `-broken` key,
+  then starts a new game in the slot. If the copy cannot be written, it starts a new
+  game that is not saved, so the damaged save stays where it is.
+- **The save is from a newer version of the game**, or the browser fails to read it.
+  The game starts a new game that is not saved, and leaves the slot alone.
+- **The storage is blocked**, as in some private windows. The game keeps its saves in
+  memory, so they are gone when the page closes, and it does not look for saves from
+  v1.
+- **The storage is full.** The last save that was written stays. The game tries again
+  on every tick until a write succeeds, and logs the problem once until then.
+
+Browsers may delete a site's data when the device runs low on space. After the first
+save that succeeds on a page, the game asks the browser not to, with
+`navigator.storage.persist()`, unless it already has that promise. Firefox shows the
+player a question for this, so the game does not ask before there is something to
+keep. The game works the same when the answer is no, or when the browser cannot be
+asked, as on a page without https.
+
+### Saves from v1
+
+**Decision: v2 loads v1's saves.** The maps, quests and items have the same ids in
+both, so a child can go on in v2 where they were in v1.
+
+- When v2 has nothing under a key, it reads v1's key for the same slot, or for the
+  device settings. As soon as v2 has something there, v2's own is the one it reads,
+  even when it is damaged. What is played in v1 after that does not reach v2.
+- v2 never writes to v1's keys, and a `-broken` copy of a v1 save goes to v2's key
+  too. So v1 goes on from its own save, and does not see what was played in v2.
+- v1's save formats are versions 1 and 2, and v2 writes version 3. The only change
+  from 2 to 3 is that the position is in [tiles](#maps) instead of v1's world pixels,
+  of which a tile has 16.
+- v2 ignores a v1 save in a format above version 2, and v1 device settings above
+  version 1, as if there were none. v1's version 3 would not mean the same as v2's.
+
+This only works when both games are served from the same origin: the same scheme, host
+and port. During development they are not, because `make serve` and `npm run dev` use
+different ports. To try a v1 save there:
+
+1. Close the game in v2 and open `/loader-test.html` from the same address instead. The
+   game itself would save to its own key when you leave it, and v2 would read that.
+2. In the browser's developer tools, copy the value of `critterkingdom.save.slot1` from
+   v1's page to the same key on this page, and delete `critterkingdom.v2.save.slot1` if
+   it is there.
+3. Open the game.
+
+### Where the save code is
+
+| Where                                                                    | What it does                                                                  |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| [`src/rules/save/save.ts`](src/rules/save/save.ts)                       | The save format: `encode` and `decode`                                        |
+| [`src/rules/save/migrate.ts`](src/rules/save/migrate.ts)                 | The step from each older version to the next; a new version needs a step here |
+| [`src/rules/save/playthrough.ts`](src/rules/save/playthrough.ts)         | Loads a slot, and decides whether the game may save to it                     |
+| [`src/rules/save/autosave.ts`](src/rules/save/autosave.ts)               | `markDirty()` and `flush()`                                                   |
+| [`src/rules/save/v1Fallback.ts`](src/rules/save/v1Fallback.ts)           | Reads v1's save where v2 has none                                             |
+| [`src/app/save/localStorageStore.ts`](src/app/save/localStorageStore.ts) | Keeps the saves in `localStorage`, or in memory when that is blocked          |
+| [`src/app/save/persist.ts`](src/app/save/persist.ts)                     | Asks the browser to keep the saves                                            |
+| [`src/app/save/saving.ts`](src/app/save/saving.ts)                       | Opens the slot and saves to it; `main.ts` calls it                            |
+
 ## The 3D world
 
 `createMapScene(map)` in
@@ -480,12 +584,12 @@ These constants set the view. They are starting values, to be tuned on the table
 | `CAMERA_PITCH_DEGREES` | 50    | How steeply it looks down; 90 would be straight down       |
 | `CAMERA_EASE_RATE`     | 6     | How fast it catches up; the higher, the closer it follows  |
 
-The camera follows the player's fox, which starts at the map's default spawn, or in
-the middle of a map without one. `main.ts` passes the fox's position to
-`setTarget()` on every tick. Call `snap()` after that to jump there at once, as when
-entering a map; `main.ts` does so once, at the start. During a
-[conversation](#talking) `main.ts` passes the villager's position instead, without
-`snap()`, so the camera eases there and back.
+The camera follows the player's fox, which starts where [the save](#saves) says, or
+else at the map's default spawn, or in the middle of a map without one. `main.ts`
+passes the fox's position to `setTarget()` on every tick. Call `snap()` after that to
+jump there at once, as when entering a map; `main.ts` does so once, at the start.
+During a [conversation](#talking) `main.ts` passes the villager's position instead,
+without `snap()`, so the camera eases there and back.
 
 ## Performance budget
 
@@ -544,6 +648,9 @@ These need a real browser or tablet, and none of them has been done yet:
   come back. The recording shows no frames while the tab was hidden, and frames
   again after it. Do it once more just after a tap far away: the fox walks on from
   where it was, without a jump.
+- Walk somewhere, close the tab and open the game again: it [continues](#saves) on the
+  same map at the same spot. Do it on the tablet too, also by closing the whole
+  browser.
 - The village and the woods (`?map=woods`) look right and calm on the tablet: the
   colours, the light, the shadows, the fog and the angle of the camera.
 - The fox, its outline and its shadow look at home in the village and the woods, both
@@ -1038,6 +1145,7 @@ sprite in `loadSprites` in `main.ts`, in the same order.
 | `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)             |
 | `src/app/`            | The entry point, `main.ts`, which connects the other folders to the page     |
 | `src/app/input/`      | Listening to the page for the [controls](#controls)                          |
+| `src/app/save/`       | Keeping [saves](#saves) in the browser, and when the game saves              |
 | `tools/`              | Scripts for development that are not part of the game                        |
 | `tools/content/`      | Reading and checking the [content data](#content-data) in the tests          |
 
@@ -1057,7 +1165,8 @@ when they come up.
 The folders in `src/rules/` have the names of the v1 packages in
 [`../internal`](../internal) that they port, except for two. v1's
 `internal/content` holds its lint, which is in `tools/content/` here, and what
-`input/` ports is part of v1's `internal/engine`.
+`input/` ports is part of v1's `internal/engine`. `save/` ports `internal/save` and
+also the slot loading of [`cmd/game/load.go`](../cmd/game/load.go).
 
 | Folder in `src/rules/` | What it holds                                                |
 | ---------------------- | ------------------------------------------------------------ |
@@ -1075,4 +1184,5 @@ The folders in `src/rules/` have the names of the v1 packages in
 | `anim/`                | Part sheets, rigs, and posing a character's parts over time  |
 | `avatar/`              | The coats a critter can have, and recolouring its art        |
 | `world/`               | The maps, their walls, and finding the way to a tapped spot  |
+| `save/`                | The [save](#saves) format, the save slots and the autosaver  |
 | `content/`             | The helper that the parsers read fields with                 |

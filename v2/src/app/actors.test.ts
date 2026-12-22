@@ -114,6 +114,29 @@ it("leaves the fox standing in the middle of a map without a spawn when there is
   ]);
 });
 
+/** A bramble on the cell from (7, 7) to (8, 8), which blocks the way. */
+const bramble = {
+  id: 3,
+  type: "bramble",
+  x: 7 * 128,
+  y: 7 * 128,
+  width: 128,
+  height: 128,
+};
+
+it.each([
+  { name: "at the given position", start: [2.5, 8], at: [2.5, 8] },
+  { name: "right next to a wall", start: [6.625, 8], at: [6.625, 8] },
+  { name: "on the spawn when that is in a wall", start: [6.7, 8], at: [4, 6] },
+  { name: "on the spawn when that is off the map", start: [2, 11], at: [4, 6] },
+])("starts the fox $name", ({ start: [x, y], at }) => {
+  const map = field([spawnAt(4, 6), bramble]);
+
+  const { player } = createActors(map, rng, { start: new Vec(x, y) });
+
+  expect([player.pos.x, player.pos.y]).toEqual(at);
+});
+
 it("walks the fox the way the player steers", () => {
   const actors = createActors(field([spawnAt(4, 6)]), rng);
 
