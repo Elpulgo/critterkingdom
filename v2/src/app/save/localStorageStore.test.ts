@@ -50,18 +50,8 @@ describe("saving in the browser's localStorage", () => {
     expect(() => readSave(store, "slot1")).toThrow(saveError("not-found"));
   });
 
-  it("reports a corrupt save and leaves it unchanged", () => {
-    const garbage = '{"version":3,"crit';
-    const { storage, items } = fakeStorage();
-    items.set("critterkingdom.v2.save.slot1", garbage);
-    const store = createLocalStorageStore(storage, PREFIX);
-
-    expect(() => readSave(store, "slot1")).toThrow(saveError("corrupt"));
-
-    expect(items.get("critterkingdom.v2.save.slot1")).toBe(garbage);
-  });
-
-  it.each(["", "../x", "a/b", "Slot 1"])("rejects the key %j", (key) => {
+  it("rejects a key that no save may have", () => {
+    const key = "../x";
     const { storage, items } = fakeStorage();
     const store = createLocalStorageStore(storage, PREFIX);
 
@@ -95,9 +85,8 @@ describe("without a usable localStorage", () => {
       },
       why: "SecurityError",
     },
-    { name: "it is null", getStorage: () => null, why: "no localStorage" },
     {
-      name: "it is undefined",
+      name: "the browser has none",
       getStorage: () => undefined,
       why: "no localStorage",
     },

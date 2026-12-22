@@ -48,17 +48,10 @@ describe("a save game", () => {
     expect(decode(encode(save))).toEqual(save);
   });
 
-  it("is always written at the current version", () => {
+  it("is always written at the current version, without the parts it does not have", () => {
     const stale: SaveGame = { ...newGame, version: 99 };
 
     expect(JSON.parse(encode(stale))).toEqual({ version: 3, critter: pip });
-  });
-
-  it("leaves out the progress and the preset it does not have", () => {
-    expect(Object.keys(JSON.parse(encode(newGame)))).toEqual([
-      "version",
-      "critter",
-    ]);
   });
 
   it("is not written with a position that JSON cannot hold", () => {

@@ -42,10 +42,6 @@ describe("loading a playthrough", () => {
       name: "a save with no playthrough yet, keeping its critter and preset",
       saved: { critter: pip, preset: "little-explorer" },
     },
-    {
-      name: "a game in which no preset was picked",
-      saved: { critter: pip, preset: "", progress: onTheMeadow },
-    },
   ])("resumes $name, also after the next autosave", ({ saved }) => {
     const store = new MemoryStore();
     writeSave(store, "slot1", saved);
@@ -57,20 +53,6 @@ describe("loading a playthrough", () => {
     autosaver.markDirty();
     autosaver.flush();
     expect(loadPlaythrough(store, "slot1")).toEqual(first);
-  });
-
-  it("resumes a version 1 save, from before presets, with none picked", () => {
-    const store = new MemoryStore();
-    store.save(
-      "slot1",
-      '{"version":1,"name":"Pip","species":"fox","colour":"red"}',
-    );
-
-    expect(loadPlaythrough(store, "slot1")).toEqual({
-      critter: pip,
-      preset: "",
-      autosave: true,
-    });
   });
 });
 

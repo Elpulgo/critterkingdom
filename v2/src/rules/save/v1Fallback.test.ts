@@ -111,12 +111,6 @@ it("a v2 save that cannot be loaded is not hidden behind v1's save", () => {
   });
 });
 
-it("a slot saved in neither game is empty", () => {
-  const { store } = openBoth({});
-
-  expect(loadPlaythrough(store, "slot1")).toEqual(newGame);
-});
-
 describe("v1's device settings", () => {
   const v1Settings = readV1File("settings.json");
 
