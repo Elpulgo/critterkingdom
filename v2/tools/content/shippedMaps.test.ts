@@ -48,4 +48,20 @@ describe("the shipped maps", () => {
       "woods",
     ]);
   });
+
+  it("give the village its size and its solid cells", () => {
+    const grid = parseShippedMaps().get("village")!.collision;
+
+    let solidCells = 0;
+    for (let row = 0; row < grid.rows; row++) {
+      for (let col = 0; col < grid.cols; col++) {
+        solidCells += grid.solid(col, row) ? 1 : 0;
+      }
+    }
+    expect({ cols: grid.cols, rows: grid.rows, solidCells }).toEqual({
+      cols: 40,
+      rows: 30,
+      solidCells: 217,
+    });
+  });
 });
