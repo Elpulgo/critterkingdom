@@ -34,6 +34,16 @@ export type AssetManifest = Record<string, { url: string; bytes: number }>;
  * folder is missing.
  */
 export function collectAssets(assetsDir: string): AssetEntry[] {
+  return listFiles(assetsDir)
+    .filter(isAllowlisted)
+    .map((path) => describeAsset(assetsDir, path));
+}
+
+/**
+ * The logical path of every file under assetsDir, allowlisted or not, in path
+ * order. Throws when the folder is missing.
+ */
+export function listFiles(assetsDir: string): string[] {
   return readdirSync(assetsDir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) =>
@@ -41,9 +51,7 @@ export function collectAssets(assetsDir: string): AssetEntry[] {
         .split(sep)
         .join("/"),
     )
-    .filter(isAllowlisted)
-    .sort((a, b) => (a < b ? -1 : 1))
-    .map((path) => describeAsset(assetsDir, path));
+    .sort((a, b) => (a < b ? -1 : 1));
 }
 
 /** Tells whether v2 uses the asset with this logical path. */
