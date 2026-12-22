@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { parseQuest } from "./definition";
-import type { Quest } from "./definition";
+import type { Quest, Step } from "./definition";
 import { createQuestLog } from "./log";
 import type { Change, QuestEvent, QuestProgress, QuestStatus } from "./log";
+
+type CountedEvent = Extract<
+  QuestEvent,
+  { kind: "item_collected" | "item_delivered" | "enemy_defeated" }
+>;
 
 /** A closing step so the step under test is not the last one. */
 const afterwards = { type: "talk", npc: "afterwards_npc" };
@@ -60,7 +65,7 @@ describe("handle", () => {
     "room_cleared",
   ];
 
-  it.each<{ step: { type: string } & object; right: QuestEvent }>([
+  it.each<{ step: Partial<Step>; right: QuestEvent }>([
     {
       step: { type: "talk", npc: "mole" },
       right: { kind: "talked_to", id: "mole" },
@@ -206,7 +211,7 @@ describe("handle", () => {
     },
   );
 
-  it.each<{ step: { type: string } & object; event: QuestEvent }>([
+  it.each<{ step: Partial<Step>; event: CountedEvent }>([
     {
       step: { type: "collect", item: "berry" },
       event: { kind: "item_collected", id: "berry" },
@@ -268,7 +273,8 @@ describe("handle", () => {
     ]);
     expect(log.status("berries")).toBe("active");
 
-    expect(log.handle({ kind: "item_collected", id: "berry" })).toEqual([
+    // One left but four picked: the full counter stops at its need.
+    expect(log.handle({ kind: "item_collected", id: "berry", n: 4 })).toEqual([
       {
         quest: "berries",
         kind: "completed",
