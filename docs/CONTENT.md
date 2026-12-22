@@ -3,7 +3,7 @@
 Most of Critter Kingdom is data: JSON files in `assets/data/`,
 `assets/critters.json`, Tiled maps in `assets/maps/` and exported art in
 `assets/sprites/`. This page says, file by file, how to add each kind of
-content, and which kinds still need a Go change. Every file under `assets/`
+content, and which kinds still need a code change. Every file under `assets/`
 is embedded into the game (or, for the browser bundle, packed into
 `assets.pack`), so a new file is picked up by the next build with no code
 edit.
@@ -15,11 +15,20 @@ its properties.
 
 ## Checking a change
 
-After any content change, run:
+v1 (Go) and v2 (TypeScript, in `v2/`) read the same files in `assets/`, and
+each has its own checks. After any content change, run both from the root
+folder:
 
 ```sh
 make test
+(cd v2 && npm test)
 ```
+
+v2 needs Node and one `npm install` first, see
+[Getting started](../v2/README.md#getting-started) in its README. What
+`npm test` checks, and what only `make test` finds, is under
+[Content data](../v2/README.md#content-data) there. The rest of this section
+is about v1's checks, except where it names v2.
 
 The content lint in `internal/content` loads every embedded data file and
 reports each broken reference with the file, the entry and the name it could
@@ -28,9 +37,13 @@ not find, for example `quest missing_hat step 1 (collect): item
 enemies, items and pots on a map, music) live beside it in
 `internal/assets/maps_lint_test.go`. A file that does not parse at all, or
 breaks a rule its own loader checks, fails the loader's test with an error
-naming the file and the entry. A new data format must be read by the lint
-too: `TestEmbeddedDataFiles_AreEachReadByTheLint` fails for any embedded
-`*.json` or `*.tmj` the lint does not read.
+naming the file and the entry.
+
+A new data format must be read by both versions' checks. In v1 that is the
+lint: `TestEmbeddedDataFiles_AreEachReadByTheLint` fails for any embedded
+`*.json` or `*.tmj` the lint does not read. In v2 it is
+`v2/tools/content/readContent.ts`: `v2/tools/content/shippedContent.test.ts`
+fails for any `.json` or `.tmj` under `assets/` it does not read.
 
 A few tests pin the shipped content by name, for example the list of
 villagers with a dialogue file in
@@ -339,18 +352,20 @@ from loading; the lint reports the rest. Give an item an `ability`, such as
 
 ## What still needs code
 
-These are behaviour, so they are Go. Each row names the file to edit.
+These are behaviour, so they are code. Each row names the files to edit. Where
+v2 keeps its own copy of a list, the row names that too: change both, or v2's
+`npm test` fails on content that uses the new entry.
 
-| Content | Go file |
+| Content | Files |
 |---|---|
-| A new enemy behaviour (a new way to move or attack) | `internal/combat/behaviour.go` (`NewBehaviour`) and the `Behaviour` constants in `internal/combat/enemies.go` |
+| A new enemy behaviour (a new way to move or attack) | `internal/combat/behaviour.go` (`NewBehaviour`) and the `Behaviour` constants in `internal/combat/enemies.go`; in v2, `BEHAVIOURS` in `v2/src/rules/combat/enemies.ts` |
 | An enemy's per-id pose tweaks (how its parts squash or tilt in each phase) | `enemyImagePose` in `internal/world/creature_images.go` |
 | A new boss: its script, entity and registration | its script in `internal/combat` (like `grub.go`), its wrapper in `internal/entity`, and `bossKinds` in `internal/world/bosses.go`; its rewards are then data in `bosses.json` |
 | A new prop, tile sheet or puzzle kind | `propKeys`, the tile key tables and `WorldImageNames` in `internal/world/scenery_images.go`, and the puzzle pieces in `internal/world/puzzle.go` |
 | A new weapon or its damage | `weaponDamage` and `weaponOrder` (which weapon is newer, the newest owned is in use) in `internal/combat/weapons.go`, and `ShootsSparkle` there too for a weapon that shoots a sparkle |
-| A new item ability | the `Ability` constants and `knownAbility` in `internal/inventory/catalog.go`, and what it does in `cmd/game` |
+| A new item ability | the `Ability` constants and `knownAbility` in `internal/inventory/catalog.go`, and what it does in `cmd/game`; in v2, `ABILITIES` in `v2/src/rules/inventory/catalog.ts` |
 | A new interface icon (quest step, reward or snack picture) | `internal/ui/icons.go` |
 | A new Snack Time snack picture | `drawSnack` in `internal/minigame/snacktime_draw.go` |
 | Which item opens a key door | `KeyItem` in `internal/session/session.go` |
 | Which item feeds a hungry boss | `bossSnack` in `cmd/game/main.go` |
-| The `heart` pickup | `heartDrop` in `internal/world/drops.go`, `heartHolds` in `internal/world/scene.go`, and `nonInventoryPickups` in `internal/content/lint_test.go` |
+| The `heart` pickup | `heartDrop` in `internal/world/drops.go`, `heartHolds` in `internal/world/scene.go`, and `nonInventoryPickups` in `internal/content/lint_test.go`; in v2, `NON_INVENTORY_PICKUPS` in `v2/tools/content/lint.ts` |
