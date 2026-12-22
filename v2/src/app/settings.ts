@@ -24,6 +24,18 @@ export function readSettings(search: string): Settings {
   };
 }
 
+/** The map the game opens on when the URL does not name another one. */
+const DEFAULT_MAP = "village";
+
+/**
+ * Reads which map to open from the query part of a URL: `?map=woods` opens
+ * maps/woods.tmj. A name with anything but a-z, 0-9 and _ is ignored.
+ */
+export function readMapName(search: string): string {
+  const name = new URLSearchParams(search).get("map") ?? "";
+  return /^[a-z0-9_]+$/.test(name) ? name : DEFAULT_MAP;
+}
+
 function readMaxPixelRatio(value: string | null): number {
   // Number("") is 0, but an empty value is no number, just like a missing one.
   const ratio = value ? Number(value) : NaN;

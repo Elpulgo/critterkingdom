@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readSettings } from "./settings";
+import { readMapName, readSettings } from "./settings";
 
 it.each([
   { search: "", maxPixelRatio: 1.5, debug: false },
@@ -17,3 +17,12 @@ it.each([
     expect(readSettings(search)).toEqual({ maxPixelRatio, debug });
   },
 );
+
+it.each([
+  { search: "", name: "village" },
+  { search: "?map=woods", name: "woods" },
+  { search: "?map=", name: "village" },
+  { search: "?map=../x", name: "village" },
+])("opens the $name for the URL query '$search'", ({ search, name }) => {
+  expect(readMapName(search)).toBe(name);
+});

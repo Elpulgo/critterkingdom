@@ -13,6 +13,17 @@ export interface Renderer {
   setMaxPixelRatio(maxPixelRatio: number): void;
   /** Draws one frame of the scene as the camera sees it. */
   render(scene: Scene, camera: Camera): void;
+  /**
+   * Turns shadows on for scenes whose lights and shadow casters stand still.
+   * The shadows are kept from frame to frame, so a scene has none until
+   * `renderShadowsNextFrame` is called.
+   */
+  enableStaticShadows(): void;
+  /**
+   * Renders the shadows again, once, in the next frame. Call it after entering
+   * a scene and after something in it that casts a shadow has changed.
+   */
+  renderShadowsNextFrame(): void;
   /** What three.js counts: draw calls, triangles and what is on the GPU. */
   readonly info: WebGLRenderer["info"];
   /** Frees what the renderer itself holds on the GPU. */
@@ -36,6 +47,10 @@ export function createRenderer(
     webGL.setPixelRatio(Math.min(screenPixelRatio, maxPixelRatio));
   }
 
+  function renderShadowsNextFrame() {
+    webGL.shadowMap.needsUpdate = true;
+  }
+
   return {
     resize(width, height, devicePixelRatio) {
       screenPixelRatio = devicePixelRatio;
@@ -50,11 +65,23 @@ export function createRenderer(
     render(scene, camera) {
       webGL.render(scene, camera);
     },
+    enableStaticShadows() {
+      webGL.shadowMap.enabled = true;
+      webGL.shadowMap.autoUpdate = false;
+      // A lost context takes the kept shadows with it. three.js listens for its
+      // return first, so everything is set up again by the time this runs.
+      canvas.addEventListener("webglcontextrestored", renderShadowsNextFrame);
+    },
+    renderShadowsNextFrame,
     // Read each time: three.js makes a new object when a lost context returns.
     get info() {
       return webGL.info;
     },
     dispose() {
+      canvas.removeEventListener(
+        "webglcontextrestored",
+        renderShadowsNextFrame,
+      );
       webGL.dispose();
     },
   };

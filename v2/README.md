@@ -2,8 +2,8 @@
 
 A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
 [three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). For
-now the game only shows a spinning cube, which proves that the tools work
-together. Two pages for developers stand beside it: the
+now the game shows one map as a lit [3D world](#the-3d-world), and nobody walks
+around in it yet. Two pages for developers stand beside it: the
 [test page](#the-test-page) shows the asset loader at work, and the
 [memory test page](#the-memory-test-page) checks that leaving a map frees its
 GPU memory.
@@ -43,10 +43,15 @@ reload it yourself.
 There is no settings menu yet. Add these to the address of the game, for example
 `/?debug&dpr=2`; they work in the production build too.
 
-| Setting  | What it does                                      |
-| -------- | ------------------------------------------------- |
-| `?debug` | Shows the debug overlay; `?debug=0` leaves it off |
-| `?dpr=2` | Caps the pixel ratio at 2 instead of 1.5          |
+| Setting      | What it does                                      |
+| ------------ | ------------------------------------------------- |
+| `?map=woods` | Opens `maps/woods.tmj` instead of the village     |
+| `?debug`     | Shows the debug overlay; `?debug=0` leaves it off |
+| `?dpr=2`     | Caps the pixel ratio at 2 instead of 1.5          |
+
+`?map=` takes the name of a file in `../assets/maps`, without `.tmj`. A name with
+anything but a-z, 0-9 and \_ in it opens the village. If there is no map with the
+name, the page shows an error message instead of the game.
 
 The pixel ratio is how many pixels the game draws per CSS pixel, in each
 direction. It is the screen's own ratio, but never more than the cap. `?dpr=`
@@ -85,6 +90,138 @@ loop is the only one so far, because the game plays no sound yet. When it does,
 pass `audioPauseTarget(context)` as another target in `src/app/main.ts` to pause
 the sound too.
 
+## The 3D world
+
+`createMapScene(map)` in
+[`src/render/world/mapScene.ts`](src/render/world/mapScene.ts) turns a
+[`GameMap`](#maps) into a three.js scene: the ground, the props, the light, the fog
+and the sky. All of it is in flat colours, without textures. Every colour comes
+from `PALETTE` in [`src/render/palette.ts`](src/render/palette.ts), the Endesga 32
+palette of the [art bible](../docs/ART-BIBLE.md).
+
+Characters are not part of it. They will be flat sprites (#126).
+
+### Ground
+
+[`terrain.ts`](src/render/world/terrain.ts) merges the ground into one mesh for
+each material, so each material on a map costs one draw call. The type of the tile
+in the `ground` layer decides the material:
+
+| Tile type                      | Material | Colour in `PALETTE` |
+| ------------------------------ | -------- | ------------------- |
+| `path`, `roof`, `wall`, `door` | `path`   | `lightTan`          |
+| Starts with `water_`           | `water`  | `pondBlue`          |
+| Anything else, or no type      | `grass`  | `meadowGreen`       |
+
+A cell without a ground tile is a hole. The colours are in `GROUND_COLORS` in
+`mapScene.ts`. To add a material, add it to `GroundMaterial` and `materialOf` in
+`terrain.ts`, and give it a colour there.
+
+The [`height` property](#maps) raises the ground. The top of a cell is flat, at the
+cell's height. Where a neighbour is lower, a wall goes down to it, in the material
+`cliff` (`warmTaupe`). Cells that rise a little at a time make steps. Outside the
+map and in a hole the height counts as 0.
+
+### Props
+
+[`propPlacement.ts`](src/render/world/propPlacement.ts) decides which models stand
+where, and [`propModels.ts`](src/render/world/propModels.ts) builds the models in
+code. All props with the same model are drawn with one `InstancedMesh`, so a
+model costs one draw call however often it is used.
+
+A prop in the `props` layer gets its model from its `model` property. Without one,
+its kind decides, which is the type of its tile or else of the object. If the kind
+has no model either, as for a `quest_prop`, its `sprite_before` decides:
+
+| Kind or `sprite_before`              | Model      |
+| ------------------------------------ | ---------- |
+| `tree`, `tree_small`                 | `tree`     |
+| Starts with `big_tree`               | `big_tree` |
+| `bush`, or starts with `berry_bush_` | `bush`     |
+| `rock`, `rock_small`                 | `rock`     |
+| `fence`, or starts with `fence_`     | `fence`    |
+| `house`                              | `house`    |
+| `tuft`                               | `tuft`     |
+| `flower`                             | `flower`   |
+
+A prop without a model is not shown, and neither is one whose `model` is not in
+this table. The game names them in one console warning. A `quest_prop` keeps
+showing its `sprite_before`, because v2 does not keep track of quests yet.
+
+A prop stands in the middle of its rectangle, on top of the cell there. Each model
+has a size of its own, which the prop's `scale` multiplies. Only the house is
+stretched, to fill the rectangle.
+
+Some props are drawn with tiles in the map:
+
+- A `tree`, `tuft` or `flower` tile in the `decor` layer becomes that model, in the
+  middle of its cell. Other decor tiles are not shown.
+- `roof`, `wall` and `door` tiles in the `ground` layer that touch along a side
+  become one house, stretched over the rectangle around them, if at least one of
+  them is a `roof`. Without a roof they are the walls of a room or a cave, which
+  are drawn as flat `path` ground.
+
+The `above` layer is not drawn, because the tree models have their own tops.
+
+To add a model:
+
+1. Add its name to `PROP_MODELS` in `propPlacement.ts`.
+2. Build it from parts in `MODEL_PARTS` in `propModels.ts`, each part in one colour
+   from `PALETTE`. One unit is the width of a tile, and the model stands on y = 0;
+   anything lower is cut off flat.
+3. Add the kinds of prop that use it to `MODEL_BY_NAME` in `propPlacement.ts`, or
+   to `DECOR_MODELS` for a type of decor tile. A map can also ask for it by name
+   with the `model` property.
+
+### Light, fog and sky
+
+The map's `biome` property picks its look from `LOOKS` in
+[`biomes.ts`](src/render/world/biomes.ts): the colour and strength of one sun and
+one hemisphere light, the fog and the sky. The sun always shines from the top left
+of the map. Only `village` and `woods` have an entry. Every other biome gets
+`DEFAULT_LOOK`, which is the village's look.
+
+To add a look, add an entry to `LOOKS` with the name of the biome. Keep the
+strengths of the two lights at about π together, so that flat ground comes out
+close to its own palette colour.
+
+### Shadows
+
+The props cast shadows on the ground and on each other; raised ground casts none.
+Nothing in the scene moves, so the shadows are drawn once and then kept. The
+[renderer](src/render/renderer.ts) has two methods for this:
+
+- `enableStaticShadows()` turns the shadows on. `main.ts` calls it once.
+- `renderShadowsNextFrame()` draws the shadows again in the next frame. **Call it
+  after entering a scene, and again whenever something in the static scene that
+  casts a shadow has changed**, such as a prop that is added or removed. Without
+  the call, the old shadows stay.
+
+Do not let anything that moves cast a shadow this way: its shadow would stay
+behind.
+
+### Camera
+
+[`src/render/followCamera.ts`](src/render/followCamera.ts) follows a point on the
+ground from a fixed angle, above it and towards the bottom of the map. It eases
+towards the point on every [tick](#ticks-and-frames) and stops before the view
+passes the edge of the map. In a direction where the map is smaller than the view,
+it looks at the middle of the map.
+
+These constants set the view. They are starting values, to be tuned on the tablet:
+
+| Constant               | Value | Meaning                                                    |
+| ---------------------- | ----- | ---------------------------------------------------------- |
+| `CAMERA_FOV_DEGREES`   | 40    | How much it sees from the bottom to the top of the picture |
+| `CAMERA_DISTANCE`      | 12    | How far it is from the point it looks at, in world units   |
+| `CAMERA_PITCH_DEGREES` | 50    | How steeply it looks down; 90 would be straight down       |
+| `CAMERA_EASE_RATE`     | 6     | How fast it catches up; the higher, the closer it follows  |
+
+There is no player yet, so the camera looks at the map's default spawn, or at the
+middle of a map without one, and stays there. The player (#126) will pass its
+position to `setTarget()`. Call `snap()` after that to jump there at once, as when
+entering a map.
+
 ## Performance budget
 
 The players use tablets, and the tablet's GPU is the first limit. Open the game
@@ -100,20 +237,28 @@ to:
 | Pixel ratio cap                                                          | 1.5                                         | Set it with `?dpr=`; not in the overlay                          |
 
 A texture counts as width × height × 4 bytes, however small its file is, so one
-of 1024 by 1024 pixels takes about 4 MB.
+of 1024 by 1024 pixels takes about 4 MB. The [shadows](#shadows) take two textures
+of 2048 by 2048, about 34 MB together, which is over half of the budget.
 
 These are starting values that nobody has measured on a device yet. Tighten them
-after measuring. Only the bundle size is checked by a command. `npm test` also
-limits [all the PNGs together](#how-the-real-files-are-checked), but it does not
-see what is on the GPU.
+after measuring. `npm run size` checks the bundle size. `npm test` checks that the
+village and the woods have at most 100 meshes, each of which is one draw call
+(`DRAW_CALL_BUDGET` in `src/render/world/mapScene.ts`). It also limits
+[all the PNGs together](#how-the-real-files-are-checked), but it does not see what
+is on the GPU. The rest has to be measured by hand.
 
 ### Leaving a map
 
-three.js does not free GPU memory by itself. When the game leaves a map, take
-the map out of the scene and call `disposeObject3D(root)` from
-[`src/render/dispose.ts`](src/render/dispose.ts) on it. That frees every
-geometry, every material and every texture on a material under `root`. It leaves
-alone a texture that is not on a material, such as a scene's background.
+three.js does not free GPU memory by itself. When the game leaves a map, call
+`dispose()` on what `createMapScene` returned. Nothing calls it yet, because the
+game shows one map until the page is closed.
+
+For anything else, call `disposeObject3D(root)` from
+[`src/render/dispose.ts`](src/render/dispose.ts). It frees every geometry, every
+material and every texture on a material under `root`. It leaves alone a texture
+that is not on a material, such as a scene's background. It is not enough for a
+map's scene, whose `dispose()` also frees the shadow map and the places of the
+instanced props.
 
 Only the copy on the GPU goes. The asset loader keeps its textures, and three.js
 uploads them again when they are next drawn.
@@ -127,8 +272,16 @@ These need a real browser or tablet, and none of them has been done yet:
 - A hidden tab draws nothing. Start a recording in the performance panel of a
   desktop browser, then click the page, because the game is also paused while the
   browser's developer tools have the focus. Switch to another tab for a while and
-  come back. The recording shows no frames while the tab was hidden, and the cube
+  come back. The recording shows no frames while the tab was hidden, and frames
+  again after it. Once something moves on the map (#126), check too that it
   carries on without a jump.
+- The village and the woods (`?map=woods`) look right and calm on the tablet: the
+  colours, the light, the shadows, the fog and the angle of the camera.
+- `Draw calls` in the `?debug` overlay stays under 100 in the village. It should be
+  about 10.
+- The shadows do not move the draw calls after the first frame. The overlay's first
+  reading includes drawing the shadows; half a second later `Draw calls` goes down,
+  and then it stays the same as long as the page is not resized.
 - The [memory test page](#the-memory-test-page) ends in `PASS`, on the tablet too
   if possible.
 - The same tiles and props stop the player as in v1. This can only be checked
@@ -199,6 +352,9 @@ either when its own file or a villager's part sheet is missing or broken. A map
 that fails while it is only being preloaded gives a warning in both modes, and is
 tried again when the player enters it.
 
+When the game cannot show the map it opens on, in either mode, the page shows the
+error's message instead, and the console logs the error.
+
 ### The test page
 
 Run `npm run dev` and open `/loader-test.html` at the address it prints. The page
@@ -217,8 +373,9 @@ address it prints:
 npm run dev -- --host
 ```
 
-v2 draws no maps yet, so a group of planes stands in for one, each with a
-texture of the frog or of one of the village's villagers. The page draws the
+A map's scene has no textures from image files, so a group of planes stands in for
+one, each with a texture of the frog or of one of the village's villagers. The
+page tests `disposeObject3D`, not the `dispose()` of a map's scene. It draws the
 group once and leaves it, ten times over, and prints how many geometries and
 textures are left on the GPU after each round. It ends in `PASS` when round 10
 leaves as many as round 1 and leaving has freed textures, and otherwise in
@@ -248,8 +405,8 @@ is wrong. The parsers are as strict as v1's, except that they cannot see
 | `maps/*.tmj`                          | `parseMap` in [`world/tilemap.ts`](src/rules/world/tilemap.ts)              |
 
 They read their fields with the helper in
-[`src/rules/content/fields.ts`](src/rules/content/fields.ts). The game itself
-does not use the parsers yet; for now only the tests do.
+[`src/rules/content/fields.ts`](src/rules/content/fields.ts). So far the game
+itself uses only `parseMap`; the tests use them all.
 
 ### Maps
 
@@ -272,12 +429,12 @@ in one place.
 These custom properties are for 3D only. They are all optional, no shipped map
 sets them yet, and v1 ignores them:
 
-| Property   | Type           | Default | Set it on                               | Meaning                                                                      |
-| ---------- | -------------- | ------- | --------------------------------------- | ---------------------------------------------------------------------------- |
-| `height`   | number         | 0       | A tile of a tileset, or a `height_area` | How far the top of the cell is above the ground plane, in world units        |
-| `rotation` | number         | 0       | An object in the `props` layer          | The turn around the vertical axis, in degrees clockwise seen from above      |
-| `scale`    | number above 0 | 1       | An object in the `props` layer          | How many times its usual size the prop is                                    |
-| `model`    | string         | `""`    | An object in the `props` layer          | The model to show; `""` leaves the choice to the prop's kind, such as `tree` |
+| Property   | Type           | Default | Set it on                               | Meaning                                                                                |
+| ---------- | -------------- | ------- | --------------------------------------- | -------------------------------------------------------------------------------------- |
+| `height`   | number         | 0       | A tile of a tileset, or a `height_area` | How far the top of the cell is above the ground plane, in world units                  |
+| `rotation` | number         | 0       | An object in the `props` layer          | The turn around the vertical axis, in degrees clockwise seen from above                |
+| `scale`    | number above 0 | 1       | An object in the `props` layer          | How many times its usual size the prop is                                              |
+| `model`    | string         | `""`    | An object in the `props` layer          | The [model](#props) to show; `""` leaves the choice to the prop's kind, such as `tree` |
 
 A `height_area` is a rectangle of that type in the `objects` layer. It raises
 every cell it overlaps, and must have a size and a `height`. Where several heights
@@ -390,22 +547,24 @@ player has walked.
 
 ## Folder layout
 
-| Folder           | What belongs there                                                           |
-| ---------------- | ---------------------------------------------------------------------------- |
-| `src/rules/`     | The rules of the game, as plain TypeScript that can be tested without a page |
-| `src/render/`    | Drawing with three.js: scenes, cameras, lights and models                    |
-| `src/ui/`        | Menus, buttons and text on top of the scene; so far only the debug overlay   |
-| `src/assets/`    | Loading maps, data, images and sound from [`../assets`](#assets)             |
-| `src/app/`       | The entry point, `main.ts`, which connects the other folders to the page     |
-| `tools/`         | Scripts for development that are not part of the game                        |
-| `tools/content/` | Reading and checking the [content data](#content-data) in the tests          |
+| Folder              | What belongs there                                                           |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `src/rules/`        | The rules of the game, as plain TypeScript that can be tested without a page |
+| `src/render/`       | Drawing with three.js: scenes, cameras, lights and models                    |
+| `src/render/world/` | The [3D world](#the-3d-world) of a map                                       |
+| `src/ui/`           | Menus, buttons and text on top of the scene; so far only the debug overlay   |
+| `src/assets/`       | Loading maps, data, images and sound from [`../assets`](#assets)             |
+| `src/app/`          | The entry point, `main.ts`, which connects the other folders to the page     |
+| `tools/`            | Scripts for development that are not part of the game                        |
+| `tools/content/`    | Reading and checking the [content data](#content-data) in the tests          |
 
 **`src/rules/` must not import three.js or anything from `src/render/`,
 `src/ui/`, `src/app/` or `src/assets/`, and must not touch the DOM.** The other
-folders may import from `src/rules/`. For example, `src/rules/spin.ts` works out
-the cube's angle, `src/render/cubeScene.ts` draws the cube at an angle, and
-`src/app/main.ts` advances the angle on every tick and, on every frame, passes
-the cube an angle between the last two.
+folders may import from `src/rules/`. For example, `src/rules/world/tilemap.ts`
+says where the map's default spawn is, `src/render/followCamera.ts` works out the
+camera's focus, the point it looks at, and `src/app/main.ts` passes the spawn to
+the camera, moves the focus on every tick and, on every frame, draws with a focus
+between the last two.
 
 `npm run lint` enforces this with the `src/rules/**` block in
 [`eslint.config.js`](eslint.config.js). It catches the DOM through the globals
