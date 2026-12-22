@@ -1,5 +1,6 @@
 import { Fields, kindOf } from "../content/fields";
 import { Rect, Vec } from "../geom/geom";
+import { buildCollisionGrid, type Grid } from "./collision";
 
 /**
  * The size in Tiled pixels of the tiles every map is drawn with. One tile is
@@ -198,6 +199,11 @@ export class GameMap {
   readonly dark: boolean;
   /** In the order of their first global tile id. */
   readonly tilesets: readonly Tileset[];
+  /**
+   * The cells that the map's collision layer makes solid. Clone it before
+   * changing it during play.
+   */
+  readonly collision: Grid;
   private readonly tileLayers: ReadonlyMap<string, TileLayer>;
   private readonly objectLayers: ReadonlyMap<string, ObjectLayer>;
 
@@ -212,6 +218,7 @@ export class GameMap {
     this.tilesets = parts.tilesets;
     this.tileLayers = parts.tileLayers;
     this.objectLayers = parts.objectLayers;
+    this.collision = buildCollisionGrid(this);
   }
 
   /** The tile layer with this name, or undefined when the map has none. */
