@@ -8,6 +8,7 @@ import {
   type CharacterSprite,
   createCharacterSprite,
 } from "../render/sprites/characterSprite";
+import { uprightStretch } from "../render/sprites/spriteGeometry";
 import { createMapScene } from "../render/world/mapScene";
 import { Vec } from "../rules/geom/geom";
 import { TICKS_PER_SECOND } from "../rules/tick";
@@ -119,7 +120,11 @@ function showMap(map: GameMap, sprites: readonly CharacterSprite[]) {
         clientHeight,
       );
       const point = groundPoint(ray);
-      return point && { point, target: pickTarget(ray, actors.tapTargets) };
+      // Characters are drawn this much taller, so their tap boxes are too.
+      const stretch = uprightStretch(followCamera.camera.rotation.x);
+      return (
+        point && { point, target: pickTarget(ray, actors.tapTargets, stretch) }
+      );
     },
     touchPad: settings.touchPad,
   });
