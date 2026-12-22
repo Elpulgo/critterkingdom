@@ -1,0 +1,31 @@
+import type { Vec } from "../geom/geom";
+
+/** Something on the map that a tap can pick, so that the critter walks to it. */
+export interface TapTarget {
+  readonly id: string;
+  readonly kind: "villager" | "critter" | "item" | "enemy";
+  /**
+   * Where its feet touch the ground, in world units. It is read again on every
+   * tick, so a critter on its way to a target that moves follows it when this is
+   * the target's position of the moment.
+   */
+  readonly pos: Vec;
+}
+
+/**
+ * What the player asks for during one tick, merged from every device, so that
+ * the rules never know whether a child uses a tablet, a keyboard or a gamepad.
+ */
+export interface Commands {
+  /** The way to walk: zero, or one of eight directions of length 1. */
+  readonly move: Vec;
+  /**
+   * Set while a finger or the left mouse button is held on the world: the point
+   * of the floor plan under it, and the target it is on, if any.
+   */
+  readonly pointer?: { readonly point: Vec; readonly target?: TapTarget };
+  /** Whether paw was pressed since the tick before. */
+  readonly paw: boolean;
+  /** Whether the backpack was asked for since the tick before. */
+  readonly backpack: boolean;
+}
