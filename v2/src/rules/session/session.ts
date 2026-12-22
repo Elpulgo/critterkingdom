@@ -1,3 +1,4 @@
+import type { TimeOfDay } from "../critter/species";
 import type { Catalog } from "../inventory/catalog";
 import type { Quest, Reward } from "../quest/definition";
 import type { Change } from "../quest/log";
@@ -33,6 +34,15 @@ export interface Session extends TalkState {
    * quest it belongs to, "" for none, is active.
    */
   itemShown(key: ItemKey, questId: string): boolean;
+  /**
+   * The player talks to a villager. First every active quest, in definition
+   * order, whose step is to deliver to the villager hands over the items that
+   * step needs; one the player holds too few for is skipped. Then the talk
+   * itself counts, with the companion and the time of day.
+   */
+  talkTo(npc: string): void;
+  /** The player enters the area with this id. */
+  enterArea(id: string): void;
   /** The ids of the unlocked stickers, in the order they were unlocked. */
   stickers(): string[];
   /**
@@ -46,11 +56,13 @@ export interface Session extends TalkState {
 /**
  * A new playthrough over the quests and the item catalog, or one that starts
  * from initial. Throws when initial has a quest on a step it does not have.
+ * Without timeOfDay, a talk step that needs a time of day never counts a talk.
  */
 export function createSession(
   quests: readonly Quest[],
   catalog: Catalog,
   initial: InitialTalkState = {},
+  timeOfDay?: () => TimeOfDay,
 ): Session {
   const log = restoreQuestLog(quests, { quests: initial.quests });
   const items = new Map(Object.entries(initial.items ?? {}));
@@ -86,6 +98,25 @@ export function createSession(
     }
   }
 
+  /**
+   * Hands over what the quest has the player deliver to npc, if that is its
+   * current step and the player holds enough.
+   */
+  function deliver(questId: string, npc: string): void {
+    const progress = log.progress(questId);
+    const step = progress && log.definition(questId)?.steps[progress.step];
+    if (step?.type !== "deliver" || step.npc !== npc) {
+      return;
+    }
+    const { item, count } = step;
+    const held = itemCount(item);
+    if (held < count) {
+      return;
+    }
+    items.set(item, held - count);
+    report(log.handle({ kind: "item_delivered", id: item, to: npc, n: count }));
+  }
+
   return {
     questStatus: (id) => log.status(id),
     questStep: (id) => log.progress(id)?.step,
@@ -113,6 +144,22 @@ export function createSession(
     itemShown: (key, questId) =>
       !picked.has(idOf(key)) &&
       (questId === "" || log.status(questId) === "active"),
+    talkTo(npc) {
+      for (const questId of log.active()) {
+        deliver(questId, npc);
+      }
+      report(
+        log.handle({
+          kind: "talked_to",
+          id: npc,
+          companion: initial.companion,
+          time: timeOfDay?.(),
+        }),
+      );
+    },
+    enterArea(id) {
+      report(log.handle({ kind: "entered_area", id }));
+    },
     stickers: () => [...stickers],
     onChange(listener) {
       listeners.push(listener);

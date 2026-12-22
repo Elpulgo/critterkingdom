@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { TimeOfDay } from "../critter/species";
 import { parseCatalog } from "../inventory/catalog";
 import { parseQuest } from "../quest/definition";
 import type { Change } from "../quest/log";
@@ -7,7 +8,7 @@ import type { ItemKey } from "./session";
 import type { InitialTalkState } from "./talkState";
 
 const catalog = parseCatalog(
-  ["berry", "cookie", "grandmas_hat", "glow_seed"].map((id) => ({
+  ["berry", "cookie", "grandmas_hat", "glow_seed", "plank"].map((id) => ({
     id,
     name: { en: id, sv: id },
     icon: id,
@@ -38,9 +39,33 @@ const sleepyTree = {
   ],
 };
 
-/** A session over one quest, and the changes its listener has heard. */
-function play(quest: object, initial?: InitialTalkState) {
-  const session = createSession([parseQuest(quest)], catalog, initial);
+const fixBridge = {
+  id: "fix_bridge",
+  steps: [
+    { type: "collect", item: "plank", count: 3 },
+    { type: "deliver", item: "plank", count: 3, npc: "beaver_woodcutter" },
+  ],
+};
+
+const fireflyLight = {
+  id: "firefly_light",
+  steps: [
+    { type: "talk", npc: "pip_mouse", companion: "firefly", time: "night" },
+  ],
+};
+
+/** A session over the quests, and the changes its listener has heard. */
+function play(
+  quests: object | object[],
+  initial?: InitialTalkState,
+  timeOfDay?: () => TimeOfDay,
+) {
+  const session = createSession(
+    [quests].flat().map(parseQuest),
+    catalog,
+    initial,
+    timeOfDay,
+  );
   const changes: Change[] = [];
   session.onChange((change) => changes.push(change));
   return { session, changes };
@@ -189,5 +214,142 @@ describe("startQuest", () => {
 
     expect(session.questStep("sleepy_tree")).toBe(1);
     expect(session.itemCount("glow_seed")).toBe(4);
+  });
+});
+
+describe("talkTo", () => {
+  it("hands over what the villager waits for and finishes the step", () => {
+    const { session } = play(fixBridge);
+    session.startQuest("fix_bridge");
+    // The first three finish the collect step; the fourth is a spare.
+    for (const objectId of [1, 2, 3, 4]) {
+      session.collect(inMeadow(objectId), "plank");
+    }
+
+    session.talkTo("beaver_woodcutter");
+
+    expect(session.questStatus("fix_bridge")).toBe("done");
+    expect(session.itemCount("plank")).toBe(1);
+  });
+
+  it.each([
+    {
+      name: "the player holds too few",
+      step: 1,
+      planks: 2,
+      npc: "beaver_woodcutter",
+    },
+    {
+      name: "another villager is waiting for it",
+      step: 1,
+      planks: 3,
+      npc: "grandma_hedgehog",
+    },
+    {
+      name: "the quest is not on its deliver step yet",
+      step: 0,
+      planks: 3,
+      npc: "beaver_woodcutter",
+    },
+  ])("hands over nothing when $name", ({ step, planks, npc }) => {
+    const { session, changes } = play(fixBridge, {
+      quests: { fix_bridge: { status: "active", step } },
+      items: { plank: planks },
+    });
+
+    session.talkTo(npc);
+
+    expect(changes).toEqual([]);
+    expect(session.itemCount("plank")).toBe(planks);
+    expect(session.questStep("fix_bridge")).toBe(step);
+  });
+
+  it("makes every delivery it can, quest by quest, before the talk counts", () => {
+    const npc = "beaver_woodcutter";
+    const deliver = (item: string, count: number) => ({
+      type: "deliver",
+      item,
+      count,
+      npc,
+    });
+    const active = { status: "active" } as const;
+    const { session, changes } = play(
+      [
+        { id: "snack", steps: [deliver("berry", 5)] },
+        { id: "roof", steps: [deliver("plank", 3), { type: "talk", npc }] },
+        { id: "lamp", main: true, steps: [deliver("glow_seed", 1)] },
+      ],
+      {
+        quests: { snack: active, roof: active, lamp: active },
+        items: { berry: 4, plank: 3, glow_seed: 1 },
+      },
+    );
+
+    session.talkTo(npc);
+
+    expect(
+      changes.map(({ quest, kind, step }) => ({ quest, kind, step })),
+    ).toEqual([
+      { quest: "roof", kind: "step_advanced", step: 1 },
+      { quest: "lamp", kind: "completed", step: 0 },
+      { quest: "roof", kind: "completed", step: 1 },
+    ]);
+    expect(session.itemCount("berry")).toBe(4);
+  });
+
+  it.each([
+    {
+      name: "counts with the firefly along at night",
+      companion: "firefly",
+      timeOfDay: () => "night" as const,
+      status: "done",
+    },
+    {
+      name: "does not count by day",
+      companion: "firefly",
+      timeOfDay: () => "day" as const,
+      status: "active",
+    },
+    {
+      name: "does not count without the firefly",
+      companion: undefined,
+      timeOfDay: () => "night" as const,
+      status: "active",
+    },
+    {
+      name: "does not count when the time of day is not known",
+      companion: "firefly",
+      timeOfDay: undefined,
+      status: "active",
+    },
+  ])(
+    "for a step that needs the firefly at night, $name",
+    ({ companion, timeOfDay, status }) => {
+      const { session } = play(fireflyLight, { companion }, timeOfDay);
+      session.startQuest("firefly_light");
+
+      session.talkTo("pip_mouse");
+
+      expect(session.questStatus("firefly_light")).toBe(status);
+    },
+  );
+});
+
+describe("enterArea", () => {
+  it("moves a quest on when the player enters the area it leads to", () => {
+    const { session, changes } = play({
+      id: "missing_hat",
+      steps: [
+        { type: "goto", target: "meadow" },
+        { type: "talk", npc: "grandma_hedgehog" },
+      ],
+    });
+    session.startQuest("missing_hat");
+
+    session.enterArea("village");
+    expect(changes).toEqual([]);
+
+    session.enterArea("meadow");
+    expect(session.questStep("missing_hat")).toBe(1);
   });
 });
