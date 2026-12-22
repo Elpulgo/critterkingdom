@@ -84,12 +84,20 @@ export function decode(text: string): SaveGame {
   try {
     return read(migrate(JSON.parse(text)));
   } catch (error) {
-    if (error instanceof SaveError) {
-      throw error;
-    }
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new SaveError("corrupt", `corrupt save: ${reason}`, error);
+    throw asSaveError(error, "corrupt save");
   }
+}
+
+/**
+ * Gives a SaveError as it is, and any other error met while reading stored
+ * text as one with code "corrupt", its message starting with the prefix.
+ */
+export function asSaveError(error: unknown, prefix: string): SaveError {
+  if (error instanceof SaveError) {
+    return error;
+  }
+  const reason = error instanceof Error ? error.message : String(error);
+  return new SaveError("corrupt", `${prefix}: ${reason}`, error);
 }
 
 function migrate(json: unknown): RawSave {
