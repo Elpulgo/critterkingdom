@@ -1,2 +1,5 @@
 # npm writes this file.
 package-lock.json
+
+# Vitest writes its reports here.
+.vitest/
