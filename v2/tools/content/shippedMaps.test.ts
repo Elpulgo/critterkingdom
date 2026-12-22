@@ -77,4 +77,18 @@ describe("the shipped maps", () => {
     ]);
     expect(village.spawn("start")).toEqual(new Vec(20.5, 19.5));
   });
+
+  it("give the puzzle test map every kind of piece that is placed on it", () => {
+    const { puzzles } = parseShippedMaps().get("puzzle_test")!;
+
+    expect([...new Set(puzzles.map((piece) => piece.kind))].sort()).toEqual([
+      "door",
+      "flower_switch",
+      "mushroom",
+      "painting",
+      "pot",
+      "push_block",
+      "step_tile",
+    ]);
+  });
 });
