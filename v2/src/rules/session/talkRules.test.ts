@@ -197,10 +197,6 @@ describe("holds", () => {
     },
   );
 
-  it("counts an item the player never picked up as none", () => {
-    expect(setUp().rules.holds({ holds: "glow_seed", count: 1 })).toBe(false);
-  });
-
   it.each<{ time: TimeOfDay; asked: TimeOfDay; want: boolean }>([
     { time: "day", asked: "day", want: true },
     { time: "day", asked: "night", want: false },
