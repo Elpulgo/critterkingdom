@@ -36,7 +36,7 @@ export interface DialogueView extends GameScreen {
 /**
  * Makes the dialogue box: the villager's portrait, name and typed text, with the
  * choice buttons above it. Its element fills the screens layer, so that a tap
- * anywhere on the screen is a press. It is empty before the first show.
+ * anywhere on the screen counts. It is empty before the first show.
  */
 export function createDialogueView({
   url,

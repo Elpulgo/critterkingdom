@@ -56,7 +56,7 @@ export function createTalker({
 }: TalkerOptions): Talker {
   const rules = talkRules(state, timeOfDay);
   let box: DialogueBox | undefined;
-  let pressed = false;
+  let tapped = false;
   let picked: number | undefined;
 
   function close() {
@@ -89,7 +89,7 @@ export function createTalker({
       }
     },
     press() {
-      pressed = true;
+      tapped = true;
     },
     pick(index) {
       picked = index;
@@ -98,8 +98,8 @@ export function createTalker({
       if (!box) {
         return;
       }
-      const input = { press: paw || pressed, moveX: move.x, pick: picked };
-      pressed = false;
+      const input = { paw, tap: tapped, moveX: move.x, pick: picked };
+      tapped = false;
       picked = undefined;
       try {
         box.update(dtSeconds, input);

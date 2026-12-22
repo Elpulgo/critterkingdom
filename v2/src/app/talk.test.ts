@@ -173,6 +173,22 @@ it("saying yes with the keys starts the quest, so the next talk is about the sea
   );
 });
 
+it("a tap beside the buttons does not pick the highlighted answer, but paw does", async () => {
+  const game = await startGame("en");
+  game.talker.talkTo("mayor_owl");
+  for (let taps = 0; taps < 3; taps++) {
+    game.tap();
+  }
+  game.tick({ move: LEFT });
+
+  game.tap();
+  expect(game.buttonTexts()).toEqual(["Yes!", "Later"]);
+
+  game.tick({ paw: true });
+  expect(game.buttonTexts()).toEqual([]);
+  expect(game.readLine()).toContain("Hooray!");
+});
+
 it.each([
   { who: "without a dialogue", npc: "silent_snail" },
   { who: "with no node that holds", npc: "pip_mouse" },

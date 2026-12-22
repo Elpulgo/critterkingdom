@@ -4,8 +4,10 @@ import { Typewriter } from "./typewriter";
 
 /** What the player does to the dialogue box during one tick. */
 export interface DialogueInput {
-  /** Whether paw was pressed, or the box tapped anywhere but on a button. */
-  readonly press: boolean;
+  /** Whether paw was pressed. */
+  readonly paw: boolean;
+  /** Whether the player tapped anywhere but on a choice button. */
+  readonly tap: boolean;
   /** The way the player steers: below 0 is left, above 0 is right. */
   readonly moveX: number;
   /** The index of the choice button that was tapped, if any. */
@@ -14,10 +16,10 @@ export interface DialogueInput {
 
 /**
  * The rules of the box that shows a conversation with a villager; drawing it is
- * up to the caller. It types out one line at a time. A press shows the rest of a
- * line that is still typing, or moves on to the next one. On a question only the
- * buttons answer: a tap on one, or a press once left or right has highlighted
- * one.
+ * up to the caller. It types out one line at a time. Paw or a tap shows the rest
+ * of a line that is still typing, or moves on to the next one. On a question only
+ * the buttons answer: a tap on one, or paw once left or right has highlighted
+ * one. A tap beside them does nothing.
  */
 export class DialogueBox {
   /** The villager's id, such as "mayor_owl". */
@@ -93,24 +95,25 @@ export class DialogueBox {
 
   private handle(input: DialogueInput): void {
     const choices = this.choices();
+    const press = input.paw || input.tap;
     if (choices.length > 0) {
       this.answer(input, choices.length);
-    } else if (input.press && !this.typewriter.done()) {
+    } else if (press && !this.typewriter.done()) {
       this.typewriter.skip();
-    } else if (input.press) {
+    } else if (press) {
       this.runner.advance();
       this.startLine();
     }
   }
 
   /** Handles the input on a question whose buttons are showing. */
-  private answer({ press, moveX, pick }: DialogueInput, count: number): void {
+  private answer({ paw, moveX, pick }: DialogueInput, count: number): void {
     if (moveX < 0) {
       this.highlight = 0;
     } else if (moveX > 0) {
       this.highlight = count - 1;
     }
-    const picked = pick ?? (press ? this.highlight : undefined);
+    const picked = pick ?? (paw ? this.highlight : undefined);
     if (picked !== undefined) {
       this.runner.choose(picked);
       this.startLine();

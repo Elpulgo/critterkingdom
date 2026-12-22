@@ -68,7 +68,7 @@ function openBox(): DialogueBox {
 
 /** Shows the whole of the line that is typing, or moves on to the next one. */
 function press(box: DialogueBox) {
-  box.update(0, { press: true, moveX: 0 });
+  box.update(0, { paw: true, tap: false, moveX: 0 });
 }
 
 /** The box and its view, with what the player's taps did, in order. */

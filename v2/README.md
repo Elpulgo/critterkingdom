@@ -182,8 +182,8 @@ player has to pick one:
 - or by a direction and paw: left highlights the first button, right the last, and paw
   picks the highlighted one.
 
-Without a highlight, paw and a tap beside the buttons do nothing. With one, a tap
-beside the buttons picks it too, just as paw does; in v1 it does not.
+A tap beside the buttons does nothing, and neither does paw while no button is
+highlighted.
 
 The world gets no commands during a conversation, but it
 [does not pause](#while-a-screen-is-open): the other villagers walk on.
@@ -208,7 +208,7 @@ The world gets no commands during a conversation, but it
 | [`src/app/actors.ts`](src/app/actors.ts)                       | Tells whom paw would talk to, and when the critter starts to talk                                      |
 | [`src/rules/dialogue/runner.ts`](src/rules/dialogue/runner.ts) | Picks the node a conversation starts at, and steps through its lines and choices                       |
 | [`src/rules/session/`](src/rules/session)                      | What a dialogue file's conditions and actions mean, and the quests, items and companion they are about |
-| [`src/rules/ui/dialogueBox.ts`](src/rules/ui/dialogueBox.ts)   | What a press, a direction and a pick do in the box                                                     |
+| [`src/rules/ui/dialogueBox.ts`](src/rules/ui/dialogueBox.ts)   | What paw, a tap, a direction and a pick do in the box                                                  |
 | [`src/rules/ui/typewriter.ts`](src/rules/ui/typewriter.ts)     | Types out a line, 40 characters a second                                                               |
 | [`src/ui/dialogueView.ts`](src/ui/dialogueView.ts)             | Draws the box in HTML, and takes the taps                                                              |
 | [`src/rules/ui/bubbleLayout.ts`](src/rules/ui/bubbleLayout.ts) | Works out where the speech bubble goes, above a head and inside the screen                             |
