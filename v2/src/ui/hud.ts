@@ -1,16 +1,13 @@
-import { AssetError } from "../assets/assetError";
 import { Rect, Vec } from "../rules/geom/geom";
 import { type Arrow, ARROW_RADIUS } from "../rules/ui/arrow";
 import { bubbleBox } from "../rules/ui/bubbleLayout";
 import { hudLayout, type OverlaySize } from "../rules/ui/hudLayout";
 import { type TrackerRow, trackerRowBoxes } from "../rules/ui/tracker";
+import { iconUrl } from "./parts";
 import type { AssetUrl } from "./theme";
 
 /** MouseEvent.button for the left button. */
 const LEFT_BUTTON = 0;
-
-/** The icon of a quest step whose own icon has no picture. */
-const UNKNOWN_ICON = "star";
 
 const SVG = "http://www.w3.org/2000/svg";
 /**
@@ -191,7 +188,7 @@ function createQuestRow(
 ): HTMLElement {
   const row = document.createElement("div");
   row.className = "hud-quest panel";
-  row.append(createPicture(stepIconUrl(url, icon)), counter);
+  row.append(createPicture(iconUrl(url, icon)), counter);
   return row;
 }
 
@@ -217,18 +214,6 @@ function createArrow() {
   arrow.hidden = true;
   arrow.append(arrowDrawing);
   return { arrow, arrowDrawing };
-}
-
-/** Where the picture of a quest step's icon is. */
-function stepIconUrl(url: AssetUrl, icon: string): string {
-  try {
-    return url(`sprites/ui/icons/${icon}_64.png`);
-  } catch (error) {
-    if (!(error instanceof AssetError) || icon === UNKNOWN_ICON) {
-      throw error;
-    }
-    return stepIconUrl(url, UNKNOWN_ICON);
-  }
 }
 
 /** Makes a picture without a name: what it is in has one. */
