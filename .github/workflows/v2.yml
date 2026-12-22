@@ -1,4 +1,3 @@
-# Move this file to .github/workflows/v2.yml: GitHub ignores workflows elsewhere.
 name: v2
 
 on:
