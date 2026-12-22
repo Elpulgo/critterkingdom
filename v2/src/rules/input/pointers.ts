@@ -8,10 +8,17 @@ export const PAD_RADIUS = 64;
 export interface PointerInput {
   /** The way the joystick steers: zero, or one of eight directions of length 1. */
   readonly move: Vec;
-  /** Where a finger or the mouse is held on the world. */
+  /**
+   * Where a finger or the mouse is held on the world, or was tapped since the
+   * tick before.
+   */
   readonly point?: Vec;
-  /** Where to draw the joystick; set only while a finger steers with it. */
-  readonly pad?: { readonly centre: Vec; readonly knob: Vec };
+}
+
+/** Where to draw the joystick, in screen pixels. */
+export interface PadPicture {
+  readonly centre: Vec;
+  readonly knob: Vec;
 }
 
 /**
@@ -32,8 +39,12 @@ interface HeldPointer {
   role: Role;
   /** Where it went down. */
   readonly start: Vec;
-  /** Where it is now. */
+  /** Where it is now, or where it lifted. */
   pos: Vec;
+  /** Whether a tick has seen it. */
+  seen: boolean;
+  /** Whether it lifted before a tick saw it; it then stays for one read. */
+  lifted: boolean;
 }
 
 /**
@@ -42,7 +53,7 @@ interface HeldPointer {
  * of the screen steers instead, from the spot where it landed.
  */
 export class PointerControls {
-  /** The pointers on the screen by id, the newest last. */
+  /** The pointers on the screen, and unseen taps, by id, the newest last. */
   private readonly held = new Map<number, HeldPointer>();
   private padOn = false;
 
@@ -52,25 +63,38 @@ export class PointerControls {
    */
   down(id: number, kind: "touch" | "mouse", pos: Vec, screen: Vec): void {
     const role = kind === "mouse" ? "mouse" : this.fingerRole(pos, screen);
-    this.held.set(id, { role, start: pos, pos });
+    this.held.set(id, { role, start: pos, pos, seen: false, lifted: false });
   }
 
   /** A pointer moved. One that is not held, like a hovering mouse, is ignored. */
   move(id: number, pos: Vec): void {
     const pointer = this.held.get(id);
-    if (pointer) {
+    if (pointer && !pointer.lifted) {
       pointer.pos = pos;
     }
   }
 
-  /** A finger lifted, or the mouse button was let go. */
+  /**
+   * A finger lifted, or the mouse button was let go. A tap on the world that no
+   * tick has seen yet still counts.
+   */
   up(id: number): void {
-    this.held.delete(id);
+    const pointer = this.held.get(id);
+    if (!pointer) {
+      return;
+    }
+    const points = pointer.role === "walk" || pointer.role === "mouse";
+    if (points && !pointer.seen) {
+      pointer.lifted = true;
+    } else {
+      this.held.delete(id);
+    }
   }
 
   /**
-   * Forgets every held pointer. One that is still down does nothing until it
-   * lifts and goes down again. The joystick stays on or off.
+   * Forgets every held pointer and every tap that no tick has seen yet. A pointer
+   * that is still down does nothing until it lifts and goes down again. The
+   * joystick stays on or off.
    */
   clear(): void {
     this.held.clear();
@@ -89,20 +113,38 @@ export class PointerControls {
     }
   }
 
-  /** What the pointers ask for now. The newest finger wins over the mouse. */
+  /**
+   * What the pointers ask for during one tick. Call it once per tick: a tap that
+   * began and ended since the last read is in this one only. The newest finger
+   * wins over the mouse.
+   */
   read(): PointerInput {
     const point = (this.newest("walk") ?? this.newest("mouse"))?.pos;
     const steering = this.newest("pad");
+    const move = steering
+      ? snapDirection(steering.pos.sub(steering.start).scale(1 / PAD_RADIUS))
+      : new Vec(0, 0);
+    for (const [id, pointer] of this.held) {
+      pointer.seen = true;
+      if (pointer.lifted) {
+        this.held.delete(id);
+      }
+    }
+    return { move, point };
+  }
+
+  /**
+   * Where to draw the joystick; undefined unless a finger steers with it. Unlike
+   * read, it changes nothing, so every frame may ask.
+   */
+  pad(): PadPicture | undefined {
+    const steering = this.newest("pad");
     if (!steering) {
-      return { move: new Vec(0, 0), point };
+      return undefined;
     }
     const { start, pos } = steering;
     const slide = pos.sub(start);
-    return {
-      move: snapDirection(slide.scale(1 / PAD_RADIUS)),
-      point,
-      pad: { centre: start, knob: start.add(slide.clampLen(PAD_RADIUS)) },
-    };
+    return { centre: start, knob: start.add(slide.clampLen(PAD_RADIUS)) };
   }
 
   private fingerRole(pos: Vec, screen: Vec): Role {

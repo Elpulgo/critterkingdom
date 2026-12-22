@@ -115,6 +115,18 @@ it.each(["pointerup", "pointercancel"])(
   },
 );
 
+it("walks to a quick tap that begins and ends between two ticks, once", () => {
+  const { input, touch } = createTestPage();
+
+  touch("pointerdown", 450, 100);
+  touch("pointerup", 450, 100);
+  // Drawing a frame before the tick asks where the joystick is.
+  input.pad();
+
+  expect(input.read().pointer).toEqual({ point: { x: 4.5, y: 1 } });
+  expect(input.read().pointer).toBeUndefined();
+});
+
 it("points nowhere when there is no ground under the finger", () => {
   const { input, touch } = createTestPage({ pick: () => undefined });
 
@@ -213,6 +225,16 @@ it.each([
   expect(key("keydown", code, modifiers).defaultPrevented).toBe(false);
 
   expect(input.read()).toEqual({ move: STILL, paw: false, backpack: false });
+});
+
+it("forgets a quick tap that no tick has seen when the page loses the focus", () => {
+  const { input, touch, blur } = createTestPage();
+  touch("pointerdown", 450, 100);
+  touch("pointerup", 450, 100);
+
+  blur();
+
+  expect(input.read().pointer).toBeUndefined();
 });
 
 it("forgets held keys and fingers when the page loses the focus", () => {

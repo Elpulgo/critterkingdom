@@ -20,8 +20,9 @@ export interface Commands {
   /** The way to walk: zero, or one of eight directions of length 1. */
   readonly move: Vec;
   /**
-   * Set while a finger or the left mouse button is held on the world: the point
-   * of the floor plan under it, and the target it is on, if any.
+   * Set while a finger or the left mouse button is held on the world, and for one
+   * tick after a tap that ended before a tick could see it held: the point of the
+   * floor plan under it, and the target it is on, if any.
    */
   readonly pointer?: { readonly point: Vec; readonly target?: TapTarget };
   /** Whether paw was pressed since the tick before. */

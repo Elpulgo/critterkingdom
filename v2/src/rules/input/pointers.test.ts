@@ -65,6 +65,16 @@ it("does not walk to a mouse whose button is not held", () => {
   expect(controls.read()).toEqual({ move: STILL });
 });
 
+it("walks to where a quick click was, not to where the mouse moved on to", () => {
+  const controls = new PointerControls();
+  controls.down(MOUSE, "mouse", WORLD, SCREEN);
+  controls.up(MOUSE);
+  controls.move(MOUSE, new Vec(700, 300));
+
+  expect(controls.read()).toEqual({ move: STILL, point: { x: 600, y: 200 } });
+  expect(controls.read()).toEqual({ move: STILL });
+});
+
 describe("a pointer that lands and slides right", () => {
   it.each([
     ["steers on the left half with the joystick", true, "touch", 100, true],
@@ -97,24 +107,24 @@ it.each([
 
 it("shows the joystick where the finger landed, with a knob that stays on it", () => {
   const controls = withPad(true);
-  expect(controls.read().pad).toBeUndefined();
+  expect(controls.pad()).toBeUndefined();
 
   controls.down(FIRST, "touch", LEFT_HALF, SCREEN);
   controls.move(FIRST, new Vec(130, 460));
-  expect(controls.read().pad).toEqual({
+  expect(controls.pad()).toEqual({
     centre: { x: 100, y: 500 },
     knob: { x: 130, y: 460 },
   });
 
   // 300 pixels up is held back to the joystick's 64.
   controls.move(FIRST, new Vec(100, 200));
-  expect(controls.read().pad).toEqual({
+  expect(controls.pad()).toEqual({
     centre: { x: 100, y: 500 },
     knob: { x: 100, y: 436 },
   });
 
   controls.up(FIRST);
-  expect(controls.read().pad).toBeUndefined();
+  expect(controls.pad()).toBeUndefined();
 });
 
 it("ignores a second finger on the left half until it lifts", () => {

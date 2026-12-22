@@ -1,5 +1,5 @@
 import type { Vec } from "../rules/geom/geom";
-import { PAD_RADIUS, type PointerInput } from "../rules/input/pointers";
+import { PAD_RADIUS, type PadPicture } from "../rules/input/pointers";
 
 /** The radius of the knob, in CSS pixels. */
 const KNOB_RADIUS = 28;
@@ -11,7 +11,7 @@ export interface Joystick {
   /** The element to put on the page, after the canvas so that it is on top. */
   readonly element: HTMLElement;
   /** Shows the joystick where a finger steers, or hides it without a pad. */
-  update(pad: PointerInput["pad"]): void;
+  update(pad: PadPicture | undefined): void;
 }
 
 /**

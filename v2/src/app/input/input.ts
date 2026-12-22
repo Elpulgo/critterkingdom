@@ -2,7 +2,7 @@ import { Vec } from "../../rules/geom/geom";
 import { type Commands, mergeMove } from "../../rules/input/commands";
 import { GamepadReader } from "../../rules/input/gamepad";
 import { isGameKey, KeyboardState } from "../../rules/input/keyboard";
-import { PointerControls, type PointerInput } from "../../rules/input/pointers";
+import { type PadPicture, PointerControls } from "../../rules/input/pointers";
 
 /** MouseEvent.button for the left button, and its bit in MouseEvent.buttons. */
 const LEFT_BUTTON = 0;
@@ -39,13 +39,14 @@ interface GamepadState {
 export interface Input {
   /**
    * What the player asks for during one tick. Call it once per tick: each press
-   * of paw or backpack is in exactly one read.
+   * of paw or backpack, and each tap too short for a tick to see it held, is in
+   * exactly one read.
    */
   read(): Commands;
   /** Presses paw or backpack for the next read, for a button on the screen. */
   press(command: "paw" | "backpack"): void;
   /** Where to draw the joystick, in CSS pixels, while a finger steers with it. */
-  pad(): PointerInput["pad"];
+  pad(): PadPicture | undefined;
   /** Stops listening to the page. */
   dispose(): void;
 }
@@ -154,7 +155,7 @@ export function createInput({
     press(command) {
       pressed[command] = true;
     },
-    pad: () => pointers.read().pad,
+    pad: () => pointers.pad(),
     dispose: () => listening.abort(),
   };
 }

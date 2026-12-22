@@ -121,8 +121,10 @@ where it lands and stays so until it lifts.
 
 Once per [tick](#ticks-and-frames), `input.read()` merges all devices into one
 `Commands` object: a direction, the point held on the ground, paw and backpack.
-The rules see only that, never an event of the browser. A press between two ticks
-is in exactly one `Commands`.
+The rules see only that, never an event of the browser. A tap, a click or a press
+of a key that begins and ends between two ticks is still in exactly one
+`Commands`. A gamepad is only looked at once per tick, so there a press must last
+until the next one.
 
 | Where                                                              | What it does                                                                       |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
