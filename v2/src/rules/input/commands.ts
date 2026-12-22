@@ -29,3 +29,14 @@ export interface Commands {
   /** Whether the backpack was asked for since the tick before. */
   readonly backpack: boolean;
 }
+
+/**
+ * The way to walk when several devices give a direction in the same tick: the
+ * keyboard wins over the gamepad, which wins over the joystick on the screen.
+ */
+export function mergeMove(keys: Vec, gamepad: Vec, joystick: Vec): Vec {
+  if (!keys.isZero()) {
+    return keys;
+  }
+  return gamepad.isZero() ? joystick : gamepad;
+}
