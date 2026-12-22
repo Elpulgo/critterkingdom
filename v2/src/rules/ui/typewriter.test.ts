@@ -12,7 +12,12 @@ describe("Typewriter", () => {
     expect(typewriter.visible()).toBe("Hej på dig! Vill du ");
     expect(typewriter.done()).toBe(false);
 
-    typewriter.update(0.5);
+    typewriter.update(0.49);
+    expect(typewriter.visible()).toBe(
+      "Hej på dig! Vill du ha en bulle här, då",
+    );
+
+    typewriter.update(0.01);
     expect(typewriter.visible()).toBe(line);
     expect(typewriter.done()).toBe(true);
   });

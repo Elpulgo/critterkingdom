@@ -53,6 +53,7 @@ describe("DialogueBox", () => {
     const { box } = open("mayor_owl", {
       quests: { sleepy_tree: { status: "done" } },
     });
+    expect(box.nameKey()).toBe("npc.mayor_owl.name");
     step(box, nothing);
     expect(box.text()).not.toBe("mayor.tree.done.1");
 
@@ -67,6 +68,20 @@ describe("DialogueBox", () => {
 
     step(box, press);
     expect(box.done()).toBe(true);
+  });
+
+  it("types a question out by itself, and only then shows its buttons", () => {
+    const { box } = open("mayor_owl");
+    step(box, press); // shows mayor.tree.offer.1
+    step(box, press); // moves on to mayor.tree.offer.2, the question
+
+    box.update(0.25, nothing);
+    expect(box.text()).toBe("mayor.tree");
+    expect(box.choices()).toEqual([]);
+
+    box.update(0.25, nothing);
+    expect(box.text()).toBe("mayor.tree.offer.2");
+    expect(choiceTexts(box)).toEqual(["ui.yes", "ui.later"]);
   });
 
   /**
@@ -128,6 +143,7 @@ describe("DialogueBox", () => {
 
     expect(box.text()).toBe(reply);
     expect(box.choices()).toEqual([]);
+    expect(box.highlighted()).toBeUndefined();
   });
 
   it("highlights the button that a direction points at, until another one does", () => {
