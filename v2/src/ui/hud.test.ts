@@ -2,6 +2,7 @@
 import { describe, expect, it, onTestFinished } from "vitest";
 import { createInput } from "../app/input/input";
 import { createAssetLoader } from "../assets/loader";
+import { Vec } from "../rules/geom/geom";
 import { createHud, type HudOptions } from "./hud";
 
 function createTestHud(options: Partial<HudOptions> = {}) {
@@ -150,6 +151,45 @@ describe("the quest tracker", () => {
     hud.showQuests([]);
 
     expect(find('[data-slot="quest-tracker"]').hidden).toBe(true);
+  });
+});
+
+describe("the guide arrow", () => {
+  /** What turns, inside the arrow that has the place. */
+  const turnOf = (arrow: HTMLElement) =>
+    arrow.querySelector("svg")?.style.transform;
+
+  it("is centred on its place, points its way, and bobs only over its goal", () => {
+    const { hud, find } = createTestHud();
+    const arrow = find(".hud-arrow");
+
+    hud.showArrow({ pos: new Vec(300, 152), angle: 1.5, over: true });
+
+    expect(arrow.hidden).toBe(false);
+    // It reaches 30 to every side.
+    expect(placeOf(arrow)).toEqual({
+      left: "270px",
+      top: "122px",
+      width: "60px",
+      height: "60px",
+    });
+    expect(turnOf(arrow)).toBe("rotate(1.5rad)");
+    expect(arrow.classList.contains("hud-arrow-hovering")).toBe(true);
+
+    hud.showArrow({ pos: new Vec(48, 200), angle: -3, over: false });
+
+    expect(arrow.style.left).toBe("18px");
+    expect(turnOf(arrow)).toBe("rotate(-3rad)");
+    expect(arrow.classList.contains("hud-arrow-hovering")).toBe(false);
+  });
+
+  it("is hidden again when there is no goal to lead to", () => {
+    const { hud, find } = createTestHud();
+    hud.showArrow({ pos: new Vec(300, 152), angle: 1.5, over: true });
+
+    hud.showArrow(undefined);
+
+    expect(find(".hud-arrow").hidden).toBe(true);
   });
 });
 
