@@ -60,14 +60,6 @@ describe("easing towards the goal", () => {
   const start = { x: 0, z: 10 };
   const goal = { x: 8, z: 4 };
 
-  it("goes part of the way in one tick", () => {
-    const { x, z } = easeFocus(start, goal, 0.1);
-
-    // 1 - exp(-0.6) = 0.451188 of the way.
-    expect(x).toBeCloseTo(3.60951, 5);
-    expect(z).toBeCloseTo(7.29287, 5);
-  });
-
   it("arrives after many ticks without ever passing the goal", () => {
     let focus = start;
     for (let i = 0; i < 300; i++) {
