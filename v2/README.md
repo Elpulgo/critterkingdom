@@ -2,11 +2,14 @@
 
 A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
 [three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). For
-now the game shows one map as a lit [3D world](#the-3d-world), and nobody walks
-around in it yet. Two pages for developers stand beside it: the
-[test page](#the-test-page) shows the asset loader at work, and the
-[memory test page](#the-memory-test-page) checks that leaving a map frees its
-GPU memory.
+now the game shows one map as a lit [3D world](#the-3d-world), with the fox and
+the map's villagers [in it](#characters). The villagers wander about by themselves,
+but the player cannot steer the fox yet (#128):
+[`?demo=walk`](#settings-in-the-url) makes it walk a loop. Three pages for
+developers stand beside the game: the [test page](#the-test-page) shows the asset
+loader at work, the [memory test page](#the-memory-test-page) checks that leaving a
+map frees its GPU memory, and the [sprite test page](#the-sprite-test-page) shows
+the characters and their animations.
 
 v1, the Go game in the rest of this repository, stays playable beside v2 until
 v2 can replace it. The two share the content in [`../assets`](../assets) but no
@@ -43,11 +46,12 @@ reload it yourself.
 There is no settings menu yet. Add these to the address of the game, for example
 `/?debug&dpr=2`; they work in the production build too.
 
-| Setting      | What it does                                      |
-| ------------ | ------------------------------------------------- |
-| `?map=woods` | Opens `maps/woods.tmj` instead of the village     |
-| `?debug`     | Shows the debug overlay; `?debug=0` leaves it off |
-| `?dpr=2`     | Caps the pixel ratio at 2 instead of 1.5          |
+| Setting      | What it does                                                                   |
+| ------------ | ------------------------------------------------------------------------------ |
+| `?map=woods` | Opens `maps/woods.tmj` instead of the village                                  |
+| `?debug`     | Shows the debug overlay; `?debug=0` leaves it off                              |
+| `?demo=walk` | Makes the fox walk a loop around where it starts; any other value does nothing |
+| `?dpr=2`     | Caps the pixel ratio at 2 instead of 1.5                                       |
 
 `?map=` takes the name of a file in `../assets/maps`, without `.tmj`. A name with
 anything but a-z, 0-9 and \_ in it opens the village. If there is no map with the
@@ -99,7 +103,8 @@ and the sky. All of it is in flat colours, without textures. Every colour comes
 from `PALETTE` in [`src/render/palette.ts`](src/render/palette.ts), the Endesga 32
 palette of the [art bible](../docs/ART-BIBLE.md).
 
-Characters are not part of it. They will be flat sprites (#126).
+Characters are not part of it: they are flat sprites that `main.ts` adds to the
+scene. See [Characters](#characters).
 
 ### Ground
 
@@ -198,7 +203,7 @@ None of these move, so the shadows are drawn once and then kept. The
   the call, the old shadows stay.
 
 Do not let anything that moves cast a shadow this way: its shadow would stay
-behind.
+behind. A [character](#characters) brings a shadow of its own instead.
 
 ### Camera
 
@@ -217,10 +222,9 @@ These constants set the view. They are starting values, to be tuned on the table
 | `CAMERA_PITCH_DEGREES` | 50    | How steeply it looks down; 90 would be straight down       |
 | `CAMERA_EASE_RATE`     | 6     | How fast it catches up; the higher, the closer it follows  |
 
-There is no player yet, so the camera looks at the map's default spawn, or at the
-middle of a map without one, and stays there. The player (#126) will pass its
-position to `setTarget()`. Call `snap()` after that to jump there at once, as when
-entering a map.
+The camera follows the fox: `main.ts` passes the fox's position to `setTarget()` on
+every tick. Call `snap()` after `setTarget()` to jump there at once, as when entering
+a map; `main.ts` does so once, at the start.
 
 ## Performance budget
 
@@ -238,12 +242,14 @@ to:
 
 A texture counts as width × height × 4 bytes, however small its file is, so one
 of 1024 by 1024 pixels takes about 4 MB. The [shadows](#shadows) take two textures
-of 2048 by 2048, about 34 MB together, which is over half of the budget.
+of 2048 by 2048, about 34 MB together, which is over half of the budget. Each
+[character](#what-a-character-costs) takes at most 2 MB more.
 
 These are starting values that nobody has measured on a device yet. Tighten them
 after measuring. `npm run size` checks the bundle size. `npm test` checks that the
-village and the woods have at most 100 meshes, each of which is one draw call
-(`DRAW_CALL_BUDGET` in `src/render/world/mapScene.ts`). It also limits
+village and the woods have at most 100 meshes with their characters, each of which
+is one draw call (`DRAW_CALL_BUDGET` in `src/render/world/mapScene.ts`). It also
+limits each character's texture and
 [all the PNGs together](#how-the-real-files-are-checked), but it does not see what
 is on the GPU. The rest has to be measured by hand.
 
@@ -268,16 +274,23 @@ uploads them again when they are next drawn.
 
 These need a real browser or tablet, and none of them has been done yet:
 
-- The game runs at 60 FPS on the test iPad, read with `?debug`. Open it there
-  with `npm run dev -- --host`, as for the memory test page.
+- The game runs at 60 FPS on the test iPad with the village's characters shown, read
+  with `?debug`. Open it there with `npm run dev -- --host`, as for the memory test
+  page, and add `?demo=walk&debug` to the address.
 - A hidden tab draws nothing. Start a recording in the performance panel of a
   desktop browser, then click the page, because the game is also paused while the
   browser's developer tools have the focus. Switch to another tab for a while and
   come back. The recording shows no frames while the tab was hidden, and frames
-  again after it. Once something moves on the map (#126), check too that it
-  carries on without a jump.
+  again after it. With `?demo=walk`, check too that the fox carries on without a
+  jump.
 - The village and the woods (`?map=woods`) look right and calm on the tablet: the
   colours, the light, the shadows, the fog and the angle of the camera.
+- The fox, its outline and its shadow look at home in the village and the woods, both
+  while it stands and with `?demo=walk`.
+- A character behind a tree, a house or a fence is hidden by it, and one in front of
+  it is not.
+- All 12 rigs look right on the [sprite test page](#the-sprite-test-page), in every
+  animation and from every side.
 - `Draw calls` in the `?debug` overlay stays under 100 in the village. It should be
   at most 15: about 10 for the map, and one for each character in view.
 - The shadows do not move the draw calls after the first frame. The overlay's first
@@ -287,10 +300,10 @@ These need a real browser or tablet, and none of them has been done yet:
 - The [memory test page](#the-memory-test-page) ends in `PASS`, on the tablet too
   if possible.
 - The same tiles and props stop the player as in v1. This can only be checked
-  once the village is drawn (#125) and the player takes input (#128): walk around
-  the village in both versions, into houses, bushes, trees, rocks and the brook.
-  Until then, [`villageWalk.test.ts`](tools/content/villageWalk.test.ts) checks a
-  few such walks without a browser.
+  once the player takes input (#128): walk around the village in both versions, into
+  houses, bushes, trees, rocks and the brook. Until then,
+  [`villageWalk.test.ts`](tools/content/villageWalk.test.ts) checks a few such walks
+  without a browser.
 
 ## Bundle size
 
@@ -349,13 +362,14 @@ a console warning:
 | Sound | Silence                                                         |
 | JSON  | The `fallback` passed to `loadJson`; without one, loading fails |
 
-Maps and part sheets have no fallback, so a map does not load in production
-either when its own file or a villager's part sheet is missing or broken. A map
-that fails while it is only being preloaded gives a warning in both modes, and is
-tried again when the player enters it.
+Maps, part sheets and rigs have no fallback, so a map does not load in production
+either when its own file or a villager's part sheet is missing or broken, and the
+game does not start without the fox's rig and part sheet. A map that fails while it
+is only being preloaded gives a warning in both modes, and is tried again when the
+player enters it.
 
-When the game cannot show the map it opens on, in either mode, the page shows the
-error's message instead, and the console logs the error.
+When the game cannot show the map it opens on or its characters, in either mode, the
+page shows the error's message instead, and the console logs the error.
 
 ### The test page
 
@@ -377,13 +391,37 @@ npm run dev -- --host
 
 A map's scene has no textures from image files, so a group of planes stands in for
 one, each with a texture of the frog or of one of the village's villagers. The
-page tests `disposeObject3D`, not the `dispose()` of a map's scene. It draws the
-group once and leaves it, ten times over, and prints how many geometries and
-textures are left on the GPU after each round. It ends in `PASS` when round 10
-leaves as many as round 1 and leaving has freed textures, and otherwise in
-`FAIL`.
+page tests `disposeObject3D`, not the `dispose()` of a map's scene or of a
+character's sprite. It draws the group once and leaves it, ten times over, and
+prints how many geometries and textures are left on the GPU after each round. It
+ends in `PASS` when round 10 leaves as many as round 1 and leaving has freed
+textures, and otherwise in `FAIL`.
 
 It is not part of the production build.
+
+### The sprite test page
+
+This page shows the [characters](#characters) without a map around them. Run
+`npm run dev` and open `/sprites-test.html` at the address it prints. The 12 rigs,
+a villager (`npcs/mayor_owl`) and an enemy (`enemies/sulky_slime`) stand in a row on
+flat grass, in the light of the village. The row is 1800 CSS pixels wide, so the
+page scrolls sideways in a narrower window.
+
+All of them play idle, walk, swing, hurt and nap, one after the other, and then turn
+to the next side. A round of all four sides takes 48 seconds. The page names what
+plays now. A character without that animation keeps idling: so far only the fox has
+swing, hurt and nap. The villager and the enemy have no rig and stand still.
+
+| Setting           | What it does                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| `?coat=grey`      | Draws the 12 rigs in another coat: `grey`, `pink` or `yellow`                        |
+| `?hat=leaf_crown` | Puts `sprites/hats/leaf_crown.png` on everybody with a head, which the slime has not |
+| `?emote=heart`    | Shows `sprites/emotes/heart.png` above everybody                                     |
+
+`?dpr=` works as [in the game](#settings-in-the-url). A hat or an emote that does not
+exist gives an error instead of the row, and an unknown coat changes nothing.
+
+The page is not part of the production build.
 
 ## Content data
 
@@ -408,7 +446,8 @@ is wrong. The parsers are as strict as v1's, except that they cannot see
 
 They read their fields with the helper in
 [`src/rules/content/fields.ts`](src/rules/content/fields.ts). So far the game
-itself uses only `parseMap`; the tests use them all.
+itself uses only `parseMap`, `parseLayout` and `parseCharacter`; the tests use them
+all.
 
 ### Maps
 
@@ -477,6 +516,9 @@ code for that is in `tools/content/`:
   Swedish and English. It lists all the problems it finds.
 - [`artBudget.ts`](tools/content/artBudget.ts) checks that all the PNGs together
   take at most 64 000 000 bytes of memory once decoded.
+- [`shippedSprites.test.ts`](tools/content/shippedSprites.test.ts) checks that every
+  part sheet fits a [texture](#what-a-character-costs) of 1024 by 512 pixels, and
+  plays every animation of every rig in all three views.
 
 A new `.json` or `.tmj` file in a place that `readContent.ts` does not read fails
 the tests too, so read a new kind of file there.
@@ -524,21 +566,43 @@ list.
 
 ## Characters
 
+The characters are the drawings in parts of [`../assets/sprites`](../assets/sprites),
+moved in code as in v1. In the 3D world each one is a flat sprite that stands upright
+and turns to the camera.
+
+| Folder                                      | What it does                                                            |
+| ------------------------------------------- | ----------------------------------------------------------------------- |
+| [`src/rules/entity/`](src/rules/entity)     | Where a character is, which way it faces and which view of it shows     |
+| [`src/rules/anim/`](src/rules/anim)         | Where each part is at a moment, from the character's part sheet and rig |
+| [`src/rules/avatar/`](src/rules/avatar)     | The coats, and recolouring a drawing                                    |
+| [`src/render/sprites/`](src/render/sprites) | The texture, the mesh, and what is attached to a character              |
+| [`src/app/`](src/app)                       | `characterArt.ts` loads a character, `actors.ts` moves those on a map   |
+
+`main.ts` ties them together. On every [tick](#ticks-and-frames) it moves the actors.
+On every frame it passes each one's place, facing and whether it walks to its
+sprite's `update()`, which also advances the animations by the ticks since the last
+frame.
+
+### How a character moves
+
 [`src/rules/entity/`](src/rules/entity) holds how the player, the villagers, the
 follower and the wild critters move, and picks what the player can interact with.
-None of them moves on screen yet: that needs the village to be drawn (#125) and
-the player to take input (#128).
+`createActors(map, rng)` in [`src/app/actors.ts`](src/app/actors.ts) puts the player's
+fox and the villagers on a map. The follower and the wild critters are not in the
+game yet.
 
 **Units.** Positions, sizes and distances are in world units, like
 [the maps](#maps), and speeds in world units per second. v1 measures them in world
 pixels, 16 to a tile, so divide a length or speed from v1 by 16: its walking speed
-of 72 is 4.5 here. Times are in seconds in both.
+of 72 is 4.5 here. Times are in seconds in both. Part sheets, rigs and the options of
+a sprite do keep world pixels; `WORLD_PIXELS_PER_UNIT` in
+[`anim/pose.ts`](src/rules/anim/pose.ts) is that 16.
 
 **Randomness.** Villagers and wild critters take a random source, an `Rng`, when
-they are made. Get one from `seededRng(seed)` in
-[`src/rules/random.ts`](src/rules/random.ts); the same seed gives the same numbers
-every time. Do not call `Math.random` in the rules, because a test cannot repeat
-its numbers.
+they are made. The game passes `Math.random`. A test passes `seededRng(seed)` from
+[`src/rules/random.ts`](src/rules/random.ts), which gives the same numbers every time
+for the same seed. Do not call `Math.random` in the rules themselves, because a test
+cannot repeat its numbers.
 
 **Walls.** `standingWalls(map)` in [`world/walls.ts`](src/rules/world/walls.ts)
 gives the walls of a map as play starts. Set it as the `walls` of the player, the
@@ -547,6 +611,123 @@ player's `update()` also takes the area its feet may not leave, which is
 `walkableArea(map)`. The follower needs neither, because it only walks where the
 player has walked.
 
+### How a sprite is built
+
+**Atlas.** `buildAtlas()` in [`atlas.ts`](src/render/sprites/atlas.ts) paints all the
+part images of a character, from all its views, into one texture. It does so once,
+when the character is loaded, so none of the following costs anything per frame:
+
+- **Recolouring.** In a coat other than the species' first, the images of the fur
+  parts take the coat's colours, by the same rules as in v1 (see
+  [Art](../README.md#art) in the root README).
+- **Outline.** A soft edge in the palette's darkest colour, `ink`, surrounds each part
+  and fades out over `OUTLINE_PX`, 4 pixels of the drawing or half a world pixel.
+- **Shadow.** The atlas also holds a soft, dark ellipse.
+
+**Mesh.** Each frame, `writeSpriteVertices()` in
+[`spriteGeometry.ts`](src/render/sprites/spriteGeometry.ts) writes the places of the
+character's rectangles into one mesh: first the shadow, then the parts that its face
+shows, from back to front. The shadow lies flat on the ground at the feet and stays
+there when `lift` raises the parts. It is 10 world pixels wide unless `shadowWidth`
+says otherwise.
+
+**Upright stretch.** The parts stand upright, so that they are in front of and behind
+the right things. They turn with the camera, but only about the vertical axis. A
+camera that looks down sees an upright thing too short, so the parts are stretched
+upwards by 1 / cos(pitch), and show at the height they are drawn at.
+
+**View.** `viewFrom()` in [`facing.ts`](src/rules/entity/facing.ts) picks the down, up
+or side view from the character's facing and the camera's turn. The side view is
+drawn facing right, and mirrored for left. A character whose part sheet lacks a view,
+such as an enemy, shows its down view.
+
+**Light.** The [light and the fog](#light-fog-and-sky) of the map fall on a sprite as
+on flat ground, so it darkens and takes on colour with its surroundings. The shadows
+of the props do not fall on it.
+
+**Sorting.** Each pixel of a sprite is hidden by a prop that is in front of it. A
+sprite does not hide anything that way itself, because its soft edges must blend with
+what is behind them. Instead, three.js draws the sprites after the props, the one
+whose feet are farthest from the camera first. For the comparison with the props a
+sprite counts as a little nearer than it is (`DEPTH_PULL` in
+[`spriteMesh.ts`](src/render/sprites/spriteMesh.ts)); otherwise the ground would cover
+its shadow and the bottom of its feet.
+
+### Hats, emotes and effects
+
+A sprite from `createCharacterSprite` has a method for each. Pass a texture from the
+asset loader, or `undefined` to take it off again:
+
+```ts
+sprite.setHat(await loader.loadImage("sprites/hats/leaf_crown.png"));
+sprite.setEmote(await loader.loadImage("sprites/emotes/heart.png"));
+sprite.setEffect(await loader.loadImage("sprites/effects/dust_puff.png"), 16);
+sprite.setEmote(undefined);
+```
+
+| What   | Where it shows                                                                                 | Size in world pixels          |
+| ------ | ---------------------------------------------------------------------------------------------- | ----------------------------- |
+| Hat    | On the part `head`, and moves with it; a character without that part shows none                | 16 by 16                      |
+| Emote  | Above the character, its top edge 10 world pixels over the highest part; never mirrored        | 8 by 8                        |
+| Effect | Flat on the ground with its middle at the feet, drawn over the parts; `lift` does not raise it | A square of the size you pass |
+
+What you put on shows from the next `update()`, and what you take off is gone at once.
+The sprite never frees these textures, because characters share them. The game does not
+attach anything yet; the [sprite test page](#the-sprite-test-page) shows hats and
+emotes.
+
+### What a character costs
+
+- **One draw call** while it is in view, however many parts it has. A hat, an emote and
+  an effect cost one more each while they show.
+- **At most 2 MB of texture memory**, for an atlas of at most 1024 by 512 pixels. The
+  fox's is 512 by 512, which is 1 MB. `npm test` fails when a part sheet needs a larger
+  one: make its drawings smaller then.
+
+Two characters of the same kind do not share an atlas: each call of `loadCharacterArt`
+makes one, and the sprite's `dispose()` frees it. Images of hats, emotes and effects
+come on top, once each.
+
+### Adding a character
+
+A **villager** on a map needs no code here. The game shows every villager in the
+map's `objects` layer with the art in `sprites/npcs/<id>`.
+[`docs/CONTENT.md`](../docs/CONTENT.md) lists what else a villager needs.
+
+A **playable character** needs its drawing, part sheet, rig and names first; see
+[A playable character](../docs/CONTENT.md#a-playable-character). For v2:
+
+1. Add its first coat to `FIRST_COATS` in
+   [`coats.ts`](src/rules/avatar/coats.ts), with the colours that v1 has in
+   `internal/avatar`. Without it, the character keeps the colours it is drawn in,
+   whatever its coat.
+2. If its fur has a shade that is not between the coat's two colours, add that to
+   `EXTRA_SHADES` in [`recolour.ts`](src/rules/avatar/recolour.ts).
+3. Add its id to `RIGS` in [`spritesTest.ts`](src/app/spritesTest.ts), and look at it
+   on the [sprite test page](#the-sprite-test-page), in the other coats too.
+
+The tests find the new rig and part sheet by themselves. The game shows only the fox so
+far, in its first coat.
+
+To **show a character** in a scene, load its art and make a sprite of it:
+
+```ts
+const art = await loadCharacterArt(
+  loader,
+  { rig: "bunny" }, // or { sprite: "enemies/sulky_slime" } without a rig
+  { species: "bunny", coatId: "grey" }, // leave out for the drawn colours
+);
+const sprite = createCharacterSprite(art.character, art.texture, art.atlas);
+scene.add(sprite.object);
+```
+
+A character without a rig holds still. Call `sprite.update(state, camera)` on every
+frame, after placing the camera; the sprite shows nothing before the first call.
+`CharacterState` in [`characterSprite.ts`](src/render/sprites/characterSprite.ts) says
+what goes into the state. Call `sprite.dispose()` when
+[leaving the map](#leaving-a-map). A character that `createActors` moves also needs its
+sprite in `loadSprites` in `main.ts`, in the same order.
+
 ## Folder layout
 
 | Folder                | What belongs there                                                           |
@@ -554,7 +735,7 @@ player has walked.
 | `src/rules/`          | The rules of the game, as plain TypeScript that can be tested without a page |
 | `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                    |
 | `src/render/world/`   | The [3D world](#the-3d-world) of a map                                       |
-| `src/render/sprites/` | The flat sprites of the characters                                           |
+| `src/render/sprites/` | The flat sprites of the [characters](#how-a-sprite-is-built)                 |
 | `src/ui/`             | Menus, buttons and text on top of the scene; so far only the debug overlay   |
 | `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)             |
 | `src/app/`            | The entry point, `main.ts`, which connects the other folders to the page     |
@@ -563,11 +744,11 @@ player has walked.
 
 **`src/rules/` must not import three.js or anything from `src/render/`,
 `src/ui/`, `src/app/` or `src/assets/`, and must not touch the DOM.** The other
-folders may import from `src/rules/`. For example, `src/rules/world/tilemap.ts`
-says where the map's default spawn is, `src/render/followCamera.ts` works out the
-camera's focus, the point it looks at, and `src/app/main.ts` passes the spawn to
-the camera, moves the focus on every tick and, on every frame, draws with a focus
-between the last two.
+folders may import from `src/rules/`. For example, `src/rules/entity/player.ts`
+says where the fox is, `src/render/followCamera.ts` works out the camera's focus, the
+point it looks at, and `src/app/main.ts` passes the fox's position to the camera and
+moves the focus on every tick and, on every frame, draws with a focus between the last
+two.
 
 `npm run lint` enforces this with the `src/rules/**` block in
 [`eslint.config.js`](eslint.config.js). It catches the DOM through the globals
@@ -588,7 +769,7 @@ The folders in `src/rules/` have the names of the v1 packages in
 | `critter/`             | The critter species                                          |
 | `quest/`               | The quests and their steps                                   |
 | `dialogue/`            | The conversations with villagers                             |
-| `anim/`                | Part sheets, and the rigs that say how a character moves     |
+| `anim/`                | Part sheets, rigs, and posing a character's parts over time  |
 | `avatar/`              | The coats a critter can have, and recolouring its art        |
 | `world/`               | The maps: tiles, objects, props, walls and the walkable area |
 | `content/`             | The helper that the parsers read fields with                 |
