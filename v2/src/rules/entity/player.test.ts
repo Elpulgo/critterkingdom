@@ -1,0 +1,237 @@
+import { describe, expect, it } from "vitest";
+import { Rect, Vec } from "../geom/geom";
+import type { Grid } from "../world/collision";
+import { parseMap } from "../world/tilemap";
+import { Player, WALK_SPEED } from "./player";
+
+/** One tick at 60 ticks per second. The critter walks 0.075 in one tick. */
+const TICK = 1 / 60;
+
+const NO_INPUT = new Vec(0, 0);
+const UP = new Vec(0, -1);
+const RIGHT = new Vec(1, 0);
+
+/** Open ground without walls. */
+const FIELD = new Rect(new Vec(0, 0), new Vec(6.25, 6.25));
+
+/** The ground of the map that solidMiddle gives the walls of. */
+const MAP_AREA = new Rect(new Vec(0, 0), new Vec(3, 3));
+
+/** The walls of a map of 3 by 3 cells where only the middle cell is solid. */
+function solidMiddle(): Grid {
+  return parseMap({
+    orientation: "orthogonal",
+    infinite: false,
+    width: 3,
+    height: 3,
+    tilewidth: 128,
+    tileheight: 128,
+    tilesets: [{ firstgid: 1, name: "solid", tilecount: 1 }],
+    layers: [
+      {
+        name: "collision",
+        type: "tilelayer",
+        width: 3,
+        height: 3,
+        data: [0, 0, 0, 0, 1, 0, 0, 0, 0],
+      },
+    ],
+  }).collision;
+}
+
+function playerAt(x: number, y: number, walls?: Grid): Player {
+  const player = new Player(new Vec(x, y));
+  player.walls = walls;
+  return player;
+}
+
+/** Updates the player for some ticks without any direction input. */
+function wait(player: Player, ticks: number, area = FIELD): void {
+  for (let i = 0; i < ticks; i++) {
+    player.update(TICK, NO_INPUT, area);
+  }
+}
+
+/** Expects a point up to the rounding of summed steps. */
+function expectNear(got: Vec, want: Vec, message?: string): void {
+  expect(got.x, message).toBeCloseTo(want.x, 9);
+  expect(got.y, message).toBeCloseTo(want.y, 9);
+}
+
+describe("a walking player", () => {
+  it("walks four and a half tiles a second to its target and stops exactly on it", () => {
+    const player = playerAt(0.625, 3.125);
+    player.walkTo(new Vec(1.25, 3.125));
+
+    wait(player, 8);
+    expect(WALK_SPEED).toBe(4.5);
+    expectNear(player.pos, new Vec(1.225, 3.125));
+    expect(player.target()).toEqual(new Vec(1.25, 3.125));
+
+    wait(player, 1);
+    expect(player.pos).toEqual(new Vec(1.25, 3.125));
+    expect(player.target()).toBeUndefined();
+  });
+
+  it("gives up its walk target when a direction is held", () => {
+    const player = playerAt(0.625, 3.125);
+    player.walkTo(new Vec(5.625, 3.125));
+
+    player.update(TICK, UP, FIELD);
+    wait(player, 1);
+
+    // One step up, then standing still.
+    expectNear(player.pos, new Vec(0.625, 3.05));
+  });
+
+  it("stops at the edge of the walkable area", () => {
+    const player = playerAt(6.21875, 3.125);
+
+    player.update(TICK, RIGHT, FIELD);
+
+    expect(player.pos).toEqual(new Vec(6.25, 3.125));
+  });
+
+  it("walks to the nearest point inside when its target is outside the walkable area", () => {
+    const player = playerAt(5.9375, 3.125);
+    player.walkTo(new Vec(9.375, 3.125));
+
+    wait(player, 10);
+
+    expect(player.pos).toEqual(new Vec(6.25, 3.125));
+    expect(player.target()).toBeUndefined();
+  });
+
+  it("stops its walk when it is placed somewhere else", () => {
+    const player = playerAt(0.625, 3.125);
+    player.walkTo(new Vec(5.625, 3.125));
+
+    player.place(new Vec(2.5, 1.25));
+    wait(player, 1);
+
+    expect(player.pos).toEqual(new Vec(2.5, 1.25));
+    expect(player.target()).toBeUndefined();
+  });
+
+  it("follows a route through each point in order and stops on the last", () => {
+    const a = new Vec(0.75, 3.125);
+    const b = new Vec(0.75, 2.9375);
+    const c = new Vec(0.8875, 2.9375);
+    const player = playerAt(0.625, 3.125);
+    player.walkAlong([a, b, c]);
+
+    // A tick that would overshoot a point stops on it, and the next tick heads
+    // for the following point.
+    const onTheWay = [
+      new Vec(0.7, 3.125),
+      a,
+      new Vec(0.75, 3.05),
+      new Vec(0.75, 2.975),
+      b,
+      new Vec(0.825, 2.9375),
+    ];
+    for (const [i, want] of onTheWay.entries()) {
+      wait(player, 1);
+      expectNear(player.pos, want, `tick ${i + 1}`);
+      expect(player.target(), `tick ${i + 1}`).toEqual(c);
+    }
+
+    wait(player, 1);
+    expect(player.pos).toEqual(c);
+    expect(player.target()).toBeUndefined();
+    expect(player.moved()).toBe(true);
+
+    wait(player, 1);
+    expect(player.pos).toEqual(c);
+    expect(player.moved()).toBe(false);
+  });
+
+  it.each<{ name: string; interrupt: (player: Player) => void; want: Vec }>([
+    {
+      name: "a direction input walks that way",
+      interrupt: (player) => player.update(TICK, UP, FIELD),
+      want: new Vec(0.775, 3.05),
+    },
+    {
+      name: "an empty route stops the walk",
+      interrupt: (player) => player.walkAlong([]),
+      want: new Vec(0.775, 3.125),
+    },
+    {
+      name: "placing the critter stops the walk",
+      interrupt: (player) => player.place(new Vec(2.5, 1.25)),
+      want: new Vec(2.5, 1.25),
+    },
+  ])(
+    "drops every remaining point of an interrupted route: $name",
+    ({ interrupt, want }) => {
+      const player = playerAt(0.625, 3.125);
+      player.walkAlong([
+        new Vec(1.25, 3.125),
+        new Vec(1.25, 5),
+        new Vec(3.75, 5),
+      ]);
+      wait(player, 2);
+
+      interrupt(player);
+      wait(player, 60);
+
+      expectNear(player.pos, want);
+      expect(player.target()).toBeUndefined();
+    },
+  );
+});
+
+describe("a player among walls", () => {
+  it("cannot walk into a solid cell", () => {
+    const player = playerAt(0.5625, 1.5, solidMiddle());
+    // The feet box is 0.75 wide and 0.625 high, 0.0625 left of the solid cell.
+    expect(player.box()).toEqual(
+      new Rect(new Vec(0.1875, 0.875), new Vec(0.9375, 1.5)),
+    );
+
+    player.update(TICK, RIGHT, MAP_AREA);
+    expectNear(player.pos, new Vec(0.625, 1.5));
+    expectNear(player.box().min, new Vec(0.25, 0.875));
+    expectNear(player.box().max, new Vec(1, 1.5));
+
+    player.update(TICK, RIGHT, MAP_AREA);
+    expectNear(player.pos, new Vec(0.625, 1.5));
+    expect(player.moved()).toBe(false);
+  });
+
+  it("slides along a wall when it is pushed against it diagonally", () => {
+    const player = playerAt(0.59375, 1.5, solidMiddle());
+
+    // The step is (0.06, 0.045), and the wall is 0.03125 away.
+    player.update(TICK, new Vec(0.8, 0.6), MAP_AREA);
+
+    expectNear(player.pos, new Vec(0.625, 1.545));
+    expect(player.moved()).toBe(true);
+  });
+
+  it("gives up a walk target behind a wall once it no longer gets closer", () => {
+    const player = playerAt(0.5625, 1.5, solidMiddle());
+    player.walkTo(new Vec(2.5, 1.5));
+
+    // The first tick still moves 0.0625 of its 0.075, up to the wall.
+    wait(player, 1, MAP_AREA);
+    expect(player.target()).toEqual(new Vec(2.5, 1.5));
+
+    wait(player, 1, MAP_AREA);
+    expect(player.target()).toBeUndefined();
+    expectNear(player.pos, new Vec(0.625, 1.5));
+  });
+
+  it("drops a whole route when a wall blocks the way to one of its points", () => {
+    const player = playerAt(0.5625, 1.5, solidMiddle());
+    // The first point lies behind the solid cell, the second on open ground
+    // that the critter could reach.
+    player.walkAlong([new Vec(2.5, 1.5), new Vec(0.5625, 2.75)]);
+
+    wait(player, 30, MAP_AREA);
+
+    expect(player.target()).toBeUndefined();
+    expectNear(player.pos, new Vec(0.625, 1.5));
+  });
+});
