@@ -706,8 +706,8 @@ A **playable character** needs its drawing, part sheet, rig and names first; see
 3. Add its id to `RIGS` in [`spritesTest.ts`](src/app/spritesTest.ts), and look at it
    on the [sprite test page](#the-sprite-test-page), in the other coats too.
 
-The tests find the new rig and part sheet by themselves. The game shows only the fox so
-far, in its first coat.
+The tests find the new rig and part sheet by themselves. In the game, the player's
+critter is always the fox in its first coat so far.
 
 To **show a character** in a scene, load its art and make a sprite of it:
 
