@@ -4,10 +4,10 @@ A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
 [three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). For
 now the game shows one map as a lit [3D world](#the-3d-world), with
 [the fox and the map's villagers](#characters) in it and a [HUD](#the-ui-layer)
-over it. You [walk around](#controls) as the fox, and the villagers wander about by
-themselves. The game continues from its [save](#saves) when you open it again. Three
-pages for developers stand beside the game: the [test page](#the-test-page) shows the
-asset loader at work, the
+over it. You [walk around](#controls) as the fox and [talk](#talking) to the
+villagers, who wander about by themselves. The game continues from its
+[save](#saves) when you open it again. Three pages for developers stand beside the
+game: the [test page](#the-test-page) shows the asset loader at work, the
 [memory test page](#the-memory-test-page) checks that leaving a map frees its GPU
 memory, and the [sprite test page](#the-sprite-test-page) shows the characters and
 their animations.
@@ -53,6 +53,7 @@ There is no settings menu yet. Add these to the address of the game, for example
 | `?map=woods` | Opens `maps/woods.tmj` instead of the saved map, or the village without a save                              |
 | `?debug`     | Shows the debug overlay; `?debug=0` leaves it off                                                           |
 | `?demo=walk` | Makes the fox walk a loop around where it starts, and the controls do nothing; any other value does nothing |
+| `?lang=en`   | Shows the game's texts in English; anything else, or no `?lang=`, gives Swedish, the default                |
 | `?dpr=2`     | Caps the pixel ratio at 2 instead of 1.5                                                                    |
 | `?pad`       | Turns on the [joystick](#the-joystick); `?pad=0` leaves it off                                              |
 
@@ -99,14 +100,16 @@ This is what works now of the controls in [`docs/PLAN.md`](../docs/PLAN.md), §3
   browser may offer no gamepads at all on a page without https, such as
   `npm run dev -- --host` opened on the tablet.
 
-**Paw** swings the stick the way the critter faces. No swing is drawn yet: the
+**Paw** [talks](#talking) to a villager in front of the critter. With no villager
+there it swings the stick the way the critter faces. No swing is drawn yet: the
 critter only stands still for a quarter of a second. **Backpack** does nothing
 yet, because there is no backpack screen (#136). With [`?debug`](#settings-in-the-url)
 the debug overlay counts the presses of both.
 
-Tapping a villager walks the fox straight up to it, and nothing more happens there
-until there are conversations (#130). Critters and items can be tapped in the rules
-too, but the game has none of them on the map yet: `tapTargets` in
+Tapping a villager walks the fox straight up to it, and the two start to talk when
+the fox gets there. If a wall stops the fox on the way, nothing happens. Critters
+and items can be tapped in the rules too, but the game has none of them on the map
+yet: `tapTargets` in
 [`src/app/actors.ts`](src/app/actors.ts) holds only the villagers. A tapped enemy
 counts as the ground under the tap until #137.
 
@@ -158,12 +161,78 @@ as `main.ts` lets those of the HUD do. Those press as soon as a finger lands on
 them, not on the click: a browser may send no click for a finger that taps while
 another one is held on the ground.
 
+## Talking
+
+A villager talks in a box at the bottom of the screen, with a portrait, a name and
+a text that types out. The conversations are v1's, from
+`../assets/data/dialogue/<villager>.json`, in the language that
+[`?lang=`](#settings-in-the-url) chooses.
+
+**The speech bubble** shows over the villager that paw would talk to now: the nearest
+one within 1.5 tiles and in front of the critter. It is hidden during a conversation.
+
+**A conversation starts** when the player presses paw while the bubble shows, or when
+the fox reaches a villager that was tapped. The camera eases to the villager, and back
+to the fox at the end. A villager without a dialogue file, or with nothing to say at
+the moment, opens no box; the console shows a warning.
+
+**It advances** with paw, from any device, or a tap anywhere on the screen. The first
+press shows the rest of a line that is still typing, and the next one goes to the next
+line. After the last line the box closes.
+
+**Choices** are one or two buttons that show once the question has typed out. Then the
+player has to pick one:
+
+- by a tap on the button
+- or by a direction and paw: left highlights the first button, right the last, and paw
+  picks the highlighted one.
+
+A tap beside the buttons does nothing, and neither does paw while no button is
+highlighted.
+
+The world gets no commands during a conversation, but it
+[does not pause](#while-a-screen-is-open): the other villagers walk on.
+
+### What is not there yet
+
+- **Quest progress** (#131). Saying yes to a villager starts the quest, which changes
+  what the villager says next, but the quest stays on its first step for good. As in
+  v1, one main quest and two side quests can be active at once.
+- **Saves** (#134). The started quests are forgotten when the page is reloaded.
+- **Items** (#136) **and companions** (#139). The player holds nothing and nobody
+  follows the fox, so a line that asks for either never shows.
+- **Night** (#140). It is always day, so a line for the night never shows.
+- **Reading aloud** (#143). There is no speaker button, and talking makes no sound.
+
+### The code for talking
+
+| Where                                                          | What it does                                                                                           |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| [`src/app/talk.ts`](src/app/talk.ts)                           | The talker: opens a conversation, runs it once per tick, closes it, and tells who is speaking          |
+| [`src/app/talkContent.ts`](src/app/talkContent.ts)             | Loads both string tables, the dialogues of the map's villagers and the quests those name               |
+| [`src/app/actors.ts`](src/app/actors.ts)                       | Tells whom paw would talk to, and when the critter starts to talk                                      |
+| [`src/rules/dialogue/runner.ts`](src/rules/dialogue/runner.ts) | Picks the node a conversation starts at, and steps through its lines and choices                       |
+| [`src/rules/session/`](src/rules/session)                      | What a dialogue file's conditions and actions mean, and the quests, items and companion they are about |
+| [`src/rules/ui/dialogueBox.ts`](src/rules/ui/dialogueBox.ts)   | What paw, a tap, a direction and a pick do in the box                                                  |
+| [`src/rules/ui/typewriter.ts`](src/rules/ui/typewriter.ts)     | Types out a line, 40 characters a second                                                               |
+| [`src/ui/dialogueView.ts`](src/ui/dialogueView.ts)             | Draws the box in HTML, and takes the taps                                                              |
+| [`src/rules/ui/bubbleLayout.ts`](src/rules/ui/bubbleLayout.ts) | Works out where the speech bubble goes, above a head and inside the screen                             |
+| [`src/render/screenPoint.ts`](src/render/screenPoint.ts)       | Finds where a point of the world, such as that head, shows on the canvas                               |
+
+`main.ts` connects them. It makes one `TalkState` for as long as the page is open.
+That is an interface, so the quests, the backpack and the companions can take its
+place when they come.
+
+[Appendix A of the plan](../docs/PLAN.md#appendix-a-data-format-sketches) describes a
+dialogue file, with its conditions and actions. A new kind of condition or action goes
+in `talkRules.ts`.
+
 ## The UI layer
 
 The buttons, pictures and text over the 3D world are HTML and CSS, in one element
 on top of the canvas: the overlay. It has a layer for the HUD and, above that, a
-layer for screens, such as the backpack will be. A touch beside the HUD's buttons
-goes through to the canvas.
+layer for screens, such as the box in which a villager [talks](#talking). A touch
+beside the HUD's buttons goes through to the canvas.
 
 | Where                                                    | What it does                                                            |
 | -------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -185,7 +254,9 @@ layout, so how the UI looks has to be [checked by hand](#still-to-check-by-hand)
 
 The HUD shows the petals (the player's health) top left, the backpack button top
 right and the paw button bottom right. Under the petals is a slot for the quest
-tracker, the element with `data-slot="quest-tracker"`.
+tracker, the element with `data-slot="quest-tracker"`. The
+[speech bubble](#talking) is in the HUD too, under the other parts. `main.ts` places it
+with `hud.showBubble()` on every frame, and a tap on it goes through to the canvas.
 
 Two parts wait for the rules behind them:
 
@@ -194,8 +265,8 @@ Two parts wait for the rules behind them:
   again when they change.
 - **The tracker slot** is empty and hidden.
 
-`hudLayout` gives each part a rectangle, in CSS pixels, for the size of the
-overlay. The parts keep the same size on every screen, except that the tracker slot
+`hudLayout` gives each part but the bubble a rectangle, in CSS pixels, for the size of
+the overlay. The parts keep the same size on every screen, except that the tracker slot
 gets narrower where it would reach the backpack button. The tests hold the layout
 to phone and tablet sizes in portrait and landscape, with up to 5 petals: 320 by
 568, 568 by 320, 768 by 1024 and 1024 by 768.
@@ -219,7 +290,8 @@ screens.hide();
 ```
 
 `show` moves the focus to the element, and `hide` gives it back to what had it
-before. Nothing in the game opens a screen yet; the backpack (#136) will.
+before. The only screen so far is the box in which a villager [talks](#talking); the
+backpack (#136) will be another.
 
 #### While a screen is open
 
@@ -232,7 +304,8 @@ before. Nothing in the game opens a screen yet; the backpack (#136) will.
 - **The browser keeps the keys**, so Tab, Space and Enter work in the screen. The
   game does not close a screen on Esc; a screen has to listen for that itself. A
   walking key first pressed while the screen is open has to be pressed again after
-  it closes.
+  it closes. A [conversation](#talking) is the exception: the game keeps its keys
+  there, because the arrows and paw play it. `worldHasInput` in `main.ts` decides this.
 - **The world does not pause.** A walk to a spot that was tapped before the screen
   opened goes on.
 
@@ -440,7 +513,7 @@ has no model either, as for a `quest_prop`, its `sprite_before` decides:
 
 A prop without a model is not shown, and neither is one whose `model` is not in
 this table. The game names them in one console warning. A `quest_prop` keeps
-showing its `sprite_before`, because v2 does not keep track of quests yet.
+showing its `sprite_before`, because no quest can be finished in v2 yet.
 
 A prop stands in the middle of its rectangle, on top of the cell there. Each model
 has a size of its own, which the prop's `scale` multiplies. Only the house is
@@ -515,6 +588,8 @@ The camera follows the player's fox, which starts where [the save](#saves) says,
 else at the map's default spawn, or in the middle of a map without one. `main.ts`
 passes the fox's position to `setTarget()` on every tick. Call `snap()` after that to
 jump there at once, as when entering a map; `main.ts` does so once, at the start.
+During a [conversation](#talking) `main.ts` passes the villager's position instead,
+without `snap()`, so the camera eases there and back.
 
 ## Performance budget
 
@@ -593,7 +668,13 @@ These need a real browser or tablet, and none of them has been done yet:
 - The [memory test page](#the-memory-test-page) ends in `PASS`, on the tablet too
   if possible.
 - On the tablet, tapping the ground walks the fox there, around obstacles such as the
-  house. Tapping a villager walks the fox up to it.
+  house. Tapping a villager walks the fox up to it and starts a conversation.
+- [Talking](#talking) to Mayor Owl plays the same conversation as in v1, in Swedish and
+  with `?lang=en`: once with taps only, once with the keyboard and once with a gamepad.
+  The bubble sits over the mayor's head before it, and the camera eases to the mayor
+  and back.
+- The dialogue box looks right on a phone and on the tablet, in portrait and landscape,
+  also with two choices.
 - On the tablet, nothing scrolls, zooms or opens a long-press menu on the canvas:
   slide, pinch, double-tap and hold.
 - A keyboard and a gamepad both move the fox, and each press of their
@@ -603,7 +684,9 @@ These need a real browser or tablet, and none of them has been done yet:
 - [The HUD](#the-hud) looks right on a phone and on the tablet, in portrait and
   landscape: the pictures are sharp, the text is in Fredoka, and nothing overlaps.
 - The paw button and the backpack button each add one to their count in the
-  `?debug` overlay per tap, also while another finger is held on the ground.
+  `?debug` overlay per tap, also while another finger is held on the ground. Stand
+  away from the villagers for this: the overlay does not count presses during a
+  conversation.
 - The same tiles and props stop the player as in v1. Walk around the village in both
   versions, into houses, bushes, trees, rocks and the brook.
   [`villageWalk.test.ts`](tools/content/villageWalk.test.ts) checks a few such walks
@@ -671,8 +754,10 @@ a console warning:
 
 The browser itself fetches the pictures and the [font](#colours-pictures-and-font)
 of the UI, so in both modes a broken picture is only left out, and without the
-font the text is shown in another one. A picture that is not in the manifest stops
-the game from starting.
+font the text is shown in another one. A picture of the HUD that is not in the
+manifest stops the game from starting. A villager's portrait is only fetched when a
+conversation shows it. A face without a portrait shows the `neutral` one; without that
+one too, the conversation does not open, or closes, and the console logs the error.
 
 Maps, part sheets and rigs have no fallback, so a map does not load in production
 either when its own file or a villager's part sheet is missing or broken, and the
@@ -680,8 +765,14 @@ game does not start without the fox's rig and part sheet. A map that fails while
 is only being preloaded gives a warning in both modes, and is tried again when the
 player enters it.
 
-When the game cannot show the map it opens on or its characters, in either mode, the
-page shows the error's message instead, and the console logs the error.
+The texts and what the villagers say have no fallback either: the game does not start
+when a string table, a dialogue, or a quest that a dialogue names is broken or cannot
+be loaded. Only a villager without any dialogue file is let through, and has nothing
+to say.
+
+When the game cannot show the map it opens on or its characters, or cannot load what
+the villagers say, in either mode, the page shows the error's message instead, and the
+console logs the error.
 
 ### The test page
 
@@ -758,7 +849,8 @@ is wrong. The parsers are as strict as v1's, except that they cannot see
 
 They read their fields with the helper in
 [`src/rules/content/fields.ts`](src/rules/content/fields.ts). So far the game
-itself uses only `parseMap`, `parseLayout` and `parseCharacter`; the tests use them
+itself uses only `parseMap`, `parseLayout`, `parseCharacter` and, for
+[talking](#talking), `parseDialogue`, `parseQuest` and `parseTable`; the tests use them
 all.
 
 ### Maps
@@ -1049,7 +1141,7 @@ sprite in `loadSprites` in `main.ts`, in the same order.
 | `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                    |
 | `src/render/world/`   | The [3D world](#the-3d-world) of a map                                       |
 | `src/render/sprites/` | The flat sprites of the [characters](#how-a-sprite-is-built)                 |
-| `src/ui/`             | [UI layer](#the-ui-layer): overlay, HUD, screens; joystick and debug overlay |
+| `src/ui/`             | [UI layer](#the-ui-layer): HUD, screens, dialogue, joystick, debug overlay   |
 | `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)             |
 | `src/app/`            | The entry point, `main.ts`, which connects the other folders to the page     |
 | `src/app/input/`      | Listening to the page for the [controls](#controls)                          |
@@ -1061,9 +1153,9 @@ sprite in `loadSprites` in `main.ts`, in the same order.
 `src/ui/`, `src/app/` or `src/assets/`, and must not touch the DOM.** The other
 folders may import from `src/rules/`. For example, `src/rules/entity/player.ts`
 says where the fox is, `src/render/followCamera.ts` works out the camera's focus, the
-point it looks at, and `src/app/main.ts` passes the fox's position to the camera and
-moves the focus on every tick and, on every frame, draws with a focus between the last
-two.
+point it looks at, and `src/app/main.ts` passes the position of the fox, or of the
+villager who [talks](#talking), to the camera and moves the focus on every tick and, on
+every frame, draws with a focus between the last two.
 
 `npm run lint` enforces this with the `src/rules/**` block in
 [`eslint.config.js`](eslint.config.js). It catches the DOM through the globals
@@ -1086,8 +1178,9 @@ also the slot loading of [`cmd/game/load.go`](../cmd/game/load.go).
 | `combat/`              | Enemies, what enemies and pots drop, and what bosses give    |
 | `critter/`             | The critter species                                          |
 | `quest/`               | The quests and their steps                                   |
-| `dialogue/`            | The conversations with villagers                             |
-| `ui/`                  | Where the parts of the [HUD](#the-hud) go                    |
+| `dialogue/`            | The conversations with villagers, and stepping through one   |
+| `session/`             | What [talking](#talking) asks about and changes in the game  |
+| `ui/`                  | The [HUD](#the-hud) layout, and how the dialogue box works   |
 | `anim/`                | Part sheets, rigs, and posing a character's parts over time  |
 | `avatar/`              | The coats a critter can have, and recolouring its art        |
 | `world/`               | The maps, their walls, and finding the way to a tapped spot  |

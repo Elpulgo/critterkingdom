@@ -56,10 +56,21 @@ const NO_COMMANDS: Commands = {
   backpack: false,
 };
 
-function run(actors: Actors, ticks: number, commands = NO_COMMANDS): void {
+const PAW: Commands = { ...NO_COMMANDS, paw: true };
+
+/**
+ * Gives the same commands for some ticks. Returns whom the fox started to talk
+ * to, once for every time.
+ */
+function run(actors: Actors, ticks: number, commands = NO_COMMANDS): string[] {
+  const talkedTo: string[] = [];
   for (let i = 0; i < ticks; i++) {
-    actors.update(TICK, commands);
+    const id = actors.update(TICK, commands);
+    if (id !== undefined) {
+      talkedTo.push(id);
+    }
   }
+  return talkedTo;
 }
 
 /** A villager that stands still at (6, 5). */
@@ -149,6 +160,75 @@ it("walks the fox up to a tapped villager and stops in front of it", () => {
   // It stops within reach, 1.5 units, and not on the villager's own place.
   expect(6 - fox.position.x).toBeGreaterThan(1);
   expect(6 - fox.position.x).toBeLessThanOrEqual(1.5);
+});
+
+it("starts one conversation with a tapped villager, on the tick the fox arrives", () => {
+  const actors = createActors(field([spawnAt(1, 5), owl]), rng);
+  const [target] = actors.tapTargets;
+
+  // 3.5 units to go until the owl is in reach, at 0.075 units a tick.
+  const onTheWay = [
+    ...run(actors, 1, {
+      ...NO_COMMANDS,
+      pointer: { point: target.pos, target },
+    }),
+    ...run(actors, 45),
+  ];
+  const onArrival = run(actors, 3);
+  const afterwards = run(actors, 120);
+
+  expect(onTheWay).toEqual([]);
+  expect(onArrival).toEqual(["mayor_owl"]);
+  expect(afterwards).toEqual([]);
+});
+
+// The fox faces down when it arrives on a map, and the owl stands at (6, 5).
+it("talks to the villager in front of the fox on paw, instead of swinging the stick", () => {
+  const actors = createActors(field([spawnAt(6, 3.5), owl]), rng);
+  const inFront = { id: "mayor_owl", pos: new Vec(6, 5) };
+
+  expect(actors.pawTarget()).toMatchObject(inFront);
+  expect(run(actors, 1, PAW)).toEqual(["mayor_owl"]);
+
+  expect(actors.player.swinging()).toBe(false);
+  expect(actors.pawTarget()).toMatchObject(inFront);
+});
+
+it.each([
+  { where: "out of reach", row: 3.4 },
+  { where: "behind the fox", row: 6 },
+])("swings the stick on paw with a villager $where", ({ row }) => {
+  const actors = createActors(field([spawnAt(6, row), owl]), rng);
+
+  expect(actors.pawTarget()).toBeUndefined();
+  expect(run(actors, 1, PAW)).toEqual([]);
+
+  expect(actors.player.swinging()).toBe(true);
+});
+
+it("ends the fox's walk when paw starts a conversation on the way", () => {
+  const actors = createActors(field([spawnAt(6, 2), owl]), rng);
+
+  // Half a second at 4.5 units a second takes it to (6, 4.25).
+  run(actors, 1, { ...NO_COMMANDS, pointer: { point: new Vec(6, 9) } });
+  run(actors, 29);
+  expect(run(actors, 1, PAW)).toEqual(["mayor_owl"]);
+  run(actors, 60);
+
+  expect(actors.player.pos.y).toBeCloseTo(4.25, 9);
+});
+
+it("hears no paw in the demo walk, not even when it passes a villager", () => {
+  const actors = createActors(field([spawnAt(4, 6), owl]), rng, {
+    demoWalk: true,
+  });
+
+  // One round, which passes right over the owl's place on its way down.
+  for (let tick = 0; tick < 4 / TICK; tick++) {
+    expect(actors.pawTarget()).toBeUndefined();
+    expect(run(actors, 1, PAW)).toEqual([]);
+    expect(actors.player.swinging()).toBe(false);
+  }
 });
 
 it("draws the fox halfway between the last two ticks at alpha 0.5", () => {

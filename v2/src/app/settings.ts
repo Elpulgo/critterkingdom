@@ -1,3 +1,5 @@
+import type { Lang } from "../rules/i18n/i18n";
+
 /** What a player or developer can change by editing the page's URL. */
 export interface Settings {
   /** The most pixels to draw per CSS pixel, in each direction. */
@@ -8,6 +10,8 @@ export interface Settings {
   demoWalk: boolean;
   /** True when a finger on the left half of the screen steers with a joystick. */
   touchPad: boolean;
+  /** The language the game starts in. */
+  lang: Lang;
 }
 
 /** Sharper than this costs a tablet a lot of fill rate for little gain. */
@@ -20,7 +24,7 @@ const HIGHEST_MAX_PIXEL_RATIO = 3;
  * Reads the settings from the query part of a URL: `?dpr=2` caps the pixel
  * ratio at 2, `?debug` turns the debug overlay on (`?debug=0` does not), and
  * `?pad` turns the joystick on in the same way. `?demo=walk` makes the critter
- * walk a loop.
+ * walk a loop. `?lang=en` is for English; anything else is Swedish.
  */
 export function readSettings(search: string): Settings {
   const params = new URLSearchParams(search);
@@ -29,6 +33,7 @@ export function readSettings(search: string): Settings {
     debug: isOn(params, "debug"),
     demoWalk: params.get("demo") === "walk",
     touchPad: isOn(params, "pad"),
+    lang: params.get("lang") === "en" ? "en" : "sv",
   };
 }
 

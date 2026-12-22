@@ -4,6 +4,7 @@ import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera } from "../render/followCamera";
 import { pointerRay } from "../render/pointerRay";
 import { createRenderer, type Renderer } from "../render/renderer";
+import { screenPoint } from "../render/screenPoint";
 import {
   type CharacterSprite,
   createCharacterSprite,
@@ -11,12 +12,15 @@ import {
 import { uprightStretch } from "../render/sprites/spriteGeometry";
 import { createMapScene } from "../render/world/mapScene";
 import { Vec } from "../rules/geom/geom";
+import { t, use } from "../rules/i18n/i18n";
 import { worldCommands } from "../rules/input/commands";
+import { createTalkState } from "../rules/session/talkState";
 import { TICKS_PER_SECOND } from "../rules/tick";
 import { toWorld } from "../rules/world/space";
 import { groundPoint, pickTarget } from "../rules/world/tapPick";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
+import { createDialogueView } from "../ui/dialogueView";
 import { createHud } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
@@ -32,11 +36,14 @@ import { createInput } from "./input/input";
 import { createPauseController } from "./pause";
 import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
-import { readMapOverride, readSettings } from "./settings";
+import { readMapOverride, readSettings, type Settings } from "./settings";
+import { createTalker } from "./talk";
+import { loadTalkContent, type TalkContent } from "./talkContent";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
 try {
+  const settings = readSettings(window.location.search);
   const loader = await createBrowserLoader();
   const saving = openSaving({
     store: openStore(() => window.localStorage),
@@ -45,7 +52,15 @@ try {
     storageManager: navigator.storage,
   });
   const map = await loadMap(loader, saving.start.map);
-  showMap(map, await loadSprites(loader, map), loader, saving);
+  const [sprites, talkContent] = await Promise.all([
+    loadSprites(loader, map),
+    loadTalkContent(
+      loader,
+      map.npcs.map(({ id }) => id),
+      settings.lang,
+    ),
+  ]);
+  showMap(map, sprites, talkContent, loader, settings, saving);
 } catch (error) {
   console.error(error);
   showError(error);
@@ -93,10 +108,13 @@ function showError(error: unknown) {
 function showMap(
   map: GameMap,
   sprites: readonly CharacterSprite[],
+  { catalog, dialogues, quests, warnings }: TalkContent,
   loader: AssetLoader<Texture, unknown>,
+  settings: Settings,
   saving: Saving,
 ) {
-  const settings = readSettings(window.location.search);
+  use(catalog);
+  warnings.forEach((warning) => console.warn(warning));
   const actors = createActors(map, Math.random, {
     start: saving.start.position,
     demoWalk: settings.demoWalk,
@@ -135,6 +153,26 @@ function showMap(
   followCamera.snap();
 
   const screens = createScreens(overlay.screens);
+  const talker = createTalker({
+    dialogues,
+    state: createTalkState(quests),
+    // There is no night yet.
+    timeOfDay: () => "day",
+    t,
+    screens,
+    view: createDialogueView({
+      url: loader.url,
+      t,
+      onPress: () => talker.press(),
+      onPick: (index) => talker.pick(index),
+    }),
+  });
+  /** Whom the camera looks at: the villager who talks, otherwise the critter. */
+  function cameraSubject() {
+    const speaker = talker.speaker();
+    return actors.tapTargets.find(({ id }) => id === speaker) ?? actors.player;
+  }
+
   guardCanvas(canvas);
   const input = createInput({
     canvas,
@@ -158,7 +196,8 @@ function showMap(
       );
     },
     touchPad: settings.touchPad,
-    worldHasInput: () => !screens.isOpen(),
+    // A conversation is played with the game's keys too, unlike other screens.
+    worldHasInput: () => !screens.isOpen() || talker.speaker() !== undefined,
   });
   const hud = createHud({
     url: loader.url,
@@ -187,6 +226,29 @@ function showMap(
     ? showDebugOverlay(renderer, inputStats)
     : undefined;
 
+  /**
+   * Where the head of the villager that paw would talk to shows in the overlay.
+   * There is none during a conversation. Call it after drawing the villagers.
+   */
+  function pawTargetHead(): Vec | undefined {
+    const target = talker.speaker() ? undefined : actors.pawTarget();
+    if (!target) {
+      return undefined;
+    }
+    // The fox comes before the villagers.
+    const sprite = sprites[actors.tapTargets.indexOf(target) + 1];
+    const { clientWidth, clientHeight } = canvas;
+    const head = screenPoint(
+      followCamera.camera,
+      sprite.overhead(),
+      clientWidth,
+      clientHeight,
+    );
+    // The overlay leaves out the notch and the home bar, and the canvas does not.
+    const { left, top } = overlay.root.getBoundingClientRect();
+    return head?.sub(new Vec(left, top));
+  }
+
   let drawnAlpha = 0;
   /** How far the animations must still advance in the next frame. */
   let undrawnSeconds = 0;
@@ -205,6 +267,7 @@ function showMap(
       ),
     );
     undrawnSeconds = 0;
+    hud.showBubble(pawTargetHead());
     renderer.render(scene, followCamera.camera);
     joystick?.update(input.pad());
   }
@@ -215,14 +278,23 @@ function showMap(
     maxFrameSeconds: 0.1,
     update() {
       // Read on every tick, so that no press waits for a screen to close.
-      const commands = worldCommands(input.read(), screens.isOpen());
+      const asked = input.read();
+      // Before the talker: the press that ends a conversation is not for the
+      // world too.
+      const commands = worldCommands(asked, screens.isOpen());
       inputStats.move = commands.move;
       inputStats.pawPresses += Number(commands.paw);
       inputStats.backpackPresses += Number(commands.backpack);
 
-      actors.update(TICK_SECONDS, commands);
+      // Before the actors: the press that starts a conversation does not skip
+      // its first line.
+      talker.update(TICK_SECONDS, asked);
+      const talkTo = actors.update(TICK_SECONDS, commands);
+      if (talkTo !== undefined) {
+        talker.talkTo(talkTo);
+      }
       undrawnSeconds += TICK_SECONDS;
-      followCamera.setTarget(toWorld(actors.player.pos));
+      followCamera.setTarget(toWorld(cameraSubject().pos));
       followCamera.update(TICK_SECONDS);
       saving.flush(whereabouts());
     },

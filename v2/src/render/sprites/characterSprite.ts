@@ -8,7 +8,8 @@ import {
 } from "three";
 import { type ActionName, Animator } from "../../rules/anim/animator";
 import type { Character } from "../../rules/anim/character";
-import type { Face } from "../../rules/anim/face";
+import { type Face, posedTop } from "../../rules/anim/face";
+import { type PartPose, WORLD_PIXELS_PER_UNIT } from "../../rules/anim/pose";
 import { type Facing, viewFrom } from "../../rules/entity/facing";
 import type { WorldPoint } from "../../rules/world/space";
 import type { Atlas } from "./atlas";
@@ -18,6 +19,9 @@ import { createSpriteMesh } from "./spriteMesh";
 
 /** How wide v1 draws the shadow under a critter, in world pixels. */
 const CRITTER_SHADOW_WIDTH = 10;
+
+/** Between the character and what is shown over its head, in world pixels. */
+const OVERHEAD_GAP = 1;
 
 /** What a character does and shows at one moment. */
 export interface CharacterState {
@@ -44,6 +48,8 @@ export interface CharacterSprite {
   readonly object: Object3D;
   /** Poses the character for the next frame, as the camera sees it. */
   update(state: CharacterState, camera: Camera): void;
+  /** The point just above the top of the character, as the last update drew it. */
+  overhead(): WorldPoint;
   /**
    * Puts a hat on the character's head, or takes it off. A character without a
    * head shows none. What is put on shows from the next update, and what is
@@ -87,6 +93,9 @@ export function createCharacterSprite(
   object.add(body.mesh);
   // Created after the body, so three.js draws them after it.
   const attachments = createAttachments(object);
+  let drawnPoses: readonly PartPose[] = [];
+  let drawnLift = 0;
+  let drawnStretch = 1;
 
   return {
     object,
@@ -100,16 +109,24 @@ export function createCharacterSprite(
       object.rotation.y = yaw;
       const { name, mirrored } = viewFrom(facing, yaw);
       const poses = animator.pose(name);
+      drawnPoses = poses;
+      drawnLift = lift;
+      drawnStretch = uprightStretch(pitch);
       body.showQuads(
         writeSpriteVertices(body.vertices, poses, atlas, {
           mirrored,
           face,
           lift,
-          stretch: uprightStretch(pitch),
+          stretch: drawnStretch,
           shadowWidth,
         }),
       );
       attachments.update(poses, { mirrored, lift, pitch });
+    },
+    overhead() {
+      const { x, y, z } = object.position;
+      const above = drawnLift - posedTop(drawnPoses) + OVERHEAD_GAP;
+      return { x, y: y + (above / WORLD_PIXELS_PER_UNIT) * drawnStretch, z };
     },
     setHat: attachments.setHat,
     setEmote: attachments.setEmote,

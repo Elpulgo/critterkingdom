@@ -114,6 +114,23 @@ describe("a character's sprite", () => {
     });
   });
 
+  it("has the point over its head just above its ears", () => {
+    const { overhead, update } = foxSprite();
+
+    update(
+      { ...standing, position: { x: 3, y: 0.5, z: 7 }, lift: 4 },
+      cameraTurnedBy(0),
+    );
+
+    // The tips of the ears are 27.5 world pixels above the feet, and the point
+    // is 1 above them.
+    expect(overhead()).toEqual({
+      x: 3,
+      y: expect.closeTo(0.5 + ((4 + 27.5 + 1) / 16) * 2, 9),
+      z: 7,
+    });
+  });
+
   it("turns to a camera that looks along the map and shows it its front", () => {
     const { object, update } = foxSprite();
 

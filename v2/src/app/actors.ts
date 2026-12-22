@@ -1,5 +1,6 @@
 import { feetBox } from "../rules/entity/body";
 import type { Facing } from "../rules/entity/facing";
+import { pickInteractable } from "../rules/entity/interact";
 import { Npc } from "../rules/entity/npc";
 import { Player } from "../rules/entity/player";
 import { type Rect, Vec } from "../rules/geom/geom";
@@ -25,8 +26,18 @@ export interface Actors {
   readonly player: Player;
   /** Whom a tap can pick: the villagers, wherever they have wandered to. */
   readonly tapTargets: readonly TapTarget[];
-  /** Runs one tick, in which the critter does what the player asks for. */
-  update(dtSeconds: number, commands: Commands): void;
+  /**
+   * The villager that paw would talk to now, right in front of the critter.
+   * Without one, paw swings the stick. The demo walk hears no paw, so it never
+   * has one.
+   */
+  pawTarget(): TapTarget | undefined;
+  /**
+   * Runs one tick, in which the critter does what the player asks for. Returns
+   * the id of the villager that it starts to talk to on this tick, by paw or by
+   * arriving at the villager that was tapped.
+   */
+  update(dtSeconds: number, commands: Commands): string | undefined;
   /**
    * How to draw everybody, alpha of the way between the last two ticks: the
    * critter first, then the villagers in the order of the map.
@@ -110,30 +121,56 @@ export function createActors(
     }
   }
 
+  function pawTarget(): TapTarget | undefined {
+    if (demoWalk) {
+      return undefined;
+    }
+    const picked = pickInteractable(
+      player.pos,
+      player.facing,
+      villagers.map(({ pos }) => pos),
+    );
+    return picked === undefined ? undefined : tapTargets[picked];
+  }
+
   const pointerWalk = new PointerWalk();
-  /** Does what the player asks for, and returns the direction to walk in. */
-  function obey(commands: Commands): Vec {
-    pointerWalk.steer(player, commands, walls, mapArea);
-    if (commands.paw) {
+  /**
+   * Lets the critter walk, talk or swing as the player asks for, and returns
+   * the villager that it starts to talk to.
+   */
+  function obey(commands: Commands): TapTarget | undefined {
+    const reached = pointerWalk.steer(player, commands, walls, mapArea);
+    if (reached || !commands.paw) {
+      return reached;
+    }
+    const inFront = pawTarget();
+    if (inFront) {
+      // It would walk on during the conversation, away from the villager.
+      player.walkAlong([]);
+    } else {
       // Along the way the critter faces.
       player.swing(NOWHERE);
     }
-    return commands.move;
+    return inFront;
   }
 
   return {
     player,
     tapTargets,
+    pawTarget,
     update(dtSeconds, commands) {
       previous = everybody.map(({ pos }) => pos);
       let move = NOWHERE;
+      let talkTo: TapTarget | undefined;
       if (demoWalk) {
         keepWalkingTheLoop();
       } else {
-        move = obey(commands);
+        talkTo = obey(commands);
+        move = commands.move;
       }
       player.update(dtSeconds, move, mapArea);
       villagers.forEach((villager) => villager.update(dtSeconds, player.pos));
+      return talkTo?.id;
     },
     states(alpha) {
       return everybody.map(({ pos, facing }, i) => {
