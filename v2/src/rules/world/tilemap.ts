@@ -1,6 +1,17 @@
 import { Fields, kindOf } from "../content/fields";
 import { Rect, Vec } from "../geom/geom";
 import { buildCollisionGrid, type Grid } from "./collision";
+import {
+  type BossMarker,
+  type EnemyMarker,
+  type ItemSpawn,
+  type Markers,
+  type NpcSpawn,
+  readMarkers,
+  type Spawn,
+  type SpawnZone,
+  type Warp,
+} from "./markers";
 
 /**
  * The size in Tiled pixels of the tiles every map is drawn with. One tile is
@@ -179,6 +190,7 @@ interface MapParts {
   readonly tilesets: readonly Tileset[];
   readonly tileLayers: ReadonlyMap<string, TileLayer>;
   readonly objectLayers: ReadonlyMap<string, ObjectLayer>;
+  readonly markers: Markers;
 }
 
 /**
@@ -204,6 +216,20 @@ export class GameMap {
    * changing it during play.
    */
   readonly collision: Grid;
+  /** Where the critter can arrive, in layer order. */
+  readonly spawns: readonly Spawn[];
+  /** The ways to other maps, in layer order. */
+  readonly warps: readonly Warp[];
+  /** Where wild critters appear, in layer order. */
+  readonly spawnZones: readonly SpawnZone[];
+  /** The villagers, in layer order. */
+  readonly npcs: readonly NpcSpawn[];
+  /** The enemies, in layer order. */
+  readonly enemies: readonly EnemyMarker[];
+  /** The bosses, in layer order. */
+  readonly bosses: readonly BossMarker[];
+  /** The items lying on the map, in layer order. */
+  readonly items: readonly ItemSpawn[];
   private readonly tileLayers: ReadonlyMap<string, TileLayer>;
   private readonly objectLayers: ReadonlyMap<string, ObjectLayer>;
 
@@ -219,6 +245,13 @@ export class GameMap {
     this.tileLayers = parts.tileLayers;
     this.objectLayers = parts.objectLayers;
     this.collision = buildCollisionGrid(this);
+    this.spawns = parts.markers.spawns;
+    this.warps = parts.markers.warps;
+    this.spawnZones = parts.markers.spawnZones;
+    this.npcs = parts.markers.npcs;
+    this.enemies = parts.markers.enemies;
+    this.bosses = parts.markers.bosses;
+    this.items = parts.markers.items;
   }
 
   /** The tile layer with this name, or undefined when the map has none. */
@@ -240,6 +273,31 @@ export class GameMap {
     const tileset = tilesetOf(this.tilesets, id);
     return tileset && (tileset.tiles.get(id - tileset.firstGid) ?? PLAIN_TILE);
   }
+
+  /** The place of the spawn with this name, or undefined when there is none. */
+  spawn(name: string): Vec | undefined {
+    return this.spawns.find((spawn) => spawn.name === name)?.pos;
+  }
+
+  /** The place of the map's first spawn, or undefined when it has none. */
+  defaultSpawn(): Vec | undefined {
+    return this.spawns.at(0)?.pos;
+  }
+
+  /**
+   * The first warp whose area holds pos, or undefined when none does. The left
+   * and top edges of an area are inside it and the right and bottom edges are
+   * not, so two warps side by side never both hold a point.
+   */
+  warpAt(pos: Vec): Warp | undefined {
+    return this.warps.find(
+      ({ rect }) =>
+        pos.x >= rect.min.x &&
+        pos.x < rect.max.x &&
+        pos.y >= rect.min.y &&
+        pos.y < rect.max.y,
+    );
+  }
 }
 
 /**
@@ -248,8 +306,8 @@ export class GameMap {
  * has tiles of another size than TILED_TILE_SIZE; a tileset that is external or
  * has no first id or tiles; a layer whose name or type the game does not use or
  * that is there twice, holds encoded data or has another size than the map; a
- * tile id that is in no tileset; and a field of the wrong JSON type, the
- * properties music, biome and dark included.
+ * tile id that is in no tileset; a field of the wrong JSON type, the properties
+ * music, biome and dark included; and a marker that readMarkers rejects.
  */
 export function parseMap(json: unknown): GameMap {
   const fields = new Fields(json, "map");
@@ -305,6 +363,7 @@ export function parseMap(json: unknown): GameMap {
     tilesets,
     tileLayers,
     objectLayers,
+    markers: readMarkers(objectLayers.get("objects")),
   });
 }
 
