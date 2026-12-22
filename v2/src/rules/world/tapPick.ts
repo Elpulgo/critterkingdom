@@ -33,7 +33,8 @@ export function groundPoint({ origin, direction }: Ray): Vec | undefined {
 
 /**
  * The target whose tap box the ray hits, or undefined when it hits none. Of
- * several, the one nearest the viewer wins, and of those the last in the list.
+ * several, the one nearest the viewer wins; of equally near ones, the last in
+ * the list.
  */
 export function pickTarget(
   ray: Ray,
@@ -57,8 +58,8 @@ export function pickTarget(
  * one on the ground at the feet.
  */
 function hitsTapBox({ origin, direction }: Ray, feet: Vec): boolean {
-  // A ray along the rectangle's plane gives no finite number here, and then no
-  // comparison below holds.
+  // A ray along the rectangle's plane gives no finite number here, and then the
+  // comparisons below cannot all hold.
   const steps = (feet.y - origin.z) / direction.z;
   const aside = origin.x + steps * direction.x - feet.x;
   const height = origin.y + steps * direction.y;
