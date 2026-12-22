@@ -1,5 +1,15 @@
 import { Rect, Vec } from "../geom/geom";
 
+// The arrow's sizes are CSS pixels, the same on every screen, as in v1.
+
+/** How far the drawn arrow reaches from its centre at most, for avoidRects. */
+export const ARROW_RADIUS = 30;
+/**
+ * The margin for placeArrow: from the edge of the screen to the arrow's centre,
+ * and from a target up to the centre of the arrow that hovers above it.
+ */
+export const ARROW_MARGIN = 48;
+
 /** Where the guide arrow is, and which way it points. */
 export interface Arrow {
   /** The centre of the arrow, in the units of the view it was placed in. */
@@ -45,7 +55,9 @@ export function placeArrow(view: Rect, target: Vec, margin: number): Arrow {
   const alongX = d.x === 0 ? Infinity : half.x / Math.abs(d.x);
   const alongY = d.y === 0 ? Infinity : half.y / Math.abs(d.y);
   return {
-    pos: centre.add(d.scale(Math.min(alongX, alongY))),
+    // Rounding can put it just outside, and then avoidRects would find no way
+    // out along that edge.
+    pos: inset.clamp(centre.add(d.scale(Math.min(alongX, alongY)))),
     angle: Math.atan2(d.y, d.x),
     over: false,
   };
@@ -62,9 +74,9 @@ export function placeArrow(view: Rect, target: Vec, margin: number): Arrow {
  * and no longer hovers. An arrow that is clear of every rectangle, or that has
  * no way out, stays as it is.
  *
- * It leaves one rectangle at a time and does not look ahead. In a stack nearly
- * as high as the inset view it can go up and down between two of them and end
- * under one; give such a stack as one rectangle.
+ * It leaves one rectangle at a time and does not look ahead, so it can go back
+ * and forth between two that are near each other and end under one. Rectangles
+ * from joinNear do not have that.
  */
 export function avoidRects(
   arrow: Arrow,
@@ -92,6 +104,45 @@ export function avoidRects(
     angle: d.isZero() ? arrow.angle : Math.atan2(d.y, d.x),
     over: false,
   };
+}
+
+/**
+ * Joins rectangles that an arrow reaching radius from its centre cannot pass
+ * between, each such group into the one rectangle around it.
+ */
+export function joinNear(rects: readonly Rect[], radius: number): Rect[] {
+  const joined: Rect[] = [];
+  for (const rect of rects) {
+    let group = rect;
+    // Every join makes the group larger, and so maybe near another one.
+    for (;;) {
+      const reach = group.inset(-2 * radius);
+      const near = joined.findIndex((other) => overlap(reach, other));
+      if (near < 0) break;
+      const [other] = joined.splice(near, 1);
+      group = around(group, other);
+    }
+    joined.push(group);
+  }
+  return joined;
+}
+
+/** Whether the rectangles share more than an edge. */
+function overlap(a: Rect, b: Rect): boolean {
+  return (
+    a.min.x < b.max.x &&
+    b.min.x < a.max.x &&
+    a.min.y < b.max.y &&
+    b.min.y < a.max.y
+  );
+}
+
+/** The smallest rectangle with both in it. */
+function around(a: Rect, b: Rect): Rect {
+  return new Rect(
+    new Vec(Math.min(a.min.x, b.min.x), Math.min(a.min.y, b.min.y)),
+    new Vec(Math.max(a.max.x, b.max.x), Math.max(a.max.y, b.max.y)),
+  );
 }
 
 /** The nearest point to pos on an edge of rect that is in inset, if any. */

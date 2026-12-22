@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Rect, Vec } from "../geom/geom";
-import { type Arrow, avoidRects, placeArrow } from "./arrow";
+import { type Arrow, avoidRects, joinNear, placeArrow } from "./arrow";
 
 const DOWN = Math.PI / 2;
 const UP = -Math.PI / 2;
@@ -184,4 +184,18 @@ describe("avoidRects", () => {
       over: true,
     });
   });
+});
+
+it("joinNear joins what an arrow cannot pass between, also through a third part", () => {
+  const left = new Rect(new Vec(0, 0), new Vec(100, 50));
+  const right = new Rect(new Vec(200, 0), new Vec(300, 50));
+  // 50 from either, and an arrow that reaches 30 needs 60.
+  const middle = new Rect(new Vec(110, 100), new Vec(190, 120));
+  // Just far enough below the middle one.
+  const below = new Rect(new Vec(110, 180), new Vec(190, 200));
+
+  expect(joinNear([left, right, below, middle], 30)).toEqual([
+    below,
+    new Rect(new Vec(0, 0), new Vec(300, 120)),
+  ]);
 });
