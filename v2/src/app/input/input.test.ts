@@ -227,6 +227,27 @@ it.each([
   expect(input.read()).toEqual({ move: STILL, paw: false, backpack: false });
 });
 
+it.each([
+  ["Tab", { paw: false, backpack: true }],
+  ["Space", { paw: true, backpack: false }],
+  ["Enter", { paw: true, backpack: false }],
+])(
+  "leaves %s to an open screen, and takes it once it is closed",
+  (code, seen) => {
+    let screenOpen = true;
+    const { input, key } = createTestPage({ worldHasInput: () => !screenOpen });
+
+    expect(key("keydown", code).defaultPrevented).toBe(false);
+    // This press closes the screen before the next tick.
+    screenOpen = false;
+    key("keyup", code);
+    expect(input.read()).toEqual({ move: STILL, paw: false, backpack: false });
+
+    expect(key("keydown", code).defaultPrevented).toBe(true);
+    expect(input.read()).toEqual({ move: STILL, ...seen });
+  },
+);
+
 it("forgets a quick tap that no tick has seen when the page loses the focus", () => {
   const { input, touch, blur } = createTestPage();
   touch("pointerdown", 450, 100);
