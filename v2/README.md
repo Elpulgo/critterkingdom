@@ -43,6 +43,8 @@ reload it yourself.
 | `npm run preview` | Serves `dist/` as built, so run `npm run build` first                |
 | `npm run size`    | Checks the bundle in `dist/` against the [size budget](#bundle-size) |
 
+To put a build where a tablet can open it, see [Preview build](#preview-build).
+
 ## Settings in the URL
 
 There is no settings menu yet. Add these to the address of the game, for example
@@ -835,6 +837,64 @@ run `npm run build` first.
 
 The budget is `BUDGET_BYTES` in [`tools/size/budget.ts`](tools/size/budget.ts).
 To try another limit without changing it, run `npm run size -- --limit 200000`.
+
+## Preview build
+
+To try v2 on a tablet, put a build of it on the GitHub Pages site, in a `v2/` folder
+beside v1. Nothing does this by itself yet: a human has to add it to the deploy.
+
+**First confirm that the Pages deploy from `main` exists and works**, by opening v1 at
+its public address. [`docs/PLAN.md`](../docs/PLAN.md) still has "Deployed to a URL from
+CI" unticked.
+
+1. Build v2 for the address it will have. The base has to match the folder's path,
+   with a slash at both ends, or the page stays blank:
+
+   ```sh
+   # A project site, https://<owner>.github.io/critterkingdom/
+   npm run build -- --base=/critterkingdom/v2/
+
+   # A custom domain, with v1 at its root
+   npm run build -- --base=/v2/
+   ```
+
+2. Copy the content of `dist/`, not the folder itself, into a `v2/` folder of the site.
+   v1's site is `build/web`, so that is `build/web/v2/`. Copy it after `make web`: the
+   size check there counts every file in `build/web`, and v2's would count towards v1's
+   budget.
+3. Deploy, then open `v2/` under v1's address. The
+   [settings in the URL](#settings-in-the-url) work there too.
+
+**Saves.** [v1's saves](#saves-from-v1) only load when v2 has the same origin as v1.
+That is why v2 goes beside v1 and not on a host of its own.
+
+**v1's service worker also covers `v2/`.** It is served from the root of v1's site, so
+once v1 has been opened in a browser, v2's requests there go through it too:
+
+- It keeps a copy of every successful GET response from the same origin, so v2's files
+  are stored with v1's. Copies from older builds of v2 stay until v1 changes the name
+  of its cache or somebody clears the site's data.
+- It asks the network first, so v2 is up to date while the tablet is online. Without a
+  network it answers from its copies, and it may show v1's page at v2's address if it
+  has no copy of v2's.
+
+### A first look without a deploy
+
+For a first look and a reading of the frame rate, serve a build from your computer and
+open the `Network` address it prints on a tablet in the same network:
+
+```sh
+npm run build
+npm run preview -- --host
+```
+
+Build without `--base` here. A build for the Pages folder shows a blank page, unless
+`npm run preview` gets the same `--base`.
+
+Do not measure load times this way, because the local network is not the real host.
+The page has no https either, so the browser cannot be asked to
+[keep the saves](#when-saving-goes-wrong) and may offer no [gamepads](#controls). v1's
+saves do not load, because the origin is another one.
 
 ## Assets
 
