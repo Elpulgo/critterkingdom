@@ -160,6 +160,8 @@ it("points with a finger on the right half while another steers", () => {
 
 it("stops a steering finger for good when the joystick is turned off", () => {
   const controls = steeringRight();
+  // Turning it on when it is on already changes nothing.
+  controls.setPad(true);
   expect(controls.read().move).toEqual(RIGHT);
 
   controls.setPad(false);

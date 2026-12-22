@@ -52,8 +52,6 @@ export class PointerControls {
    */
   down(id: number, kind: "touch" | "mouse", pos: Vec, screen: Vec): void {
     const role = kind === "mouse" ? "mouse" : this.fingerRole(pos, screen);
-    // An id that is still held, because its lift was never seen, starts anew.
-    this.held.delete(id);
     this.held.set(id, { role, start: pos, pos });
   }
 
