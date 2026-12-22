@@ -5,7 +5,7 @@ import { restPose } from "./pose";
 import type { PartPose } from "./pose";
 
 /** How far a blink squashes its parts. */
-const BLINK_CLOSED_SCALE_Y = 0.1;
+export const BLINK_CLOSED_SCALE_Y = 0.1;
 
 /**
  * The least weight at which a blink still closes its parts and a flash still
