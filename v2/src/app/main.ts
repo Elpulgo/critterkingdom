@@ -1,10 +1,11 @@
 import { createCubeScene } from "../render/cubeScene";
 import { createRenderer } from "../render/renderer";
-import { advanceSpin } from "../rules/spin";
+import { advanceSpin, lerpAngle } from "../rules/spin";
+import { TICKS_PER_SECOND } from "../rules/tick";
+import { createGameLoop } from "./gameLoop";
 import { readSettings } from "./settings";
 
-/** Keeps the cube from jumping after a pause, such as a hidden tab. */
-const MAX_FRAME_SECONDS = 0.1;
+const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
 const settings = readSettings(window.location.search);
 
@@ -24,15 +25,21 @@ function fitToWindow() {
 window.addEventListener("resize", fitToWindow);
 fitToWindow();
 
+let previousAngle = 0;
 let angle = 0;
-let lastFrameMs: number | undefined;
 
-function frame(nowMs: number) {
-  const elapsedSeconds = (nowMs - (lastFrameMs ?? nowMs)) / 1000;
-  lastFrameMs = nowMs;
-
-  angle = advanceSpin(angle, Math.min(elapsedSeconds, MAX_FRAME_SECONDS));
-  cubeScene.draw(renderer, angle);
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
+const gameLoop = createGameLoop({
+  stepSeconds: TICK_SECONDS,
+  // A longer frame slows the game down instead of making it catch up.
+  maxFrameSeconds: 0.1,
+  update() {
+    previousAngle = angle;
+    angle = advanceSpin(angle, TICK_SECONDS);
+  },
+  render(alpha) {
+    cubeScene.draw(renderer, lerpAngle(previousAngle, angle, alpha));
+  },
+  requestFrame: requestAnimationFrame,
+  cancelFrame: cancelAnimationFrame,
+});
+gameLoop.start();
