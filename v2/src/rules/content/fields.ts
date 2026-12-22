@@ -1,3 +1,9 @@
+/** A text in each language; empty where the file has none. */
+export interface Translated {
+  readonly en: string;
+  readonly sv: string;
+}
+
 /**
  * Reads typed fields from one object of a parsed data file. An absent field, or
  * one that is null, gives an empty value: "", 0, false, an empty list or an
@@ -59,6 +65,12 @@ export class Fields {
 
   object(name: string): Fields {
     return this.asObject(name, this.values[name] ?? {});
+  }
+
+  /** A text in each language, from an object such as {"en": "", "sv": ""}. */
+  translated(name: string): Translated {
+    const texts = this.object(name);
+    return { en: texts.text("en"), sv: texts.text("sv") };
   }
 
   /** The texts of a list field; a null element is "". */

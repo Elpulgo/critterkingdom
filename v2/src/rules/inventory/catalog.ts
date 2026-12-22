@@ -1,10 +1,11 @@
 import { Fields, listOf } from "../content/fields";
+import type { Translated } from "../content/fields";
 
 /** One entry of the item catalog. */
 export interface Item {
   readonly id: string;
   /** The display name in each language. */
-  readonly name: { readonly en: string; readonly sv: string };
+  readonly name: Translated;
   /** The image the UI draws for the item, such as "berry". */
   readonly icon: string;
   /** Whether it is a key item, such as a quest item. */
@@ -108,10 +109,9 @@ function parseEntry(json: unknown, index: number): Entry {
   const id = new Fields(json, `item ${index}`).text("id");
   const owner = label(index, id);
   const fields = new Fields(json, owner);
-  const name = fields.object("name");
   const item: Item = {
     id,
-    name: { en: name.text("en"), sv: name.text("sv") },
+    name: fields.translated("name"),
     icon: fields.text("icon"),
     key: fields.flag("key"),
     snack: fields.flag("snack"),

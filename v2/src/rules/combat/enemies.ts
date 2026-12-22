@@ -1,4 +1,5 @@
 import { Fields, listOf } from "../content/fields";
+import type { Translated } from "../content/fields";
 import { problemWithDrops, readDrops } from "./drops";
 import type { Drop } from "./drops";
 
@@ -56,7 +57,7 @@ export type EnemyOverrides = Partial<Stats>;
 export interface EnemyDef extends Stats {
   readonly id: string;
   /** The display name in each language. */
-  readonly name: { readonly en: string; readonly sv: string };
+  readonly name: Translated;
   /** The folder of its art under sprites/, such as "enemies/sulky_slime". */
   readonly sprite: string;
   readonly behaviour: Behaviour;
@@ -108,11 +109,10 @@ export function forPreset(enemy: EnemyDef, preset: Preset): EnemyDef {
 }
 
 function parseEnemy(id: string, fields: Fields, owner: string): EnemyDef {
-  const name = fields.object("name");
   const behaviour = fields.text("behaviour");
   const values = {
     id,
-    name: { en: name.text("en"), sv: name.text("sv") },
+    name: fields.translated("name"),
     sprite: fields.text("sprite"),
     hp: fields.wholeNumber("hp"),
     damage: fields.wholeNumber("damage"),
