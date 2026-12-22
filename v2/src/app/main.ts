@@ -1,18 +1,30 @@
 import { createBrowserLoader } from "../assets/browserLoader";
 import { createFollowCamera } from "../render/followCamera";
+import { pointerRay } from "../render/pointerRay";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { createMapScene } from "../render/world/mapScene";
+import { createPlayerMarker } from "../render/world/playerMarker";
+import { Player } from "../rules/entity/player";
 import { Vec } from "../rules/geom/geom";
+import type { TapTarget } from "../rules/input/commands";
 import { TICKS_PER_SECOND } from "../rules/tick";
+import { PointerWalk } from "../rules/world/pointerWalk";
 import { toWorld } from "../rules/world/space";
+import { groundPoint, pickTarget } from "../rules/world/tapPick";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
-import { createDebugOverlay } from "../ui/debugOverlay";
+import { standingWalls, walkableArea } from "../rules/world/walls";
+import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
+import { guardCanvas } from "./input/gestures";
+import { createInput } from "./input/input";
 import { createPauseController } from "./pause";
 import { readMapName, readSettings } from "./settings";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
+
+/** What a tap can pick. Nobody but the player is on the map yet. */
+const TAP_TARGETS: readonly TapTarget[] = [];
 
 try {
   showMap(await loadMap(readMapName(window.location.search)));
@@ -58,18 +70,53 @@ function showMap(map: GameMap) {
   }
   fitToWindow();
 
-  // Nobody walks around yet, so the camera looks at where the critter arrives.
   const middle = new Vec(map.cols / 2, map.rows / 2);
-  followCamera.setTarget(toWorld(map.defaultSpawn() ?? middle));
+  const player = new Player(map.defaultSpawn() ?? middle);
+  const walls = standingWalls(map);
+  player.walls = walls;
+  const area = walkableArea(map);
+  const pointerWalk = new PointerWalk();
+  // Where the player was on the tick before, to draw it between the two.
+  let previousPos = player.pos;
+  const playerMarker = createPlayerMarker();
+  scene.add(playerMarker.object);
+  followCamera.setTarget(toWorld(player.pos));
   followCamera.snap();
 
+  guardCanvas(canvas);
+  const input = createInput({
+    canvas,
+    page: window,
+    // Browsers leave it out on a page that is served without https.
+    getGamepads: () => navigator.getGamepads?.() ?? [],
+    pick(x, y) {
+      const { clientWidth, clientHeight } = canvas;
+      const ray = pointerRay(
+        followCamera.camera,
+        x,
+        y,
+        clientWidth,
+        clientHeight,
+      );
+      const point = groundPoint(ray);
+      return point && { point, target: pickTarget(ray, TAP_TARGETS) };
+    },
+    touchPad: false,
+  });
+  const inputStats: InputStats = {
+    move: new Vec(0, 0),
+    pawPresses: 0,
+    backpackPresses: 0,
+  };
+
   const updateDebugOverlay = settings.debug
-    ? showDebugOverlay(renderer)
+    ? showDebugOverlay(renderer, inputStats)
     : undefined;
 
   let drawnAlpha = 0;
   function draw() {
     followCamera.apply(drawnAlpha);
+    playerMarker.place(previousPos, player.pos, drawnAlpha);
     renderer.render(scene, followCamera.camera);
   }
 
@@ -78,6 +125,20 @@ function showMap(map: GameMap) {
     // A longer frame slows the game down instead of making it catch up.
     maxFrameSeconds: 0.1,
     update() {
+      const commands = input.read();
+      inputStats.move = commands.move;
+      inputStats.pawPresses += Number(commands.paw);
+      inputStats.backpackPresses += Number(commands.backpack);
+
+      pointerWalk.steer(player, commands, walls, area);
+      if (commands.paw) {
+        // Along the way the player faces.
+        player.swing(new Vec(0, 0));
+      }
+      previousPos = player.pos;
+      player.update(TICK_SECONDS, commands.move, area);
+
+      followCamera.setTarget(toWorld(player.pos));
       followCamera.update(TICK_SECONDS);
     },
     render(alpha) {
@@ -107,8 +168,11 @@ function showMap(map: GameMap) {
   });
 }
 
+/** What the debug overlay shows of the player's input; every tick updates it. */
+type InputStats = Pick<DebugStats, "move" | "pawPresses" | "backpackPresses">;
+
 /** Puts the overlay on the page; call the result after drawing each frame. */
-function showDebugOverlay(renderer: Renderer) {
+function showDebugOverlay(renderer: Renderer, inputStats: InputStats) {
   const frameMeter = createFrameMeter();
   const overlay = createDebugOverlay();
   document.body.append(overlay.element);
@@ -123,6 +187,7 @@ function showDebugOverlay(renderer: Renderer) {
       triangles: render.triangles,
       textures: memory.textures,
       geometries: memory.geometries,
+      ...inputStats,
     });
   };
 }
