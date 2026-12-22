@@ -2,6 +2,8 @@ import { createCubeScene } from "../render/cubeScene";
 import { createRenderer } from "../render/renderer";
 import { advanceSpin, lerpAngle } from "../rules/spin";
 import { TICKS_PER_SECOND } from "../rules/tick";
+import { createDebugOverlay } from "../ui/debugOverlay";
+import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
 import { createPauseController } from "./pause";
 import { readSettings } from "./settings";
@@ -26,6 +28,27 @@ function fitToWindow() {
 window.addEventListener("resize", fitToWindow);
 fitToWindow();
 
+/** Puts the overlay on the page; call the result after drawing each frame. */
+function showDebugOverlay() {
+  const frameMeter = createFrameMeter();
+  const overlay = createDebugOverlay();
+  document.body.append(overlay.element);
+
+  return () => {
+    const nowMs = performance.now();
+    frameMeter.addFrame(nowMs);
+    const { render, memory } = renderer.info;
+    overlay.update(nowMs, {
+      ...frameMeter.read(),
+      drawCalls: render.calls,
+      triangles: render.triangles,
+      textures: memory.textures,
+      geometries: memory.geometries,
+    });
+  };
+}
+const updateDebugOverlay = settings.debug ? showDebugOverlay() : undefined;
+
 let previousAngle = 0;
 let angle = 0;
 let drawnAngle = 0;
@@ -41,6 +64,7 @@ const gameLoop = createGameLoop({
   render(alpha) {
     drawnAngle = lerpAngle(previousAngle, angle, alpha);
     cubeScene.draw(renderer, drawnAngle);
+    updateDebugOverlay?.();
   },
   requestFrame: requestAnimationFrame,
   cancelFrame: cancelAnimationFrame,
