@@ -104,16 +104,97 @@ loads the village, `items.json` and the frog's sprites behind a progress bar,
 then shows a summary, or the error if something fails to load. It is not part of
 the production build.
 
+## Content data
+
+Each kind of data file has a parser in `src/rules/`. It takes the value that
+`JSON.parse` returns, and gives back typed data or throws an error that says what
+is wrong. The parsers are as strict as v1's, except that they cannot see
+[a repeated node id](#what-v2-does-not-check-yet) in a dialogue file.
+
+| Files in `../assets`                  | Parser                                                                      |
+| ------------------------------------- | --------------------------------------------------------------------------- |
+| `data/items.json`                     | `parseCatalog` in [`inventory/catalog.ts`](src/rules/inventory/catalog.ts)  |
+| `data/enemies.json`                   | `parseEnemies` in [`combat/enemies.ts`](src/rules/combat/enemies.ts)        |
+| `data/pots.json`                      | `parsePotDrops` in [`combat/drops.ts`](src/rules/combat/drops.ts)           |
+| `data/bosses.json`                    | `parseBossRewards` in [`combat/bosses.ts`](src/rules/combat/bosses.ts)      |
+| `data/quests/*.json`                  | `parseQuest` in [`quest/definition.ts`](src/rules/quest/definition.ts)      |
+| `data/dialogue/*.json`                | `parseDialogue` in [`dialogue/dialogue.ts`](src/rules/dialogue/dialogue.ts) |
+| `data/rigs/*.json`                    | `parseCharacter` in [`anim/character.ts`](src/rules/anim/character.ts)      |
+| `data/strings/*.json`                 | `parseTable` in [`i18n/i18n.ts`](src/rules/i18n/i18n.ts)                    |
+| `critters.json`                       | `parseSpecies` in [`critter/species.ts`](src/rules/critter/species.ts)      |
+| `sprites/*/*/*.json`, the part sheets | `parseLayout` in [`anim/layout.ts`](src/rules/anim/layout.ts)               |
+
+They read their fields with the helper in
+[`src/rules/content/fields.ts`](src/rules/content/fields.ts). The game itself
+does not use the parsers yet; for now only the tests do.
+
+### How the real files are checked
+
+`npm test` checks the files in `../assets` themselves, not samples of them. The
+code for that is in `tools/content/`:
+
+- [`readContent.ts`](tools/content/readContent.ts) reads every data file, map and
+  part sheet. It stops at the first one that is missing or broken.
+- [`lint.ts`](tools/content/lint.ts) then checks that the files fit together. For
+  example, a quest may only name items, villagers, critters, enemies and maps that
+  exist, every critter needs a sticker image, and every text must be in both
+  Swedish and English. It lists all the problems it finds.
+- [`artBudget.ts`](tools/content/artBudget.ts) checks that all the PNGs together
+  take at most 64 000 000 bytes of memory once decoded.
+
+A new `.json` or `.tmj` file in a place that `readContent.ts` does not read fails
+the tests too, so read a new kind of file there.
+
+### What a failure looks like
+
+The message starts with the path of the file to correct, relative to `../assets`.
+If a step of the berry pie quest asks for an item that does not exist, the lint
+reports:
+
+```text
+data/quests/berry_pie.json: quest berry_pie step 0 (collect): item "bery" is not in the item catalog
+```
+
+If the step's type is misspelled, the parser already refuses the file:
+
+```text
+data/quests/berry_pie.json: quest "berry_pie" step 0: unknown type "colect"
+```
+
+Steps and other list entries are counted from 0. Two failures name no single
+file: a villager who has art but no dialogue or name, and is on no map, is
+reported under the art folder, `sprites/npcs/<id>`; and art over the budget is
+reported as a total.
+
+### What v2 does not check yet
+
+v1's tests check the same files, so run `make test` in the root folder as well
+after changing content. They notice mistakes that v2 does not, above all these:
+
+- **A boss id in `bosses.json` that is not a boss in the game.** v1 compares it
+  with a list in its code, `bossKinds` in `internal/world`, that v2 does not have
+  yet.
+- **A reward weapon in `bosses.json` that is not a known weapon.** That list is
+  `weaponDamage` in `internal/combat`, which v2 does not have yet either.
+- **Two nodes with the same id in one dialogue file.** `JSON.parse` keeps only the
+  last of them, so v2 never sees the first.
+- **Mistakes inside a map**, such as a warp that leads nowhere. v2 only reads
+  which villagers a map places.
+
+The first two are rules of v1's lint. Port each to `lint.ts` together with its
+list.
+
 ## Folder layout
 
-| Folder        | What belongs there                                                           |
-| ------------- | ---------------------------------------------------------------------------- |
-| `src/rules/`  | The rules of the game, as plain TypeScript that can be tested without a page |
-| `src/render/` | Drawing with three.js: scenes, cameras, lights and models                    |
-| `src/ui/`     | Menus, buttons and text on top of the scene; empty so far                    |
-| `src/assets/` | Loading maps, data, images and sound from [`../assets`](#assets)             |
-| `src/app/`    | The entry point, `main.ts`, which connects the other folders to the page     |
-| `tools/`      | Scripts for development that are not part of the game                        |
+| Folder           | What belongs there                                                           |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `src/rules/`     | The rules of the game, as plain TypeScript that can be tested without a page |
+| `src/render/`    | Drawing with three.js: scenes, cameras, lights and models                    |
+| `src/ui/`        | Menus, buttons and text on top of the scene; empty so far                    |
+| `src/assets/`    | Loading maps, data, images and sound from [`../assets`](#assets)             |
+| `src/app/`       | The entry point, `main.ts`, which connects the other folders to the page     |
+| `tools/`         | Scripts for development that are not part of the game                        |
+| `tools/content/` | Reading and checking the [content data](#content-data) in the tests          |
 
 **`src/rules/` must not import three.js or anything from `src/render/`,
 `src/ui/`, `src/app/` or `src/assets/`, and must not touch the DOM.** The other
@@ -125,3 +206,20 @@ the cube's angle, `src/render/cubeScene.ts` draws the cube at an angle, and
 [`eslint.config.js`](eslint.config.js). It catches the DOM through the globals
 `window`, `document`, `navigator` and `localStorage`; add others to that list
 when they come up.
+
+The folders in `src/rules/` have the names of the v1 packages in
+[`../internal`](../internal) that they port, except for `content/`: v1's
+`internal/content` holds its lint, which is in `tools/content/` here.
+
+| Folder in `src/rules/` | What it holds                                                |
+| ---------------------- | ------------------------------------------------------------ |
+| `geom/`                | Vectors and rectangles                                       |
+| `entity/`              | The four directions a character can face                     |
+| `i18n/`                | The texts in Swedish and English, and switching between them |
+| `inventory/`           | The item catalog                                             |
+| `combat/`              | Enemies, what enemies and pots drop, and what bosses give    |
+| `critter/`             | The critter species                                          |
+| `quest/`               | The quests and their steps                                   |
+| `dialogue/`            | The conversations with villagers                             |
+| `anim/`                | Part sheets, and the rigs that say how a character moves     |
+| `content/`             | The helper that the parsers read fields with                 |
