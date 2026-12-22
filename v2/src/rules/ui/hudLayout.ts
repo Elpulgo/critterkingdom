@@ -14,7 +14,7 @@ const PETAL_SIZE = 32;
 const PETAL_GAP = 4;
 
 const PAW_SIZE = 96;
-/** Wider than MARGIN, so a thumb reaches the button easily. */
+/** Between the paw button and the edges of the overlay, as in v1. */
 const PAW_MARGIN = 28;
 
 const TRACKER_MAX_WIDTH = 240;
