@@ -58,7 +58,7 @@ export function view(facing: Facing): FacingView {
 }
 
 /** The facing towards the larger part of a non-zero move, sideways on a tie. */
-function facingAlong(move: Vec): Facing {
+export function facingAlong(move: Vec): Facing {
   if (Math.abs(move.x) >= Math.abs(move.y)) {
     return move.x > 0 ? "right" : "left";
   }

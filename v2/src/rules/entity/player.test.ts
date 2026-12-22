@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Rect, Vec } from "../geom/geom";
 import type { Grid } from "../world/collision";
 import { parseMap } from "../world/tilemap";
+import type { Facing } from "./facing";
 import { Player, WALK_SPEED } from "./player";
 
 /** One tick at 60 ticks per second. The critter walks 0.075 in one tick. */
@@ -9,7 +10,12 @@ const TICK = 1 / 60;
 
 const NO_INPUT = new Vec(0, 0);
 const UP = new Vec(0, -1);
+const DOWN = new Vec(0, 1);
+const LEFT = new Vec(-1, 0);
 const RIGHT = new Vec(1, 0);
+
+/** How many ticks a swing of 0.25 seconds lasts. */
+const SWING_TICKS = 15;
 
 /** Open ground without walls. */
 const FIELD = new Rect(new Vec(0, 0), new Vec(6.25, 6.25));
@@ -234,4 +240,103 @@ describe("a player among walls", () => {
     expect(player.target()).toBeUndefined();
     expectNear(player.pos, new Vec(0.625, 1.5));
   });
+});
+
+describe("a player swinging the stick", () => {
+  it("swings for exactly a quarter of a second and cannot start again before that", () => {
+    const player = playerAt(3.125, 3.125);
+    expect(player.swing(RIGHT)).toBe(true);
+
+    for (let i = 1; i < SWING_TICKS; i++) {
+      wait(player, 1);
+      expect(player.swinging(), `tick ${i}`).toBe(true);
+    }
+    expect(player.swing(UP)).toBe(false);
+    expect(player.facing).toBe("right");
+    expect(player.swingDir()).toEqual(RIGHT);
+
+    wait(player, 1);
+    expect(player.swinging()).toBe(false);
+    expect(player.swing(UP)).toBe(true);
+  });
+
+  it.each([
+    { name: "without input", input: NO_INPUT },
+    { name: "with a direction held", input: LEFT },
+  ])(
+    "stands still during a swing and walks on along its route afterwards: $name",
+    ({ input }) => {
+      const player = playerAt(0.625, 3.125);
+      player.walkTo(new Vec(5.625, 3.125));
+      player.swing(RIGHT);
+
+      for (let i = 1; i <= SWING_TICKS; i++) {
+        player.update(TICK, input, FIELD);
+        expect(player.pos, `tick ${i}`).toEqual(new Vec(0.625, 3.125));
+        expect(player.moved(), `tick ${i}`).toBe(false);
+      }
+      expect(player.target()).toEqual(new Vec(5.625, 3.125));
+
+      wait(player, 1);
+      expectNear(player.pos, new Vec(0.7, 3.125));
+      expect(player.moved()).toBe(true);
+    },
+  );
+
+  it.each<{
+    name: string;
+    facing: Facing;
+    dir: Vec;
+    wantFacing: Facing;
+    wantDir: Vec;
+  }>([
+    {
+      name: "down",
+      facing: "up",
+      dir: DOWN,
+      wantFacing: "down",
+      wantDir: DOWN,
+    },
+    { name: "up", facing: "down", dir: UP, wantFacing: "up", wantDir: UP },
+    {
+      name: "left",
+      facing: "down",
+      dir: LEFT,
+      wantFacing: "left",
+      wantDir: LEFT,
+    },
+    {
+      name: "right",
+      facing: "down",
+      dir: RIGHT,
+      wantFacing: "right",
+      wantDir: RIGHT,
+    },
+    {
+      name: "aimed up and to the right faces the larger, upward part",
+      facing: "right",
+      dir: new Vec(3, -4),
+      wantFacing: "up",
+      wantDir: new Vec(0.6, -0.8),
+    },
+    {
+      name: "no direction swings along the current facing",
+      facing: "left",
+      dir: NO_INPUT,
+      wantFacing: "left",
+      wantDir: LEFT,
+    },
+  ])(
+    "faces the way it swings, from half a unit above its feet: $name",
+    ({ facing, dir, wantFacing, wantDir }) => {
+      const player = playerAt(3.125, 3.125);
+      player.facing = facing;
+
+      player.swing(dir);
+
+      expect(player.facing).toBe(wantFacing);
+      expectNear(player.swingDir(), wantDir);
+      expect(player.swingOrigin()).toEqual(new Vec(3.125, 2.625));
+    },
+  );
 });

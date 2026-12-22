@@ -1,6 +1,6 @@
-import type { Rect, Vec } from "../geom/geom";
+import { type Rect, Vec } from "../geom/geom";
 import { feetBox, type Walls } from "./body";
-import { type Facing, toward } from "./facing";
+import { dir as unitAlong, type Facing, facingAlong, toward } from "./facing";
 
 /** The critter's brisk walk in world units per second. There is no run button. */
 export const WALK_SPEED = 4.5;
@@ -10,6 +10,24 @@ export const WALK_SPEED = 4.5;
  * its route.
  */
 const LEAST_PROGRESS = 0.1;
+
+/**
+ * How long a swing of the stick lasts, in seconds. The critter stands still for
+ * all of it.
+ */
+export const SWING_TIME = 0.25;
+
+/**
+ * How far above the feet a swing starts, in world units: the middle of the
+ * critter's body.
+ */
+const SWING_ORIGIN_HEIGHT = 0.5;
+
+/**
+ * Absorbs the rounding of summed frame times, so that a swing ends on time:
+ * fifteen ticks of 1/60 s can add up to a hair under 0.25.
+ */
+const SWING_SLACK = 1e-9;
 
 /** The critter the child plays. */
 export class Player {
@@ -22,6 +40,10 @@ export class Player {
   /** The points still to walk to, in order; empty when it is not walking. */
   private route: Vec[] = [];
   private hasMoved = false;
+
+  /** The seconds the current swing has lasted; undefined when not swinging. */
+  private swungFor?: number;
+  private swingAlong = new Vec(0, 0);
 
   constructor(pos: Vec) {
     this.pos = pos;
@@ -59,7 +81,7 @@ export class Player {
   /**
    * Puts the critter's feet at pos, as when it arrives on another map. That
    * stops any walk, since its target belongs to the map the critter left; the
-   * facing is kept.
+   * facing and a swing under way are kept.
    */
   place(pos: Vec): void {
     this.pos = pos;
@@ -77,13 +99,67 @@ export class Player {
   }
 
   /**
+   * Starts a swing of the stick along dir and turns the critter to face the
+   * larger part of dir. A zero dir swings along the current facing. Does nothing
+   * and returns false while a swing is already under way.
+   */
+  swing(dir: Vec): boolean {
+    if (this.swinging()) {
+      return false;
+    }
+    if (!dir.isZero()) {
+      this.facing = facingAlong(dir);
+    }
+    this.swingAlong = dir.isZero() ? unitAlong(this.facing) : dir.normalized();
+    this.swungFor = 0;
+    return true;
+  }
+
+  /** Whether a swing is under way. */
+  swinging(): boolean {
+    return this.swungFor !== undefined;
+  }
+
+  /**
+   * How far the current swing has got, from 0 at its start to 1 at its end, and
+   * 0 when the critter is not swinging.
+   */
+  swingProgress(): number {
+    return Math.min(1, (this.swungFor ?? 0) / SWING_TIME);
+  }
+
+  /**
+   * The unit vector that the current or last swing goes along, and the zero
+   * vector before the first swing.
+   */
+  swingDir(): Vec {
+    return this.swingAlong;
+  }
+
+  /** Where a swing starts: the middle of the critter's body. */
+  swingOrigin(): Vec {
+    return new Vec(this.pos.x, this.pos.y - SWING_ORIGIN_HEIGHT);
+  }
+
+  /**
    * Moves the critter for dt seconds. A non-zero dir walks that way and drops
    * the whole route. A walk heads for the next point of the route and, once
    * there, goes on to the one after it from the next update; a step that walls
    * block almost entirely drops the whole route. The feet never leave area, and
-   * a route point outside it is walked to the nearest point inside.
+   * a route point outside it is walked to the nearest point inside. During a
+   * swing the critter stands still: nothing moves or turns it, and it keeps its
+   * route for after the swing.
    */
   update(dt: number, dir: Vec, area: Rect): void {
+    if (this.swungFor !== undefined) {
+      this.swungFor += dt;
+      if (this.swungFor >= SWING_TIME - SWING_SLACK) {
+        this.swungFor = undefined;
+      }
+      this.hasMoved = false;
+      return;
+    }
+
     if (!dir.isZero()) {
       this.route = [];
     }
