@@ -6,7 +6,7 @@ import { createMapScene } from "../render/world/mapScene";
 import { createPlayerMarker } from "../render/world/playerMarker";
 import { Player } from "../rules/entity/player";
 import { Vec } from "../rules/geom/geom";
-import type { TapTarget } from "../rules/input/commands";
+import { type TapTarget, worldCommands } from "../rules/input/commands";
 import { TICKS_PER_SECOND } from "../rules/tick";
 import { PointerWalk } from "../rules/world/pointerWalk";
 import { toWorld } from "../rules/world/space";
@@ -17,6 +17,7 @@ import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createHud } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
+import { createScreens } from "../ui/screens";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import "../ui/ui.css";
 import { createFrameMeter } from "./frameMeter";
@@ -94,6 +95,7 @@ function showMap(map: GameMap, loader: Loader) {
   followCamera.setTarget(toWorld(player.pos));
   followCamera.snap();
 
+  const screens = createScreens(overlay.screens);
   guardCanvas(canvas);
   const input = createInput({
     canvas,
@@ -113,6 +115,7 @@ function showMap(map: GameMap, loader: Loader) {
       return point && { point, target: pickTarget(ray, TAP_TARGETS) };
     },
     touchPad: settings.touchPad,
+    worldHasInput: () => !screens.isOpen(),
   });
   const hud = createHud({
     url: loader.url,
@@ -154,7 +157,8 @@ function showMap(map: GameMap, loader: Loader) {
     // A longer frame slows the game down instead of making it catch up.
     maxFrameSeconds: 0.1,
     update() {
-      const commands = input.read();
+      // Read on every tick, so that no press waits for a screen to close.
+      const commands = worldCommands(input.read(), screens.isOpen());
       inputStats.move = commands.move;
       inputStats.pawPresses += Number(commands.paw);
       inputStats.backpackPresses += Number(commands.backpack);
