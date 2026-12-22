@@ -1,20 +1,24 @@
+import type { Texture } from "three";
 import { createBrowserLoader } from "../assets/browserLoader";
+import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera } from "../render/followCamera";
 import { pointerRay } from "../render/pointerRay";
 import { createRenderer, type Renderer } from "../render/renderer";
+import {
+  type CharacterSprite,
+  createCharacterSprite,
+} from "../render/sprites/characterSprite";
+import { uprightStretch } from "../render/sprites/spriteGeometry";
 import { createMapScene } from "../render/world/mapScene";
-import { createPlayerMarker } from "../render/world/playerMarker";
-import { Player } from "../rules/entity/player";
 import { Vec } from "../rules/geom/geom";
-import type { TapTarget } from "../rules/input/commands";
 import { TICKS_PER_SECOND } from "../rules/tick";
-import { PointerWalk } from "../rules/world/pointerWalk";
 import { toWorld } from "../rules/world/space";
 import { groundPoint, pickTarget } from "../rules/world/tapPick";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
-import { standingWalls, walkableArea } from "../rules/world/walls";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createJoystick } from "../ui/joystick";
+import { createActors } from "./actors";
+import { type CharacterSource, loadCharacterArt } from "./characterArt";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
 import { guardCanvas } from "./input/gestures";
@@ -24,20 +28,41 @@ import { readMapName, readSettings } from "./settings";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
-/** What a tap can pick. Nobody but the player is on the map yet. */
-const TAP_TARGETS: readonly TapTarget[] = [];
-
 try {
-  showMap(await loadMap(readMapName(window.location.search)));
+  const loader = await createBrowserLoader();
+  const map = await loadMap(loader, readMapName(window.location.search));
+  showMap(map, await loadSprites(loader, map));
 } catch (error) {
   console.error(error);
   showError(error);
 }
 
-async function loadMap(name: string): Promise<GameMap> {
-  const loader = await createBrowserLoader();
+async function loadMap(
+  loader: AssetLoader<Texture, unknown>,
+  name: string,
+): Promise<GameMap> {
   const { map } = await loader.loadMap(name);
   return parseMap(map);
+}
+
+/**
+ * Makes the sprites of everybody on the map, in the order that createActors has
+ * them: the fox, then the villagers.
+ */
+function loadSprites(
+  loader: AssetLoader<Texture, unknown>,
+  map: GameMap,
+): Promise<CharacterSprite[]> {
+  const sources: CharacterSource[] = [
+    { rig: "fox" },
+    ...map.npcs.map(({ id }) => ({ sprite: `npcs/${id}` })),
+  ];
+  return Promise.all(
+    sources.map(async (source) => {
+      const art = await loadCharacterArt(loader, source);
+      return createCharacterSprite(art.character, art.texture, art.atlas);
+    }),
+  );
 }
 
 function showError(error: unknown) {
@@ -47,10 +72,15 @@ function showError(error: unknown) {
   document.body.append(message);
 }
 
-/** Puts the map on the page and starts the game loop. */
-function showMap(map: GameMap) {
+/** Puts the map and everybody on it on the page and starts the game loop. */
+function showMap(map: GameMap, sprites: readonly CharacterSprite[]) {
   const settings = readSettings(window.location.search);
-  const { scene, unknown } = createMapScene(map);
+  const actors = createActors(map, Math.random, {
+    demoWalk: settings.demoWalk,
+  });
+  const mapScene = createMapScene(map);
+  const { scene, unknown } = mapScene;
+  sprites.forEach(({ object }) => scene.add(object));
   if (unknown.length > 0) {
     console.warn(`Props without a model are not shown: ${unknown.join(", ")}`);
   }
@@ -71,17 +101,7 @@ function showMap(map: GameMap) {
   }
   fitToWindow();
 
-  const middle = new Vec(map.cols / 2, map.rows / 2);
-  const player = new Player(map.defaultSpawn() ?? middle);
-  const walls = standingWalls(map);
-  player.walls = walls;
-  const area = walkableArea(map);
-  const pointerWalk = new PointerWalk();
-  // Where the player was on the tick before, to draw it between the two.
-  let previousPos = player.pos;
-  const playerMarker = createPlayerMarker();
-  scene.add(playerMarker.object);
-  followCamera.setTarget(toWorld(player.pos));
+  followCamera.setTarget(toWorld(actors.player.pos));
   followCamera.snap();
 
   guardCanvas(canvas);
@@ -100,7 +120,11 @@ function showMap(map: GameMap) {
         clientHeight,
       );
       const point = groundPoint(ray);
-      return point && { point, target: pickTarget(ray, TAP_TARGETS) };
+      // Characters are drawn this much taller, so their tap boxes are too.
+      const stretch = uprightStretch(followCamera.camera.rotation.x);
+      return (
+        point && { point, target: pickTarget(ray, actors.tapTargets, stretch) }
+      );
     },
     touchPad: settings.touchPad,
   });
@@ -119,9 +143,23 @@ function showMap(map: GameMap) {
     : undefined;
 
   let drawnAlpha = 0;
+  /** How far the animations must still advance in the next frame. */
+  let undrawnSeconds = 0;
   function draw() {
+    // Placed first, because the sprites turn to where the camera is now.
     followCamera.apply(drawnAlpha);
-    playerMarker.place(previousPos, player.pos, drawnAlpha);
+    actors.states(drawnAlpha).forEach((state, i) =>
+      sprites[i].update(
+        {
+          ...state,
+          face: "default",
+          lift: 0,
+          dtSeconds: undrawnSeconds,
+        },
+        followCamera.camera,
+      ),
+    );
+    undrawnSeconds = 0;
     renderer.render(scene, followCamera.camera);
     joystick?.update(input.pad());
   }
@@ -136,15 +174,9 @@ function showMap(map: GameMap) {
       inputStats.pawPresses += Number(commands.paw);
       inputStats.backpackPresses += Number(commands.backpack);
 
-      pointerWalk.steer(player, commands, walls, area);
-      if (commands.paw) {
-        // Along the way the player faces.
-        player.swing(new Vec(0, 0));
-      }
-      previousPos = player.pos;
-      player.update(TICK_SECONDS, commands.move, area);
-
-      followCamera.setTarget(toWorld(player.pos));
+      actors.update(TICK_SECONDS, commands);
+      undrawnSeconds += TICK_SECONDS;
+      followCamera.setTarget(toWorld(actors.player.pos));
       followCamera.update(TICK_SECONDS);
     },
     render(alpha) {
@@ -171,6 +203,15 @@ function showMap(map: GameMap) {
     page: { document, window },
     isHidden: () => document.hidden,
     targets: [{ pause: () => gameLoop.stop(), resume: () => gameLoop.start() }],
+  });
+
+  window.addEventListener("pagehide", ({ persisted }) => {
+    // The browser can show a persisted page again, just as it was.
+    if (!persisted) {
+      gameLoop.stop();
+      sprites.forEach((sprite) => sprite.dispose());
+      mapScene.dispose();
+    }
   });
 }
 

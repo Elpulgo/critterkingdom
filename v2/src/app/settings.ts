@@ -4,6 +4,8 @@ export interface Settings {
   maxPixelRatio: number;
   /** True when the debug overlay should show. */
   debug: boolean;
+  /** True when the critter should walk a loop by itself. */
+  demoWalk: boolean;
   /** True when a finger on the left half of the screen steers with a joystick. */
   touchPad: boolean;
 }
@@ -17,13 +19,15 @@ const HIGHEST_MAX_PIXEL_RATIO = 3;
 /**
  * Reads the settings from the query part of a URL: `?dpr=2` caps the pixel
  * ratio at 2, `?debug` turns the debug overlay on (`?debug=0` does not), and
- * `?pad` turns the joystick on in the same way.
+ * `?pad` turns the joystick on in the same way. `?demo=walk` makes the critter
+ * walk a loop.
  */
 export function readSettings(search: string): Settings {
   const params = new URLSearchParams(search);
   return {
     maxPixelRatio: readMaxPixelRatio(params.get("dpr")),
     debug: isOn(params, "debug"),
+    demoWalk: params.get("demo") === "walk",
     touchPad: isOn(params, "pad"),
   };
 }

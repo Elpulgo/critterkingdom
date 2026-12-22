@@ -57,6 +57,20 @@ export function view(facing: Facing): FacingView {
   }
 }
 
+/**
+ * The view a character shows to a camera turned by cameraYaw radians about the
+ * vertical axis, counterclockwise seen from above, as three.js turns things. At
+ * yaw 0 the camera looks up the map and the view is that of the facing itself.
+ */
+export function viewFrom(facing: Facing, cameraYaw: number): FacingView {
+  const { x, y } = dir(facing);
+  const cos = Math.cos(cameraYaw);
+  const sin = Math.sin(cameraYaw);
+  // The facing in the camera's picture: x to its right, y towards the viewer.
+  const seen = new Vec(x * cos - y * sin, x * sin + y * cos);
+  return view(facingAlong(seen));
+}
+
 /** The facing towards the larger part of a non-zero move, sideways on a tie. */
 export function facingAlong(move: Vec): Facing {
   if (Math.abs(move.x) >= Math.abs(move.y)) {
