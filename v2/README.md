@@ -2,7 +2,8 @@
 
 A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
 [three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). For
-now the game shows one map as a lit [3D world](#the-3d-world), with
+now the game opens with one [start button](#the-start-button), and no title screen.
+After the press it shows one map as a lit [3D world](#the-3d-world), with
 [the fox and the map's villagers](#characters) in it and a [HUD](#the-ui-layer)
 over it. You [walk around](#controls) as the fox and [talk](#talking) to the
 villagers, who wander about by themselves. One [quest](#quests) can be played from
@@ -11,6 +12,10 @@ Three pages for developers stand beside the game: the [test page](#the-test-page
 the asset loader at work, the [memory test page](#the-memory-test-page) checks that
 leaving a map frees its GPU memory, and the [sprite test page](#the-sprite-test-page) shows the characters and
 their animations.
+
+This is the slice that decides whether the rest of the game is ported to 3D.
+[`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says how to measure it on a tablet, and has
+the tables for the result.
 
 v1, the Go game in the rest of this repository, stays playable beside v2 until
 v2 can replace it. The two share the content in [`../assets`](../assets) but no
@@ -45,6 +50,32 @@ reload it yourself.
 
 To put a build where a tablet can open it, see [Preview build](#preview-build).
 
+## The start button
+
+The game waits behind one button in the middle of the page, "Spela!" or, with
+[`?lang=en`](#settings-in-the-url), "Play!". It always shows, whatever the settings in
+the URL and also when there is a [save](#saves).
+
+- **Before the press** the game loads the texts, the map, the characters and the items.
+  The button shows once its own text is there. It is pale and cannot be pressed until the
+  rest is there too. The world is not drawn, no rules run and nothing is saved.
+- **The press** takes the button away. Only then does the game build the world, draw it
+  and start the [ticks](#ticks-and-frames).
+- **If loading fails**, an [error message](#missing-or-broken-assets) takes the button's
+  place.
+
+Press it with a finger or the mouse, or with Tab and then Enter or Space. A gamepad
+cannot press it.
+
+Loading and drawing are kept apart so that each can be timed: the
+[debug overlay](#the-debug-overlay) shows both times.
+
+| Where                                            | What it does                                                        |
+| ------------------------------------------------ | ------------------------------------------------------------------- |
+| [`src/ui/startScreen.ts`](src/ui/startScreen.ts) | Makes the [screen](#screens) with the button                        |
+| [`src/app/startTimer.ts`](src/app/startTimer.ts) | Works out the two times                                             |
+| [`src/app/main.ts`](src/app/main.ts)             | Loads, calls `setReady()`, and calls `showMap()` when it is pressed |
+
 ## Settings in the URL
 
 There is no settings menu yet. Add these to the address of the game, for example
@@ -53,7 +84,7 @@ There is no settings menu yet. Add these to the address of the game, for example
 | Setting      | What it does                                                                                                |
 | ------------ | ----------------------------------------------------------------------------------------------------------- |
 | `?map=woods` | Opens `maps/woods.tmj` instead of the saved map, or the village without a save                              |
-| `?debug`     | Shows the debug overlay; `?debug=0` leaves it off                                                           |
+| `?debug`     | Shows the [debug overlay](#the-debug-overlay); `?debug=0` leaves it off                                     |
 | `?demo=walk` | Makes the fox walk a loop around where it starts, and the controls do nothing; any other value does nothing |
 | `?lang=en`   | Shows the game's texts in English; anything else, or no `?lang=`, gives Swedish, the default                |
 | `?dpr=2`     | Caps the pixel ratio at 2 instead of 1.5                                                                    |
@@ -73,13 +104,26 @@ takes a number and keeps it between 0.5 and 3; anything else gives the default,
 which is `DEFAULT_MAX_PIXEL_RATIO` in
 [`src/app/settings.ts`](src/app/settings.ts).
 
-The debug overlay shows the frame rate, the frame time, the draw calls and
-triangles of the last frame, and how many textures and geometries are on the GPU.
-The frame rate and frame time are averages over the last half second, and the
-text changes at most twice a second. It lies on top of the petals of the
-[HUD](#the-hud).
+### The debug overlay
 
-Its last line, `Input`, shows the [direction](#controls) of the last tick, x and
+With `?debug` the overlay shows from the press on the [start button](#the-start-button)
+on. It lies on top of the petals of the [HUD](#the-hud), and its text changes at most
+twice a second.
+
+| Line                      | What it shows                                                                                                                           |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `FPS`, `Frame time`       | The frame rate and the frame time, as averages over the last half second                                                                |
+| `Start`                   | `ready`: from opening the page until the start button could be pressed. `first frame`: from the press until the first frame was drawn   |
+| `Download`                | The size of the page and all files it has requested so far, compressed as they were sent, and how many they are. Cached files count too |
+| `JS heap`                 | The memory that JavaScript uses, or `n/a` in a browser that does not tell it, such as Safari                                            |
+| `Draw calls`, `Triangles` | Those of the last frame                                                                                                                 |
+| `Textures`, `Geometries`  | How many are on the GPU                                                                                                                 |
+| `Input`                   | What the player asks for                                                                                                                |
+
+`Download` grows for a while after the start, because the maps next to the open one load
+in the background.
+
+The last line, `Input`, shows the [direction](#controls) of the last tick, x and
 then y, and how often paw and backpack were pressed since the page was opened. A
 tap on the ground gives no direction, so `move` stays at 0 then.
 
@@ -246,8 +290,9 @@ quests can be active at once.
 
 This is the one quest that can be finished so far. Everything in it is on one map:
 
-1. Open the game with `/?map=meadow&lang=en`. The fox starts at the left edge of the
-   meadow, and Beaver Woodcutter is near its top right corner, by the bridge.
+1. Open the game with `/?map=meadow&lang=en` and press "Play!". The fox starts at the
+   left edge of the meadow, and Beaver Woodcutter is near its top right corner, by the
+   bridge.
 2. Talk to the Beaver and answer "Yes!". Three planks appear in the grass nearby. A row
    with 0/3 shows in the tracker, and the arrow leads to the nearest plank.
 3. Pick up the planks. After the third one the arrow leads to the Beaver. The tracker
@@ -409,10 +454,14 @@ screens.hide();
 ```
 
 `show` moves the focus to the element, and `hide` gives it back to what had it
-before. The screens so far are the box in which a villager [talks](#talking) and the
-[celebration](#the-celebration) of a finished quest; the backpack (#136) will be another.
+before. The screens so far are the [start button](#the-start-button), the box in which a
+villager [talks](#talking) and the [celebration](#the-celebration) of a finished quest;
+the backpack (#136) will be another.
 
 #### While a screen is open
+
+This is about the screens of a running game. Behind the start button there is no world
+yet.
 
 - **The world gets no commands**: no direction, no tap, no paw and no backpack,
   from any device. `main.ts` still reads the input on every tick and passes it
@@ -467,12 +516,15 @@ so below 10 FPS the game slows down instead of trying to catch up.
 
 ### Pausing
 
-The game pauses while its page is hidden or does not have the focus. No frames
-are asked for, so no rules run and nothing is drawn, except that a page that is
-still visible is redrawn when it is resized. The game resumes once the page is
-visible and focused again, and does not catch up on the time in between.
+The game does not run from the moment the page loads: the press on the
+[start button](#the-start-button) starts it. From then on it pauses while its page is
+hidden or does not have the focus. No frames are asked for, so no rules run and nothing
+is drawn, except that a page that is still visible is redrawn when it is resized. The
+game resumes once the page is visible and focused again, and does not catch up on the
+time in between.
 
-[`src/app/pause.ts`](src/app/pause.ts) does this for a list of targets. The game
+[`src/app/pause.ts`](src/app/pause.ts) does this for a list of targets. `main.ts` calls
+it after the press, and that also starts the targets for the first time. The game
 loop is the only one so far, because the game plays no sound yet. When it does,
 pass `audioPauseTarget(context)` as another target in `src/app/main.ts` to pause
 the sound too.
@@ -490,7 +542,8 @@ it again. A save holds:
   [quests](#quests) you play in v2 when the page is reloaded.
 
 **When.** The game saves when its page is hidden, which includes closing the tab,
-reloading and switching to another tab. Save points during play, such as a finished
+reloading and switching to another tab, but not before the
+[start button](#the-start-button) is pressed. Save points during play, such as a finished
 quest step, come with #135. They only have to call `markDirty()`, because the game
 loop already calls `flush()` after every [tick](#ticks-and-frames).
 
@@ -562,7 +615,7 @@ different ports. To try a v1 save there:
 2. In the browser's developer tools, copy the value of `critterkingdom.save.slot1` from
    v1's page to the same key on this page, and delete `critterkingdom.v2.save.slot1` if
    it is there.
-3. Open the game.
+3. Open the game and press the start button.
 
 ### Where the save code is
 
@@ -727,16 +780,16 @@ without `snap()`, so the camera eases there and back.
 ## Performance budget
 
 The players use tablets, and the tablet's GPU is the first limit. Open the game
-with [`?debug`](#settings-in-the-url) to see the overlay that this table refers
-to:
+with [`?debug`](#the-debug-overlay) and press the start button to see the overlay that
+this table refers to:
 
-| What                                                                     | Budget                                      | How to read it                                                   |
-| ------------------------------------------------------------------------ | ------------------------------------------- | ---------------------------------------------------------------- |
-| Frame rate on the test iPad (2048 by 1536 screen, model to be filled in) | 60 FPS                                      | `FPS` in the overlay                                             |
-| Draw calls per frame                                                     | At most 100                                 | `Draw calls` in the overlay                                      |
-| Texture memory on the GPU at once                                        | At most 64 MB                               | Add up the textures; the overlay only counts them, as `Textures` |
-| [Bundle size](#bundle-size)                                              | At most 250 000 bytes of gzipped JavaScript | `npm run size`; not in the overlay                               |
-| Pixel ratio cap                                                          | 1.5                                         | Set it with `?dpr=`; not in the overlay                          |
+| What                                                                                              | Budget                                      | How to read it                                                   |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------- |
+| Frame rate on the test iPad (2048 by 1536 screen, exact model and iPadOS version to be filled in) | 60 FPS                                      | `FPS` in the overlay                                             |
+| Draw calls per frame                                                                              | At most 100                                 | `Draw calls` in the overlay                                      |
+| Texture memory on the GPU at once                                                                 | At most 64 MB                               | Add up the textures; the overlay only counts them, as `Textures` |
+| [Bundle size](#bundle-size)                                                                       | At most 250 000 bytes of gzipped JavaScript | `npm run size`; not in the overlay                               |
+| Pixel ratio cap                                                                                   | 1.5                                         | Set it with `?dpr=`; not in the overlay                          |
 
 A texture counts as width × height × 4 bytes, however small its file is, so one
 of 1024 by 1024 pixels takes about 4 MB. The [shadows](#shadows) take two textures
@@ -750,6 +803,11 @@ is one draw call (`DRAW_CALL_BUDGET` in `src/render/world/mapScene.ts`). It also
 limits each character's texture and
 [all the PNGs together](#how-the-real-files-are-checked), but it does not see what
 is on the GPU. The rest has to be measured by hand.
+
+**The time to first frame, the download size and the memory have no budget yet.** They
+are measured and compared with v1 first. [`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says
+how, and has the tables to write them down in, also for the budgets above and for the
+iPad's exact model and iPadOS version.
 
 ### Leaving a map
 
@@ -770,20 +828,24 @@ uploads them again when they are next drawn.
 
 ### Still to check by hand
 
-These need a real browser or tablet, and none of them has been done yet:
+These need a real browser or tablet, and none of them has been done yet. Each time you
+open the game for one of them, press the [start button](#the-start-button) first. The
+memory and sprite test pages have no such button.
 
+- The start button looks right on a phone and on the tablet, in portrait and landscape:
+  pale while the game loads, and then clearly ready to press.
 - The game runs at 60 FPS on the test iPad with the village's characters shown, read
   with `?debug`. Open it there with `npm run dev -- --host`, as for the memory test
-  page, and add `?demo=walk&debug` to the address.
+  page, add `?map=village&demo=walk&debug` to the address and press the start button.
 - A hidden tab draws nothing. Start a recording in the performance panel of a
-  desktop browser, then click the page, because the game is also paused while the
-  browser's developer tools have the focus. Switch to another tab for a while and
-  come back. The recording shows no frames while the tab was hidden, and frames
+  desktop browser after the press, then click the page, because the game is also paused
+  while the browser's developer tools have the focus. Switch to another tab for a while
+  and come back. The recording shows no frames while the tab was hidden, and frames
   again after it. Do it once more just after a tap far away: the fox walks on from
   where it was, without a jump.
-- Walk somewhere, close the tab and open the game again: it [continues](#saves) on the
-  same map at the same spot. Do it on the tablet too, also by closing the whole
-  browser.
+- Walk somewhere, close the tab, open the game again and press the start button: it
+  [continues](#saves) on the same map at the same spot. Do it on the tablet
+  too, also by closing the whole browser.
 - The village and the woods (`?map=woods`) look right and calm on the tablet: the
   colours, the light, the shadows, the fog and the angle of the camera.
 - The fox, its outline and its shadow look at home in the village and the woods, both
@@ -864,6 +926,8 @@ CI" unticked.
    budget.
 3. Deploy, then open `v2/` under v1's address. The
    [settings in the URL](#settings-in-the-url) work there too.
+   [`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says which addresses to open and what to
+   measure.
 
 **Saves.** [v1's saves](#saves-from-v1) only load when v2 has the same origin as v1.
 That is why v2 goes beside v1 and not on a host of its own.
