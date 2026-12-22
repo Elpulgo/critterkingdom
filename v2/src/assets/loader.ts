@@ -1,4 +1,5 @@
 import type { AssetManifest } from "../../tools/assets/assetList";
+import { type MapJson, mapNeeds } from "../rules/mapNeeds";
 import { AssetError } from "./assetError";
 
 /** Receives how much of a batch is loaded, from 0 to 1. */
@@ -19,7 +20,10 @@ export interface AssetLoaderOptions<TImage, TAudio> {
   strict: boolean;
   /** What replaces an image or sound that cannot be loaded. */
   fallbacks: { image: TImage; audio: TAudio };
-  /** Told about each asset that was replaced; console.warn by default. */
+  /**
+   * Told about each asset that was replaced and, in development too, about
+   * each map that could not be preloaded; console.warn by default.
+   */
   onWarning?: (error: AssetError) => void;
 }
 
@@ -54,6 +58,16 @@ export interface LoadedPartSheet<TImage> {
   textures: Record<string, TImage>;
 }
 
+/** A map that is ready to enter, while the maps next to it still load. */
+export interface LoadedMap {
+  map: MapJson;
+  /**
+   * Resolves when each map that a warp leads to has loaded or failed to. It
+   * never rejects: a map that failed is loaded again when it is entered.
+   */
+  preloaded: Promise<void>;
+}
+
 /**
  * Loads assets by logical path, such as maps/village.tmj. Each asset is
  * requested once: every later load of the path gives the same value, so
@@ -86,6 +100,14 @@ export interface AssetLoader<TImage, TAudio> {
     character: string,
     onProgress?: ProgressCallback,
   ): Promise<LoadedPartSheet<TImage>>;
+  /**
+   * Loads maps/<name>.tmj with the music and villagers it names, then starts
+   * preloading the maps one warp away. Get the music and the villagers with
+   * loadAudio and loadPartSheet, which request nothing again. Progress covers
+   * this map only, and starts once its file and part sheets are there. Rejects
+   * in production too when one of those cannot be loaded.
+   */
+  loadMap(name: string, onProgress?: ProgressCallback): Promise<LoadedMap>;
 }
 
 export function createAssetLoader<TImage, TAudio>(
@@ -146,22 +168,67 @@ export function createAssetLoader<TImage, TAudio>(
     character: string,
     onProgress?: ProgressCallback,
   ) {
-    const folder = `sprites/${character}`;
-    const id = character.slice(character.lastIndexOf("/") + 1);
-    const sheetPath = `${folder}/${id}.json`;
-    const sheet = (await loadJson(sheetPath)) as PartSheet;
-    const images = imagesOf(sheet);
+    const { sheet, images, paths } = await openPartSheet(character);
     // The sheet comes from the cache here; it is listed to count as progress.
-    const [, ...textures] = await loadAll(
-      [sheetPath, ...images.map((image) => `${folder}/${image}`)],
-      onProgress,
-    );
+    const [, ...textures] = await loadAll(paths, onProgress);
     return {
       sheet,
       textures: Object.fromEntries(
         images.map((image, i) => [image, textures[i] as TImage]),
       ),
     };
+  }
+
+  /** Loads only the sheet itself; paths lists it first, then its images. */
+  async function openPartSheet(character: string) {
+    const folder = `sprites/${character}`;
+    const id = character.slice(character.lastIndexOf("/") + 1);
+    const sheetPath = `${folder}/${id}.json`;
+    const sheet = (await loadJson(sheetPath)) as PartSheet;
+    const images = imagesOf(sheet);
+    const paths = [sheetPath, ...images.map((image) => `${folder}/${image}`)];
+    return { sheet, images, paths };
+  }
+
+  async function loadMap(name: string, onProgress?: ProgressCallback) {
+    const { map, neighbours } = await loadMapAssets(name, onProgress);
+    const preloaded = Promise.all(neighbours.map(preloadMap)).then(() => {});
+    return { map, preloaded };
+  }
+
+  /** Loads a map and what it needs, but none of its neighbours. */
+  async function loadMapAssets(name: string, onProgress?: ProgressCallback) {
+    const path = mapPath(name);
+    const map = (await loadJson(path)) as MapJson;
+    const { assets, neighbours } = mapNeeds(map);
+    const sheets = await Promise.all(assets.npcSheets.map(openPartSheet));
+    await loadAll(
+      [
+        path,
+        ...(assets.music ? [assets.music] : []),
+        ...sheets.flatMap((sheet) => sheet.paths),
+      ],
+      onProgress,
+    );
+    return { map, neighbours };
+  }
+
+  /** Warns instead of rejecting, because nobody has entered the map yet. */
+  async function preloadMap(name: string) {
+    try {
+      await loadMapAssets(name);
+    } catch (error) {
+      onWarning(
+        error instanceof AssetError
+          ? error
+          : new AssetError(
+              mapPath(name),
+              undefined,
+              "could not be preloaded",
+              error,
+            ),
+      );
+    }
   }
 
   function loadByExtension(path: string) {
@@ -234,7 +301,11 @@ export function createAssetLoader<TImage, TAudio>(
     return manifest[path]?.bytes ?? 0;
   }
 
-  return { loadJson, loadImage, loadAudio, loadAll, loadPartSheet };
+  return { loadJson, loadImage, loadAudio, loadAll, loadPartSheet, loadMap };
+}
+
+function mapPath(name: string): string {
+  return `maps/${name}.tmj`;
 }
 
 /** The file names of the sheet's images, each once: views can share one. */

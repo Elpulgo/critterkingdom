@@ -12,7 +12,39 @@ const manifest = {
   "sprites/critters/newt/down_body.png": { url: "assets/db.png", bytes: 300 },
   "sprites/critters/newt/side_body.png": { url: "assets/sb.png", bytes: 300 },
   "sprites/critters/newt/eyes.png": { url: "assets/eyes.png", bytes: 300 },
+  "maps/town.tmj": { url: "assets/town.tmj", bytes: 100 },
+  "audio/music/town.ogg": { url: "assets/town.ogg", bytes: 100 },
+  "sprites/npcs/owl/owl.json": { url: "assets/owl.json", bytes: 100 },
+  "sprites/npcs/owl/body.png": { url: "assets/owl.png", bytes: 100 },
+  "maps/lane.tmj": { url: "assets/lane.tmj", bytes: 100 },
+  "audio/music/lane.ogg": { url: "assets/lane.ogg", bytes: 100 },
+  "sprites/npcs/mole/mole.json": { url: "assets/mole.json", bytes: 100 },
+  "sprites/npcs/mole/body.png": { url: "assets/mole.png", bytes: 100 },
+  "maps/far.tmj": { url: "assets/far.tmj", bytes: 100 },
+  "maps/crossing.tmj": { url: "assets/crossing.tmj", bytes: 100 },
 };
+
+/** A map file with music, a villager and warps, for those that are given. */
+function mapFile(needs: { music?: string; npc?: string; warps?: string[] }) {
+  const property = (name: string, value?: string) => ({
+    properties: value ? [{ name, type: "string", value }] : [],
+  });
+  return JSON.stringify({
+    ...property("music", needs.music),
+    layers: [
+      {
+        name: "objects",
+        objects: [
+          ...(needs.npc ? [{ type: "npc", ...property("id", needs.npc) }] : []),
+          ...(needs.warps ?? []).map((target) => ({
+            type: "warp",
+            ...property("target_map", target),
+          })),
+        ],
+      },
+    ],
+  });
+}
 
 const contentByUrl: Record<string, string> = {
   "/game/assets/data/items-11111111.json": '{"coin":1}',
@@ -26,6 +58,28 @@ const contentByUrl: Record<string, string> = {
   "/game/assets/db.png": "front",
   "/game/assets/sb.png": "side",
   "/game/assets/eyes.png": "eyes",
+  // town <-> lane -> far
+  "/game/assets/town.tmj": mapFile({
+    music: "town",
+    npc: "owl",
+    warps: ["lane"],
+  }),
+  "/game/assets/town.ogg": "town music",
+  "/game/assets/owl.json":
+    '{"views":{"down":{"parts":[{"image":"body.png"}]}}}',
+  "/game/assets/owl.png": "owl",
+  "/game/assets/lane.tmj": mapFile({
+    music: "lane",
+    npc: "mole",
+    warps: ["town", "far"],
+  }),
+  "/game/assets/lane.ogg": "lane music",
+  "/game/assets/mole.json":
+    '{"views":{"down":{"parts":[{"image":"body.png"}]}}}',
+  "/game/assets/mole.png": "mole",
+  "/game/assets/far.tmj": mapFile({}),
+  // The manifest does not list the map "nowhere".
+  "/game/assets/crossing.tmj": mapFile({ warps: ["nowhere", "far"] }),
 };
 
 describe("asset loader", () => {
@@ -238,5 +292,56 @@ describe("asset loader", () => {
       "/game/assets/sb.png",
     ]);
     expect(progress).toEqual([0.1, 0.4, 0.7, 1]);
+  });
+
+  it("loads what a map needs first, then preloads the maps one warp away", async () => {
+    const progress: number[] = [];
+    let requestsWhenLoaded: string[] = [];
+
+    const { preloaded } = await newLoader().loadMap("town", (fraction) => {
+      progress.push(fraction);
+      requestsWhenLoaded = [...requests];
+    });
+
+    expect(progress).toEqual([0.25, 0.5, 0.75, 1]);
+    expect(requestsWhenLoaded.sort()).toEqual([
+      "/game/assets/owl.json",
+      "/game/assets/owl.png",
+      "/game/assets/town.ogg",
+      "/game/assets/town.tmj",
+    ]);
+    await preloaded;
+    expect(requests.slice(4).sort()).toEqual([
+      "/game/assets/lane.ogg",
+      "/game/assets/lane.tmj",
+      "/game/assets/mole.json",
+      "/game/assets/mole.png",
+    ]);
+  });
+
+  it("requests nothing when the player enters a preloaded map", async () => {
+    const loader = newLoader();
+    await (
+      await loader.loadMap("lane")
+    ).preloaded;
+    requests = [];
+
+    await (
+      await loader.loadMap("town")
+    ).preloaded;
+
+    expect(requests).toEqual([]);
+  });
+
+  it("only warns about a neighbouring map that is missing, in development too", async () => {
+    const loader = newLoader({ strict: true });
+
+    const { preloaded } = await loader.loadMap("crossing");
+    await preloaded;
+
+    expect(warnings.map((warning) => warning.message)).toEqual([
+      "maps/nowhere.tmj is not in the asset manifest",
+    ]);
+    expect(requests).toContain("/game/assets/far.tmj");
   });
 });
