@@ -22,6 +22,7 @@ it.each([
       debug,
       demoWalk,
       touchPad: false,
+      lang: "sv",
     });
   },
 );
@@ -35,6 +36,16 @@ it.each([
     expect(readSettings(search).touchPad).toBe(touchPad);
   },
 );
+
+it.each([
+  { search: "?lang=en", lang: "en" },
+  { search: "?lang=sv", lang: "sv" },
+  { search: "?lang=de", lang: "sv" },
+  { search: "?lang", lang: "sv" },
+  { search: "", lang: "sv" },
+])("speaks $lang for the URL query '$search'", ({ search, lang }) => {
+  expect(readSettings(search).lang).toBe(lang);
+});
 
 it.each([
   { search: "", name: "village" },
