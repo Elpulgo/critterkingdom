@@ -1,13 +1,7 @@
 import {
-  BufferAttribute,
-  BufferGeometry,
   type Camera,
-  DynamicDrawUsage,
   Euler,
-  FrontSide,
   Group,
-  Mesh,
-  MeshLambertMaterial,
   type Object3D,
   Quaternion,
   type Texture,
@@ -18,22 +12,11 @@ import type { Face } from "../../rules/anim/face";
 import { type Facing, viewFrom } from "../../rules/entity/facing";
 import type { WorldPoint } from "../../rules/world/space";
 import type { Atlas } from "./atlas";
-import {
-  createSpriteVertices,
-  uprightStretch,
-  writeSpriteVertices,
-} from "./spriteGeometry";
+import { uprightStretch, writeSpriteVertices } from "./spriteGeometry";
+import { createSpriteMesh } from "./spriteMesh";
 
 /** How wide v1 draws the shadow under a critter, in world pixels. */
 const CRITTER_SHADOW_WIDTH = 10;
-
-/**
- * How much nearer the camera a sprite counts as when it is tested against the
- * props and the ground, as a share of its distance. Without it the ground would
- * flicker through the shadow and cut off the feet, which are drawn a little
- * below the ground plane. This is enough for feet 2 world pixels below it.
- */
-const DEPTH_PULL = 0.025;
 
 /** What a character does and shows at one moment. */
 export interface CharacterState {
@@ -79,10 +62,9 @@ export function createCharacterSprite(
   const animator = new Animator(character);
   const views = [...character.layout.views.values()];
   const mostParts = Math.max(...views.map(({ parts }) => parts.length));
-  const { vertices, geometry, showQuads } = createGeometry(mostParts + 1);
-  const material = createMaterial(atlasTexture);
+  const body = createSpriteMesh(mostParts + 1, atlasTexture);
   const object = new Group();
-  object.add(new Mesh(geometry, material));
+  object.add(body.mesh);
 
   return {
     object,
@@ -95,8 +77,9 @@ export function createCharacterSprite(
       object.position.set(position.x, position.y, position.z);
       object.rotation.y = yaw;
       const { name, mirrored } = viewFrom(facing, yaw);
-      showQuads(
-        writeSpriteVertices(vertices, animator.pose(name), atlas, {
+      const poses = animator.pose(name);
+      body.showQuads(
+        writeSpriteVertices(body.vertices, poses, atlas, {
           mirrored,
           face,
           lift,
@@ -106,109 +89,10 @@ export function createCharacterSprite(
       );
     },
     dispose() {
-      geometry.dispose();
-      material.dispose();
+      body.dispose();
       atlasTexture.dispose();
     },
   };
-}
-
-/** Room for a number of quads, of which none are drawn yet. */
-function createGeometry(quads: number) {
-  const vertices = createSpriteVertices(quads);
-  const written = [
-    new BufferAttribute(vertices.positions, 3),
-    new BufferAttribute(vertices.uvs, 2),
-    new BufferAttribute(vertices.flash, 1),
-  ];
-  written.forEach((attribute) => attribute.setUsage(DynamicDrawUsage));
-  const [positions, uvs, flash] = written;
-  // Normals that point up make the light fall on a sprite as on flat ground.
-  const normals = new Float32Array(vertices.positions.length);
-  for (let y = 1; y < normals.length; y += 3) {
-    normals[y] = 1;
-  }
-
-  const geometry = new BufferGeometry()
-    .setAttribute("position", positions)
-    .setAttribute("uv", uvs)
-    .setAttribute("flash", flash)
-    .setAttribute("normal", new BufferAttribute(normals, 3))
-    .setIndex(quadIndices(quads));
-  geometry.setDrawRange(0, 0);
-  return {
-    vertices,
-    geometry,
-    /** Draws the first quads as they are written now. */
-    showQuads(count: number) {
-      written.forEach((attribute) => {
-        attribute.needsUpdate = true;
-      });
-      geometry.setDrawRange(0, count * 6);
-      // three.js leaves out what is off screen, and measures it only once.
-      geometry.computeBoundingSphere();
-    },
-  };
-}
-
-/** Two triangles for each quad, as PlaneGeometry has them. */
-function quadIndices(quads: number): number[] {
-  return Array.from({ length: quads }, (_, quad) =>
-    [0, 2, 1, 2, 3, 1].map((corner) => quad * 4 + corner),
-  ).flat();
-}
-
-/**
- * Lit and fogged like the ground. It is tested against the depth of the props
- * but writes none itself, so its soft edges blend with whatever is behind.
- */
-function createMaterial(atlasTexture: Texture): MeshLambertMaterial {
-  const material = new MeshLambertMaterial({
-    map: atlasTexture,
-    side: FrontSide,
-    transparent: true,
-    depthTest: true,
-    depthWrite: false,
-    fog: true,
-  });
-  // three.js shares one program between all materials with this same function.
-  material.onBeforeCompile = addFlashAndDepthPull;
-  return material;
-}
-
-function addFlashAndDepthPull(shader: {
-  vertexShader: string;
-  fragmentShader: string;
-}): void {
-  shader.vertexShader = insertAfter(
-    insertAfter(
-      shader.vertexShader,
-      "#include <common>",
-      "attribute float flash;\nvarying float vFlash;",
-    ),
-    "#include <project_vertex>",
-    // Moving a point straight toward the camera leaves its place on the screen.
-    `vFlash = flash;
-    gl_Position = projectionMatrix *
-      vec4( mvPosition.xyz * ${1 - DEPTH_PULL}, 1.0 );`,
-  );
-  shader.fragmentShader = insertAfter(
-    insertAfter(
-      shader.fragmentShader,
-      "#include <common>",
-      "varying float vFlash;",
-    ),
-    "#include <map_fragment>",
-    "diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.0 ), vFlash );",
-  );
-}
-
-/** Throws when the line is missing, as it could be in another three.js. */
-function insertAfter(shader: string, line: string, added: string): string {
-  if (!shader.includes(line)) {
-    throw new Error(`three.js's Lambert shader has no ${line}`);
-  }
-  return shader.replace(line, `${line}\n${added}`);
 }
 
 const cameraTurn = new Quaternion();

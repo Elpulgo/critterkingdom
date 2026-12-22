@@ -69,7 +69,7 @@ export function createSpriteVertices(quads: number): SpriteVertices {
  *
  * The shadow lies in the plane of the ground, and feet drawn toward the viewer
  * reach a little below it, so the material must bring the sprite nearer in the
- * depth test, or the ground hides them. See DEPTH_PULL in characterSprite.ts.
+ * depth test, or the ground hides them. See DEPTH_PULL in spriteMesh.ts.
  *
  * Throws when the atlas lacks the image of a part.
  */
@@ -86,43 +86,75 @@ export function writeSpriteVertices(
     if (!image) {
       throw new Error(`no image ${part.image} in the atlas`);
     }
-    const pose = { ...part, mirrored: part.mirrored !== mirrored };
-    const box = outlinedBox(part.box, image);
-    writeQuad(target, i + 1, {
-      place: (right, bottom) => {
-        const { x, y } = applyPose(pose, cornerOf(box, right, bottom));
-        return [
-          x / WORLD_PIXELS_PER_UNIT,
-          ((lift - y) / WORLD_PIXELS_PER_UNIT) * stretch,
-          0,
-        ];
+    writeUprightQuad(
+      target,
+      i + 1,
+      {
+        ...part,
+        box: outlinedBox(part.box, image),
+        mirrored: part.mirrored !== mirrored,
       },
-      image: image.inset(-OUTLINE_PX),
-      atlas,
-      mirrored: pose.mirrored,
-      flash: part.flash,
-    });
+      { image: image.inset(-OUTLINE_PX), sheet: atlas },
+      { lift, stretch },
+    );
   });
   return parts.length + 1;
 }
 
-/** Writes the first quad: on the ground, as deep as the shadow's drawing is high. */
+/** Writes the first quad, as deep as the shadow's drawing is high. */
 function writeShadow(
   target: SpriteVertices,
   atlas: Atlas,
   shadowWidth: number,
 ): void {
   const drawn = atlas.shadow.max.sub(atlas.shadow.min);
-  const halfWidth = shadowWidth / 2 / WORLD_PIXELS_PER_UNIT;
-  const halfDepth = (halfWidth * drawn.y) / drawn.x;
-  writeQuad(target, 0, {
-    place: (right, bottom) => [
-      right ? halfWidth : -halfWidth,
-      0,
-      bottom ? halfDepth : -halfDepth,
-    ],
-    image: atlas.shadow,
-    atlas,
+  const size = new Vec(shadowWidth, (shadowWidth * drawn.y) / drawn.x);
+  writeGroundQuad(target, 0, size, { image: atlas.shadow, sheet: atlas });
+}
+
+/** What a quad shows: a rectangle of an image whose rows are bottom first. */
+export interface Drawing {
+  /** In the pixels of the sheet. */
+  readonly image: Rect;
+  readonly sheet: { readonly width: number; readonly height: number };
+}
+
+/** Writes a quad that stands upright, where the pose puts the corners of its box. */
+export function writeUprightQuad(
+  target: SpriteVertices,
+  index: number,
+  pose: PartPose,
+  drawing: Drawing,
+  { lift, stretch }: Pick<SpriteOptions, "lift" | "stretch">,
+): void {
+  const { mirrored, flash } = pose;
+  writeQuad(target, index, drawing, {
+    place: (right, bottom) => {
+      const { x, y } = applyPose(pose, cornerOf(pose.box, right, bottom));
+      return [
+        x / WORLD_PIXELS_PER_UNIT,
+        ((lift - y) / WORLD_PIXELS_PER_UNIT) * stretch,
+        0,
+      ];
+    },
+    mirrored,
+    flash,
+  });
+}
+
+/**
+ * Writes a quad that lies flat on the ground with its middle at the feet. Its
+ * size, in world pixels, is its width and its depth.
+ */
+export function writeGroundQuad(
+  target: SpriteVertices,
+  index: number,
+  size: Vec,
+  drawing: Drawing,
+): void {
+  const { x, y } = size.scale(1 / 2 / WORLD_PIXELS_PER_UNIT);
+  writeQuad(target, index, drawing, {
+    place: (right, bottom) => [right ? x : -x, 0, bottom ? y : -y],
     mirrored: false,
     flash: 0,
   });
@@ -143,12 +175,9 @@ function outlinedBox(box: Rect, image: Rect): Rect {
   return new Rect(box.min.sub(outline), box.max.add(outline));
 }
 
-interface Quad {
+interface QuadPlace {
   /** Where a corner of the drawing goes, in world units from the feet. */
   readonly place: (right: boolean, bottom: boolean) => [number, number, number];
-  /** What the quad shows, in the atlas's pixels. */
-  readonly image: Rect;
-  readonly atlas: Atlas;
   /** Whether the drawing's right side is on the viewer's left. */
   readonly mirrored: boolean;
   readonly flash: number;
@@ -157,16 +186,17 @@ interface Quad {
 function writeQuad(
   target: SpriteVertices,
   index: number,
-  { place, image, atlas, mirrored, flash }: Quad,
+  { image, sheet }: Drawing,
+  { place, mirrored, flash }: QuadPlace,
 ): void {
   for (let i = 0; i < VERTICES_PER_QUAD; i++) {
     const vertex = index * VERTICES_PER_QUAD + i;
     const right = (i % 2 === 1) !== mirrored;
     const bottom = i >= 2;
-    // The atlas's rows are bottom first, so a drawing's bottom has the least y.
+    // The sheet's rows are bottom first, so a drawing's bottom has the least y.
     const { x, y } = cornerOf(image, right, !bottom);
     target.positions.set(place(right, bottom), vertex * 3);
-    target.uvs.set([x / atlas.width, y / atlas.height], vertex * 2);
+    target.uvs.set([x / sheet.width, y / sheet.height], vertex * 2);
     target.flash[vertex] = flash;
   }
 }
