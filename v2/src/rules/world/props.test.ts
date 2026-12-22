@@ -182,14 +182,14 @@ describe("the height of a cell", () => {
         // Covers the right half of the first column and touches the last one.
         area(1, 64, 0, 192, 128),
         area(3, 256, 0, 128, 64),
-        area(-2, 0, 128, 256, 128),
-        area(-0.5, 128, 128, 128, 128),
+        area(4, 0, 128, 256, 128),
+        area(-0.5, 128, 128, 256, 128),
       ),
     );
 
     expect(heights(map)).toEqual([
       [1, 2, 3],
-      [-2, -0.5, 0],
+      [4, 4, -0.5],
     ]);
   });
 
