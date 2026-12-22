@@ -388,7 +388,7 @@ To try another limit without changing it, run `npm run size -- --limit 200000`.
 
 ## Assets
 
-v2 reads the same maps, data, art and sound as v1, straight from
+v2 reads the same maps, data, art, sound and fonts as v1, straight from
 [`../assets`](../assets). [`docs/CONTENT.md`](../docs/CONTENT.md) says how to add
 content.
 
@@ -412,12 +412,15 @@ every request.
 
 Only files that match `ASSET_ALLOWLIST` in
 [`tools/assets/assetList.ts`](tools/assets/assetList.ts) are served and built. A
-new map or sprite in a folder that is already listed needs no change. When v2
-starts using another folder, add a pattern for it there.
+new map, sprite or font (`fonts/<name>.ttf`) in a folder that is already listed
+needs no change. When v2 starts using another folder, add a pattern for it there.
 
 A new file type also needs a content type in `CONTENT_TYPES` in
 [`tools/assets/vitePlugin.ts`](tools/assets/vitePlugin.ts), and a way to load it
-in `loadersByExtension` in [`src/assets/loader.ts`](src/assets/loader.ts).
+in `loadersByExtension` in [`src/assets/loader.ts`](src/assets/loader.ts). A type
+that the browser fetches by itself, such as a font, needs no loader there:
+`loader.url("fonts/Fredoka.ttf")` gives the URL to hand to the browser. It throws
+an `AssetError`, in production too, when the asset is not in the manifest.
 
 ### Missing or broken assets
 
