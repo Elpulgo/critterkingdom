@@ -102,3 +102,128 @@
   border: 0;
   background: var(--img-paw-button) center / 100% 100% no-repeat;
 }
+
+/*
+ * The dialogue box. Its element fills the screens layer, because a tap anywhere
+ * moves the conversation on. The sizes are those of v1.
+ */
+.dialogue {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  /* The screens layer moves the focus here; a ring around it all says nothing. */
+  outline: none;
+  /* As on the canvas in index.html: no zoom, selection or long-press menu. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.dialogue img {
+  /* A long press or a drag is on the box, not on a picture to save. */
+  pointer-events: none;
+}
+
+.dialogue-box,
+.dialogue-choices {
+  width: 100%;
+  max-width: 960px;
+}
+
+.dialogue-box {
+  display: flex;
+  /* Keeps the portrait square beside a text of many lines. */
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.dialogue-portrait {
+  flex: none;
+  width: clamp(64px, 18vw, 98px);
+  aspect-ratio: 1;
+}
+
+.dialogue-words {
+  flex: 1;
+  /* Lets a long word wrap instead of making the box wider than the screen. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dialogue-name {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.dialogue-text {
+  /* Two lines, so that the box keeps its height while they type out. */
+  min-height: 2.54em;
+  font-size: clamp(20px, 3.4vw, 26px);
+  font-weight: 500;
+  line-height: 1.27;
+}
+
+.dialogue-choices {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.dialogue-choice {
+  flex: 0 1 180px;
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: clamp(20px, 3.4vw, 24px);
+  font-weight: 600;
+}
+
+/* The one that paw picks: left and right move it. */
+.dialogue-choice-highlighted {
+  border-image-source: var(--img-button-pressed);
+  border-radius: 14px;
+  outline: 4px solid var(--color-cocoa);
+  outline-offset: -4px;
+}
+
+.dialogue-choice span:last-child {
+  flex: 1;
+}
+
+.dialogue-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+/* v1's cross, which has no picture: white on a red disc. */
+.dialogue-cross {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-poppy-red);
+}
+
+.dialogue-cross::before,
+.dialogue-cross::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 24px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--color-white);
+  rotate: 45deg;
+}
+
+.dialogue-cross::after {
+  rotate: -45deg;
+}
