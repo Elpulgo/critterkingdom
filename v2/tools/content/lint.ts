@@ -204,7 +204,7 @@ function lintBossReward(
   }
 }
 
-/** Checks that the game can draw and name each villager placed on a map. */
+/** Checks that the game can draw each placed villager and show it talking. */
 function lintMap(
   content: Content,
   name: string,
