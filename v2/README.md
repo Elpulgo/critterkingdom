@@ -1195,6 +1195,7 @@ also the slot loading of [`cmd/game/load.go`](../cmd/game/load.go).
 | `combat/`              | Enemies, what enemies and pots drop, and what bosses give    |
 | `critter/`             | The critter species                                          |
 | `quest/`               | The quests and their steps                                   |
+| `guide/`               | The place on the map that a quest step leads to              |
 | `dialogue/`            | The conversations with villagers, and stepping through one   |
 | `session/`             | What [talking](#talking) asks about and changes in the game  |
 | `ui/`                  | The [HUD](#the-hud) layout, and how the dialogue box works   |
