@@ -91,4 +91,30 @@ describe("the shipped maps", () => {
       "step_tile",
     ]);
   });
+
+  it("turn, scale and raise nothing, and leave the model of every prop to its kind", () => {
+    for (const [name, map] of parseShippedMaps()) {
+      const changed = map.props.filter(
+        ({ rotation, scale, model }) =>
+          rotation !== 0 || scale !== 1 || model !== "",
+      );
+      expect(changed, name).toEqual([]);
+
+      const raised: string[] = [];
+      for (let row = 0; row < map.rows; row++) {
+        for (let col = 0; col < map.cols; col++) {
+          if (map.heightAt(col, row) !== 0) {
+            raised.push(`${col},${row}`);
+          }
+        }
+      }
+      expect(raised, name).toEqual([]);
+    }
+  });
+
+  it("give the village trees", () => {
+    const { props } = parseShippedMaps().get("village")!;
+
+    expect(props.map((prop) => prop.kind)).toContain("tree");
+  });
 });
