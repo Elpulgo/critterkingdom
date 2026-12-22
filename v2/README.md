@@ -586,5 +586,6 @@ The folders in `src/rules/` have the names of the v1 packages in
 | `quest/`               | The quests and their steps                                   |
 | `dialogue/`            | The conversations with villagers                             |
 | `anim/`                | Part sheets, and the rigs that say how a character moves     |
+| `avatar/`              | The coats a critter can have, and recolouring its art        |
 | `world/`               | The maps: tiles, objects, props, walls and the walkable area |
 | `content/`             | The helper that the parsers read fields with                 |
