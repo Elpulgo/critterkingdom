@@ -182,7 +182,8 @@ describe("Animator", () => {
       turn: near(0.20943951023931953),
     });
 
-    animator.setAction(undefined, 0);
+    // The same time again: only the missing action may end the lean.
+    animator.setAction(undefined, 0.125);
     expect(part(animator, "body")).toMatchObject(BREATHING_AT_AN_EIGHTH);
   });
 
