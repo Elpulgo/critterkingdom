@@ -197,6 +197,27 @@ it.each([
   expect(warn.mock.calls).toEqual([[expect.stringContaining(`"${npc}"`)]]);
 });
 
+it("a tap and a picked answer each count once, also in the next conversation", async () => {
+  const game = await startGame("en");
+  game.talker.talkTo("mayor_owl");
+  expect(game.readLine()).toBe("Hoo... the Big Tree has fallen fast asleep.");
+  game.tick();
+  expect(game.text()).toBe("Hoo... the Big Tree has fallen fast asleep.");
+  game.tap();
+  game.tap();
+  game.buttons()[1].click(); // "Later", which ends the conversation
+  game.tick();
+  expect(game.screens.isOpen()).toBe(false);
+
+  game.talker.talkTo("mayor_owl");
+  game.tap();
+  game.tap();
+  game.tap();
+  game.tick();
+
+  expect(game.buttonTexts()).toEqual(["Yes!", "Later"]);
+});
+
 it("the camera has a speaker to look at only while a conversation is open", async () => {
   const { talker, tap } = await startGame("en");
   expect(talker.speaker()).toBeUndefined();
