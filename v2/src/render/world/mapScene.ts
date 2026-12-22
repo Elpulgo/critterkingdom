@@ -61,7 +61,7 @@ export function createMapScene(map: GameMap): MapScene {
   for (const [material, mesh] of buildTerrain(map)) {
     scene.add(buildGroundMesh(material, mesh));
   }
-  scene.add(...props);
+  props.forEach((mesh) => scene.add(mesh));
 
   const sun = new DirectionalLight(look.sun.color, look.sun.intensity);
   shineOn(sun, map, scene);
