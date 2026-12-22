@@ -10,12 +10,25 @@ import {
   createCharacterSprite,
 } from "../render/sprites/characterSprite";
 import { uprightStretch } from "../render/sprites/spriteGeometry";
+import {
+  createItemSprites,
+  type ItemSprites,
+} from "../render/world/itemSprites";
 import { createMapScene } from "../render/world/mapScene";
+import type { TimeOfDay } from "../rules/critter/species";
 import { Vec } from "../rules/geom/geom";
+import { createAtlas, type Here } from "../rules/guide/guide";
 import { t, use } from "../rules/i18n/i18n";
 import { worldCommands } from "../rules/input/commands";
-import { createTalkState } from "../rules/session/talkState";
+import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
+import { createSession } from "../rules/session/session";
 import { TICKS_PER_SECOND } from "../rules/tick";
+import type { Arrow } from "../rules/ui/arrow";
+import {
+  sameTrackerRows,
+  type TrackerRow,
+  trackerRows,
+} from "../rules/ui/tracker";
 import { toWorld } from "../rules/world/space";
 import { groundPoint, pickTarget } from "../rules/world/tapPick";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
@@ -28,19 +41,26 @@ import { createScreens } from "../ui/screens";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import "../ui/ui.css";
 import { createActors } from "./actors";
+import { createCelebrator } from "./celebrate";
 import { type CharacterSource, loadCharacterArt } from "./characterArt";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
+import { guideArrow, guideTarget } from "./guideArrow";
 import { guardCanvas } from "./input/gestures";
 import { createInput } from "./input/input";
+import { loadItemCatalog } from "./itemCatalog";
 import { createPauseController } from "./pause";
 import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
+import { sessionItems } from "./sessionItems";
 import { readMapOverride, readSettings, type Settings } from "./settings";
 import { createTalker } from "./talk";
 import { loadTalkContent, type TalkContent } from "./talkContent";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
+
+/** Nothing can hurt the critter yet, so it keeps the petals it starts with. */
+const PETALS = { petals: 3, maxPetals: 3 };
 
 try {
   const settings = readSettings(window.location.search);
@@ -52,15 +72,30 @@ try {
     storageManager: navigator.storage,
   });
   const map = await loadMap(loader, saving.start.map);
-  const [sprites, talkContent] = await Promise.all([
+  const [sprites, talkContent, itemCatalog] = await Promise.all([
     loadSprites(loader, map),
     loadTalkContent(
       loader,
       map.npcs.map(({ id }) => id),
       settings.lang,
     ),
+    loadItemCatalog(loader),
   ]);
-  showMap(map, sprites, talkContent, loader, settings, saving);
+  const itemSprites = await createItemSprites(
+    map,
+    itemCatalog,
+    loader.loadImage,
+  );
+  showMap(
+    map,
+    sprites,
+    itemSprites,
+    talkContent,
+    itemCatalog,
+    loader,
+    settings,
+    saving,
+  );
 } catch (error) {
   console.error(error);
   showError(error);
@@ -102,22 +137,30 @@ function showError(error: unknown) {
 }
 
 /**
- * Puts the map and everybody on it on the page and starts the game loop. The
- * critter starts where saving says, and saving gets every save from then on.
+ * Puts the map, with everybody and every item on it, on the page and starts the
+ * game loop. The critter starts where saving says, and saving gets every save
+ * from then on.
  */
 function showMap(
   map: GameMap,
   sprites: readonly CharacterSprite[],
+  itemSprites: ItemSprites,
   { catalog, dialogues, quests, warnings }: TalkContent,
+  itemCatalog: ItemCatalog,
   loader: AssetLoader<Texture, unknown>,
   settings: Settings,
   saving: Saving,
 ) {
   use(catalog);
   warnings.forEach((warning) => console.warn(warning));
+  // There is no night yet.
+  const timeOfDay = (): TimeOfDay => "day";
+  const session = createSession(quests, itemCatalog, {}, timeOfDay);
+  const items = sessionItems(session, saving.start.map);
   const actors = createActors(map, Math.random, {
     start: saving.start.position,
     demoWalk: settings.demoWalk,
+    items,
   });
   const whereabouts = (): Place => ({
     map: saving.start.map,
@@ -126,6 +169,7 @@ function showMap(
   const mapScene = createMapScene(map);
   const { scene, unknown } = mapScene;
   sprites.forEach(({ object }) => scene.add(object));
+  scene.add(itemSprites.object);
   if (unknown.length > 0) {
     console.warn(`Props without a model are not shown: ${unknown.join(", ")}`);
   }
@@ -155,9 +199,9 @@ function showMap(
   const screens = createScreens(overlay.screens);
   const talker = createTalker({
     dialogues,
-    state: createTalkState(quests),
-    // There is no night yet.
-    timeOfDay: () => "day",
+    state: session,
+    timeOfDay,
+    onTalked: session.talkTo,
     t,
     screens,
     view: createDialogueView({
@@ -166,6 +210,15 @@ function showMap(
       onPress: () => talker.press(),
       onPick: (index) => talker.pick(index),
     }),
+  });
+  const celebrator = createCelebrator({
+    session,
+    items: itemCatalog,
+    lang: settings.lang,
+    t,
+    url: loader.url,
+    rng: Math.random,
+    screens,
   });
   /** Whom the camera looks at: the villager who talks, otherwise the critter. */
   function cameraSubject() {
@@ -196,21 +249,75 @@ function showMap(
       );
     },
     touchPad: settings.touchPad,
-    // A conversation is played with the game's keys too, unlike other screens.
-    worldHasInput: () => !screens.isOpen() || talker.speaker() !== undefined,
+    // Conversations and celebrations are played with the game's keys too, unlike
+    // other screens.
+    worldHasInput: () =>
+      !screens.isOpen() ||
+      talker.speaker() !== undefined ||
+      celebrator.isOpen(),
   });
   const hud = createHud({
     url: loader.url,
     onPaw: () => input.press("paw"),
     onBackpack: () => input.press("backpack"),
   });
-  // Nothing can hurt the critter yet, so it keeps the petals it starts with.
-  hud.update({ petals: 3, maxPetals: 3 });
+  hud.update(PETALS);
   overlay.hud.append(hud.element);
   // Also reports the size once at the start, before the first frame is shown.
   new ResizeObserver(([{ contentRect }]) => hud.resize(contentRect)).observe(
     overlay.root,
   );
+
+  let shownQuests: readonly TrackerRow[] = [];
+  /** Brings the quest tracker up to date with the session. */
+  function showQuests() {
+    // Asked for instead of told: the session's onChange leaves out a quest that
+    // was just started.
+    const rows = trackerRows(session.questEntries());
+    if (!sameTrackerRows(rows, shownQuests)) {
+      hud.showQuests(rows);
+      shownQuests = rows;
+    }
+  }
+
+  // Only this map: there is no way to another one yet.
+  const { npcs, items: spawns, warps } = map;
+  const atlas = createAtlas([
+    { name: saving.start.map, npcs, items: spawns, warps },
+  ]);
+  const here: Here = {
+    map: saving.start.map,
+    get player() {
+      return actors.player.pos;
+    },
+    npcPos: (id) =>
+      actors.tapTargets.find(
+        (target) => target.kind === "villager" && target.id === id,
+      )?.pos,
+    itemShown: (_map, spawn) => items.shown(spawn),
+  };
+  /**
+   * The arrow to the goal of the top quest in the tracker. There is none while a
+   * screen is open. Call it after placing the camera.
+   */
+  function arrowToGoal(): Arrow | undefined {
+    if (!settings.guideArrow || screens.isOpen()) {
+      return undefined;
+    }
+    const target = guideTarget(atlas, session.questEntries(), here);
+    return (
+      target &&
+      guideArrow(target, {
+        map,
+        critter: actors.player.pos,
+        camera: followCamera.camera,
+        canvas: { width: canvas.clientWidth, height: canvas.clientHeight },
+        overlay: overlay.root.getBoundingClientRect(),
+        maxPetals: PETALS.maxPetals,
+        questCount: shownQuests.length,
+      })
+    );
+  }
 
   const joystick = settings.touchPad ? createJoystick() : undefined;
   if (joystick) {
@@ -228,10 +335,10 @@ function showMap(
 
   /**
    * Where the head of the villager that paw would talk to shows in the overlay.
-   * There is none during a conversation. Call it after drawing the villagers.
+   * There is none while a screen is open. Call it after drawing the villagers.
    */
   function pawTargetHead(): Vec | undefined {
-    const target = talker.speaker() ? undefined : actors.pawTarget();
+    const target = screens.isOpen() ? undefined : actors.pawTarget();
     if (!target) {
       return undefined;
     }
@@ -267,7 +374,14 @@ function showMap(
       ),
     );
     undrawnSeconds = 0;
-    hud.showBubble(pawTargetHead());
+    itemSprites.update(items.shown);
+    showQuests();
+    // Both are worked out before either is shown: a change to the page between
+    // them would make the browser lay it out twice.
+    const head = pawTargetHead();
+    const arrow = arrowToGoal();
+    hud.showBubble(head);
+    hud.showArrow(arrow);
     renderer.render(scene, followCamera.camera);
     joystick?.update(input.pad());
   }
@@ -279,8 +393,8 @@ function showMap(
     update() {
       // Read on every tick, so that no press waits for a screen to close.
       const asked = input.read();
-      // Before the talker: the press that ends a conversation is not for the
-      // world too.
+      // Before the talker and the celebrator: the press that closes a screen is
+      // not for the world too.
       const commands = worldCommands(asked, screens.isOpen());
       inputStats.move = commands.move;
       inputStats.pawPresses += Number(commands.paw);
@@ -290,9 +404,12 @@ function showMap(
       // its first line.
       talker.update(TICK_SECONDS, asked);
       const talkTo = actors.update(TICK_SECONDS, commands);
-      if (talkTo !== undefined) {
+      // A walk goes on behind a celebration, but no conversation opens over it.
+      if (talkTo !== undefined && !celebrator.isOpen()) {
         talker.talkTo(talkTo);
       }
+      // After everything that can complete a quest or close a screen.
+      celebrator.update(TICK_SECONDS, asked);
       undrawnSeconds += TICK_SECONDS;
       followCamera.setTarget(toWorld(cameraSubject().pos));
       followCamera.update(TICK_SECONDS);
@@ -336,6 +453,7 @@ function showMap(
     if (!persisted) {
       gameLoop.stop();
       sprites.forEach((sprite) => sprite.dispose());
+      itemSprites.dispose();
       mapScene.dispose();
     }
   });

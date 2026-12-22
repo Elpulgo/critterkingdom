@@ -1,10 +1,20 @@
-import type { Rect, Vec } from "../rules/geom/geom";
+import { Rect, Vec } from "../rules/geom/geom";
+import { type Arrow, ARROW_RADIUS } from "../rules/ui/arrow";
 import { bubbleBox } from "../rules/ui/bubbleLayout";
 import { hudLayout, type OverlaySize } from "../rules/ui/hudLayout";
+import { type TrackerRow, trackerRowBoxes } from "../rules/ui/tracker";
+import { iconUrl } from "./parts";
 import type { AssetUrl } from "./theme";
 
 /** MouseEvent.button for the left button. */
 const LEFT_BUTTON = 0;
+
+const SVG = "http://www.w3.org/2000/svg";
+/**
+ * The guide arrow as v1 draws it, pointing right: 44 CSS pixels long, with a
+ * head 40 wide and a tail 18 wide. Its centre is at 0,0.
+ */
+const ARROW_SHAPE = "M22 0 0 20 0 9 -22 9 -22 -9 0 -9 0 -20Z";
 
 export interface HudOptions {
   /** Tells where the browser can fetch the pictures. */
@@ -29,19 +39,30 @@ export interface Hud {
   /** Shows the state of the player. */
   update(state: HudState): void;
   /**
+   * Shows a row in the quest tracker for each of these, from the top, or hides
+   * the tracker without any.
+   */
+  showQuests(rows: readonly TrackerRow[]): void;
+  /**
    * Shows the speech bubble above a head at this point of the overlay, in CSS
    * pixels, or hides it without one. Made to be called on every frame.
    */
   showBubble(head: Vec | undefined): void;
+  /**
+   * Shows the guide arrow at this place of the overlay, in CSS pixels, or hides
+   * it without one. Made to be called on every frame.
+   */
+  showArrow(arrow: Arrow | undefined): void;
   /** Places the parts in an overlay of this size, in CSS pixels. */
   resize(size: OverlaySize): void;
 }
 
 /**
  * Makes what is always on the screen while the player walks around: the petals,
- * the paw button, the backpack button and a hidden slot for the quest tracker.
- * The speech bubble over a villager is under them. It shows no petals before the
- * first update, and has no places for the parts before the first resize.
+ * the paw button, the backpack button and the quest tracker. The speech bubble
+ * over a villager and the guide arrow are under them. It shows no petals before
+ * the first update, no quests before the first showQuests, and has no places for
+ * the parts before the first resize.
  */
 export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
   const petalRow = document.createElement("div");
@@ -54,7 +75,7 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
   backpack.append(createPicture(url("sprites/ui/icons/backpack_64.png")));
 
   const tracker = document.createElement("div");
-  tracker.className = "hud-tracker panel";
+  tracker.className = "hud-tracker";
   tracker.dataset.slot = "quest-tracker";
   tracker.hidden = true;
 
@@ -62,11 +83,14 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
   bubble.className = "hud-bubble";
   bubble.hidden = true;
 
+  const { arrow, arrowDrawing } = createArrow();
+
   const element = document.createElement("div");
-  // First, so that it never covers a button.
-  element.append(bubble, petalRow, tracker, backpack, paw);
+  // The bubble and the arrow first, so that they never cover a button.
+  element.append(bubble, arrow, petalRow, tracker, backpack, paw);
 
   let maxPetals = 0;
+  let questRows: HTMLElement[] = [];
   let size: OverlaySize | undefined;
 
   function layOut() {
@@ -78,6 +102,12 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
     place(paw, layout.paw);
     place(backpack, layout.backpack);
     place(tracker, layout.tracker);
+    // The rows are in the tracker's element, so their places start at its corner.
+    const { min, max } = layout.tracker;
+    const slot = new Rect(new Vec(0, 0), max.sub(min));
+    trackerRowBoxes(slot, questRows.length).forEach((box, i) =>
+      place(questRows[i], box),
+    );
   }
 
   return {
@@ -98,10 +128,25 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
       // The row is as wide as the most petals it can show.
       layOut();
     },
+    showQuests(rows) {
+      questRows = rows.map((row) => createQuestRow(url, row));
+      tracker.replaceChildren(...questRows);
+      tracker.hidden = rows.length === 0;
+      layOut();
+    },
     showBubble(head) {
       bubble.hidden = !head || !size;
       if (head && size) {
         place(bubble, bubbleBox(head, size));
+      }
+    },
+    showArrow(shown) {
+      arrow.hidden = !shown;
+      if (shown) {
+        const reach = new Vec(ARROW_RADIUS, ARROW_RADIUS);
+        place(arrow, new Rect(shown.pos.sub(reach), shown.pos.add(reach)));
+        arrow.classList.toggle("hud-arrow-hovering", shown.over);
+        arrowDrawing.style.transform = `rotate(${shown.angle}rad)`;
       }
     },
     resize(newSize) {
@@ -135,6 +180,40 @@ function createButton(
     }
   });
   return button;
+}
+
+function createQuestRow(
+  url: AssetUrl,
+  { icon, counter }: TrackerRow,
+): HTMLElement {
+  const row = document.createElement("div");
+  row.className = "hud-quest panel";
+  row.append(createPicture(iconUrl(url, icon)), counter);
+  return row;
+}
+
+/**
+ * Makes the hidden guide arrow, with the drawing in it that turns. The arrow
+ * itself never turns, so that it bobs and casts its shadow straight down.
+ */
+function createArrow() {
+  const path = document.createElementNS(SVG, "path");
+  path.setAttribute("d", ARROW_SHAPE);
+  const arrowDrawing = document.createElementNS(SVG, "svg");
+  const size = 2 * ARROW_RADIUS;
+  arrowDrawing.setAttribute(
+    "viewBox",
+    `${-ARROW_RADIUS} ${-ARROW_RADIUS} ${size} ${size}`,
+  );
+  // The quest tracker tells a screen reader what there is to do.
+  arrowDrawing.setAttribute("aria-hidden", "true");
+  arrowDrawing.append(path);
+
+  const arrow = document.createElement("div");
+  arrow.className = "hud-arrow";
+  arrow.hidden = true;
+  arrow.append(arrowDrawing);
+  return { arrow, arrowDrawing };
 }
 
 /** Makes a picture without a name: what it is in has one. */

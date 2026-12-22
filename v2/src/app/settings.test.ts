@@ -22,6 +22,7 @@ it.each([
       debug,
       demoWalk,
       touchPad: false,
+      guideArrow: true,
       lang: "sv",
     });
   },
@@ -34,6 +35,16 @@ it.each([
   "sets the joystick to $touchPad for the URL query '$search'",
   ({ search, touchPad }) => {
     expect(readSettings(search).touchPad).toBe(touchPad);
+  },
+);
+
+it.each([
+  { search: "?arrow=0", guideArrow: false },
+  { search: "?arrow", guideArrow: true },
+])(
+  "sets the guide arrow to $guideArrow for the URL query '$search'",
+  ({ search, guideArrow }) => {
+    expect(readSettings(search).guideArrow).toBe(guideArrow);
   },
 );
 

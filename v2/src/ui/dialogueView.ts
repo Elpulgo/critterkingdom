@@ -1,14 +1,14 @@
-import { AssetError } from "../assets/assetError";
 import type { Choice } from "../rules/dialogue/dialogue";
 import type { DialogueBox } from "../rules/ui/dialogueBox";
+import {
+  createPart,
+  createPicture,
+  MAIN_BUTTON,
+  NEUTRAL_FACE,
+  portraitUrl,
+} from "./parts";
 import type { GameScreen } from "./screens";
 import type { AssetUrl } from "./theme";
-
-/** MouseEvent.button for the left button, a finger and the tip of a pen. */
-const MAIN_BUTTON = 0;
-
-/** The portrait that every villager has. */
-const NEUTRAL_FACE = "neutral";
 
 export interface DialogueViewOptions {
   /** Tells where the browser can fetch the pictures. */
@@ -150,36 +150,9 @@ export function createDialogueView({
   };
 }
 
-/** Where the villager's portrait is: the neutral one for a face without any. */
-function portraitUrl(url: AssetUrl, npc: string, face: string): string {
-  try {
-    return url(`sprites/portraits/${npc}_${face}.png`);
-  } catch (error) {
-    if (!(error instanceof AssetError) || face === NEUTRAL_FACE) {
-      throw error;
-    }
-    return portraitUrl(url, npc, NEUTRAL_FACE);
-  }
-}
-
 /** Leaves a text that stays the same alone, so that the page is not laid out. */
 function setText(part: HTMLElement, text: string) {
   if (part.textContent !== text) {
     part.textContent = text;
   }
-}
-
-function createPart(className: string, ...children: Node[]): HTMLElement {
-  const part = document.createElement("div");
-  part.className = className;
-  part.append(...children);
-  return part;
-}
-
-/** Makes a picture without a name: the text beside it says what it shows. */
-function createPicture(className: string): HTMLImageElement {
-  const picture = document.createElement("img");
-  picture.className = className;
-  picture.alt = "";
-  return picture;
 }

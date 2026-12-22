@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, onTestFinished } from "vitest";
 import { createInput } from "../app/input/input";
+import { createAssetLoader } from "../assets/loader";
+import { Vec } from "../rules/geom/geom";
 import { createHud, type HudOptions } from "./hud";
 
 function createTestHud(options: Partial<HudOptions> = {}) {
@@ -104,6 +106,91 @@ it("shows a full petal for each one left and an empty one for each lost", () => 
     "/assets/sprites/ui/petal_empty.png",
   ]);
   expect(row.getAttribute("aria-label")).toBe("Petals: 2 of 5");
+});
+
+describe("the quest tracker", () => {
+  const { url } = createAssetLoader({
+    manifest: Object.fromEntries(
+      ["backpack", "speech", "berry", "star"]
+        .map((icon) => `sprites/ui/icons/${icon}_64.png`)
+        .map((path) => [path, { url: path, bytes: 1 }]),
+    ),
+    baseUrl: "/assets/",
+    // Stand in for the network and the browser's decoding: only url is used.
+    fetch: () => Promise.reject(new Error("nothing is loaded here")),
+    decodeImage: () => Promise.resolve(undefined),
+    decodeAudio: () => Promise.resolve(undefined),
+    strict: true,
+    fallbacks: { image: undefined, audio: undefined },
+  });
+
+  it("shows each quest's counter and icon, and a star for an icon without a picture", () => {
+    const { hud, find } = createTestHud({ url });
+
+    hud.showQuests([
+      { quest: "fix_bridge", icon: "plank", counter: "0/3" },
+      { quest: "berry_pie", icon: "berry", counter: "2/5" },
+    ]);
+
+    const tracker = find('[data-slot="quest-tracker"]');
+    expect(tracker.hidden).toBe(false);
+    const rows = [...tracker.children].map((row) => ({
+      icon: row.querySelector("img")?.getAttribute("src"),
+      text: row.textContent,
+    }));
+    expect(rows).toEqual([
+      { icon: "/assets/sprites/ui/icons/star_64.png", text: "0/3" },
+      { icon: "/assets/sprites/ui/icons/berry_64.png", text: "2/5" },
+    ]);
+  });
+
+  it("is hidden again when no quest is active any more", () => {
+    const { hud, find } = createTestHud({ url });
+    hud.showQuests([{ quest: "berry_pie", icon: "berry", counter: "2/5" }]);
+
+    hud.showQuests([]);
+
+    expect(find('[data-slot="quest-tracker"]').hidden).toBe(true);
+  });
+});
+
+describe("the guide arrow", () => {
+  /** What turns, inside the arrow that has the place. */
+  const turnOf = (arrow: HTMLElement) =>
+    arrow.querySelector("svg")?.style.transform;
+
+  it("is centred on its place, points its way, and bobs only over its goal", () => {
+    const { hud, find } = createTestHud();
+    const arrow = find(".hud-arrow");
+
+    hud.showArrow({ pos: new Vec(300, 152), angle: 1.5, over: true });
+
+    expect(arrow.hidden).toBe(false);
+    // It reaches 30 to every side.
+    expect(placeOf(arrow)).toEqual({
+      left: "270px",
+      top: "122px",
+      width: "60px",
+      height: "60px",
+    });
+    expect(turnOf(arrow)).toBe("rotate(1.5rad)");
+    expect(arrow.classList.contains("hud-arrow-hovering")).toBe(true);
+
+    hud.showArrow({ pos: new Vec(48, 200), angle: -3, over: false });
+
+    expect(arrow.style.left).toBe("18px");
+    expect(turnOf(arrow)).toBe("rotate(-3rad)");
+    expect(arrow.classList.contains("hud-arrow-hovering")).toBe(false);
+  });
+
+  it("is hidden again when there is no goal to lead to", () => {
+    const { hud, find } = createTestHud();
+    hud.showArrow({ pos: new Vec(300, 152), angle: 1.5, over: true });
+
+    hud.showArrow(undefined);
+
+    expect(find(".hud-arrow").hidden).toBe(true);
+  });
 });
 
 it("moves its parts to their places when the overlay is resized", () => {

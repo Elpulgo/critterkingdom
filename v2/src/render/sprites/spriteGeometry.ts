@@ -128,6 +128,12 @@ export interface Drawing {
   readonly sheet: { readonly width: number; readonly height: number };
 }
 
+/** All of an image, whatever its size in pixels. */
+export const WHOLE_IMAGE: Drawing = {
+  image: new Rect(new Vec(0, 0), new Vec(1, 1)),
+  sheet: { width: 1, height: 1 },
+};
+
 /** Writes a quad that stands upright, where the pose puts the corners of its box. */
 export function writeUprightQuad(
   target: SpriteVertices,

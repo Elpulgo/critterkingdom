@@ -15,6 +15,12 @@ export interface TalkerOptions {
   state: TalkState;
   /** Tells the time of day that the dialogues ask about. */
   timeOfDay: () => TimeOfDay;
+  /**
+   * Hears of every talk once, also with a villager who has nothing to say. It is
+   * called after the conversation has picked where it starts, so a quest that the
+   * talk finishes still gets the lines for handing it in.
+   */
+  onTalked?: (npcId: string) => void;
   /** Looks up a text by its string-table key, in the player's language. */
   t: (key: string) => string;
   /** Where the conversation opens. */
@@ -50,6 +56,7 @@ export function createTalker({
   dialogues,
   state,
   timeOfDay,
+  onTalked,
   t,
   screens,
   view,
@@ -64,29 +71,35 @@ export function createTalker({
     screens.hide();
   }
 
+  /** Opens the conversation, if the villager has something to say now. */
+  function open(npcId: string) {
+    const dialogue = dialogues.get(npcId);
+    if (!dialogue) {
+      console.warn(`Cannot talk to "${npcId}": it has no dialogue`);
+      return;
+    }
+    try {
+      const opened = new DialogueBox(
+        startDialogue(dialogue, rules, rules),
+        npcId,
+        t,
+      );
+      view.show(opened);
+      screens.show(view);
+      box = opened;
+    } catch (error) {
+      if (error instanceof DialogueError && error.reason === "no_entry") {
+        console.warn(`Cannot talk to "${npcId}": ${error.message}`);
+      } else {
+        console.error(error);
+      }
+    }
+  }
+
   return {
     talkTo(npcId) {
-      const dialogue = dialogues.get(npcId);
-      if (!dialogue) {
-        console.warn(`Cannot talk to "${npcId}": it has no dialogue`);
-        return;
-      }
-      try {
-        const opened = new DialogueBox(
-          startDialogue(dialogue, rules, rules),
-          npcId,
-          t,
-        );
-        view.show(opened);
-        screens.show(view);
-        box = opened;
-      } catch (error) {
-        if (error instanceof DialogueError && error.reason === "no_entry") {
-          console.warn(`Cannot talk to "${npcId}": ${error.message}`);
-        } else {
-          console.error(error);
-        }
-      }
+      open(npcId);
+      onTalked?.(npcId);
     },
     press() {
       tapped = true;
