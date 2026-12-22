@@ -90,8 +90,10 @@ export function createSpriteMesh(
 function farthest(positions: Float32Array): number {
   let squared = 0;
   for (let i = 0; i < positions.length; i += 3) {
-    const [x, y, z] = positions.subarray(i, i + 3);
-    squared = Math.max(squared, x * x + y * y + z * z);
+    squared = Math.max(
+      squared,
+      positions[i] ** 2 + positions[i + 1] ** 2 + positions[i + 2] ** 2,
+    );
   }
   return Math.sqrt(squared);
 }
