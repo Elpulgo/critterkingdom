@@ -39,6 +39,7 @@ import { loadItemCatalog } from "./itemCatalog";
 import { createPauseController } from "./pause";
 import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
+import { sessionItems } from "./sessionItems";
 import { readMapOverride, readSettings, type Settings } from "./settings";
 import { createTalker } from "./talk";
 import { loadTalkContent, type TalkContent } from "./talkContent";
@@ -120,9 +121,13 @@ function showMap(
 ) {
   use(catalog);
   warnings.forEach((warning) => console.warn(warning));
+  // There is no night yet.
+  const timeOfDay = (): TimeOfDay => "day";
+  const session = createSession(quests, itemCatalog, {}, timeOfDay);
   const actors = createActors(map, Math.random, {
     start: saving.start.position,
     demoWalk: settings.demoWalk,
+    items: sessionItems(session, saving.start.map),
   });
   const whereabouts = (): Place => ({
     map: saving.start.map,
@@ -158,9 +163,6 @@ function showMap(
   followCamera.snap();
 
   const screens = createScreens(overlay.screens);
-  // There is no night yet.
-  const timeOfDay = (): TimeOfDay => "day";
-  const session = createSession(quests, itemCatalog, {}, timeOfDay);
   const talker = createTalker({
     dialogues,
     state: session,
