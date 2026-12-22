@@ -1,4 +1,4 @@
-import { cellRange } from "./collision";
+import { type Cell, cellRange } from "./collision";
 import { areaOf, centreOf, markerError, requiredText } from "./markerObject";
 import type { MapObject } from "./tilemap";
 
@@ -51,12 +51,6 @@ const MUSHROOM_COLOURS: ReadonlySet<string> = new Set([
   "green",
   "purple",
 ]);
-
-/** A cell of a map, by its column and row. */
-export interface Cell {
-  readonly col: number;
-  readonly row: number;
-}
 
 /** A piece of a puzzle, or an obstacle that works like one. */
 export interface PuzzlePiece {
