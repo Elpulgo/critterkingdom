@@ -9,8 +9,8 @@ export interface Overlay {
 
 /**
  * Makes the root of the UI: a layer for the HUD with a layer for screens on top
- * of it. ui.css places them, and lets every touch beside a part of the UI
- * through to the canvas below.
+ * of it. ui.css places them, and lets every touch beside a part of the HUD
+ * through to the canvas below. createScreens shows and hides the screens layer.
  */
 export function createOverlay(): Overlay {
   const root = createLayer("overlay");

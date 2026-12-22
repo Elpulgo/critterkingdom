@@ -20,6 +20,11 @@
   inset: 0;
 }
 
+/* It is only shown while a screen is open, and then no touch gets past it. */
+.overlay-screens {
+  pointer-events: auto;
+}
+
 /*
  * Nine-slice boxes: the 32 px corners of the drawing (docs/ART-BIBLE.md,
  * "9-slice insets") are 16 CSS px, and its edges and middle stretch to the size
