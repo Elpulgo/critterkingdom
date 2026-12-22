@@ -58,7 +58,10 @@ const DECOR_MODELS: ReadonlyMap<string, PropModel> = new Map([
   ["flower", "flower"],
 ]);
 
-/** The types of ground tile that a house is drawn with, seen from above. */
+/**
+ * The types of ground tile that a house is drawn with, seen from above. Rooms
+ * and caves have walls and doors of the same types, but only a house has a roof.
+ */
 const HOUSE_TILES: ReadonlySet<string> = new Set(["roof", "wall", "door"]);
 
 /** Where every prop of a map stands, those that the map draws with tiles too. */
@@ -118,11 +121,14 @@ function placeDecor(map: GameMap): PropPlacement[] {
   });
 }
 
-/** One house for each group of house tiles that touch along a side. */
+/**
+ * One house for each group of house tiles that touch along a side and have a
+ * roof among them. A group without a roof is the walls of a room or a cave.
+ */
 function placeTileHouses(map: GameMap): PropPlacement[] {
   const houses: PropPlacement[] = [];
   const seen = new Set<number>();
-  /** Whether a cell is a house tile that no house has yet; it has one now. */
+  /** Whether a cell is a house tile that no group has yet; it has one now. */
   const claim = (cell: Vec): boolean => {
     // The type is "" outside the map, so an index never stands for two cells.
     const index = cell.y * map.cols + cell.x;
@@ -144,6 +150,9 @@ function placeTileHouses(map: GameMap): PropPlacement[] {
           .map((step) => cell.add(step))
           .filter(claim),
       );
+    }
+    if (!group.some((cell) => tileType(map, "ground", cell) === "roof")) {
+      continue;
     }
     const cols = group.map(({ x }) => x);
     const rows = group.map(({ y }) => y);

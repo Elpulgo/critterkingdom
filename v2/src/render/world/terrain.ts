@@ -86,7 +86,8 @@ function materialOf(type = ""): GroundMaterial {
     return "water";
   }
   switch (type) {
-    // A house model stands on roof, wall and door tiles, on a floor of path.
+    // Roof, wall and door are the floor under a house model. The walls of a room
+    // or a cave, which get no model, are drawn flat.
     case "path":
     case "roof":
     case "wall":

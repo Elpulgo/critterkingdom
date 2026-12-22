@@ -245,6 +245,20 @@ describe("the tiles that stand for props", () => {
       { model: "house", position: { x: 2.5, z: 2.5 }, scale: { x: 1, z: 1 } },
     ]);
   });
+
+  it("become no house when they have no roof, as the walls around a room", () => {
+    const { placements } = placeProps(
+      mapWith({
+        ground: [
+          [WALL, WALL, WALL, WALL],
+          [WALL, GRASS, GRASS, WALL],
+          [WALL, WALL, DOOR, WALL],
+        ],
+      }),
+    );
+
+    expect(placements).toEqual([]);
+  });
 });
 
 describe("the shipped maps", () => {

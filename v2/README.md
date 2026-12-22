@@ -157,7 +157,9 @@ Some props are drawn with tiles in the map:
 - A `tree`, `tuft` or `flower` tile in the `decor` layer becomes that model, in the
   middle of its cell. Other decor tiles are not shown.
 - `roof`, `wall` and `door` tiles in the `ground` layer that touch along a side
-  become one house, stretched over the rectangle around them.
+  become one house, stretched over the rectangle around them, if at least one of
+  them is a `roof`. Without a roof they are the walls of a room or a cave, which
+  are drawn as flat `path` ground.
 
 The `above` layer is not drawn, because the tree models have their own tops.
 
