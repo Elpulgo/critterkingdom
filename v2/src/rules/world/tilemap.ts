@@ -12,6 +12,7 @@ import {
   type SpawnZone,
   type Warp,
 } from "./markers";
+import type { Gate, Room, WallSlot } from "./rooms";
 
 /**
  * The size in Tiled pixels of the tiles every map is drawn with. One tile is
@@ -230,6 +231,14 @@ export class GameMap {
   readonly bosses: readonly BossMarker[];
   /** The items lying on the map, in layer order. */
   readonly items: readonly ItemSpawn[];
+  /** The rooms, each with its doors, in layer order. */
+  readonly rooms: readonly Room[];
+  /** The sunflowers where the critter wakes after a nap, in layer order. */
+  readonly checkpoints: readonly Rect[];
+  /** The areas that block the way until they are opened, in layer order. */
+  readonly gates: readonly Gate[];
+  /** The places on walls where a sticker can hang, in layer order. */
+  readonly wallSlots: readonly WallSlot[];
   private readonly tileLayers: ReadonlyMap<string, TileLayer>;
   private readonly objectLayers: ReadonlyMap<string, ObjectLayer>;
 
@@ -252,6 +261,10 @@ export class GameMap {
     this.enemies = parts.markers.enemies;
     this.bosses = parts.markers.bosses;
     this.items = parts.markers.items;
+    this.rooms = parts.markers.rooms;
+    this.checkpoints = parts.markers.checkpoints;
+    this.gates = parts.markers.gates;
+    this.wallSlots = parts.markers.wallSlots;
   }
 
   /** The tile layer with this name, or undefined when the map has none. */
@@ -363,7 +376,7 @@ export function parseMap(json: unknown): GameMap {
     tilesets,
     tileLayers,
     objectLayers,
-    markers: readMarkers(objectLayers.get("objects")),
+    markers: readMarkers(objectLayers.get("objects"), cols, rows),
   });
 }
 

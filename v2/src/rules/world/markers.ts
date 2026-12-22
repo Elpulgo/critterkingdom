@@ -1,4 +1,16 @@
 import { Rect, Vec } from "../geom/geom";
+import { areaOf, claim, markerError, requiredText } from "./markerObject";
+import {
+  type Gate,
+  linkDoors,
+  readGate,
+  readRoom,
+  readRoomDoor,
+  readWallSlot,
+  type Room,
+  type RoomDoor,
+  type WallSlot,
+} from "./rooms";
 import type { GameMap, MapObject, ObjectLayer } from "./tilemap";
 
 /** How many critters a spawn zone holds when the map does not say. */
@@ -79,7 +91,7 @@ export interface ItemSpawn {
   readonly pos: Vec;
 }
 
-/** The places and actors that a map marks, each list in layer order. */
+/** What a map marks on its objects layer, each list in layer order. */
 export interface Markers {
   readonly spawns: readonly Spawn[];
   readonly warps: readonly Warp[];
@@ -88,17 +100,28 @@ export interface Markers {
   readonly enemies: readonly EnemyMarker[];
   readonly bosses: readonly BossMarker[];
   readonly items: readonly ItemSpawn[];
+  readonly rooms: readonly Room[];
+  readonly checkpoints: readonly Rect[];
+  readonly gates: readonly Gate[];
+  readonly wallSlots: readonly WallSlot[];
 }
 
 /**
- * Reads the markers of a map's objects layer; a map without the layer has none.
- * An object of a type that is not a marker is skipped. Throws, naming the
- * object, on a spawn without a name; a warp or spawn zone without an area; a
+ * Reads the markers of the objects layer of a map of cols x rows cells; a map
+ * without the layer has none. An object of a type that is not a marker is
+ * skipped. Throws, naming the object, on a spawn or room without a name; a
+ * warp, spawn zone, room, room door, checkpoint or gate without an area; a
  * marker without a text it needs, such as a warp's target_map; a spawn zone
- * whose max or respawn_s is not a usable number; and a spawn name, zone id or
- * villager id that is used twice.
+ * whose max or respawn_s is not a usable number; a room door whose room is not
+ * there or does not lock its doors; a gate that nothing opens; a wall slot that
+ * is not one tile on a cell of the map; and a spawn name, zone id, villager id
+ * or room name that is used twice.
  */
-export function readMarkers(layer: ObjectLayer | undefined): Markers {
+export function readMarkers(
+  layer: ObjectLayer | undefined,
+  cols: number,
+  rows: number,
+): Markers {
   const spawns: Spawn[] = [];
   const warps: Warp[] = [];
   const spawnZones: SpawnZone[] = [];
@@ -106,9 +129,15 @@ export function readMarkers(layer: ObjectLayer | undefined): Markers {
   const enemies: EnemyMarker[] = [];
   const bosses: BossMarker[] = [];
   const items: ItemSpawn[] = [];
+  const rooms: Omit<Room, "doors">[] = [];
+  const doors: RoomDoor[] = [];
+  const checkpoints: Rect[] = [];
+  const gates: Gate[] = [];
+  const wallSlots: WallSlot[] = [];
   const spawnNames = new Map<string, number>();
   const zoneIds = new Map<string, number>();
   const npcIds = new Map<string, number>();
+  const roomNames = new Map<string, number>();
 
   for (const object of layer?.objects ?? []) {
     switch (object.type) {
@@ -142,9 +171,39 @@ export function readMarkers(layer: ObjectLayer | undefined): Markers {
       case "item":
         items.push(readItem(object));
         break;
+      case "room": {
+        const room = readRoom(object);
+        claim(roomNames, room.id, object, "name");
+        rooms.push(room);
+        break;
+      }
+      case "room_door":
+        doors.push(readRoomDoor(object));
+        break;
+      case "checkpoint":
+        checkpoints.push(areaOf(object));
+        break;
+      case "gate":
+        gates.push(readGate(object));
+        break;
+      case "wall_slot":
+        wallSlots.push(readWallSlot(object, cols, rows));
+        break;
     }
   }
-  return { spawns, warps, spawnZones, npcs, enemies, bosses, items };
+  return {
+    spawns,
+    warps,
+    spawnZones,
+    npcs,
+    enemies,
+    bosses,
+    items,
+    rooms: linkDoors(rooms, doors),
+    checkpoints,
+    gates,
+    wallSlots,
+  };
 }
 
 /**
@@ -246,50 +305,6 @@ function readItem(object: MapObject): ItemSpawn {
   };
 }
 
-/** The area of a marker that must have one. */
-function areaOf(object: MapObject): Rect {
-  if (object.w <= 0 || object.h <= 0) {
-    throw markerError(
-      object,
-      `has size ${object.w}x${object.h}; want a rectangle with positive width and height`,
-    );
-  }
-  return object.rect();
-}
-
-/** A text property that the marker cannot do without. */
-function requiredText(object: MapObject, property: string): string {
-  const text = object.properties.text(property);
-  if (!text) {
-    throw markerError(object, `has no string property ${property}`);
-  }
-  return text;
-}
-
-/**
- * Notes that object uses key, the name or id that kind says. used holds the
- * object id behind every key so far; throws when key is among them.
- */
-function claim(
-  used: Map<string, number>,
-  key: string,
-  object: MapObject,
-  kind: "name" | "id",
-): void {
-  const first = used.get(key);
-  if (first !== undefined) {
-    throw markerError(
-      object,
-      `${kind} "${key}" is already used by object ${first}`,
-    );
-  }
-  used.set(key, object.id);
-}
-
 function centreOf(rect: Rect): Vec {
   return rect.min.add(rect.max).scale(0.5);
-}
-
-function markerError(object: MapObject, problem: string): Error {
-  return new Error(`objects object ${object.id}: ${object.type} ${problem}`);
 }
