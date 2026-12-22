@@ -47,6 +47,15 @@ export function uprightStretch(pitchRadians: number): number {
   return 1 / Math.cos(pitchRadians);
 }
 
+/**
+ * How much deeper than drawn a quad that lies on the ground must be to show at
+ * its drawn height to a camera that looks down by this angle, which must not be
+ * 0: a camera level with the ground sees it from the side.
+ */
+export function groundStretch(pitchRadians: number): number {
+  return 1 / Math.sin(Math.abs(pitchRadians));
+}
+
 /** Room for a number of quads: the shadow's and one for each part. */
 export function createSpriteVertices(quads: number): SpriteVertices {
   const vertices = quads * VERTICES_PER_QUAD;

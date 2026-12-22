@@ -12,6 +12,7 @@ import type { Face } from "../../rules/anim/face";
 import { type Facing, viewFrom } from "../../rules/entity/facing";
 import type { WorldPoint } from "../../rules/world/space";
 import type { Atlas } from "./atlas";
+import { createAttachments } from "./attachments";
 import { uprightStretch, writeSpriteVertices } from "./spriteGeometry";
 import { createSpriteMesh } from "./spriteMesh";
 
@@ -43,15 +44,34 @@ export interface CharacterSprite {
   readonly object: Object3D;
   /** Poses the character for the next frame, as the camera sees it. */
   update(state: CharacterState, camera: Camera): void;
-  /** Frees what the sprite holds on the GPU, its atlas texture included. */
+  /**
+   * Puts a hat on the character's head, or takes it off. A character without a
+   * head shows none. What is put on shows from the next update, and what is
+   * taken off is gone at once, for emotes and effects too. Their textures come
+   * from the asset loader, and the sprite never frees them.
+   */
+  setHat(texture: Texture | undefined): void;
+  /** Shows an emote above the character, or takes it away. */
+  setEmote(texture: Texture | undefined): void;
+  /**
+   * Shows a square effect of this size, in world pixels, or takes it away. It
+   * lies on the ground with its middle at the feet, also when the parts are
+   * lifted.
+   */
+  setEffect(texture: Texture | undefined, sizeWorldPixels: number): void;
+  /**
+   * Frees what the sprite holds on the GPU: its atlas texture too, but not the
+   * textures of its hat, emote and effect.
+   */
   dispose(): void;
 }
 
 /**
  * Creates a character that stands upright in the 3D world and turns to the
- * camera. All its parts and its shadow are one mesh, so it costs one draw call.
- * It shows nothing before its first update. The texture holds the atlas's
- * pixels, with the bottom row first.
+ * camera. All its parts and its shadow are one mesh, so it costs one draw call;
+ * a hat, an emote and an effect cost one more each while they show. It shows
+ * nothing before its first update. The texture holds the atlas's pixels, with
+ * the bottom row first.
  */
 export function createCharacterSprite(
   character: Character,
@@ -65,6 +85,8 @@ export function createCharacterSprite(
   const body = createSpriteMesh(mostParts + 1, atlasTexture);
   const object = new Group();
   object.add(body.mesh);
+  // Created after the body, so three.js draws them after it.
+  const attachments = createAttachments(object);
 
   return {
     object,
@@ -87,9 +109,14 @@ export function createCharacterSprite(
           shadowWidth,
         }),
       );
+      attachments.update(poses, { mirrored, lift, pitch });
     },
+    setHat: attachments.setHat,
+    setEmote: attachments.setEmote,
+    setEffect: attachments.setEffect,
     dispose() {
       body.dispose();
+      attachments.dispose();
       atlasTexture.dispose();
     },
   };
