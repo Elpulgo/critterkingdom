@@ -1,3 +1,5 @@
+import { kindOf } from "../content/fields";
+
 /**
  * A language of the game. Its value matches the string table's file name,
  * data/strings/<lang>.json. Swedish is the first language, English the second.
@@ -106,15 +108,4 @@ export function setLanguage(lang: Lang): void {
 /** The installed catalog's current language; undefined before use. */
 export function language(): Lang | undefined {
   return active?.language();
-}
-
-/** Names the JSON type of a value, with its article, for an error message. */
-function kindOf(value: unknown): string {
-  if (value === null) {
-    return "null";
-  }
-  if (Array.isArray(value)) {
-    return "a list";
-  }
-  return typeof value === "object" ? "an object" : `a ${typeof value}`;
 }
