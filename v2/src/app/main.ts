@@ -14,6 +14,7 @@ import { groundPoint, pickTarget } from "../rules/world/tapPick";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { standingWalls, walkableArea } from "../rules/world/walls";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
+import { createJoystick } from "../ui/joystick";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
 import { guardCanvas } from "./input/gestures";
@@ -101,8 +102,12 @@ function showMap(map: GameMap) {
       const point = groundPoint(ray);
       return point && { point, target: pickTarget(ray, TAP_TARGETS) };
     },
-    touchPad: false,
+    touchPad: settings.touchPad,
   });
+  const joystick = settings.touchPad ? createJoystick() : undefined;
+  if (joystick) {
+    document.body.append(joystick.element);
+  }
   const inputStats: InputStats = {
     move: new Vec(0, 0),
     pawPresses: 0,
@@ -118,6 +123,7 @@ function showMap(map: GameMap) {
     followCamera.apply(drawnAlpha);
     playerMarker.place(previousPos, player.pos, drawnAlpha);
     renderer.render(scene, followCamera.camera);
+    joystick?.update(input.pad());
   }
 
   const gameLoop = createGameLoop({
