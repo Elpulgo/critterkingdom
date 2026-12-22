@@ -19,3 +19,38 @@
   position: absolute;
   inset: 0;
 }
+
+/*
+ * Nine-slice boxes: the 32 px corners of the drawing (docs/ART-BIBLE.md,
+ * "9-slice insets") are 16 CSS px, and its edges and middle stretch to the size
+ * of the box. The size includes the border, so 64px is what a finger can hit.
+ */
+.panel,
+.button {
+  box-sizing: border-box;
+  border: 16px solid transparent;
+  border-image-slice: 32 fill;
+  color: var(--color-cocoa);
+}
+
+.panel {
+  border-image-source: var(--img-panel);
+}
+
+.button {
+  min-width: 64px;
+  min-height: 64px;
+  padding: 0;
+  border-image-source: var(--img-button);
+  /*
+   * Takes away the browser's own grey, and fetches the pressed picture without
+   * showing it: otherwise the first press could leave the button blank while
+   * the picture loads.
+   */
+  background: var(--img-button-pressed) 0 0 / 0 0 no-repeat;
+  font: inherit;
+}
+
+.button:active {
+  border-image-source: var(--img-button-pressed);
+}
