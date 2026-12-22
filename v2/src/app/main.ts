@@ -1,12 +1,19 @@
+import type { Texture } from "three";
 import { createBrowserLoader } from "../assets/browserLoader";
+import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera } from "../render/followCamera";
 import { createRenderer, type Renderer } from "../render/renderer";
+import {
+  type CharacterSprite,
+  createCharacterSprite,
+} from "../render/sprites/characterSprite";
 import { createMapScene } from "../render/world/mapScene";
-import { Vec } from "../rules/geom/geom";
 import { TICKS_PER_SECOND } from "../rules/tick";
 import { toWorld } from "../rules/world/space";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { createDebugOverlay } from "../ui/debugOverlay";
+import { createActors } from "./actors";
+import { type CharacterSource, loadCharacterArt } from "./characterArt";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
 import { createPauseController } from "./pause";
@@ -15,16 +22,40 @@ import { readMapName, readSettings } from "./settings";
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
 try {
-  showMap(await loadMap(readMapName(window.location.search)));
+  const loader = await createBrowserLoader();
+  const map = await loadMap(loader, readMapName(window.location.search));
+  showMap(map, await loadSprites(loader, map));
 } catch (error) {
   console.error(error);
   showError(error);
 }
 
-async function loadMap(name: string): Promise<GameMap> {
-  const loader = await createBrowserLoader();
+async function loadMap(
+  loader: AssetLoader<Texture, unknown>,
+  name: string,
+): Promise<GameMap> {
   const { map } = await loader.loadMap(name);
   return parseMap(map);
+}
+
+/**
+ * Makes the sprites of everybody on the map, in the order that createActors has
+ * them: the fox, then the villagers.
+ */
+function loadSprites(
+  loader: AssetLoader<Texture, unknown>,
+  map: GameMap,
+): Promise<CharacterSprite[]> {
+  const sources: CharacterSource[] = [
+    { rig: "fox" },
+    ...map.npcs.map(({ id }) => ({ sprite: `npcs/${id}` })),
+  ];
+  return Promise.all(
+    sources.map(async (source) => {
+      const art = await loadCharacterArt(loader, source);
+      return createCharacterSprite(art.character, art.texture, art.atlas);
+    }),
+  );
 }
 
 function showError(error: unknown) {
@@ -34,10 +65,15 @@ function showError(error: unknown) {
   document.body.append(message);
 }
 
-/** Puts the map on the page and starts the game loop. */
-function showMap(map: GameMap) {
+/** Puts the map and everybody on it on the page and starts the game loop. */
+function showMap(map: GameMap, sprites: readonly CharacterSprite[]) {
   const settings = readSettings(window.location.search);
-  const { scene, unknown } = createMapScene(map);
+  const actors = createActors(map, Math.random, {
+    demoWalk: settings.demoWalk,
+  });
+  const mapScene = createMapScene(map);
+  const { scene, unknown } = mapScene;
+  sprites.forEach(({ object }) => scene.add(object));
   if (unknown.length > 0) {
     console.warn(`Props without a model are not shown: ${unknown.join(", ")}`);
   }
@@ -58,9 +94,7 @@ function showMap(map: GameMap) {
   }
   fitToWindow();
 
-  // Nobody walks around yet, so the camera looks at where the critter arrives.
-  const middle = new Vec(map.cols / 2, map.rows / 2);
-  followCamera.setTarget(toWorld(map.defaultSpawn() ?? middle));
+  followCamera.setTarget(toWorld(actors.player.pos));
   followCamera.snap();
 
   const updateDebugOverlay = settings.debug
@@ -68,8 +102,23 @@ function showMap(map: GameMap) {
     : undefined;
 
   let drawnAlpha = 0;
+  /** How far the animations must still advance in the next frame. */
+  let undrawnSeconds = 0;
   function draw() {
+    // Placed first, because the sprites turn to where the camera is now.
     followCamera.apply(drawnAlpha);
+    actors.states(drawnAlpha).forEach((state, i) =>
+      sprites[i].update(
+        {
+          ...state,
+          face: "default",
+          lift: 0,
+          dtSeconds: undrawnSeconds,
+        },
+        followCamera.camera,
+      ),
+    );
+    undrawnSeconds = 0;
     renderer.render(scene, followCamera.camera);
   }
 
@@ -78,6 +127,9 @@ function showMap(map: GameMap) {
     // A longer frame slows the game down instead of making it catch up.
     maxFrameSeconds: 0.1,
     update() {
+      actors.update(TICK_SECONDS);
+      undrawnSeconds += TICK_SECONDS;
+      followCamera.setTarget(toWorld(actors.player.pos));
       followCamera.update(TICK_SECONDS);
     },
     render(alpha) {
@@ -104,6 +156,15 @@ function showMap(map: GameMap) {
     page: { document, window },
     isHidden: () => document.hidden,
     targets: [{ pause: () => gameLoop.stop(), resume: () => gameLoop.start() }],
+  });
+
+  window.addEventListener("pagehide", ({ persisted }) => {
+    // The browser can show a persisted page again, just as it was.
+    if (!persisted) {
+      gameLoop.stop();
+      sprites.forEach((sprite) => sprite.dispose());
+      mapScene.dispose();
+    }
   });
 }
 

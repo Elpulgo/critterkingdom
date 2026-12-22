@@ -250,8 +250,9 @@ is on the GPU. The rest has to be measured by hand.
 ### Leaving a map
 
 three.js does not free GPU memory by itself. When the game leaves a map, call
-`dispose()` on what `createMapScene` returned. Nothing calls it yet, because the
-game shows one map until the page is closed.
+`dispose()` on what `createMapScene` returned, and on the sprite of each
+character. For now that happens only when the page is closed, because the game
+shows one map until then.
 
 For anything else, call `disposeObject3D(root)` from
 [`src/render/dispose.ts`](src/render/dispose.ts). It frees every geometry, every
