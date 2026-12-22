@@ -13,6 +13,7 @@ import { parseMap } from "../rules/world/tilemap";
 import { createDialogueView } from "../ui/dialogueView";
 import { createScreens } from "../ui/screens";
 import { createActors } from "./actors";
+import { createCelebrator } from "./celebrate";
 import { loadItemCatalog } from "./itemCatalog";
 import { sessionItems } from "./sessionItems";
 import { createTalker } from "./talk";
@@ -36,7 +37,7 @@ const loader = createAssetLoader({
   strict: true,
 });
 
-/** Only villagers draw from it. */
+/** Only the villagers and the confetti draw from it. */
 const rng: Rng = () => 0.5;
 
 /**
@@ -50,7 +51,8 @@ async function startMeadow() {
     map.npcs.map(({ id }) => id),
     "en",
   );
-  const session = createSession(quests, await loadItemCatalog(loader));
+  const itemCatalog = await loadItemCatalog(loader);
+  const session = createSession(quests, itemCatalog);
   const layer = document.createElement("div");
   document.body.append(layer);
   const screens = createScreens(layer);
@@ -69,6 +71,15 @@ async function startMeadow() {
       onPick: (index) => talker.pick(index),
     }),
   });
+  const celebrator = createCelebrator({
+    session,
+    items: itemCatalog,
+    lang: "en",
+    t,
+    url: loader.url,
+    rng,
+    screens,
+  });
   const actors = createActors(map, rng, {
     start: map.spawn("from_woods"),
     items: sessionItems(session, "meadow"),
@@ -85,9 +96,10 @@ async function startMeadow() {
     const commands = worldCommands(all, screens.isOpen());
     talker.update(TICK, all);
     const talkTo = actors.update(TICK, commands);
-    if (talkTo !== undefined) {
+    if (talkTo !== undefined && !celebrator.isOpen()) {
       talker.talkTo(talkTo);
     }
+    celebrator.update(TICK, all);
   }
 
   return {
@@ -123,12 +135,22 @@ async function startMeadow() {
       tick({ paw: true });
       return layer.querySelector(".dialogue-text")?.textContent;
     },
+    /** The title of the quest whose celebration is open, if any. */
+    celebrated: () => layer.querySelector(".celebration-title")?.textContent,
   };
 }
 
-it("Fix the Bridge is accepted at the Beaver, followed over the meadow and handed in", async () => {
-  const { session, screens, tick, planksShown, walkTo, talkToBeaver, line } =
-    await startMeadow();
+it("Fix the Bridge is accepted at the Beaver, followed over the meadow, handed in and celebrated", async () => {
+  const {
+    session,
+    screens,
+    tick,
+    planksShown,
+    walkTo,
+    talkToBeaver,
+    line,
+    celebrated,
+  } = await startMeadow();
   expect(planksShown()).toEqual([]);
 
   talkToBeaver();
@@ -155,4 +177,16 @@ it("Fix the Bridge is accepted at the Beaver, followed over the meadow and hande
   expect(line()).toBe("Three planks! Just what I needed.");
   expect(session.questStatus("fix_bridge")).toBe("done");
   expect(session.itemCount("plank")).toBe(0);
+  tick({ paw: true });
+  line();
+  expect(celebrated()).toBeUndefined();
+
+  tick({ paw: true }); // Ends the conversation.
+  expect(celebrated()).toBe("Fix the Bridge");
+  for (let ticks = 0; ticks < 0.7 / TICK; ticks++) {
+    tick();
+  }
+  expect(celebrated()).toBe("Fix the Bridge");
+  tick({ paw: true });
+  expect(screens.isOpen()).toBe(false);
 });

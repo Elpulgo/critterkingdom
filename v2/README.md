@@ -171,7 +171,7 @@ a text that types out. The conversations are v1's, from
 [`?lang=`](#settings-in-the-url) chooses.
 
 **The speech bubble** shows over the villager that paw would talk to now: the nearest
-one within 1.5 tiles and in front of the critter. It is hidden during a conversation.
+one within 1.5 tiles and in front of the critter. It is hidden while a screen is open.
 
 **A conversation starts** when the player presses paw while the bubble shows, or when
 the fox reaches a villager that was tapped. The camera eases to the villager, and back
@@ -295,8 +295,8 @@ screens.hide();
 ```
 
 `show` moves the focus to the element, and `hide` gives it back to what had it
-before. The only screen so far is the box in which a villager [talks](#talking); the
-backpack (#136) will be another.
+before. The screens so far are the box in which a villager [talks](#talking) and the
+celebration of a finished quest; the backpack (#136) will be another.
 
 #### While a screen is open
 
@@ -309,8 +309,9 @@ backpack (#136) will be another.
 - **The browser keeps the keys**, so Tab, Space and Enter work in the screen. The
   game does not close a screen on Esc; a screen has to listen for that itself. A
   walking key first pressed while the screen is open has to be pressed again after
-  it closes. A [conversation](#talking) is the exception: the game keeps its keys
-  there, because the arrows and paw play it. `worldHasInput` in `main.ts` decides this.
+  it closes. A [conversation](#talking) and a celebration are the exceptions: the game
+  keeps its keys there, because paw goes on in both and the arrows pick an answer.
+  `worldHasInput` in `main.ts` decides this.
 - **The world does not pause.** A walk to a spot that was tapped before the screen
   opened goes on.
 

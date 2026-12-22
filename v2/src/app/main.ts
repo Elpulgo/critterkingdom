@@ -41,6 +41,7 @@ import { createScreens } from "../ui/screens";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import "../ui/ui.css";
 import { createActors } from "./actors";
+import { createCelebrator } from "./celebrate";
 import { type CharacterSource, loadCharacterArt } from "./characterArt";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
@@ -210,6 +211,15 @@ function showMap(
       onPick: (index) => talker.pick(index),
     }),
   });
+  const celebrator = createCelebrator({
+    session,
+    items: itemCatalog,
+    lang: settings.lang,
+    t,
+    url: loader.url,
+    rng: Math.random,
+    screens,
+  });
   /** Whom the camera looks at: the villager who talks, otherwise the critter. */
   function cameraSubject() {
     const speaker = talker.speaker();
@@ -239,8 +249,12 @@ function showMap(
       );
     },
     touchPad: settings.touchPad,
-    // A conversation is played with the game's keys too, unlike other screens.
-    worldHasInput: () => !screens.isOpen() || talker.speaker() !== undefined,
+    // Conversations and celebrations are played with the game's keys too, unlike
+    // other screens.
+    worldHasInput: () =>
+      !screens.isOpen() ||
+      talker.speaker() !== undefined ||
+      celebrator.isOpen(),
   });
   const hud = createHud({
     url: loader.url,
@@ -321,10 +335,10 @@ function showMap(
 
   /**
    * Where the head of the villager that paw would talk to shows in the overlay.
-   * There is none during a conversation. Call it after drawing the villagers.
+   * There is none while a screen is open. Call it after drawing the villagers.
    */
   function pawTargetHead(): Vec | undefined {
-    const target = talker.speaker() ? undefined : actors.pawTarget();
+    const target = screens.isOpen() ? undefined : actors.pawTarget();
     if (!target) {
       return undefined;
     }
@@ -379,8 +393,8 @@ function showMap(
     update() {
       // Read on every tick, so that no press waits for a screen to close.
       const asked = input.read();
-      // Before the talker: the press that ends a conversation is not for the
-      // world too.
+      // Before the talker and the celebrator: the press that closes a screen is
+      // not for the world too.
       const commands = worldCommands(asked, screens.isOpen());
       inputStats.move = commands.move;
       inputStats.pawPresses += Number(commands.paw);
@@ -390,9 +404,12 @@ function showMap(
       // its first line.
       talker.update(TICK_SECONDS, asked);
       const talkTo = actors.update(TICK_SECONDS, commands);
-      if (talkTo !== undefined) {
+      // A walk goes on behind a celebration, but no conversation opens over it.
+      if (talkTo !== undefined && !celebrator.isOpen()) {
         talker.talkTo(talkTo);
       }
+      // After everything that can complete a quest or close a screen.
+      celebrator.update(TICK_SECONDS, asked);
       undrawnSeconds += TICK_SECONDS;
       followCamera.setTarget(toWorld(cameraSubject().pos));
       followCamera.update(TICK_SECONDS);
