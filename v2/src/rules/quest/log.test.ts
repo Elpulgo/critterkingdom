@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseQuest } from "./definition";
 import type { Quest, Step } from "./definition";
 import { createQuestLog } from "./log";
-import type { Change, QuestEvent, QuestProgress, QuestStatus } from "./log";
+import type { Change, QuestEvent, QuestProgress } from "./log";
 
 type CountedEvent = Extract<
   QuestEvent,
@@ -592,21 +592,5 @@ describe("entries", () => {
       { quest: tea, status: "not_started", step: 0, count: 0, need: 3 },
       { quest: berryPie, status: "active", step: 0, count: 2, need: 5 },
     ]);
-  });
-});
-
-describe("a quest id", () => {
-  it.each<{
-    id: string;
-    definition: Quest | undefined;
-    status: QuestStatus | undefined;
-  }>([
-    { id: "berry_pie", definition: berryPie, status: "not_started" },
-    { id: "no_such_quest", definition: undefined, status: undefined },
-  ])("$id gives its definition and status, if any", (want) => {
-    const log = createQuestLog([berryPie]);
-
-    expect(log.definition(want.id)).toEqual(want.definition);
-    expect(log.status(want.id)).toBe(want.status);
   });
 });

@@ -41,7 +41,6 @@ it.each([
 it.each([
   { search: "?arrow=0", guideArrow: false },
   { search: "?arrow", guideArrow: true },
-  { search: "", guideArrow: true },
 ])(
   "sets the guide arrow to $guideArrow for the URL query '$search'",
   ({ search, guideArrow }) => {

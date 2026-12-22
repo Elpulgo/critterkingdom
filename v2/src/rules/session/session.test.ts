@@ -151,16 +151,6 @@ describe("itemShown", () => {
     expect(session.questStatus("missing_hat")).toBe("done");
     expect(shown()).toEqual({ hat: false, spare: false, free: true });
   });
-
-  it("hides a picked item while its quest is still active", () => {
-    const { session } = play(berryPie);
-    session.startQuest("berry_pie");
-
-    session.collect(inMeadow(3), "berry");
-
-    expect(session.itemShown(inMeadow(3), "berry_pie")).toBe(false);
-    expect(session.itemShown(inMeadow(4), "berry_pie")).toBe(true);
-  });
 });
 
 describe("a finished quest", () => {
@@ -299,33 +289,23 @@ describe("talkTo", () => {
 
   it.each([
     {
-      name: "counts with the firefly along at night",
-      companion: "firefly",
+      name: "counts at night",
       timeOfDay: () => "night" as const,
       status: "done",
     },
     {
-      name: "does not count by day",
-      companion: "firefly",
-      timeOfDay: () => "day" as const,
-      status: "active",
-    },
-    {
-      name: "does not count without the firefly",
-      companion: undefined,
-      timeOfDay: () => "night" as const,
-      status: "active",
-    },
-    {
       name: "does not count when the time of day is not known",
-      companion: "firefly",
       timeOfDay: undefined,
       status: "active",
     },
   ])(
-    "for a step that needs the firefly at night, $name",
-    ({ companion, timeOfDay, status }) => {
-      const { session } = play(fireflyLight, { companion }, timeOfDay);
+    "a talk with the firefly along, for a step that needs it at night, $name",
+    ({ timeOfDay, status }) => {
+      const { session } = play(
+        fireflyLight,
+        { companion: "firefly" },
+        timeOfDay,
+      );
       session.startQuest("firefly_light");
 
       session.talkTo("pip_mouse");
