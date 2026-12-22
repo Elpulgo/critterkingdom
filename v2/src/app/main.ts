@@ -44,6 +44,7 @@ import "../ui/ui.css";
 import { createActors } from "./actors";
 import { createCelebrator } from "./celebrate";
 import { type CharacterSource, loadCharacterArt } from "./characterArt";
+import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
 import { guideArrow, guideTarget } from "./guideArrow";
@@ -64,6 +65,9 @@ const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 /** Nothing can hurt the critter yet, so it keeps the petals it starts with. */
 const PETALS = { petals: 3, maxPetals: 3 };
 
+/** More files than the whole game has. */
+const MAX_COUNTED_DOWNLOADS = 2000;
+
 const startTimer = createStartTimer();
 const canvas = document.createElement("canvas");
 const overlay = createOverlay();
@@ -72,6 +76,10 @@ document.body.append(canvas, overlay.root);
 
 try {
   const settings = readSettings(window.location.search);
+  if (settings.debug) {
+    // Browsers list only the first 250 files, and the game comes close to that.
+    performance.setResourceTimingBufferSize(MAX_COUNTED_DOWNLOADS);
+  }
   const loader = await createBrowserLoader();
   applyTheme(overlay.root, loader.url);
   void loadUiFont(loader.url);
@@ -494,15 +502,37 @@ function showDebugOverlay(renderer: Renderer, inputStats: InputStats) {
   return () => {
     const nowMs = performance.now();
     frameMeter.addFrame(nowMs);
-    const { render, memory } = renderer.info;
-    overlay.update(nowMs, {
-      ...frameMeter.read(),
-      ...startTimer.read(),
-      drawCalls: render.calls,
-      triangles: render.triangles,
-      textures: memory.textures,
-      geometries: memory.geometries,
-      ...inputStats,
+    overlay.update(nowMs, () => {
+      const { render, memory } = renderer.info;
+      const download = downloadTotal(readDownloads());
+      return {
+        ...frameMeter.read(),
+        ...startTimer.read(),
+        downloadBytes: download.bytes,
+        downloadFiles: download.files,
+        heapBytes: readHeapBytes(),
+        drawCalls: render.calls,
+        triangles: render.triangles,
+        textures: memory.textures,
+        geometries: memory.geometries,
+        ...inputStats,
+      };
     });
   };
+}
+
+/** The page itself and every file it has requested so far. */
+function readDownloads(): DownloadEntry[] {
+  return ["navigation", "resource"].flatMap(
+    // Both types are resource timings, which the DOM's types do not say.
+    (type) => performance.getEntriesByType(type) as PerformanceResourceTiming[],
+  );
+}
+
+/** Undefined in Safari and Firefox: only Chromium has performance.memory. */
+function readHeapBytes(): number | undefined {
+  const { memory } = performance as Performance & {
+    memory?: { usedJSHeapSize: number };
+  };
+  return memory?.usedJSHeapSize;
 }
