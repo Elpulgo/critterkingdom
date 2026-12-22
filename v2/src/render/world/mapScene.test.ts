@@ -123,11 +123,11 @@ it("frees the shadow map and the places of the props when the map is left", () =
   const { scene, dispose } = createMapScene(meadow());
   const [{ shadow }] = all(scene, DirectionalLight);
   // The renderer makes the shadow map when it first draws the scene.
-  const shadowMap = new WebGLRenderTarget(1, 1);
-  shadow.map = shadowMap;
+  const drawnShadows = new WebGLRenderTarget(1, 1);
+  shadow.map = drawnShadows;
   const [trees] = all<InstancedMesh>(scene, InstancedMesh);
   const freed: string[] = [];
-  shadowMap.addEventListener("dispose", () => freed.push("shadow map"));
+  drawnShadows.addEventListener("dispose", () => freed.push("shadow map"));
   trees.addEventListener("dispose", () => freed.push("places"));
   trees.geometry.addEventListener("dispose", () => freed.push("geometry"));
 
