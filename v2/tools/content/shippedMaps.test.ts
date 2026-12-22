@@ -8,6 +8,11 @@ import { listFiles } from "../assets/assetList.ts";
 
 const assetsDir = fileURLToPath(new URL("../../../assets", import.meta.url));
 
+/** What v1 makes of the village; a Go test in internal/world keeps it true. */
+const v1VillageFile = fileURLToPath(
+  new URL("../../../internal/world/testdata/v2_village.json", import.meta.url),
+);
+
 /** Parses every map of the assets folder, by map name. */
 function parseShippedMaps(): Map<string, GameMap> {
   const files = listFiles(assetsDir).filter((file) =>
@@ -76,6 +81,25 @@ describe("the shipped maps", () => {
       "from_roots",
     ]);
     expect(village.spawn("start")).toEqual(new Vec(20.5, 19.5));
+  });
+
+  it("give the village the spawns and the blocked tiles that v1 gives it", () => {
+    const { spawns, collision } = parseShippedMaps().get("village")!;
+    const v1Village: unknown = JSON.parse(readFileSync(v1VillageFile, "utf8"));
+
+    // A tile is 16 world pixels wide in v1 and 1 world unit in v2.
+    expect({
+      spawns: spawns.map(({ name, pos }) => ({
+        name,
+        x: pos.x * 16,
+        y: pos.y * 16,
+      })),
+      blocked: Array.from({ length: collision.rows }, (_, row) =>
+        Array.from({ length: collision.cols }, (_, col) =>
+          collision.solid(col, row) ? "#" : ".",
+        ).join(""),
+      ),
+    }).toEqual(v1Village);
   });
 
   it("give the puzzle test map every kind of piece that is placed on it", () => {
