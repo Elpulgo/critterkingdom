@@ -1,0 +1,82 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, posix, relative, sep } from "node:path";
+
+/**
+ * The files of ../assets that v2 uses, as patterns over logical paths. A file
+ * that matches none of them is neither served nor built, so add a line here
+ * when the game starts using a new folder or file type.
+ */
+export const ASSET_ALLOWLIST: readonly RegExp[] = [
+  /^critters\.json$/,
+  /^data\/.+\.json$/,
+  /^maps\/[^/]+\.tmj$/,
+  /^sprites\/.+\.(png|json)$/,
+  /^tiles\/[^/]+\.png$/,
+  /^audio\/.+\.ogg$/,
+];
+
+/** One allowlisted file of the assets folder. */
+export interface AssetEntry {
+  /** The logical path: relative to the assets folder, with forward slashes. */
+  path: string;
+  /** The size in bytes. */
+  bytes: number;
+  /** The first 8 hex characters of the SHA-256 of the content. */
+  hash: string;
+}
+
+/** Where to fetch each asset, by logical path, and how large it is. */
+export type AssetManifest = Record<string, { url: string; bytes: number }>;
+
+/**
+ * Lists every allowlisted file under assetsDir, in path order. Throws when the
+ * folder is missing.
+ */
+export function collectAssets(assetsDir: string): AssetEntry[] {
+  return readdirSync(assetsDir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) =>
+      relative(assetsDir, join(entry.parentPath, entry.name))
+        .split(sep)
+        .join("/"),
+    )
+    .filter((path) => ASSET_ALLOWLIST.some((pattern) => pattern.test(path)))
+    .sort((a, b) => (a < b ? -1 : 1))
+    .map((path) => describeAsset(assetsDir, path));
+}
+
+function describeAsset(assetsDir: string, path: string): AssetEntry {
+  const content = readFileSync(join(assetsDir, path));
+  return {
+    path,
+    bytes: content.length,
+    hash: createHash("sha256").update(content).digest("hex").slice(0, 8),
+  };
+}
+
+/**
+ * Builds the manifest for these assets, with URLs relative to the base URL.
+ * Hashed URLs carry the content hash in the file name, so that a browser can
+ * cache them forever; the others name the files as they are in the folder.
+ */
+export function buildManifest(
+  entries: readonly AssetEntry[],
+  { hashed }: { hashed: boolean },
+): AssetManifest {
+  return Object.fromEntries(
+    entries.map((entry) => [
+      entry.path,
+      {
+        url: `assets/${hashed ? hashedPath(entry) : entry.path}`,
+        bytes: entry.bytes,
+      },
+    ]),
+  );
+}
+
+/** Turns maps/village.tmj into maps/village-1a2b3c4d.tmj. */
+function hashedPath({ path, hash }: AssetEntry): string {
+  const { dir, name, ext } = posix.parse(path);
+  return posix.join(dir, `${name}-${hash}${ext}`);
+}
