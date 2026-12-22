@@ -108,8 +108,8 @@ the production build.
 
 Each kind of data file has a parser in `src/rules/`. It takes the value that
 `JSON.parse` returns, and gives back typed data or throws an error that says what
-is wrong. The parsers are as strict as v1's, apart from the
-[gap below](#what-v2-does-not-check-yet).
+is wrong. The parsers are as strict as v1's, except that they cannot see
+[a repeated node id](#what-v2-does-not-check-yet) in a dialogue file.
 
 | Files in `../assets`                  | Parser                                                                      |
 | ------------------------------------- | --------------------------------------------------------------------------- |
@@ -161,10 +161,10 @@ If the step's type is misspelled, the parser already refuses the file:
 data/quests/berry_pie.json: quest "berry_pie" step 0: unknown type "colect"
 ```
 
-Steps and other list entries are counted from 0. Two failures name no single file:
-a villager who has art but no dialogue or name, and is on no map, is reported
-under the art folder, `sprites/npcs/<id>`; and art over the budget is reported as
-a total.
+Steps and other list entries are counted from 0. Two failures name no single
+file: a villager who has art but no dialogue or name, and is on no map, is
+reported under the art folder, `sprites/npcs/<id>`; and art over the budget is
+reported as a total.
 
 ### What v2 does not check yet
 
