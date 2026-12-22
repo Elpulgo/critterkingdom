@@ -11,12 +11,18 @@ import {
 import { uprightStretch } from "../render/sprites/spriteGeometry";
 import { createMapScene } from "../render/world/mapScene";
 import { Vec } from "../rules/geom/geom";
+import { worldCommands } from "../rules/input/commands";
 import { TICKS_PER_SECOND } from "../rules/tick";
 import { toWorld } from "../rules/world/space";
 import { groundPoint, pickTarget } from "../rules/world/tapPick";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
+import { createHud } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
+import { createOverlay } from "../ui/overlay";
+import { createScreens } from "../ui/screens";
+import { applyTheme, loadUiFont } from "../ui/theme";
+import "../ui/ui.css";
 import { createActors } from "./actors";
 import { type CharacterSource, loadCharacterArt } from "./characterArt";
 import { createFrameMeter } from "./frameMeter";
@@ -31,7 +37,7 @@ const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 try {
   const loader = await createBrowserLoader();
   const map = await loadMap(loader, readMapName(window.location.search));
-  showMap(map, await loadSprites(loader, map));
+  showMap(map, await loadSprites(loader, map), loader);
 } catch (error) {
   console.error(error);
   showError(error);
@@ -73,7 +79,11 @@ function showError(error: unknown) {
 }
 
 /** Puts the map and everybody on it on the page and starts the game loop. */
-function showMap(map: GameMap, sprites: readonly CharacterSprite[]) {
+function showMap(
+  map: GameMap,
+  sprites: readonly CharacterSprite[],
+  loader: AssetLoader<Texture, unknown>,
+) {
   const settings = readSettings(window.location.search);
   const actors = createActors(map, Math.random, {
     demoWalk: settings.demoWalk,
@@ -86,7 +96,10 @@ function showMap(map: GameMap, sprites: readonly CharacterSprite[]) {
   }
 
   const canvas = document.createElement("canvas");
-  document.body.append(canvas);
+  const overlay = createOverlay();
+  applyTheme(overlay.root, loader.url);
+  void loadUiFont(loader.url);
+  document.body.append(canvas, overlay.root);
   const renderer = createRenderer(canvas, {
     maxPixelRatio: settings.maxPixelRatio,
   });
@@ -104,6 +117,7 @@ function showMap(map: GameMap, sprites: readonly CharacterSprite[]) {
   followCamera.setTarget(toWorld(actors.player.pos));
   followCamera.snap();
 
+  const screens = createScreens(overlay.screens);
   guardCanvas(canvas);
   const input = createInput({
     canvas,
@@ -127,7 +141,21 @@ function showMap(map: GameMap, sprites: readonly CharacterSprite[]) {
       );
     },
     touchPad: settings.touchPad,
+    worldHasInput: () => !screens.isOpen(),
   });
+  const hud = createHud({
+    url: loader.url,
+    onPaw: () => input.press("paw"),
+    onBackpack: () => input.press("backpack"),
+  });
+  // Nothing can hurt the critter yet, so it keeps the petals it starts with.
+  hud.update({ petals: 3, maxPetals: 3 });
+  overlay.hud.append(hud.element);
+  // Also reports the size once at the start, before the first frame is shown.
+  new ResizeObserver(([{ contentRect }]) => hud.resize(contentRect)).observe(
+    overlay.root,
+  );
+
   const joystick = settings.touchPad ? createJoystick() : undefined;
   if (joystick) {
     document.body.append(joystick.element);
@@ -169,7 +197,8 @@ function showMap(map: GameMap, sprites: readonly CharacterSprite[]) {
     // A longer frame slows the game down instead of making it catch up.
     maxFrameSeconds: 0.1,
     update() {
-      const commands = input.read();
+      // Read on every tick, so that no press waits for a screen to close.
+      const commands = worldCommands(input.read(), screens.isOpen());
       inputStats.move = commands.move;
       inputStats.pawPresses += Number(commands.paw);
       inputStats.backpackPresses += Number(commands.backpack);

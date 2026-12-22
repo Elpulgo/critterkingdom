@@ -1,0 +1,104 @@
+/*
+ * The UI over the canvas. theme.ts sets the --color-* and --img-* variables on
+ * the overlay root; every colour here is one of them.
+ */
+
+.overlay {
+  position: fixed;
+  /* Keeps the UI clear of a notch, rounded corners and the home bar. */
+  inset: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  color: var(--color-ink);
+  font-family: Fredoka, sans-serif;
+  /* Lets every touch beside a part of the UI through to the canvas below. */
+  pointer-events: none;
+}
+
+.overlay-hud,
+.overlay-screens {
+  position: absolute;
+  inset: 0;
+}
+
+/* It is only shown while a screen is open, and then no touch gets past it. */
+.overlay-screens {
+  pointer-events: auto;
+}
+
+/*
+ * Nine-slice boxes: the 32 px corners of the drawing (docs/ART-BIBLE.md,
+ * "9-slice insets") are 16 CSS px, and its edges and middle stretch to the size
+ * of the box. The size includes the border, so 64px is what a finger can hit.
+ */
+.panel,
+.button {
+  box-sizing: border-box;
+  border: 16px solid transparent;
+  border-image-slice: 32 fill;
+  color: var(--color-cocoa);
+}
+
+.panel {
+  border-image-source: var(--img-panel);
+}
+
+.button {
+  min-width: 64px;
+  min-height: 64px;
+  padding: 0;
+  border-image-source: var(--img-button);
+  /*
+   * Takes away the browser's own grey, and fetches the pressed picture without
+   * showing it: otherwise the first press could leave the button blank while
+   * the picture loads.
+   */
+  background: var(--img-button-pressed) 0 0 / 0 0 no-repeat;
+  font: inherit;
+}
+
+.button:active {
+  border-image-source: var(--img-button-pressed);
+}
+
+/* The HUD. hud.ts sets the place and the size of each part. */
+.hud-petals,
+.hud-tracker,
+.hud-button {
+  position: absolute;
+}
+
+.hud-petals {
+  display: flex;
+  /* The row is as wide as the petals and the gaps between them. */
+  justify-content: space-between;
+}
+
+.hud-petals img {
+  height: 100%;
+  aspect-ratio: 1;
+}
+
+.hud-button {
+  /* Centres the picture, also where it reaches over the border. */
+  display: grid;
+  place-content: center;
+  pointer-events: auto;
+  /* As on the canvas in index.html: no zoom, selection or long-press menu. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.hud-button img {
+  width: 48px;
+  height: 48px;
+  /* A long press or a drag is on the button, not on a picture to save. */
+  pointer-events: none;
+}
+
+.hud-paw {
+  padding: 0;
+  border: 0;
+  background: var(--img-paw-button) center / 100% 100% no-repeat;
+}

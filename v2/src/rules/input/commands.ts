@@ -1,4 +1,4 @@
-import type { Vec } from "../geom/geom";
+import { Vec } from "../geom/geom";
 
 /** Something on the map that a tap can pick, so that the critter walks to it. */
 export interface TapTarget {
@@ -40,4 +40,17 @@ export function mergeMove(keys: Vec, gamepad: Vec, joystick: Vec): Vec {
     return keys;
   }
   return gamepad.isZero() ? joystick : gamepad;
+}
+
+/**
+ * What the world gets of the commands of one tick: nothing while a screen is
+ * open, so that the critter does not walk or swing behind it.
+ */
+export function worldCommands(
+  commands: Commands,
+  screenOpen: boolean,
+): Commands {
+  return screenOpen
+    ? { move: new Vec(0, 0), paw: false, backpack: false }
+    : commands;
 }

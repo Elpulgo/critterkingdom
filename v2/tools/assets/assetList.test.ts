@@ -36,6 +36,7 @@ describe("asset list", () => {
     // 2cf24dba is how the SHA-256 of "hello" starts.
     expect(collectAssets(dir)).toEqual([
       { path: "data/x/y.json", bytes: 5, hash: "2cf24dba" },
+      { path: "fonts/F.ttf", bytes: 5, hash: "2cf24dba" },
       { path: "maps/a.tmj", bytes: 5, hash: "2cf24dba" },
       { path: "sprites/c/c.png", bytes: 5, hash: "2cf24dba" },
     ]);

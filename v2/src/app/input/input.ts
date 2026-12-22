@@ -26,6 +26,12 @@ export interface InputOptions {
   pick: (x: number, y: number) => Commands["pointer"];
   /** Whether a finger on the left half of the canvas steers with a joystick. */
   touchPad: boolean;
+  /**
+   * Whether keys are for the world, which they are when this is left out. While
+   * it returns false, as when a screen is open, the browser keeps the keys that
+   * go down, so that Tab, Space and Enter work in that screen.
+   */
+  worldHasInput?: () => boolean;
 }
 
 /** The parts of the browser's Gamepad that the game reads. */
@@ -61,6 +67,7 @@ export function createInput({
   getGamepads,
   pick,
   touchPad,
+  worldHasInput = () => true,
 }: InputOptions): Input {
   const keyboard = new KeyboardState();
   const gamepads = new GamepadReader();
@@ -121,6 +128,10 @@ export function createInput({
     // With one of these held it is a shortcut of the browser, such as Ctrl+S.
     // macOS also never reports the key-up of a key pressed together with Cmd.
     if (event.ctrlKey || event.altKey || event.metaKey) {
+      return;
+    }
+    // Not even remembered: the Enter that closes a screen is no paw press.
+    if (!worldHasInput()) {
       return;
     }
     if (isGameKey(event.code)) {

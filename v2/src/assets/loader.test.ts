@@ -113,6 +113,25 @@ describe("asset loader", () => {
     });
   }
 
+  it("tells the URL of an asset without requesting it", () => {
+    expect(newLoader().url("sprites/frog.png")).toBe(
+      "/game/assets/sprites/frog-22222222.png",
+    );
+    expect(requests).toEqual([]);
+  });
+
+  it("has no URL for an asset the manifest does not list, in production too", () => {
+    const loader = newLoader({ strict: false });
+
+    expect(() => loader.url("fonts/Unknown.ttf")).toThrow(
+      new AssetError(
+        "fonts/Unknown.ttf",
+        undefined,
+        "is not in the asset manifest",
+      ),
+    );
+  });
+
   it("weighs the progress of a batch by the size of its assets", async () => {
     let finishImage = () => {};
     const imageMayFinish = new Promise<void>((resolve) => {

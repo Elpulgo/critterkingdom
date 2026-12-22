@@ -3,12 +3,13 @@
 A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
 [three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). For
 now the game shows one map as a lit [3D world](#the-3d-world), with
-[the fox and the map's villagers](#characters) in it. You
-[walk around](#controls) as the fox, and the villagers wander about by themselves.
-Three pages for developers stand beside the game: the [test page](#the-test-page)
-shows the asset loader at work, the [memory test page](#the-memory-test-page) checks
-that leaving a map frees its GPU memory, and the
-[sprite test page](#the-sprite-test-page) shows the characters and their animations.
+[the fox and the map's villagers](#characters) in it and a [HUD](#the-ui-layer)
+over it. You [walk around](#controls) as the fox, and the villagers wander about by
+themselves. Three pages for developers stand beside the game: the
+[test page](#the-test-page) shows the asset loader at work, the
+[memory test page](#the-memory-test-page) checks that leaving a map frees its GPU
+memory, and the [sprite test page](#the-sprite-test-page) shows the characters and
+their animations.
 
 v1, the Go game in the rest of this repository, stays playable beside v2 until
 v2 can replace it. The two share the content in [`../assets`](../assets) but no
@@ -63,10 +64,11 @@ takes a number and keeps it between 0.5 and 3; anything else gives the default,
 which is `DEFAULT_MAX_PIXEL_RATIO` in
 [`src/app/settings.ts`](src/app/settings.ts).
 
-The overlay shows the frame rate, the frame time, the draw calls and triangles
-of the last frame, and how many textures and geometries are on the GPU. The
-frame rate and frame time are averages over the last half second, and the text
-changes at most twice a second.
+The debug overlay shows the frame rate, the frame time, the draw calls and
+triangles of the last frame, and how many textures and geometries are on the GPU.
+The frame rate and frame time are averages over the last half second, and the
+text changes at most twice a second. It lies on top of the petals of the
+[HUD](#the-hud).
 
 Its last line, `Input`, shows the [direction](#controls) of the last tick, x and
 then y, and how often paw and backpack were pressed since the page was opened. A
@@ -76,12 +78,12 @@ tap on the ground gives no direction, so `move` stays at 0 then.
 
 This is what works now of the controls in [`docs/PLAN.md`](../docs/PLAN.md), §3:
 
-| Device   | Walk                                                               | Paw               | Backpack       |
-| -------- | ------------------------------------------------------------------ | ----------------- | -------------- |
-| Touch    | Tap the ground, or hold and lead; or [the joystick](#the-joystick) | Not yet (#129)    | Not yet (#129) |
-| Mouse    | Click the ground, or hold the left button and lead                 | Not yet (#129)    | Not yet (#129) |
-| Keyboard | Arrows or WASD                                                     | Space, Enter or E | Esc or Tab     |
-| Gamepad  | Left stick or d-pad                                                | A                 | Start or Y     |
+| Device   | Walk                                                               | Paw                          | Backpack                       |
+| -------- | ------------------------------------------------------------------ | ---------------------------- | ------------------------------ |
+| Touch    | Tap the ground, or hold and lead; or [the joystick](#the-joystick) | The paw button, bottom right | The backpack button, top right |
+| Mouse    | Click the ground, or hold the left button and lead                 | The paw button, bottom right | The backpack button, top right |
+| Keyboard | Arrows or WASD                                                     | Space, Enter or E            | Esc or Tab                     |
+| Gamepad  | Left stick or d-pad                                                | A                            | Start or Y                     |
 
 - **A tap** walks the critter to that spot, around anything solid. If the spot is
   solid or out of reach, the critter walks to the nearest cell it can reach.
@@ -95,7 +97,7 @@ This is what works now of the controls in [`docs/PLAN.md`](../docs/PLAN.md), §3
 **Paw** swings the stick the way the critter faces. No swing is drawn yet: the
 critter only stands still for a quarter of a second. **Backpack** does nothing
 yet, because there is no backpack screen (#136). With [`?debug`](#settings-in-the-url)
-the overlay counts the presses of both.
+the debug overlay counts the presses of both.
 
 Tapping a villager walks the fox straight up to it, and nothing more happens there
 until there are conversations (#130). Critters and items can be tapped in the rules
@@ -112,7 +114,8 @@ Every device works at any time. When several are used in the same tick:
 - A direction wins over a tap and ends its walk.
 - Of several fingers that tap or lead, the newest wins, and a finger wins over the
   mouse.
-- Paw and backpack work from the keyboard and every gamepad alike.
+- Paw and backpack work from the keyboard, every gamepad and the buttons on the
+  screen alike.
 
 ### The joystick
 
@@ -137,14 +140,118 @@ until the next one.
 | [`src/app/input/gestures.ts`](src/app/input/gestures.ts)           | Stops the long-press menu, and pinch zoom in old versions of Safari, on the canvas |
 | [`index.html`](index.html)                                         | Stops scrolling, zooming and selecting with CSS                                    |
 | [`src/rules/input/`](src/rules/input)                              | `Commands`, and what each key, gamepad button and finger means                     |
+| [`src/rules/input/commands.ts`](src/rules/input/commands.ts)       | `worldCommands`: no commands [while a screen is open](#while-a-screen-is-open)     |
 | [`src/render/pointerRay.ts`](src/render/pointerRay.ts)             | Turns a point of the canvas into a line of sight                                   |
 | [`src/rules/world/tapPick.ts`](src/rules/world/tapPick.ts)         | Finds the ground or the character on that line                                     |
 | [`src/rules/world/pointerWalk.ts`](src/rules/world/pointerWalk.ts) | Walks the player to what was tapped                                                |
 | [`src/rules/world/route.ts`](src/rules/world/route.ts)             | Plans the route there, with the A\* search in [`path.ts`](src/rules/world/path.ts) |
+| [`src/ui/hud.ts`](src/ui/hud.ts)                                   | Makes the paw button and the backpack button                                       |
 | [`src/ui/joystick.ts`](src/ui/joystick.ts)                         | Draws the joystick                                                                 |
 
-A button on the screen, such as those of #129, calls `input.press("paw")` or
-`input.press("backpack")`.
+A button on the screen calls `input.press("paw")` or `input.press("backpack")`,
+as `main.ts` lets those of the HUD do. Those press as soon as a finger lands on
+them, not on the click: a browser may send no click for a finger that taps while
+another one is held on the ground.
+
+## The UI layer
+
+The buttons, pictures and text over the 3D world are HTML and CSS, in one element
+on top of the canvas: the overlay. It has a layer for the HUD and, above that, a
+layer for screens, such as the backpack will be. A touch beside the HUD's buttons
+goes through to the canvas.
+
+| Where                                                    | What it does                                                            |
+| -------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [`src/ui/overlay.ts`](src/ui/overlay.ts)                 | Makes the overlay with its two layers                                   |
+| [`src/ui/theme.ts`](src/ui/theme.ts)                     | Sets the CSS variables for the colours and pictures, and loads the font |
+| [`src/ui/ui.css`](src/ui/ui.css)                         | The stylesheet of the whole overlay                                     |
+| [`src/ui/hud.ts`](src/ui/hud.ts)                         | Makes the HUD                                                           |
+| [`src/rules/ui/hudLayout.ts`](src/rules/ui/hudLayout.ts) | Works out where each part of the HUD goes                               |
+| [`src/ui/screens.ts`](src/ui/screens.ts)                 | Shows and hides screens                                                 |
+
+`main.ts` connects them. The joystick and the debug overlay are not in the
+overlay; they are elements of their own on the page.
+
+A test that needs the DOM starts with the line
+`// @vitest-environment happy-dom`, as `hud.test.ts` does. happy-dom does no
+layout, so how the UI looks has to be [checked by hand](#still-to-check-by-hand).
+
+### The HUD
+
+The HUD shows the petals (the player's health) top left, the backpack button top
+right and the paw button bottom right. Under the petals is a slot for the quest
+tracker, the element with `data-slot="quest-tracker"`.
+
+Two parts wait for the rules behind them:
+
+- **The petals** are fixed at 3 of 3, because nothing can hurt the critter yet.
+  `main.ts` passes them to `hud.update({ petals: 3, maxPetals: 3 })`; call that
+  again when they change.
+- **The tracker slot** is empty and hidden.
+
+`hudLayout` gives each part a rectangle, in CSS pixels, for the size of the
+overlay. The parts keep the same size on every screen, except that the tracker slot
+gets narrower where it would reach the backpack button. The tests hold the layout
+to phone and tablet sizes in portrait and landscape, with up to 5 petals: 320 by
+568, 568 by 320, 768 by 1024 and 1024 by 768.
+
+**Everything to tap is at least 64 by 64 CSS pixels.** For a part of the HUD, use
+`MIN_TOUCH_TARGET` in `hudLayout.ts`, and add the part to the check in
+`hudLayout.test.ts`. The `.button` class sees to it for a button elsewhere.
+Nothing checks other elements, so give those the size yourself.
+
+### Screens
+
+`createScreens` shows one screen at a time. A screen is any object with an
+`element`:
+
+```ts
+const element = document.createElement("div");
+element.className = "panel";
+screens.show({ element }); // in place of the open screen, if any
+screens.isOpen(); // true
+screens.hide();
+```
+
+`show` moves the focus to the element, and `hide` gives it back to what had it
+before. Nothing in the game opens a screen yet; the backpack (#136) will.
+
+#### While a screen is open
+
+- **The world gets no commands**: no direction, no tap, no paw and no backpack,
+  from any device. `main.ts` still reads the input on every tick and passes it
+  through `worldCommands`, so a press is dropped and does not wait for the screen
+  to close. The debug overlay does not count it either.
+- **The screens layer takes every touch** over the overlay, so none reaches the
+  HUD or the canvas.
+- **The browser keeps the keys**, so Tab, Space and Enter work in the screen. The
+  game does not close a screen on Esc; a screen has to listen for that itself. A
+  walking key first pressed while the screen is open has to be pressed again after
+  it closes.
+- **The world does not pause.** A walk to a spot that was tapped before the screen
+  opened goes on.
+
+### Colours, pictures and font
+
+`theme.ts` sets these variables on the overlay, for use in `ui.css`:
+
+- `--color-*` is a colour of the palette, `PALETTE` in
+  [`src/render/palette.ts`](src/render/palette.ts), in kebab case: `pondBlue` is
+  `--color-pond-blue`. Write no other colours in `ui.css`.
+- `--img-*` is a picture in `../assets/sprites/ui`: `button_pressed.png` is
+  `--img-button-pressed`. To use another picture in the CSS, add its name to
+  `PICTURES` in `theme.ts`.
+
+Two classes draw a box of any size around their content, from a picture whose
+corners keep their size while the rest stretches (`border-image`):
+
+- `.panel` is a background, such as that of a screen.
+- `.button` is a button. It looks pressed while it is held.
+
+The border of both is 16 CSS pixels wide and counts as part of their size.
+
+The font is Fredoka. If it does not load, the console shows a warning and the
+text stays in the browser's own sans-serif font.
 
 ## Ticks and frames
 
@@ -386,6 +493,10 @@ These need a real browser or tablet, and none of them has been done yet:
   [backpack buttons](#controls) adds one to the count in the `?debug` overlay.
 - With `?pad`, [the joystick](#the-joystick) shows under a finger on the left half,
   steers the fox, and disappears when the finger lifts.
+- [The HUD](#the-hud) looks right on a phone and on the tablet, in portrait and
+  landscape: the pictures are sharp, the text is in Fredoka, and nothing overlaps.
+- The paw button and the backpack button each add one to their count in the
+  `?debug` overlay per tap, also while another finger is held on the ground.
 - The same tiles and props stop the player as in v1. Walk around the village in both
   versions, into houses, bushes, trees, rocks and the brook.
   [`villageWalk.test.ts`](tools/content/villageWalk.test.ts) checks a few such walks
@@ -402,7 +513,7 @@ To try another limit without changing it, run `npm run size -- --limit 200000`.
 
 ## Assets
 
-v2 reads the same maps, data, art and sound as v1, straight from
+v2 reads the same maps, data, art, sound and fonts as v1, straight from
 [`../assets`](../assets). [`docs/CONTENT.md`](../docs/CONTENT.md) says how to add
 content.
 
@@ -426,12 +537,15 @@ every request.
 
 Only files that match `ASSET_ALLOWLIST` in
 [`tools/assets/assetList.ts`](tools/assets/assetList.ts) are served and built. A
-new map or sprite in a folder that is already listed needs no change. When v2
-starts using another folder, add a pattern for it there.
+new map, sprite or font (`fonts/<name>.ttf`) in a folder that is already listed
+needs no change. When v2 starts using another folder, add a pattern for it there.
 
 A new file type also needs a content type in `CONTENT_TYPES` in
 [`tools/assets/vitePlugin.ts`](tools/assets/vitePlugin.ts), and a way to load it
-in `loadersByExtension` in [`src/assets/loader.ts`](src/assets/loader.ts).
+in `loadersByExtension` in [`src/assets/loader.ts`](src/assets/loader.ts). A type
+that the browser fetches by itself, such as a font, needs no loader there:
+`loader.url("fonts/Fredoka.ttf")` gives the URL to hand to the browser. It throws
+an `AssetError`, in production too, when the asset is not in the manifest.
 
 ### Missing or broken assets
 
@@ -447,6 +561,11 @@ a console warning:
 | Image | One transparent pixel, so nothing is drawn                      |
 | Sound | Silence                                                         |
 | JSON  | The `fallback` passed to `loadJson`; without one, loading fails |
+
+The browser itself fetches the pictures and the [font](#colours-pictures-and-font)
+of the UI, so in both modes a broken picture is only left out, and without the
+font the text is shown in another one. A picture that is not in the manifest stops
+the game from starting.
 
 Maps, part sheets and rigs have no fallback, so a map does not load in production
 either when its own file or a villager's part sheet is missing or broken, and the
@@ -823,7 +942,7 @@ sprite in `loadSprites` in `main.ts`, in the same order.
 | `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                    |
 | `src/render/world/`   | The [3D world](#the-3d-world) of a map                                       |
 | `src/render/sprites/` | The flat sprites of the [characters](#how-a-sprite-is-built)                 |
-| `src/ui/`             | Menus, buttons and text on the scene; so far a debug overlay and a joystick  |
+| `src/ui/`             | [UI layer](#the-ui-layer): overlay, HUD, screens; joystick and debug overlay |
 | `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)             |
 | `src/app/`            | The entry point, `main.ts`, which connects the other folders to the page     |
 | `src/app/input/`      | Listening to the page for the [controls](#controls)                          |
@@ -859,6 +978,7 @@ The folders in `src/rules/` have the names of the v1 packages in
 | `critter/`             | The critter species                                          |
 | `quest/`               | The quests and their steps                                   |
 | `dialogue/`            | The conversations with villagers                             |
+| `ui/`                  | Where the parts of the [HUD](#the-hud) go                    |
 | `anim/`                | Part sheets, rigs, and posing a character's parts over time  |
 | `avatar/`              | The coats a critter can have, and recolouring its art        |
 | `world/`               | The maps, their walls, and finding the way to a tapped spot  |

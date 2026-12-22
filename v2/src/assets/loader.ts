@@ -76,6 +76,12 @@ export interface LoadedMap {
  */
 export interface AssetLoader<TImage, TAudio> {
   /**
+   * Where the browser can fetch an asset itself, for CSS and fonts. Requests
+   * nothing. Throws an AssetError, in production too, when the manifest does
+   * not list the path.
+   */
+  url(path: string): string;
+  /**
    * The fallback replaces the data in production when it cannot be loaded.
    * Without one the load rejects there too, as it does in a batch.
    */
@@ -125,6 +131,14 @@ export function createAssetLoader<TImage, TAudio>(
       ".png": loadImage,
       ".ogg": loadAudio,
     };
+
+  function url(path: string): string {
+    const entry = manifest[path];
+    if (!entry) {
+      throw new AssetError(path, undefined, "is not in the asset manifest");
+    }
+    return baseUrl + entry.url;
+  }
 
   function loadJson(path: string, fallback?: unknown) {
     const json = load(path, (response) => response.json() as Promise<unknown>);
@@ -259,24 +273,20 @@ export function createAssetLoader<TImage, TAudio>(
     path: string,
     decode: (response: Response) => Promise<T>,
   ): Promise<T> {
-    const entry = manifest[path];
-    if (!entry) {
-      throw new AssetError(path, undefined, "is not in the asset manifest");
-    }
-    const url = baseUrl + entry.url;
+    const assetUrl = url(path);
     let response: Response;
     try {
-      response = await fetch(url);
+      response = await fetch(assetUrl);
     } catch (error) {
-      throw new AssetError(path, url, "could not be requested", error);
+      throw new AssetError(path, assetUrl, "could not be requested", error);
     }
     if (!response.ok) {
-      throw new AssetError(path, url, `answered HTTP ${response.status}`);
+      throw new AssetError(path, assetUrl, `answered HTTP ${response.status}`);
     }
     try {
       return await decode(response);
     } catch (error) {
-      throw new AssetError(path, url, "could not be decoded", error);
+      throw new AssetError(path, assetUrl, "could not be decoded", error);
     }
   }
 
@@ -301,7 +311,15 @@ export function createAssetLoader<TImage, TAudio>(
     return manifest[path]?.bytes ?? 0;
   }
 
-  return { loadJson, loadImage, loadAudio, loadAll, loadPartSheet, loadMap };
+  return {
+    url,
+    loadJson,
+    loadImage,
+    loadAudio,
+    loadAll,
+    loadPartSheet,
+    loadMap,
+  };
 }
 
 function mapPath(name: string): string {
