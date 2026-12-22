@@ -1,0 +1,37 @@
+/** What a player or developer can change by editing the page's URL. */
+export interface Settings {
+  /** The most pixels to draw per CSS pixel, in each direction. */
+  maxPixelRatio: number;
+  /** True when the debug overlay should show. */
+  debug: boolean;
+}
+
+/** Sharper than this costs a tablet a lot of fill rate for little gain. */
+const DEFAULT_MAX_PIXEL_RATIO = 1.5;
+
+const LOWEST_MAX_PIXEL_RATIO = 0.5;
+const HIGHEST_MAX_PIXEL_RATIO = 3;
+
+/**
+ * Reads the settings from the query part of a URL: `?dpr=2` caps the pixel
+ * ratio at 2, and `?debug` turns the debug overlay on (`?debug=0` does not).
+ */
+export function readSettings(search: string): Settings {
+  const params = new URLSearchParams(search);
+  return {
+    maxPixelRatio: readMaxPixelRatio(params.get("dpr")),
+    debug: params.has("debug") && params.get("debug") !== "0",
+  };
+}
+
+function readMaxPixelRatio(value: string | null): number {
+  // Number("") is 0, but an empty value is no number, just like a missing one.
+  const ratio = value ? Number(value) : NaN;
+  if (Number.isNaN(ratio)) {
+    return DEFAULT_MAX_PIXEL_RATIO;
+  }
+  return Math.min(
+    Math.max(ratio, LOWEST_MAX_PIXEL_RATIO),
+    HIGHEST_MAX_PIXEL_RATIO,
+  );
+}

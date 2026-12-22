@@ -7,23 +7,21 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   Scene,
-  WebGLRenderer,
 } from "three";
-
-/** Sharper than this costs a tablet a lot of fill rate for little gain. */
-const MAX_PIXEL_RATIO = 2;
+import { disposeObject3D } from "./dispose";
+import type { Renderer } from "./renderer";
 
 export interface CubeScene {
-  /** Fits the drawing to a canvas of this size, in CSS pixels. */
-  resize(width: number, height: number, pixelRatio: number): void;
+  /** Fits the camera to a canvas of this size, so the cube is not stretched. */
+  resize(width: number, height: number): void;
   /** Draws one frame with the cube turned to this angle, in radians. */
-  draw(angle: number): void;
+  draw(renderer: Renderer, angle: number): void;
+  /** Frees what the scene holds on the GPU. Call it when leaving the scene. */
+  dispose(): void;
 }
 
-/** Builds a lit cube, seen from slightly above, that draws to the canvas. */
-export function createCubeScene(canvas: HTMLCanvasElement): CubeScene {
-  const renderer = new WebGLRenderer({ canvas, antialias: true });
-
+/** Builds a lit cube, seen from slightly above. */
+export function createCubeScene(): CubeScene {
   const cube = new Mesh(
     new BoxGeometry(1, 1, 1),
     new MeshStandardMaterial({ color: 0xf2a65a }),
@@ -42,16 +40,16 @@ export function createCubeScene(canvas: HTMLCanvasElement): CubeScene {
   camera.lookAt(cube.position);
 
   return {
-    resize(width, height, pixelRatio) {
-      renderer.setPixelRatio(Math.min(pixelRatio, MAX_PIXEL_RATIO));
-      // false: the page's CSS decides how large the canvas is shown.
-      renderer.setSize(width, height, false);
+    resize(width, height) {
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     },
-    draw(angle) {
+    draw(renderer, angle) {
       cube.rotation.y = angle;
       renderer.render(scene, camera);
+    },
+    dispose() {
+      disposeObject3D(scene);
     },
   };
 }

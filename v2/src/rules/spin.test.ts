@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceSpin } from "./spin";
+import { advanceSpin, lerpAngle } from "./spin";
 
 describe("advanceSpin", () => {
   it.each([
@@ -27,4 +27,23 @@ describe("advanceSpin", () => {
   ])("wraps an angle $name back into [0, 2π)", ({ from, dtSeconds, want }) => {
     expect(advanceSpin(from, dtSeconds)).toBeCloseTo(want, 10);
   });
+});
+
+describe("lerpAngle", () => {
+  const degrees = Math.PI / 180;
+
+  it.each([
+    { from: 350, to: 10, alpha: 0.5, want: 0 },
+    { from: 350, to: 10, alpha: 0.25, want: 355 },
+    { from: 10, to: 350, alpha: 0.75, want: 355 },
+    { from: 80, to: 100, alpha: 0.5, want: 90 },
+  ])(
+    "takes the shortest arc from $from° to $to°: $want° at alpha $alpha",
+    ({ from, to, alpha, want }) => {
+      const angle = lerpAngle(from * degrees, to * degrees, alpha);
+      expect(angle).toBeCloseTo(want * degrees, 10);
+      expect(angle).toBeGreaterThanOrEqual(0);
+      expect(angle).toBeLessThan(2 * Math.PI);
+    },
+  );
 });
