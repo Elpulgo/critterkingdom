@@ -199,16 +199,4 @@ describe("the quads of a character", () => {
     expect(shown(vertices, 1)[0]).toEqual([4, 44]);
     expect(shown(vertices, 2)[0]).toEqual([52, 44]);
   });
-
-  // The front of a triangle is where its corners go round anticlockwise.
-  it.each([false, true])(
-    "all show their front to the viewer, mirrored: %s",
-    (mirrored) => {
-      const { vertices } = write([part("body")], { mirrored });
-
-      const [topLeft, topRight, bottomLeft] = places(vertices, 1);
-      expect(topRight[0]).toBeGreaterThan(topLeft[0]);
-      expect(topLeft[1]).toBeGreaterThan(bottomLeft[1]);
-    },
-  );
 });

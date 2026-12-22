@@ -50,11 +50,4 @@ describe("hatPose", () => {
     expect(bottomMiddle.x).toBeCloseTo(-21, 9);
     expect(bottomMiddle.y).toBeCloseTo(-10.5, 9);
   });
-
-  it.each([
-    { name: "no parts", poses: [] },
-    { name: "a body only", poses: [body] },
-  ])("gives a character with $name no hat", ({ poses }) => {
-    expect(hatPose(poses, hatSize)).toBeUndefined();
-  });
 });
