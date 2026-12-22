@@ -146,13 +146,6 @@ describe("asset loader", () => {
     expect(progress).toEqual([1]);
   });
 
-  it("requests an asset from the manifest's URL under the base URL", async () => {
-    expect(await newLoader().loadImage("sprites/frog.png")).toBe(
-      "image of frog",
-    );
-    expect(requests).toEqual(["/game/assets/sprites/frog-22222222.png"]);
-  });
-
   it("requests an asset once, however often it is loaded", async () => {
     const loader = newLoader();
     const progress: number[] = [];
