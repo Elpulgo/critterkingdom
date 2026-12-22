@@ -26,6 +26,24 @@ describe("saving in the browser's localStorage", () => {
     expect(logged).toEqual([]);
   });
 
+  it("continues v1's save under v2's key and leaves v1's as it was", () => {
+    const v1Save =
+      '{"version":2,"critter":{"name":"Pip","species":"fox","colour":"red"}}';
+    const { storage, items } = fakeStorage();
+    items.set("critterkingdom.save.slot1", v1Save);
+    const store = openStore(() => storage);
+
+    const loaded = readSave(store, "slot1");
+    expect(loaded.critter).toEqual(PIP.critter);
+    writeSave(store, "slot1", loaded);
+
+    expect([...items.keys()]).toEqual([
+      "critterkingdom.save.slot1",
+      "critterkingdom.v2.save.slot1",
+    ]);
+    expect(items.get("critterkingdom.save.slot1")).toBe(v1Save);
+  });
+
   it("reports a slot without a save as not found", () => {
     const store = createLocalStorageStore(fakeStorage().storage, PREFIX);
 
