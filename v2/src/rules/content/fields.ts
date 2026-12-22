@@ -1,7 +1,8 @@
 /**
  * Reads typed fields from one object of a parsed data file. An absent field, or
- * one that is null, gives an empty value: "", false or an object without
- * fields. A field of another JSON type throws an error that names it.
+ * one that is null, gives an empty value: "", 0, false, an empty list or an
+ * object without fields. A field of another JSON type throws an error that
+ * names it.
  */
 export class Fields {
   private readonly values: Readonly<Record<string, unknown>>;
@@ -22,10 +23,28 @@ export class Fields {
     this.path = path;
   }
 
+  /** Whether the field is present and not null. */
+  has(name: string): boolean {
+    const value = this.values[name];
+    return value !== undefined && value !== null;
+  }
+
   text(name: string): string {
-    const value = this.values[name] ?? "";
-    if (typeof value !== "string") {
-      throw this.wrongType(name, "a string");
+    return this.asText(name, this.values[name]);
+  }
+
+  number(name: string): number {
+    const value = this.values[name] ?? 0;
+    if (typeof value !== "number") {
+      throw this.wrongType(name, kindOf(value), "a number");
+    }
+    return value;
+  }
+
+  wholeNumber(name: string): number {
+    const value = this.number(name);
+    if (!Number.isInteger(value)) {
+      throw this.wrongType(name, `${value}`, "a whole number");
     }
     return value;
   }
@@ -33,23 +52,55 @@ export class Fields {
   flag(name: string): boolean {
     const value = this.values[name] ?? false;
     if (typeof value !== "boolean") {
-      throw this.wrongType(name, "a boolean");
+      throw this.wrongType(name, kindOf(value), "a boolean");
     }
     return value;
   }
 
   object(name: string): Fields {
-    const value = this.values[name] ?? {};
-    if (typeof value !== "object" || Array.isArray(value)) {
-      throw this.wrongType(name, "an object");
+    return this.asObject(name, this.values[name] ?? {});
+  }
+
+  /** The texts of a list field; a null element is "". */
+  texts(name: string): string[] {
+    return this.list(name).map((value, index) =>
+      this.asText(`${name}[${index}]`, value),
+    );
+  }
+
+  /** The objects of a list field; a null element is an error. */
+  objects(name: string): Fields[] {
+    return this.list(name).map((value, index) =>
+      this.asObject(`${name}[${index}]`, value),
+    );
+  }
+
+  private list(name: string): readonly unknown[] {
+    const value = this.values[name] ?? [];
+    if (!Array.isArray(value)) {
+      throw this.wrongType(name, kindOf(value), "a list");
+    }
+    return value;
+  }
+
+  private asText(name: string, json: unknown): string {
+    const value = json ?? "";
+    if (typeof value !== "string") {
+      throw this.wrongType(name, kindOf(value), "a string");
+    }
+    return value;
+  }
+
+  private asObject(name: string, value: unknown): Fields {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      throw this.wrongType(name, kindOf(value), "an object");
     }
     return new Fields(value, this.owner, `${this.path}${name}.`);
   }
 
-  private wrongType(name: string, want: string): Error {
-    const kind = kindOf(this.values[name]);
+  private wrongType(name: string, got: string, want: string): Error {
     return new Error(
-      `${this.owner}: field "${this.path}${name}" is ${kind}, want ${want}`,
+      `${this.owner}: field "${this.path}${name}" is ${got}, want ${want}`,
     );
   }
 }
