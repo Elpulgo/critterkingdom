@@ -188,7 +188,7 @@ close to its own palette colour.
 ### Shadows
 
 The props cast shadows on the ground and on each other; raised ground casts none.
-Nothing in the scene moves, so the shadows are drawn once and then kept. The
+None of these move, so the shadows are drawn once and then kept. The
 [renderer](src/render/renderer.ts) has two methods for this:
 
 - `enableStaticShadows()` turns the shadows on. `main.ts` calls it once.
@@ -279,10 +279,11 @@ These need a real browser or tablet, and none of them has been done yet:
 - The village and the woods (`?map=woods`) look right and calm on the tablet: the
   colours, the light, the shadows, the fog and the angle of the camera.
 - `Draw calls` in the `?debug` overlay stays under 100 in the village. It should be
-  about 10.
+  at most 15: about 10 for the map, and one for each character in view.
 - The shadows do not move the draw calls after the first frame. The overlay's first
-  reading includes drawing the shadows; half a second later `Draw calls` goes down,
-  and then it stays the same as long as the page is not resized.
+  reading includes drawing the shadows; half a second later `Draw calls` goes down.
+  Then it changes only when a character walks into or out of view, as long as the
+  page is not resized.
 - The [memory test page](#the-memory-test-page) ends in `PASS`, on the tablet too
   if possible.
 - The same tiles and props stop the player as in v1. This can only be checked
