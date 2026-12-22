@@ -8,9 +8,12 @@ import { createAssetLoader } from "../assets/loader";
 import { type Dialogue, parseDialogue } from "../rules/dialogue/dialogue";
 import type { Lang } from "../rules/i18n/i18n";
 import { Vec } from "../rules/geom/geom";
+import { parseQuest } from "../rules/quest/definition";
+import { createSession, type Session } from "../rules/session/session";
 import { createTalkState } from "../rules/session/talkState";
 import { createDialogueView } from "../ui/dialogueView";
 import { createScreens } from "../ui/screens";
+import { loadItemCatalog } from "./itemCatalog";
 import { createTalker } from "./talk";
 import { loadTalkContent } from "./talkContent";
 
@@ -40,9 +43,14 @@ afterEach(() => {
 
 /**
  * A fresh game with the mayor's shipped conversation, and what the player sees
- * and does in it. The dialogues given here come on top of the mayor's.
+ * and does in it. The dialogues given here come on top of the mayor's. With a
+ * session, the conversations are about that one, and it hears of every talk.
  */
-async function startGame(lang: Lang, others: readonly Dialogue[] = []) {
+async function startGame(
+  lang: Lang,
+  others: readonly Dialogue[] = [],
+  session?: Session,
+) {
   const { catalog, dialogues, quests } = await loadTalkContent(
     loader,
     ["mayor_owl"],
@@ -57,7 +65,8 @@ async function startGame(lang: Lang, others: readonly Dialogue[] = []) {
       ...dialogues,
       ...others.map((dialogue) => [dialogue.npc, dialogue] as const),
     ]),
-    state: createTalkState(quests),
+    state: session ?? createTalkState(quests),
+    onTalked: session?.talkTo,
     timeOfDay: () => "day",
     t,
     screens,
@@ -274,4 +283,54 @@ it("an answer that fails closes the box and is logged, and the game goes on", as
   expect(screens.isOpen()).toBe(false);
   expect(talker.speaker()).toBeUndefined();
   expect(String(logged.mock.calls[0][0])).toContain("no_such_quest");
+});
+
+it("a villager still says the hand-in lines of the quest that the talk finishes", async () => {
+  const { dialogues, quests } = await loadTalkContent(
+    loader,
+    ["baker_badger"],
+    "en",
+  );
+  const session = createSession(quests, await loadItemCatalog(loader), {
+    quests: { berry_pie: { status: "active", step: 1 } },
+  });
+  const game = await startGame("en", [...dialogues.values()], session);
+
+  game.talker.talkTo("baker_badger");
+
+  expect(session.questStatus("berry_pie")).toBe("done");
+  expect(session.itemCount("cookie")).toBe(1);
+  expect(game.readLine()).toBe("Five berries! Just what I needed.");
+  game.tap();
+  expect(game.readLine()).toBe("Now the pie can go in the oven.");
+});
+
+it.each([
+  { who: "without a dialogue", npc: "silent_snail" },
+  { who: "with no node that holds", npc: "pip_mouse" },
+])("talking to a villager $who counts as one talk", async ({ npc }) => {
+  // Stands in for the browser's console, and keeps the test's output clean.
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const onlyAtNight = parseDialogue({
+    npc: "pip_mouse",
+    nodes: {
+      start: {
+        if: [{ time: "night" }],
+        lines: [{ text: "pip.chat.1", face: "happy" }],
+      },
+    },
+  });
+  const talk = { type: "talk", npc };
+  const session = createSession(
+    [parseQuest({ id: "say_hello_twice", steps: [talk, talk] })],
+    await loadItemCatalog(loader),
+    { quests: { say_hello_twice: { status: "active" } } },
+  );
+  const { talker } = await startGame("en", [onlyAtNight], session);
+
+  talker.talkTo(npc);
+  expect(session.questStep("say_hello_twice")).toBe(1);
+
+  talker.talkTo(npc);
+  expect(session.questStatus("say_hello_twice")).toBe("done");
 });
