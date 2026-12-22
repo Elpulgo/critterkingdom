@@ -3,6 +3,7 @@ import { createRenderer } from "../render/renderer";
 import { advanceSpin, lerpAngle } from "../rules/spin";
 import { TICKS_PER_SECOND } from "../rules/tick";
 import { createGameLoop } from "./gameLoop";
+import { createPauseController } from "./pause";
 import { readSettings } from "./settings";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
@@ -42,4 +43,10 @@ const gameLoop = createGameLoop({
   requestFrame: requestAnimationFrame,
   cancelFrame: cancelAnimationFrame,
 });
-gameLoop.start();
+
+// Starts the loop too, unless the page is opened in a tab in the background.
+createPauseController({
+  page: { document, window },
+  isHidden: () => document.hidden,
+  targets: [{ pause: () => gameLoop.stop(), resume: () => gameLoop.start() }],
+});
