@@ -23,6 +23,37 @@ export interface AssetLoaderOptions<TImage, TAudio> {
   onWarning?: (error: AssetError) => void;
 }
 
+/** A character drawn in parts, as the part sheet JSON describes it. */
+export interface PartSheet {
+  /** How many pixels of the images make one world pixel. */
+  pxPerWorldPixel: number;
+  /** The parts to draw per facing (down, up or side), back to front. */
+  views: Record<string, { parts: SheetPart[] }>;
+}
+
+/**
+ * One part in one view. Positions are in world pixels from the character's
+ * feet, with y growing downwards.
+ */
+export interface SheetPart {
+  name: string;
+  /** The file name of the image, in the sheet's own folder. */
+  image: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** The point the part turns and squashes about. */
+  pivotX: number;
+  pivotY: number;
+}
+
+/** A part sheet with its images, by the file name the parts give them. */
+export interface LoadedPartSheet<TImage> {
+  sheet: PartSheet;
+  textures: Record<string, TImage>;
+}
+
 /**
  * Loads assets by logical path, such as maps/village.tmj. Each asset is
  * requested once: every later load of the path gives the same value, so
@@ -45,6 +76,16 @@ export interface AssetLoader<TImage, TAudio> {
     paths: readonly string[],
     onProgress?: ProgressCallback,
   ): Promise<unknown[]>;
+  /**
+   * Loads a character's part sheet and every image it names. The character is
+   * a folder under sprites/, such as critters/frog. Progress starts once the
+   * sheet is there, because only the sheet tells which images follow. Rejects
+   * in production too when the sheet itself cannot be loaded.
+   */
+  loadPartSheet(
+    character: string,
+    onProgress?: ProgressCallback,
+  ): Promise<LoadedPartSheet<TImage>>;
 }
 
 export function createAssetLoader<TImage, TAudio>(
@@ -99,6 +140,28 @@ export function createAssetLoader<TImage, TAudio>(
         return asset;
       }),
     );
+  }
+
+  async function loadPartSheet(
+    character: string,
+    onProgress?: ProgressCallback,
+  ) {
+    const folder = `sprites/${character}`;
+    const id = character.slice(character.lastIndexOf("/") + 1);
+    const sheetPath = `${folder}/${id}.json`;
+    const sheet = (await loadJson(sheetPath)) as PartSheet;
+    const images = imagesOf(sheet);
+    // The sheet comes from the cache here; it is listed to count as progress.
+    const [, ...textures] = await loadAll(
+      [sheetPath, ...images.map((image) => `${folder}/${image}`)],
+      onProgress,
+    );
+    return {
+      sheet,
+      textures: Object.fromEntries(
+        images.map((image, i) => [image, textures[i] as TImage]),
+      ),
+    };
   }
 
   function loadByExtension(path: string) {
@@ -171,5 +234,11 @@ export function createAssetLoader<TImage, TAudio>(
     return manifest[path]?.bytes ?? 0;
   }
 
-  return { loadJson, loadImage, loadAudio, loadAll };
+  return { loadJson, loadImage, loadAudio, loadAll, loadPartSheet };
+}
+
+/** The file names of the sheet's images, each once: views can share one. */
+function imagesOf(sheet: PartSheet): string[] {
+  const parts = Object.values(sheet.views).flatMap((view) => view.parts);
+  return [...new Set(parts.map((part) => part.image))];
 }

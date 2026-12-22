@@ -8,6 +8,10 @@ const manifest = {
   "audio/pond.ogg": { url: "assets/audio/pond-33333333.ogg", bytes: 700 },
   "sprites/gone.png": { url: "assets/sprites/gone-44444444.png", bytes: 300 },
   "data/broken.json": { url: "assets/data/broken-55555555.json", bytes: 100 },
+  "sprites/critters/newt/newt.json": { url: "assets/newt.json", bytes: 100 },
+  "sprites/critters/newt/down_body.png": { url: "assets/db.png", bytes: 300 },
+  "sprites/critters/newt/side_body.png": { url: "assets/sb.png", bytes: 300 },
+  "sprites/critters/newt/eyes.png": { url: "assets/eyes.png", bytes: 300 },
 };
 
 const contentByUrl: Record<string, string> = {
@@ -15,6 +19,13 @@ const contentByUrl: Record<string, string> = {
   "/game/assets/sprites/frog-22222222.png": "frog",
   "/game/assets/audio/pond-33333333.ogg": "pond",
   "/game/assets/data/broken-55555555.json": '{"coin":',
+  "/game/assets/newt.json": `{"views":{
+    "down":{"parts":[{"image":"down_body.png"},{"image":"eyes.png"}]},
+    "side":{"parts":[{"image":"side_body.png"},{"image":"eyes.png"}]}
+  }}`,
+  "/game/assets/db.png": "front",
+  "/game/assets/sb.png": "side",
+  "/game/assets/eyes.png": "eyes",
 };
 
 describe("asset loader", () => {
@@ -204,5 +215,28 @@ describe("asset loader", () => {
     online = true;
 
     expect(await loader.loadImage("sprites/frog.png")).toBe("image of frog");
+  });
+
+  it("loads a part sheet with each image its views name, once", async () => {
+    const progress: number[] = [];
+
+    const { sheet, textures } = await newLoader().loadPartSheet(
+      "critters/newt",
+      (fraction) => progress.push(fraction),
+    );
+
+    expect(Object.keys(sheet.views)).toEqual(["down", "side"]);
+    expect(textures).toEqual({
+      "down_body.png": "image of front",
+      "side_body.png": "image of side",
+      "eyes.png": "image of eyes",
+    });
+    expect([...requests].sort()).toEqual([
+      "/game/assets/db.png",
+      "/game/assets/eyes.png",
+      "/game/assets/newt.json",
+      "/game/assets/sb.png",
+    ]);
+    expect(progress).toEqual([0.1, 0.4, 0.7, 1]);
   });
 });
