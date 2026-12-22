@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { Rect, Vec } from "../geom/geom";
+import { hudLayout, type HudLayout } from "./hudLayout";
+
+describe("hudLayout", () => {
+  it.each<{
+    name: string;
+    width: number;
+    height: number;
+    maxPetals: number;
+    want: HudLayout;
+  }>([
+    {
+      name: "a tablet in landscape",
+      width: 1024,
+      height: 768,
+      maxPetals: 3,
+      want: {
+        petals: new Rect(new Vec(12, 12), new Vec(116, 44)),
+        paw: new Rect(new Vec(900, 644), new Vec(996, 740)),
+        backpack: new Rect(new Vec(948, 12), new Vec(1012, 76)),
+        tracker: new Rect(new Vec(12, 52), new Vec(252, 116)),
+      },
+    },
+    {
+      name: "a narrow phone, where the tracker ends 8 pixels before the backpack",
+      width: 320,
+      height: 568,
+      maxPetals: 5,
+      want: {
+        petals: new Rect(new Vec(12, 12), new Vec(188, 44)),
+        paw: new Rect(new Vec(196, 444), new Vec(292, 540)),
+        backpack: new Rect(new Vec(244, 12), new Vec(308, 76)),
+        tracker: new Rect(new Vec(12, 52), new Vec(236, 116)),
+      },
+    },
+  ])("places the parts on $name", ({ width, height, maxPetals, want }) => {
+    expect(hudLayout({ width, height }, maxPetals)).toEqual(want);
+  });
+
+  it.each([
+    { name: "a phone in portrait", width: 320, height: 568 },
+    { name: "a phone in landscape", width: 568, height: 320 },
+    { name: "a tablet in portrait", width: 768, height: 1024 },
+    { name: "a tablet in landscape", width: 1024, height: 768 },
+  ])(
+    "gives big enough buttons on the screen, with nothing overlapping, on $name",
+    ({ width, height }) => {
+      const { petals, paw, backpack, tracker } = hudLayout(
+        { width, height },
+        5,
+      );
+
+      for (const button of [paw, backpack]) {
+        expect(button.max.x - button.min.x).toBeGreaterThanOrEqual(64);
+        expect(button.max.y - button.min.y).toBeGreaterThanOrEqual(64);
+      }
+
+      const screen = new Rect(new Vec(0, 0), new Vec(width, height));
+      const parts = Object.entries({ petals, paw, backpack, tracker });
+      const outside = parts.filter(
+        ([, part]) => !screen.contains(part.min) || !screen.contains(part.max),
+      );
+      expect(outside).toEqual([]);
+
+      const overlapping = parts.flatMap(([a, partA], i) =>
+        parts
+          .slice(i + 1)
+          .filter(([, partB]) => overlap(partA, partB))
+          .map(([b]) => `${a} and ${b}`),
+      );
+      expect(overlapping).toEqual([]);
+    },
+  );
+});
+
+function overlap(a: Rect, b: Rect): boolean {
+  return (
+    a.min.x < b.max.x &&
+    b.min.x < a.max.x &&
+    a.min.y < b.max.y &&
+    b.min.y < a.max.y
+  );
+}
