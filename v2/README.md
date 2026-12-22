@@ -178,9 +178,12 @@ line. After the last line the box closes.
 **Choices** are one or two buttons that show once the question has typed out. Then the
 player has to pick one:
 
-- by a tap on the button; a tap beside the buttons does nothing
+- by a tap on the button
 - or by a direction and paw: left highlights the first button, right the last, and paw
-  picks the highlighted one. Without a highlight, paw does nothing.
+  picks the highlighted one.
+
+Without a highlight, paw and a tap beside the buttons do nothing. With one, a tap
+beside the buttons picks it too, just as paw does; in v1 it does not.
 
 The world gets no commands during a conversation, but it
 [does not pause](#while-a-screen-is-open): the other villagers walk on.
