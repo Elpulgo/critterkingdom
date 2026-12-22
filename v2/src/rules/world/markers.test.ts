@@ -432,7 +432,7 @@ describe("parseMap", () => {
     },
     ...["enemy", "boss"].flatMap((type) =>
       [{}, { [type]: "" }, { [type]: 3 }].map((values) => ({
-        name: `an ${type} object with the properties ${JSON.stringify(values)}`,
+        name: `a marker of type ${type} with the properties ${JSON.stringify(values)}`,
         objects: [{ id: 31, type, properties: props(values) }],
         want: `objects object 31: ${type} has no string property ${type}`,
       })),
