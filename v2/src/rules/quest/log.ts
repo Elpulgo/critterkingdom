@@ -73,6 +73,17 @@ export interface Entry extends QuestProgress {
   readonly status: QuestStatus;
 }
 
+/** Where a started quest stands, for a log that does not start out new. */
+export type StartedQuest =
+  | {
+      readonly status: "active";
+      /** The index of the current step. */
+      readonly step: number;
+      /** The step's counter, from 0 to one less than it needs. */
+      readonly count: number;
+    }
+  | { readonly status: "done" };
+
 /** The player's quest log: a fixed set of quests and where each one stands. */
 export interface QuestLog {
   /**
@@ -118,13 +129,17 @@ interface Standing {
   count: number;
 }
 
-/** A log over the quests, whose ids are unique, with none of them started. */
-export function createQuestLog(quests: readonly Quest[]): QuestLog {
+/**
+ * A log over the quests, whose ids are unique. Those in started, by id, stand
+ * where it says, which must be a place their steps have; the others are not
+ * started.
+ */
+export function createQuestLog(
+  quests: readonly Quest[],
+  started: ReadonlyMap<string, StartedQuest> = new Map(),
+): QuestLog {
   const standings = new Map<string, Standing>(
-    quests.map((quest) => [
-      quest.id,
-      { quest, status: "not_started", step: 0, count: 0 },
-    ]),
+    quests.map((quest) => [quest.id, standingOf(quest, started.get(quest.id))]),
   );
 
   function activeStandings(): Standing[] {
@@ -188,14 +203,37 @@ export function createQuestLog(quests: readonly Quest[]): QuestLog {
   };
 }
 
+function standingOf(quest: Quest, started?: StartedQuest): Standing {
+  switch (started?.status) {
+    case undefined:
+      return { quest, status: "not_started", step: 0, count: 0 };
+    case "active":
+      return { quest, ...started };
+    case "done": {
+      const last = quest.steps.length - 1;
+      return {
+        quest,
+        status: "done",
+        step: last,
+        count: needOf(quest.steps[last]),
+      };
+    }
+  }
+}
+
+/** How many the step needs; 1 on a step that is not counted. */
+export function needOf(step: Step): number {
+  // Only a counted step has a count.
+  return step.count || 1;
+}
+
 function currentStep({ quest, step }: Standing): Step {
   return quest.steps[step];
 }
 
 function progressOf(standing: Standing): QuestProgress {
   const { step, count } = standing;
-  // Only a counted step has a count.
-  return { step, count, need: currentStep(standing).count || 1 };
+  return { step, count, need: needOf(currentStep(standing)) };
 }
 
 /**
