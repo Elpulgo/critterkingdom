@@ -1,5 +1,17 @@
-import { Rect, Vec } from "../geom/geom";
-import { areaOf, claim, markerError, requiredText } from "./markerObject";
+import { type Rect, Vec } from "../geom/geom";
+import {
+  areaOf,
+  centreOf,
+  claim,
+  markerError,
+  requiredText,
+} from "./markerObject";
+import {
+  checkPuzzles,
+  isPieceKind,
+  type PuzzlePiece,
+  readPiece,
+} from "./puzzle";
 import {
   type Gate,
   linkDoors,
@@ -104,6 +116,7 @@ export interface Markers {
   readonly checkpoints: readonly Rect[];
   readonly gates: readonly Gate[];
   readonly wallSlots: readonly WallSlot[];
+  readonly puzzles: readonly PuzzlePiece[];
 }
 
 /**
@@ -114,8 +127,9 @@ export interface Markers {
  * marker without a text it needs, such as a warp's target_map; a spawn zone
  * whose max or respawn_s is not a usable number; a room door whose room is not
  * there or does not lock its doors; a gate that nothing opens; a wall slot that
- * is not one tile on a cell of the map; and a spawn name, zone id, villager id
- * or room name that is used twice.
+ * is not one tile on a cell of the map; a puzzle piece that readPiece or
+ * checkPuzzles rejects; and a spawn name, zone id, villager id or room name that
+ * is used twice.
  */
 export function readMarkers(
   layer: ObjectLayer | undefined,
@@ -134,6 +148,7 @@ export function readMarkers(
   const checkpoints: Rect[] = [];
   const gates: Gate[] = [];
   const wallSlots: WallSlot[] = [];
+  const puzzles: PuzzlePiece[] = [];
   const spawnNames = new Map<string, number>();
   const zoneIds = new Map<string, number>();
   const npcIds = new Map<string, number>();
@@ -189,8 +204,13 @@ export function readMarkers(
       case "wall_slot":
         wallSlots.push(readWallSlot(object, cols, rows));
         break;
+      default:
+        if (isPieceKind(object.type)) {
+          puzzles.push(readPiece(object, object.type, cols, rows));
+        }
     }
   }
+  checkPuzzles(puzzles);
   return {
     spawns,
     warps,
@@ -203,6 +223,7 @@ export function readMarkers(
     checkpoints,
     gates,
     wallSlots,
+    puzzles,
   };
 }
 
@@ -303,8 +324,4 @@ function readItem(object: MapObject): ItemSpawn {
     quest: object.properties.text("quest"),
     pos: centreOf(object.rect()),
   };
-}
-
-function centreOf(rect: Rect): Vec {
-  return rect.min.add(rect.max).scale(0.5);
 }

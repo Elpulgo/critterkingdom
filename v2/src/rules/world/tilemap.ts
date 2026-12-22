@@ -12,6 +12,7 @@ import {
   type SpawnZone,
   type Warp,
 } from "./markers";
+import type { PuzzlePiece } from "./puzzle";
 import type { Gate, Room, WallSlot } from "./rooms";
 
 /**
@@ -239,6 +240,8 @@ export class GameMap {
   readonly gates: readonly Gate[];
   /** The places on walls where a sticker can hang, in layer order. */
   readonly wallSlots: readonly WallSlot[];
+  /** The puzzle pieces, brambles and shallow water, in layer order. */
+  readonly puzzles: readonly PuzzlePiece[];
   private readonly tileLayers: ReadonlyMap<string, TileLayer>;
   private readonly objectLayers: ReadonlyMap<string, ObjectLayer>;
 
@@ -265,6 +268,7 @@ export class GameMap {
     this.checkpoints = parts.markers.checkpoints;
     this.gates = parts.markers.gates;
     this.wallSlots = parts.markers.wallSlots;
+    this.puzzles = parts.markers.puzzles;
   }
 
   /** The tile layer with this name, or undefined when the map has none. */

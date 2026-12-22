@@ -1,4 +1,4 @@
-import type { Rect } from "../geom/geom";
+import type { Rect, Vec } from "../geom/geom";
 import type { MapObject } from "./tilemap";
 
 /** The area of a marker that must have one. */
@@ -10,6 +10,11 @@ export function areaOf(object: MapObject): Rect {
     );
   }
   return object.rect();
+}
+
+/** The point in the middle of a rectangle. */
+export function centreOf(rect: Rect): Vec {
+  return rect.min.add(rect.max).scale(0.5);
 }
 
 /** A text property that the marker cannot do without. */
