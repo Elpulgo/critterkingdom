@@ -3,7 +3,8 @@ import { SaveError, asSaveError } from "./save";
 import { SLOT_COUNT } from "./slots";
 import type { Store } from "./store";
 
-const SETTINGS_KEY = "settings";
+/** The store key the device settings are kept under. */
+export const SETTINGS_KEY = "settings";
 
 const SETTINGS_VERSION = 1;
 
