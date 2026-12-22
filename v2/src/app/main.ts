@@ -10,6 +10,10 @@ import {
   createCharacterSprite,
 } from "../render/sprites/characterSprite";
 import { uprightStretch } from "../render/sprites/spriteGeometry";
+import {
+  createItemSprites,
+  type ItemSprites,
+} from "../render/world/itemSprites";
 import { createMapScene } from "../render/world/mapScene";
 import type { TimeOfDay } from "../rules/critter/species";
 import { Vec } from "../rules/geom/geom";
@@ -65,7 +69,21 @@ try {
     ),
     loadItemCatalog(loader),
   ]);
-  showMap(map, sprites, talkContent, itemCatalog, loader, settings, saving);
+  const itemSprites = await createItemSprites(
+    map,
+    itemCatalog,
+    loader.loadImage,
+  );
+  showMap(
+    map,
+    sprites,
+    itemSprites,
+    talkContent,
+    itemCatalog,
+    loader,
+    settings,
+    saving,
+  );
 } catch (error) {
   console.error(error);
   showError(error);
@@ -107,12 +125,14 @@ function showError(error: unknown) {
 }
 
 /**
- * Puts the map and everybody on it on the page and starts the game loop. The
- * critter starts where saving says, and saving gets every save from then on.
+ * Puts the map, with everybody and every item on it, on the page and starts the
+ * game loop. The critter starts where saving says, and saving gets every save
+ * from then on.
  */
 function showMap(
   map: GameMap,
   sprites: readonly CharacterSprite[],
+  itemSprites: ItemSprites,
   { catalog, dialogues, quests, warnings }: TalkContent,
   itemCatalog: ItemCatalog,
   loader: AssetLoader<Texture, unknown>,
@@ -124,10 +144,11 @@ function showMap(
   // There is no night yet.
   const timeOfDay = (): TimeOfDay => "day";
   const session = createSession(quests, itemCatalog, {}, timeOfDay);
+  const items = sessionItems(session, saving.start.map);
   const actors = createActors(map, Math.random, {
     start: saving.start.position,
     demoWalk: settings.demoWalk,
-    items: sessionItems(session, saving.start.map),
+    items,
   });
   const whereabouts = (): Place => ({
     map: saving.start.map,
@@ -136,6 +157,7 @@ function showMap(
   const mapScene = createMapScene(map);
   const { scene, unknown } = mapScene;
   sprites.forEach(({ object }) => scene.add(object));
+  scene.add(itemSprites.object);
   if (unknown.length > 0) {
     console.warn(`Props without a model are not shown: ${unknown.join(", ")}`);
   }
@@ -277,6 +299,7 @@ function showMap(
       ),
     );
     undrawnSeconds = 0;
+    itemSprites.update(items.shown);
     hud.showBubble(pawTargetHead());
     renderer.render(scene, followCamera.camera);
     joystick?.update(input.pad());
@@ -346,6 +369,7 @@ function showMap(
     if (!persisted) {
       gameLoop.stop();
       sprites.forEach((sprite) => sprite.dispose());
+      itemSprites.dispose();
       mapScene.dispose();
     }
   });

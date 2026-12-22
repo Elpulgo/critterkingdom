@@ -470,8 +470,8 @@ and the sky. All of it is in flat colours, without textures. Every colour comes
 from `PALETTE` in [`src/render/palette.ts`](src/render/palette.ts), the Endesga 32
 palette of the [art bible](../docs/ART-BIBLE.md).
 
-Characters are not part of it: they are flat sprites that `main.ts` adds to the
-scene. See [Characters](#characters).
+Characters and items are not part of it: they are flat sprites that `main.ts` adds to
+the scene. See [Characters](#characters) and [Items](#items-on-the-map).
 
 ### Ground
 
@@ -544,6 +544,18 @@ To add a model:
 3. Add the kinds of prop that use it to `MODEL_BY_NAME` in `propPlacement.ts`, or
    to `DECOR_MODELS` for a type of decor tile. A map can also ask for it by name
    with the `model` property.
+
+### Items on the map
+
+[`itemSprites.ts`](src/render/world/itemSprites.ts) makes one flat, upright sprite for
+every item in the map's `objects` layer, on top of the cell it lies on. Its picture is
+the item's `pickup` image from `items.json`, `sprites/ui/<pickup>.png`, or the star
+`icons/star_64` for an item without one, such as the plank.
+
+On every frame `main.ts` shows exactly the items that the
+[session](src/rules/session/session.ts) says are there: those not picked up yet, and
+those of a quest only while it is active. Each one costs a draw call while it is in
+view. Unlike in v1, an item has no shadow and the star does not pulse.
 
 ### Light, fog and sky
 
@@ -626,9 +638,9 @@ is on the GPU. The rest has to be measured by hand.
 ### Leaving a map
 
 three.js does not free GPU memory by itself. When the game leaves a map, call
-`dispose()` on what `createMapScene` returned, and on the sprite of each
-character. For now that happens only when the page is closed, because the game
-shows one map until then.
+`dispose()` on what `createMapScene` and `createItemSprites` returned, and on the
+sprite of each character. For now that happens only when the page is closed, because
+the game shows one map until then.
 
 For anything else, call `disposeObject3D(root)` from
 [`src/render/dispose.ts`](src/render/dispose.ts). It frees every geometry, every

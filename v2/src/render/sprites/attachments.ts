@@ -4,10 +4,10 @@ import { hatPose } from "../../rules/anim/hat";
 import { type PartPose, restPose } from "../../rules/anim/pose";
 import { Rect, Vec } from "../../rules/geom/geom";
 import {
-  type Drawing,
   groundStretch,
   type SpriteVertices,
   uprightStretch,
+  WHOLE_IMAGE,
   writeGroundQuad,
   writeUprightQuad,
 } from "./spriteGeometry";
@@ -21,12 +21,6 @@ const EMOTE_SIZE = 8;
 
 /** How far an emote's top edge is above the posed parts, in world pixels. */
 const EMOTE_RISE = 10;
-
-/** All of an image, whatever its size in pixels. */
-const WHOLE_IMAGE: Drawing = {
-  image: new Rect(new Vec(0, 0), new Vec(1, 1)),
-  sheet: { width: 1, height: 1 },
-};
 
 /** How the character's parts are drawn in this frame. */
 export interface AttachmentOptions {
