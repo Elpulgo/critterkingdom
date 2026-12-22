@@ -196,12 +196,9 @@ describe("recolour", () => {
       coat: "pink",
       pixel: 0x181425ff,
     },
-  ])(
-    "the $name keep their colour in another coat",
-    ({ species, coat, pixel }) => {
-      expect(recolour(image(pixel), species, coat)).toEqual(image(pixel));
-    },
-  );
+  ])("another coat leaves the $name as drawn", ({ species, coat, pixel }) => {
+    expect(recolour(image(pixel), species, coat)).toEqual(image(pixel));
+  });
 
   it.each([
     { name: "a fox in orange", species: "fox", coat: "orange" },
