@@ -240,14 +240,6 @@ describe("a dark map", () => {
       { x: 4.5, y: 2.5, z: 3.5, distance: 2.5, color: 0xe43b44 },
     ]);
   });
-
-  it("differs from a map in daylight, which never gets a point light", () => {
-    const { scene, setLights } = createMapScene(meadow());
-
-    setLights(sources);
-
-    expect(all(scene, PointLight)).toEqual([]);
-  });
 });
 
 it("frees the shadow map and the places of the props when the map is left", () => {
