@@ -643,8 +643,8 @@ the bosses who give the weapons with #138. Until then only a
 
 - **What the items do in the world**: the lantern's light comes with #140, for example.
 - **v1's pages for quests, stickers and hats.** The [tracker](#the-quest-tracker) shows
-  the quests, and the hats are among the tiles. The session keeps the stickers, but
-  nothing shows them.
+  the quests, and the hats are among the tiles. The stickers only show where they hang
+  [on a wall](#stickers-on-the-walls).
 
 ### The code for the backpack
 
@@ -886,7 +886,7 @@ The session is saved in the same JSON shape as in v1, under `progress.session`:
 | `solved`    | The puzzles that are solved                                                                           | No (#140)                               |
 | `opened`    | The key doors that are open                                                                           | No (#140)                               |
 | `cut`       | The brambles that are cut                                                                             | No (#140)                               |
-| `decor`     | The stickers on the walls                                                                             | No (#142)                               |
+| `decor`     | The stickers on the walls                                                                             | Yes                                     |
 
 v2 adds one key that v1 does not have: `inventory.weapon`, the weapon the player chose,
 which is left out while none is chosen. What v2 does not use yet it still reads and writes
@@ -1085,6 +1085,21 @@ those of a quest only while it is active. What a pot left shows from the lift un
 is picked up, which [`actors.ts`](src/app/actors.ts) keeps track of. Each one costs a
 draw call while it is in view. Unlike in v1, an item has no shadow.
 
+### Stickers on the walls
+
+A `wall_slot` in the `objects` layer is one tile of a wall where a sticker can hang. Only
+the house has any. [`wallStickers.ts`](src/render/world/wallStickers.ts) draws the sticker
+that the [session](src/rules/session/session.ts) has on each slot, with the picture
+`sprites/stickers/<id>.png`. An empty slot shows nothing, where v1 draws a dashed outline.
+
+The sticker lies flat on its tile, because the walls of a room are
+[drawn as flat ground](#props). It is as large as fits in the tile while still looking
+square to the camera, and costs a draw call while it is in view.
+
+On every frame `main.ts` asks the session anew, so a changed sticker shows at once. For
+that, a map with wall slots loads the pictures of all stickers before it is shown; other
+maps load none.
+
 ### Light, fog and sky
 
 The map's `biome` property picks its look from `LOOKS` in
@@ -1199,10 +1214,10 @@ iPad's exact model and iPadOS version.
 three.js does not free GPU memory by itself. So when the fox [travels](#travel),
 `main.ts` calls `dispose()` on the stage that `loadStage` in
 [`src/app/stage.ts`](src/app/stage.ts) made of the map that is left. That frees the map's
-scene, its item sprites and the model of each character. It happens while the picture is
-covered, before the next map is drawn for the first time. The last stage is freed when the
-page is closed. Whatever else puts something on the GPU for one map has to free it in that
-`dispose()` too.
+scene, its item sprites, its wall stickers and the model of each character. It happens
+while the picture is covered, before the next map is drawn for the first time. The last
+stage is freed when the page is closed. Whatever else puts something on the GPU for one map
+has to free it in that `dispose()` too.
 
 For anything else, call `disposeObject3D(root)` from
 [`src/render/dispose.ts`](src/render/dispose.ts). It frees every geometry, every
@@ -1696,7 +1711,7 @@ primitives and moved as in v1. Each turns to the way it faces. The art bible tel
 | [`src/rules/anim/`](src/rules/anim)         | Where each part is at a moment, from the character's bones and rig |
 | [`src/rules/avatar/`](src/rules/avatar)     | The playable species, their coats and their names                  |
 | [`src/render/models/`](src/render/models)   | The 3D models, with every character by kind and id in `roster.ts`  |
-| [`src/render/sprites/`](src/render/sprites) | The flat pictures of items, emotes and effects                     |
+| [`src/render/sprites/`](src/render/sprites) | The flat pictures of items, stickers, emotes and effects           |
 | [`src/app/`](src/app)                       | `actors.ts` moves the characters on a map                          |
 
 `main.ts` ties them together. On every [tick](#ticks-and-frames) it moves the actors.
@@ -1874,7 +1889,7 @@ what goes into the state.
 | `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                           |
 | `src/render/world/`   | The [3D world](#the-3d-world) of a map                                              |
 | `src/render/title/`   | The 3D [scene](#the-titles-scene) behind the title                                  |
-| `src/render/sprites/` | The flat pictures of items, emotes and effects                                      |
+| `src/render/sprites/` | The flat pictures of items, stickers, emotes and effects                            |
 | `src/render/models/`  | The 3D models of the [characters](#characters)                                      |
 | `src/ui/`             | [UI layer](#the-ui-layer): HUD, screens, joystick, debug overlay, and `fadeView.ts` |
 | `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)                    |
