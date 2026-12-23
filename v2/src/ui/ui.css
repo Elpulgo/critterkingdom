@@ -187,9 +187,10 @@
 
 /*
  * What fills the screens layer. A tap anywhere on it counts, except on the start
- * screen, where only its button does, and on the backpack's panel.
+ * screen and the title, where only the buttons do, and on the backpack's panel.
  */
 .start,
+.title,
 .dialogue,
 .celebration,
 .backpack {
@@ -206,6 +207,7 @@
   -webkit-touch-callout: none;
 }
 
+.title img,
 .dialogue img,
 .celebration img,
 .backpack img {
@@ -323,8 +325,9 @@
   font-weight: 700;
 }
 
-/* While the game still loads. */
-.start-button:disabled {
+/* While the game still loads, and a slot that cannot be read. */
+.start-button:disabled,
+.title-slot:disabled {
   opacity: 0.5;
 }
 
@@ -550,8 +553,9 @@
   padding: 16px;
 }
 
-/* The worn hat and the weapon in use. */
-.backpack-tile[aria-pressed="true"] {
+/* The worn hat and the weapon in use, and the title's selected critter. */
+.backpack-tile[aria-pressed="true"],
+.title-choice[aria-pressed="true"] {
   border-image-source: var(--img-button-pressed);
   border-radius: 14px;
   outline: 4px solid var(--color-cocoa);
@@ -559,7 +563,8 @@
 }
 
 /* Also on a marked tile, whose own outline would hide the browser's. */
-.backpack-tile:focus-visible {
+.backpack-tile:focus-visible,
+.title-choice:focus-visible {
   outline: 4px solid var(--color-deep-water-blue);
   /* Inside the tile, where the scrolling list does not cut it off. */
   outline-offset: -4px;
@@ -601,4 +606,249 @@
   min-height: 20px;
   font-size: 16px;
   line-height: 20px;
+}
+
+/*
+ * The title. The scene behind it has the new critter exactly in the middle, so
+ * the steps to a new critter keep to the top, the bottom and the right edge.
+ */
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* For a window that is lower than a small phone on its side. */
+  overflow-y: auto;
+  touch-action: pan-y;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.title-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 64px;
+  margin: 0 auto;
+  font-size: clamp(20px, 5vw, 32px);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.title-logo {
+  width: 64px;
+  height: 64px;
+  /* Reaches over the border, so that the panel is no higher than the logo. */
+  margin: -16px 0;
+}
+
+/*
+ * A name on a button. It reaches over the border, up to the edge of its drawing,
+ * so that the longest names fit on the narrowest buttons.
+ */
+.title-label {
+  display: block;
+  margin: 0 -10px;
+}
+
+.title-back,
+.title-next {
+  flex: none;
+  display: grid;
+  place-content: center;
+}
+
+.title-arrow {
+  width: 48px;
+  height: 48px;
+}
+
+.title-back .title-arrow {
+  scale: -1 1;
+}
+
+/*
+ * At the right edge, a little above the middle. No button of the name step may
+ * reach this place, because a second tap here would then name the critter and
+ * start the game.
+ */
+.title-next {
+  width: clamp(72px, 25vh, 96px);
+  height: clamp(72px, 25vh, 96px);
+  /* Pushes the choices of the step down to the bottom. */
+  margin: clamp(0px, 50vh - 200px, 240px) 0 auto auto;
+}
+
+.title-next .title-arrow {
+  width: 64px;
+  height: 64px;
+}
+
+/* Continue over the slots, in the middle of what the heading leaves. */
+.title-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+
+.title-continue {
+  width: 100%;
+  max-width: 420px;
+  overflow-wrap: anywhere;
+}
+
+.title-continue-name {
+  display: block;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 40px;
+}
+
+.title-play {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font-size: 26px;
+  line-height: 32px;
+}
+
+.title-play .title-arrow {
+  width: 32px;
+  height: 32px;
+}
+
+.title-slots {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.title-slot {
+  flex: 0 1 160px;
+  min-height: 96px;
+  overflow-wrap: anywhere;
+}
+
+/* v1's plus on an empty slot, which has no picture. */
+.title-plus {
+  display: grid;
+  place-items: center;
+  height: 40px;
+}
+
+.title-plus::before,
+.title-plus::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 32px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-warm-taupe);
+}
+
+.title-plus::after {
+  rotate: 90deg;
+}
+
+.title-species,
+.title-names {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+/* Below the arrow on, which comes after them for the Tab key. */
+.title-species,
+.title-coats {
+  order: 1;
+}
+
+/* Two rows of six, or more rows where six do not fit; 1px is for rounding. */
+.title-species {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(84px, (100% - 5 * 8px - 1px) / 6), 1fr)
+  );
+  /* "Utforskare", the longest name, fits on the narrowest button. */
+  font-size: clamp(14px, 2.4vw, 18px);
+}
+
+/* One row of eight, or more rows where eight do not fit; 1px as above. */
+.title-names {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(72px, (100% - 7 * 8px - 1px) / 8), 1fr)
+  );
+}
+
+.title-coats {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.title-coat {
+  flex: 0 1 96px;
+  height: 96px;
+  display: grid;
+  place-content: center;
+}
+
+/* titleView.ts sets the colours: the coat's fur, in a ring of its outline. */
+.title-swatch {
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  border: 5px solid;
+  border-radius: 50%;
+}
+
+.title-type-name {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  /* Keeps clear of the place that the arrow had on the step before. */
+  max-width: 360px;
+  margin: auto auto 0;
+}
+
+.title-name-field {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 64px;
+  padding: 0 8px;
+  border: 4px solid var(--color-warm-taupe);
+  border-radius: 14px;
+  background: var(--color-white);
+  color: var(--color-cocoa);
+  font: inherit;
+  font-size: 24px;
+  /* Safari takes no typing in a field that cannot be selected. */
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.title-confirm {
+  flex: none;
+  min-width: 100px;
+  font-size: 24px;
 }

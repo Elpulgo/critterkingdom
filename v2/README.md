@@ -600,6 +600,7 @@ buttons goes through to the canvas.
 | [`src/rules/ui/hudLayout.ts`](src/rules/ui/hudLayout.ts) | Works out where each part of the HUD goes                                                 |
 | [`src/ui/screens.ts`](src/ui/screens.ts)                 | Shows and hides screens                                                                   |
 | [`src/ui/fadeView.ts`](src/ui/fadeView.ts)               | Makes the cover for the fade between maps                                                 |
+| [`src/ui/titleView.ts`](src/ui/titleView.ts)             | Makes the [title](#the-titles-view)                                                       |
 | [`src/ui/parts.ts`](src/ui/parts.ts)                     | Makes buttons, and finds the pictures of icons and portraits, for the HUD and the screens |
 
 `main.ts` connects them. The joystick and the debug overlay are not in the
@@ -1060,6 +1061,15 @@ in the species and coat that `setPreview()` is given. The camera of
 [`titleCamera.ts`](src/render/title/titleCamera.ts) drifts round a closed path in
 `DRIFT_PERIOD_SECONDS` and keeps looking at the critter. It looks less steeply down than the
 game's camera, so the sky shows over the village. Nothing in the game uses the scene yet.
+
+### The title's view
+
+[`src/ui/titleView.ts`](src/ui/titleView.ts) draws the title's buttons in HTML, as a
+[screen](#screens): Continue and the save slots, and the steps to a new critter. `show()`
+draws the screen that the [`Title`](src/rules/title/title.ts) is on. A tap is only reported,
+so the caller passes it on to the `Title` and calls `show()` again. The steps to a new
+critter leave the middle free for the critter of the [scene](#the-titles-scene). Nothing in
+the game uses the view yet.
 
 ## Performance budget
 
