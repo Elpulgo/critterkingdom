@@ -27,7 +27,7 @@ export class PointerWalk {
    * Turns the commands of one tick into where the player walks. Call it on every
    * tick, before the player's update.
    *
-   * A direction ends every walk. A press on a villager, critter or item walks
+   * A direction ends every walk. A press on a villager, critter, item or pot walks
    * straight to it, also after the pointer lets go. Any other press walks around
    * the solid cells of grid to the point, clamped to area, and follows the
    * pointer while it is held.

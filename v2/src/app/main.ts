@@ -14,6 +14,7 @@ import {
   type ItemSprites,
 } from "../render/world/itemSprites";
 import { createMapScene } from "../render/world/mapScene";
+import { type Drop, parsePotDrops } from "../rules/combat/drops";
 import type { TimeOfDay } from "../rules/critter/species";
 import { Vec } from "../rules/geom/geom";
 import { createAtlas, type Here } from "../rules/guide/guide";
@@ -100,6 +101,7 @@ try {
           talkContent,
           quests,
           itemCatalog,
+          potDrops,
           loader,
           settings,
           saving,
@@ -118,16 +120,18 @@ try {
     storageManager: navigator.storage,
   });
   const map = await loadMap(loader, saving.start.map);
-  const [models, talkContent, quests, itemCatalog] = await Promise.all([
-    loadModels(loader, map),
-    loadTalkContent(
-      loader,
-      map.npcs.map(({ id }) => id),
-      settings.lang,
-    ),
-    loadQuests(loader),
-    loadItemCatalog(loader),
-  ]);
+  const [models, talkContent, quests, itemCatalog, potDrops] =
+    await Promise.all([
+      loadModels(loader, map),
+      loadTalkContent(
+        loader,
+        map.npcs.map(({ id }) => id),
+        settings.lang,
+      ),
+      loadQuests(loader),
+      loadItemCatalog(loader),
+      loader.loadJson("data/pots.json").then(parsePotDrops),
+    ]);
   const itemSprites = await createItemSprites(
     map,
     itemCatalog,
@@ -185,6 +189,7 @@ function showMap(
   { dialogues, warnings }: TalkContent,
   quests: readonly Quest[],
   itemCatalog: ItemCatalog,
+  potDrops: readonly Drop[],
   loader: AssetLoader<Texture, unknown>,
   settings: Settings,
   saving: Saving,
@@ -203,6 +208,7 @@ function showMap(
     start: saving.start.position,
     demoWalk: settings.demoWalk,
     items,
+    potDrops,
   });
   const whereabouts = (): Place => ({
     map: saving.start.map,

@@ -150,19 +150,20 @@ This is what works now of the controls in [`docs/PLAN.md`](../docs/PLAN.md), §3
   `npm run dev -- --host` opened on the tablet.
 
 **Paw** [talks](#talking) to a villager in front of the critter. With no villager
-there it picks up the item in front, and with no item either it swings the stick the
-way the critter faces. No swing is drawn yet: the critter only stands still for a
-quarter of a second. **Backpack** does nothing
+there it picks up the item in front, with no item either it lifts the pot in front, and
+with no pot either it swings the stick the way the critter faces. No swing is drawn yet:
+the critter only stands still for a quarter of a second. **Backpack** does nothing
 yet, because there is no backpack screen (#136). With [`?debug`](#settings-in-the-url)
 the debug overlay counts the presses of both.
 
 Tapping a villager walks the fox straight up to it, and the two start to talk when
-the fox gets there. A tapped item is picked up in the same way; the fox also picks up
-every item it walks over. The items of a [quest](#quests) are only there while the
-quest is active. If a wall stops the fox on the way, nothing happens. Critters can be
-tapped in the rules too, but the game has none of them on the map yet: `tapTargets` in
-[`src/app/actors.ts`](src/app/actors.ts) holds only the villagers and the items. A
-tapped enemy counts as the ground under the tap until #137.
+the fox gets there. A tapped item is picked up and a tapped pot is lifted in the same
+way; the fox also picks up every item it walks over, and whatever a pot left behind.
+The items of a [quest](#quests) are only there while the quest is active. If a wall
+stops the fox on the way, nothing happens. Critters can be tapped in the rules too,
+but the game has none of them on the map yet: `tapTargets` in
+[`src/app/actors.ts`](src/app/actors.ts) holds only the villagers, the pots and the
+items. A tapped enemy counts as the ground under the tap until #137.
 
 ### Which device wins
 
