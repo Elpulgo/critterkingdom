@@ -1192,6 +1192,11 @@ memory test, characters test and art spike pages have no such button.
   `?map=meadow`.
 - A [pot](#pots) in `?map=testroom` and `?map=glow_cave` can be lifted with paw and with a
   tap. The pot and its shadow disappear together, and what it left is easy to see.
+- The [effects of a fight](#the-effects-of-a-fight) in `?map=testroom` and `?map=meadow`
+  are easy to see on the tablet: the arc of a swing in each direction, the sparks of a
+  hit, the poof of a defeated enemy and the spores of a mushroom. No body hides them, the
+  first poof does not make the picture stutter, and what an enemy dropped lies where it
+  stood.
 - The dialogue box looks right on a phone and on the tablet, in portrait and landscape,
   also with two choices.
 - On the tablet, nothing scrolls, zooms or opens a long-press menu on the canvas:
