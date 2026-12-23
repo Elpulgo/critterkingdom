@@ -11,10 +11,11 @@ You pick up items, solve [puzzles](#puzzle-pieces), lift [pots](#pots), [fight](
 grumpy enemies with a stick, wear and use what is in your [backpack](#the-backpack), and
 hang [stickers on the walls](#stickers-on-the-walls) of your house. [Wild
 critters](#wild-critters-and-the-sticker-book) hop about on the maps: you befriend them
-with a snack, collect them in the Sticker Book and have one of them follow you. A sleep in
-the bed turns [day into night](#day-and-night) and back. The game [saves](#saves) on the
-way, and continues from there when you open it again. A deployed build can be [installed
-and played offline](#installing-and-offline-play).
+with a snack in [Snack Time](#snack-time), play [Follow the Bounce](#follow-the-bounce)
+with those you know already, collect them in the Sticker Book and have one of them follow
+you. A sleep in the bed turns [day into night](#day-and-night) and back. The game
+[saves](#saves) on the way, and continues from there when you open it again. A deployed
+build can be [installed and played offline](#installing-and-offline-play).
 
 Four pages for developers stand beside the game: the [test page](#the-test-page) shows
 the asset loader at work, the [memory test page](#the-memory-test-page) checks that
@@ -617,7 +618,8 @@ This side quest needs [the night](#day-and-night), a [wild critter](#befriending
    opens.
 
 The arrow shows only for the last step, when it leads to Pip. A player who befriended a
-firefly before accepting the quest has to meet one again.
+firefly before accepting the quest has to meet one again and win [Follow the
+Bounce](#follow-the-bounce).
 
 ### Picking up items
 
@@ -890,7 +892,7 @@ and one for [the Sticker Book](#the-sticker-book).
 
 **It opens** with the backpack button on the [HUD](#the-hud), Esc or Tab, or Start or Y on
 a gamepad. It always opens on the things the player holds. It does not open over a
-conversation, a celebration or a [snack choice](#befriending).
+conversation, a celebration or a [mini-game](#befriending).
 
 **It closes** with its close button, Esc, or a tap outside the panel. Tab does not close
 it, but moves between the buttons as on any web page. A gamepad can open the backpack, but
@@ -914,8 +916,8 @@ The worn hat and the weapon in use look pressed and say "På dig" and "Används"
 
 Only the [fight pauses](#while-a-screen-is-open) behind the backpack. A walk that began
 before it opened goes on, and what the critter picks up on the way shows among the tiles.
-When the walk ends at a villager, no conversation starts, and at a wild critter no snack
-choice opens.
+When the walk ends at a villager, no conversation starts, and at a wild critter no
+mini-game opens.
 
 ### The weapon in use
 
@@ -959,6 +961,7 @@ backpack has no tabs.
 
 Wild critters hop about on some of the maps. The player befriends one with the snack it
 likes, finds it in the Sticker Book from then on, and can have it follow their own critter.
+A critter of a species that is befriended already plays Follow the Bounce instead.
 
 ### Where critters appear
 
@@ -1005,34 +1008,55 @@ The player **meets** a wild critter in one of two ways:
 - with a tap on it. The player's critter walks up to it, also when it hops on in the
   meantime. If it is gone by then, nothing happens.
 
-A **snack choice** then opens, with the critter's name, three snacks and a dot for each try.
-One of the three is the snack that the species likes. The player does not have to hold any
-of them, and giving one takes nothing from the [backpack](#the-backpack).
+A mini-game then opens: [Snack Time](#snack-time) for a species that is not befriended yet,
+and [Follow the Bounce](#follow-the-bounce) for one that is. Neither opens over another
+screen, such as the backpack. The rules and the times of both are v1's, but only the
+[fight pauses](#while-a-screen-is-open) behind them, where v1 pauses the whole world.
 
-- **The right snack** closes the choice and befriends the critter: a heart shows over it for
-  a second, and its sticker is in the [Sticker Book](#the-sticker-book).
-- **A wrong snack** uses up a dot, and the player tries again.
-- **The third wrong snack** closes the choice, and the critter hops off: it is gone from the
-  map.
+Both are played with a tap, or with a direction and paw: left and right move a highlight
+one step at a time, starting in the middle, and paw picks what is highlighted. Holding a
+direction moves it only once. A tap beside the snacks or the flowers does nothing.
 
-The choice has no close button and does not listen to Esc. It does not open over another
-screen, such as the backpack.
+**Both are silent until #143.** The rules already tell which sound plays when, by v1's
+names, to the `sounds` that `createBefriender` can take. `main.ts` passes none yet.
 
-**A critter of a species that is already befriended** opens no choice. It gets its heart at
-once. That gives no second sticker, but it counts for a [quest](#quests) whose current step
-is to befriend that species.
+#### Snack Time
 
-**This is a stand-in until #141**, which brings the look and the sounds of Snack Time, and
-the game Follow the Bounce for critters that are befriended already. Both have their place
-in [`befriend.ts`](src/app/befriend.ts):
+The screen shows the critter's name, a dot for each of the three tries, and three snacks.
+One of them is the snack that the species likes. The player does not have to hold any of
+them, and giving one takes nothing from the [backpack](#the-backpack).
 
-- **Snack Time** replaces the `view` that `main.ts` passes to `createBefriender`. A
-  `BefriendView` has three methods: `open(choice)` shows the snacks, `giggle(triesLeft)`
-  tells of a wrong one, and `close(outcome)` ends the choice with `befriended` or
-  `hopped_off`. The view calls `choice.offer(snackId)` for the snack that the player picks,
-  and knows nothing of the rules.
-- **Follow the Bounce** goes into `meetAgain`, the branch for a species that is already
-  befriended. It befriends the critter again when the game is won.
+- **The right snack** befriends the critter at once: its sticker is in the [Sticker
+  Book](#the-sticker-book), and it counts for a [quest](#quests) whose current step is to
+  befriend that species. Hearts rise from the snack for 1.5 seconds. Then the screen closes,
+  and a heart shows over the critter for a second.
+- **A wrong snack** uses up a dot and wobbles for 0.8 seconds. The player can do nothing
+  meanwhile, and then picks again from all three.
+- **The third wrong snack** wobbles for 1.5 seconds. Then the screen closes, and the critter
+  hops off: it is gone from the map.
+
+There is no way to leave Snack Time: it has no close button, and Esc does nothing.
+
+#### Follow the Bounce
+
+The screen shows the critter's name and three flowers: red, yellow and blue.
+
+1. After half a second the flowers bounce one at a time, in an order of three steps that is
+   drawn at random for each round. The same flower can come more than once. Each bounce
+   takes 0.6 seconds, with 0.25 seconds between two, so it is the player's turn after 2.8
+   seconds. Taps, directions and paw do nothing until then.
+2. The player presses the flowers in the same order, with no time limit. A flower that is
+   pressed right bounces for 0.4 seconds, and the next one can be pressed meanwhile.
+
+- **The third right flower in a row** wins, and befriends the critter again at once. That
+  gives no second sticker, but it counts for a quest just as the right snack does. Hearts
+  rise for 1.5 seconds. Then the screen closes, and a heart shows over the critter for a
+  second.
+- **A wrong flower** costs nothing. It sways for 0.8 seconds, and then the same order is
+  shown again from the beginning, as many times as it takes.
+- **Esc, Tab, or Start or Y on a gamepad** leaves at any time before the win. That changes
+  nothing: the critter stays on the map, and the backpack does not open. As in v1, there is
+  no way to leave with a finger or the mouse.
 
 ### The companion
 
@@ -1070,23 +1094,29 @@ The stickers of quests and bosses neither show nor count here; the
 | Where                                                              | What it does                                                                                 |
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
 | [`src/rules/critter/`](src/rules/critter)                          | The species, their conditions, the spawner that fills the zones, and the rules of Snack Time |
+| [`src/rules/minigame/`](src/rules/minigame)                        | A round of each mini-game, with its times, and the rules of Follow the Bounce                |
 | [`src/rules/entity/wild.ts`](src/rules/entity/wild.ts)             | How a wild critter rests, hops and notices the player                                        |
 | [`src/rules/entity/follower.ts`](src/rules/entity/follower.ts)     | How the companion follows                                                                    |
 | [`src/rules/ui/stickerBook.ts`](src/rules/ui/stickerBook.ts)       | What the Sticker Book shows, and what a silhouette hides                                     |
 | [`src/app/speciesList.ts`](src/app/speciesList.ts)                 | Loads `critters.json`                                                                        |
 | [`src/app/wildlife.ts`](src/app/wildlife.ts)                       | The wild critters of one map: puts them in their zones, moves them, cheers and removes them  |
 | [`src/app/actors.ts`](src/app/actors.ts)                           | Tells which critter paw or a tap meets                                                       |
-| [`src/app/befriend.ts`](src/app/befriend.ts)                       | The befriender: runs the snack choice, and befriends the critter or has it hop off           |
+| [`src/app/befriend.ts`](src/app/befriend.ts)                       | The befriender: opens the right mini-game, runs it once per tick, and applies how it ends    |
 | [`src/app/companion.ts`](src/app/companion.ts)                     | The companion on one map                                                                     |
 | [`src/app/stickerBook.ts`](src/app/stickerBook.ts)                 | Opens the Sticker Book, and passes the choice of a companion on to the session               |
-| [`src/ui/snackView.ts`](src/ui/snackView.ts)                       | Draws the stand-in snack choice in HTML                                                      |
+| [`src/ui/snackView.ts`](src/ui/snackView.ts)                       | Draws Snack Time in HTML, and takes the taps                                                 |
+| [`src/ui/bounceView.ts`](src/ui/bounceView.ts)                     | Draws Follow the Bounce in HTML, and takes the taps                                          |
 | [`src/ui/stickerBookView.ts`](src/ui/stickerBookView.ts)           | Draws the Sticker Book in HTML                                                               |
 | [`src/ui/habitatIcons.ts`](src/ui/habitatIcons.ts)                 | Draws the habitats' icons                                                                    |
 | [`src/render/world/wildModels.ts`](src/render/world/wildModels.ts) | Shows the models of the critters and the companion, with the heart and the sparkle           |
 
-`main.ts` connects them. The [session](src/rules/session/session.ts) keeps who is befriended
-and who follows, with `befriend`, `setCompanion` and `clearCompanion`. The Sticker Book does
-not know what opens it, so another screen could show it too.
+`main.ts` connects them. The two views only show how a round stands and tell what was
+tapped, and [`ui.css`](src/ui/ui.css) animates them. The lengths of the animations there
+repeat the times in `src/rules/minigame/`, so change both together.
+
+The [session](src/rules/session/session.ts) keeps who is befriended and who follows, with
+`befriend`, `setCompanion` and `clearCompanion`. The Sticker Book does not know what opens
+it, so another screen could show it too.
 
 [`befriendPlay.test.ts`](src/app/befriendPlay.test.ts) plays from the bed to a firefly that
 follows the player's critter, with the real map and data files.
@@ -1189,8 +1219,9 @@ petals: 320 by 568, 568 by 320, 768 by 1024 and 1024 by 768.
 `MIN_TOUCH_TARGET` in `hudLayout.ts`, and add the part to the check in
 `hudLayout.test.ts`. The `.button` class sees to it for a button elsewhere.
 `backpackStyle.test.ts` checks the sizes in `ui.css` for the [backpack](#the-backpack),
-whose tiles are at least 96 by 96. Nothing checks other elements, such as those of the
-Sticker Book and the snack choice, so give those the size yourself.
+whose tiles are at least 96 by 96, and `snackView.test.ts` and `bounceView.test.ts` do so
+for the snacks and the flowers of the [mini-games](#befriending). Nothing checks other
+elements, such as those of the Sticker Book, so give those the size yourself.
 
 ### Screens
 
@@ -1209,9 +1240,9 @@ screens.hide();
 screens so far are the [title](#the-title) and the progress bar before it, the [start
 button](#the-start-button), the box in which a villager [talks](#talking), the
 [celebration](#the-celebration) of a finished quest, the [backpack](#the-backpack), the
-[snack choice](#befriending) for a wild critter, the [settings](#the-settings-screen), the
-picker of the [age preset](#the-age-preset), the [sticker picker](#the-sticker-picker), and
-the message for a browser [without WebGL](#the-title). The [Sticker
+two [mini-games](#befriending) with a wild critter, the [settings](#the-settings-screen),
+the picker of the [age preset](#the-age-preset), the [sticker picker](#the-sticker-picker),
+and the message for a browser [without WebGL](#the-title). The [Sticker
 Book](#the-sticker-book) is no screen of its own, but a page of the backpack.
 
 #### While a screen is open
@@ -1229,9 +1260,9 @@ game runs yet.
   does not close a screen on Esc; a screen has to listen for that itself, as the backpack,
   the settings and the sticker picker do with `closeOnEscape`. A walking key first pressed
   while the screen is open has to be pressed again after it closes. A
-  [conversation](#talking) and a celebration are the exceptions: the game keeps its keys
-  there, because paw goes on in both and the arrows pick an answer. `worldHasInput` in
-  `main.ts` decides this.
+  [conversation](#talking), a celebration and the [mini-games](#befriending) are the
+  exceptions: the game keeps its keys there, because paw works in all of them and the
+  arrows pick an answer, a snack or a flower. `worldHasInput` in `main.ts` decides this.
 - **Only the fight pauses.** The enemies stand still and nothing can hurt the critter. The
   villagers and the wild critters go on, and so does a critter on its way to a spot that was
   tapped before the screen opened. The picker of the [age preset](#the-age-preset) is the
@@ -2047,11 +2078,17 @@ and art spike pages have neither.
   [save from v1](#saves-from-v1) has them so far.
 - With `?map=meadow`, [wild critters](#wild-critters-and-the-sticker-book) hop about, and
   stop to look at your critter when it comes near. A tap on one walks your critter up to
-  it, also while it hops, and opens the snack choice. The right snack leaves a heart over
-  it, and after three wrong ones it is gone. A rare one, such as the squirrel, sparkles.
-- The snack choice and [the Sticker Book](#the-sticker-book) look right on a phone and on
-  the tablet, in portrait and landscape. A finger scrolls the stickers without opening
-  one.
+  it, also while it hops, and opens [Snack Time](#snack-time). The right snack leaves a
+  heart over it, and after three wrong ones it is gone. A rare one, such as the squirrel,
+  sparkles.
+- A tap on a critter of a species that is befriended already opens [Follow the
+  Bounce](#follow-the-bounce). It is easy to see which flower bounces, also when the same
+  one comes twice in a row. Win it, press a wrong flower, and leave it with Esc.
+- Both mini-games can be played with taps only, with the keyboard only and with a gamepad
+  only, and it is easy to see what is highlighted.
+- Both mini-games and [the Sticker Book](#the-sticker-book) look right on a phone and on the
+  tablet, in portrait and landscape. The wobbles, the bounces and the hearts are smooth. A
+  finger scrolls the stickers without opening one.
 - A critter that is asked to follow walks behind yours, also on the next map and after a
   reload.
 - [The night](#day-and-night) looks right on the tablet, in the village, the meadow and the
@@ -2742,23 +2779,23 @@ what goes into the state.
 
 ## Folder layout
 
-| Folder                | What belongs there                                                                                                                                                                          |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/rules/`          | The rules of the game, as plain TypeScript that can be tested without a page                                                                                                                |
-| `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                                                                                                                                   |
-| `src/render/world/`   | The [3D world](#the-3d-world) of a map, and the models of its [wild critters](#wild-critters-and-the-sticker-book)                                                                          |
-| `src/render/title/`   | The 3D [scene](#the-titles-scene) behind the title                                                                                                                                          |
-| `src/render/sprites/` | The flat pictures of items, stickers, emotes and effects                                                                                                                                    |
-| `src/render/models/`  | The 3D models of the [characters](#characters)                                                                                                                                              |
-| `src/ui/`             | [UI layer](#the-ui-layer): HUD, screens such as the [title](#the-title) and the [snack choice](#befriending), [Sticker Book](#the-sticker-book), joystick, debug overlay, and `fadeView.ts` |
-| `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)                                                                                                                            |
-| `src/app/`            | The entry point, `main.ts`, and what it connects, such as `titleFlow.ts`, `stage.ts`, `travel.ts`, `wildlife.ts`, `fight.ts`, `befriend.ts`, `companion.ts` and `dayNight.ts`               |
-| `src/app/input/`      | Listening to the page for the [controls](#controls)                                                                                                                                         |
-| `src/app/save/`       | Keeping [saves](#saves) in the browser, and when the game saves                                                                                                                             |
-| `src/sw/`             | The [service worker](#installing-and-offline-play) that stores the game for offline play                                                                                                    |
-| `tools/`              | Scripts for development that are not part of the game                                                                                                                                       |
-| `tools/content/`      | Reading and checking the [content data](#content-data) in the tests                                                                                                                         |
-| `tools/pwa/`          | The Vite plugin that makes the build [installable](#installing-and-offline-play)                                                                                                            |
+| Folder                | What belongs there                                                                                                                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/rules/`          | The rules of the game, as plain TypeScript that can be tested without a page                                                                                                              |
+| `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                                                                                                                                 |
+| `src/render/world/`   | The [3D world](#the-3d-world) of a map, and the models of its [wild critters](#wild-critters-and-the-sticker-book)                                                                        |
+| `src/render/title/`   | The 3D [scene](#the-titles-scene) behind the title                                                                                                                                        |
+| `src/render/sprites/` | The flat pictures of items, stickers, emotes and effects                                                                                                                                  |
+| `src/render/models/`  | The 3D models of the [characters](#characters)                                                                                                                                            |
+| `src/ui/`             | [UI layer](#the-ui-layer): HUD, screens such as the [title](#the-title) and the [mini-games](#befriending), [Sticker Book](#the-sticker-book), joystick, debug overlay, and `fadeView.ts` |
+| `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)                                                                                                                          |
+| `src/app/`            | The entry point, `main.ts`, and what it connects, such as `titleFlow.ts`, `stage.ts`, `travel.ts`, `wildlife.ts`, `fight.ts`, `befriend.ts`, `companion.ts` and `dayNight.ts`             |
+| `src/app/input/`      | Listening to the page for the [controls](#controls)                                                                                                                                       |
+| `src/app/save/`       | Keeping [saves](#saves) in the browser, and when the game saves                                                                                                                           |
+| `src/sw/`             | The [service worker](#installing-and-offline-play) that stores the game for offline play                                                                                                  |
+| `tools/`              | Scripts for development that are not part of the game                                                                                                                                     |
+| `tools/content/`      | Reading and checking the [content data](#content-data) in the tests                                                                                                                       |
+| `tools/pwa/`          | The Vite plugin that makes the build [installable](#installing-and-offline-play)                                                                                                          |
 
 **`src/rules/` must not import three.js or anything from `src/render/`,
 `src/ui/`, `src/app/` or `src/assets/`, and must not touch the DOM.** The other
@@ -2788,6 +2825,7 @@ also the slot loading of [`cmd/game/load.go`](../cmd/game/load.go).
 | `inventory/`           | The item catalog, and what the player carries                                                                                                                               |
 | `combat/`              | [Fights](#fights): enemies, petals, weapons, effects, and what pots and bosses give                                                                                         |
 | `critter/`             | The critter species, when and where they [appear](#where-critters-appear), and Snack Time                                                                                   |
+| `minigame/`            | A round of [Snack Time](#snack-time) and of [Follow the Bounce](#follow-the-bounce), and the rules of the latter                                                            |
 | `puzzle/`              | The order in which the steps of a [puzzle](#puzzle-pieces) solve it                                                                                                         |
 | `quest/`               | The [quests](#quests), and where each one stands                                                                                                                            |
 | `guide/`               | The place on the map that a quest step leads to                                                                                                                             |
