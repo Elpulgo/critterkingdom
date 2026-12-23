@@ -10,7 +10,10 @@ import type { Rng } from "../rules/random";
 import { type Board, type BoardStart, createBoard } from "../rules/world/board";
 import { type Cell, cellRange, type Grid } from "../rules/world/collision";
 import type { ItemSpawn } from "../rules/world/markers";
+import { pieceInFront } from "../rules/world/pieceInFront";
 import { PointerWalk } from "../rules/world/pointerWalk";
+import { PushHold } from "../rules/world/pushHold";
+import type { PuzzlePiece } from "../rules/world/puzzle";
 import { standingCell, standNear } from "../rules/world/route";
 import { toWorld, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
@@ -37,17 +40,19 @@ export interface Actors {
   readonly tapTargets: readonly TapTarget[];
   /**
    * The villager that paw would talk to now, right in front of the critter.
-   * Without one, paw picks up the item in front, or else swings the stick. The
-   * demo walk hears no paw, so it never has one.
+   * Without one, paw picks up the item in front, or else acts on the puzzle piece
+   * in front, or else swings the stick. The demo walk hears no paw, so it never
+   * has one.
    */
   pawTarget(): TapTarget | undefined;
   /**
-   * Runs one tick, in which the critter does what the player asks for, presses
-   * the step tile of a cell that it enters, and picks up every shown item that it
-   * then stands on, in the order of the map. Shallow water opens at the end of the
-   * tick in which the critter can wade for the first time. Returns the id of the
-   * villager that it starts to talk to on this tick, by paw or by arriving at the
-   * villager that was tapped.
+   * Runs one tick, in which the critter does what the player asks for, pushes a
+   * block that it has leaned on for PUSH_HOLD seconds, presses the step tile of a
+   * cell that it enters, and picks up every shown item that it then stands on, in
+   * the order of the map. Shallow water opens at the end of the tick in which the
+   * critter can wade for the first time. Returns the id of the villager that it
+   * starts to talk to on this tick, by paw or by arriving at the villager that was
+   * tapped.
    */
   update(dtSeconds: number, commands: Commands): string | undefined;
   /**
@@ -114,7 +119,8 @@ export interface ActorsOptions {
   readonly items?: ActorItems;
   /**
    * Without it, every puzzle piece starts as the map has it, nobody hears of a
-   * solved puzzle and the critter never wades.
+   * solved puzzle, and the critter never wades, opens a key door or cuts a
+   * bramble.
    */
   readonly pieces?: ActorPieces;
 }
@@ -206,8 +212,18 @@ export function createActors(
     }
   }
 
+  const pointerWalk = new PointerWalk({ awaitRelease });
+  const pushHold = new PushHold();
+
+  /** Leads the critter's walk along the walls as they are now. */
+  function replanWalk() {
+    pointerWalk.replan(player, walls);
+  }
+
+  /** Tells of the puzzles that are solved now, whose doors have opened. */
   function reportSolved() {
     for (const puzzle of board.takeSolved()) {
+      replanWalk();
       pieces?.onSolved(puzzle);
     }
   }
@@ -219,6 +235,14 @@ export function createActors(
     const cell = standingCell(walls, player.pos);
     if (cell.col !== before.col || cell.row !== before.row) {
       board.step(cell);
+    }
+  }
+
+  /** Pushes the block that the player has the critter lean on for long enough. */
+  function pushByWalking(dtSeconds: number, commands: Commands) {
+    const steering = pointerWalk.steering(player, commands, walls, mapArea);
+    if (pushHold.update(dtSeconds, player, steering, board)) {
+      replanWalk();
     }
   }
 
@@ -261,10 +285,31 @@ export function createActors(
     return picked === undefined ? undefined : candidates[picked].spawn;
   }
 
-  const pointerWalk = new PointerWalk({ awaitRelease });
   /**
-   * Lets the critter walk, talk, pick up an item or swing as the player asks
-   * for, and returns the villager that it starts to talk to.
+   * Pushes the block, lights the mushroom, opens the key door or cuts the
+   * bramble, if the piece can react and the critter has what that takes.
+   */
+  function pawAt({ kind, objectId }: PuzzlePiece) {
+    const cell = board.blockCell(objectId);
+    if (cell) {
+      if (board.push(cell, player.facing)) {
+        replanWalk();
+      }
+    } else if (kind === "mushroom") {
+      board.light(objectId);
+    } else if (kind === "door") {
+      if (pieces?.unlockDoor(objectId) && board.unlock(objectId)) {
+        replanWalk();
+      }
+    } else if (pieces?.holds("cut_bramble") && board.cut(objectId)) {
+      replanWalk();
+      pieces.onBrambleCut(objectId);
+    }
+  }
+
+  /**
+   * Lets the critter walk, talk, pick up an item, act on a puzzle piece or swing
+   * as the player asks for, and returns the villager that it starts to talk to.
    */
   function obey(commands: Commands): TapTarget | undefined {
     const reached = pointerWalk.steer(player, commands, walls, mapArea);
@@ -285,6 +330,11 @@ export function createActors(
     const item = itemInFront();
     if (item) {
       pickUp(item);
+      return undefined;
+    }
+    const piece = pieceInFront(map.puzzles, board, player.pos, player.facing);
+    if (piece) {
+      pawAt(piece);
     } else {
       // Along the way the critter faces.
       player.swing(NOWHERE);
@@ -311,12 +361,16 @@ export function createActors(
         move = commands.move;
       }
       player.update(dtSeconds, move, mapArea);
+      if (!demoWalk) {
+        pushByWalking(dtSeconds, commands);
+      }
       stepFrom(cell);
       reportSolved();
       villagers.forEach((villager) => villager.update(dtSeconds, player.pos));
       pickUpUnderfoot();
       if (!board.wading() && pieces?.holds("wade")) {
         board.wade();
+        replanWalk();
       }
       return talkTo?.id;
     },

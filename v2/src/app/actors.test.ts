@@ -301,9 +301,9 @@ function itemAt(
 }
 
 /**
- * A new session that knows berries, planks and boots to wade in, and the quest
- * "pie" for a berry and a plank, in that order. It keeps the items and the
- * puzzle pieces of the field.
+ * A new session that knows berries, planks, boots to wade in, snippers to cut
+ * with and keys, and the quest "pie" for a berry and a plank, in that order. It
+ * keeps the items and the puzzle pieces of the field.
  */
 function newSession() {
   const item = (id: string) => ({ id, name: { en: id, sv: id }, icon: id });
@@ -312,6 +312,8 @@ function newSession() {
     item("berry"),
     item("plank"),
     { ...item("boots"), ability: "wade" },
+    { ...item("snippers"), ability: "cut_bramble" },
+    item("key"),
   ]);
   const session = createSession(
     [parseQuest({ id: "pie", steps: [collect("berry"), collect("plank")] })],
@@ -523,4 +525,293 @@ it("stops the fox at shallow water until it holds an item to wade with", () => {
   // With the boots it can also start in the water, as in a saved game.
   const start = new Vec(5.5, 5.5);
   expect(createActors(map, rng, { start, pieces }).player.pos).toEqual(start);
+});
+
+const UP: Commands = { ...NO_COMMANDS, move: new Vec(0, -1) };
+const DOWN: Commands = { ...NO_COMMANDS, move: new Vec(0, 1) };
+
+/** Holds the pointer on the ground at (x, y). */
+function holdAt(x: number, y: number): Commands {
+  return { ...NO_COMMANDS, pointer: { point: new Vec(x, y) } };
+}
+
+/** The fox stands flush against the left side of the cell (4, 5). */
+const BESIDE_BLOCK = spawnAt(3.625, 5.8125);
+const BLOCK = 11;
+const block = pieceAt(BLOCK, "push_block", [4, 5]);
+
+it("pushes a block onto its switch and opens the door when the fox leans on it for 0.3 seconds", () => {
+  const { session, pieces } = newSession();
+  const map = field([
+    BESIDE_BLOCK,
+    pieceAt(BLOCK, "push_block", [4, 5], { puzzle: "blocks" }),
+    pieceAt(12, "flower_switch", [5, 5], { puzzle: "blocks" }),
+    pieceAt(13, "door", [8, 5], { puzzle: "blocks" }),
+  ]);
+  const actors = createActors(map, rng, { pieces });
+
+  run(actors, 17, RIGHT);
+  expect(actors.board.blockCell(BLOCK)).toEqual({ col: 4, row: 5 });
+  expect(actors.board.doorOpen(13)).toBe(false);
+
+  run(actors, 1, RIGHT);
+  expect(actors.board.blockCell(BLOCK)).toEqual({ col: 5, row: 5 });
+  expect(actors.board.doorOpen(13)).toBe(true);
+  expect(session.puzzleSolved({ map: "field", id: "blocks" })).toBe(true);
+});
+
+it.each([
+  { name: "lets go for a moment", between: NO_COMMANDS },
+  { name: "walks along the block for a moment", between: DOWN },
+])("starts the 0.3 seconds over when the fox $name", ({ between }) => {
+  const actors = createActors(field([BESIDE_BLOCK, block]), rng);
+
+  run(actors, 10, RIGHT);
+  run(actors, 1, between);
+  run(actors, 10, RIGHT);
+
+  expect(actors.board.blockCell(BLOCK)).toEqual({ col: 4, row: 5 });
+});
+
+it("starts the 0.3 seconds over when the fox turns to another block", () => {
+  // In the corner between a block on its right and one below it.
+  const map = field([
+    spawnAt(3.625, 6),
+    block,
+    pieceAt(12, "push_block", [3, 6]),
+  ]);
+  const { board, ...actors } = createActors(map, rng);
+
+  run({ board, ...actors }, 10, RIGHT);
+  run({ board, ...actors }, 10, DOWN);
+
+  expect([BLOCK, 12].map(board.blockCell)).toEqual([
+    { col: 4, row: 5 },
+    { col: 3, row: 6 },
+  ]);
+});
+
+it("does not push a block that the fox only slides along", () => {
+  const map = field([spawnAt(3.625, 5.2), block]);
+  const actors = createActors(map, rng);
+
+  // One tick to face the block, and a third of a second alongside it.
+  run(actors, 1, RIGHT);
+  run(actors, 20, { ...NO_COMMANDS, move: new Vec(1, 1).normalized() });
+
+  expect(actors.player.facing).toBe("right");
+  expect(actors.board.blockCell(BLOCK)).toEqual({ col: 4, row: 5 });
+});
+
+it("pushes no block while something else stops the fox too", () => {
+  // The feet box reaches from the row of the block into that of the mushroom.
+  const map = field([
+    spawnAt(3.625, 6.25),
+    block,
+    pieceAt(12, "mushroom", [4, 6], {
+      puzzle: "lights",
+      order: 1,
+      colour: "red",
+    }),
+  ]);
+  const actors = createActors(map, rng);
+
+  run(actors, 60, RIGHT);
+
+  expect(actors.board.blockCell(BLOCK)).toEqual({ col: 4, row: 5 });
+});
+
+/** Shallow water along both sides of the row or the column of the cell (4, 5). */
+const ALONG_ROW = [
+  pieceAt(21, "shallow_water", [0, 4], {}, { cols: 10 }),
+  pieceAt(22, "shallow_water", [0, 6], {}, { cols: 10 }),
+];
+const ALONG_COLUMN = [
+  pieceAt(21, "shallow_water", [3, 0], {}, { rows: 10 }),
+  pieceAt(22, "shallow_water", [5, 0], {}, { rows: 10 }),
+];
+
+it.each([
+  { way: "right", water: ALONG_ROW, spot: [3.5, 5.8125], to: [5, 5] },
+  { way: "left", water: ALONG_ROW, spot: [5.5, 5.8125], to: [3, 5] },
+  { way: "down", water: ALONG_COLUMN, spot: [4.5, 4.8125], to: [4, 6] },
+  { way: "up", water: ALONG_COLUMN, spot: [4.5, 6.8125], to: [4, 4] },
+])(
+  "pushes a block $way in a passage while the pointer is held on it",
+  ({ water, spot: [x, y], to: [col, row] }) => {
+    // It starts where the walk to the block ends: in the middle of the cell next
+    // to it, a little short of it.
+    const map = field([spawnAt(x, y), block, ...water]);
+    const actors = createActors(map, rng);
+
+    run(actors, 17, holdAt(4.5, 5.5));
+    expect(actors.board.blockCell(BLOCK)).toEqual({ col: 4, row: 5 });
+    run(actors, 1, holdAt(4.5, 5.5));
+    expect(actors.board.blockCell(BLOCK)).toEqual({ col, row });
+  },
+);
+
+it("pushes a block one cell on paw, and does not swing at one that cannot move", () => {
+  const map = field([BESIDE_BLOCK, block, pieceAt(12, "pot", [6, 5])]);
+  const actors = createActors(map, rng);
+
+  run(actors, 1, RIGHT);
+  run(actors, 1, PAW);
+  expect(actors.board.blockCell(BLOCK)).toEqual({ col: 5, row: 5 });
+
+  run(actors, 1, PAW);
+  expect(actors.board.blockCell(BLOCK)).toEqual({ col: 5, row: 5 });
+  expect(actors.player.swinging()).toBe(false);
+});
+
+it("lights a mushroom on paw, and opens the door after three in the painting's order", () => {
+  const { session, pieces } = newSession();
+  const mushroom = (
+    id: number,
+    cell: [number, number],
+    order: number,
+    colour: string,
+  ) => pieceAt(id, "mushroom", cell, { puzzle: "lights", order, colour });
+  const map = field([
+    // In the middle of the cell (5, 5).
+    spawnAt(5.5, 5.8125),
+    mushroom(11, [5, 4], 1, "red"),
+    mushroom(12, [4, 5], 2, "blue"),
+    mushroom(13, [6, 5], 3, "yellow"),
+    pieceAt(14, "door", [8, 8], { puzzle: "lights" }),
+  ]);
+  const actors = createActors(map, rng, { pieces });
+  const { board, player } = actors;
+  const lit = () => [11, 12, 13].map(board.lit);
+  const pawTo = (side: Commands) => {
+    run(actors, 1, side);
+    run(actors, 1, PAW);
+    expect(player.swinging()).toBe(false);
+  };
+
+  pawTo(UP);
+  expect(lit()).toEqual([true, false, false]);
+  pawTo(LEFT);
+  expect(lit()).toEqual([true, true, false]);
+  expect(board.doorOpen(14)).toBe(false);
+  pawTo(RIGHT);
+  expect(lit()).toEqual([true, true, true]);
+  expect(board.doorOpen(14)).toBe(true);
+  expect(session.puzzleSolved({ map: "field", id: "lights" })).toBe(true);
+
+  // A mushroom of a solved puzzle still takes the paw.
+  pawTo(LEFT);
+  expect(lit()).toEqual([true, true, true]);
+});
+
+it("opens a key door on paw for one key, and leaves it shut without one", () => {
+  const { session, pieces } = newSession();
+  const map = field([
+    spawnAt(3.5, 5.5),
+    // The middle of the door is out of reach, but its nearest cell is not.
+    pieceAt(14, "door", [4, 0], { key: true }, { rows: 10 }),
+  ]);
+  const actors = createActors(map, rng, { pieces });
+
+  run(actors, 10, RIGHT);
+  run(actors, 1, PAW);
+  expect(actors.board.doorOpen(14)).toBe(false);
+  expect(actors.player.swinging()).toBe(false);
+
+  session.give("key");
+  session.give("key");
+  run(actors, 1, PAW);
+  expect(actors.board.doorOpen(14)).toBe(true);
+  expect(session.itemCount("key")).toBe(1);
+  expect(session.doorOpened({ map: "field", objectId: 14 })).toBe(true);
+  run(actors, 60, RIGHT);
+  expect(actors.player.pos.x).toBeGreaterThan(5);
+});
+
+it("cuts a bramble on paw only with the snippers held, and the session remembers it", () => {
+  const { session, pieces } = newSession();
+  // Right below the fox, which faces down when it arrives.
+  const map = field([spawnAt(7.5, 6.5), bramble]);
+  const actors = createActors(map, rng, { pieces });
+  const cut = () => session.brambleCut({ map: "field", objectId: 3 });
+
+  run(actors, 1, PAW);
+  expect(actors.board.brambleStanding(3)).toBe(true);
+  expect(cut()).toBe(false);
+  expect(actors.player.swinging()).toBe(false);
+
+  session.give("snippers");
+  run(actors, 1, PAW);
+  expect(actors.board.brambleStanding(3)).toBe(false);
+  expect(cut()).toBe(true);
+});
+
+it("talks on paw to a villager in front of the fox, even with a block nearer", () => {
+  const map = field([spawnAt(6, 3.5), owl, pieceAt(11, "push_block", [6, 4])]);
+  const actors = createActors(map, rng);
+
+  expect(run(actors, 1, PAW)).toEqual(["mayor_owl"]);
+
+  expect(actors.board.blockCell(11)).toEqual({ col: 6, row: 4 });
+});
+
+it.each([
+  { change: "cuts a bramble", obstacle: pieceAt(3, "bramble", [6, 5]) },
+  {
+    change: "opens a key door",
+    obstacle: pieceAt(3, "door", [6, 5], { key: true }),
+  },
+  {
+    change: "pushes a block off it",
+    obstacle: pieceAt(3, "push_block", [6, 5]),
+    x: 6.5,
+  },
+  {
+    change: "cuts a bramble while the pointer is held",
+    obstacle: pieceAt(3, "bramble", [6, 5]),
+    held: true,
+  },
+])(
+  "takes the way that opens to the tapped spot when the fox $change",
+  ({ obstacle, held = false, x = 8.5 }) => {
+    const { session, pieces } = newSession();
+    session.give("snippers");
+    session.give("key");
+    // While the obstacle stands, the only way past it is by the bottom row.
+    const map = field([
+      spawnAt(5.5, 5.5),
+      pieceAt(5, "shallow_water", [6, 0], {}, { rows: 5 }),
+      obstacle,
+      pieceAt(6, "shallow_water", [6, 6], {}, { rows: 3 }),
+    ]);
+    const actors = createActors(map, rng, { pieces });
+    const tap = holdAt(x, 5.75);
+
+    run(actors, 1, RIGHT);
+    // The walk begins on the same tick as the paw.
+    run(actors, 1, { ...tap, paw: true });
+    // Under 5 units at 0.075 a tick. The way by the bottom row is over 9.
+    run(actors, 65, held ? tap : NO_COMMANDS);
+
+    expect(actors.player.pos.x).toBeCloseTo(x, 9);
+    expect(actors.player.pos.y).toBeCloseTo(5.75, 9);
+  },
+);
+
+it("walks through the water to the held spot once the fox picks up something to wade with on the way", () => {
+  const { session, items, pieces } = newSession();
+  const map = field([
+    spawnAt(5.5, 5.5),
+    itemAt(5.5, 6.5, { item: "boots" }),
+    // All but the bottom row, by which the fox goes round the water at first.
+    pieceAt(5, "shallow_water", [6, 0], {}, { rows: 9 }),
+  ]);
+  const actors = createActors(map, rng, { items, pieces });
+
+  // Under 5 units at 0.075 a tick. The way by the bottom row is over 9.
+  run(actors, 65, holdAt(8.5, 5.5));
+
+  expect(session.itemCount("boots")).toBe(1);
+  expect(actors.player.pos.x).toBeCloseTo(8.5, 9);
+  expect(actors.player.pos.y).toBeCloseTo(5.5, 9);
 });
