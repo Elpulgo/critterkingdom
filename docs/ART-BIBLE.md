@@ -52,9 +52,9 @@ code, and never use gradients or blur filters. Soft shadows use palette ink
 
 ### All 32 colours, their roles and their outlines
 
-In 2D, characters and props get an 8 px outline (1 world pixel) in a darker palette
-colour from the same family, never `#181425` ink and never black. Ground tiles
-get no outline. The table below lists all 32 colours in palette order, gives
+In 2D, characters and props get an 8 px outline (1 world pixel) in a darker
+palette colour from the same family, never `#181425` ink and never black. Ground
+tiles get no outline. The table below lists all 32 colours in palette order, gives
 each colour its role (or marks it as spare for later biomes and costumes), and
 pairs each fill with its darker outline colour.
 
@@ -175,8 +175,8 @@ and make characters and props pop against the meadow through:
 
 1. **Warm and contrasting hues** (orange `#f77622`, cream `#ead4aa`, orchid
    purple `#b55088`) against the green ground.
-2. **Their 8 px darker outlines** (2D only), which separate every character and prop from
-   the un-outlined ground.
+2. **Their 8 px darker outlines** (2D only), which separate every character and
+   prop from the un-outlined ground.
 3. **A soft dark ground shadow** (`#181425` with `fill-opacity`) beneath their
    feet or base.
 
@@ -219,7 +219,7 @@ frame-by-frame sprite sheets:
 [v2](../v2/README.md) shows the world in 3D. Its props are 3D models already, and
 its characters will become 3D models too. [ART-DIRECTION.md](ART-DIRECTION.md)
 has that decision, the three spikes behind it and what is still to be measured.
-Until then the characters in v2 are the 2D drawings.
+For now the game still shows its characters as 2D drawings.
 
 A model can be built in code or made in Blender. The rules for colours, shading,
 shapes and polygons are the same for both. Only
