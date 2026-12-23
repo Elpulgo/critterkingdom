@@ -29,6 +29,15 @@ export interface Preferences {
   readonly maxPixelRatio: MaxPixelRatio;
 }
 
+/**
+ * The preferences that the game runs with. They differ from the stored ones in
+ * what the URL overrides, and it can ask for a pixel ratio cap that is not one
+ * of the player's choices.
+ */
+export interface LivePreferences extends Omit<Preferences, "maxPixelRatio"> {
+  readonly maxPixelRatio: number;
+}
+
 /** The preferences of a device where nothing has been changed. */
 export const defaultPreferences: Preferences = {
   sound: true,

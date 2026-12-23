@@ -5,7 +5,13 @@ import { PALETTE } from "../render/palette";
 export type AssetUrl = AssetLoader<unknown, unknown>["url"];
 
 /** The pictures ui.css draws with: sprites/ui/<name>.png as --img-<name>. */
-const PICTURES = ["panel", "button", "button_pressed", "paw_button"];
+const PICTURES = [
+  "panel",
+  "button",
+  "button_pressed",
+  "paw_button",
+  "checkmark",
+];
 
 /** A colour of 0xrrggbb as CSS writes it. */
 export function cssColor(color: number): string {

@@ -66,6 +66,39 @@ export function createButton(
   return button;
 }
 
+/**
+ * Makes a button that waits for the click instead of the finger going down. It is
+ * for a button that changes what is on the screen: the click that ends the tap
+ * would otherwise press what has come under the finger.
+ */
+export function createClickButton(
+  className: string,
+  onPress: () => void,
+  ...content: Node[]
+): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `${className} button`;
+  button.append(...content);
+  button.addEventListener("click", () => onPress());
+  return button;
+}
+
+/** Calls onClose when Esc is pressed in a screen, which the game does not see. */
+export function closeOnEscape(element: HTMLElement, onClose: () => void) {
+  element.addEventListener("keydown", (event) => {
+    if (event.code !== "Escape") {
+      return;
+    }
+    // The game listens on the page, and would open the backpack.
+    event.stopPropagation();
+    // A repeat is from the press that opened the screen.
+    if (!event.repeat) {
+      onClose();
+    }
+  });
+}
+
 /** Where the picture of an icon is: a star for an icon without any. */
 export function iconUrl(url: AssetUrl, icon: string): string {
   try {

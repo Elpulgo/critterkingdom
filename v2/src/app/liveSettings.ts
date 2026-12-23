@@ -1,20 +1,12 @@
 import type { Store } from "../rules/save/store";
 import {
+  type LivePreferences,
   loadPreferences,
   MAX_PIXEL_RATIOS,
   type Preferences,
   storePreferences,
 } from "../rules/settings/preferences";
 import type { PreferenceOverrides } from "./settings";
-
-/**
- * The preferences that the game runs with. They differ from the stored ones in
- * what the URL overrides, and it can ask for a pixel ratio cap that is not one
- * of the player's choices.
- */
-export interface LivePreferences extends Omit<Preferences, "maxPixelRatio"> {
-  readonly maxPixelRatio: number;
-}
 
 /** The parts of the running game that the preferences change. */
 export interface Switches {

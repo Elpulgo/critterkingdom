@@ -1,5 +1,6 @@
 import type { BackpackTile } from "../rules/ui/backpack";
 import {
+  closeOnEscape,
   createButton,
   createPart,
   createPicture,
@@ -72,17 +73,7 @@ export function createBackpackView({
       onClose();
     }
   });
-  element.addEventListener("keydown", (event) => {
-    if (event.code !== "Escape") {
-      return;
-    }
-    // The game listens on the page, and would open the backpack again.
-    event.stopPropagation();
-    // A repeat is from the press that opened the backpack.
-    if (!event.repeat) {
-      onClose();
-    }
-  });
+  closeOnEscape(element, onClose);
 
   let shownIds: string[] | undefined;
   let parts: TilePart[] = [];
