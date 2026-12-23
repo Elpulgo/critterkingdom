@@ -460,7 +460,7 @@ that can be active at once: with both accepted, no other side quest is offered.
 | [`src/app/itemCatalog.ts`](src/app/itemCatalog.ts)                       | Loads `items.json`                                                                     |
 | [`src/app/sessionItems.ts`](src/app/sessionItems.ts)                     | Connects the items of the map, and what pots leave, to the session                     |
 | [`src/app/actors.ts`](src/app/actors.ts)                                 | Lets the critter pick up items                                                         |
-| [`src/render/world/itemSprites.ts`](src/render/world/itemSprites.ts)     | Draws the items of the map, and what lifted pots left                                  |
+| [`src/render/world/itemSprites.ts`](src/render/world/itemSprites.ts)     | Draws the items of the map, and what pots and enemies left                             |
 | [`src/rules/ui/tracker.ts`](src/rules/ui/tracker.ts)                     | Works out the rows of the tracker and where they go; `hud.ts` draws them               |
 | [`src/rules/guide/guide.ts`](src/rules/guide/guide.ts)                   | Finds the place on the map that a step leads to                                        |
 | [`src/rules/ui/arrow.ts`](src/rules/ui/arrow.ts)                         | Places the arrow on the screen, clear of the rest of the HUD                           |
@@ -992,13 +992,37 @@ every item in the map's `objects` layer, on top of the cell it lies on. Its pict
 the item's `pickup` image from `items.json`, `sprites/ui/<pickup>.png`, or the star
 `icons/star_64` for an item without one, such as the plank. The star pulses, as in v1.
 What a pot can leave has a sprite on the pot's cell in the same way, with
-`icons/heart_64` for a heart. All these images are loaded before the map is shown.
+`icons/heart_64` for a heart. What a defeated enemy drops gets its sprite when it falls,
+at the enemy's feet, and loses it when it is picked up. All these images, also those of
+everything that the map's enemies can drop, are loaded before the map is shown.
 
 On every frame `main.ts` shows exactly the items that the
 [session](src/rules/session/session.ts) says are there: those not picked up yet, and
 those of a quest only while it is active. What a pot left shows from the lift until it
 is picked up, which [`actors.ts`](src/app/actors.ts) keeps track of. Each one costs a
 draw call while it is in view. Unlike in v1, an item has no shadow.
+
+### The effects of a fight
+
+[`effects.ts`](src/render/world/effects.ts) draws the images of `sprites/effects/` and the
+heart of `sprites/emotes/` for what [`actors.ts`](src/app/actors.ts) says is going on:
+
+| What                           | Its image                                                    | Size in world pixels    |
+| ------------------------------ | ------------------------------------------------------------ | ----------------------- |
+| A swing                        | `swoosh_arc`, level, turned along the swing, and fading      | 32                      |
+| A hit, and something picked up | `hit_spark` for each particle                                | 5, and 6                |
+| A defeated enemy               | `poof_cloud`, with `flower_burst` and `heart` flying outward | 24, with 10 and 8       |
+| A heart picked up              | `heart` for each particle                                    | 8                       |
+| A mushroom's spore             | `spore_cloud`                                                | 10, as wide as it hurts |
+| The Sparkle Wand's sparkle     | `hit_spark`                                                  | 16, which is one tile   |
+
+They are half a unit above the ground, in the middle of a body, and are drawn over a body
+that is up to about a unit in front of them. Nothing tints the screen and the camera does
+not move on a hit.
+
+All pictures of one image are one mesh, so the effects cost at most six draw calls. Each
+mesh has room for a fixed number of pictures (`POOL`). What does not fit is left out, but
+never a sparkle in flight, as long as there are at most 64 of them.
 
 ### Light, fog and sky
 
