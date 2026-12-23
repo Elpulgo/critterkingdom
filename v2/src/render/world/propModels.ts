@@ -1,30 +1,27 @@
 import {
-  BoxGeometry,
   type BufferGeometry,
-  Color,
   ConeGeometry,
-  CylinderGeometry,
-  Float32BufferAttribute,
-  IcosahedronGeometry,
   InstancedMesh,
   Matrix4,
   MeshLambertMaterial,
   Quaternion,
   Vector3,
 } from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { PALETTE, type PaletteColor } from "../palette";
+import { PALETTE } from "../palette";
+import {
+  ball,
+  box,
+  mergeParts,
+  type Part,
+  part,
+  stone,
+  trunk,
+} from "./modelParts";
 import {
   PROP_MODELS,
   type PropModel,
   type PropPlacement,
 } from "./propPlacement";
-
-/** A piece of a model in one flat colour. */
-interface Part {
-  readonly geometry: BufferGeometry;
-  readonly color: PaletteColor;
-}
 
 const UP = new Vector3(0, 1, 0);
 
@@ -147,57 +144,10 @@ function matrixOf({ position, rotationY, scale }: PropPlacement): Matrix4 {
 
 /** A model as one geometry with a colour for each vertex, standing on y = 0. */
 export function buildPropGeometry(model: PropModel): BufferGeometry {
-  const merged = mergeGeometries(
-    MODEL_PARTS[model]().map(({ geometry, color }) => {
-      // Primitives differ in having an index, and only alike ones can merge.
-      const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-      flat.deleteAttribute("uv");
-      const { count } = flat.getAttribute("position");
-      // Color turns the hex number into the linear values three.js lights with.
-      const rgb = new Color(color).toArray();
-      return flat.setAttribute(
-        "color",
-        new Float32BufferAttribute(Array(count).fill(rgb).flat(), 3),
-      );
-    }),
-  );
-  const position = merged.getAttribute("position");
-  for (let vertex = 0; vertex < position.count; vertex++) {
-    position.setY(vertex, Math.max(0, position.getY(vertex)));
-  }
-  merged.computeVertexNormals();
-  return merged;
-}
-
-function part(geometry: BufferGeometry, color: PaletteColor): Part {
-  return { geometry, color };
-}
-
-/** A box with the middle of its underside on the origin. */
-function box(width: number, height: number, depth: number): BufferGeometry {
-  return new BoxGeometry(width, height, depth).translate(0, height / 2, 0);
-}
-
-/** An upright pole that starts at the ground. */
-function trunk(top: number, bottom: number, height: number): BufferGeometry {
-  return new CylinderGeometry(top, bottom, height, 7).translate(
-    0,
-    height / 2,
-    0,
-  );
+  return mergeParts(MODEL_PARTS[model]());
 }
 
 /** A blade of grass that starts at the ground. */
 function blade(height: number): BufferGeometry {
   return new ConeGeometry(0.045, height, 3).translate(0, height / 2, 0);
-}
-
-/** A round shape for leaves, around the origin. */
-function ball(radius: number): BufferGeometry {
-  return new IcosahedronGeometry(radius, 1);
-}
-
-/** A rough shape with few faces, around the origin. */
-function stone(radius: number): BufferGeometry {
-  return new IcosahedronGeometry(radius, 0);
 }
