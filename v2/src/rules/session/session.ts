@@ -2,7 +2,7 @@ import type { TimeOfDay } from "../critter/species";
 import type { Catalog } from "../inventory/catalog";
 import { Inventory } from "../inventory/inventory";
 import type { Quest, Reward } from "../quest/definition";
-import type { Change, Entry } from "../quest/log";
+import type { Change, Entry, QuestLog } from "../quest/log";
 import { restoreQuestLog } from "../quest/state";
 import type { InitialTalkState, TalkState } from "./talkState";
 
@@ -42,6 +42,8 @@ export interface Session extends TalkState {
    * quest it belongs to, "" for none, is active.
    */
   itemShown(key: ItemKey, questId: string): boolean;
+  /** The map items picked up so far, sorted by map name and then object id. */
+  picked(): ItemKey[];
   /**
    * The player talks to a villager. First every active quest, in definition
    * order, whose step is to deliver to the villager hands over the items that
@@ -102,7 +104,28 @@ export function createSession(
   if (initial.companion !== undefined) {
     inventory.setCompanion(initial.companion);
   }
-  const picked = new Set<string>();
+  return sessionFrom({ log, inventory, picked: [] }, catalog, timeOfDay);
+}
+
+/** What a playthrough is made of. */
+export interface SessionParts {
+  readonly log: QuestLog;
+  readonly inventory: Inventory;
+  /** The map items already picked up; one listed twice counts once. */
+  readonly picked: readonly ItemKey[];
+}
+
+/**
+ * The playthrough that goes on from the parts. It takes over the log and the
+ * inventory, which must be over the same catalog; timeOfDay is as createSession
+ * says.
+ */
+export function sessionFrom(
+  { log, inventory, picked: alreadyPicked }: SessionParts,
+  catalog: Catalog,
+  timeOfDay?: () => TimeOfDay,
+): Session {
+  const picked = new Map(alreadyPicked.map((key) => [idOf(key), key]));
   const changeListeners: ((change: Change) => void)[] = [];
   const saveListeners: (() => void)[] = [];
 
@@ -177,7 +200,7 @@ export function createSession(
         throw refuse("unknown item");
       }
       inventory.add(itemId, 1);
-      picked.add(idOf(key));
+      picked.set(idOf(key), key);
       report(log.handle({ kind: "item_collected", id: itemId }));
       savePoint();
     },
@@ -188,6 +211,7 @@ export function createSession(
     itemShown: (key, questId) =>
       !picked.has(idOf(key)) &&
       (questId === "" || log.status(questId) === "active"),
+    picked: () => [...picked.values()].sort(byMapThenObject),
     talkTo(npc) {
       for (const questId of log.active()) {
         deliver(questId, npc);
@@ -233,4 +257,11 @@ export function createSession(
 /** One text per key, since a Set compares objects by identity. */
 function idOf({ map, objectId }: ItemKey): string {
   return `${objectId} ${map}`;
+}
+
+function byMapThenObject(a: ItemKey, b: ItemKey): number {
+  if (a.map !== b.map) {
+    return a.map < b.map ? -1 : 1;
+  }
+  return a.objectId - b.objectId;
 }

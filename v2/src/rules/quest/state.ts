@@ -12,8 +12,8 @@ export interface QuestLogState {
   readonly quests: Readonly<Record<string, StartedQuest>>;
 }
 
-/** The state of the log, for restoreQuestLog. */
-export function snapshot(log: QuestLog): QuestLogState {
+/** The state of the log with these entries, for restoreQuestLog. */
+export function snapshot(log: Pick<QuestLog, "entries">): QuestLogState {
   const quests: Record<string, StartedQuest> = {};
   for (const { quest, status, step, count } of log.entries()) {
     if (status === "active") {
