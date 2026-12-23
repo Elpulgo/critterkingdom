@@ -1052,6 +1052,15 @@ blocked. `main.ts` passes the fox's position to `setTarget()` on every tick. Cal
 map, also the first. During a [conversation](#talking) `main.ts` passes the villager's
 position instead, without `snap()`, so the camera eases there and back.
 
+### The title's scene
+
+[`src/render/title/titleScene.ts`](src/render/title/titleScene.ts) builds the picture for
+behind a title screen: the village without villagers, and on its default spawn one critter
+in the species and coat that `setPreview()` is given. The camera of
+[`titleCamera.ts`](src/render/title/titleCamera.ts) drifts round a closed path in
+`DRIFT_PERIOD_SECONDS` and keeps looking at the critter. It looks less steeply down than the
+game's camera, so the sky shows over the village. Nothing in the game uses the scene yet.
+
 ## Performance budget
 
 The players use tablets, and the tablet's GPU is the first limit. Open the game
@@ -1756,6 +1765,7 @@ what goes into the state.
 | `src/rules/`          | The rules of the game, as plain TypeScript that can be tested without a page        |
 | `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                           |
 | `src/render/world/`   | The [3D world](#the-3d-world) of a map                                              |
+| `src/render/title/`   | The 3D [scene](#the-titles-scene) for behind a title screen                         |
 | `src/render/sprites/` | The flat pictures of items, emotes and effects                                      |
 | `src/render/models/`  | The 3D models of the [characters](#characters)                                      |
 | `src/ui/`             | [UI layer](#the-ui-layer): HUD, screens, joystick, debug overlay, and `fadeView.ts` |
