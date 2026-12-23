@@ -1,8 +1,19 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { HtmlTagDescriptor, Plugin } from "vite";
+import { fileURLToPath } from "node:url";
+import {
+  build,
+  type HtmlTagDescriptor,
+  type Plugin,
+  type Rolldown,
+} from "vite";
+import { contentHash, listFiles } from "../assets/assetList.ts";
 
 const MANIFEST_FILE = "manifest.webmanifest";
+const WORKER_FILE = "sw.js";
+const WORKER_SOURCE = fileURLToPath(
+  new URL("../../src/sw/sw.ts", import.meta.url),
+);
 const APPLE_TOUCH_ICON = "icons/apple-touch-icon.png";
 const SHORT_NAME = "Critters 3D";
 const THEME_COLOR = "#181425";
@@ -55,9 +66,9 @@ const INSTALL_TAGS: HtmlTagDescriptor[] = [
 ];
 
 /**
- * Makes a production build installable: adds the web app manifest, the icons
- * from iconsDir and the tags in the page that point at them. The dev server
- * has none of it.
+ * Makes a production build installable and playable offline: adds the web app
+ * manifest, the icons from iconsDir, the tags in the page that point at them,
+ * and the service worker that stores the build. The dev server has none of it.
  */
 export function pwaPlugin(iconsDir: string): Plugin {
   return {
@@ -83,7 +94,46 @@ export function pwaPlugin(iconsDir: string): Plugin {
         });
       }
     },
+
+    // Not in generateBundle: only the written folder is sure to have every
+    // file as it is served, whatever the other plugins do.
+    async writeBundle({ dir }) {
+      if (dir === undefined) {
+        throw new Error("the service worker needs a build with an output dir");
+      }
+      writeFileSync(join(dir, WORKER_FILE), await buildWorker(dir));
+    },
   };
+}
+
+/** The code of the service worker that stores the build in this folder. */
+async function buildWorker(dir: string): Promise<string> {
+  // One of an earlier build is there when Vite did not empty the folder.
+  const files = listFiles(dir).filter((file) => file !== WORKER_FILE);
+  // From the content too: the icons and the page keep their names.
+  const version = contentHash(
+    files
+      .map((file) => `${file} ${contentHash(readFileSync(join(dir, file)))}`)
+      .join("\n"),
+  );
+  const result = await build({
+    configFile: false,
+    logLevel: "warn",
+    define: {
+      __PRECACHE__: files.map((file) => (file === "index.html" ? "./" : file)),
+      __BUILD_VERSION__: JSON.stringify(version),
+    },
+    build: {
+      write: false,
+      rolldownOptions: {
+        input: WORKER_SOURCE,
+        // A classic script, because not every browser runs a worker module.
+        output: { format: "iife" },
+      },
+    },
+  });
+  // One output and no watching, so this is the only shape it can have.
+  return (result as Rolldown.RolldownOutput).output[0].code;
 }
 
 function meta(name: string, content: string): HtmlTagDescriptor {
