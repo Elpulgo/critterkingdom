@@ -890,18 +890,20 @@ it("stops swinging at a tapped enemy for good once the player steers", () => {
 
 it("does not go on after a tapped enemy when the fox wakes from a nap", () => {
   const { fight, health } = newFight();
-  const map = field([spawnAt(1, 5), enemyAt(8, 5, "thistle_beast")]);
+  const map = field([spawnAt(0.5, 5), enemyAt(9.5, 5, "thistle_beast")]);
   const actors = createActors(map, NO_DROP, { fight });
   tapEnemy(actors);
-  run(actors, 20);
+  // It falls asleep during its first swing at the beast, which takes two. The
+  // beast's charge ends far from where the fox wakes.
+  expect(swingsIn(actors, 101)).toBe(1);
   health.hit(3);
 
-  // It naps for 1.5 seconds.
-  run(actors, 91);
+  // The hold of the hit, and then the nap of 1.5 seconds.
+  run(actors, 3 + 91);
   expect(health.petals()).toBe(3);
 
   expect(swingsIn(actors, 60)).toBe(0);
-  expect(actors.player.pos).toEqual(new Vec(1, 5));
+  expect(actors.player.pos).toEqual(new Vec(0.5, 5));
 });
 
 it("leaves a tapped enemy alone once paw starts a conversation beside it", () => {
