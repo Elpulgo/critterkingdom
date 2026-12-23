@@ -1798,6 +1798,7 @@ also the slot loading of [`cmd/game/load.go`](../cmd/game/load.go).
 | `anim/`                | Part sheets, rigs, and posing a character's parts over time                             |
 | `avatar/`              | The playable species, the coats and preset names on offer, and the typed name rule      |
 | `preset/`              | What each age preset turns on, such as easier enemies and the guide arrow               |
+| `settings/`            | The player's choices for the device, such as sound and the controls                     |
 | `world/`               | The maps, their walls and [pots](#pots), tapped routes, and `transition.ts`: the fade   |
 | `save/`                | The [save](#saves) format, the save slots and the autosaver                             |
 | `content/`             | The helper that the parsers read fields with                                            |
