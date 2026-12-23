@@ -221,10 +221,8 @@ its characters will become 3D models too. [ART-DIRECTION.md](ART-DIRECTION.md)
 has that decision, the three spikes behind it and what is still to be measured.
 For now the game still shows its characters as 2D drawings.
 
-A model can be built in code or made in Blender. The rules for colours, shading,
-shapes and polygons are the same for both. Only
-[the texture budget](#3d-texture-budget) and
-[how characters are built](#how-3d-characters-are-built) differ.
+Every model is built in code, from primitives. No model is made in Blender or another
+3D program.
 
 ### Which 2D rules hold in 3D
 
@@ -297,31 +295,14 @@ It has one bone for each part that moves, and each corner of a face follows one 
 
 ### 3D texture budget
 
-This differs between the two ways to make a model:
-
-- **Built in code**: no texture. The colours are stored in the corners of the faces.
-- **Made in Blender**: one KTX2 texture of at most **256 by 256 pixels**. It is a
-  sheet of flat palette swatches, and each face takes its colour from one swatch. No
-  normal maps and no roughness maps.
+**Models have no texture.** The colours are stored in the corners of the faces.
 
 ### How 3D characters are built
 
-**From primitives in code, like the props.** A glTF model made in Blender is the
-alternative that we measure beside it.
+**From primitives in code, like the props.** This is settled;
+[ART-DIRECTION.md](ART-DIRECTION.md#the-decision) says when and why.
 
-**This choice is provisional.** Either of these would change it to Blender:
-
-- The primitives fox does not look soft and friendly enough next to the sprite.
-- The Blender fox looks clearly better, for a number of hours that we would accept
-  about 30 times over.
-
-**Settle it before many more characters are built in 3D**, because each one would
-have to be made again after a change.
-[ART-DIRECTION.md](ART-DIRECTION.md#the-way-is-provisional) is where the answer is
-written down. Update this section then too.
-
-**In code**, follow [`foxModel.ts`](../v2/src/render/models/foxModel.ts), the only
-one so far:
+Follow [`foxModel.ts`](../v2/src/render/models/foxModel.ts), the only one so far:
 
 1. Build each part from primitives in one palette colour. Use the part names of the
    2D drawing (`body`, `head`, `ear_left`, `tail` and so on), and one bone for each
@@ -331,18 +312,6 @@ one so far:
 3. Move the bones in code, with the sizes and periods of the character's rig in
    `assets/data/rigs/`. The fox can stand and walk. How a 3D character swings, gets
    hurt, naps, blinks or changes its coat has not been worked out yet.
-
-**In Blender**, nobody has made a model yet. The README of v2 says
-[where the file goes and what it must hold](../v2/README.md#the-blender-model). On
-top of that:
-
-1. Set the faces to **Shade Flat**, and give the one material roughness 1 and
-   metallic 0, so that it does not shine.
-2. Blender does not write KTX2. Convert the exported file with the `etc1s` or
-   `uastc` command of [glTF Transform](https://gltf-transform.dev/cli). Nobody has
-   tried this for the game yet.
-3. Leave the ground shadow out of the file. The art spike page does not draw one for
-   this model yet; the game would need code for it.
 
 ### How 3D props are built
 

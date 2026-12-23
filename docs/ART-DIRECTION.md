@@ -4,37 +4,24 @@ What the characters of [v2](../v2/README.md) will look like, why, and what still
 be checked. #133 asked the question: keep the flat sprites, or make about 30 characters
 (critters, villagers, enemies and bosses) in 3D.
 
-**Nothing in this document has been measured on the tablet yet, and nobody has compared
-the looks.** The Blender model does not exist yet either. [What is left to do](#what-is-left-to-do)
-lists the steps for the person who does that. Delete this paragraph once they are done.
+**The frame times and the hours in this document are not filled in yet.**
+[What is left to do](#what-is-left-to-do) lists the steps for the person who does that.
+Delete this paragraph once they are done.
 
 ## The decision
 
 **The characters become 3D models.** This was confirmed in #133 on 22 December 2026, before
-the spikes were made. The spikes below do not reopen it. They show what it costs, and which
-way of making the models to use.
+the spikes were made. The spikes below do not reopen it. They show what it costs, and
+helped to choose how the models are made.
 
-**The models are built from primitives in code, like the props.** The alternative is a
-glTF model made in Blender, which we measure beside it. #133 does not say which of the two
-to use. This document chose on 23 December 2026, for these reasons:
+**The models are built from primitives in code, like the props. This is settled.** The
+code-built fox was chosen on 23 December 2026, after comparing it on the tablet. No model
+is made in Blender, which was the alternative. The other reasons:
 
 - The [props](../v2/README.md#props) are made this way, so characters and props get the
   same look and are built with the same tools.
 - It needs no Blender, no export and no texture to convert.
 - A fox made this way exists and walks.
-
-### The way is provisional
-
-3D is decided. Primitives in code are only the choice for now, until
-[the table](#the-comparison) is filled in on the tablet and someone has compared the looks.
-**Settle it before many more characters are built in 3D**, because each one would have to be
-made again after a change.
-
-Either of these would change the choice to Blender:
-
-- The primitives fox does not look soft and friendly enough next to the sprite.
-- The Blender fox looks clearly better, for a number of hours that we would accept about 30
-  times over.
 
 The game itself still shows [sprites](../v2/README.md#characters). The 3D fox is only on
 the page below.
@@ -49,30 +36,27 @@ Run `npm run dev` in `v2/` and open these at the address it prints:
 | All of them, side by side                 | `/art-spike.html`                  | The third slot shows only a text |
 | The sprite, with its outline and shadow   | `/art-spike.html?style=sprite`     | Drawn as in the game             |
 | A low-poly model built from primitives    | `/art-spike.html?style=primitives` | Built, with idle and walk        |
-| A low-poly model made in Blender, as glTF | `/art-spike.html?style=gltf`       | **Not made yet**, only a text    |
+| A low-poly model made in Blender, as glTF | `/art-spike.html?style=gltf`       | Never made, only a text          |
 
 Add `&count=30` after a `?style=` to show 30 foxes, as many as the characters we need.
-**Nobody has looked at this page in a real browser yet.**
 
 - **The sprite** is the fox of v1: drawings of its parts, moved in code. It can do more
   than the 3D spikes: it also has swing, hurt, nap, faces and coats.
 - **The primitives fox** is [`foxModel.ts`](../v2/src/render/models/foxModel.ts): balls and
   cones in flat palette colours, with one bone per part. It has the sprite's proportions
   and its sizes and speeds for idle and walk. The page shows only the walk.
-- **The Blender fox** does not exist. The page has the code to load it, but that code, for
-  glTF and for KTX2 textures, has not been tried with a real model. The README says
-  [what the file must hold](../v2/README.md#the-blender-model).
+- **The Blender fox** was never made, and will not be. Its slot on the page shows only a
+  text.
 
 ## The comparison
 
 Each number is for one fox, except the frame times, which are for the whole picture with
 the village. Empty cells have not been measured.
 
-| Style              | Look | Frame time on the tablet, 1 fox | Frame time on the tablet, 30 foxes | [Download size](#download-size) | [Triangles](#triangles-draw-calls-and-texture-memory) | [Draw calls](#triangles-draw-calls-and-texture-memory) | [Texture memory](#triangles-draw-calls-and-texture-memory) | Hours to make |
-| ------------------ | ---- | ------------------------------- | ---------------------------------- | ------------------------------- | ----------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------- | ------------- |
-| Sprite             |      |                                 |                                    | 47 898 bytes                    | 22                                                    | 1                                                      | 1 048 576 bytes                                            |               |
-| Primitives in code |      |                                 |                                    | 3 722 bytes                     | 1 484                                                 | 1                                                      | 1 024 bytes                                                |               |
-| Blender glTF       |      |                                 |                                    |                                 |                                                       |                                                        |                                                            |               |
+| Style              | Frame time on the tablet, 1 fox | Frame time on the tablet, 30 foxes | [Download size](#download-size) | [Triangles](#triangles-draw-calls-and-texture-memory) | [Draw calls](#triangles-draw-calls-and-texture-memory) | [Texture memory](#triangles-draw-calls-and-texture-memory) | Hours to make |
+| ------------------ | ------------------------------- | ---------------------------------- | ------------------------------- | ----------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------- | ------------- |
+| Sprite             |                                 |                                    | 47 898 bytes                    | 22                                                    | 1                                                      | 1 048 576 bytes                                            |               |
+| Primitives in code |                                 |                                    | 3 722 bytes                     | 1 484                                                 | 1                                                      | 1 024 bytes                                                |               |
 
 What the numbers say so far:
 
@@ -93,24 +77,17 @@ Use the tablet of [the v2 slice](V2-SLICE.md#the-tablet), with Low Power Mode of
 other tabs closed. The page is not part of the production build, so serve it with
 `npm run dev -- --host` in `v2/` and open the `Network` address on the tablet.
 
-1. **Look:** open `/art-spike.html` and compare the foxes side by side. Write down whether
-   each looks soft and friendly, and which one you would choose.
-2. **Frame time:** open each `?style=` with `&count=1` and then with `&count=30`. Wait until
-   `Frame time` in the corner is steady, and write it down. It does not go below about
-   16.7 ms on a screen of 60 Hz, so equal numbers there mean "fast enough", not "equally
-   fast".
-3. **Hours:** count the drawing or building, the bones, the animation and the export. Leave
-   out the code of the page, which is made only once.
+1. **Frame time:** open `?style=sprite` and `?style=primitives`, each with `&count=1` and
+   then with `&count=30`. Wait until `Frame time` in the corner is steady, and write it
+   down. It does not go below about 16.7 ms on a screen of 60 Hz, so equal numbers there
+   mean "fast enough", not "equally fast".
+2. **Hours:** count the drawing or building, the bones and the animation. Leave out the
+   code of the page, which is made only once.
 
 | What                     | Fill in |
 | ------------------------ | ------- |
 | Date of the measurements |         |
 | Commit                   |         |
-
-For the Blender fox, `Triangles` and `Draw calls` are on the page: subtract the reading with
-`&count=1` from the one with `&count=2`. Its download size is the size of `fox.glb`. For its
-texture memory, count 1 byte per pixel, the most that the compressed formats take, and a
-third more if the texture has mipmaps: 65 536 bytes for 256 by 256 pixels without them.
 
 ### How the other numbers were measured
 
@@ -220,10 +197,8 @@ ticked**, or until the open steps have moved to a follow-up issue that is named 
 was closed while its tables in [V2-SLICE.md](V2-SLICE.md) were still empty. That must not
 happen again.
 
-- [ ] Make `assets/models/fox.glb` in Blender, with a KTX2 texture, as the
-      [README](../v2/README.md#the-blender-model) describes
-- [ ] [Measure](#how-to-measure-on-the-tablet) the three styles on the tablet, compare their
-      looks, and fill in [the table](#the-comparison)
+- [ ] [Measure](#how-to-measure-on-the-tablet) the frame times of both styles on the tablet,
+      and fill in [the table](#the-comparison)
 - [ ] Fill in the hours that each style took to make
-- [ ] Confirm or change [the way the models are made](#the-way-is-provisional), and write it
-      down there with the date
+- [x] Compare the looks on the tablet and settle [how the models are made](#the-decision):
+      in code, on 23 December 2026
