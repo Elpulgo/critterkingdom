@@ -877,7 +877,8 @@ item without one, such as the plank.
 On every frame `main.ts` shows exactly the items that the
 [session](src/rules/session/session.ts) says are there: those not picked up yet, and
 those of a quest only while it is active. The item in a pot shows once the pot is lifted.
-Each one costs a draw call while it is in view. Unlike in v1, an item has no shadow and the star does not pulse.
+Each one costs a draw call while it is in view. Unlike in v1, an item has no shadow and
+the star does not pulse.
 
 ### Light, fog and sky
 
