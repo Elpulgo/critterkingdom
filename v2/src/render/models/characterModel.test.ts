@@ -267,3 +267,53 @@ it("points overhead just above the ears, also of a fox in the air", () => {
   // The shadow stays on the ground, just high enough not to flicker.
   expect(extentOf(fox, "ground").top).toBeCloseTo(0.01, 6);
 });
+
+/** The colours on a bone, as swatch names of the palette. */
+function colorsOf({ mesh }: CharacterModel, boneName: string): string[] {
+  const bone = mesh.skeleton.bones.findIndex(({ name }) => name === boneName);
+  const { color, skinIndex } = mesh.geometry.attributes;
+  const used = new Set<number>();
+  for (let vertex = 0; vertex < color.count; vertex++) {
+    if (skinIndex.getX(vertex) === bone) {
+      used.add(new Color().fromBufferAttribute(color, vertex).getHex());
+    }
+  }
+  return Object.entries(PALETTE)
+    .filter(([, hex]) => used.has(hex))
+    .map(([name]) => name)
+    .sort();
+}
+
+it.each([
+  {
+    coat: "its first coat",
+    coatId: undefined,
+    fur: "foxOrange",
+    feet: "rustRed",
+  },
+  { coat: "a grey coat", coatId: "grey", fur: "coolGrey", feet: "slateBlue" },
+  {
+    coat: "an unknown coat, its first",
+    coatId: "#ff0000",
+    fur: "foxOrange",
+    feet: "rustRed",
+  },
+])(
+  "gives the fox's fur and feet the colours of $coat, and nothing else",
+  ({ coatId, fur, feet }) => {
+    const coat = coatId === undefined ? undefined : { species: "fox", coatId };
+    const fox = createCharacterModel(FOX, { coat });
+
+    expect(colorsOf(fox, "head")).toEqual([fur]);
+    expect(colorsOf(fox, "foot_left")).toEqual([feet]);
+    expect(colorsOf(fox, "foot_right")).toEqual([feet]);
+    // The belly, the tip of the tail, the inside of the ears and the face stay.
+    expect(colorsOf(fox, "body")).toEqual([fur, "cream"].sort());
+    expect(colorsOf(fox, "tail")).toEqual([fur, "cream"].sort());
+    expect(colorsOf(fox, "ear_left")).toEqual([fur, "blossomPink"].sort());
+    expect(colorsOf(fox, "ear_right")).toEqual([fur, "blossomPink"].sort());
+    expect(colorsOf(fox, "muzzle")).toEqual(["cream"]);
+    expect(colorsOf(fox, "nose")).toEqual(["cocoa"]);
+    expect(colorsOf(fox, "eyes")).toEqual(["ink", "white"]);
+  },
+);

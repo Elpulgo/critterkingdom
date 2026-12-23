@@ -21,11 +21,21 @@ import { PALETTE, type PaletteColor } from "../palette";
 
 export type Triple = readonly [x: number, y: number, z: number];
 
+/** The colours that the coat of a playable critter gives. */
+export interface CoatColors {
+  readonly fur: PaletteColor;
+  /** A darker shade of the fur. */
+  readonly furDetail: PaletteColor;
+}
+
+/** A colour of its own, or the name of one that the coat gives. */
+export type PieceColor = PaletteColor | keyof CoatColors;
+
 /** A piece of a character in one flat colour, which moves with one bone. */
 export interface Piece {
   readonly bone: string;
   readonly geometry: BufferGeometry;
-  readonly color: PaletteColor;
+  readonly color: PieceColor;
   /** How solid each vertex is; all of them are if left out. */
   readonly alphas?: readonly number[];
 }
@@ -42,7 +52,7 @@ const MIN_AREA = 1e-9;
 export function piece(
   bone: string,
   geometry: BufferGeometry,
-  color: PaletteColor,
+  color: PieceColor,
 ): Piece {
   return { bone, geometry, color };
 }
@@ -84,7 +94,7 @@ export function capsule(radius: number, length: number): BufferGeometry {
 export interface EarOptions {
   /** The middle of the ear's foot. */
   readonly at: Triple;
-  readonly color: PaletteColor;
+  readonly color: PieceColor;
   readonly inside: PaletteColor;
   /** In degrees; a positive lean is to the viewer's left. */
   readonly lean: number;
@@ -111,7 +121,7 @@ export function ear(
 export interface TailOptions {
   /** Where the tail leaves the body. */
   readonly at: Triple;
-  readonly color: PaletteColor;
+  readonly color: PieceColor;
   readonly tip: PaletteColor;
   /** How far it points up from straight back, in degrees. */
   readonly up: number;
@@ -165,7 +175,7 @@ function happyEye([x, y, z]: Triple): BufferGeometry {
 }
 
 /** A foot around this point, cut off flat where it reaches below the ground. */
-export function foot(bone: string, middle: Triple, color: PaletteColor): Piece {
+export function foot(bone: string, middle: Triple, color: PieceColor): Piece {
   return piece(bone, ball(1, [0.14, 0.1, 0.18], middle), color);
 }
 
@@ -196,14 +206,16 @@ export function groundShadow(
 /**
  * All pieces as one geometry, with the colour and the bone of each vertex. What
  * reaches below the ground is cut off flat, and triangles that nobody can see
- * are left out. `boneIndex` gives a bone's place in the skeleton.
+ * are left out. `boneIndex` gives a bone's place in the skeleton, and `coat` the
+ * colours of the pieces that name one of its own.
  */
 export function mergePieces(
   pieces: readonly Piece[],
   boneIndex: (bone: string) => number,
+  coat: CoatColors,
 ): BufferGeometry {
   const merged = mergeGeometries(
-    pieces.map((each) => paintAndBind(each, boneIndex(each.bone))),
+    pieces.map((each) => paintAndBind(each, boneIndex(each.bone), coat)),
   );
   const position = merged.getAttribute("position");
   for (let vertex = 0; vertex < position.count; vertex++) {
@@ -230,14 +242,20 @@ function visibleCorners(position: BufferGeometry["attributes"][string]) {
   return corners;
 }
 
-function paintAndBind({ geometry, color, alphas }: Piece, boneIndex: number) {
+function paintAndBind(
+  { geometry, color, alphas }: Piece,
+  boneIndex: number,
+  coat: CoatColors,
+) {
   // Primitives differ in having an index, and only alike ones can merge.
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
   flat.deleteAttribute("uv");
   const { count } = flat.getAttribute("position");
   const corners = Array.from({ length: count }, (_, corner) => corner);
   // Color turns the hex number into the linear values three.js lights with.
-  const rgb = new Color(color).toArray();
+  const rgb = new Color(
+    typeof color === "string" ? coat[color] : color,
+  ).toArray();
   const alphaOf = (corner: number) =>
     alphas?.[geometry.index?.getX(corner) ?? corner] ?? 1;
   return flat

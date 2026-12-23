@@ -22,12 +22,14 @@ import type { Face } from "../../rules/anim/face";
 import { Layout } from "../../rules/anim/layout";
 import { BLINK_CLOSED_SCALE_Y } from "../../rules/anim/motion";
 import { type PartPose, WORLD_PIXELS_PER_UNIT } from "../../rules/anim/pose";
+import { coatOf } from "../../rules/avatar/coats";
 import { dir } from "../../rules/entity/facing";
 import { Rect, Vec } from "../../rules/geom/geom";
 import type { WorldPoint } from "../../rules/world/space";
-import { PALETTE } from "../palette";
+import { PALETTE, type PaletteColor } from "../palette";
+import type { CoatChoice } from "../sprites/atlas";
 import type { CharacterState } from "../sprites/characterSprite";
-import { mergePieces, type Piece, type Triple } from "./kit";
+import { type CoatColors, mergePieces, type Piece, type Triple } from "./kit";
 
 /** A bone of a character. */
 export interface BoneDescription {
@@ -47,6 +49,7 @@ export interface BoneDescription {
 
 /** What a character is built from. */
 export interface CharacterDescription {
+  /** For a playable critter also its species, which decides its first coat. */
   readonly id: string;
   /**
    * The bones by the names of the sprite's parts, and `ground` for the shadow.
@@ -57,12 +60,18 @@ export interface CharacterDescription {
   readonly bones: Readonly<Record<string, BoneDescription>>;
   /**
    * Makes the pieces, new ones at each call: a model owns its geometry. They
-   * may reach a little below the ground, where they are cut off flat.
+   * may reach a little below the ground, where they are cut off flat. Only a
+   * playable critter has a coat, so only its pieces may be `fur` or `furDetail`.
    */
   pieces(): Piece[];
 }
 
 export interface CharacterModelOptions {
+  /**
+   * The coat of a playable critter; its first one if left out, or if the species
+   * has no such coat.
+   */
+  readonly coat?: CoatChoice;
   /**
    * The parsed data/rigs/<id>.json that the character moves by. Without it the
    * character holds still.
@@ -119,15 +128,19 @@ type Bones = ReadonlyMap<string, PosableBone>;
  */
 export function createCharacterModel(
   description: CharacterDescription,
-  { rig }: CharacterModelOptions = {},
+  { coat, rig }: CharacterModelOptions = {},
 ): CharacterModel {
   const animator = new Animator(readCharacter(description, rig));
   const bones = createBones(description);
   const names = [...bones.keys()];
-  const geometry = mergePieces(description.pieces(), (name) => {
-    boneOf(description, name);
-    return names.indexOf(name);
-  });
+  const geometry = mergePieces(
+    description.pieces(),
+    (name) => {
+      boneOf(description, name);
+      return names.indexOf(name);
+    },
+    coatColors(coat ?? { species: description.id, coatId: "" }),
+  );
   const material = new MeshLambertMaterial({
     vertexColors: true,
     flatShading: true,
@@ -183,6 +196,20 @@ export function createCharacterModel(
       skeleton.dispose();
     },
   };
+}
+
+function coatColors({ species, coatId }: CoatChoice): CoatColors {
+  const { fur, outline } = coatOf(species, coatId);
+  return { fur: inPalette(fur), furDetail: inPalette(outline) };
+}
+
+/** The rules cannot name a palette colour, so a coat has plain numbers. */
+function inPalette(hex: number): PaletteColor {
+  const color = Object.values(PALETTE).find((each) => each === hex);
+  if (color === undefined) {
+    throw new Error(`the palette has no colour #${hex.toString(16)}`);
+  }
+  return color;
 }
 
 /** The character that the animator poses, with a part for each bone. */
