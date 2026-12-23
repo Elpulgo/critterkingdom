@@ -20,6 +20,23 @@ import {
   MAYOR_OWL,
   PIP_MOUSE,
 } from "./villagers";
+import {
+  BAT,
+  BIRD,
+  BUTTERFLY,
+  CATERPILLAR,
+  DRAGONFLY,
+  FAWN,
+  FIREFLY,
+  FROG,
+  LADYBUG,
+  MOLE,
+  RACCOON,
+  SEAL,
+  SNAIL,
+  SQUIRREL,
+  TURTLE,
+} from "./wildCritters";
 
 /** The characters that have a model, by kind. */
 export const ROSTER = {
@@ -43,5 +60,22 @@ export const ROSTER = {
     BEAVER_WOODCUTTER,
     GRANDMA_HEDGEHOG,
     PIP_MOUSE,
+  ],
+  wild: [
+    FIREFLY,
+    FROG,
+    SNAIL,
+    BIRD,
+    SQUIRREL,
+    BUTTERFLY,
+    LADYBUG,
+    DRAGONFLY,
+    CATERPILLAR,
+    FAWN,
+    RACCOON,
+    TURTLE,
+    SEAL,
+    BAT,
+    MOLE,
   ],
 } satisfies Record<string, readonly CharacterDescription[]>;

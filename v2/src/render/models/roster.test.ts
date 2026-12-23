@@ -3,7 +3,10 @@ import { Color, Mesh, Vector3 } from "three";
 import { expect, it } from "vitest";
 import { PALETTE } from "../palette";
 import type { CharacterState } from "../sprites/characterSprite";
-import { PLAYABLE_CRITTER_TRIANGLE_BUDGET } from "./budgets";
+import {
+  PLAYABLE_CRITTER_TRIANGLE_BUDGET,
+  SMALL_CHARACTER_TRIANGLE_BUDGET,
+} from "./budgets";
 import { type CharacterModel, createCharacterModel } from "./characterModel";
 import { ROSTER } from "./roster";
 
@@ -19,6 +22,16 @@ const villagerIds = [
   "grandma_hedgehog",
   "pip_mouse",
 ];
+
+/** Every critter that the data lets a player meet in the wild. */
+const wildIds = (
+  JSON.parse(
+    readFileSync(
+      new URL("../../../../assets/critters.json", import.meta.url),
+      "utf8",
+    ),
+  ) as { id: string }[]
+).map(({ id }) => id);
 
 const standing: CharacterState = {
   position: { x: 0, y: 0, z: 0 },
@@ -51,6 +64,15 @@ function createVillager(id: string): CharacterModel {
   return createCharacterModel(description);
 }
 
+/** A wild critter as the game has it, which has no rig either. */
+function createWild(id: string): CharacterModel {
+  const description = ROSTER.wild.find((critter) => critter.id === id);
+  if (description === undefined) {
+    throw new Error(`The roster has no wild critter "${id}".`);
+  }
+  return createCharacterModel(description);
+}
+
 /** How high the lowest point of a foot is above the ground, in world units. */
 function soleHeight({ mesh }: CharacterModel, foot: string): number {
   mesh.updateMatrixWorld(true);
@@ -75,11 +97,24 @@ function colorsOf({ mesh }: CharacterModel): number[] {
 }
 
 it.each([
-  ...playableIds.map((id) => ({ id, create: createPlayable })),
-  ...villagerIds.map((id) => ({ id, create: createVillager })),
+  ...playableIds.map((id) => ({
+    id,
+    create: createPlayable,
+    budget: PLAYABLE_CRITTER_TRIANGLE_BUDGET,
+  })),
+  ...villagerIds.map((id) => ({
+    id,
+    create: createVillager,
+    budget: PLAYABLE_CRITTER_TRIANGLE_BUDGET,
+  })),
+  ...wildIds.map((id) => ({
+    id,
+    create: createWild,
+    budget: SMALL_CHARACTER_TRIANGLE_BUDGET,
+  })),
 ])(
   "draws $id in one call, in palette colours and within the triangle budget",
-  ({ id, create }) => {
+  ({ id, create, budget }) => {
     const model = create(id);
     const { mesh } = model;
 
@@ -94,7 +129,7 @@ it.each([
     expect(mesh.material).not.toBeInstanceOf(Array);
     const { index, attributes } = mesh.geometry;
     expect((index ?? attributes.position).count / 3).toBeLessThanOrEqual(
-      PLAYABLE_CRITTER_TRIANGLE_BUDGET,
+      budget,
     );
     const palette = new Set<number>(Object.values(PALETTE));
     expect(colorsOf(model).filter((hex) => !palette.has(hex))).toEqual([]);
