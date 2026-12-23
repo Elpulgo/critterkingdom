@@ -120,6 +120,27 @@ describe("the Grub's phase script", () => {
     },
   );
 
+  it("picks a new line, rolls as far and spits three new blobs in its second round", () => {
+    for (now of [0, 1, 2.5, 3.5, 4.5]) {
+      grub.step(self, critter);
+    }
+    // The second round starts at 10.5 s, with the critter below the Grub.
+    const below = new Vec(6.25, 10);
+    now = 10.5;
+    expect(grub.step(self, below).stage).toBe("roll_wind_up");
+    now = 13;
+    expect(grub.step(self, below)).toMatchObject({
+      stage: "roll",
+      move: near(0, 7.5),
+    });
+    // The blobs left at 14, 14.5 and 15 s.
+    now = 15.5;
+    expect(grub.step(self, below)).toMatchObject({
+      stage: "spit",
+      hazards: [blob(6.25, 9.46875), blob(6.25, 8.0625), blob(6.25, 6.65625)],
+    });
+  });
+
   it("does nothing until the critter is within 6 units", () => {
     const outside = new Vec(12.3125, 6.25);
     for (now of everyMs(100, 10)) {
