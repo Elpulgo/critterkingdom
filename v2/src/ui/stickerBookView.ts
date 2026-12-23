@@ -156,7 +156,6 @@ export function createStickerBookView({
     element,
     open(newBook) {
       book = newBook;
-      openId = undefined;
       gridScroll = 0;
       showGrid();
     },

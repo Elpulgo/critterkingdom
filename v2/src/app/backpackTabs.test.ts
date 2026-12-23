@@ -77,6 +77,7 @@ function startGame() {
     button,
     /** Clicks as the keyboard and a screen reader do. */
     press: (name: string) => button(name).click(),
+    grid: () => layer.querySelector(".stickers-grid")!,
     /** What the player sees: the title, and what is on the page under it. */
     seen: () => ({
       title: layer.querySelector(".backpack-title")?.textContent,
@@ -108,10 +109,11 @@ it("the backpack opens on the items every time, and its Stickers tab shows the S
   expect(seen()).toEqual(ITEMS_PAGE);
 });
 
-it("choosing the companion and sending it home shows in the open book, which starts on its grid the next time", () => {
-  const { session, backpack, press, button, seen } = startGame();
+it("choosing the companion and sending it home shows in the open book, which starts at the top of its grid the next time", () => {
+  const { session, backpack, press, button, seen, grid } = startGame();
   backpack.update(true);
   press("Stickers");
+  grid().scrollTop = 120;
   press("Snail");
 
   press("Follow me");
@@ -125,4 +127,5 @@ it("choosing the companion and sending it home shows in the open book, which sta
   backpack.update(true);
   press("Stickers");
   expect(seen()).toEqual(STICKERS_PAGE);
+  expect(grid().scrollTop).toBe(0);
 });
