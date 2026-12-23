@@ -13,6 +13,13 @@ import {
   PUDDLEFIN,
   ZAPBUG,
 } from "./playable";
+import {
+  BAKER_BADGER,
+  BEAVER_WOODCUTTER,
+  GRANDMA_HEDGEHOG,
+  MAYOR_OWL,
+  PIP_MOUSE,
+} from "./villagers";
 
 /** The characters that have a model, by kind. */
 export const ROSTER = {
@@ -29,5 +36,12 @@ export const ROSTER = {
     LEAFLING,
     PUDDLEFIN,
     ZAPBUG,
+  ],
+  villager: [
+    MAYOR_OWL,
+    BAKER_BADGER,
+    BEAVER_WOODCUTTER,
+    GRANDMA_HEDGEHOG,
+    PIP_MOUSE,
   ],
 } satisfies Record<string, readonly CharacterDescription[]>;
