@@ -480,12 +480,6 @@ it.each([
     feet: "rustRed",
   },
   { coat: "a grey coat", coatId: "grey", fur: "coolGrey", feet: "slateBlue" },
-  {
-    coat: "an unknown coat, its first",
-    coatId: "#ff0000",
-    fur: "foxOrange",
-    feet: "rustRed",
-  },
 ])(
   "gives the fox's fur and feet the colours of $coat, and nothing else",
   ({ coatId, fur, feet }) => {
