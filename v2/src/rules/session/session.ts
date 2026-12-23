@@ -13,9 +13,21 @@ export interface ItemKey {
   readonly objectId: number;
 }
 
+/** One puzzle of one map. */
+export interface PuzzleKey {
+  /** The map's name. */
+  readonly map: string;
+  /** The puzzle id that the pieces of the puzzle share in the map file. */
+  readonly id: string;
+}
+
+/** The id of the item that opens a key door. */
+const KEY_ITEM = "key";
+
 /**
- * One playthrough: the quest log, the items the player holds, the map items
- * already picked up and the unlocked stickers.
+ * One playthrough: the quest log, the items the player holds, the unlocked
+ * stickers, and what changed in the world: the map items picked up, the puzzles
+ * solved, the key doors opened, the brambles cut and the stickers on the walls.
  */
 export interface Session extends TalkState {
   /**
@@ -72,6 +84,36 @@ export interface Session extends TalkState {
    * current one counts it; nothing else remembers it.
    */
   clearRoom(roomId: string): void;
+  /**
+   * The player solves the puzzle. It stays solved, and a puzzle step for its id
+   * that is the current one counts it. Solving it again changes nothing. It is
+   * no save point of its own.
+   */
+  solvePuzzle(key: PuzzleKey): void;
+  /** Whether the puzzle was solved. */
+  puzzleSolved(key: PuzzleKey): boolean;
+  /**
+   * Opens the key door, which takes one key from the player, and returns
+   * whether it is open. A door that is open already takes no key. Returns
+   * false, and changes nothing, when the player holds no key. It is no save
+   * point.
+   */
+  unlockDoor(key: ItemKey): boolean;
+  /** Whether the key door was opened. */
+  doorOpened(key: ItemKey): boolean;
+  /** Cuts the bramble, which stays cut. Only the first time is a save point. */
+  cutBramble(key: ItemKey): void;
+  /** Whether the bramble was cut. */
+  brambleCut(key: ItemKey): boolean;
+  /**
+   * Puts the sticker on the wall slot, in place of the one there; "" takes that
+   * one down. A sticker may be on several slots. Throws, and changes nothing,
+   * for a sticker that is not unlocked. It is a save point only when the slot's
+   * sticker changes.
+   */
+  decorate(slot: ItemKey, sticker: string): void;
+  /** The id of the sticker on the wall slot; undefined for an empty slot. */
+  decoration(slot: ItemKey): string | undefined;
   /** Where every quest stands, in definition order. */
   questEntries(): Entry[];
   /** The ids of the unlocked stickers, in the order they were unlocked. */
@@ -110,6 +152,10 @@ export function createSession(
   const log = restoreQuestLog(quests, { quests: initial.quests });
   const items = new Map(Object.entries(initial.items ?? {}));
   const picked = new Set<string>();
+  const solved = new Set<string>();
+  const opened = new Set<string>();
+  const cut = new Set<string>();
+  const decor = new Map<string, string>();
   const stickers = new Set<string>();
   const listeners: ((change: Change) => void)[] = [];
   const saveListeners: (() => void)[] = [];
@@ -118,6 +164,16 @@ export function createSession(
 
   function addItem(id: string): void {
     items.set(id, itemCount(id) + 1);
+  }
+
+  /** Takes one of the item from the player, if there is one to take. */
+  function spend(id: string): boolean {
+    const held = itemCount(id);
+    if (held < 1) {
+      return false;
+    }
+    items.set(id, held - 1);
+    return true;
   }
 
   /** Throws for an item the catalog does not know; what names it in the error. */
@@ -210,14 +266,7 @@ export function createSession(
       pickUp(itemId);
       savePoint();
     },
-    spend(itemId) {
-      const held = itemCount(itemId);
-      if (held < 1) {
-        return false;
-      }
-      items.set(itemId, held - 1);
-      return true;
-    },
+    spend,
     itemShown: (key, questId) =>
       !picked.has(idOf(key)) &&
       (questId === "" || log.status(questId) === "active"),
@@ -243,6 +292,51 @@ export function createSession(
     clearRoom(roomId) {
       report(log.handle({ kind: "room_cleared", id: roomId }));
     },
+    solvePuzzle(key) {
+      if (solved.has(puzzleIdOf(key))) {
+        return;
+      }
+      solved.add(puzzleIdOf(key));
+      report(log.handle({ kind: "puzzle_solved", id: key.id }));
+    },
+    puzzleSolved: (key) => solved.has(puzzleIdOf(key)),
+    unlockDoor(key) {
+      if (opened.has(idOf(key))) {
+        return true;
+      }
+      if (!spend(KEY_ITEM)) {
+        return false;
+      }
+      opened.add(idOf(key));
+      return true;
+    },
+    doorOpened: (key) => opened.has(idOf(key)),
+    cutBramble(key) {
+      if (cut.has(idOf(key))) {
+        return;
+      }
+      cut.add(idOf(key));
+      savePoint();
+    },
+    brambleCut: (key) => cut.has(idOf(key)),
+    decorate(slot, sticker) {
+      if (sticker !== "" && !stickers.has(sticker)) {
+        throw new Error(
+          `sticker "${sticker}" on map "${slot.map}" object ${slot.objectId}: not unlocked`,
+        );
+      }
+      const id = idOf(slot);
+      if ((decor.get(id) ?? "") === sticker) {
+        return;
+      }
+      if (sticker === "") {
+        decor.delete(id);
+      } else {
+        decor.set(id, sticker);
+      }
+      savePoint();
+    },
+    decoration: (slot) => decor.get(idOf(slot)),
     questEntries: () => log.entries(),
     stickers: () => [...stickers],
     unlockSticker(id) {
@@ -265,4 +359,9 @@ export function createSession(
 /** One text per key, since a Set compares objects by identity. */
 function idOf({ map, objectId }: ItemKey): string {
   return `${objectId} ${map}`;
+}
+
+/** As idOf, for a puzzle; both parts are free text, so they are quoted. */
+function puzzleIdOf({ map, id }: PuzzleKey): string {
+  return JSON.stringify([map, id]);
 }

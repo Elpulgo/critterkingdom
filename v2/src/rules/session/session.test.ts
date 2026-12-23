@@ -8,11 +8,13 @@ import type { ItemKey } from "./session";
 import type { InitialTalkState } from "./talkState";
 
 const catalog = parseCatalog(
-  ["berry", "cookie", "grandmas_hat", "glow_seed", "plank"].map((id) => ({
-    id,
-    name: { en: id, sv: id },
-    icon: id,
-  })),
+  ["berry", "cookie", "grandmas_hat", "glow_seed", "key", "plank"].map(
+    (id) => ({
+      id,
+      name: { en: id, sv: id },
+      icon: id,
+    }),
+  ),
 );
 
 const berryPie = {
@@ -530,5 +532,135 @@ describe("clearRoom", () => {
 
     session.clearRoom("cellar");
     expect(session.questStep("cellar_sweep")).toBe(1);
+  });
+});
+
+describe("unlockDoor", () => {
+  it("opens a key door only by spending one key, and the door stays open", () => {
+    const { session } = play([]);
+    const gate = { map: "puzzle_test", objectId: 40 };
+    const shed = { map: "puzzle_test", objectId: 41 };
+    let saves = 0;
+
+    expect(session.unlockDoor(gate)).toBe(false);
+    expect(session.doorOpened(gate)).toBe(false);
+
+    session.give("key");
+    session.onSavePoint(() => saves++);
+    expect(session.unlockDoor(gate)).toBe(true);
+    expect(session.doorOpened(gate)).toBe(true);
+    expect(session.itemCount("key")).toBe(0);
+
+    // The one key is spent, so another door stays locked.
+    expect(session.unlockDoor(shed)).toBe(false);
+    expect(session.doorOpened(shed)).toBe(false);
+    expect(saves).toBe(0);
+
+    session.give("key");
+    expect(session.unlockDoor(gate)).toBe(true);
+    expect(session.itemCount("key")).toBe(1);
+  });
+});
+
+describe("solvePuzzle", () => {
+  it("moves the quest step on once, and only that map's puzzle stays solved", () => {
+    // Two steps for the same puzzle, so counting it twice would show.
+    const { session, changes } = play({
+      id: "garden_gate",
+      steps: [
+        { type: "puzzle", room: "flower_room" },
+        { type: "puzzle", room: "flower_room" },
+      ],
+    });
+    session.startQuest("garden_gate");
+    const puzzle = { map: "puzzle_test", id: "flower_room" };
+    expect(session.puzzleSolved(puzzle)).toBe(false);
+
+    session.solvePuzzle(puzzle);
+    session.solvePuzzle(puzzle);
+
+    expect(changes).toEqual([
+      {
+        quest: "garden_gate",
+        kind: "step_advanced",
+        step: 1,
+        count: 0,
+        need: 1,
+      },
+    ]);
+    expect(session.puzzleSolved(puzzle)).toBe(true);
+    expect(session.puzzleSolved({ ...puzzle, map: "meadow" })).toBe(false);
+  });
+
+  it("is no save point when no quest waits for the puzzle", () => {
+    const { session } = play([]);
+    let saves = 0;
+    session.onSavePoint(() => saves++);
+
+    session.solvePuzzle({ map: "puzzle_test", id: "flower_room" });
+
+    expect(saves).toBe(0);
+  });
+});
+
+describe("cutBramble", () => {
+  it("keeps the bramble cut, and is a save point the first time only", () => {
+    const { session } = play([]);
+    const saves: boolean[] = [];
+    session.onSavePoint(() => saves.push(session.brambleCut(inMeadow(5))));
+    expect(session.brambleCut(inMeadow(5))).toBe(false);
+
+    session.cutBramble(inMeadow(5));
+    session.cutBramble(inMeadow(5));
+
+    expect(saves).toEqual([true]);
+    expect(session.brambleCut(inMeadow(5))).toBe(true);
+    expect(session.brambleCut(inMeadow(6))).toBe(false);
+  });
+});
+
+describe("decorate", () => {
+  it("puts only unlocked stickers on a wall slot, and only a change is a save point", () => {
+    const { session } = play([]);
+    session.unlockSticker("frog");
+    session.unlockSticker("bird");
+    const slot = { map: "house", objectId: 7 };
+    // What the slot held at each save point.
+    const saves: (string | undefined)[] = [];
+    session.onSavePoint(() => saves.push(session.decoration(slot)));
+    const locked = 'sticker "snail" on map "house" object 7: not unlocked';
+
+    expect(() => session.decorate(slot, "snail")).toThrow(locked);
+    expect(session.decoration(slot)).toBeUndefined();
+    session.decorate(slot, "");
+    expect(saves).toEqual([]);
+
+    session.decorate(slot, "frog");
+    session.decorate(slot, "frog");
+    expect(saves).toEqual(["frog"]);
+
+    session.decorate(slot, "bird");
+    expect(() => session.decorate(slot, "snail")).toThrow(locked);
+    expect(session.decoration(slot)).toBe("bird");
+    expect(saves).toEqual(["frog", "bird"]);
+
+    session.decorate(slot, "");
+    session.decorate(slot, "");
+    expect(saves).toEqual(["frog", "bird", undefined]);
+    expect(session.decoration(slot)).toBeUndefined();
+  });
+
+  it("lets the same sticker hang on several slots", () => {
+    const { session } = play([]);
+    session.unlockSticker("frog");
+    const left = { map: "house", objectId: 7 };
+    const right = { map: "house", objectId: 8 };
+
+    session.decorate(left, "frog");
+    session.decorate(right, "frog");
+    session.decorate(left, "");
+
+    expect(session.decoration(left)).toBeUndefined();
+    expect(session.decoration(right)).toBe("frog");
   });
 });
