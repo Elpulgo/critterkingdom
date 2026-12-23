@@ -1282,7 +1282,7 @@ primitives and moved as in v1. Each turns to the way it faces. The art bible tel
 
 | Folder                                      | What it does                                                       |
 | ------------------------------------------- | ------------------------------------------------------------------ |
-| [`src/rules/entity/`](src/rules/entity)     | Where a character is, which way it faces                           |
+| [`src/rules/entity/`](src/rules/entity)     | Where a character is and which way it faces                        |
 | [`src/rules/anim/`](src/rules/anim)         | Where each part is at a moment, from the character's bones and rig |
 | [`src/rules/avatar/`](src/rules/avatar)     | The coats of the playable critters                                 |
 | [`src/render/models/`](src/render/models)   | The 3D models, with every character by kind and id in `roster.ts`  |
