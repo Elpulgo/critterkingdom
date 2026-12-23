@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
 import { Mesh, MeshLambertMaterial, type Object3D, Texture } from "three";
 import { expect, it } from "vitest";
+import { parseEnemies } from "../../rules/combat/enemies";
+import { Vec } from "../../rules/geom/geom";
 import { parseCatalog } from "../../rules/inventory/catalog";
 import { type GameMap, parseMap } from "../../rules/world/tilemap";
 import { createItemSprites } from "./itemSprites";
@@ -152,3 +155,67 @@ it.each([
     expect(shownIn(items.object)).toEqual({});
   },
 );
+
+it("a berry that an enemy dropped is on the ground at its feet until it is picked up", async () => {
+  const definitions = parseEnemies(
+    JSON.parse(
+      readFileSync(
+        new URL("../../../../assets/data/enemies.json", import.meta.url),
+        "utf8",
+      ),
+    ),
+  );
+  const slime = {
+    id: 1,
+    type: "enemy",
+    x: 64,
+    y: 64,
+    point: true,
+    properties: [{ name: "enemy", value: "sulky_slime" }],
+  };
+  // All of the lower row.
+  const ledge = {
+    id: 2,
+    type: "height_area",
+    x: 0,
+    y: 128,
+    width: 384,
+    height: 128,
+    properties: [{ name: "height", value: 0.5 }],
+  };
+  const map = parseMap({
+    orientation: "orthogonal",
+    width: 3,
+    height: 2,
+    tilewidth: 128,
+    tileheight: 128,
+    tilesets: [],
+    layers: [{ name: "objects", type: "objectgroup", objects: [slime, ledge] }],
+  });
+  const items = await createItemSprites(
+    map,
+    catalog,
+    loadImage,
+    [],
+    definitions,
+  );
+  // From an enemy that stood against the ledge, not on it.
+  const berry = { itemId: "berry", pos: new Vec(1.25, 1) };
+  const heart = { itemId: "heart", pos: new Vec(2.5, 1.5) };
+  const show = (...drops: (typeof berry)[]) =>
+    items.update(
+      () => false,
+      () => undefined,
+      0,
+      drops,
+    );
+
+  show(berry, heart);
+  expect(shownIn(items.object)).toEqual({
+    [berryPicture]: [1.25, 0, 1],
+    [heartPicture]: [2.5, 0.5, 1.5],
+  });
+
+  show(heart);
+  expect(shownIn(items.object)).toEqual({ [heartPicture]: [2.5, 0.5, 1.5] });
+});

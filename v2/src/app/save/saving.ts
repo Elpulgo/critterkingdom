@@ -1,4 +1,5 @@
 import { Vec } from "../../rules/geom/geom";
+import type { Preset } from "../../rules/combat/enemies";
 import { createAutosaver } from "../../rules/save/autosave";
 import {
   type CheckSession,
@@ -31,6 +32,11 @@ export interface Start extends Pick<Place, "map"> {
 /** Saves the game to the slot that is played. None of it ever throws. */
 export interface Saving {
   readonly start: Start;
+  /**
+   * The age preset of the slot, or "explorer" when none was picked yet or this
+   * game does not know the one that was. The slot keeps what is in it.
+   */
+  readonly preset: Preset;
   /**
    * Makes every later write hold what snapshot returns then. Until it is
    * called, the session that was in the slot is written back unchanged.
@@ -141,6 +147,7 @@ export function openSaving({
       ...placeToStart(mapOverride, progress),
       ...(progress?.session && { session: progress.session }),
     },
+    preset: preset === "little-explorer" ? preset : "explorer",
     useSession(snapshot) {
       snapshotSession = snapshot;
     },

@@ -1,8 +1,13 @@
+import type { ActionName } from "../rules/anim/animator";
+import { aim } from "../rules/combat/aim";
+import type { Phase } from "../rules/combat/behaviour";
 import { type Drop, HEART } from "../rules/combat/drops";
-import type { Facing } from "../rules/entity/facing";
+import type { Cloud, Particle } from "../rules/combat/effects";
+import type { Enemy } from "../rules/entity/enemy";
+import { dir, type Facing } from "../rules/entity/facing";
 import { PICKUP_REACH, pickInteractable } from "../rules/entity/interact";
 import { Npc } from "../rules/entity/npc";
-import { Player } from "../rules/entity/player";
+import { Player, SWING_TIME } from "../rules/entity/player";
 import { Vec } from "../rules/geom/geom";
 import type { Commands, TapTarget } from "../rules/input/commands";
 import type { Ability } from "../rules/inventory/catalog";
@@ -10,6 +15,7 @@ import type { Rng } from "../rules/random";
 import { type Board, type BoardStart, createBoard } from "../rules/world/board";
 import type { Cell } from "../rules/world/collision";
 import { createGates } from "../rules/world/gates";
+import { centreOf } from "../rules/world/markerObject";
 import type { ItemSpawn } from "../rules/world/markers";
 import { pieceInFront } from "../rules/world/pieceInFront";
 import { PointerWalk } from "../rules/world/pointerWalk";
@@ -21,6 +27,12 @@ import { standingCell, standNear } from "../rules/world/route";
 import { onGround, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
 import { canStand, walkableArea } from "../rules/world/walls";
+import {
+  createFight,
+  type Fight,
+  type FightOptions,
+  type GroundDrop,
+} from "./fight";
 
 /** How one of the actors is drawn in a frame. */
 export interface ActorState {
@@ -31,7 +43,36 @@ export interface ActorState {
   readonly walking: boolean;
 }
 
-/** The critter that the child plays and the villagers of one map. */
+/** How one enemy is drawn in a frame. */
+export interface EnemyState extends ActorState {
+  /** The object id of its marker on the map, which it stands at after a nap. */
+  readonly objectId: number;
+  readonly enemyId: string;
+  readonly phase: Phase;
+  /** Whether it is defeated and runs off. */
+  readonly defeated: boolean;
+  /** How white it is, from 0 to 1. */
+  readonly flash: number;
+}
+
+/** The swing of the critter that is under way. */
+export interface SwingState {
+  /** Where it starts: the middle of the critter's body, on the floor plan. */
+  readonly origin: Vec;
+  /** The unit vector that it goes along. */
+  readonly dir: Vec;
+  /** How far it has got, from 0 at its start to 1 at its end. */
+  readonly progress: number;
+}
+
+/** What the critter does on top of walking and standing. */
+export interface CritterAction {
+  readonly name: ActionName;
+  /** How long it has done so, in seconds. */
+  readonly seconds: number;
+}
+
+/** The critter that the child plays, the villagers and the enemies of one map. */
 export interface Actors {
   readonly player: Player;
   /** The map's puzzle pieces as they are now, and the walls that they make. */
@@ -40,12 +81,16 @@ export interface Actors {
   gateClosed(objectId: number): boolean;
   /**
    * What a tap can pick: the villagers in the order of the map, wherever they
-   * have wandered to, then the wild critters, then the pots that still stand, and
-   * after them the items that lie there now. What a lifted pot left is one of those
-   * items, a heart too.
+   * have wandered to, then the wild critters, then the enemies that are not
+   * defeated, then the pots that still stand, and after them the items that lie
+   * there now. What a lifted pot or a defeated enemy left is one of those items, a
+   * heart too.
    */
   readonly tapTargets: readonly TapTarget[];
-  /** Whether the pot with this object id has not been lifted. */
+  /**
+   * Whether the pot with this object id stands: it has not been lifted, or the
+   * critter has napped since.
+   */
   potStands(objectId: number): boolean;
   /**
    * What the lifted pot with this object id left, "heart" or the id of an item,
@@ -56,9 +101,10 @@ export interface Actors {
    * The villager that paw would talk to now, right in front of the critter.
    * Without one, paw meets the wild critter in front or picks up the item there,
    * whichever is nearer, or else acts on the puzzle piece in front, or else sleeps
-   * in the bed in reach, or else swings the stick. A villager wins over a nearer
-   * item, but not over a wild critter that is nearer than both. The demo walk hears
-   * no paw, so it never has one.
+   * in the bed in reach, or else swings the weapon in use, at an enemy just ahead
+   * if there is one. A villager wins over a nearer item, but not over a wild
+   * critter that is nearer than both. The demo walk and a napping critter hear no
+   * paw, so they never have one.
    */
   pawTarget(): TapTarget | undefined;
   /**
@@ -66,10 +112,20 @@ export interface Actors {
    * critter. Then the critter does what the player asks for, pushes a block that
    * it has leaned on for PUSH_HOLD seconds, presses the step tile of a cell that
    * it enters, and picks up every shown item that it then stands on, in the order
-   * of the map, and then what lifted pots left there. Shallow water opens at the
-   * end of the tick in which the critter can wade for the first time. Returns the
-   * id of the villager that it starts to
-   * talk to on this tick, by paw or by arriving at the villager that was tapped.
+   * of the map, and then what lifted pots and defeated enemies left there. Shallow
+   * water opens at the end of the tick in which the critter can wade for the first
+   * time. Returns the id of the villager that it starts to talk to on this tick, by
+   * paw or by arriving at the villager that was tapped.
+   *
+   * The critter walks up to a tapped enemy and swings straight at it, one swing
+   * after the other, until it is defeated. A direction, another tap, a wall on the
+   * way, a conversation and a nap end that.
+   *
+   * While a hit holds the fight, everybody stands still, and what the player asks
+   * for is done afterwards. While the critter naps, it does nothing. It wakes on
+   * the fight's wake point with every pot standing again, what they left gone and
+   * every puzzle that is not solved starting over. What enemies dropped still lies
+   * there.
    */
   update(dtSeconds: number, commands: Commands): string | undefined;
   /**
@@ -77,6 +133,28 @@ export interface Actors {
    * critter first, then the villagers in the order of the map.
    */
   states(alpha: number): ActorState[];
+  /**
+   * How to draw every enemy, alpha of the way between the last two ticks, in the
+   * order of the map. One that has run off is not among them.
+   */
+  enemyStates(alpha: number): EnemyState[];
+  /**
+   * What the critter does now: it naps, or else swings, or else is hurt for the
+   * second in which nothing can hurt it again. Undefined when it does none of them.
+   */
+  action(): CritterAction | undefined;
+  /** The swing under way; undefined without one, and while the critter naps. */
+  readonly swing: SwingState | undefined;
+  /** What enemies dropped and nobody has picked up, in the order it fell. */
+  readonly drops: readonly GroundDrop[];
+  /** The middle of every sparkle in flight, on the floor plan. */
+  readonly shots: readonly Vec[];
+  /** The middle of every spore in the air, on the floor plan. */
+  readonly spores: readonly Vec[];
+  /** The particles of every effect under way, the oldest effect first. */
+  readonly particles: readonly Particle[];
+  /** The cloud of every poof under way, the oldest first. */
+  readonly clouds: readonly Cloud[];
 }
 
 /** Which of the map's items lie there, and who gets the ones picked up. */
@@ -90,8 +168,8 @@ export interface ActorItems {
   /** Takes a shown item that the critter picks up. From then on it is not shown. */
   pick(spawn: ItemSpawn): void;
   /**
-   * Takes a heart that a lifted pot left behind, or the id of an item that the pot
-   * rolled.
+   * Takes what a lifted pot rolled or a defeated enemy left behind: the id of an
+   * item, or "heart" for a pot's heart on a map without a fight.
    */
   pickDrop(itemId: string): void;
 }
@@ -103,6 +181,28 @@ export interface ActorWild {
   /** Called when the critter starts to befriend one, by paw or after a tap. */
   meet(id: number): void;
 }
+
+/**
+ * What the enemies of a map need. The petals, their regrowth and the game time
+ * go on from map to map.
+ */
+export type ActorsFight = Pick<
+  FightOptions,
+  | "definitions"
+  | "preset"
+  | "health"
+  | "regrowth"
+  | "clock"
+  | "weapon"
+  | "onDefeat"
+> & {
+  /**
+   * Whether the fight stands still now, asked on every tick. The enemies, the
+   * sparkles and a nap then wait, nothing can hurt the critter, and it does not
+   * swing at a tapped enemy. The critter and the villagers can still walk.
+   */
+  readonly paused: () => boolean;
+};
 
 /**
  * What the game remembers of the map's puzzle pieces, and who hears of what
@@ -151,10 +251,20 @@ export interface ActorsOptions {
    * until it is let go.
    */
   readonly awaitRelease?: boolean;
-  /** Without it, the map's items are not there, and pots leave nothing. */
+  /**
+   * Without it, the map's items are not there, pots leave nothing, and what an
+   * enemy dropped is gone once picked up, though a heart still heals.
+   */
   readonly items?: ActorItems;
   /** What a pot without holds may leave, from pots.json; without it, nothing. */
   readonly potDrops?: readonly Drop[];
+  /** Without it, the map has no enemies, and a swing hits nothing. */
+  readonly fight?: ActorsFight;
+  /**
+   * Called when the critter wakes from its nap, on the spot where it wakes, with
+   * the pots and the puzzles back as they were.
+   */
+  readonly onWake?: () => void;
   /** Without it, neither paw nor a tap reaches a wild critter. */
   readonly wild?: ActorWild;
   /**
@@ -170,7 +280,7 @@ export interface ActorsOptions {
   readonly pieces?: ActorPieces;
 }
 
-/** An item of the map, or what a lifted pot left behind. */
+/** An item of the map, or what a lifted pot or a defeated enemy left behind. */
 interface LyingItem {
   readonly target: TapTarget;
   /** Whether it lies there now. */
@@ -195,12 +305,16 @@ const BED = "bed";
 
 const NOWHERE = new Vec(0, 0);
 
+/** How many petals a heart gives back. */
+const HEART_PETALS = 1;
+
 /**
  * Puts the critter on the entrance or the start position, or else on the map's
  * default spawn, or in the middle of a map without one, and every villager on its
- * own place.
+ * own place. With fight, an enemy stands at each of the map's enemy markers.
  * The map's walls, puzzle pieces and closed gates stop them all, every pot stands,
- * and rng makes the villagers' choices and rolls what the pots leave.
+ * and rng makes the villagers' choices and rolls what the pots and the enemies
+ * leave. Throws, as createFight does, for a marker whose enemy has no definition.
  */
 export function createActors(
   map: GameMap,
@@ -212,6 +326,8 @@ export function createActors(
     awaitRelease,
     items,
     potDrops = [],
+    fight: fightNeeds,
+    onWake,
     wild,
     onSleep,
     pieces,
@@ -264,16 +380,14 @@ export function createActors(
   const standingPots = () =>
     mapPots.filter(({ pot }) => board.potStanding(pot.objectId));
 
-  /** Every item of the map, shown or not, and then whatever pots have left. */
-  const lyingItems = map.items.map((spawn): LyingItem => ({
+  const mapItems = map.items.map((spawn): LyingItem => ({
     target: { id: spawn.itemId, kind: "item", pos: spawn.pos },
     shown: () => items?.shown(spawn) ?? false,
     take: () => items?.pick(spawn),
   }));
-  const shownItems = () => lyingItems.filter((item) => item.shown());
 
   /** What lies where a pot stood, by the pot's object id. */
-  const leftByPot = new Map<number, string>();
+  const leftByPot = new Map<number, LyingItem>();
   /**
    * Lifts the pot, unless it was lifted before, and lays what it left there. The
    * item that a pot holds is an item of the map, which is given only once; a heart
@@ -294,30 +408,86 @@ export function createActors(
     if (once && !items.shown(spawn)) {
       return;
     }
-    leftByPot.set(objectId, left);
-    lyingItems.push({
+    const item: LyingItem = {
       target: { id: left, kind: "item", pos },
-      shown: () => leftByPot.has(objectId),
+      shown: () => leftByPot.get(objectId) === item,
       take() {
         leftByPot.delete(objectId);
         if (once) {
           items.pick(spawn);
         } else {
-          items.pickDrop(left);
+          receive(left);
         }
       },
-    });
+    };
+    leftByPot.set(objectId, item);
+  }
+
+  /** The item that each drop is, so that a tapped one stays the same target. */
+  const dropItems = new WeakMap<GroundDrop, LyingItem>();
+  function dropItem(from: Fight, drop: GroundDrop): LyingItem {
+    const item = dropItems.get(drop) ?? {
+      target: { id: drop.itemId, kind: "item", pos: drop.pos },
+      shown: () => from.drops.includes(drop),
+      take() {
+        from.take(drop);
+        receive(drop.itemId);
+      },
+    };
+    dropItems.set(drop, item);
+    return item;
+  }
+
+  /** What a tap on each enemy picks, so that it stays the same target. */
+  const enemyTargets = new WeakMap<Enemy, TapTarget>();
+  function enemyTarget(enemy: Enemy): TapTarget {
+    const target = enemyTargets.get(enemy) ?? {
+      id: enemy.def.id,
+      kind: "enemy",
+      get pos() {
+        return enemy.pos;
+      },
+      get defeated() {
+        return enemy.defeated();
+      },
+    };
+    enemyTargets.set(enemy, target);
+    return target;
+  }
+  const undefeated = () =>
+    fight?.enemies.filter((enemy) => !enemy.defeated()) ?? [];
+
+  /** Every item of the map, shown or not, and then what pots and enemies left. */
+  function lyingItems(): LyingItem[] {
+    return [
+      ...mapItems,
+      ...leftByPot.values(),
+      ...(fight?.drops.map((drop) => dropItem(fight, drop)) ?? []),
+    ];
+  }
+  const shownItems = () => lyingItems().filter((item) => item.shown());
+
+  /** Lets a heart heal, and gives anything else that was left to the player. */
+  function receive(itemId: string) {
+    if (itemId === HEART && fightNeeds) {
+      fightNeeds.health.heal(HEART_PETALS);
+    } else {
+      items?.pickDrop(itemId);
+    }
   }
 
   /** Picks up the item, unless it is no longer shown. */
   function pickUp(item: LyingItem) {
-    if (item.shown()) {
-      item.take();
+    if (!item.shown()) {
+      return;
     }
+    item.take();
+    const { id, pos } = item.target;
+    fight?.effects.add(id === HEART ? "hearts" : "sparkle", pos);
   }
 
   function pickUpUnderfoot() {
-    for (const item of lyingItems) {
+    for (const item of lyingItems()) {
       if (item.target.pos.sub(player.pos).len() <= PICKUP_REACH) {
         pickUp(item);
       }
@@ -349,7 +519,7 @@ export function createActors(
     }
   }
 
-  const pointerWalk = new PointerWalk({ awaitRelease });
+  let pointerWalk = new PointerWalk({ awaitRelease });
   const pushHold = new PushHold();
 
   /** Leads the critter's walk along the walls as they are now. */
@@ -394,6 +564,35 @@ export function createActors(
   /** Where everybody was a tick ago, in the same order. */
   let previous = everybody.map(({ pos }) => pos);
 
+  const fight =
+    fightNeeds &&
+    createFight(map, {
+      ...fightNeeds,
+      player,
+      walls,
+      entrance: start,
+      rng,
+      onWake: wakeUp,
+    });
+  /** Where each enemy was a tick ago. */
+  let enemiesBefore = new Map<Enemy, Vec>();
+  const napping = () => fightNeeds?.health.napping() ?? false;
+
+  /**
+   * Puts the critter on wakePoint after its nap, and the pots and the unsolved
+   * puzzles back as they were. A pointer that is still held is ignored until it is
+   * let go.
+   */
+  function wakeUp(wakePoint: Vec) {
+    player.place(wakePoint);
+    // It is drawn there at once, not on its way there.
+    previous[0] = wakePoint;
+    pointerWalk = new PointerWalk({ awaitRelease: true });
+    board.startOver();
+    leftByPot.clear();
+    onWake?.();
+  }
+
   let corner = 0;
   /**
    * Sends the critter to the next corner whenever it stands still: when it has
@@ -435,7 +634,7 @@ export function createActors(
   }
 
   function pawTarget(): TapTarget | undefined {
-    return demoWalk || wildInFront() !== undefined
+    return demoWalk || napping() || wildInFront() !== undefined
       ? undefined
       : inFront(villagersToTalkTo)?.target;
   }
@@ -450,6 +649,31 @@ export function createActors(
       target: { pos: rect.clamp(player.pos) },
     }));
     return inFront(points) !== undefined;
+  }
+
+  /** Swings the weapon in use at the enemy just ahead, or straight ahead. */
+  function swing() {
+    if (!fight) {
+      // Along the way the critter faces.
+      player.swing(NOWHERE);
+      return;
+    }
+    const middles = undefeated().map((enemy) => centreOf(enemy.hurtBox()));
+    fight.startSwing(aim(player.swingOrigin(), dir(player.facing), middles));
+  }
+
+  /**
+   * Swings straight at the enemy that was tapped, unless a swing is under way or
+   * the fight is paused.
+   */
+  function swingAt(target: TapTarget) {
+    if (fightNeeds?.paused()) {
+      return;
+    }
+    const enemy = undefeated().find((other) => enemyTarget(other) === target);
+    if (enemy) {
+      fight?.startSwing(player.aimAt(enemy.hurtBox()));
+    }
   }
 
   /**
@@ -484,7 +708,9 @@ export function createActors(
    */
   function obey(commands: Commands): TapTarget | undefined {
     const reached = pointerWalk.steer(player, commands, walls, mapArea);
-    if (reached) {
+    if (reached?.kind === "enemy") {
+      swingAt(reached);
+    } else if (reached) {
       return arriveAt(reached);
     }
     if (!commands.paw) {
@@ -493,14 +719,15 @@ export function createActors(
     const wildId = wildInFront();
     if (wildId !== undefined) {
       // It would walk on while the two get to know each other.
-      player.walkAlong([]);
+      pointerWalk.giveUp(player);
       wild?.meet(wildId);
       return undefined;
     }
     const villager = pawTarget();
     if (villager) {
-      // It would walk on during the conversation, away from the villager.
-      player.walkAlong([]);
+      // It would walk on during the conversation, away from the villager, or go
+      // on swinging at an enemy.
+      pointerWalk.giveUp(player);
       return villager;
     }
     const item = inFront(shownItems());
@@ -514,8 +741,7 @@ export function createActors(
     } else if (onSleep && bedInReach()) {
       onSleep();
     } else {
-      // Along the way the critter faces.
-      player.swing(NOWHERE);
+      swing();
     }
     return undefined;
   }
@@ -534,7 +760,7 @@ export function createActors(
       return undefined;
     }
     const isReached = ({ target }: { target: TapTarget }) => target === reached;
-    const item = lyingItems.find(isReached);
+    const item = lyingItems().find(isReached);
     if (item) {
       pickUp(item);
     }
@@ -545,6 +771,26 @@ export function createActors(
     return undefined;
   }
 
+  /**
+   * What the player asked for during the hold of a hit. A paw or a short tap then
+   * would otherwise be lost.
+   */
+  let asked: Commands | undefined;
+  /** The commands, with a paw and a tap asked for before that nobody heard yet. */
+  function withAsked(commands: Commands): Commands {
+    return {
+      ...commands,
+      paw: commands.paw || (asked?.paw ?? false),
+      pointer: commands.pointer ?? asked?.pointer,
+    };
+  }
+
+  /** How to draw feet at pos that were at before a tick ago. */
+  function drawnAt(before: Vec, pos: Vec, alpha: number): WorldPoint {
+    const drawn = before.add(pos.sub(before).scale(alpha));
+    return onGround(map, drawn);
+  }
+
   return {
     player,
     board,
@@ -553,48 +799,123 @@ export function createActors(
       return [
         ...villagerTargets,
         ...wildCritters().map(wildTarget),
+        ...undefeated().map(enemyTarget),
         ...[...standingPots(), ...shownItems()].map(({ target }) => target),
       ];
     },
     potStands: board.potStanding,
-    leftByPot: (objectId) => leftByPot.get(objectId),
+    leftByPot: (objectId) => leftByPot.get(objectId)?.target.id,
     pawTarget,
     update(dtSeconds, commands) {
       previous = everybody.map(({ pos }) => pos);
+      enemiesBefore = new Map(
+        fight?.enemies.map((enemy) => [enemy, enemy.pos]),
+      );
+      if (fight?.holding) {
+        asked = withAsked(commands);
+        fight.update(dtSeconds);
+        return undefined;
+      }
+      const heard = withAsked(commands);
+      asked = undefined;
+
       updateGates();
       const cell = standingCell(walls, player.pos);
+      const naps = napping();
       let move = NOWHERE;
       let talkTo: TapTarget | undefined;
-      if (demoWalk) {
+      if (naps) {
+        // It would go on with the walk that it was on when it fell asleep.
+        player.walkAlong([]);
+      } else if (demoWalk) {
         keepWalkingTheLoop();
       } else {
-        talkTo = obey(commands);
-        move = commands.move;
+        talkTo = obey(heard);
+        move = heard.move;
       }
       player.update(dtSeconds, move, mapArea);
-      if (!demoWalk) {
-        pushByWalking(dtSeconds, commands);
+      if (!demoWalk && !naps) {
+        pushByWalking(dtSeconds, heard);
       }
       stepFrom(cell);
       reportSolved();
       villagers.forEach((villager) => villager.update(dtSeconds, player.pos));
-      pickUpUnderfoot();
+      if (!naps) {
+        pickUpUnderfoot();
+      }
       if (!board.wading() && pieces?.holds("wade")) {
         board.wade();
         replanWalk();
       }
+      if (!fightNeeds?.paused()) {
+        fight?.update(dtSeconds);
+      }
       return talkTo?.id;
     },
     states(alpha) {
-      return everybody.map(({ pos, facing }, i) => {
-        const step = pos.sub(previous[i]);
-        const drawn = previous[i].add(step.scale(alpha));
+      return everybody.map(({ pos, facing }, i) => ({
+        position: drawnAt(previous[i], pos, alpha),
+        facing,
+        walking: !pos.sub(previous[i]).isZero(),
+      }));
+    },
+    enemyStates(alpha) {
+      if (!fight) {
+        return [];
+      }
+      return fight.enemies.map((enemy) => {
+        // One that has just come back was nowhere a tick ago.
+        const before = enemiesBefore.get(enemy) ?? enemy.pos;
         return {
-          position: onGround(map, drawn),
-          facing,
-          walking: !step.isZero(),
+          objectId: fight.markerOf(enemy),
+          enemyId: enemy.def.id,
+          position: drawnAt(before, enemy.pos, alpha),
+          facing: enemy.facing,
+          walking: !enemy.pos.sub(before).isZero(),
+          phase: enemy.phase(),
+          defeated: enemy.defeated(),
+          flash: enemy.flash(),
         };
       });
+    },
+    action() {
+      const health = fightNeeds?.health;
+      const sinceHit = health?.sinceHit() ?? 0;
+      if (health?.napping()) {
+        return { name: "nap", seconds: sinceHit };
+      }
+      if (player.swinging()) {
+        return { name: "swing", seconds: player.swingProgress() * SWING_TIME };
+      }
+      return health?.invulnerable()
+        ? { name: "hurt", seconds: sinceHit }
+        : undefined;
+    },
+    get swing() {
+      return player.swinging() && !napping()
+        ? {
+            origin: player.swingOrigin(),
+            dir: player.swingDir(),
+            progress: player.swingProgress(),
+          }
+        : undefined;
+    },
+    get drops() {
+      return fight?.drops ?? [];
+    },
+    get shots() {
+      return (fight?.shots ?? []).map((shot) => centreOf(shot.box()));
+    },
+    get spores() {
+      return (fight?.enemies ?? [])
+        .filter(({ def }) => def.behaviour === "puff")
+        .flatMap((enemy) => enemy.hazards().map(centreOf));
+    },
+    get particles() {
+      return fight?.effects.particles() ?? [];
+    },
+    get clouds() {
+      return fight?.effects.clouds() ?? [];
     },
   };
 }

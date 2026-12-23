@@ -10,6 +10,11 @@ export interface TapTarget {
    * the target's position of the moment.
    */
   readonly pos: Vec;
+  /**
+   * Whether it is an enemy that has been defeated, so that the critter leaves it
+   * alone. It is read again on every tick too.
+   */
+  readonly defeated?: boolean;
 }
 
 /**

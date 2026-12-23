@@ -220,6 +220,15 @@ describe("a player among walls", () => {
   });
 });
 
+describe("a player that an enemy can hurt", () => {
+  it("is hit only in the middle 60% of its body, which stands on its feet", () => {
+    const player = playerAt(3.125, 3.125);
+
+    expectNear(player.hurtBox().min, new Vec(2.825, 2.325));
+    expectNear(player.hurtBox().max, new Vec(3.425, 2.925));
+  });
+});
+
 describe("a player swinging the stick", () => {
   it("swings for exactly a quarter of a second and cannot start again before that", () => {
     const player = playerAt(3.125, 3.125);
@@ -267,6 +276,7 @@ describe("a player swinging the stick", () => {
     dir: Vec;
     wantFacing: Facing;
     wantDir: Vec;
+    wantBox: Rect;
   }>([
     {
       name: "down",
@@ -274,14 +284,23 @@ describe("a player swinging the stick", () => {
       dir: DOWN,
       wantFacing: "down",
       wantDir: DOWN,
+      wantBox: new Rect(new Vec(2.4375, 2.375), new Vec(3.8125, 3.75)),
     },
-    { name: "up", facing: "down", dir: UP, wantFacing: "up", wantDir: UP },
+    {
+      name: "up",
+      facing: "down",
+      dir: UP,
+      wantFacing: "up",
+      wantDir: UP,
+      wantBox: new Rect(new Vec(2.4375, 1.5), new Vec(3.8125, 2.875)),
+    },
     {
       name: "left",
       facing: "down",
       dir: LEFT,
       wantFacing: "left",
       wantDir: LEFT,
+      wantBox: new Rect(new Vec(2, 1.9375), new Vec(3.375, 3.3125)),
     },
     {
       name: "right",
@@ -289,6 +308,7 @@ describe("a player swinging the stick", () => {
       dir: RIGHT,
       wantFacing: "right",
       wantDir: RIGHT,
+      wantBox: new Rect(new Vec(2.875, 1.9375), new Vec(4.25, 3.3125)),
     },
     {
       name: "aimed up and to the right faces the larger, upward part",
@@ -296,6 +316,7 @@ describe("a player swinging the stick", () => {
       dir: new Vec(3, -4),
       wantFacing: "up",
       wantDir: new Vec(0.6, -0.8),
+      wantBox: new Rect(new Vec(2.7, 1.5875), new Vec(4.075, 2.9625)),
     },
     {
       name: "no direction swings along the current facing",
@@ -303,10 +324,11 @@ describe("a player swinging the stick", () => {
       dir: NO_INPUT,
       wantFacing: "left",
       wantDir: LEFT,
+      wantBox: new Rect(new Vec(2, 1.9375), new Vec(3.375, 3.3125)),
     },
   ])(
-    "faces the way it swings, from half a unit above its feet: $name",
-    ({ facing, dir, wantFacing, wantDir }) => {
+    "faces the way it swings, from half a unit above its feet, and reaches wider than the stick: $name",
+    ({ facing, dir, wantFacing, wantDir, wantBox }) => {
       const player = playerAt(3.125, 3.125);
       player.facing = facing;
 
@@ -315,6 +337,8 @@ describe("a player swinging the stick", () => {
       expect(player.facing).toBe(wantFacing);
       expectNear(player.swingDir(), wantDir);
       expect(player.swingOrigin()).toEqual(new Vec(3.125, 2.625));
+      expectNear(player.swingBox().min, wantBox.min);
+      expectNear(player.swingBox().max, wantBox.max);
     },
   );
 });

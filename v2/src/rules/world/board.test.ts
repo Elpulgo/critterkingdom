@@ -355,6 +355,50 @@ describe("what the playthrough remembers of a board", () => {
   });
 });
 
+describe("starting over after a nap", () => {
+  it("puts back the pots and the pieces of an unsolved puzzle, and leaves a solved one solved with its door open", () => {
+    const board = createBoard(
+      boardMap(
+        ["......", "......", "......"],
+        piece(1, "push_block", [0, 0], { puzzle: "done" }),
+        piece(2, "flower_switch", [1, 0], { puzzle: "done" }),
+        piece(3, "door", [5, 0], { puzzle: "done" }),
+        piece(4, "push_block", [0, 1], { puzzle: "open" }),
+        piece(5, "flower_switch", [5, 1], { puzzle: "open" }),
+        piece(6, "pot", [1, 1]),
+        piece(7, "mushroom", [0, 2], {
+          puzzle: "lights",
+          order: 1,
+          colour: "red",
+        }),
+        piece(8, "mushroom", [5, 2], {
+          puzzle: "lights",
+          order: 2,
+          colour: "blue",
+        }),
+      ),
+    );
+    board.push(at(0, 0), "right");
+    // Off its switch again, and the other block onto the cell of the pot.
+    board.push(at(1, 0), "right");
+    board.lift(6);
+    board.push(at(0, 1), "right");
+    board.light(7);
+    expect(board.takeSolved()).toEqual(["done"]);
+
+    board.startOver();
+
+    expect(board.blockCell(1)).toEqual(at(1, 0));
+    expect(board.blockCell(4)).toEqual(at(0, 1));
+    expect(board.potStanding(6)).toBe(true);
+    expect(board.lit(7)).toBe(false);
+    expect(board.solved("done")).toBe(true);
+    expect(board.doorOpen(3)).toBe(true);
+    expect(board.takeSolved()).toEqual([]);
+    expect(drawn(board.walls)).toEqual([".#....", "##....", "#....#"]);
+  });
+});
+
 describe("obstacles", () => {
   it("a pot stops a block until it is lifted", () => {
     const board = createBoard(

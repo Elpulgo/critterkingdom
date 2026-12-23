@@ -115,6 +115,16 @@ export interface CharacterState {
   readonly face: Face;
   /** How high the character is above the ground, in world pixels. */
   readonly lift: number;
+  /**
+   * How large the character is, about its feet and with its hat and its shadow;
+   * its usual size of 1 if left out.
+   */
+  readonly scale?: { readonly width: number; readonly height: number };
+  /**
+   * How white the character and its hat are, from 0 for their own colours, as if
+   * left out, to 1 for all white. An action can make them whiter.
+   */
+  readonly whiteness?: number;
   /** How far the animations advance; 0 for a frame without a new tick. */
   readonly dtSeconds: number;
 }
@@ -169,6 +179,8 @@ const OVERHEAD_GAP = 1;
 
 /** How far a head reaches up into a hat, in world units. */
 const HAT_DEPTH = 0.12;
+
+const USUAL_SIZE = { width: 1, height: 1 };
 
 /** The bone of the shadow. It stays on the ground, so no animation moves it. */
 const GROUND = "ground";
@@ -243,8 +255,8 @@ export function createCharacterModel(
     hat = undefined;
   }
 
-  /** Poses the bones as the animator has them now. */
-  function pose(face: Face, lift: number) {
+  /** Poses the bones as the animator has them now, and whitens the colours. */
+  function pose(face: Face, lift: number, whiteness: number) {
     const poses = animator.pose(VIEW);
     for (const each of poses) {
       const isRoot = description.bones[each.name].parent === undefined;
@@ -252,12 +264,12 @@ export function createCharacterModel(
       // What hangs on another bone rises with it.
       poseBone(bones.get(each.name)!, shown, isRoot ? lift : 0);
     }
-    const flashes = poses.some(({ flash }) => flash > 0);
+    const white = Math.max(whiteness, ...poses.map(({ flash }) => flash));
     for (const each of [material, hat?.material]) {
-      each?.emissive.set(flashes ? PALETTE.white : "black");
+      each?.emissive.set(PALETTE.white).multiplyScalar(white);
     }
   }
-  pose("default", 0);
+  pose("default", 0, 0);
 
   /** Puts the emote over the character as it is posed now. */
   function placeEmote() {
@@ -269,14 +281,19 @@ export function createCharacterModel(
   return {
     object,
     mesh,
-    update({ position, facing, walking, action, face, lift, dtSeconds }) {
+    update(state) {
+      const { position, facing, walking, action, face, lift, dtSeconds } =
+        state;
+      const { scale = USUAL_SIZE, whiteness = 0 } = state;
       const ahead = dir(facing);
       object.position.set(position.x, position.y, position.z);
       mesh.rotation.y = Math.atan2(ahead.x, ahead.y);
+      mesh.scale.set(scale.width, scale.height, scale.width);
 
       animator.update(dtSeconds, walking);
       animator.setAction(action?.name, action?.seconds ?? 0);
-      pose(face, lift);
+      // The mesh scales the lift too.
+      pose(face, lift / scale.height, whiteness);
       placeEmote();
     },
     overhead() {

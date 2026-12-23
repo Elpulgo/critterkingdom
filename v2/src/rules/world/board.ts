@@ -79,6 +79,13 @@ export interface Board {
    * the start; one that BoardStart lists as solved never is.
    */
   takeSolved(): string[];
+  /**
+   * Puts everything that is not solved back as the map has it, as after a nap:
+   * every pot stands, and the blocks, mushrooms and step tiles of an unsolved
+   * puzzle start over. A solved puzzle has its blocks on its switches again.
+   * Doors, brambles and shallow water stay as they are.
+   */
+  startOver(): void;
   /** The cell the block stands on now; undefined when it is no block. */
   blockCell(objectId: number): Cell | undefined;
   /** The object id of the block that stands on the cell now, if one does. */
@@ -126,7 +133,7 @@ export function createBoard(
       switches.set(puzzle, [...(switches.get(puzzle) ?? []), min]);
     }
   }
-  const sequences = createSequences(map.puzzles);
+  let sequences = createSequences(map.puzzles);
 
   const solved = new Set<string>();
   const openDoors = new Set<number>();
@@ -289,6 +296,19 @@ export function createBoard(
       return tiles.length > 0;
     },
     lift: pots.lift,
+    startOver() {
+      // All off the grid first: one may stand where another one or a pot belongs.
+      blocks.forEach(({ cell }) => {
+        blockPiece(walls, { min: cell, max: cell }, false);
+      });
+      pots.standAgain();
+      for (const block of blocks) {
+        block.cell = block.piece.min;
+        blockPiece(walls, block.piece, true);
+      }
+      sequences = createSequences(map.puzzles);
+      solved.forEach(placeOnSwitches);
+    },
     unlock(objectId) {
       const door = find("door", objectId);
       if (!door?.key) {

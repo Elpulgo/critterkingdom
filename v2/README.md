@@ -4,21 +4,21 @@ A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
 [three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). For now the
 game opens with one [start button](#the-start-button), and no title screen. After the
 press it shows a map as a lit [3D world](#the-3d-world), with [the fox and the map's
-villagers](#characters) in it and a [HUD](#the-ui-layer) over it. You [walk
+villagers and enemies](#characters) in it and a [HUD](#the-ui-layer) over it. You [walk
 around](#controls) as the fox, [travel](#travel) to other maps and [talk](#talking) to the
-villagers, who wander about by themselves. Four [quests](#quests) can be played from
+villagers, who wander about by themselves. Five [quests](#quests) can be played from
 beginning to end. You pick up items, solve [puzzles](#puzzle-pieces), lift [pots](#pots),
-and wear and use what is in your [backpack](#the-backpack). [Wild
-critters](#wild-critters-and-the-sticker-book) hop about on the maps: you befriend them
-with a snack, collect them in the Sticker Book and have one of them follow you. A sleep in
-the bed turns [day into night](#day-and-night) and back. The game [saves](#saves) on the
-way, and continues from there when you open it again. A deployed build can be [installed
-and played offline](#installing-and-offline-play). Four pages for developers stand beside
-the game: the [test page](#the-test-page) shows the asset loader at work, the [memory test
-page](#the-memory-test-page) checks that leaving a map frees its GPU memory, the
-[characters test page](#the-characters-test-page) shows every character and every
-animation, and the [art spike page](#the-art-spike-page) shows what many characters cost
-in the 3D world.
+[fight](#fights) grumpy enemies with a stick, and wear and use what is in your
+[backpack](#the-backpack). [Wild critters](#wild-critters-and-the-sticker-book) hop about
+on the maps: you befriend them with a snack, collect them in the Sticker Book and have one
+of them follow you. A sleep in the bed turns [day into night](#day-and-night) and back. The
+game [saves](#saves) on the way, and continues from there when you open it again. A
+deployed build can be [installed and played offline](#installing-and-offline-play). Four
+pages for developers stand beside the game: the [test page](#the-test-page) shows the asset
+loader at work, the [memory test page](#the-memory-test-page) checks that leaving a map
+frees its GPU memory, the [characters test page](#the-characters-test-page) shows every
+character and every animation, and the [art spike page](#the-art-spike-page) shows what
+many characters cost in the 3D world.
 
 This is the slice that decides whether the rest of the game is ported to 3D.
 [`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says how to measure it on a tablet, and has
@@ -64,14 +64,16 @@ The game waits behind one button in the middle of the page, "Spela!" or, with
 the URL and also when there is a [save](#saves).
 
 - **Before the press** the game loads the texts, the quests, what the villagers say, the
-  items, the critter species and what [pots](#pots) can leave behind. Then it reads the
-  save, and loads and builds the map with its characters. The button shows once its own
-  text is there. It is pale and cannot be pressed until the rest is there too. The world
-  is not drawn, no rules run and the game is not saved.
+  items, the critter species, what [pots](#pots) can leave behind and the
+  [enemies](#the-enemies). Then it reads the save, and loads and builds the map with its
+  characters. The button shows once its own text is there. It is pale and cannot be
+  pressed until the rest is there too. The world is not drawn, no rules run and the game
+  is not saved.
 - **A progress bar** under the button fills meanwhile, and goes away when the button can be
-  pressed. The first fifth is the texts, quests, conversations, items, critter species and
-  pots, and the rest is the map with its music. The fox's rig and the pictures of the items
-  do not count, so the bar can be full a moment before the button is ready.
+  pressed. The first fifth is the texts, quests, conversations, items, critter species,
+  pots and enemies, and the rest is the map with its music. The fox's rig and the pictures
+  of the items and the effects do not count, so the bar can be full a moment before the
+  button is ready.
 - **The press** takes the button away. Only then does the game draw the world and start
   the [ticks](#ticks-and-frames).
 - **If loading fails**, an [error message](#missing-or-broken-assets) takes the button's
@@ -177,8 +179,7 @@ critter:
 3. It picks up an item.
 4. It uses the [puzzle piece](#puzzle-pieces), such as a [pot](#pots).
 5. It [sleeps in a bed](#day-and-night).
-6. It swings the stick the way the critter faces. No swing is drawn yet: the critter only
-   stands still for a quarter of a second.
+6. It [swings](#swinging) the weapon in use.
 
 **Backpack** opens the [backpack](#the-backpack). With [`?debug`](#settings-in-the-url)
 the debug overlay counts the presses of both.
@@ -187,9 +188,10 @@ Tapping a villager walks the fox straight up to it, and the two start to talk wh
 gets there. A tapped wild critter is met, a tapped item is picked up and a tapped pot is
 lifted in the same way; the fox also picks up every item it walks over, and whatever a
 [pot](#pots) left behind. The items of a [quest](#quests) are only there while the quest
-is active. If a wall stops the fox on the way, nothing happens. `tapTargets` in
+is active. Tapping an enemy walks the fox up to it and [swings at it](#swinging) until it
+is defeated. If a wall stops the fox on the way, nothing happens. `tapTargets` in
 [`src/app/actors.ts`](src/app/actors.ts) holds all that can be tapped: the villagers, the
-wild critters, the pots and the items. A tapped bed, companion or enemy (#137) counts as
+wild critters, the enemies, the pots and the items. A tapped bed or companion counts as
 the ground under the tap.
 
 ### Puzzle pieces
@@ -219,7 +221,7 @@ What the player can do with each kind of piece on a map:
   the critter walks up to and lifts.
 - **What stays.** Solved puzzles, open key doors and cut brambles stay so, also in the
   [save](#what-a-save-holds). A puzzle that is not solved yet starts over each time the fox
-  arrives on the map, and lifted [pots](#pots) are back.
+  arrives on the map or wakes from [a nap](#the-nap), and lifted [pots](#pots) are back.
 
 ### Which device wins
 
@@ -297,8 +299,8 @@ tree roots while the bramble or the water outside is still closed, as it can be 
 opening one of them with `?map=`. Without such a place the fox stands on the default spawn.
 
 **When the next map cannot be entered**, because it does not load, has no spawn with that
-name or has a villager without a 3D model, the game stops for good and shows an
-[error message](#missing-or-broken-assets) that names the map.
+name, or has a villager or an enemy without a 3D model, the game stops for good and shows
+an [error message](#missing-or-broken-assets) that names the map.
 
 **What closes the way.** From the village the fox can always walk to the house and the
 meadow. The other maps lie behind something that has to open first:
@@ -311,10 +313,9 @@ meadow. The other maps lie behind something that has to open first:
 | Tree roots                                   | Shallow water in the village              | The splash boots                                    |
 | Pebble beach, and the shell grotto behind it | Shallow water in the woods                | The splash boots                                    |
 
-**Not every map can be reached yet.** Nothing in v2 gives the player a firefly until
-companions come (#139), and nothing gives the lantern, so only a
-[save from v1](#saves-from-v1) with a firefly as companion opens the Glow Cave. The splash
-boots are the reward of a boss (#138). [`?map=`](#settings-in-the-url) opens any map
+**Not every map can be reached yet.** The splash boots are the reward of a boss (#138), and
+nothing gives the lantern, so only a firefly as [companion](#the-companion) opens the Glow
+Cave. [`?map=`](#settings-in-the-url) opens any map
 without all this: `?map=glow_cave` starts inside the cave. The map for testing
 `?map=gate_test` has both the snippers and the splash boots, and the save keeps them.
 
@@ -338,11 +339,11 @@ for the first map and again on every arrival, also when the track stays the same
 | [`src/app/actors.ts`](src/app/actors.ts)                           | Puts the fox on the spawn, or next to it when that is blocked                 |
 | [`src/app/main.ts`](src/app/main.ts)                               | Connects them: runs `travel.update()` on every tick, after the actors         |
 
-What is made anew for each map is a `Visit` in `main.ts`: the stage, the fox and the
-villagers, the wild critters, the [companion](#the-companion)'s place, the items, the
-camera and the place of the [guide arrow](#the-guide-arrow). The session, the
-[time of day](#day-and-night), the saving, the renderer, the input and the UI last for the
-whole game.
+What is made anew for each map is a `Visit` in `main.ts`: the stage, the fox, the
+villagers and the enemies, the wild critters, the [companion](#the-companion)'s place, the
+items, the camera and the place of the [guide arrow](#the-guide-arrow). The session, the
+petals, the [time of day](#day-and-night), the saving, the renderer, the input and the UI
+last for the whole game.
 
 [`travelPlay.test.ts`](src/app/travelPlay.test.ts) walks from the village into the house
 and out to the meadow with the real map and data files, and checks the save on the way. It
@@ -381,7 +382,7 @@ A tap beside the buttons does nothing, and neither does paw while no button is
 highlighted.
 
 The world gets no commands during a conversation, but it
-[does not pause](#while-a-screen-is-open): the other villagers walk on.
+[does not stop](#while-a-screen-is-open): the other villagers walk on.
 
 ### What is not there yet
 
@@ -442,13 +443,17 @@ The gate on the bridge is then open, and the fox can [walk on into the woods](#t
 
 ### Playing across maps
 
-Two side quests of the village lead to the meadow and back. Start in the village, and
+Three side quests of the village lead to the meadow and back. Start in the village, and
 leave it by the path at its right edge:
 
 - **Berry Pie.** Baker Badger asks for five berries. Pick them up in the meadow, then talk
   to the Baker again.
 - **The Missing Hat.** Grandma Hedgehog has lost her hat. Entering the meadow finishes the
   first step. Pick up the hat there, then talk to Grandma again.
+- **Slimes in the Berry Patch.** Baker Badger only offers it once Berry Pie is done.
+  Defeat three Sulky Slimes in the meadow, then talk to the Baker again. They hop about in
+  the berry patch at the top of the map, and [Fights](#fights) says how to defeat them.
+  They are back when you enter the meadow again.
 
 The guide arrow does not show the way to the other map yet: it only shows on the map that
 has the goal.
@@ -497,11 +502,11 @@ It bobs above a goal that is in view, if there is room above it. Otherwise it si
 edge of the screen and points the way. It keeps clear of the tracker, the petals and the
 buttons, and a tap on it goes through to the world.
 
-There is no arrow while a screen is open, or when the step has no goal on this map. The
-rules in `guide.ts` can also lead to the way out towards another map, but the arrow does
-not do that yet: `main.ts` only tells them about the map the fox is on.
-[`?arrow=0`](#settings-in-the-url) turns the arrow off. v1 ties it to the age preset,
-which v2 cannot choose yet.
+There is no arrow while a screen is open, or when the step has no goal on this map. A step
+to defeat enemies never has one, also when they are on the map. The rules in `guide.ts`
+can also lead to the way out towards another map, but the arrow does not do that yet:
+`main.ts` only tells them about the map the fox is on. [`?arrow=0`](#settings-in-the-url)
+turns the arrow off. v1 ties it to the age preset, which v2 cannot choose yet.
 
 ### The celebration
 
@@ -518,14 +523,12 @@ player who is still tapping through the conversation gets to see it. It makes no
 
 The villagers who give these are in the village:
 
-| Quest                     | Giver        | What it waits for                                         |
-| ------------------------- | ------------ | --------------------------------------------------------- |
-| Slimes in the Berry Patch | Baker Badger | Enemies (#137); it is only offered once Berry Pie is done |
-| The Sleepy Tree           | Mayor Owl    | The bosses (#138), who give the glow seeds                |
+| Quest           | Giver     | What it waits for                          |
+| --------------- | --------- | ------------------------------------------ |
+| The Sleepy Tree | Mayor Owl | The bosses (#138), who give the glow seeds |
 
-Both can be accepted. Such a quest then gets no further than its first step, with a row in
-the tracker but no arrow. Slimes in the Berry Patch is a side quest, and keeps one of the
-two places for side quests that are active at once.
+It can be accepted. It then gets no further than its first step, with a row in the tracker
+but no arrow.
 
 ### The code for quests
 
@@ -539,7 +542,7 @@ two places for side quests that are active at once.
 | [`src/app/itemCatalog.ts`](src/app/itemCatalog.ts)                       | Loads `items.json`                                                                     |
 | [`src/app/sessionItems.ts`](src/app/sessionItems.ts)                     | Connects the items of the map, and what pots leave, to the session                     |
 | [`src/app/actors.ts`](src/app/actors.ts)                                 | Lets the critter pick up items                                                         |
-| [`src/render/world/itemSprites.ts`](src/render/world/itemSprites.ts)     | Draws the items of the map, and what lifted pots left                                  |
+| [`src/render/world/itemSprites.ts`](src/render/world/itemSprites.ts)     | Draws the items of the map, and what pots and enemies left                             |
 | [`src/rules/ui/tracker.ts`](src/rules/ui/tracker.ts)                     | Works out the rows of the tracker and where they go; `hud.ts` draws them               |
 | [`src/rules/guide/guide.ts`](src/rules/guide/guide.ts)                   | Finds the place on the map that a step leads to                                        |
 | [`src/rules/ui/arrow.ts`](src/rules/ui/arrow.ts)                         | Places the arrow on the screen, clear of the rest of the HUD                           |
@@ -550,15 +553,17 @@ two places for side quests that are active at once.
 
 `main.ts` connects them. A quest only moves through the session, which tells the quest log
 what happened. The game calls `startQuest` and `talkTo` for a conversation, `collect` for
-an item on the map, `befriend` for a [wild critter](#befriending) and `enterArea` for
-[arriving on a map](#travel); the map that the game opens on is no arrival. The session has
-a method for every other type of step too, such as `defeatEnemy` (#137), but nothing in the
-game calls those yet.
+an item on the map, `befriend` for a [wild critter](#befriending), `defeatEnemy` for each
+enemy that is [defeated](#fights) and `enterArea` for [arriving on a map](#travel); the map
+that the game opens on is no arrival. The session has a method for every other type of step
+too, but nothing in the game calls those yet.
 
 [`questPlay.test.ts`](src/app/questPlay.test.ts) plays Fix the Bridge with the real map
 and data files, from the first talk to the end of the celebration.
 [`befriendPlay.test.ts`](src/app/befriendPlay.test.ts) plays what Scared Little Mouse
 needs, without the quest: from the bed to a firefly that follows the fox.
+[`fightPlay.test.ts`](src/app/fightPlay.test.ts) defeats the slimes of the meadow for
+Slimes in the Berry Patch.
 
 ## Pots
 
@@ -568,38 +573,170 @@ which walks the critter to it first. Then the pot is gone and its cell can be wa
 
 **What it leaves** lies on that cell, and the critter picks it up like
 [an item of the map](#picking-up-items). An item goes into the [backpack](#the-backpack)
-and counts for a quest that collects such items. A heart does not go into the backpack.
+and counts for a quest that collects such items. A heart does not go into the backpack: it
+gives back [one petal](#petals-and-hearts).
 
 - A pot with a `holds` property on the map always leaves that.
 - Any other pot rolls the entries of `../assets/data/pots.json` in order and leaves the
   first one that hits, or else nothing. With today's file that is a heart half of the
   time, and otherwise a berry one time in five.
 
-**Pots stand again** whenever the fox arrives on the map, and after a reload. What a pot
-left is gone then, if nobody picked it up. An item that a pot `holds` is given only once:
-when the critter has picked it up, the [save](#what-a-save-holds) remembers that, and the pot
-is empty from then on. Hearts and rolled items can come again every time.
+**Pots stand again** whenever the fox arrives on the map, after a reload, and when the
+critter wakes from [a nap](#the-nap). What a pot left is gone then, if nobody picked it up.
+An item that a pot `holds` is given only once: when the critter has picked it up, the
+[save](#what-a-save-holds) remembers that, and the pot is empty from then on. Hearts and
+rolled items can come again every time.
 
 The village and the meadow have no pots. To see some, open `?map=testroom`, which has two
 that roll, `?map=glow_cave`, which has one with a heart, or `?map=puzzle_test`, which has
 one that rolls, one with a key and one with a heart.
 
-**Not there yet** (#137):
+**Not there yet: carrying and throwing a pot.** In v1, paw lifts a pot over the critter's
+head and the next paw throws it. Here a lifted pot just disappears.
 
-- **Carrying and throwing a pot.** In v1, paw lifts a pot over the critter's head and the
-  next paw throws it. Here a lifted pot just disappears.
-- **A heart that heals.** The critter picks the heart up, but nothing happens, because it
-  cannot lose any petals yet.
+| Where                                                                | What it does                                                            |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [`src/rules/world/pots.ts`](src/rules/world/pots.ts)                 | Which pots stand, lifting one, and what it leaves                       |
+| [`src/rules/combat/drops.ts`](src/rules/combat/drops.ts)             | Reads `pots.json`                                                       |
+| [`src/rules/world/walls.ts`](src/rules/world/walls.ts)               | The walls of the map, in which a lifted pot opens its cell              |
+| [`src/app/actors.ts`](src/app/actors.ts)                             | Lets the critter lift pots, keeps what they left, and lets a heart heal |
+| [`src/app/sessionItems.ts`](src/app/sessionItems.ts)                 | Gives what is picked up, except a heart, to the session                 |
+| [`src/render/world/mapScene.ts`](src/render/world/mapScene.ts)       | `showPots` draws only the pots that stand                               |
+| [`src/render/world/itemSprites.ts`](src/render/world/itemSprites.ts) | Draws what the pots left                                                |
 
-| Where                                                                | What it does                                                               |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [`src/rules/world/pots.ts`](src/rules/world/pots.ts)                 | Which pots stand, lifting one, and what it leaves                          |
-| [`src/rules/combat/drops.ts`](src/rules/combat/drops.ts)             | Reads `pots.json`                                                          |
-| [`src/rules/world/walls.ts`](src/rules/world/walls.ts)               | The walls of the map, in which a lifted pot opens its cell                 |
-| [`src/app/actors.ts`](src/app/actors.ts)                             | Lets the critter lift pots, and keeps what they left until it is picked up |
-| [`src/app/sessionItems.ts`](src/app/sessionItems.ts)                 | Gives what is picked up to the session, except a heart                     |
-| [`src/render/world/mapScene.ts`](src/render/world/mapScene.ts)       | `showPots` draws only the pots that stand                                  |
-| [`src/render/world/itemSprites.ts`](src/render/world/itemSprites.ts) | Draws what the pots left                                                   |
+## Fights
+
+Some maps have grumpy enemies. Nobody dies: a defeated enemy cheers up and runs off, and a
+critter without petals takes a nap. The rules come from v1. A fight stands still while
+[a screen is open](#while-a-screen-is-open) and while the fox is
+[leaving the map](#travel).
+
+To try a fight, open `?map=testroom`, which has a slime, a thistle beast, a mushroom and a
+Big Petal, or walk to the meadow. There are enemies in the woods and the glow cave too.
+The bramble thicket, the shell grotto and the tree roots have the pinecones and the bees;
+[What closes the way](#travel) says what opens the way to each map.
+
+### Swinging
+
+**Paw** swings the weapon in use, when there is nothing in front of the critter that
+[paw goes to first](#controls). The swing goes towards the nearest enemy within 2.5 tiles
+and 45 degrees of the way the critter faces, or else straight ahead. It takes a quarter of
+a second, in which the critter stands still, and hits every enemy it reaches once.
+
+**Tapping an enemy** walks the critter straight up to it, and it then swings again and
+again until the enemy is defeated. A direction, another tap, a wall on the way, a
+conversation or a nap ends that.
+
+| Weapon       | Damage | How it hits                                                                                                      |
+| ------------ | ------ | ---------------------------------------------------------------------------------------------------------------- |
+| Stick        | 1      | With the swing, close by                                                                                         |
+| Sturdy Stick | 2      | With the swing, close by                                                                                         |
+| Sparkle Wand | 2      | With a sparkle that flies up to 6 tiles and stops at the first enemy or wall; the swing itself then hits nothing |
+
+[The weapon in use](#the-weapon-in-use) says how to choose one. When a hit lands on an
+enemy, everybody holds still for 0.05 seconds. Nobody is pushed back: v1 has rules for
+that, in `knockback.ts` here, but does not use them either.
+
+### The enemies
+
+Every attack begins with a **wind-up**, in which the enemy stands still, shows
+[what is coming](#how-an-enemy-shows-what-it-does) and hurts nobody. It lasts at least 0.6
+seconds; the game refuses data with a shorter one. Only the attack after it hurts, so
+touching an enemy that rests or winds up does nothing. Each hit takes one petal. After the
+attack the enemy rests for a moment.
+
+| Enemy            | Hit points | Notices the critter within | Wind-up | Attack                                                                                                               |
+| ---------------- | ---------- | -------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| Sulky Slime      | 1          | 3 tiles                    | 0.6 s   | A hop of about a tile towards the critter                                                                            |
+| Thistle Beast    | 2          | 4 tiles                    | 0.8 s   | Charges 4.5 tiles in a straight line, towards where the critter was when the wind-up began; a wall stops it          |
+| Grumpy Mushroom  | 1          | 3.5 tiles                  | 0.9 s   | Never moves. Puffs four spores, up, down, left and right, that fly 3 tiles, also through walls. Only the spores hurt |
+| Rolling Pinecone | 2          | 4 tiles                    | 0.6 s   | Rolls 4 tiles in a straight line like the beast, and is then dizzy for 1.2 seconds, the only time that it can be hit |
+| Buzzy Bee        | 1          | 3.5 tiles                  | 0.6 s   | Flies 3 tiles towards where the critter was when the wind-up began, swaying from side to side                        |
+
+These numbers are for the `explorer` preset. On `little-explorer` the enemies are slower,
+none has more than 1 hit point, and those marked `explorer_only` on the map are not there.
+v2 cannot choose the preset yet (#142), but [a save from v1](#saves-from-v1) brings its
+own.
+
+**A defeated enemy** smiles, runs off for a second and is gone, and it counts for a
+[quest](#quests). It may drop a heart, half of the time, and a berry, one time in five or,
+for the thistle beast, three in ten. Both lie where it stood until the critter picks them
+up or leaves the map. The enemies are back when the critter enters the map again or wakes
+from a nap.
+
+### Petals and hearts
+
+The critter starts with 3 petals, which the [HUD](#the-hud) shows. After a hit it flashes
+white, and nothing can hurt it again for a second.
+
+- **A heart**, from an enemy or a [pot](#pots), gives one petal back.
+- **Petals grow back** by themselves, one every 20 seconds outside a fight. In a fight the
+  count stands still: while an undefeated enemy is within 6 tiles, and for 5 seconds after
+  the critter lost a petal.
+- **A Big Petal** gives room for one more petal, up to 5. The new petal starts empty. The
+  bosses give them (#138); so far there is only the one in `?map=testroom`, and those in a
+  [save from v1](#saves-from-v1).
+
+The petals go along to the next map. They are not saved, so the game always opens with all
+of them full.
+
+### The nap
+
+At zero petals the critter naps for 1.5 seconds, in which nothing can hurt it. It wakes
+with all its petals at its **wake point**: the middle of the checkpoint that it touched
+last since it entered the map, or else the place where it came in. Only the glow cave, the
+bramble thicket, the shell grotto and the tree roots have a checkpoint.
+
+All enemies are then back at their places, the [pots](#pots) stand again and a
+[puzzle](#puzzle-pieces) that is not solved yet starts over. Nothing in the backpack and
+nothing of a quest is lost, and what enemies dropped still lies there.
+
+### What fights do not have yet
+
+- **Bosses**, with what they give (#138)
+- **Help from the companion**. In v1 it nips enemies and cheers a win.
+- **Rooms that lock** until their enemies are defeated. Their doors stay open, and no
+  quest step to clear a room counts.
+- **Peaceful mode**, and choosing the age preset (#142)
+- **Sounds** (#143)
+
+### The code for fights
+
+| Where                                                              | What it does                                                                                                    |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| [`src/app/fight.ts`](src/app/fight.ts)                             | The fight on one map: its enemies, who hits whom, the drops, the sparkles, the nap and the wake point           |
+| [`src/app/sessionFight.ts`](src/app/sessionFight.ts)               | What lasts from map to map: the petals, the game time, the weapon in use, and the defeats that count for quests |
+| [`src/app/actors.ts`](src/app/actors.ts)                           | Lets the critter swing with paw and at a tapped enemy, pick up the drops, and wake up                           |
+| [`src/app/enemyModels.ts`](src/app/enemyModels.ts)                 | Makes and moves the 3D models of the enemies                                                                    |
+| [`src/render/world/effects.ts`](src/render/world/effects.ts)       | Draws [the effects](#the-effects-of-a-fight)                                                                    |
+| [`src/rules/entity/enemy.ts`](src/rules/entity/enemy.ts)           | One enemy: where it is, its hit points, and running off                                                         |
+| [`src/rules/entity/player.ts`](src/rules/entity/player.ts)         | The swing of the critter, and where it can be hit                                                               |
+| [`src/rules/world/pointerWalk.ts`](src/rules/world/pointerWalk.ts) | Follows a tapped enemy                                                                                          |
+| [`src/rules/tick.ts`](src/rules/tick.ts)                           | `GameClock`, the game time, which stands still while a fight does                                               |
+
+These are in [`src/rules/combat/`](src/rules/combat):
+
+| File                                                      | What it holds                                                                        |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `enemies.ts`                                              | Reads `enemies.json`, and gives the stats for an age preset                          |
+| `behaviour.ts`                                            | The phases of an attack, and `newBehaviour`: the behaviour that each name stands for |
+| `hop.ts`, `charge.ts`, `puff.ts`, `roll.ts`, `flywave.ts` | The behaviours, in the order of the table of enemies above                           |
+| `boxes.ts`, `aim.ts`                                      | What a swing and a body cover, and where a swing goes                                |
+| `weapons.ts`, `sparkle.ts`                                | The damage of each weapon, and the sparkle of the wand                               |
+| `health.ts`, `regrowth.ts`                                | The petals, and how they grow back                                                   |
+| `drops.ts`                                                | What enemies and pots leave                                                          |
+| `effects.ts`, `look.ts`                                   | Where the particles of each effect are, and how an enemy's look changes              |
+| `bosses.ts`                                               | Reads what each boss gives, for #138                                                 |
+| `knockback.ts`                                            | v1's rules for pushing somebody back, not used                                       |
+
+To change an enemy's numbers or what it drops, edit `../assets/data/enemies.json`, which
+v1 uses too. How it moves is code: the `behaviour` in the file is one of the names in
+`BEHAVIOURS` in `enemies.ts`, and `newBehaviour` makes the behaviour for that name.
+[`docs/CONTENT.md`](../docs/CONTENT.md#an-enemy) says how to add an enemy.
+
+[`fight.test.ts`](src/app/fight.test.ts) checks the rules of a fight with the real
+enemies. [`fightPlay.test.ts`](src/app/fightPlay.test.ts) checks what a fight does to the
+[session](src/rules/session/session.ts): its quests and its Big Petals.
 
 ## The backpack
 
@@ -630,27 +767,26 @@ What a tap on a tile does:
 The worn hat and the weapon in use look pressed and say "På dig" and "Används", in English
 "Wearing" and "Using". Both are [saved](#saves).
 
-The world does not pause behind the backpack. A walk that began before it opened goes on,
-and what the critter picks up on the way shows among the tiles. When the walk ends at a
-villager, no conversation starts, and at a wild critter no snack choice opens.
+Only the [fight pauses](#while-a-screen-is-open) behind the backpack. A walk that began
+before it opened goes on, and what the critter picks up on the way shows among the tiles.
+When the walk ends at a villager, no conversation starts, and at a wild critter no snack
+choice opens.
 
 ### The weapon in use
 
 The player always owns the Stick. The others are the Sturdy Stick and the Sparkle Wand. A
 newly won weapon is in use at once, also when another one was chosen before. After that
-the player can choose any weapon they own.
+the player can choose any weapon they own. [Swinging](#swinging) says what each one does.
 
 **This replaces a rule of v1 on purpose.** There the newest weapon is always in use, so
 there is no way to choose ([`docs/PLAN.md`](../docs/PLAN.md), §2.7).
 
-The choice shows only in the backpack so far. The swing and its damage come with #137, and
-the bosses who give the weapons with #138. Until then only a
+The fox holds nothing in its paw, so the choice shows only in the backpack and in what a
+swing does. The bosses who give the weapons come with #138. Until then only a
 [save from v1](#saves-from-v1) can bring a weapon besides the Stick.
 
 ### What the backpack does not have yet
 
-- **What the Big Petal does**: it is to give the critter one more petal, but the critter
-  has no petals yet (#137).
 - **v1's pages for quests and hats.** The [tracker](#the-quest-tracker) shows the quests,
   and the hats are among the tiles.
 - **The stickers of quests and bosses** (#142). The session keeps them, but nothing shows
@@ -662,7 +798,7 @@ the bosses who give the weapons with #138. Until then only a
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
 | [`src/rules/inventory/inventory.ts`](src/rules/inventory/inventory.ts)   | What the player carries: items, stickers, companion, weapons and the worn hat      |
 | [`src/rules/session/sessionState.ts`](src/rules/session/sessionState.ts) | Turns that, with the rest of the session, into a value to [save](#saves), and back |
-| [`src/rules/combat/weapons.ts`](src/rules/combat/weapons.ts)             | The weapons, oldest first, and which one is in use                                 |
+| [`src/rules/combat/weapons.ts`](src/rules/combat/weapons.ts)             | The weapons, oldest first, which one is in use, and what each does                 |
 | [`src/rules/ui/backpack.ts`](src/rules/ui/backpack.ts)                   | Works out the tiles                                                                |
 | [`src/ui/backpackView.ts`](src/ui/backpackView.ts)                       | Draws the screen and its tabs in HTML, and takes the taps and Esc                  |
 | [`src/app/backpack.ts`](src/app/backpack.ts)                             | Opens and closes the backpack, and passes a tap on to the session                  |
@@ -757,12 +893,13 @@ in [`befriend.ts`](src/app/befriend.ts):
 One befriended critter can follow the fox. The player chooses it in the [Sticker
 Book](#the-sticker-book), and another choice takes its place. It walks about a step
 behind, exactly where the fox walked, so it needs no walls of its own. It starts at the
-fox's feet when it is chosen and on every map the fox comes to. The choice is
+fox's feet when it is chosen, on every map the fox comes to and when the fox wakes from a
+[nap](#the-nap). The choice is
 [saved](#saves), and one from [v1](#saves-from-v1) is kept.
 
 Villagers can have lines for a companion, as Pip Mouse has for the
 [firefly](#playing-scared-little-mouse). Paw and a tap do nothing with it, so it cannot be
-petted. It does not light up the dark (#140) or help against grumpies (#137) yet.
+petted. It does not light up a [dark map](#dark-maps) or help in a [fight](#fights) yet.
 
 ### The Sticker Book
 
@@ -817,7 +954,7 @@ there is nothing in front of the fox that it [goes to first](#controls). To try 
 `?map=house`. A tap on the bed only walks the fox there.
 
 The house looks the same by day and by night, so the change shows once the fox is outside.
-It is as sudden as that: there is no fade yet (#140).
+It is as sudden as that: there is no fade yet.
 
 One time of day holds for the whole game. These go by it:
 
@@ -833,8 +970,8 @@ page is opened.
 **The night's look** is the day's look of the map with weaker, bluer light and a dark blue
 fog and sky. Flat ground keeps a third to a half of its light, so that a child still sees
 the way. Maps with the biome `house` and maps with `dark` set, such as the glow cave, look
-the same day and night, because no sky shines in there. Lanterns, the light of a firefly and
-maps that are really dark come with #140.
+the same day and night, because no sky shines in there. Lanterns and the light of a firefly
+are not there yet.
 
 | Where                                                          | What it does                                                                |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -885,9 +1022,8 @@ under the other parts, and a tap on either goes through to the canvas.
 
 `main.ts` keeps the HUD up to date:
 
-- **The petals** are fixed at 3 of 3, because nothing can hurt the critter yet.
-  `main.ts` passes them, as `PETALS`, to `hud.update`; call that again when they
-  change.
+- **The petals** are those of the [fight](#petals-and-hearts): how many the critter has
+  now, and how many it can have. They go to `hud.update()`, whenever either has changed.
 - **The tracker** gets its rows from `hud.showQuests()`, whenever they have changed.
 - **The bubble and the arrow** are placed on every frame, with `hud.showBubble()` and
   `hud.showArrow()`.
@@ -943,11 +1079,12 @@ yet.
   it closes. A [conversation](#talking) and a celebration are the exceptions: the game
   keeps its keys there, because paw goes on in both and the arrows pick an answer.
   `worldHasInput` in `main.ts` decides this.
-- **The world does not pause.** A walk to a spot that was tapped before the screen
-  opened goes on, and so do the villagers and the wild critters.
+- **Only the fight pauses.** The enemies stand still and nothing can hurt the fox. The
+  villagers and the wild critters go on, and so does a fox on its way to a spot that was
+  tapped before the screen opened.
 
 The world gets no commands while the fox is [leaving a map](#travel) either. The walk stops
-then too.
+then too, and the fight pauses.
 
 ### Colours, pictures and font
 
@@ -1006,12 +1143,16 @@ The game saves to the browser's `localStorage`, and continues from there when yo
 it again. A save holds:
 
 - the map, and where the critter stands on it
-- the critter (name, species and coat) and the age preset. v2 has no screen to choose
-  them yet and always shows the fox, so it only keeps what the slot already had.
+- the critter (name, species and coat) and the age preset. v2 has no screen to choose them
+  yet, so it only keeps what the slot already had. It always shows the fox, but the
+  [enemies](#the-enemies) are those of the slot's preset, or of `explorer` when it has
+  none.
 - [the session](#what-a-save-holds): the quests, what the player holds, and what changed
   in the world.
 
-It does not hold the [time of day](#day-and-night) or the wild critters on the map.
+It does not hold the [time of day](#day-and-night) or the wild critters on the map, and
+nothing of a [fight](#fights): the game opens with every petal full and every enemy in its
+place, and what enemies dropped is gone.
 
 **When.** The game saves at every [save point](#save-points), and when its page is hidden,
 which includes closing the tab, reloading and switching to another tab. It does not save
@@ -1054,7 +1195,7 @@ Picking up an item or solving a puzzle is not a save point when it moves no ques
 opening a key door never is. The next save has them too.
 
 The session has more save points, for parts of the game that are not there yet: a new
-weapon (#137), an item given to the player (#138), and another wall sticker (#142).
+weapon and an item given to the player (#138), and another wall sticker (#142).
 
 In the code, `session.onSavePoint()` calls `saving.markDirty()`, and so does an arrival.
 `saving.flush()` runs at the end of every [tick](#ticks-and-frames) and writes the game if
@@ -1303,8 +1444,8 @@ Some props are drawn with tiles in the map:
   are drawn as flat `path` ground.
 
 Every `pot` in the `objects` layer stands as the model `pot` in the middle of its cell.
-On every frame `main.ts` tells `showPots()` of the map's scene which pots still stand,
-and a lifted one is gone.
+On every frame `main.ts` tells `showPots()` of the map's scene which pots stand: a
+lifted one is gone until the fox has napped.
 
 The `above` layer is not drawn, because the tree models have their own tops.
 
@@ -1326,7 +1467,9 @@ every item in the map's `objects` layer, on top of the cell it lies on. Its pict
 the item's `pickup` image from `items.json`, `sprites/ui/<pickup>.png`, or the star
 `icons/star_64` for an item without one, such as the plank. The star pulses, as in v1.
 What a pot can leave has a sprite on the pot's cell in the same way, with
-`icons/heart_64` for a heart. All these images are loaded before the map is shown.
+`icons/heart_64` for a heart. What a defeated enemy drops gets its sprite when it falls,
+at the enemy's feet, and loses it when it is picked up. All these images, also those of
+everything that the map's enemies can drop, are loaded before the map is shown.
 
 On every frame `main.ts` shows exactly the items that the
 [session](src/rules/session/session.ts) says are there: those not picked up yet, and
@@ -1377,13 +1520,34 @@ bridge on the real meadow.
 
 These parts of v1 are left out for now:
 
-- **Pots** cannot be carried or thrown, and a heart from one does not heal
-  ([Pots](#pots) says more).
+- **Pots** cannot be carried or thrown ([Pots](#pots) says more).
 - **Rooms do not lock.** The doors that close behind the player in a room with enemies
-  stay open, and are not drawn, until there are enemies (#137).
+  stay open, and are not drawn. [Fights](#what-fights-do-not-have-yet) do not have that yet.
 - **Tapping a piece** other than a pot does not walk the critter up to it and use it, as a
   tap on a villager or an item does.
 - The pieces and gates make no sound (#143).
+
+### The effects of a fight
+
+[`effects.ts`](src/render/world/effects.ts) draws the images of `sprites/effects/` and the
+heart of `sprites/emotes/` for what [`actors.ts`](src/app/actors.ts) says is going on:
+
+| What                           | Its image                                                    | Size in world pixels    |
+| ------------------------------ | ------------------------------------------------------------ | ----------------------- |
+| A swing                        | `swoosh_arc`, level, turned along the swing, and fading      | 32                      |
+| A hit, and something picked up | `hit_spark` for each particle                                | 5, and 6                |
+| A defeated enemy               | `poof_cloud`, with `flower_burst` and `heart` flying outward | 24, with 10 and 8       |
+| A heart picked up              | `heart` for each particle                                    | 8                       |
+| A mushroom's spore             | `spore_cloud`                                                | 10, as wide as it hurts |
+| The Sparkle Wand's sparkle     | `hit_spark`                                                  | 16, which is one tile   |
+
+They are half a unit above the ground, in the middle of a body, and are drawn over a body
+that is up to about a unit in front of them. Nothing tints the screen and the camera does
+not move on a hit.
+
+All pictures of one image are one mesh, so the effects cost at most six draw calls. Each
+mesh has room for a fixed number of pictures (`POOL`). What does not fit is left out, but
+never a sparkle in flight, as long as there are at most 64 of them.
 
 ### Light, fog and sky
 
@@ -1527,11 +1691,12 @@ iPad's exact model and iPadOS version.
 three.js does not free GPU memory by itself. So when the fox [travels](#travel), `main.ts`
 calls `dispose()` on the stage that `loadStage` in [`src/app/stage.ts`](src/app/stage.ts)
 made of the map that is left. That frees the map's scene, its item sprites, its puzzle
-pieces and gates, and the model of each character, also those of the wild critters and the
-companion. The model of a wild critter that disappears before that is freed at once. The
-stage is freed while the picture is covered, before the next map is drawn for the first
-time. The last stage is freed when the page is closed. Whatever else puts something on the
-GPU for one map has to free it in that `dispose()` too.
+pieces and gates, the model of each character and enemy, also those of the wild critters and
+the companion, and the pictures of the [effects](#the-effects-of-a-fight). The model of a
+wild critter that disappears before that is freed at once. The stage is freed while the
+picture is covered, before the next map is drawn for the first time. The last stage is
+freed when the page is closed. Whatever else puts something on the GPU for one map has to
+free it in that `dispose()` too.
 
 For anything else, call `disposeObject3D(root)` from
 [`src/render/dispose.ts`](src/render/dispose.ts). It frees every geometry, every
@@ -1620,11 +1785,25 @@ memory test, characters test and art spike pages have no such button.
   close button, a tap outside and Esc close it, and Tab shows which tile has the focus.
 - A hat from the backpack sits right on the fox while it stands and walks, and comes off
   with a second tap. To get one, accept [The Missing
-  Hat](#quests-that-cannot-be-finished-yet) in the village and pick it up with
+  Hat](#playing-across-maps) in the village and pick it up with
   `?map=meadow`.
 - A [pot](#pots) in `?map=testroom` and `?map=glow_cave` can be lifted with paw and with a
   tap, and what it left is easy to see. In the test room, which is not dark, its shadow
   disappears together with it.
+- The [effects of a fight](#the-effects-of-a-fight) in `?map=testroom` and `?map=meadow`
+  are easy to see on the tablet: the arc of a swing in each direction, the sparks of a
+  hit, the poof of a defeated enemy and the spores of a mushroom. No body hides them, the
+  first poof does not make the picture stutter, and what an enemy dropped lies where it
+  stood.
+- [Fights](#fights) are kind and easy to follow on the tablet, in the same two maps.
+  Tapping an enemy walks the fox up to it and swings until it is defeated. Every attack
+  can be seen coming in time to walk away from it. The petals in the HUD go down with a
+  hit, up with a heart, and grow back away from the enemies. At zero petals the fox naps,
+  and wakes where it came in.
+- [Slimes in the Berry Patch](#playing-across-maps) can be played to the end on the
+  tablet.
+- The Sturdy Stick and the Sparkle Wand work as [Swinging](#swinging) says. Only a
+  [save from v1](#saves-from-v1) has them so far.
 - With `?map=meadow`, [wild critters](#wild-critters-and-the-sticker-book) hop about, and
   stop to look at the fox when it comes near. A tap on one walks the fox up to it, also
   while it hops, and opens the snack choice. The right snack leaves a heart over it, and
@@ -1844,15 +2023,15 @@ that fails while it is only being preloaded gives a warning in both modes, and i
 again when the player [travels](#travel) to it. If it fails then too, the game stops.
 
 The texts and what the villagers say have no fallback either: the game does not start when
-a string table, any dialogue, any quest, `items.json`, `critters.json` or `pots.json` is
-broken or cannot be loaded, or when a dialogue names a quest without a file. Only a
-villager without any dialogue file is let through, and has nothing to say.
+a string table, any dialogue, any quest, `items.json`, `critters.json`, `pots.json` or
+`enemies.json` is broken or cannot be loaded, or when a dialogue names a quest without a
+file. Only a villager without any dialogue file is let through, and has nothing to say.
 
 When the game cannot show the map it opens on or its characters, or cannot load the items,
-the quests, the critter species or what the villagers say, in either mode, the page shows
-the error's message instead, and the console logs the error. When it cannot show a map
-that the player travels to, the message shows on top of the covered picture, and the game
-does not go on until the page is reloaded.
+the critter species, the enemies, the quests or what the villagers say, in either mode,
+the page shows the error's message instead, and the console logs the error. When it cannot
+show a map that the player travels to, the message shows on top of the covered picture,
+and the game does not go on until the page is reloaded.
 
 A browser without WebGL 2 is not an error of this kind: the player gets a
 [friendly message](#the-start-button) instead of the start button, in both modes.
@@ -1897,7 +2076,8 @@ All of them play the same, one after the other: idle for 4 seconds with the usua
 which ends with a blink, idle with the happy and with the closed face, and then walk,
 swing, hurt and nap. After these 16 seconds they turn to the next side, so a round of all
 four sides takes 64 seconds. The page names what plays now. A character without that
-animation keeps idling: so far only the fox has swing, hurt and nap.
+animation keeps idling: only the fox has swing, hurt and nap. The enemies show their
+attacks [in another way](#how-an-enemy-shows-what-it-does), which this page does not play.
 
 | Setting           | What it does                                                                                                     |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -1965,9 +2145,10 @@ is wrong. The parsers are as strict as v1's, except that they cannot see
 They read their fields with the helper in
 [`src/rules/content/fields.ts`](src/rules/content/fields.ts). So far the game itself uses
 only `parseMap`, `parseCharacter`, for [talking](#talking) and the quests `parseDialogue`,
-`parseQuest`, `parseTable` and `parseCatalog`, for the [pots](#pots) `parsePotDrops`, and
-for the [wild critters](#wild-critters-and-the-sticker-book) and the companion that opens
-a gate `parseSpecies`; the tests use them all.
+`parseQuest`, `parseTable` and `parseCatalog`, for the [pots](#pots) `parsePotDrops`, for
+the [fights](#fights) `parseEnemies`, and for the [wild
+critters](#wild-critters-and-the-sticker-book) and the companion that opens a gate
+`parseSpecies`; the tests use them all.
 
 ### Maps
 
@@ -2089,9 +2270,9 @@ list.
 
 ## Characters
 
-The game draws the fox, the villagers and the wild critters as 3D models, built in code
-from round primitives and moved as in v1. Each turns to the way it faces. The art bible
-tells [how they are built](../docs/ART-BIBLE.md#how-3d-characters-are-built), and
+The game draws the fox, the villagers, the enemies and the wild critters as 3D models,
+built in code from round primitives and moved as in v1. Each turns to the way it faces. The
+art bible tells [how they are built](../docs/ART-BIBLE.md#how-3d-characters-are-built), and
 [`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md) why.
 
 | Folder                                      | What it does                                                                                                           |
@@ -2106,14 +2287,15 @@ tells [how they are built](../docs/ART-BIBLE.md#how-3d-characters-are-built), an
 `main.ts` ties them together. On every [tick](#ticks-and-frames) it moves the actors, then
 the wild critters and then the companion. On every frame it passes each one's place,
 facing and whether it walks to its model's `update()`, which also advances the animations
-by the ticks since the last frame.
+by the ticks since the last frame. The fox's model also gets what the fox does, such as a
+swing, and the enemies have [a look of their own](#how-an-enemy-shows-what-it-does).
 
 ### How a character moves
 
-[`src/rules/entity/`](src/rules/entity) holds how the player, the villagers, the follower
-and the wild critters move, and picks what the player can interact with.
-`createActors(map, rng)` in [`src/app/actors.ts`](src/app/actors.ts) puts the player's fox
-and the villagers on a map, and on every tick makes the fox do what the
+[`src/rules/entity/`](src/rules/entity) holds how the player, the villagers, the enemies,
+the follower and the wild critters move, and picks what the player can interact with.
+`createActors(map, rng)` in [`src/app/actors.ts`](src/app/actors.ts) puts the player's fox,
+the villagers and the enemies on a map, and on every tick makes the fox do what the
 [controls](#controls) ask for. `createWildlife` in
 [`src/app/wildlife.ts`](src/app/wildlife.ts) and `createCompanion` in
 [`src/app/companion.ts`](src/app/companion.ts) do the same for the [wild critters and the
@@ -2126,19 +2308,21 @@ of 72 is 4.5 here. Times are in seconds in both. Rigs, part sheets and
 the `lift` of a character do keep world pixels; `WORLD_PIXELS_PER_UNIT` in
 [`anim/pose.ts`](src/rules/anim/pose.ts) is that 16.
 
-**Randomness.** Villagers and wild critters take a random source, an `Rng`, when
-they are made. The game passes `Math.random`. A test passes `seededRng(seed)` from
-[`src/rules/random.ts`](src/rules/random.ts), which gives the same numbers every time
-for the same seed. Do not call `Math.random` in the rules themselves, because a test
-cannot repeat its numbers.
+**Randomness.** Villagers and wild critters take a random source, an `Rng`, when they are
+made, and what pots and enemies leave is rolled with one. Enemies choose nothing at
+random. The game passes `Math.random`. A test passes `seededRng(seed)` from
+[`src/rules/random.ts`](src/rules/random.ts), which gives the same numbers every time for
+the same seed. Do not call `Math.random` in the rules themselves, because a test cannot
+repeat its numbers.
 
 **Walls.** `standingWalls(map)` in [`world/walls.ts`](src/rules/world/walls.ts) gives the
 walls of a map as play starts. In play they come from the map's board instead,
 `createBoard(map, start).walls` in [`world/board.ts`](src/rules/world/board.ts), because
 puzzle pieces and gates move, open and close. Set them as the `walls` of the player, the
-villagers and the wild critters; without them they walk through everything. The player's
-`update()` also takes the area its feet may not leave, which is `walkableArea(map)`. The
-follower needs neither, because it only walks where the player has walked.
+villagers, the enemies and the wild critters; without them they walk through everything.
+The `update()` of the player and of an enemy also takes the area its feet may not leave,
+which is `walkableArea(map)`. The follower needs neither, because it only walks where the
+player has walked.
 
 ### How a character is built
 
@@ -2155,21 +2339,37 @@ merges the pieces into one mesh and moves its bones. The art bible lists
 
 ### Animations and faces
 
-| Animation              | Who has it          | How it plays                                                               |
-| ---------------------- | ------------------- | -------------------------------------------------------------------------- |
-| `idle`, with a blink   | Everybody           | While `walking` is false                                                   |
-| `walk`                 | Everybody           | While `walking` is true; idle and walk blend into each other in 0.1 second |
-| `swing`, `hurt`, `nap` | Only the fox so far | While the state has an `action` with that name                             |
+| Animation              | Who has it   | How it plays                                                               |
+| ---------------------- | ------------ | -------------------------------------------------------------------------- |
+| `idle`, with a blink   | Everybody    | While `walking` is false                                                   |
+| `walk`                 | Everybody    | While `walking` is true; idle and walk blend into each other in 0.1 second |
+| `swing`, `hurt`, `nap` | Only the fox | While the state has an `action` with that name                             |
 
 A playable critter gets them from its rig in `../assets/data/rigs/`, the same file that v1
 uses. Pass it as `rig`, or the critter holds still. Everybody else has no rig, and has the
 idle and the walk in its description. A character without the animation that `action` names
-goes on with its idle or walk. Whoever sets an `action` also counts its `seconds`. While
-the fox is hurt, it flashes white, and its hat too.
+goes on with its idle or walk. Whoever sets an `action` also counts its `seconds`; for the
+fox in the game that is `action()` of the actors. While the fox is hurt, it flashes white,
+and its hat too.
 
-The `face` in the state is `default`, `happy` or `closed`. The game itself plays only idle
-and walk, with the usual face, so far. The
+The `face` in the state is `default`, `happy` or `closed`. In the game only a defeated enemy
+has another face than the usual one, the happy one. The
 [characters test page](#the-characters-test-page) shows all of them.
+
+### How an enemy shows what it does
+
+An enemy has no `action`. Instead, `enemyLook` in
+[`combat/look.ts`](src/rules/combat/look.ts) says how it differs from its idle and walk:
+
+| When                 | What it looks like                                                                                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| It winds up          | The slime squashes, the mushroom swells, and the thistle beast, the pinecone and the bee shake from side to side, 12 times a second |
+| It attacks           | The slime stretches and is in the air                                                                                               |
+| It has just been hit | It is white for 0.1 second                                                                                                          |
+| It is defeated       | It looks happy while it runs off                                                                                                    |
+
+[`enemyModels.ts`](src/app/enemyModels.ts) makes one model for each enemy marker of the map
+and shows those whose enemy is there now.
 
 ### Coats
 
@@ -2231,8 +2431,8 @@ because characters share the kit: the 11 playable critters after the fox added 3
 ### Adding a character
 
 Every playable critter, villager, wild critter, enemy and boss in the game's data needs
-a 3D model, or `npm test` fails. The game also does not start on a map with a villager
-that has none, and stops when the player travels to one.
+a 3D model, or `npm test` fails. The game also does not start on a map with a villager or an
+enemy that has none, and stops when the player travels to one.
 [`docs/CONTENT.md`](../docs/CONTENT.md) lists what else each kind needs. For the model:
 
 1. [Describe it](../docs/ART-BIBLE.md#how-3d-characters-are-built) in the file of its kind
@@ -2268,7 +2468,8 @@ scene.add(model.object);
 
 Call `model.update(state)` on every frame, and `model.dispose()` when [leaving the
 map](#leaving-a-map). A character that `createActors` moves also needs its model in
-`loadStage` in `stage.ts`, in the same order. For wild critters and the companion,
+`loadStage` in `stage.ts`, in the same order; the enemies have theirs already, by their
+markers on the map. For wild critters and the companion,
 [`wildModels.ts`](src/render/world/wildModels.ts) makes and frees the models as they come
 and go.
 
@@ -2286,7 +2487,7 @@ what goes into the state.
 | `src/render/models/`  | The 3D models of the [characters](#characters)                                                                                                                  |
 | `src/ui/`             | [UI layer](#the-ui-layer): HUD, screens such as the [snack choice](#befriending), [Sticker Book](#the-sticker-book), joystick, debug overlay, and `fadeView.ts` |
 | `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)                                                                                                |
-| `src/app/`            | The entry point, `main.ts`, and what it connects, such as `travel.ts`, `wildlife.ts`, `befriend.ts`, `companion.ts` and `dayNight.ts`                           |
+| `src/app/`            | The entry point, `main.ts`, and what it connects, such as `travel.ts`, `wildlife.ts`, `fight.ts`, `befriend.ts`, `companion.ts` and `dayNight.ts`               |
 | `src/app/input/`      | Listening to the page for the [controls](#controls)                                                                                                             |
 | `src/app/save/`       | Keeping [saves](#saves) in the browser, and when the game saves                                                                                                 |
 | `src/sw/`             | The [service worker](#installing-and-offline-play) that stores the game for offline play                                                                        |
@@ -2316,11 +2517,11 @@ also the slot loading of [`cmd/game/load.go`](../cmd/game/load.go).
 | Folder in `src/rules/` | What it holds                                                                                                                     |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `geom/`                | Vectors and rectangles                                                                                                            |
-| `entity/`              | The player, villagers, the follower and wild critters                                                                             |
+| `entity/`              | The player, villagers, enemies, the follower and wild critters                                                                    |
 | `input/`               | The commands, and how each device gives them                                                                                      |
 | `i18n/`                | The texts in Swedish and English, and switching between them                                                                      |
 | `inventory/`           | The item catalog, and what the player carries                                                                                     |
-| `combat/`              | Enemies, what enemies and pots drop, what bosses give, and the weapons                                                            |
+| `combat/`              | [Fights](#fights): enemies, petals, weapons, effects, and what pots and bosses give                                               |
 | `critter/`             | The critter species, when and where they [appear](#where-critters-appear), and Snack Time                                         |
 | `puzzle/`              | The order in which the steps of a [puzzle](#puzzle-pieces) solve it                                                               |
 | `quest/`               | The [quests](#quests), and where each one stands                                                                                  |

@@ -8,6 +8,7 @@ import { loadStage } from "../../src/app/stage.ts";
 import { createAssetLoader } from "../../src/assets/loader.ts";
 import { DRAW_CALL_BUDGET } from "../../src/render/world/mapScene.ts";
 import { parsePotDrops } from "../../src/rules/combat/drops.ts";
+import { parseEnemies } from "../../src/rules/combat/enemies.ts";
 import { buildManifest, collectAssets } from "../assets/assetList.ts";
 
 const repoFolder = join(fileURLToPath(import.meta.url), "../../../..");
@@ -50,6 +51,7 @@ it.each([
       name,
       await loadItemCatalog(loader),
       parsePotDrops(await loader.loadJson("data/pots.json")),
+      parseEnemies(await loader.loadJson("data/enemies.json")),
     );
 
     const meshes: Mesh[] = [];

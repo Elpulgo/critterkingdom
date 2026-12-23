@@ -2,7 +2,9 @@ import type { ProgressCallback } from "../assets/loader";
 
 /** The parts of loading the game; each reports its progress, from 0 to 1. */
 export interface LoadProgress {
-  /** The whole game's texts, quests, dialogues, items, species and pots. */
+  /**
+   * The whole game's texts, quests, dialogues, items, species, pots and enemies.
+   */
   readonly content: ProgressCallback;
   /** The map that the critter starts on, with its music. */
   readonly firstMap: ProgressCallback;

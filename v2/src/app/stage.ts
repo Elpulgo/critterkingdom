@@ -5,6 +5,7 @@ import {
   createCharacterModel,
 } from "../render/models/characterModel";
 import { describeCharacter } from "../render/models/roster";
+import { createEffectLayer, type EffectLayer } from "../render/world/effects";
 import {
   createItemSprites,
   type ItemSprites,
@@ -13,8 +14,10 @@ import { createMapScene, type MapScene } from "../render/world/mapScene";
 import { createPieceView, type PieceView } from "../render/world/pieceView";
 import { createWildModels, type WildModels } from "../render/world/wildModels";
 import type { Drop } from "../rules/combat/drops";
+import type { EnemyDef } from "../rules/combat/enemies";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
+import { createEnemyModels, type EnemyModels } from "./enemyModels";
 import { villagersWithDialogue } from "./talkContent";
 
 /** One map with everything that is drawn on it. */
@@ -27,10 +30,14 @@ export interface Stage {
   readonly scene: Scene;
   /**
    * Everybody on the map, in the order that createActors has them: the fox, then
-   * the villagers in the order of the map.
+   * the villagers in the order of the map. The enemies are apart.
    */
   readonly models: readonly CharacterModel[];
+  /** The enemies, all hidden until the first update. */
+  readonly enemies: EnemyModels;
   readonly itemSprites: ItemSprites;
+  /** The effects of the fight, of which none show until the first update. */
+  readonly effects: EffectLayer;
   /** Shows no wild critters until it is told of them. */
   readonly wildModels: WildModels;
   /**
@@ -44,7 +51,7 @@ export interface Stage {
   readonly setTimeOfDay: MapScene["setTimeOfDay"];
   /** Turns the lights of a dark map on and off, as MapScene has it. */
   readonly setLights: MapScene["setLights"];
-  /** Shows the pots that still stand, as MapScene has it. */
+  /** Shows exactly the pots that stand, as MapScene has it. */
   readonly showPots: MapScene["showPots"];
   /**
    * Frees what all of it holds on the GPU. Call it when leaving the map, after
@@ -55,23 +62,32 @@ export interface Stage {
 
 /**
  * Loads the map with this name and builds what it is drawn with, with pictures
- * for what the pots can leave. Rejects when a file cannot be loaded and, naming
- * the villager, when the map has one without a model. A villager without a
- * dialogue and a prop without a model only give a warning in the console.
- * Progress covers the map and its music, not the models and the pictures.
+ * for what the pots can leave and what its enemies, by their definitions, can
+ * drop. Rejects when a file cannot be loaded and, naming the character, when the
+ * map has a villager or an enemy without a model. A villager without a dialogue
+ * and a prop without a model only give a warning in the console. Progress covers
+ * the map and its music, not the models and the pictures.
  */
 export async function loadStage(
   loader: AssetLoader<Texture, unknown>,
   mapName: string,
   itemCatalog: ItemCatalog,
   potDrops: readonly Drop[],
+  definitions: readonly EnemyDef[],
   onProgress?: ProgressCallback,
 ): Promise<Stage> {
   const map = parseMap((await loader.loadMap(mapName, onProgress)).map);
   const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
-  const [rig, itemSprites, sparkle, heart] = await Promise.all([
+  const [rig, itemSprites, effects, sparkle, heart] = await Promise.all([
     loader.loadJson("data/rigs/fox.json"),
-    createItemSprites(map, itemCatalog, loader.loadImage, potDrops),
+    createItemSprites(
+      map,
+      itemCatalog,
+      loader.loadImage,
+      potDrops,
+      definitions,
+    ),
+    createEffectLayer(loader.loadImage, map),
     loader.loadImage("sprites/effects/hit_spark.png"),
     loader.loadImage("sprites/emotes/heart.png"),
   ]);
@@ -80,11 +96,17 @@ export async function loadStage(
     createCharacterModel(describeCharacter("playable", "fox"), { rig }),
     ...villagers.map((villager) => createCharacterModel(villager)),
   ];
+  const enemies = createEnemyModels(map);
   const pieceView = createPieceView(map);
   const mapScene = createMapScene(map);
   const { scene, unknown, setTimeOfDay, setLights, showPots } = mapScene;
   models.forEach(({ object }) => scene.add(object));
-  scene.add(itemSprites.object, pieceView.object);
+  scene.add(
+    enemies.object,
+    itemSprites.object,
+    effects.object,
+    pieceView.object,
+  );
   const wildModels = createWildModels(scene, { sparkle, heart });
   const companionModels = createWildModels(scene, { sparkle, heart });
 
@@ -97,7 +119,9 @@ export async function loadStage(
     map,
     scene,
     models,
+    enemies,
     itemSprites,
+    effects,
     wildModels,
     companionModels,
     pieceView,
@@ -106,7 +130,9 @@ export async function loadStage(
     showPots,
     dispose() {
       models.forEach((model) => model.dispose());
+      enemies.dispose();
       itemSprites.dispose();
+      effects.dispose();
       wildModels.dispose();
       companionModels.dispose();
       pieceView.dispose();
