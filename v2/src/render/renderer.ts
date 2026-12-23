@@ -24,6 +24,13 @@ export interface Renderer {
    * a scene and after something in it that casts a shadow has changed.
    */
   renderShadowsNextFrame(): void;
+  /**
+   * Tells a loader of compressed textures, such as three.js's KTX2Loader, which
+   * formats this GPU takes. Call it before the loader's first load.
+   */
+  detectTextureSupport(loader: {
+    detectSupport(renderer: WebGLRenderer): unknown;
+  }): void;
   /** What three.js counts: draw calls, triangles and what is on the GPU. */
   readonly info: WebGLRenderer["info"];
   /** Frees what the renderer itself holds on the GPU. */
@@ -73,6 +80,9 @@ export function createRenderer(
       canvas.addEventListener("webglcontextrestored", renderShadowsNextFrame);
     },
     renderShadowsNextFrame,
+    detectTextureSupport(loader) {
+      loader.detectSupport(webGL);
+    },
     // Read each time: three.js makes a new object when a lost context returns.
     get info() {
       return webGL.info;

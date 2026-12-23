@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 import { Rect, Vec } from "../rules/geom/geom";
-import { foxPlaces, readArtSpikeSettings, slotsOf } from "./artSpikeSettings";
+import {
+  findGltfFox,
+  foxPlaces,
+  readArtSpikeSettings,
+  slotsOf,
+} from "./artSpikeSettings";
 
 const ALL = ["sprite", "primitives", "gltf"];
 
@@ -56,4 +61,12 @@ it("keeps the foxes of styles that stand side by side apart", () => {
     new Vec(14.5, 23),
     new Vec(17.5, 23),
   ]);
+});
+
+it("loads the Blender fox only once its file is among the assets", () => {
+  const sprite = { "sprites/critters/fox/fox.png": { url: "a", bytes: 1 } };
+  const model = { "models/fox.glb": { url: "b", bytes: 1 } };
+
+  expect(findGltfFox(sprite)).toBeUndefined();
+  expect(findGltfFox({ ...sprite, ...model })).toBe("models/fox.glb");
 });

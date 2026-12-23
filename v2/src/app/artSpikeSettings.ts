@@ -1,3 +1,4 @@
+import type { AssetManifest } from "../../tools/assets/assetList";
 import { Rect, Vec } from "../rules/geom/geom";
 
 /**
@@ -33,6 +34,17 @@ export function readArtSpikeSettings(search: string): ArtSpikeSettings {
     styles: style ? [style] : ART_STYLES,
     count: allowed ? count : 1,
   };
+}
+
+/** Where the model made in Blender goes, as a logical path. */
+const GLTF_FOX_PATH = "models/fox.glb";
+
+/**
+ * The path of the model made in Blender, to load it from; undefined while the
+ * manifest has no such file, because nobody has made it yet.
+ */
+export function findGltfFox(manifest: AssetManifest): string | undefined {
+  return GLTF_FOX_PATH in manifest ? GLTF_FOX_PATH : undefined;
 }
 
 /** Cuts an area into this many slots of the same width, from left to right. */
