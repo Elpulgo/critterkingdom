@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import {
+  Box3,
   Color,
   DirectionalLight,
   Fog,
@@ -9,24 +10,44 @@ import {
   Matrix4,
   Mesh,
   type Object3D,
+  PointLight,
+  type Scene,
   Vector3,
   WebGLRenderTarget,
 } from "three";
 import { describe, expect, it } from "vitest";
+import { Vec } from "../../rules/geom/geom";
+import type { LightSource } from "../../rules/world/lights";
 import { type GameMap, parseMap } from "../../rules/world/tilemap";
 import { createCharacterModel } from "../models/characterModel";
 import { describeCharacter } from "../models/roster";
+import { DEFAULT_LOOK } from "./biomes";
 import { createMapScene, DRAW_CALL_BUDGET } from "./mapScene";
 
-/** A meadow of 6 by 4 cells with a tree in its top left corner. */
-function meadow(biome = "village"): GameMap {
+/**
+ * A meadow of 6 by 4 cells with a tree in its top left corner. A dark one also
+ * has a ledge, 1 unit high, over its bottom row.
+ */
+function meadow(biome = "village", dark = false): GameMap {
   const size = { width: 6, height: 4 };
+  const ledge = {
+    id: 2,
+    type: "height_area",
+    x: 0,
+    y: 3 * 128,
+    width: 6 * 128,
+    height: 128,
+    properties: [{ name: "height", type: "float", value: 1 }],
+  };
   return parseMap({
     orientation: "orthogonal",
     ...size,
     tilewidth: 128,
     tileheight: 128,
-    properties: [{ name: "biome", value: biome }],
+    properties: [
+      { name: "biome", value: biome },
+      { name: "dark", value: dark },
+    ],
     tilesets: [
       {
         firstgid: 1,
@@ -41,6 +62,11 @@ function meadow(biome = "village"): GameMap {
         name: "props",
         type: "objectgroup",
         objects: [{ id: 1, type: "tree", x: 0, y: 0, width: 128, height: 128 }],
+      },
+      {
+        name: "objects",
+        type: "objectgroup",
+        objects: dark ? [ledge] : [],
       },
     ],
   });
@@ -177,6 +203,96 @@ describe("the light of a map", () => {
     const seen = new Vector3(...point).project(shadow.camera);
 
     expect(Math.max(...seen.toArray().map(Math.abs))).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("a dark map", () => {
+  /** Lit things on the map, one more than there are lights for. */
+  const sources: LightSource[] = [
+    // The critter walks down against the ledge, so it is not on top of it.
+    { pos: new Vec(2.5, 3), radius: 3.5, color: "lantern" },
+    { pos: new Vec(4.5, 3.5), radius: 2.5, color: "red" },
+    { pos: new Vec(1.5, 0.5), radius: 2.5, color: "blue" },
+    { pos: new Vec(3.5, 0.5), radius: 2.5, color: "green" },
+    { pos: new Vec(5.5, 0.5), radius: 2.5, color: "purple" },
+  ];
+
+  /** The point lights of a scene that are on, as plain values. */
+  function shining(scene: Scene) {
+    return all(scene, PointLight)
+      .filter(({ intensity }) => intensity > 0)
+      .map(({ position, distance, color }) => ({
+        x: position.x,
+        y: position.y,
+        z: position.z,
+        distance,
+        color: color.getHex(),
+      }));
+  }
+
+  it("has no sun and no shadows, only dim light in dark air, whatever its biome", () => {
+    const { scene } = createMapScene(meadow("woods", true));
+
+    expect(all(scene, DirectionalLight)).toEqual([]);
+    const [dim, ...others] = all(scene, HemisphereLight);
+    expect(others).toEqual([]);
+    expect(dim.intensity).toBeGreaterThan(0);
+    expect(dim.intensity).toBeLessThan(DEFAULT_LOOK.hemisphere.intensity);
+    expect(scene.background).toEqual(new Color(0x181425));
+    expect(scene.fog?.color).toEqual(new Color(0x181425));
+    const casters: string[] = [];
+    scene.traverse(({ castShadow, name }) => {
+      if (castShadow) {
+        casters.push(name);
+      }
+    });
+    expect(casters).toEqual([]);
+  });
+
+  it("always has 4 point lights, however many things shine", () => {
+    const { scene, setLights } = createMapScene(meadow("village", true));
+    const pool = all(scene, PointLight);
+    expect(pool).toHaveLength(4);
+    expect(shining(scene)).toEqual([]);
+
+    for (const { count, on } of [
+      { count: 1, on: 1 },
+      { count: 5, on: 4 },
+      { count: 2, on: 2 },
+      { count: 0, on: 0 },
+    ]) {
+      setLights(sources.slice(0, count));
+
+      expect(shining(scene)).toHaveLength(on);
+      expect(all(scene, PointLight)).toEqual(pool);
+    }
+  });
+
+  it("is lit from above each source and a little towards the camera, over all of its radius and in its colour", () => {
+    const { scene, setLights } = createMapScene(meadow("village", true));
+
+    setLights(sources.slice(0, 2));
+
+    // Each reaches the ground at its radius behind the source, where the ground is
+    // farthest from the light: 4.5 or 3.5 units away over the floor and 3 below.
+    const distance = (units: number) => expect.closeTo(units, 3) as number;
+    expect(shining(scene)).toEqual([
+      { x: 2.5, y: 3, z: 4, distance: distance(5.408), color: 0xead4aa },
+      { x: 4.5, y: 4, z: 4.5, distance: distance(4.61), color: 0xe43b44 },
+    ]);
+  });
+
+  it("has the critter's light well above the fox, also in the tallest hat", () => {
+    const { scene, setLights } = createMapScene(meadow("village", true));
+    const fox = createCharacterModel(describeCharacter("playable", "fox"));
+    fox.setHat("glow_hat");
+    const { max } = new Box3().setFromObject(fox.object, true);
+
+    setLights([{ pos: new Vec(2.5, 1.5), radius: 3.5, color: "lantern" }]);
+
+    const [{ y }] = shining(scene);
+    // Closer than this, it burns out the hat and leaves the face dark.
+    expect(y - max.y).toBeGreaterThan(0.5);
   });
 });
 

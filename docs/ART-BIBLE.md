@@ -233,8 +233,8 @@ Every model is built in code, from primitives. No model is made in Blender or an
 | [Proportions](#shapes): big head, compact round body, small feet | Holds. 16 world pixels are 1 unit, so a 32 by 32 character is about 2 units tall and a 48 by 48 boss about 3 |
 | [Faces](#shapes): big ink eyes with a white dot near the top-left, rounded nose and ears | Holds. The dot is a small piece of the model |
 | [Enemies look grumpy, never scary](#shapes) | Holds |
-| [Light](#lines-and-shading) from the top-left | Holds, but the map's sun does it. Do not paint light or shade on a model |
-| [Ground shadow](#lines-and-shading): a soft ink ellipse under the feet | Holds for characters. Props cast a real shadow instead |
+| [Light](#lines-and-shading) from the top-left | Holds, but the map's sun does it; a [dark map](../v2/README.md#dark-maps) has none. Do not paint light or shade on a model |
+| [Ground shadow](#lines-and-shading): a soft ink ellipse under the feet | Holds for characters. Props cast a real shadow instead, except on a dark map |
 | 8 px per world pixel, and at least 4 px thick | 2D only |
 | [Outlines](#lines-and-shading) | 2D only, see [3D shading](#3d-shading) |
 | Inkscape, `make art` and its [export](#export) | 2D only |
@@ -252,7 +252,7 @@ Every model is built in code, from primitives. No model is made in Blender or an
 ### 3D shading
 
 **Flat shading**: each face of the model has one even tone. The colour is flat, and
-the light of the map makes the faces turned to the sun lighter and the others
+the light of the map makes the faces turned to it lighter and the others
 darker. That takes the place of the one shade and one highlight that a 2D drawing
 has. The props are shaded this way too, so characters and props look like one world.
 
@@ -284,11 +284,12 @@ things from [Contrast](#contrast) do that:
 | Boss | 2 500 | `cranky_crab`, 2 208 |
 | Hat, on top of what its wearer has | 150 | `leaf_crown`, 148 |
 | Prop | 500 | `big_tree`, 348 |
+| Puzzle piece or closed gate | 500 | `bramble`, 364 |
 
 The numbers of the characters include their ground shadow. The budgets of the characters
 and the hats are also in [`budgets.ts`](../v2/src/render/models/budgets.ts): change both
-together. `npm test` in `v2/` checks every character and every hat against them. Nothing
-checks the props yet.
+together. `npm test` in `v2/` checks every character, hat, puzzle piece and closed gate
+against its budget. Nothing checks the props yet.
 
 The budgets are starting values. The game holds 60 FPS on the tablet with the characters
 it shows so far, the fox and the villagers.

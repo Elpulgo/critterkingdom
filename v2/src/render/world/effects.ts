@@ -8,7 +8,9 @@ import {
 import { restPose } from "../../rules/anim/pose";
 import type { Cloud, Particle } from "../../rules/combat/effects";
 import { Rect, Vec } from "../../rules/geom/geom";
-import { type Ground, heightUnder, toWorld } from "../../rules/world/space";
+import { heightUnder } from "../../rules/entity/body";
+import { toWorld } from "../../rules/world/space";
+import type { GameMap } from "../../rules/world/tilemap";
 import { disposeObject3D } from "../dispose";
 import { CAMERA_PITCH_DEGREES } from "../followCamera";
 import {
@@ -101,7 +103,7 @@ interface Shown {
  */
 export async function createEffectLayer(
   loadImage: (path: string) => Promise<Texture>,
-  ground: Ground = { heightAt: () => 0 },
+  ground: Pick<GameMap, "heightAt"> = { heightAt: () => 0 },
 ): Promise<EffectLayer> {
   const [swoosh, spark, cloud, flower, heart, spore] = await Promise.all(
     [

@@ -10,7 +10,8 @@ import {
   createItemSprites,
   type ItemSprites,
 } from "../render/world/itemSprites";
-import { createMapScene } from "../render/world/mapScene";
+import { createMapScene, type MapScene } from "../render/world/mapScene";
+import { createPieceView, type PieceView } from "../render/world/pieceView";
 import type { Drop } from "../rules/combat/drops";
 import type { EnemyDef } from "../rules/combat/enemies";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
@@ -21,7 +22,10 @@ import { villagersWithDialogue } from "./talkContent";
 /** One map with everything that is drawn on it. */
 export interface Stage {
   readonly map: GameMap;
-  /** The world of the map, with the models and the item sprites in it. */
+  /**
+   * The world of the map, with the models, the item sprites, the puzzle pieces
+   * and the gates in it.
+   */
   readonly scene: Scene;
   /**
    * Everybody on the map, in the order that createActors has them: the fox, then
@@ -33,11 +37,12 @@ export interface Stage {
   readonly itemSprites: ItemSprites;
   /** The effects of the fight, of which none show until the first update. */
   readonly effects: EffectLayer;
-  /**
-   * Shows exactly the pots for whose object id stands is true. Returns whether a
-   * pot went away or came back, in which case the shadows must be drawn again.
-   */
-  showPots(stands: (objectId: number) => boolean): boolean;
+  /** The gates and the puzzle pieces of the map, but not its pots. */
+  readonly pieceView: PieceView;
+  /** Turns the lights of a dark map on and off, as MapScene has it. */
+  readonly setLights: MapScene["setLights"];
+  /** Shows exactly the pots that stand, as MapScene has it. */
+  readonly showPots: MapScene["showPots"];
   /**
    * Frees what all of it holds on the GPU. Call it when leaving the map, after
    * the last time it is drawn.
@@ -79,10 +84,16 @@ export async function loadStage(
     ...villagers.map((villager) => createCharacterModel(villager)),
   ];
   const enemies = createEnemyModels(map);
+  const pieceView = createPieceView(map);
   const mapScene = createMapScene(map);
-  const { scene, unknown } = mapScene;
+  const { scene, unknown, setLights, showPots } = mapScene;
   models.forEach(({ object }) => scene.add(object));
-  scene.add(enemies.object, itemSprites.object, effects.object);
+  scene.add(
+    enemies.object,
+    itemSprites.object,
+    effects.object,
+    pieceView.object,
+  );
 
   warnAboutSilentVillagers(loader, map);
   if (unknown.length > 0) {
@@ -96,12 +107,15 @@ export async function loadStage(
     enemies,
     itemSprites,
     effects,
-    showPots: (stands) => mapScene.showPots(stands),
+    pieceView,
+    setLights,
+    showPots,
     dispose() {
       models.forEach((model) => model.dispose());
       enemies.dispose();
       itemSprites.dispose();
       effects.dispose();
+      pieceView.dispose();
       mapScene.dispose();
     },
   };

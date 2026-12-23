@@ -29,6 +29,14 @@ export function cellRange(rect: Rect): CellRange {
   };
 }
 
+/** The area of the cells from first to last, both included, in world units. */
+export function cellsRect(first: Cell, last: Cell): Rect {
+  return new Rect(
+    new Vec(first.col, first.row),
+    new Vec(last.col + 1, last.row + 1),
+  );
+}
+
 /**
  * The solid and open cells of a map. A cell is solid when it is a wall or when
  * setBlocked has blocked it, as a locked door does. Blocking never changes the

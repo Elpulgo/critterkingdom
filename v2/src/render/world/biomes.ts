@@ -1,8 +1,10 @@
+import type { GameMap } from "../../rules/world/tilemap";
 import { PALETTE, type PaletteColor } from "../palette";
 
-/** How the light, the air and the sky of a biome look. */
-export interface BiomeLook {
-  readonly sun: { readonly color: PaletteColor; readonly intensity: number };
+/** How the light, the air and the sky of a map look. */
+export interface MapLook {
+  /** The only light that casts shadows; a dark map has none. */
+  readonly sun?: { readonly color: PaletteColor; readonly intensity: number };
   /** The soft light from all around, which also reaches the shadows. */
   readonly hemisphere: {
     /** What falls on a face that looks up. */
@@ -22,11 +24,11 @@ export interface BiomeLook {
 }
 
 /**
- * The look of every biome without an entry of its own. In every look the sun
- * and the hemisphere light together bring flat ground close to its own palette
- * colour: with three.js's Lambert material that takes about π of light.
+ * The look of every biome without an entry of its own. In every biome's look the
+ * sun and the hemisphere light together bring flat ground close to its own
+ * palette colour: with three.js's Lambert material that takes about π of light.
  */
-export const DEFAULT_LOOK: BiomeLook = {
+export const DEFAULT_LOOK: MapLook = {
   sun: { color: PALETTE.white, intensity: 2 },
   hemisphere: {
     skyColor: PALETTE.white,
@@ -37,7 +39,22 @@ export const DEFAULT_LOOK: BiomeLook = {
   sky: PALETTE.paleSlate,
 };
 
-const LOOKS: ReadonlyMap<string, BiomeLook> = new Map([
+/**
+ * The look of every dark map, whatever its biome. The hemisphere light is only
+ * just strong enough to tell the shapes apart where no lantern or mushroom
+ * shines. Its strength is a starting value for the check on the tablet.
+ */
+const DARK_LOOK: MapLook = {
+  hemisphere: {
+    skyColor: PALETTE.coolGrey,
+    groundColor: PALETTE.duskIndigo,
+    intensity: 0.6,
+  },
+  fog: { color: PALETTE.ink, near: 14, far: 40 },
+  sky: PALETTE.ink,
+};
+
+const LOOKS: ReadonlyMap<string, MapLook> = new Map([
   ["village", DEFAULT_LOOK],
   [
     "woods",
@@ -54,7 +71,10 @@ const LOOKS: ReadonlyMap<string, BiomeLook> = new Map([
   ],
 ]);
 
-/** The look of a map's biome; DEFAULT_LOOK when it has none of its own. */
-export function biomeLook(biome: string): BiomeLook {
-  return LOOKS.get(biome) ?? DEFAULT_LOOK;
+/**
+ * The look of a map: DARK_LOOK when it is dark, and otherwise the look of its
+ * biome, or DEFAULT_LOOK when that has none of its own.
+ */
+export function mapLook(map: Pick<GameMap, "biome" | "dark">): MapLook {
+  return map.dark ? DARK_LOOK : (LOOKS.get(map.biome) ?? DEFAULT_LOOK);
 }

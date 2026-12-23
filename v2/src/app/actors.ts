@@ -3,7 +3,7 @@ import { aim } from "../rules/combat/aim";
 import type { Phase } from "../rules/combat/behaviour";
 import { type Drop, HEART } from "../rules/combat/drops";
 import type { Cloud, Particle } from "../rules/combat/effects";
-import { feetBox } from "../rules/entity/body";
+import { feetBox, heightUnder } from "../rules/entity/body";
 import type { Enemy } from "../rules/entity/enemy";
 import { dir, type Facing } from "../rules/entity/facing";
 import { PICKUP_REACH, pickInteractable } from "../rules/entity/interact";
@@ -11,17 +11,23 @@ import { Npc } from "../rules/entity/npc";
 import { Player, SWING_TIME } from "../rules/entity/player";
 import { type Rect, Vec } from "../rules/geom/geom";
 import type { Commands, TapTarget } from "../rules/input/commands";
+import type { Ability } from "../rules/inventory/catalog";
 import type { Rng } from "../rules/random";
-import { cellRange, type Grid } from "../rules/world/collision";
+import { type Board, type BoardStart, createBoard } from "../rules/world/board";
+import { type Cell, cellRange, type Grid } from "../rules/world/collision";
+import { createGates } from "../rules/world/gates";
 import { centreOf } from "../rules/world/markerObject";
 import type { ItemSpawn } from "../rules/world/markers";
+import { pieceInFront } from "../rules/world/pieceInFront";
 import { PointerWalk } from "../rules/world/pointerWalk";
-import { createPots, potCentre } from "../rules/world/pots";
+import { potCentre } from "../rules/world/pots";
+import { PushHold } from "../rules/world/pushHold";
 import type { PuzzlePiece } from "../rules/world/puzzle";
-import { standNear } from "../rules/world/route";
-import { heightUnder, toWorld, type WorldPoint } from "../rules/world/space";
+import type { Gate } from "../rules/world/rooms";
+import { standingCell, standNear } from "../rules/world/route";
+import { toWorld, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
-import { standingWalls, walkableArea } from "../rules/world/walls";
+import { walkableArea } from "../rules/world/walls";
 import {
   createFight,
   type Fight,
@@ -70,6 +76,10 @@ export interface CritterAction {
 /** The critter that the child plays, the villagers and the enemies of one map. */
 export interface Actors {
   readonly player: Player;
+  /** The map's puzzle pieces as they are now, and the walls that they make. */
+  readonly board: Board;
+  /** Whether the gate with this object id blocks the way now. */
+  gateClosed(objectId: number): boolean;
   /**
    * What a tap can pick: the villagers in the order of the map, wherever they
    * have wandered to, then the enemies that are not defeated, then the pots that
@@ -89,17 +99,20 @@ export interface Actors {
   leftByPot(objectId: number): string | undefined;
   /**
    * The villager that paw would talk to now, right in front of the critter.
-   * Without one, paw picks up the item in front, or else lifts the pot in front,
-   * or else swings the weapon in use, at an enemy just ahead if there is one. The
-   * demo walk and a napping critter hear no paw, so they never have one.
+   * Without one, paw picks up the item in front, or else acts on the puzzle piece
+   * in front, or else swings the weapon in use, at an enemy just ahead if there is
+   * one. The demo walk and a napping critter hear no paw, so they never have one.
    */
   pawTarget(): TapTarget | undefined;
   /**
-   * Runs one tick, in which the critter does what the player asks for and picks
-   * up every shown item that it then stands on, in the order of the map, and then
-   * what lifted pots and defeated enemies left there. Returns the id of the villager
-   * that it starts to talk to on this tick, by paw or by arriving at the villager
-   * that was tapped.
+   * Runs one tick. First the gates open and close, though none closes on the
+   * critter. Then the critter does what the player asks for, pushes a block that
+   * it has leaned on for PUSH_HOLD seconds, presses the step tile of a cell that
+   * it enters, and picks up every shown item that it then stands on, in the order
+   * of the map, and then what lifted pots and defeated enemies left there. Shallow
+   * water opens at the end of the tick in which the critter can wade for the first
+   * time. Returns the id of the villager that it starts to talk to on this tick, by
+   * paw or by arriving at the villager that was tapped.
    *
    * The critter walks up to a tapped enemy and swings straight at it, one swing
    * after the other, until it is defeated. A direction, another tap, a wall on the
@@ -107,8 +120,9 @@ export interface Actors {
    *
    * While a hit holds the fight, everybody stands still, and what the player asks
    * for is done afterwards. While the critter naps, it does nothing. It wakes on
-   * the fight's wake point with every pot standing again and what they left gone,
-   * and what enemies dropped still lies there.
+   * the fight's wake point with every pot standing again, what they left gone and
+   * every puzzle that is not solved starting over. What enemies dropped still lies
+   * there.
    */
   update(dtSeconds: number, commands: Commands): string | undefined;
   /**
@@ -142,13 +156,17 @@ export interface Actors {
 
 /** Which of the map's items lie there, and who gets the ones picked up. */
 export interface ActorItems {
-  /** Whether the item lies on the map now. It is asked again on every tick. */
+  /**
+   * Whether the item lies on the map now. It is asked again on every tick, and
+   * for the item that a pot holds, which has the pot's object id, once that is
+   * lifted.
+   */
   shown(spawn: ItemSpawn): boolean;
   /** Takes a shown item that the critter picks up. From then on it is not shown. */
   pick(spawn: ItemSpawn): void;
   /**
-   * Takes what a lifted pot or a defeated enemy left behind: the id of an item,
-   * or "heart" for a pot's heart on a map without a fight.
+   * Takes what a lifted pot rolled or a defeated enemy left behind: the id of an
+   * item, or "heart" for a pot's heart on a map without a fight.
    */
   pickDrop(itemId: string): void;
 }
@@ -175,18 +193,41 @@ export type ActorsFight = Pick<
   readonly paused: () => boolean;
 };
 
+/**
+ * What the game remembers of the map's puzzle pieces, and who hears of what
+ * changes on them. Doors and brambles go by their object id in the map file.
+ */
+export interface ActorPieces {
+  /** Whether the puzzle was solved on an earlier visit. */
+  puzzleSolved(puzzle: string): boolean;
+  /** Takes a puzzle that is solved now, also by the way the map itself is. */
+  onSolved(puzzle: string): void;
+  /** Whether the key door was opened on an earlier visit. */
+  doorOpened(objectId: number): boolean;
+  /** Opens the key door for a key, and returns whether it is open now. */
+  unlockDoor(objectId: number): boolean;
+  /** Whether the bramble was cut on an earlier visit. */
+  brambleCut(objectId: number): boolean;
+  /** Takes a bramble that the critter cuts. */
+  onBrambleCut(objectId: number): void;
+  /** Whether the critter holds an item with the ability now. */
+  holds(ability: Ability): boolean;
+  /** Whether what the gate needs is there now. It is asked again on every tick. */
+  gateOpen(gate: Gate): boolean;
+}
+
 export interface ActorsOptions {
   /**
    * Where the critter's feet start, as in a saved game, instead of on the map's
    * default spawn. Ignored when the critter cannot stand there, because the map
-   * has changed since or a door that was open is closed again.
+   * has changed since or a door or gate that was open is closed again.
    */
   readonly start?: Vec;
   /**
    * The spawn on which the critter arrives by a warp, instead of start. When a
-   * closed door, bramble or water leaves no room there, it arrives next to it,
-   * on the side from which it can walk to the map's default spawn, or else on that
-   * spawn.
+   * closed door, gate, bramble or water leaves no room there, it arrives next to
+   * it, on the side from which it can walk to the map's default spawn, or else on
+   * that spawn.
    */
   readonly entrance?: Vec;
   /**
@@ -208,6 +249,12 @@ export interface ActorsOptions {
   readonly potDrops?: readonly Drop[];
   /** Without it, the map has no enemies, and a swing hits nothing. */
   readonly fight?: ActorsFight;
+  /**
+   * Without it, every puzzle piece starts as the map has it, nobody hears of a
+   * solved puzzle, every gate is closed, and the critter never wades, opens a key
+   * door or cuts a bramble.
+   */
+  readonly pieces?: ActorPieces;
 }
 
 /** An item of the map, or what a lifted pot or a defeated enemy left behind. */
@@ -239,9 +286,9 @@ const HEART_PETALS = 1;
  * Puts the critter on the entrance or the start position, or else on the map's
  * default spawn, or in the middle of a map without one, and every villager on its
  * own place. With fight, an enemy stands at each of the map's enemy markers.
- * The map's walls stop them all, every pot stands, and rng makes the villagers'
- * choices and rolls what the pots and the enemies leave. Throws, as createFight
- * does, for a marker whose enemy has no definition.
+ * The map's walls, puzzle pieces and closed gates stop them all, every pot stands,
+ * and rng makes the villagers' choices and rolls what the pots and the enemies
+ * leave. Throws, as createFight does, for a marker whose enemy has no definition.
  */
 export function createActors(
   map: GameMap,
@@ -254,9 +301,17 @@ export function createActors(
     items,
     potDrops = [],
     fight: fightNeeds,
+    pieces,
   }: ActorsOptions = {},
 ): Actors {
-  const walls = standingWalls(map);
+  const board = createBoard(map, pieces && remembered(map, pieces), {
+    drops: potDrops,
+    rng,
+  });
+  const { walls } = board;
+  const gates = createGates(map.gates, walls);
+  // Before the critter is there, so that it is never placed in a closed one.
+  gates.update(pieces?.gateOpen);
   const mapArea = walkableArea(map);
   const defaultStart =
     map.defaultSpawn() ?? new Vec(map.cols / 2, map.rows / 2);
@@ -283,9 +338,9 @@ export function createActors(
     },
   }));
 
-  const pots = createPots(map.puzzles, { walls, drops: potDrops, rng });
   /** Every pot of the map, lifted or not, with what a tap on it picks. */
-  const mapPots = pots.standing().map((pot) => {
+  const pots = map.puzzles.filter(({ kind }) => kind === "pot");
+  const mapPots = pots.map((pot) => {
     const target: TapTarget = {
       id: String(pot.objectId),
       kind: "pot",
@@ -293,10 +348,8 @@ export function createActors(
     };
     return { pot, target };
   });
-  function standingPots() {
-    const standing = pots.standing();
-    return mapPots.filter(({ pot }) => standing.includes(pot));
-  }
+  const standingPots = () =>
+    mapPots.filter(({ pot }) => board.potStanding(pot.objectId));
 
   const mapItems = map.items.map((spawn): LyingItem => ({
     target: { id: spawn.itemId, kind: "item", pos: spawn.pos },
@@ -306,21 +359,39 @@ export function createActors(
 
   /** What lies where a pot stood, by the pot's object id. */
   const leftByPot = new Map<number, LyingItem>();
-  /** Lifts the pot, unless it was lifted before, and lays what it left there. */
-  function lift({ pot, target }: { pot: PuzzlePiece; target: TapTarget }) {
-    const left = pots.lift(pot.objectId);
+  /**
+   * Lifts the pot, unless it was lifted before, and lays what it left there. The
+   * item that a pot holds is an item of the map, which is given only once; a heart
+   * and what the pot rolled come back with the pot.
+   */
+  function lift({ objectId, holds, min }: PuzzlePiece) {
+    const left = board.lift(objectId);
+    if (left === undefined) {
+      return;
+    }
+    replanWalk();
     if (!left || !items) {
       return;
     }
+    const pos = potCentre({ min });
+    const spawn: ItemSpawn = { objectId, itemId: left, quest: "", pos };
+    const once = holds !== "" && holds !== HEART;
+    if (once && !items.shown(spawn)) {
+      return;
+    }
     const item: LyingItem = {
-      target: { id: left, kind: "item", pos: target.pos },
-      shown: () => leftByPot.get(pot.objectId) === item,
+      target: { id: left, kind: "item", pos },
+      shown: () => leftByPot.get(objectId) === item,
       take() {
-        leftByPot.delete(pot.objectId);
-        receive(left);
+        leftByPot.delete(objectId);
+        if (once) {
+          items.pick(spawn);
+        } else {
+          receive(left);
+        }
       },
     };
-    leftByPot.set(pot.objectId, item);
+    leftByPot.set(objectId, item);
   }
 
   /** The item that each drop is, so that a tapped one stays the same target. */
@@ -394,6 +465,47 @@ export function createActors(
     }
   }
 
+  let pointerWalk = new PointerWalk({ awaitRelease });
+  const pushHold = new PushHold();
+
+  /** Leads the critter's walk along the walls as they are now. */
+  function replanWalk() {
+    pointerWalk.replan(player, walls);
+  }
+
+  /** Opens and closes the gates by what the critter has and has done now. */
+  function updateGates() {
+    if (gates.update(pieces?.gateOpen, player.box())) {
+      replanWalk();
+    }
+  }
+
+  /** Tells of the puzzles that are solved now, whose doors have opened. */
+  function reportSolved() {
+    for (const puzzle of board.takeSolved()) {
+      replanWalk();
+      pieces?.onSolved(puzzle);
+    }
+  }
+  // What the map itself has solved.
+  reportSolved();
+
+  /** Presses the step tile under the critter, unless it was on that cell before. */
+  function stepFrom(before: Cell) {
+    const cell = standingCell(walls, player.pos);
+    if (cell.col !== before.col || cell.row !== before.row) {
+      board.step(cell);
+    }
+  }
+
+  /** Pushes the block that the player has the critter lean on for long enough. */
+  function pushByWalking(dtSeconds: number, commands: Commands) {
+    const steering = pointerWalk.steering(player, commands, walls, mapArea);
+    if (pushHold.update(dtSeconds, player, steering, board)) {
+      replanWalk();
+    }
+  }
+
   const everybody = [player, ...villagers];
   /** Where everybody was a tick ago, in the same order. */
   let previous = everybody.map(({ pos }) => pos);
@@ -413,15 +525,16 @@ export function createActors(
   const napping = () => fightNeeds?.health.napping() ?? false;
 
   /**
-   * Puts the critter on wakePoint after its nap and the pots back. A pointer that
-   * is still held is ignored until it is let go.
+   * Puts the critter on wakePoint after its nap, and the pots and the unsolved
+   * puzzles back as they were. A pointer that is still held is ignored until it is
+   * let go.
    */
   function wakeUp(wakePoint: Vec) {
     player.place(wakePoint);
     // It is drawn there at once, not on its way there.
     previous[0] = wakePoint;
     pointerWalk = new PointerWalk({ awaitRelease: true });
-    pots.standAgain();
+    board.startOver();
     leftByPot.clear();
   }
 
@@ -480,10 +593,34 @@ export function createActors(
     }
   }
 
-  let pointerWalk = new PointerWalk({ awaitRelease });
   /**
-   * Lets the critter walk, talk, pick up an item, lift a pot or swing as the
-   * player asks for, and returns the villager that it starts to talk to.
+   * Pushes the block, lights the mushroom, lifts the pot, opens the key door or
+   * cuts the bramble, if the piece can react and the critter has what that takes.
+   */
+  function pawAt(piece: PuzzlePiece) {
+    const { kind, objectId } = piece;
+    const cell = board.blockCell(objectId);
+    if (cell) {
+      if (board.push(cell, player.facing)) {
+        replanWalk();
+      }
+    } else if (kind === "mushroom") {
+      board.light(objectId);
+    } else if (kind === "pot") {
+      lift(piece);
+    } else if (kind === "door") {
+      if (pieces?.unlockDoor(objectId) && board.unlock(objectId)) {
+        replanWalk();
+      }
+    } else if (pieces?.holds("cut_bramble") && board.cut(objectId)) {
+      replanWalk();
+      pieces.onBrambleCut(objectId);
+    }
+  }
+
+  /**
+   * Lets the critter walk, talk, pick up an item, act on a puzzle piece or swing
+   * as the player asks for, and returns the villager that it starts to talk to.
    */
   function obey(commands: Commands): TapTarget | undefined {
     const reached = pointerWalk.steer(player, commands, walls, mapArea);
@@ -507,9 +644,9 @@ export function createActors(
       pickUp(item);
       return undefined;
     }
-    const pot = inFront(standingPots());
-    if (pot) {
-      lift(pot);
+    const piece = pieceInFront(map.puzzles, board, player.pos, player.facing);
+    if (piece) {
+      pawAt(piece);
     } else {
       swing();
     }
@@ -532,7 +669,7 @@ export function createActors(
     }
     const pot = mapPots.find(isReached);
     if (pot) {
-      lift(pot);
+      lift(pot.pot);
     }
     return undefined;
   }
@@ -559,6 +696,8 @@ export function createActors(
 
   return {
     player,
+    board,
+    gateClosed: gates.closed,
     get tapTargets() {
       return [
         ...villagerTargets,
@@ -566,8 +705,7 @@ export function createActors(
         ...[...standingPots(), ...shownItems()].map(({ target }) => target),
       ];
     },
-    potStands: (objectId) =>
-      pots.standing().some((pot) => pot.objectId === objectId),
+    potStands: board.potStanding,
     leftByPot: (objectId) => leftByPot.get(objectId)?.target.id,
     pawTarget,
     update(dtSeconds, commands) {
@@ -583,6 +721,8 @@ export function createActors(
       const heard = withAsked(commands);
       asked = undefined;
 
+      updateGates();
+      const cell = standingCell(walls, player.pos);
       const naps = napping();
       let move = NOWHERE;
       let talkTo: TapTarget | undefined;
@@ -596,9 +736,18 @@ export function createActors(
         move = heard.move;
       }
       player.update(dtSeconds, move, mapArea);
+      if (!demoWalk && !naps) {
+        pushByWalking(dtSeconds, heard);
+      }
+      stepFrom(cell);
+      reportSolved();
       villagers.forEach((villager) => villager.update(dtSeconds, player.pos));
       if (!naps) {
         pickUpUnderfoot();
+      }
+      if (!board.wading() && pieces?.holds("wade")) {
+        board.wade();
+        replanWalk();
       }
       if (!fightNeeds?.paused()) {
         fight?.update(dtSeconds);
@@ -670,6 +819,27 @@ export function createActors(
     get clouds() {
       return fight?.effects.clouds() ?? [];
     },
+  };
+}
+
+/** How the map's board starts with what the game remembers of its pieces. */
+function remembered(
+  { puzzles }: GameMap,
+  { puzzleSolved, doorOpened, brambleCut, holds }: ActorPieces,
+): BoardStart {
+  return {
+    solved: [...new Set(puzzles.map(({ puzzle }) => puzzle))].filter(
+      (puzzle) => puzzle !== "" && puzzleSolved(puzzle),
+    ),
+    openDoors: puzzles
+      .filter(({ key, objectId }) => key && doorOpened(objectId))
+      .map(({ objectId }) => objectId),
+    cutBrambles: puzzles
+      .filter(
+        ({ kind, objectId }) => kind === "bramble" && brambleCut(objectId),
+      )
+      .map(({ objectId }) => objectId),
+    wading: holds("wade"),
   };
 }
 
