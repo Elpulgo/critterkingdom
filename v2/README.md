@@ -642,8 +642,9 @@ palette of the [art bible](../docs/ART-BIBLE.md). Its section
 [3D art for v2](../docs/ART-BIBLE.md#3d-art-for-v2) has the rules for making models:
 colours, shading, shapes and budgets.
 
-Characters and items are not part of it: they are flat sprites that `main.ts` adds to
-the scene. See [Characters](#characters) and [Items](#items-on-the-map).
+Characters and items are not part of it: `main.ts` adds them to the scene, the characters
+as 3D models and the items as flat sprites. See [Characters](#characters) and
+[Items](#items-on-the-map).
 
 ### Ground
 
@@ -817,7 +818,7 @@ iPad's exact model and iPadOS version.
 
 three.js does not free GPU memory by itself. When the game leaves a map, call
 `dispose()` on what `createMapScene` and `createItemSprites` returned, and on the
-sprite of each character. For now that happens only when the page is closed, because
+model of each character. For now that happens only when the page is closed, because
 the game shows one map until then.
 
 For anything else, call `disposeObject3D(root)` from
@@ -852,7 +853,7 @@ memory test, sprite test and art spike pages have no such button.
   too, also by closing the whole browser.
 - The village and the woods (`?map=woods`) look right and calm on the tablet: the
   colours, the light, the shadows, the fog and the angle of the camera.
-- The fox, its outline and its shadow look at home in the village and the woods, both
+- The fox and its shadow look at home in the village and the woods, both
   while it stands and with `?demo=walk`.
 - A character behind a tree, a house or a fence is hidden by it, and one in front of
   it is not.
@@ -1106,11 +1107,11 @@ example. Run `npm run dev` and open `/art-spike.html` at the address it prints; 
 walk on the spot in the village, in its light, seen from the angle and distance of the
 [game's camera](#camera). From left to right:
 
-| Style        | What it shows                                                                                                            |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `sprite`     | The flat [sprite](#how-a-sprite-is-built) with its outline and shadow, as in the game                                    |
-| `primitives` | A 3D model built from round primitives in code: `FOX` in [`playable.ts`](src/render/models/playable.ts); not in the game |
-| `gltf`       | A 3D model [made in Blender](#the-blender-model); while there is none, only a text that says it is not made yet          |
+| Style        | What it shows                                                                                                           |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `sprite`     | The flat [sprite](#how-a-sprite-is-built) with its outline and shadow, as the game had it before the models             |
+| `primitives` | A 3D model built from round primitives in code: `FOX` in [`playable.ts`](src/render/models/playable.ts); as in the game |
+| `gltf`       | A 3D model [made in Blender](#the-blender-model); while there is none, only a text that says it is not made yet         |
 
 | Setting         | What it does                                                                                                  |
 | --------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -1253,8 +1254,9 @@ code for that is in `tools/content/`:
   only takes the villagers; `shippedMaps.test.ts` parses the [whole map](#maps).
 - [`lint.ts`](tools/content/lint.ts) then checks that the files fit together. For
   example, a quest may only name items, villagers, critters, enemies and maps that
-  exist, every critter needs a sticker image, and every text must be in both
-  Swedish and English. It lists all the problems it finds.
+  exist, every villager on a map needs a 3D model, every critter needs a sticker
+  image, and every text must be in both Swedish and English. It lists all the
+  problems it finds.
 - [`artBudget.ts`](tools/content/artBudget.ts) checks that all the PNGs together
   take at most 64 000 000 bytes of memory once decoded.
 - [`shippedSprites.test.ts`](tools/content/shippedSprites.test.ts) checks that every
@@ -1310,24 +1312,27 @@ list.
 
 ## Characters
 
-The characters are the drawings in parts of [`../assets/sprites`](../assets/sprites),
-moved in code as in v1. In the 3D world each one is a flat sprite that stands upright
-and turns to the camera.
+The game draws the fox and the villagers as 3D models, built in code from round
+primitives and moved as in v1. Each turns to the way it faces. The art bible tells
+[how they are built](../docs/ART-BIBLE.md#how-3d-characters-are-built), and
+[`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md) why.
 
-The characters will become 3D models. [`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md)
-has that decision and what is left to check first.
+The game itself no longer uses the flat sprites that the rest of this chapter also
+describes. Only the [sprite test page](#the-sprite-test-page) and the
+[art spike page](#the-art-spike-page) still show them.
 
-| Folder                                      | What it does                                                            |
-| ------------------------------------------- | ----------------------------------------------------------------------- |
-| [`src/rules/entity/`](src/rules/entity)     | Where a character is, which way it faces and which view of it shows     |
-| [`src/rules/anim/`](src/rules/anim)         | Where each part is at a moment, from the character's part sheet and rig |
-| [`src/rules/avatar/`](src/rules/avatar)     | The coats, and recolouring a drawing                                    |
-| [`src/render/sprites/`](src/render/sprites) | The texture, the mesh, and what is attached to a character              |
-| [`src/app/`](src/app)                       | `characterArt.ts` loads a character, `actors.ts` moves those on a map   |
+| Folder                                      | What it does                                                                |
+| ------------------------------------------- | --------------------------------------------------------------------------- |
+| [`src/rules/entity/`](src/rules/entity)     | Where a character is, which way it faces and which view of it shows         |
+| [`src/rules/anim/`](src/rules/anim)         | Where each part is at a moment, from the character's part sheet and rig     |
+| [`src/rules/avatar/`](src/rules/avatar)     | The coats, and recolouring a drawing                                        |
+| [`src/render/models/`](src/render/models)   | The 3D models, with every character by kind and id in `roster.ts`           |
+| [`src/render/sprites/`](src/render/sprites) | The texture and the mesh of a sprite, and what is attached to it            |
+| [`src/app/`](src/app)                       | `actors.ts` moves the characters on a map, `characterArt.ts` loads a sprite |
 
 `main.ts` ties them together. On every [tick](#ticks-and-frames) it moves the actors.
 On every frame it passes each one's place, facing and whether it walks to its
-sprite's `update()`, which also advances the animations by the ticks since the last
+model's `update()`, which also advances the animations by the ticks since the last
 frame.
 
 ### How a character moves
@@ -1438,8 +1443,10 @@ come on top, once each.
 
 ### Adding a character
 
-A **villager** on a map needs no code here. The game shows every villager in the
-map's `objects` layer with the art in `sprites/npcs/<id>`.
+A **villager** on a map needs a 3D model: a description in
+[`villagers.ts`](src/render/models/villagers.ts), listed in
+[`roster.ts`](src/render/models/roster.ts). The game does not start on a map with a
+villager that has none, and `npm test` reports it.
 [`docs/CONTENT.md`](../docs/CONTENT.md) lists what else a villager needs.
 
 A **playable character** needs its drawing, part sheet, rig and names first; see
@@ -1457,7 +1464,21 @@ A **playable character** needs its drawing, part sheet, rig and names first; see
 The tests find the new rig and part sheet by themselves. In the game, the player's
 critter is always the fox in its first coat so far.
 
-To **show a character** in a scene, load its art and make a sprite of it:
+To **show a character** in the game, make a model of it, with its rig if it has one:
+
+```ts
+const rig = await loader.loadJson("data/rigs/fox.json");
+const model = createCharacterModel(describeCharacter("playable", "fox"), {
+  rig,
+});
+scene.add(model.object);
+```
+
+Call `model.update(state)` on every frame, and `model.dispose()` when
+[leaving the map](#leaving-a-map). A character that `createActors` moves also needs its
+model in `loadModels` in `main.ts`, in the same order.
+
+To show it as a sprite on a test page, load its art and make a sprite of it:
 
 ```ts
 const art = await loadCharacterArt(
@@ -1472,26 +1493,25 @@ scene.add(sprite.object);
 A character without a rig holds still. Call `sprite.update(state, camera)` on every
 frame, after placing the camera; the sprite shows nothing before the first call.
 `CharacterState` in [`characterSprite.ts`](src/render/sprites/characterSprite.ts) says
-what goes into the state. Call `sprite.dispose()` when
-[leaving the map](#leaving-a-map). A character that `createActors` moves also needs its
-sprite in `loadSprites` in `main.ts`, in the same order.
+what goes into the state, for a model too. Call `sprite.dispose()` when it is no longer
+shown.
 
 ## Folder layout
 
-| Folder                | What belongs there                                                           |
-| --------------------- | ---------------------------------------------------------------------------- |
-| `src/rules/`          | The rules of the game, as plain TypeScript that can be tested without a page |
-| `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                    |
-| `src/render/world/`   | The [3D world](#the-3d-world) of a map                                       |
-| `src/render/sprites/` | The flat sprites of the [characters](#how-a-sprite-is-built)                 |
-| `src/render/models/`  | 3D models of characters, only on the [art spike page](#the-art-spike-page)   |
-| `src/ui/`             | [UI layer](#the-ui-layer): HUD, screens, dialogue, joystick, debug overlay   |
-| `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)             |
-| `src/app/`            | The entry point, `main.ts`, which connects the other folders to the page     |
-| `src/app/input/`      | Listening to the page for the [controls](#controls)                          |
-| `src/app/save/`       | Keeping [saves](#saves) in the browser, and when the game saves              |
-| `tools/`              | Scripts for development that are not part of the game                        |
-| `tools/content/`      | Reading and checking the [content data](#content-data) in the tests          |
+| Folder                | What belongs there                                                            |
+| --------------------- | ----------------------------------------------------------------------------- |
+| `src/rules/`          | The rules of the game, as plain TypeScript that can be tested without a page  |
+| `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                     |
+| `src/render/world/`   | The [3D world](#the-3d-world) of a map                                        |
+| `src/render/sprites/` | [Flat sprites](#how-a-sprite-is-built), and the quads that items are drawn on |
+| `src/render/models/`  | The 3D models of the [characters](#characters)                                |
+| `src/ui/`             | [UI layer](#the-ui-layer): HUD, screens, dialogue, joystick, debug overlay    |
+| `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)              |
+| `src/app/`            | The entry point, `main.ts`, which connects the other folders to the page      |
+| `src/app/input/`      | Listening to the page for the [controls](#controls)                           |
+| `src/app/save/`       | Keeping [saves](#saves) in the browser, and when the game saves               |
+| `tools/`              | Scripts for development that are not part of the game                         |
+| `tools/content/`      | Reading and checking the [content data](#content-data) in the tests           |
 
 **`src/rules/` must not import three.js or anything from `src/render/`,
 `src/ui/`, `src/app/` or `src/assets/`, and must not touch the DOM.** The other

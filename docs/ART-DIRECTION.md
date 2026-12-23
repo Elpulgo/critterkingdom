@@ -23,8 +23,8 @@ is made in Blender, which was the alternative. The other reasons:
 - It needs no Blender, no export and no texture to convert.
 - A fox made this way exists, and moves like the sprite.
 
-The game itself still shows [sprites](../v2/README.md#characters). The 3D fox is only on
-the page below.
+The game itself shows [the fox and the villagers](../v2/README.md#characters) as such
+models. The page below still compares the fox with the sprite that the game had before.
 
 ## The three spikes
 
@@ -34,7 +34,7 @@ Run `npm run dev` in `v2/` and open these at the address it prints:
 | Spike                                     | Open                               | State                            |
 | ----------------------------------------- | ---------------------------------- | -------------------------------- |
 | All of them, side by side                 | `/art-spike.html`                  | The third slot shows only a text |
-| The sprite, with its outline and shadow   | `/art-spike.html?style=sprite`     | Drawn as in the game             |
+| The sprite, with its outline and shadow   | `/art-spike.html?style=sprite`     | Drawn as the game had it before  |
 | A low-poly model built from primitives    | `/art-spike.html?style=primitives` | Built, and moves like the sprite |
 | A low-poly model made in Blender, as glTF | `/art-spike.html?style=gltf`       | Never made, only a text          |
 

@@ -216,10 +216,9 @@ frame-by-frame sprite sheets:
 
 ## 3D art for v2
 
-[v2](../v2/README.md) shows the world in 3D. Its props are 3D models already, and
-its characters will become 3D models too. [ART-DIRECTION.md](ART-DIRECTION.md)
-has that decision, the three spikes behind it and what is still to be measured.
-For now the game still shows its characters as 2D drawings.
+[v2](../v2/README.md) shows the world in 3D. Its props are 3D models, and so are the
+fox and the villagers. [ART-DIRECTION.md](ART-DIRECTION.md) has that decision, the
+three spikes behind it and what is still to be measured.
 
 Every model is built in code, from primitives. No model is made in Blender or another
 3D program.
