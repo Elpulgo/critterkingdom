@@ -77,9 +77,9 @@ export interface SavingOptions {
  * Opens the given save slot, or else the one that was played last, or else slot
  * 1, and says where the game starts and with which critter. The preset in the slot
  * is written back as it was, and so are the critter, unless one is given, and the
- * session until useSession is called. A slot whose save could be lost by writing to it is never
- * written. Throws a SaveError with code "invalid-slot" for a slot that does not
- * exist.
+ * session until useSession is called. A slot whose save could be lost by writing
+ * to it is never written. Throws a SaveError with code "invalid-slot" for a slot
+ * that does not exist.
  */
 export function openSaving({
   store,
