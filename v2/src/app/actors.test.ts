@@ -415,3 +415,138 @@ it("walks the fox to a tapped item and picks it up on arrival", () => {
     walking: false,
   });
 });
+
+/**
+ * Wild critters that stand where the test puts them, and the ids of those that
+ * the fox met.
+ */
+function wildAt(...critters: { id: number; pos: Vec }[]) {
+  const met: number[] = [];
+  const wild = {
+    critters: () => critters,
+    meet(id: number) {
+      met.push(id);
+    },
+  };
+  return { critters, met, wild };
+}
+
+// The fox faces down when it arrives on a map.
+it("meets the wild critter in front of the fox on paw, instead of swinging the stick", () => {
+  const { met, wild } = wildAt(
+    { id: 7, pos: new Vec(6, 2.5) },
+    { id: 8, pos: new Vec(6, 4.5) },
+  );
+  const actors = createActors(field([spawnAt(6, 3.5)]), rng, { wild });
+
+  expect(run(actors, 1, PAW)).toEqual([]);
+
+  expect(met).toEqual([8]);
+  expect(actors.player.swinging()).toBe(false);
+});
+
+it("ends the fox's walk when paw meets a wild critter on the way", () => {
+  const { met, wild } = wildAt({ id: 7, pos: new Vec(6, 5) });
+  const actors = createActors(field([spawnAt(6, 2)]), rng, { wild });
+
+  // Half a second at 4.5 units a second takes it to (6, 4.25).
+  run(actors, 1, { ...NO_COMMANDS, pointer: { point: new Vec(6, 9) } });
+  run(actors, 29);
+  run(actors, 1, PAW);
+  run(actors, 60);
+
+  expect(met).toEqual([7]);
+  expect(actors.player.pos.y).toBeCloseTo(4.25, 9);
+});
+
+// The fox stands at (6, 3.5) and faces down, to the owl at (6, 5).
+it.each([
+  {
+    name: "a villager over an item and a wild critter as near",
+    owlThere: true,
+    berryRow: 5,
+    wildRow: 5,
+    acted: { talkedTo: ["mayor_owl"], berries: 0, met: [] },
+  },
+  {
+    name: "a villager over a wild critter as near, with the item out of reach",
+    owlThere: true,
+    berryRow: 8,
+    wildRow: 5,
+    acted: { talkedTo: ["mayor_owl"], berries: 0, met: [] },
+  },
+  {
+    name: "an item over a wild critter as near",
+    owlThere: false,
+    berryRow: 4.75,
+    wildRow: 4.75,
+    acted: { talkedTo: [], berries: 1, met: [] },
+  },
+  {
+    name: "a wild critter over a villager and an item further away",
+    owlThere: true,
+    berryRow: 4.75,
+    wildRow: 4.5,
+    acted: { talkedTo: [], berries: 0, met: [7] },
+  },
+])("chooses on paw $name", ({ owlThere, berryRow, wildRow, acted }) => {
+  const { session, items } = newSession();
+  const { met, wild } = wildAt({ id: 7, pos: new Vec(6, wildRow) });
+  const objects = [spawnAt(6, 3.5), itemAt(6, berryRow)];
+  const map = field(owlThere ? [...objects, owl] : objects);
+  const actors = createActors(map, rng, { items, wild });
+  // The speech bubble shows over whom paw talks to, and over nobody else.
+  const bubbleOver = actors.pawTarget();
+
+  const talkedTo = run(actors, 1, PAW);
+
+  expect({ talkedTo, berries: session.itemCount("berry"), met }).toEqual(acted);
+  expect(bubbleOver?.id).toBe(acted.talkedTo[0]);
+});
+
+it("walks the fox to a tapped wild critter, also when it hops on, and meets it on arrival", () => {
+  const { items } = newSession();
+  const { critters, met, wild } = wildAt({ id: 7, pos: new Vec(5, 5) });
+  const map = field([
+    spawnAt(1, 5),
+    itemAt(9, 9),
+    { ...owl, x: 9 * 128, y: 128 },
+  ]);
+  const actors = createActors(map, rng, { items, wild });
+  expect(actors.tapTargets).toMatchObject([
+    { id: "mayor_owl", kind: "villager" },
+    { kind: "critter", pos: { x: 5, y: 5 } },
+    { id: "berry", kind: "item" },
+  ]);
+  const target = actors.tapTargets[1];
+
+  const pointer = { point: target.pos, target };
+  run(actors, 1, { ...NO_COMMANDS, pointer });
+  critters[0] = { id: 7, pos: new Vec(6, 5) };
+  // 3.5 units to go until it is in reach, at 0.075 units a tick.
+  run(actors, 45);
+  expect(met).toEqual([]);
+  expect(run(actors, 3)).toEqual([]);
+  expect(met).toEqual([7]);
+
+  run(actors, 60);
+  expect(met).toEqual([7]);
+  expect(actors.states(1)[0]).toMatchObject({
+    facing: "right",
+    walking: false,
+  });
+});
+
+it("meets nobody when the tapped wild critter left the map before the fox arrives", () => {
+  const { critters, met, wild } = wildAt({ id: 7, pos: new Vec(6, 5) });
+  const actors = createActors(field([spawnAt(1, 5)]), rng, { wild });
+  const [target] = actors.tapTargets;
+
+  const pointer = { point: target.pos, target };
+  run(actors, 1, { ...NO_COMMANDS, pointer });
+  critters.pop();
+  run(actors, 120);
+
+  expect(met).toEqual([]);
+  expect(actors.states(1)[0].walking).toBe(false);
+});

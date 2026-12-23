@@ -26,13 +26,15 @@ export interface Actors {
   readonly player: Player;
   /**
    * What a tap can pick: the villagers in the order of the map, wherever they
-   * have wandered to, and after them the items that are shown now.
+   * have wandered to, then the wild critters and the items that are there now.
    */
   readonly tapTargets: readonly TapTarget[];
   /**
    * The villager that paw would talk to now, right in front of the critter.
-   * Without one, paw picks up the item in front, or else swings the stick. The
-   * demo walk hears no paw, so it never has one.
+   * Without one, paw meets the wild critter in front or picks up the item there,
+   * whichever is nearer, or else swings the stick. A villager wins over a nearer
+   * item, but not over a wild critter that is nearer than both. The demo walk
+   * hears no paw, so it never has one.
    */
   pawTarget(): TapTarget | undefined;
   /**
@@ -55,6 +57,14 @@ export interface ActorItems {
   shown(spawn: ItemSpawn): boolean;
   /** Takes a shown item that the critter picks up. From then on it is not shown. */
   pick(spawn: ItemSpawn): void;
+}
+
+/** The wild critters on the map, and who hears that the player reached one. */
+export interface ActorWild {
+  /** Those on the map now, with their feet at pos. It is asked again and again. */
+  critters(): readonly { readonly id: number; readonly pos: Vec }[];
+  /** Called when the critter starts to befriend one, by paw or after a tap. */
+  meet(id: number): void;
 }
 
 export interface ActorsOptions {
@@ -83,6 +93,8 @@ export interface ActorsOptions {
   readonly awaitRelease?: boolean;
   /** Without it, the map's items are not there. */
   readonly items?: ActorItems;
+  /** Without it, neither paw nor a tap reaches a wild critter. */
+  readonly wild?: ActorWild;
 }
 
 /**
@@ -113,6 +125,7 @@ export function createActors(
     demoWalk = false,
     awaitRelease,
     items,
+    wild,
   }: ActorsOptions = {},
 ): Actors {
   const walls = standingWalls(map);
@@ -169,6 +182,31 @@ export function createActors(
     }
   }
 
+  const wildCritters = () => wild?.critters() ?? [];
+
+  /** What a tap on the wild critter picks. It follows the critter around. */
+  function wildTarget({ id, pos }: { id: number; pos: Vec }): TapTarget {
+    let lastSeen = pos;
+    return {
+      id: String(id),
+      kind: "critter",
+      get pos() {
+        const critter = wildCritters().find((other) => other.id === id);
+        // One that left the map is walked to where it was.
+        lastSeen = critter?.pos ?? lastSeen;
+        return lastSeen;
+      },
+    };
+  }
+
+  /** Meets the tapped wild critter, unless it left the map in the meantime. */
+  function meetTapped(target: TapTarget) {
+    const critter = wildCritters().find(({ id }) => String(id) === target.id);
+    if (critter) {
+      wild?.meet(critter.id);
+    }
+  }
+
   const everybody = [player, ...villagers];
   /** Where everybody was a tick ago, in the same order. */
   let previous = everybody.map(({ pos }) => pos);
@@ -185,33 +223,43 @@ export function createActors(
     }
   }
 
+  /** The candidate right in front of the critter, if any; the first on a tie. */
+  function inFront(candidates: readonly Vec[]): number | undefined {
+    return pickInteractable(player.pos, player.facing, candidates);
+  }
+
+  /** The id of the wild critter that paw would meet: one nearer than all else. */
+  function wildInFront(): number | undefined {
+    const critters = wildCritters();
+    const others = [
+      ...villagers.map(({ pos }) => pos),
+      ...shownItems().map(({ spawn }) => spawn.pos),
+    ];
+    const picked = inFront([...others, ...critters.map(({ pos }) => pos)]);
+    return picked === undefined
+      ? undefined
+      : critters[picked - others.length]?.id;
+  }
+
   function pawTarget(): TapTarget | undefined {
-    if (demoWalk) {
+    if (demoWalk || wildInFront() !== undefined) {
       return undefined;
     }
-    const picked = pickInteractable(
-      player.pos,
-      player.facing,
-      villagers.map(({ pos }) => pos),
-    );
+    const picked = inFront(villagers.map(({ pos }) => pos));
     return picked === undefined ? undefined : villagerTargets[picked];
   }
 
-  /** The shown item that paw would pick up when no villager is in front. */
+  /** The shown item that paw would pick up when nothing else is in front. */
   function itemInFront(): ItemSpawn | undefined {
     const candidates = shownItems();
-    const picked = pickInteractable(
-      player.pos,
-      player.facing,
-      candidates.map(({ spawn }) => spawn.pos),
-    );
+    const picked = inFront(candidates.map(({ spawn }) => spawn.pos));
     return picked === undefined ? undefined : candidates[picked].spawn;
   }
 
   const pointerWalk = new PointerWalk({ awaitRelease });
   /**
-   * Lets the critter walk, talk, pick up an item or swing as the player asks
-   * for, and returns the villager that it starts to talk to.
+   * Lets the critter walk, talk, meet a wild critter, pick up an item or swing as
+   * the player asks for, and returns the villager that it starts to talk to.
    */
   function obey(commands: Commands): TapTarget | undefined {
     const reached = pointerWalk.steer(player, commands, walls, mapArea);
@@ -220,8 +268,19 @@ export function createActors(
       pickUp(reachedItem.spawn);
       return undefined;
     }
+    if (reached?.kind === "critter") {
+      meetTapped(reached);
+      return undefined;
+    }
     if (reached || !commands.paw) {
       return reached;
+    }
+    const wildId = wildInFront();
+    if (wildId !== undefined) {
+      // It would walk on while the two get to know each other.
+      player.walkAlong([]);
+      wild?.meet(wildId);
+      return undefined;
     }
     const villager = pawTarget();
     if (villager) {
@@ -242,7 +301,11 @@ export function createActors(
   return {
     player,
     get tapTargets() {
-      return [...villagerTargets, ...shownItems().map(({ target }) => target)];
+      return [
+        ...villagerTargets,
+        ...wildCritters().map(wildTarget),
+        ...shownItems().map(({ target }) => target),
+      ];
     },
     pawTarget,
     update(dtSeconds, commands) {
