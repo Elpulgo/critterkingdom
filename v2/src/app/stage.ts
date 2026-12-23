@@ -10,6 +10,7 @@ import {
   type ItemSprites,
 } from "../render/world/itemSprites";
 import { createMapScene } from "../render/world/mapScene";
+import { createPieceView, type PieceView } from "../render/world/pieceView";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { villagersWithDialogue } from "./talkContent";
@@ -17,7 +18,10 @@ import { villagersWithDialogue } from "./talkContent";
 /** One map with everything that is drawn on it. */
 export interface Stage {
   readonly map: GameMap;
-  /** The world of the map, with the models and the item sprites in it. */
+  /**
+   * The world of the map, with the models, the item sprites, the puzzle pieces
+   * and the gates in it.
+   */
   readonly scene: Scene;
   /**
    * Everybody on the map, in the order that createActors has them: the fox, then
@@ -25,6 +29,8 @@ export interface Stage {
    */
   readonly models: readonly CharacterModel[];
   readonly itemSprites: ItemSprites;
+  /** The puzzle pieces and the gates of the map. */
+  readonly pieceView: PieceView;
   /**
    * Frees what all of it holds on the GPU. Call it when leaving the map, after
    * the last time it is drawn.
@@ -54,10 +60,11 @@ export async function loadStage(
     createCharacterModel(describeCharacter("playable", "fox"), { rig }),
     ...villagers.map((villager) => createCharacterModel(villager)),
   ];
+  const pieceView = createPieceView(map);
   const mapScene = createMapScene(map);
   const { scene, unknown } = mapScene;
   models.forEach(({ object }) => scene.add(object));
-  scene.add(itemSprites.object);
+  scene.add(itemSprites.object, pieceView.object);
 
   warnAboutSilentVillagers(loader, map);
   if (unknown.length > 0) {
@@ -69,9 +76,11 @@ export async function loadStage(
     scene,
     models,
     itemSprites,
+    pieceView,
     dispose() {
       models.forEach((model) => model.dispose());
       itemSprites.dispose();
+      pieceView.dispose();
       mapScene.dispose();
     },
   };

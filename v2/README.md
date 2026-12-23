@@ -790,9 +790,10 @@ palette of the [art bible](../docs/ART-BIBLE.md). Its section
 [3D art for v2](../docs/ART-BIBLE.md#3d-art-for-v2) has the rules for making models:
 colours, shading, shapes and budgets.
 
-Characters and items are not part of it: [`stage.ts`](src/app/stage.ts) adds them to the
-scene, the characters as 3D models and the items as flat sprites. See
-[Characters](#characters) and [Items](#items-on-the-map).
+Characters, items, puzzle pieces and gates are not part of it:
+[`stage.ts`](src/app/stage.ts) adds them to the scene, the items as flat sprites and the
+others as 3D models. See [Characters](#characters), [Items](#items-on-the-map) and
+[Puzzle pieces and gates](#puzzle-pieces-and-gates-on-the-map).
 
 ### Ground
 
@@ -881,6 +882,20 @@ those of a quest only while it is active. The item in a pot shows once the pot i
 Each one costs a draw call while it is in view. Unlike in v1, an item has no shadow and
 the star does not pulse.
 
+### Puzzle pieces and gates on the map
+
+[`pieceView.ts`](src/render/world/pieceView.ts) makes one mesh for every puzzle piece and
+every gate, with the models of [`pieceModels.ts`](src/render/world/pieceModels.ts). Each
+one costs a draw call while it is in view, and none casts a shadow.
+
+On every frame `main.ts` brings them up to date with the board and the gates of
+[`actors.ts`](src/app/actors.ts):
+
+- A pushed block slides to its new cell in 0.15 seconds. In the rules it is there at once.
+- An open door, a lifted pot, a cut bramble and an open gate are hidden.
+- A lit mushroom glows in its own colour. A pressed step tile sinks and glows yellow. A
+  switch under a block glows pink and grows, so that its rim shows around the block.
+
 ### Light, fog and sky
 
 The map's `biome` property picks its look from `LOOKS` in
@@ -957,7 +972,8 @@ with the fox and the villagers as 3D models. Nobody has measured the draw calls 
 texture memory on a device yet; tighten those after measuring. `npm run size` checks the
 bundle size. `npm test` checks that the village and the woods have at most 100 meshes
 with their characters, each of which is one draw call (`DRAW_CALL_BUDGET` in
-`src/render/world/mapScene.ts`). It also limits [all the PNGs
+`src/render/world/mapScene.ts`). It checks the same of the Glow Cave, the puzzle test map,
+the tree roots and the shell grotto with their puzzle pieces too. It also limits [all the PNGs
 together](#how-the-real-files-are-checked), but it does not see what is on the GPU. The
 rest has to be measured by hand.
 
@@ -968,10 +984,10 @@ iPad's exact model and iPadOS version.
 
 ### Leaving a map
 
-three.js does not free GPU memory by itself. So when the fox [travels](#travel),
-`main.ts` calls `dispose()` on the stage that `loadStage` in
-[`src/app/stage.ts`](src/app/stage.ts) made of the map that is left. That frees the map's
-scene, its item sprites and the model of each character. It happens while the picture is
+three.js does not free GPU memory by itself. So when the fox [travels](#travel), `main.ts`
+calls `dispose()` on the stage that `loadStage` in [`src/app/stage.ts`](src/app/stage.ts)
+made of the map that is left. That frees the map's scene, its item sprites, its puzzle
+pieces and gates, and the model of each character. It happens while the picture is
 covered, before the next map is drawn for the first time. The last stage is freed when the
 page is closed. Whatever else puts something on the GPU for one map has to free it in that
 `dispose()` too.

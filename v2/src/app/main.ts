@@ -422,6 +422,7 @@ function playGame({
         dtSeconds: undrawnSeconds,
       }),
     );
+    stage.pieceView.update(actors.board, actors.gateClosed, undrawnSeconds);
     undrawnSeconds = 0;
     stage.itemSprites.update(actors.itemShown);
     showQuests();
