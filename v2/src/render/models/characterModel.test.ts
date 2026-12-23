@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Color, Mesh, Vector3 } from "three";
+import { Box3, Color, Mesh, type Object3D, Texture, Vector3 } from "three";
 import { expect, it } from "vitest";
 import { PALETTE } from "../palette";
 import type { CharacterState } from "../sprites/characterSprite";
@@ -281,6 +281,136 @@ it("points overhead just above the ears, also of a fox in the air", () => {
   expect(fox.overhead().y).toBeCloseTo(y + 0.5, 6);
   // The shadow stays on the ground, just high enough not to flicker.
   expect(extentOf(fox, "ground").top).toBeCloseTo(0.01, 6);
+});
+
+/** The names of the meshes under an object, which for a hat is its id. */
+function meshNamesUnder(object: Object3D): string[] {
+  const names: string[] = [];
+  object.traverse((each) => {
+    if (each instanceof Mesh) {
+      names.push(each.name);
+    }
+  });
+  return names;
+}
+
+/** The mesh that shows a texture. */
+function meshShowing({ object }: CharacterModel, texture: Texture): Mesh {
+  return object.children.find(
+    (child): child is Mesh =>
+      child instanceof Mesh &&
+      (child as CharacterModel["mesh"]).material.map === texture,
+  )!;
+}
+
+/** The space an object takes up in the world. */
+function boxOf(object: Object3D): Box3 {
+  object.updateWorldMatrix(true, true);
+  return new Box3().setFromObject(object, true);
+}
+
+it("wears one hat at a time on its head, until it is taken off", () => {
+  const fox = createFox();
+  const head = fox.mesh.skeleton.bones.find(({ name }) => name === "head")!;
+
+  fox.setHat("glow_hat");
+  fox.setHat("leaf_crown");
+  expect(meshNamesUnder(head)).toEqual(["leaf_crown"]);
+
+  fox.setHat(undefined);
+  expect(meshNamesUnder(head)).toEqual([]);
+});
+
+it("shows no hat on a character without a head", () => {
+  const stone = createCharacterModel({
+    id: "fox",
+    bones: { body: { pivot: [0, 0, 0] } },
+    pieces: () => [
+      piece("body", ball(0, [0.5, 0.5, 0.5], [0, 0.5, 0]), PALETTE.coolGrey),
+    ],
+  });
+
+  stone.setHat("leaf_crown");
+
+  expect(meshNamesUnder(stone.object)).toEqual(["fox"]);
+});
+
+it("raises a hat with the head while the fox walks", () => {
+  const fox = createFox();
+  fox.setHat("leaf_crown");
+  const hat = fox.mesh.getObjectByName("leaf_crown")!;
+  fox.update(standing);
+  const resting = boxOf(hat).max.y;
+  // It sits on the head: above the eyes, and not in the air over the head.
+  expect(boxOf(hat).min.y).toBeGreaterThan(extentOf(fox, "eyes").top);
+  expect(boxOf(hat).min.y).toBeLessThan(extentOf(fox, "head").top);
+
+  // Halfway its 0.3 s the walk is at its highest: 1 world pixel, 1/16 of a unit.
+  fox.update({ ...standing, walking: true, dtSeconds: 0.15 });
+
+  expect(boxOf(hat).max.y - resting).toBeCloseTo(1 / 16, 6);
+});
+
+it.each([
+  { wearing: "no hat", hat: undefined },
+  { wearing: "a hat higher than its ears", hat: "glow_hat" },
+])("shows an emote 10 world pixels above a fox with $wearing", ({ hat }) => {
+  const fox = createFox();
+  const texture = new Texture();
+  fox.setHat(hat);
+  fox.setEmote(texture);
+  const emote = meshShowing(fox, texture);
+
+  for (const lift of [0, 8]) {
+    fox.update({ ...standing, position: { x: 3, y: 0.5, z: 2 }, lift });
+
+    const top = hat
+      ? boxOf(fox.mesh.getObjectByName(hat)!).max.y
+      : 0.5 + extentOf(fox, "ear_left").top;
+    expect(boxOf(emote).max.y - top).toBeCloseTo(10 / 16, 5);
+  }
+
+  fox.setEmote(undefined);
+  expect(meshShowing(fox, texture)).toBeUndefined();
+});
+
+it("keeps an effect on the ground at the feet of a fox that is lifted", () => {
+  const fox = createFox();
+  const texture = new Texture();
+  fox.setEffect(texture, 32);
+
+  fox.update({ ...standing, position: { x: 3, y: 0.5, z: 2 }, lift: 8 });
+
+  const { min, max } = boxOf(meshShowing(fox, texture));
+  expect([min.y, max.y]).toEqual([0.5, 0.5]);
+  // 32 world pixels are 2 units.
+  expect([min.x, max.x]).toEqual([2, 4]);
+  expect((min.z + max.z) / 2).toBeCloseTo(2, 6);
+
+  fox.setEffect(undefined, 32);
+  expect(meshShowing(fox, texture)).toBeUndefined();
+});
+
+it("frees its hat, emote and effect when left behind, but no shared texture", () => {
+  const fox = createFox();
+  const textures = [new Texture(), new Texture()];
+  fox.setHat("leaf_crown");
+  fox.setEmote(textures[0]);
+  fox.setEffect(textures[1], 32);
+  const meshes = [
+    fox.mesh.getObjectByName("leaf_crown") as Mesh,
+    ...textures.map((texture) => meshShowing(fox, texture)),
+  ];
+  const freed: unknown[] = [];
+  const held = meshes.flatMap(({ geometry, material }) => [geometry, material]);
+  for (const each of [...held, ...textures]) {
+    (each as Texture).addEventListener("dispose", () => freed.push(each));
+  }
+
+  fox.dispose();
+
+  expect(freed).toHaveLength(6);
+  expect(new Set(freed)).toEqual(new Set(held));
 });
 
 /** The colours on a bone, as swatch names of the palette. */

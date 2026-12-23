@@ -250,6 +250,8 @@ function doll(
       hair: neck,
       hair_back: neck,
     },
+    // On her hair, which is higher than her head.
+    hatAt: [0, 1.37, 0],
     pieces: () => [
       groundShadow("ground", 0.55, 0.45),
       ...bothSides((side, x) => [
@@ -545,6 +547,8 @@ export const PUDDLEFIN: CharacterDescription = {
     ...critterBones({ ear: PUDDLEFIN_FIN, eyes: EYES, tail: PUDDLEFIN_TAIL }),
     tail_fin: { pivot: PUDDLEFIN_TAIL, parent: "tail" },
   },
+  // Down where the drop is as wide as a hat, so its tip sticks through.
+  hatAt: [0, 1.32, 0],
   pieces: () => [
     ...roundBody(PALETTE.paleSlate, "furDetail"),
     piece(

@@ -1,13 +1,17 @@
 import {
   Bone,
+  Box3,
   type BufferGeometry,
+  Group,
   MathUtils,
   Matrix4,
   MeshLambertMaterial,
+  type Object3D,
   Quaternion,
   Skeleton,
   SkinnedMesh,
   Sphere,
+  type Texture,
   Vector3,
 } from "three";
 import { Animator } from "../../rules/anim/animator";
@@ -29,7 +33,9 @@ import type { WorldPoint } from "../../rules/world/space";
 import { PALETTE, type PaletteColor } from "../palette";
 import type { CoatChoice } from "../sprites/atlas";
 import type { CharacterState } from "../sprites/characterSprite";
+import { createHat, type Hat, HAT_BONE } from "./hats";
 import { type CoatColors, mergePieces, type Piece, type Triple } from "./kit";
+import { createEffect, createEmote } from "./pictures";
 
 /** A bone of a character. */
 export interface BoneDescription {
@@ -68,6 +74,11 @@ export interface CharacterDescription {
   /** For a character that has no rig. A rig takes the place of these. */
   readonly motions?: CharacterMotions;
   /**
+   * Where the middle of a hat's opening is, in world units from the feet; a little
+   * below the top of the head if left out.
+   */
+  readonly hatAt?: Triple;
+  /**
    * Makes the pieces, new ones at each call: a model owns its geometry. They
    * may reach a little below the ground, where they are cut off flat. Only a
    * playable critter has a coat, so only its pieces may be `fur` or `furDetail`.
@@ -90,13 +101,38 @@ export interface CharacterModelOptions {
 }
 
 export interface CharacterModel {
-  /** What to add to the scene: character and ground shadow in one draw call. */
+  /** What to add to the scene. */
+  readonly object: Object3D;
+  /** The character with its ground shadow, which are one draw call. */
   readonly mesh: SkinnedMesh<BufferGeometry, MeshLambertMaterial>;
   /** Places and poses the character for the next frame. */
   update(state: CharacterState): void;
-  /** The point just above the top of the character, as the last update posed it. */
+  /**
+   * The point just above the top of the character and its hat, as the last update
+   * posed it.
+   */
   overhead(): WorldPoint;
-  /** Frees what the character holds on the GPU. */
+  /**
+   * Puts the hat with this id on the character's head, or takes its hat off. A
+   * character without a `head` bone shows none. Throws when there is no such hat.
+   * A hat, an emote and an effect each cost one more draw call while they show.
+   */
+  setHat(id: string | undefined): void;
+  /**
+   * Shows an emote above the character, or takes it away. Its texture and that of
+   * an effect come from the asset loader, and the model never frees them.
+   */
+  setEmote(texture: Texture | undefined): void;
+  /**
+   * Shows a square effect of this size, in world pixels, or takes it away. It
+   * lies on the ground with its middle at the feet, also when the character is
+   * lifted.
+   */
+  setEffect(texture: Texture | undefined, sizeWorldPixels: number): void;
+  /**
+   * Frees what the character holds on the GPU, with its hat but without the
+   * textures of its emote and its effect.
+   */
   dispose(): void;
 }
 
@@ -111,6 +147,9 @@ const BOUNDS_RADIUS = 4;
 
 /** Between the character and what is shown over its head, in world pixels. */
 const OVERHEAD_GAP = 1;
+
+/** How far a head reaches up into a hat, in world units. */
+const HAT_DEPTH = 0.12;
 
 /** The bone of the shadow. It stays on the ground, so no animation moves it. */
 const GROUND = "ground";
@@ -133,8 +172,9 @@ type Bones = ReadonlyMap<string, PosableBone>;
 
 /**
  * Creates a character from its description. It stands on y = 0, and its front is
- * towards positive z, which is down the map. It costs one draw call. Throws when
- * the description or the rig names a bone that the description does not define.
+ * towards positive z, which is down the map. It costs one draw call, and one more
+ * for each of a hat, an emote and an effect while they show. Throws when the
+ * description or the rig names a bone that the description does not define.
  */
 export function createCharacterModel(
   description: CharacterDescription,
@@ -170,6 +210,20 @@ export function createCharacterModel(
   const skeleton = new Skeleton(allBones);
   mesh.bind(skeleton);
 
+  const object = new Group();
+  object.add(mesh);
+  // Created after the mesh and in this order, so three.js draws them after it.
+  const effect = createEffect(object);
+  const emote = createEmote(object);
+  let hat: Hat | undefined;
+
+  function takeHatOff() {
+    hat?.removeFromParent();
+    hat?.geometry.dispose();
+    hat?.material.dispose();
+    hat = undefined;
+  }
+
   /** Poses the bones as the animator has them now. */
   function pose(face: Face, lift: number) {
     const poses = animator.pose(VIEW);
@@ -180,27 +234,62 @@ export function createCharacterModel(
       poseBone(bones.get(each.name)!, shown, isRoot ? lift : 0);
     }
     const flashes = poses.some(({ flash }) => flash > 0);
-    material.emissive.set(flashes ? PALETTE.white : "black");
+    for (const each of [material, hat?.material]) {
+      each?.emissive.set(flashes ? PALETTE.white : "black");
+    }
   }
   pose("default", 0);
 
+  /** Puts the emote over the character as it is posed now. */
+  function placeEmote() {
+    if (emote.isShown()) {
+      emote.placeAbove(highestPoint(mesh, hat) - object.position.y);
+    }
+  }
+
   return {
+    object,
     mesh,
     update({ position, facing, walking, action, face, lift, dtSeconds }) {
       const ahead = dir(facing);
-      mesh.position.set(position.x, position.y, position.z);
+      object.position.set(position.x, position.y, position.z);
       mesh.rotation.y = Math.atan2(ahead.x, ahead.y);
 
       animator.update(dtSeconds, walking);
       animator.setAction(action?.name, action?.seconds ?? 0);
       pose(face, lift);
+      placeEmote();
     },
     overhead() {
-      const { x, z } = mesh.position;
+      const { x, z } = object.position;
       const gap = OVERHEAD_GAP / WORLD_PIXELS_PER_UNIT;
-      return { x, y: highestPoint(mesh) + gap, z };
+      return { x, y: highestPoint(mesh, hat) + gap, z };
+    },
+    setHat(id) {
+      takeHatOff();
+      const head = bones.get(HAT_BONE);
+      if (id !== undefined && head) {
+        hat = createHat(id);
+        const { pivot } = description.bones[HAT_BONE];
+        hat.position
+          .copy(hatPlace(description, geometry, names))
+          .sub(new Vector3(...pivot));
+        head.bone.add(hat);
+      }
+      placeEmote();
+    },
+    setEmote(texture) {
+      emote.setTexture(texture);
+      placeEmote();
+    },
+    setEffect(texture, sizeWorldPixels) {
+      effect.setSize(sizeWorldPixels);
+      effect.setTexture(texture);
     },
     dispose() {
+      takeHatOff();
+      effect.dispose();
+      emote.dispose();
       geometry.dispose();
       material.dispose();
       skeleton.dispose();
@@ -359,8 +448,39 @@ function poseBone(
   bone.scale.set(scaleX, scaleY, scaleX);
 }
 
-/** How high the highest vertex is in the world, as the bones are posed now. */
-function highestPoint(mesh: SkinnedMesh): number {
+/**
+ * Where the middle of a hat's opening is when the character is at rest: a little
+ * below the highest point of its head. A head without a neck of its own is only
+ * the face on another bone, so then that bone is the head.
+ */
+function hatPlace(
+  { bones, hatAt }: CharacterDescription,
+  geometry: BufferGeometry,
+  names: readonly string[],
+): Vector3 {
+  if (hatAt) {
+    return new Vector3(...hatAt);
+  }
+  const headBones = [HAT_BONE, bones[HAT_BONE].parent].map((name) =>
+    names.indexOf(name ?? HAT_BONE),
+  );
+  const { position, skinIndex } = geometry.attributes;
+  const point = new Vector3();
+  const top = new Vector3(0, -Infinity, 0);
+  for (let vertex = 0; vertex < position.count; vertex++) {
+    point.fromBufferAttribute(position, vertex);
+    if (headBones.includes(skinIndex.getX(vertex)) && point.y > top.y) {
+      top.copy(point);
+    }
+  }
+  return new Vector3(0, top.y - HAT_DEPTH, top.z);
+}
+
+/**
+ * How high the highest vertex of a character or its hat is in the world, as the
+ * bones are posed now.
+ */
+function highestPoint(mesh: SkinnedMesh, hat: Hat | undefined): number {
   mesh.updateWorldMatrix(true, true);
   const { bones, boneInverses } = mesh.skeleton;
   const toPosed = bones.map(({ matrixWorld }, i) =>
@@ -368,7 +488,7 @@ function highestPoint(mesh: SkinnedMesh): number {
   );
   const { position, skinIndex } = mesh.geometry.attributes;
   const point = new Vector3();
-  let highest = -Infinity;
+  let highest = hat ? new Box3().setFromObject(hat, true).max.y : -Infinity;
   for (let vertex = 0; vertex < position.count; vertex++) {
     point
       .fromBufferAttribute(position, vertex)

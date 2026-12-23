@@ -145,8 +145,7 @@ async function loadPrimitivesFox(
   loader: AssetLoader<Texture, unknown>,
 ): Promise<Fox> {
   const rig = await loader.loadJson("data/rigs/fox.json");
-  const { mesh, update } = createCharacterModel(FOX, { rig });
-  return { object: mesh, update };
+  return createCharacterModel(FOX, { rig });
 }
 
 /** Draws the village with the foxes of each slot walking on the spot in it. */
