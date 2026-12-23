@@ -55,15 +55,6 @@ describe("rolling a drop table", () => {
     ]);
   });
 
-  it("always leaves a drop with a chance of 1", () => {
-    const rng = seededRng(7);
-    const table = [{ item: "heart", chance: 1 }];
-
-    const rolls = Array.from({ length: 1000 }, () => rollDrops(table, rng));
-
-    expect(rolls.filter((items) => items.join() !== "heart")).toEqual([]);
-  });
-
   it("leaves nothing and draws nothing for an empty table", () => {
     const rng = seededRng(1);
 

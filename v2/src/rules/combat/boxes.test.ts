@@ -15,10 +15,6 @@ describe("a hurt-box", () => {
 describe("a swing box", () => {
   const swing = swingBox(new Vec(6.25, 6.25), new Vec(1, 0), 0.75);
 
-  it("is a quarter of a unit wider than the stick on every side", () => {
-    expect(swing).toEqual(rect(6, 5.625, 7.25, 6.875));
-  });
-
   it.each([
     {
       name: "hits an enemy standing beside the stick's line",

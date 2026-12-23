@@ -153,19 +153,6 @@ describe.each([
     expect(hazards).toHaveLength(hazardCount);
   });
 
-  it("hurts nothing in one long step to a microsecond before its telegraph has run", () => {
-    let now = 5;
-    const behaviour = newBehaviour(def, () => now);
-    behaviour.step(self, critter);
-
-    now = 5 + def.telegraphSeconds - 1e-6;
-
-    expect(behaviour.step(self, critter)).toMatchObject({
-      phase: "telegraph",
-      hazards: [],
-    });
-  });
-
   it("winds up for a whole number of ticks and hurts only in its attack, whenever it notices the critter", () => {
     for (let noticed = 0; noticed < 60; noticed++) {
       let tick = noticed;

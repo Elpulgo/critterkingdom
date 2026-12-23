@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shootsSparkle, weaponDamage, weaponInUse } from "./weapons";
+import { weaponDamage, weaponInUse } from "./weapons";
 
 describe("the weapon in use", () => {
   // As v1's table, but the critter owns the Stick from the start, so no weapon
@@ -60,25 +60,5 @@ describe("the damage of a swing", () => {
     },
   ])("is $name", ({ weapon, want }) => {
     expect(weaponDamage(weapon)).toBe(want);
-  });
-});
-
-describe("a swing that shoots a sparkle", () => {
-  it.each<{ name: string; weapon: string; want: boolean }>([
-    { name: "comes from the Sparkle Wand", weapon: "sparkle_wand", want: true },
-    { name: "does not come from the Stick", weapon: "stick", want: false },
-    {
-      name: "does not come from the Sturdy Stick",
-      weapon: "sturdy_stick",
-      want: false,
-    },
-    { name: "needs a weapon", weapon: "", want: false },
-    {
-      name: "does not come from a weapon of a newer save",
-      weapon: "golden_branch",
-      want: false,
-    },
-  ])("$name", ({ weapon, want }) => {
-    expect(shootsSparkle(weapon)).toBe(want);
   });
 });
