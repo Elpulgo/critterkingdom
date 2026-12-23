@@ -28,6 +28,36 @@ export function createPicture(className: string): HTMLImageElement {
   return picture;
 }
 
+/**
+ * Makes a button that shows no text, with a name for a screen reader. It presses
+ * as soon as a finger or the left mouse button goes down on it.
+ */
+export function createButton(
+  name: string,
+  className: string,
+  onPress: () => void,
+): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = className;
+  button.setAttribute("aria-label", name);
+  // Browsers send no click for a finger that taps while another one is down, as
+  // when the player leads the critter with the other hand.
+  button.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "mouse" || event.button === MAIN_BUTTON) {
+      onPress();
+    }
+  });
+  button.addEventListener("click", (event) => {
+    // A click by a pointer counts its clicks from 1, and has pressed already. A
+    // keyboard or a screen reader sends 0.
+    if (event.detail === 0) {
+      onPress();
+    }
+  });
+  return button;
+}
+
 /** Where the picture of an icon is: a star for an icon without any. */
 export function iconUrl(url: AssetUrl, icon: string): string {
   try {
