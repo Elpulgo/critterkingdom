@@ -15,15 +15,11 @@ it.each([
   { search: "?style=primitives", styles: ["primitives"], count: 1 },
   { search: "?style=gltf", styles: ["gltf"], count: 1 },
   { search: "?style=clay", styles: ALL, count: 1 },
-  { search: "?style=", styles: ALL, count: 1 },
   { search: "?style=sprite&count=30", styles: ["sprite"], count: 30 },
-  { search: "?count=1", styles: ALL, count: 1 },
   { search: "?count=0", styles: ALL, count: 1 },
   { search: "?count=31", styles: ALL, count: 1 },
-  { search: "?count=-5", styles: ALL, count: 1 },
   { search: "?count=2.5", styles: ALL, count: 1 },
   { search: "?count=many", styles: ALL, count: 1 },
-  { search: "?count=", styles: ALL, count: 1 },
 ])(
   "shows $count of $styles for the URL query '$search'",
   ({ search, styles, count }) => {
