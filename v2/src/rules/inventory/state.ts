@@ -4,7 +4,7 @@ import { Inventory } from "./inventory";
 
 /**
  * Everything in an inventory that a save keeps. It is a plain JSON value in
- * the shape v1 saves.
+ * the shape v1 saves, with the chosen weapon added.
  */
 export interface InventoryState {
   /** How many are held, by item id. */
@@ -13,8 +13,13 @@ export interface InventoryState {
   readonly stickers: readonly string[];
   /** The companion's id; empty without one. */
   readonly companion: string;
-  /** The owned weapons' ids, in the order they were first granted. */
+  /**
+   * The granted weapons' ids, in the order they were first granted. The Stick,
+   * which is owned from the start, is not listed.
+   */
   readonly weapons: readonly string[];
+  /** The chosen weapon's id; left out when none is chosen. */
+  readonly weapon?: string;
   /** The worn hat's item id; left out when none is worn. */
   readonly hat?: string;
 }
@@ -24,6 +29,7 @@ export interface InventoryState {
  * inventory do not show in it.
  */
 export function snapshot(inventory: Inventory): InventoryState {
+  const weapon = inventory.chosenWeapon();
   const hat = inventory.hat();
   return {
     items: Object.fromEntries(
@@ -32,6 +38,7 @@ export function snapshot(inventory: Inventory): InventoryState {
     stickers: inventory.stickers(),
     companion: inventory.companion() ?? "",
     weapons: inventory.weapons(),
+    ...(weapon !== undefined && { weapon }),
     ...(hat !== undefined && { hat }),
   };
 }
@@ -43,9 +50,10 @@ export function snapshot(inventory: Inventory): InventoryState {
  * repeated sticker and weapon ids are dropped.
  *
  * Throws an InventoryError for an item not in the catalog ("unknown-item"), a
- * negative count ("invalid-count") and a worn hat that is not a hat of the
- * catalog ("not-a-hat") or not held ("not-enough"), and an Error that names the
- * field for one of the wrong JSON type.
+ * negative count ("invalid-count"), a worn hat that is not a hat of the catalog
+ * ("not-a-hat") or not held ("not-enough") and a chosen weapon that is not owned
+ * ("not-owned"), and an Error that names the field for one of the wrong JSON
+ * type.
  */
 export function restoreInventory(catalog: Catalog, state: unknown): Inventory {
   const saved = new Fields(state, "inventory");
@@ -67,6 +75,11 @@ export function restoreInventory(catalog: Catalog, state: unknown): Inventory {
   }
   for (const id of saved.texts("weapons")) {
     inventory.grantWeapon(id);
+  }
+  // Only after the weapons: granting one ends the choice.
+  const weapon = saved.text("weapon");
+  if (weapon) {
+    inventory.equip(weapon);
   }
   const hat = saved.text("hat");
   if (hat) {

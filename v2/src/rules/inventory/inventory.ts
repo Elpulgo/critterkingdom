@@ -1,8 +1,9 @@
+import { OWNED_FROM_START } from "../combat/weapons";
 import type { Ability, Catalog, Item } from "./catalog";
 
 /** Why the inventory refused a change. */
 export type InventoryErrorCode =
-  "unknown-item" | "invalid-count" | "not-enough" | "not-a-hat";
+  "unknown-item" | "invalid-count" | "not-enough" | "not-a-hat" | "not-owned";
 
 /** Says why the inventory refused a change; callers go by the code. */
 export class InventoryError extends Error {
@@ -33,6 +34,8 @@ export class Inventory {
   private readonly unlockedStickers = new Set<string>();
   private readonly ownedWeapons = new Set<string>();
   private chosenCompanion: string | undefined;
+  /** The weapon the player chose; one that is chosen is always owned. */
+  private equippedWeapon: string | undefined;
   /** The worn hat's item id; a worn hat is always held. */
   private wornHat: string | undefined;
 
@@ -150,18 +153,50 @@ export class Inventory {
     return this.chosenCompanion;
   }
 
-  /** Gives the player the weapon; one already owned changes nothing. */
+  /**
+   * Gives the player the weapon. A new one ends the choice made with equip, so
+   * that the reward can be used at once; one already owned, as the Stick always
+   * is, changes nothing.
+   */
   grantWeapon(id: string): void {
+    if (this.hasWeapon(id)) {
+      return;
+    }
     this.ownedWeapons.add(id);
+    this.equippedWeapon = undefined;
   }
 
+  /** Whether the player owns the weapon; the Stick is owned from the start. */
   hasWeapon(id: string): boolean {
-    return this.ownedWeapons.has(id);
+    return id === OWNED_FROM_START || this.ownedWeapons.has(id);
   }
 
-  /** The ids of the owned weapons, in the order they were first granted. */
+  /**
+   * The ids of the weapons that were granted, in the order they were first
+   * granted. The Stick is never among them.
+   */
   weapons(): string[] {
     return [...this.ownedWeapons];
+  }
+
+  /**
+   * Chooses the weapon to use, in place of any chosen before. Throws an
+   * InventoryError ("not-owned"), and changes nothing, for a weapon the player
+   * does not own.
+   */
+  equip(id: string): void {
+    if (!this.hasWeapon(id)) {
+      throw new InventoryError("not-owned", `equip "${id}": not owned`);
+    }
+    this.equippedWeapon = id;
+  }
+
+  /**
+   * The weapon the player chose; undefined when none is chosen. weaponInUse
+   * tells which one is used then.
+   */
+  chosenWeapon(): string | undefined {
+    return this.equippedWeapon;
   }
 
   /**

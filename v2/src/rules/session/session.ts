@@ -71,6 +71,12 @@ export interface Session extends TalkState {
   /** Takes the worn hat off, if any; the player still holds it. */
   takeOffHat(): void;
   /**
+   * Chooses the weapon to use, in place of any chosen before. Throws an
+   * InventoryError ("not-owned"), and changes nothing, for a weapon the player
+   * does not own; the Stick is always owned.
+   */
+  equip(id: string): void;
+  /**
    * Has listener told about every move of a quest from now on, after the
    * listeners added before it. When it hears that a quest is completed, the
    * player already has the reward.
@@ -79,8 +85,8 @@ export interface Session extends TalkState {
   /**
    * Has listener called at every save point from now on, after the listeners
    * added before it. There is one for each quest that starts, each change that
-   * onChange tells of, each map item picked up and each change of the worn hat,
-   * once it is in place. So a map item that moves a quest gives two, and a drop
+   * onChange tells of, each map item picked up and each change of the worn hat
+   * or the chosen weapon, once it is in place. So a map item that moves a quest gives two, and a drop
    * gives one only when it moves a quest.
    */
   onSavePoint(listener: () => void): void;
@@ -243,6 +249,13 @@ export function sessionFrom(
         return;
       }
       inventory.takeOffHat();
+      savePoint();
+    },
+    equip(id) {
+      if (inventory.chosenWeapon() === id) {
+        return;
+      }
+      inventory.equip(id);
       savePoint();
     },
     onChange(listener) {

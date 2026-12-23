@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { weaponInUse } from "../combat/weapons";
 import { parseCatalog } from "./catalog";
 import { Inventory } from "./inventory";
 
@@ -11,13 +12,23 @@ describe("Inventory's collections", () => {
     const inventory = new Inventory(catalog);
     expect(inventory.weapons()).toEqual([]);
 
-    inventory.grantWeapon("stick");
+    inventory.grantWeapon("sparkle_wand");
+    expect(inventory.hasWeapon("sparkle_wand")).toBe(true);
+    expect(inventory.hasWeapon("sturdy_stick")).toBe(false);
+
     inventory.grantWeapon("sturdy_stick");
+    inventory.grantWeapon("sparkle_wand");
+
+    expect(inventory.weapons()).toEqual(["sparkle_wand", "sturdy_stick"]);
+  });
+
+  it("owns the Stick from the start, without listing it among the weapons won", () => {
+    const inventory = new Inventory(catalog);
+    expect(inventory.hasWeapon("stick")).toBe(true);
+
     inventory.grantWeapon("stick");
 
-    expect(inventory.weapons()).toEqual(["stick", "sturdy_stick"]);
-    expect(inventory.hasWeapon("stick")).toBe(true);
-    expect(inventory.hasWeapon("sparkle_wand")).toBe(false);
+    expect(inventory.weapons()).toEqual([]);
   });
 
   it("tells a sticker is new only the first time it is unlocked", () => {
@@ -44,5 +55,43 @@ describe("Inventory's collections", () => {
 
     inventory.clearCompanion();
     expect(inventory.companion()).toBeUndefined();
+  });
+});
+
+describe("Inventory's chosen weapon", () => {
+  const inUse = (inventory: Inventory) =>
+    weaponInUse(inventory.weapons(), inventory.chosenWeapon());
+
+  it("can be the Stick again after a newer weapon was won", () => {
+    const inventory = new Inventory(catalog);
+    inventory.grantWeapon("sturdy_stick");
+    expect(inUse(inventory)).toBe("sturdy_stick");
+
+    inventory.equip("stick");
+
+    expect(inUse(inventory)).toBe("stick");
+  });
+
+  it("stays when a weapon that is not owned is refused", () => {
+    const inventory = new Inventory(catalog);
+    inventory.grantWeapon("sturdy_stick");
+    inventory.equip("stick");
+
+    expect(() => inventory.equip("sparkle_wand")).toThrow(
+      expect.objectContaining({ name: "InventoryError", code: "not-owned" }),
+    );
+    expect(inventory.chosenWeapon()).toBe("stick");
+  });
+
+  it("gives way to a newly won weapon, but not to one already owned", () => {
+    const inventory = new Inventory(catalog);
+    inventory.grantWeapon("sturdy_stick");
+    inventory.equip("stick");
+
+    inventory.grantWeapon("sturdy_stick");
+    expect(inUse(inventory)).toBe("stick");
+
+    inventory.grantWeapon("sparkle_wand");
+    expect(inUse(inventory)).toBe("sparkle_wand");
   });
 });

@@ -448,4 +448,19 @@ describe("onSavePoint", () => {
     session.takeOffHat();
     expect(savePoints()).toBe(0);
   });
+
+  it("tells of a weapon equipped, and not when nothing changes", () => {
+    const { session, savePoints } = playCounting([]);
+
+    session.equip("stick");
+    expect(session.inventory().chosenWeapon()).toBe("stick");
+    expect(savePoints()).toBe(1);
+
+    session.equip("stick");
+    expect(() => session.equip("sparkle_wand")).toThrow(
+      expect.objectContaining({ code: "not-owned" }),
+    );
+    expect(session.inventory().chosenWeapon()).toBe("stick");
+    expect(savePoints()).toBe(0);
+  });
 });

@@ -85,6 +85,33 @@ describe("an inventory restored from its saved state", () => {
     expect(snapshot(new Inventory(catalog))).not.toHaveProperty("hat");
   });
 
+  it.each(["stick", "sturdy_stick"])(
+    "still has the %s chosen over a newer weapon",
+    (chosen) => {
+      const inventory = new Inventory(catalog);
+      inventory.grantWeapon("sturdy_stick");
+      inventory.grantWeapon("sparkle_wand");
+      inventory.equip(chosen);
+
+      const saved = JSON.parse(JSON.stringify(snapshot(inventory)));
+      expect(saved).toMatchObject({
+        weapons: ["sturdy_stick", "sparkle_wand"],
+        weapon: chosen,
+      });
+
+      expect(restoreInventory(catalog, saved).chosenWeapon()).toBe(chosen);
+    },
+  );
+
+  it("has no weapon chosen when its saved state has none", () => {
+    const inventory = new Inventory(catalog);
+    inventory.grantWeapon("sturdy_stick");
+    const state = snapshot(inventory);
+    expect(state).not.toHaveProperty("weapon");
+
+    expect(restoreInventory(catalog, state).chosenWeapon()).toBeUndefined();
+  });
+
   it("holds what a real v1 save held", () => {
     const shipped = parseCatalog(
       readJson("../../../../assets/data/items.json"),
@@ -151,6 +178,11 @@ describe("a saved inventory that the game cannot hold", () => {
       state: { items: { berry: 1 }, hat: "top_hat" },
       code: "not-a-hat",
     },
+    {
+      name: "a chosen weapon that is not owned",
+      state: { weapons: ["sturdy_stick"], weapon: "sparkle_wand" },
+      code: "not-owned",
+    },
   ])("is refused with $name", ({ state, code }) => {
     expect(() => restoreInventory(catalog, state)).toThrow(
       expect.objectContaining({ name: "InventoryError", code }),
@@ -187,6 +219,11 @@ describe("a saved inventory that the game cannot hold", () => {
       name: "a worn hat that is not an id",
       state: { hat: true },
       reason: 'field "hat" is a boolean, want a string',
+    },
+    {
+      name: "a chosen weapon that is not an id",
+      state: { weapon: 7 },
+      reason: 'field "weapon" is a number, want a string',
     },
   ])("is refused with $name", ({ state, reason }) => {
     expect(() => restoreInventory(catalog, state)).toThrow(reason);
