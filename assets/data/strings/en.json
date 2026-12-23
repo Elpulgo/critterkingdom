@@ -46,6 +46,7 @@
   "ui.preset.title": "Who is playing?",
   "ui.preset.little_explorer": "Little Explorer",
   "ui.preset.explorer": "Explorer",
+  "ui.error.no_webgl": "The game cannot be shown here. Try a newer browser or another tablet.",
   "npc.baker_badger.name": "Baker Badger",
   "npc.mayor_owl.name": "Mayor Owl",
   "npc.grandma_hedgehog.name": "Grandma Hedgehog",

@@ -187,9 +187,11 @@
 
 /*
  * What fills the screens layer. A tap anywhere on it counts, except on the start
- * screen, where only its button does, and on the backpack's panel.
+ * screen, where only its button does, on the backpack's panel, and on the
+ * message that there is no WebGL, where nothing does.
  */
 .start,
+.no-webgl,
 .dialogue,
 .celebration,
 .backpack {
@@ -357,6 +359,22 @@
   .start-progress-fill {
     transition: none;
   }
+}
+
+/* The message in place of the game, in a browser without WebGL. */
+.no-webgl {
+  display: grid;
+  place-items: center;
+}
+
+.no-webgl-text {
+  width: 100%;
+  max-width: 520px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* The celebration of a finished quest, with the sizes of v1. */

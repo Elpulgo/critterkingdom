@@ -4,6 +4,7 @@ import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera, type FollowCamera } from "../render/followCamera";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
+import { supportsWebGL } from "../render/webglSupport";
 import { type Drop, parsePotDrops } from "../rules/combat/drops";
 import type { TimeOfDay } from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
@@ -32,7 +33,8 @@ import { createFadeView } from "../ui/fadeView";
 import { createHud } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
-import { createScreens } from "../ui/screens";
+import { createPart } from "../ui/parts";
+import { createScreens, type GameScreen } from "../ui/screens";
 import { createStartScreen } from "../ui/startScreen";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import "../ui/ui.css";
@@ -96,8 +98,35 @@ try {
   const loader = await createBrowserLoader();
   applyTheme(overlay.root, loader.url);
   void loadUiFont(loader.url);
-  // Before everything else, because the start button has a text.
+  // Before everything else, because every screen below has a text.
   use(await loadCatalog(loader, settings.lang));
+  if (supportsWebGL()) {
+    await loadGame(loader, settings);
+  } else {
+    screens.show(createNoWebGLScreen());
+  }
+} catch (error) {
+  screens.hide();
+  showError(error);
+}
+
+/** Says, in the player's language, that this browser cannot draw the game. */
+function createNoWebGLScreen(): GameScreen {
+  const text = createPart("no-webgl-text panel");
+  text.textContent = t("ui.error.no_webgl");
+  const element = createPart("no-webgl", text);
+  element.setAttribute("role", "alert");
+  return { element };
+}
+
+/**
+ * Shows the start screen, and loads everything that the game needs before the
+ * player can start it there.
+ */
+async function loadGame(
+  loader: AssetLoader<Texture, unknown>,
+  settings: Settings,
+) {
   const startScreen = createStartScreen({
     label: t("ui.title.continue"),
     // Uses what is loaded below: the button cannot be pressed before setReady.
@@ -174,9 +203,6 @@ try {
     enabled: import.meta.env.PROD,
     baseUrl: import.meta.env.BASE_URL,
   });
-} catch (error) {
-  screens.hide();
-  showError(error);
 }
 
 function showError(error: unknown) {
