@@ -1348,8 +1348,8 @@ the size of a tile, so an object at (256, 384) in Tiled is at (2, 3) in the mode
 grows down the map. `toWorld(p, height)` in
 [`world/space.ts`](src/rules/world/space.ts) turns a point on it into three.js
 axes: x stays x, y becomes z, and the height, 0 if left out, becomes y. Use it
-wherever a position goes from the map to the scene, so that the axes are decided
-in one place.
+wherever a position goes from the map to the scene, and `toFloorPlan(point)` beside
+it for the way back, so that the axes are decided in one place.
 
 These custom properties are for 3D only. They are all optional, no shipped map
 sets them yet, and v1 ignores them:
