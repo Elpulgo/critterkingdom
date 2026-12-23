@@ -106,6 +106,13 @@ const MODEL_PARTS: Readonly<Record<PropModel, () => Part[]>> = {
     ),
     part(stone(0.06).translate(0, 0.3, 0), PALETTE.marigold),
   ],
+  // The dark disc lies just above the rim, so that the pot looks open.
+  pot: () => [
+    part(ball(0.32).scale(1, 0.85, 1).translate(0, 0.25, 0), PALETTE.warmOchre),
+    part(ring(0.17, 0.14).translate(0, 0.47, 0), PALETTE.warmOchre),
+    part(ring(0.23, 0.07).translate(0, 0.58, 0), PALETTE.rustRed),
+    part(ring(0.16, 0.01).translate(0, 0.62, 0), PALETTE.cocoa),
+  ],
 };
 
 /**
@@ -132,9 +139,22 @@ export function buildPropMeshes(
     mesh.name = model;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    ofModel.forEach((each, index) => mesh.setMatrixAt(index, matrixOf(each)));
+    showPlacements(mesh, ofModel);
     return [mesh];
   });
+}
+
+/**
+ * Makes a mesh of buildPropMeshes draw its model at exactly these placements,
+ * which can be no more than it was built with.
+ */
+export function showPlacements(
+  mesh: InstancedMesh,
+  placements: readonly PropPlacement[],
+): void {
+  placements.forEach((each, index) => mesh.setMatrixAt(index, matrixOf(each)));
+  mesh.count = placements.length;
+  mesh.instanceMatrix.needsUpdate = true;
 }
 
 function matrixOf({ position, rotationY, scale }: PropPlacement): Matrix4 {
@@ -185,6 +205,11 @@ function trunk(top: number, bottom: number, height: number): BufferGeometry {
     height / 2,
     0,
   );
+}
+
+/** A short round slab around the origin. */
+function ring(radius: number, height: number): BufferGeometry {
+  return new CylinderGeometry(radius, radius, height, 10);
 }
 
 /** A blade of grass that starts at the ground. */

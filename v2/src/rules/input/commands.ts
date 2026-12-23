@@ -3,7 +3,7 @@ import { Vec } from "../geom/geom";
 /** Something on the map that a tap can pick, so that the critter walks to it. */
 export interface TapTarget {
   readonly id: string;
-  readonly kind: "villager" | "critter" | "item" | "enemy";
+  readonly kind: "villager" | "critter" | "item" | "pot" | "enemy";
   /**
    * Where its feet touch the ground, in world units. It is read again on every
    * tick, so a critter on its way to a target that moves follows it when this is

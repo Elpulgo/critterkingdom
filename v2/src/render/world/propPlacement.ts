@@ -14,6 +14,7 @@ export const PROP_MODELS = [
   "house",
   "tuft",
   "flower",
+  "pot",
 ] as const;
 
 export type PropModel = (typeof PROP_MODELS)[number];
@@ -30,6 +31,12 @@ export interface PropPlacement {
    * model has a base of 1 by 1, so its x and z are the width and depth to cover.
    */
   readonly scale: WorldPoint;
+}
+
+/** Where a pot of the map stands until it is lifted. */
+export interface PotPlacement extends PropPlacement {
+  /** The id of the pot in the map file. */
+  readonly objectId: number;
 }
 
 export interface PlacedProps {
@@ -78,6 +85,16 @@ export function placeProps(map: GameMap): PlacedProps {
   }
   placements.push(...placeDecor(map), ...placeTileHouses(map));
   return { placements, unknown: [...unknown] };
+}
+
+/** Where every pot of a map stands: in the middle of its cell. */
+export function placePots(map: GameMap): PotPlacement[] {
+  return map.puzzles
+    .filter(({ kind }) => kind === "pot")
+    .map(({ objectId, min }) => {
+      const cell = new Vec(min.col, min.row);
+      return { objectId, ...place(map, "pot", cellRect(cell, cell)) };
+    });
 }
 
 /** The model a prop asks for, else the one for its kind or first picture. */

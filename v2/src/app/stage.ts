@@ -11,6 +11,7 @@ import {
 } from "../render/world/itemSprites";
 import { createMapScene } from "../render/world/mapScene";
 import { createWildModels, type WildModels } from "../render/world/wildModels";
+import type { Drop } from "../rules/combat/drops";
 import type { TimeOfDay } from "../rules/critter/species";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
@@ -37,6 +38,11 @@ export interface Stage {
   /** Shows the map by day or by night; it starts by day. */
   setTimeOfDay(time: TimeOfDay): void;
   /**
+   * Shows exactly the pots for whose object id stands is true. Returns whether a
+   * pot went away, in which case the shadows must be drawn again.
+   */
+  showPots(stands: (objectId: number) => boolean): boolean;
+  /**
    * Frees what all of it holds on the GPU. Call it when leaving the map, after
    * the last time it is drawn.
    */
@@ -44,21 +50,22 @@ export interface Stage {
 }
 
 /**
- * Loads the map with this name and builds what it is drawn with. Rejects when a
- * file cannot be loaded and, naming the villager, when the map has one without a
- * model. A villager without a dialogue and a prop without a model only give a
- * warning in the console.
+ * Loads the map with this name and builds what it is drawn with, with pictures
+ * for what the pots can leave. Rejects when a file cannot be loaded and, naming
+ * the villager, when the map has one without a model. A villager without a
+ * dialogue and a prop without a model only give a warning in the console.
  */
 export async function loadStage(
   loader: AssetLoader<Texture, unknown>,
   mapName: string,
   itemCatalog: ItemCatalog,
+  potDrops: readonly Drop[],
 ): Promise<Stage> {
   const map = parseMap((await loader.loadMap(mapName)).map);
   const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
   const [rig, itemSprites, sparkle, heart] = await Promise.all([
     loader.loadJson("data/rigs/fox.json"),
-    createItemSprites(map, itemCatalog, loader.loadImage),
+    createItemSprites(map, itemCatalog, loader.loadImage, potDrops),
     loader.loadImage("sprites/effects/hit_spark.png"),
     loader.loadImage("sprites/emotes/heart.png"),
   ]);
@@ -87,6 +94,7 @@ export async function loadStage(
     wildModels,
     companionModels,
     setTimeOfDay: mapScene.setTimeOfDay,
+    showPots: (stands) => mapScene.showPots(stands),
     dispose() {
       models.forEach((model) => model.dispose());
       itemSprites.dispose();

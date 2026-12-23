@@ -248,6 +248,40 @@ describe("a session restored from its snapshot", () => {
   });
 });
 
+describe("the chosen weapon", () => {
+  it.each(["stick", "sturdy_stick"])(
+    "is still the %s after a save, over a newer weapon",
+    (chosen) => {
+      const before = createSession(quests, catalog);
+      before.grantWeapon("sturdy_stick");
+      before.grantWeapon("sparkle_wand");
+      before.equip(chosen);
+
+      const state = saved(before);
+      expect(state).toMatchObject({
+        inventory: {
+          weapons: ["sturdy_stick", "sparkle_wand"],
+          weapon: chosen,
+        },
+      });
+
+      expect(restore(state).inventory().chosenWeapon()).toBe(chosen);
+    },
+  );
+
+  it("is left out of the save while none is chosen", () => {
+    const before = createSession(quests, catalog);
+    before.grantWeapon("sturdy_stick");
+
+    const state = saved(before);
+    expect(state).toStrictEqual({
+      ...newGame,
+      inventory: { ...newGame.inventory, weapons: ["sturdy_stick"] },
+    });
+    expect(restore(state).inventory().chosenWeapon()).toBeUndefined();
+  });
+});
+
 describe("restoreSession", () => {
   it("restores a save of v1 with the shipped quests and items", () => {
     const assets = new URL("../../../../assets/data/", import.meta.url);
@@ -367,6 +401,13 @@ describe("restoreSession", () => {
       name: "a worn hat that is not held",
       state: { inventory: { items: { grandmas_hat: 0 }, hat: "grandmas_hat" } },
       reason: 'hat "grandmas_hat": not held',
+    },
+    {
+      name: "a chosen weapon that is not owned",
+      state: {
+        inventory: { weapons: ["sturdy_stick"], weapon: "sparkle_wand" },
+      },
+      reason: 'equip "sparkle_wand": not owned',
     },
     {
       name: "a map item without a whole object id",
