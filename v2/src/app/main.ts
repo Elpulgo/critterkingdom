@@ -4,7 +4,7 @@ import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera, type FollowCamera } from "../render/followCamera";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
-import type { TimeOfDay } from "../rules/critter/species";
+import type { Species, TimeOfDay } from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
 import { type Atlas, createAtlas, type Here } from "../rules/guide/guide";
@@ -50,6 +50,7 @@ import { openSaving, type Place, type Saving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
 import { sessionPieces } from "./sessionPieces";
 import { readMapOverride, readSettings, type Settings } from "./settings";
+import { loadSpecies } from "./speciesList";
 import { loadStage, type Stage } from "./stage";
 import { createStartTimer } from "./startTimer";
 import { createTalker } from "./talk";
@@ -102,6 +103,7 @@ try {
           saving,
           dialogues,
           itemCatalog,
+          species,
           loader,
           settings,
         });
@@ -114,9 +116,10 @@ try {
 
   // Of the whole game, not only of the first map, and before the slot is
   // opened: whether its session can be played on depends on them.
-  const [quests, itemCatalog, { dialogues }] = await Promise.all([
+  const [quests, itemCatalog, species, { dialogues }] = await Promise.all([
     loadQuests(loader),
     loadItemCatalog(loader),
+    loadSpecies(loader),
     loadTalkContent(loader, villagersWithDialogue(loader), settings.lang),
   ]);
   const restore = (state: unknown) =>
@@ -159,6 +162,7 @@ interface Game {
   /** Those of the villagers on every map. */
   readonly dialogues: ReadonlyMap<string, Dialogue>;
   readonly itemCatalog: ItemCatalog;
+  readonly species: readonly Species[];
   readonly loader: AssetLoader<Texture, unknown>;
   readonly settings: Settings;
 }
@@ -185,6 +189,7 @@ function playGame({
   saving,
   dialogues,
   itemCatalog,
+  species,
   loader,
   settings,
 }: Game) {
@@ -204,7 +209,7 @@ function playGame({
       ...arrival,
       demoWalk: settings.demoWalk,
       items: sessionItems(session, mapName),
-      pieces: sessionPieces(session, mapName, itemCatalog),
+      pieces: sessionPieces(session, mapName, itemCatalog, species),
     });
 
     const followCamera = createFollowCamera(map);

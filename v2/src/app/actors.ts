@@ -9,12 +9,14 @@ import type { Ability } from "../rules/inventory/catalog";
 import type { Rng } from "../rules/random";
 import { type Board, type BoardStart, createBoard } from "../rules/world/board";
 import { type Cell, cellRange, type Grid } from "../rules/world/collision";
+import { createGates } from "../rules/world/gates";
 import type { ItemSpawn } from "../rules/world/markers";
 import { pieceInFront } from "../rules/world/pieceInFront";
 import { PointerWalk } from "../rules/world/pointerWalk";
 import { potItems } from "../rules/world/potItems";
 import { PushHold } from "../rules/world/pushHold";
 import type { PuzzlePiece } from "../rules/world/puzzle";
+import type { Gate } from "../rules/world/rooms";
 import { standingCell, standNear } from "../rules/world/route";
 import { toWorld, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
@@ -34,6 +36,8 @@ export interface Actors {
   readonly player: Player;
   /** The map's puzzle pieces as they are now, and the walls that they make. */
   readonly board: Board;
+  /** Whether the gate with this object id blocks the way now. */
+  gateClosed(objectId: number): boolean;
   /**
    * What a tap can pick: the villagers in the order of the map, wherever they
    * have wandered to, and after them the items that are shown now.
@@ -52,13 +56,13 @@ export interface Actors {
    */
   pawTarget(): TapTarget | undefined;
   /**
-   * Runs one tick, in which the critter does what the player asks for, pushes a
-   * block that it has leaned on for PUSH_HOLD seconds, presses the step tile of a
-   * cell that it enters, and picks up every shown item that it then stands on, in
-   * the order of the map. Shallow water opens at the end of the tick in which the
-   * critter can wade for the first time. Returns the id of the villager that it
-   * starts to talk to on this tick, by paw or by arriving at the villager that was
-   * tapped.
+   * Runs one tick. First the gates open and close, though none closes on the
+   * critter. Then the critter does what the player asks for, pushes a block that
+   * it has leaned on for PUSH_HOLD seconds, presses the step tile of a cell that
+   * it enters, and picks up every shown item that it then stands on, in the order
+   * of the map. Shallow water opens at the end of the tick in which the critter
+   * can wade for the first time. Returns the id of the villager that it starts to
+   * talk to on this tick, by paw or by arriving at the villager that was tapped.
    */
   update(dtSeconds: number, commands: Commands): string | undefined;
   /**
@@ -98,20 +102,22 @@ export interface ActorPieces {
   onBrambleCut(objectId: number): void;
   /** Whether the critter holds an item with the ability now. */
   holds(ability: Ability): boolean;
+  /** Whether what the gate needs is there now. It is asked again on every tick. */
+  gateOpen(gate: Gate): boolean;
 }
 
 export interface ActorsOptions {
   /**
    * Where the critter's feet start, as in a saved game, instead of on the map's
    * default spawn. Ignored when the critter cannot stand there, because the map
-   * has changed since or a door that was open is closed again.
+   * has changed since or a door or gate that was open is closed again.
    */
   readonly start?: Vec;
   /**
    * The spawn on which the critter arrives by a warp, instead of start. When a
-   * closed door, bramble or water leaves no room there, it arrives next to it,
-   * on the side from which it can walk to the map's default spawn, or else on that
-   * spawn.
+   * closed door, gate, bramble or water leaves no room there, it arrives next to
+   * it, on the side from which it can walk to the map's default spawn, or else on
+   * that spawn.
    */
   readonly entrance?: Vec;
   /**
@@ -128,8 +134,8 @@ export interface ActorsOptions {
   readonly items?: ActorItems;
   /**
    * Without it, every puzzle piece starts as the map has it, nobody hears of a
-   * solved puzzle, and the critter never wades, opens a key door or cuts a
-   * bramble.
+   * solved puzzle, every gate is closed, and the critter never wades, opens a key
+   * door or cuts a bramble.
    */
   readonly pieces?: ActorPieces;
 }
@@ -151,8 +157,8 @@ const NOWHERE = new Vec(0, 0);
  * Puts the critter on the entrance or the start position, or else on the map's
  * default spawn, or in the middle of a map without one, and every villager on its
  * own place.
- * The map's walls and puzzle pieces stop them all, and rng makes the villagers'
- * choices.
+ * The map's walls, puzzle pieces and closed gates stop them all, and rng makes the
+ * villagers' choices.
  */
 export function createActors(
   map: GameMap,
@@ -168,6 +174,9 @@ export function createActors(
 ): Actors {
   const board = createBoard(map, pieces && remembered(map, pieces));
   const { walls } = board;
+  const gates = createGates(map.gates, walls);
+  // Before the critter is there, so that it is never placed in a closed one.
+  gates.update(pieces?.gateOpen);
   const mapArea = walkableArea(map);
   const defaultStart =
     map.defaultSpawn() ?? new Vec(map.cols / 2, map.rows / 2);
@@ -231,6 +240,13 @@ export function createActors(
   /** Leads the critter's walk along the walls as they are now. */
   function replanWalk() {
     pointerWalk.replan(player, walls);
+  }
+
+  /** Opens and closes the gates by what the critter has and has done now. */
+  function updateGates() {
+    if (gates.update(pieces?.gateOpen, player.box())) {
+      replanWalk();
+    }
   }
 
   /** Tells of the puzzles that are solved now, whose doors have opened. */
@@ -361,6 +377,7 @@ export function createActors(
   return {
     player,
     board,
+    gateClosed: gates.closed,
     get tapTargets() {
       return [...villagerTargets, ...shownItems().map(({ target }) => target)];
     },
@@ -368,6 +385,7 @@ export function createActors(
     pawTarget,
     update(dtSeconds, commands) {
       previous = everybody.map(({ pos }) => pos);
+      updateGates();
       const cell = standingCell(walls, player.pos);
       let move = NOWHERE;
       let talkTo: TapTarget | undefined;

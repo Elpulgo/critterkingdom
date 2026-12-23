@@ -302,7 +302,7 @@ function itemAt(
 
 /**
  * A new session that knows berries, planks, boots to wade in, snippers to cut
- * with and keys, and the quest "pie" for a berry and a plank, in that order. It
+ * with, keys and lanterns, and the quest "pie" for a berry and a plank, in that order. It
  * keeps the items and the puzzle pieces of the field.
  */
 function newSession() {
@@ -314,6 +314,7 @@ function newSession() {
     { ...item("boots"), ability: "wade" },
     { ...item("snippers"), ability: "cut_bramble" },
     item("key"),
+    { ...item("lantern"), ability: "light" },
   ]);
   const session = createSession(
     [parseQuest({ id: "pie", steps: [collect("berry"), collect("plank")] })],
@@ -322,7 +323,7 @@ function newSession() {
   return {
     session,
     items: sessionItems(session, "field"),
-    pieces: sessionPieces(session, "field", catalog),
+    pieces: sessionPieces(session, "field", catalog, []),
   };
 }
 
@@ -861,20 +862,60 @@ it.each([
   },
 );
 
-it("walks through the water to the held spot once the fox picks up something to wade with on the way", () => {
-  const { session, items, pieces } = newSession();
-  const map = field([
-    spawnAt(5.5, 5.5),
-    itemAt(5.5, 6.5, { item: "boots" }),
-    // All but the bottom row, by which the fox goes round the water at first.
-    pieceAt(5, "shallow_water", [6, 0], {}, { rows: 9 }),
-  ]);
-  const actors = createActors(map, rng, { items, pieces });
+it.each([
+  { item: "boots", type: "shallow_water", needs: {} },
+  { item: "lantern", type: "gate", needs: { needs: "light" } },
+])(
+  "walks through the $type to the held spot once the fox picks up the $item that opens it on the way",
+  ({ item, type, needs }) => {
+    const { session, items, pieces } = newSession();
+    const map = field([
+      spawnAt(5.5, 5.5),
+      itemAt(5.5, 6.5, { item }),
+      // All but the bottom row, by which the fox goes round it at first.
+      pieceAt(5, type, [6, 0], needs, { rows: 9 }),
+    ]);
+    const actors = createActors(map, rng, { items, pieces });
 
-  // Under 5 units at 0.075 a tick. The way by the bottom row is over 9.
-  run(actors, 65, holdAt(8.5, 5.5));
+    // Under 5 units at 0.075 a tick. The way by the bottom row is over 9.
+    run(actors, 65, holdAt(8.5, 5.5));
 
-  expect(session.itemCount("boots")).toBe(1);
-  expect(actors.player.pos.x).toBeCloseTo(8.5, 9);
-  expect(actors.player.pos.y).toBeCloseTo(5.5, 9);
+    expect(session.itemCount(item)).toBe(1);
+    expect(actors.player.pos.x).toBeCloseTo(8.5, 9);
+    expect(actors.player.pos.y).toBeCloseTo(5.5, 9);
+  },
+);
+
+/** A gate across the whole field, on column 6, that opens for a lantern. */
+const GATE = 7;
+const gate = pieceAt(GATE, "gate", [6, 0], { needs: "light" }, { rows: 10 });
+
+it("lets the fox arrive on the near side of a closed gate when the entrance is on the far side", () => {
+  const { session, pieces } = newSession();
+  const map = field([spawnAt(2, 5.5), gate]);
+  // The left side of the feet box is in the gate.
+  const entrance = new Vec(7.25, 5.5);
+  const arrive = () => createActors(map, rng, { entrance, pieces });
+
+  expect(Math.floor(arrive().player.pos.x)).toBe(5);
+
+  session.give("lantern");
+  expect(arrive().player.pos).toEqual(entrance);
+});
+
+it("closes a gate behind the fox, and not on it, when the lantern is gone", () => {
+  const { session, pieces } = newSession();
+  session.give("lantern");
+  const map = field([spawnAt(2, 5.5), gate]);
+  const actors = createActors(map, rng, { start: new Vec(6.5, 5.5), pieces });
+
+  session.spend("lantern");
+  run(actors, 1);
+  expect(actors.gateClosed(GATE)).toBe(false);
+
+  run(actors, 30, RIGHT);
+  expect(actors.gateClosed(GATE)).toBe(true);
+  run(actors, 30, LEFT);
+  // Flush against the gate, with half the feet box, 0.375, in front of it.
+  expect(actors.player.pos.x).toBeCloseTo(7.375, 9);
 });

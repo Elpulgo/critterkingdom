@@ -19,7 +19,7 @@ const catalog = parseCatalog(await readJson("data/items.json"));
 async function play(mapName: string) {
   const map = parseMap(await readJson(`maps/${mapName}.tmj`));
   const session = createSession([], catalog);
-  const pieces = sessionPieces(session, mapName, catalog);
+  const pieces = sessionPieces(session, mapName, catalog, []);
   const visit = () => createActors(map, () => 0.5, { pieces });
   return { session, pieces, visit };
 }
