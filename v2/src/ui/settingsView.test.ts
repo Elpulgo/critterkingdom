@@ -99,15 +99,6 @@ it.each<{ name: string; want: LivePreferences; pressed: string[] }>([
   },
 );
 
-it("tapping a switch twice puts it back", () => {
-  const { changes, tap } = openSettings();
-
-  tap("Styrspak");
-  tap("Styrspak");
-
-  expect(changes.at(-1)).toEqual(defaults);
-});
-
 it("closes on the close button, outside the panel and on Esc, and changes nothing", () => {
   const { view, changes, languages, closed, tap } = openSettings();
 

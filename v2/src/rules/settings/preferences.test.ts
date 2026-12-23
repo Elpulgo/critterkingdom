@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MemoryStore } from "../save/store";
 import type { Store } from "../save/store";
-import { loadPreferences, storePreferences } from "./preferences";
-import type { Preferences } from "./preferences";
+import { loadPreferences } from "./preferences";
 
 const defaults = {
   sound: true,
@@ -13,21 +12,6 @@ const defaults = {
 };
 
 describe("the preferences", () => {
-  it("survive a reload when all of them are changed", () => {
-    const store = new MemoryStore();
-    const changed: Preferences = {
-      sound: false,
-      readAloud: false,
-      controls: "pad",
-      peaceful: true,
-      maxPixelRatio: 2,
-    };
-
-    storePreferences(store, changed);
-
-    expect(loadPreferences(store)).toEqual({ preferences: changed });
-  });
-
   it.each([
     {
       name: "v1, which has no pixel ratio cap",

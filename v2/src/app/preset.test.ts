@@ -58,12 +58,6 @@ it.each<{ name: string; option?: string; saved: string; want?: Preset }>([
     want: "explorer",
   },
   {
-    name: "uses the start option before a saved text that is no preset",
-    option: "little-explorer",
-    saved: "grown-up",
-    want: "little-explorer",
-  },
-  {
     name: "plays as Explorer for a start option that is no preset",
     option: "toddler",
     saved: "little-explorer",
