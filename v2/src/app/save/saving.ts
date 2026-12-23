@@ -4,7 +4,7 @@ import {
   type CheckSession,
   loadPlaythrough,
 } from "../../rules/save/playthrough";
-import type { Progress } from "../../rules/save/save";
+import type { Critter, Progress } from "../../rules/save/save";
 import { readSettings } from "../../rules/save/settings";
 import { slotKey } from "../../rules/save/slots";
 import type { Store } from "../../rules/save/store";
@@ -31,6 +31,8 @@ export interface Start extends Pick<Place, "map"> {
 /** Saves the game to the slot that is played. None of it ever throws. */
 export interface Saving {
   readonly start: Start;
+  /** The critter saved in the slot; its texts are empty in a new game. */
+  readonly critter: Critter;
   /**
    * Makes every later write hold what snapshot returns then. Until it is
    * called, the session that was in the slot is written back unchanged.
@@ -49,6 +51,8 @@ export interface Saving {
 
 export interface SavingOptions {
   readonly store: Store;
+  /** The slot to play, 1 to SLOT_COUNT; the one played last if left out. */
+  readonly slot?: number;
   /** The map to open instead of the saved one, on its default spawn. */
   readonly mapOverride?: string;
   /**
@@ -65,23 +69,22 @@ export interface SavingOptions {
 }
 
 /**
- * Opens the save slot that was played last, or else slot 1, and says where the
- * game starts. The critter and preset in the slot are written back as they
- * were, and so is the session until useSession is called. A slot whose save
- * could be lost by writing to it is never written.
+ * Opens the given save slot, or else the one that was played last, or else slot
+ * 1, and says where the game starts and with which critter. The critter and
+ * preset in the slot are written back as they were, and so is the session until
+ * useSession is called. A slot whose save could be lost by writing to it is never
+ * written. Throws a SaveError with code "invalid-slot" for a slot that does not
+ * exist.
  */
 export function openSaving({
   store,
+  slot,
   mapOverride,
   checkSession,
   storageManager,
   log = console.warn,
 }: SavingOptions): Saving {
-  const { settings, error } = readSettings(store);
-  if (error !== undefined) {
-    log(`device settings: ${error}; using the defaults`);
-  }
-  const key = slotKey(settings.lastSlot || 1);
+  const key = slotKey(slot ?? lastPlayedSlot(store, log));
   const { critter, preset, progress, autosave, problem } = loadPlaythrough(
     store,
     key,
@@ -141,6 +144,7 @@ export function openSaving({
       ...placeToStart(mapOverride, progress),
       ...(progress?.session && { session: progress.session }),
     },
+    critter,
     useSession(snapshot) {
       snapshotSession = snapshot;
     },
@@ -151,6 +155,15 @@ export function openSaving({
       flush(at);
     },
   };
+}
+
+/** The slot played last, or slot 1; logs settings that cannot be read. */
+function lastPlayedSlot(store: Store, log: (message: string) => void): number {
+  const { settings, error } = readSettings(store);
+  if (error !== undefined) {
+    log(`device settings: ${error}; using the defaults`);
+  }
+  return settings.lastSlot || 1;
 }
 
 function placeToStart(

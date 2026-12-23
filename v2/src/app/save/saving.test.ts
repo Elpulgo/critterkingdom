@@ -72,6 +72,32 @@ describe("closing the game and opening it again", () => {
     expect(readSave(store, "slot1")).toEqual({ version: 3, ...inTheVillage });
   });
 
+  it("plays the slot it is asked for, whichever was played last", () => {
+    const store = new MemoryStore();
+    const bunny = { name: "Bramble", species: "bunny", colour: "grey" };
+    writeSettings(store, { lang: "sv", lastSlot: 1 });
+    writeSave(store, "slot1", inTheVillage);
+    writeSave(store, "slot2", {
+      critter: bunny,
+      preset: "",
+      progress: { map: "meadow", x: 3, y: 4 },
+    });
+    const slot1 = store.load("slot1");
+
+    const saving = openSaving({ store, slot: 2 });
+    expect(saving.start).toEqual({ map: "meadow", position: new Vec(3, 4) });
+    expect(saving.critter).toEqual(bunny);
+    saving.saveNow({ map: "woods", position: new Vec(5, 6) });
+
+    expect(readSave(store, "slot2")).toEqual({
+      version: 3,
+      critter: bunny,
+      preset: "",
+      progress: { map: "woods", x: 5, y: 6 },
+    });
+    expect(store.load("slot1")).toBe(slot1);
+  });
+
   it("opens the map named in the URL at its own spawn instead of the saved place", () => {
     const store = new MemoryStore();
     writeSave(store, "slot1", inTheVillage);
