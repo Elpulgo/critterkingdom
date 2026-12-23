@@ -5,12 +5,14 @@ import {
   createCharacterModel,
 } from "../render/models/characterModel";
 import { describeCharacter } from "../render/models/roster";
+import { createEffectLayer, type EffectLayer } from "../render/world/effects";
 import {
   createItemSprites,
   type ItemSprites,
 } from "../render/world/itemSprites";
 import { createMapScene } from "../render/world/mapScene";
 import type { Drop } from "../rules/combat/drops";
+import type { EnemyDef } from "../rules/combat/enemies";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { createEnemyModels, type EnemyModels } from "./enemyModels";
@@ -29,6 +31,8 @@ export interface Stage {
   /** The enemies, all hidden until the first update. */
   readonly enemies: EnemyModels;
   readonly itemSprites: ItemSprites;
+  /** The effects of the fight, of which none show until the first update. */
+  readonly effects: EffectLayer;
   /**
    * Shows exactly the pots for whose object id stands is true. Returns whether a
    * pot went away or came back, in which case the shadows must be drawn again.
@@ -43,7 +47,8 @@ export interface Stage {
 
 /**
  * Loads the map with this name and builds what it is drawn with, with pictures
- * for what the pots can leave. Rejects when a file cannot be loaded and, naming
+ * for what the pots can leave and what its enemies, by their definitions, can
+ * drop. Rejects when a file cannot be loaded and, naming
  * the character, when the map has a villager or an enemy without a model. A
  * villager without a dialogue and a prop without a model only give a warning in
  * the console.
@@ -53,12 +58,20 @@ export async function loadStage(
   mapName: string,
   itemCatalog: ItemCatalog,
   potDrops: readonly Drop[],
+  definitions: readonly EnemyDef[],
 ): Promise<Stage> {
   const map = parseMap((await loader.loadMap(mapName)).map);
   const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
-  const [rig, itemSprites] = await Promise.all([
+  const [rig, itemSprites, effects] = await Promise.all([
     loader.loadJson("data/rigs/fox.json"),
-    createItemSprites(map, itemCatalog, loader.loadImage, potDrops),
+    createItemSprites(
+      map,
+      itemCatalog,
+      loader.loadImage,
+      potDrops,
+      definitions,
+    ),
+    createEffectLayer(loader.loadImage, map),
   ]);
 
   const models = [
@@ -69,7 +82,7 @@ export async function loadStage(
   const mapScene = createMapScene(map);
   const { scene, unknown } = mapScene;
   models.forEach(({ object }) => scene.add(object));
-  scene.add(enemies.object, itemSprites.object);
+  scene.add(enemies.object, itemSprites.object, effects.object);
 
   warnAboutSilentVillagers(loader, map);
   if (unknown.length > 0) {
@@ -82,11 +95,13 @@ export async function loadStage(
     models,
     enemies,
     itemSprites,
+    effects,
     showPots: (stands) => mapScene.showPots(stands),
     dispose() {
       models.forEach((model) => model.dispose());
       enemies.dispose();
       itemSprites.dispose();
+      effects.dispose();
       mapScene.dispose();
     },
   };

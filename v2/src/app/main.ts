@@ -150,6 +150,7 @@ try {
     saving.start.map,
     itemCatalog,
     potDrops,
+    enemies,
   );
   startScreen.setReady();
   startTimer.ready(performance.now());
@@ -285,7 +286,8 @@ function playGame({
   fitToWindow();
 
   const travel = createTravel<Stage>({
-    load: (mapName) => loadStage(loader, mapName, itemCatalog, potDrops),
+    load: (mapName) =>
+      loadStage(loader, mapName, itemCatalog, potDrops, enemies),
     enter(stage, mapName, spawn) {
       const left = visit;
       visit = visitMap(mapName, stage, { entrance: spawn, awaitRelease: true });
@@ -490,7 +492,13 @@ function playGame({
       fight.needs.clock.now(),
       undrawnSeconds,
     );
-    stage.itemSprites.update(items.shown, actors.leftByPot, undrawnSeconds);
+    stage.itemSprites.update(
+      items.shown,
+      actors.leftByPot,
+      undrawnSeconds,
+      actors.drops,
+    );
+    stage.effects.update(actors);
     undrawnSeconds = 0;
     if (stage.showPots(actors.potStands)) {
       renderer.renderShadowsNextFrame();

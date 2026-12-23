@@ -5,6 +5,7 @@ import { type Material, type Object3D, SkinnedMesh, Texture } from "three";
 import { expect, it } from "vitest";
 import { buildManifest, collectAssets } from "../../tools/assets/assetList";
 import { createAssetLoader } from "../assets/loader";
+import { parseEnemies } from "../rules/combat/enemies";
 import type { EnemyState } from "./actors";
 import { loadItemCatalog } from "./itemCatalog";
 import { loadStage } from "./stage";
@@ -27,7 +28,10 @@ const loader = createAssetLoader<Texture, unknown>({
 
 const itemCatalog = await loadItemCatalog(loader);
 
-const loadMeadow = () => loadStage(loader, "meadow", itemCatalog, []);
+const definitions = parseEnemies(await loader.loadJson("data/enemies.json"));
+
+const loadMeadow = () =>
+  loadStage(loader, "meadow", itemCatalog, [], definitions);
 
 /** The meshes of the enemies that show. */
 function shownEnemies(root: Object3D): SkinnedMesh[] {
