@@ -202,7 +202,7 @@ function playGame({
   function visitMap(
     mapName: string,
     stage: Stage,
-    arrival: Pick<ActorsOptions, "start" | "awaitRelease">,
+    arrival: Pick<ActorsOptions, "start" | "entrance" | "awaitRelease">,
   ): Visit {
     const { map } = stage;
     const items = sessionItems(session, mapName);
@@ -255,7 +255,7 @@ function playGame({
     load: (mapName) => loadStage(loader, mapName, itemCatalog),
     enter(stage, mapName, spawn) {
       const left = visit;
-      visit = visitMap(mapName, stage, { start: spawn, awaitRelease: true });
+      visit = visitMap(mapName, stage, { entrance: spawn, awaitRelease: true });
       left.stage.dispose();
       renderer.renderShadowsNextFrame();
     },

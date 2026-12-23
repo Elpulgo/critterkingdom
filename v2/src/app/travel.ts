@@ -12,8 +12,8 @@ export interface TravelOptions<Loaded extends LoadedMap> {
   /** Loads the map with this name and everything that it is drawn with. */
   load: (mapName: string) => Promise<Loaded>;
   /**
-   * Replaces the map that is left by the loaded one, with the critter on spawn.
-   * The picture is fully covered then.
+   * Replaces the map that is left by the loaded one, with the critter on spawn,
+   * or next to it when there is no room on it. The picture is fully covered then.
    */
   enter: (loaded: Loaded, mapName: string, spawn: Vec) => void;
   /** The critter is on the map with this name now. Not called for the first. */

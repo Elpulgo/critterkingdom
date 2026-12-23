@@ -235,6 +235,12 @@ README says how to make one.
    the arrival does nothing until it is let go, so it does not walk the fox straight back.
    Keys, a gamepad and [the joystick](#the-joystick) steer at once.
 
+**When the spawn is blocked**, because a closed door, bramble or shallow water leaves no
+room for the fox's feet there, the fox stands next to it instead: on the nearest free
+place from which it can walk to the map's default spawn, so never shut in behind what is
+closed. This happens now on the way out of the bramble thicket, the pebble beach and the
+tree roots. Without such a place the fox stands on the default spawn.
+
 **When the next map cannot be entered**, because it does not load, has no spawn with that
 name or has a villager without a 3D model, the game stops for good and shows an
 [error message](#missing-or-broken-assets) that names the map.
@@ -263,6 +269,7 @@ for the first map and again on every arrival, also when the track stays the same
 | [`src/ui/fadeView.ts`](src/ui/fadeView.ts)                         | The flat colour over the picture, under the HUD; `ui.css` gives it the colour |
 | [`src/app/stage.ts`](src/app/stage.ts)                             | Loads a map, builds what is drawn on it, and frees that with `dispose()`      |
 | [`src/rules/world/pointerWalk.ts`](src/rules/world/pointerWalk.ts) | Ignores a pointer held since before the arrival, with `awaitRelease`          |
+| [`src/app/actors.ts`](src/app/actors.ts)                           | Puts the fox on the spawn, or next to it when that is blocked                 |
 | [`src/app/main.ts`](src/app/main.ts)                               | Connects them: runs `travel.update()` on every tick, after the actors         |
 
 What is made anew for each map is a `Visit` in `main.ts`: the stage, the fox and the
@@ -270,7 +277,9 @@ villagers, the items, the camera and the place of the [guide arrow](#the-guide-a
 session, the saving, the renderer, the input and the UI last for the whole game.
 
 [`travelPlay.test.ts`](src/app/travelPlay.test.ts) walks from the village into the house
-and out to the meadow with the real map and data files, and checks the save on the way.
+and out to the meadow with the real map and data files, and checks the save on the way. It
+also arrives through every warp of every map, and checks that the fox can walk on from
+there.
 
 ## Talking
 
@@ -915,11 +924,11 @@ These constants set the view. They are starting values, to be tuned on the table
 
 The camera follows the player's fox. It starts where [the save](#saves) says, or else at
 the map's default spawn, or in the middle of a map without one, and after
-[travel](#travel) on the spawn that the warp names. `main.ts` passes the fox's position
-to `setTarget()` on every tick. Call `snap()` after that to jump there at once;
-`main.ts` does so whenever the fox enters a map, also the first. During a
-[conversation](#talking) `main.ts` passes the villager's position instead, without
-`snap()`, so the camera eases there and back.
+[travel](#travel) on the spawn that the warp names, or next to it when that is
+blocked. `main.ts` passes the fox's position to `setTarget()` on every tick. Call
+`snap()` after that to jump there at once; `main.ts` does so whenever the fox enters a
+map, also the first. During a [conversation](#talking) `main.ts` passes the villager's
+position instead, without `snap()`, so the camera eases there and back.
 
 ## Performance budget
 

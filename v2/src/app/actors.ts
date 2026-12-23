@@ -9,6 +9,7 @@ import type { Rng } from "../rules/random";
 import { cellRange, type Grid } from "../rules/world/collision";
 import type { ItemSpawn } from "../rules/world/markers";
 import { PointerWalk } from "../rules/world/pointerWalk";
+import { standNear } from "../rules/world/route";
 import { toWorld, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
 import { standingWalls, walkableArea } from "../rules/world/walls";
@@ -66,6 +67,13 @@ export interface ActorsOptions {
    */
   readonly start?: Vec;
   /**
+   * The spawn on which the critter arrives by a warp, instead of start. When a
+   * closed door, bramble or water leaves no room there, it arrives next to it,
+   * on the side from which it can walk to the map's default spawn, or else on that
+   * spawn.
+   */
+  readonly entrance?: Vec;
+  /**
    * Makes the critter walk round and round the place where it arrives, whatever
    * the player asks for.
    */
@@ -93,8 +101,9 @@ const DEMO_LOOP: readonly Vec[] = [
 const NOWHERE = new Vec(0, 0);
 
 /**
- * Puts the critter on the start position, or else on the map's default spawn,
- * or in the middle of a map without one, and every villager on its own place.
+ * Puts the critter on the entrance or the start position, or else on the map's
+ * default spawn, or in the middle of a map without one, and every villager on its
+ * own place.
  * The map's walls stop them all, and rng makes the villagers' choices.
  */
 export function createActors(
@@ -102,6 +111,7 @@ export function createActors(
   rng: Rng,
   {
     start: wantedStart,
+    entrance,
     demoWalk = false,
     awaitRelease,
     items,
@@ -109,10 +119,14 @@ export function createActors(
 ): Actors {
   const walls = standingWalls(map);
   const mapArea = walkableArea(map);
+  const defaultStart =
+    map.defaultSpawn() ?? new Vec(map.cols / 2, map.rows / 2);
+  const spots = entrance
+    ? [entrance, standNear(walls, entrance, defaultStart)]
+    : [wantedStart];
   const start =
-    wantedStart && canStand(wantedStart, walls, mapArea)
-      ? wantedStart
-      : (map.defaultSpawn() ?? new Vec(map.cols / 2, map.rows / 2));
+    spots.find((spot) => spot && canStand(spot, walls, mapArea)) ??
+    defaultStart;
 
   const player = new Player(start);
   player.walls = walls;

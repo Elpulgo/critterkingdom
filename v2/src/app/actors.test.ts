@@ -141,6 +141,25 @@ it.each([
   expect([player.pos.x, player.pos.y]).toEqual(at);
 });
 
+it("lets the fox arrive on the near side of closed water when the entrance is on the far side", () => {
+  // Across the whole field, from row 7 to row 8.
+  const water = {
+    id: 3,
+    type: "shallow_water",
+    x: 0,
+    y: 7 * 128,
+    width: 1280,
+    height: 128,
+  };
+  const map = field([spawnAt(1, 3), water]);
+
+  const { player } = createActors(map, rng, { entrance: new Vec(6.5, 8.25) });
+
+  expect(Math.floor(player.pos.x)).toBe(6);
+  expect(player.pos.y).toBeGreaterThan(6);
+  expect(player.pos.y).toBeLessThanOrEqual(7);
+});
+
 it("walks the fox the way the player steers", () => {
   const actors = createActors(field([spawnAt(4, 6)]), rng);
 

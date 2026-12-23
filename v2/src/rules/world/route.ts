@@ -103,6 +103,22 @@ export function fitInCell(grid: Grid, feet: Vec): Vec {
 }
 
 /**
+ * Where a character can stand that should stand on feet, but does not fit there:
+ * the nearest spot in the cell that feet is in, or in the nearest cell that can
+ * be reached from home when that one cannot. Undefined when home is solid.
+ */
+export function standNear(grid: Grid, feet: Vec, home: Vec): Vec | undefined {
+  const wanted = cellAt(grid, feet);
+  const cell = nearestReachable(grid, cellAt(grid, home), wanted);
+  if (!cell) {
+    return undefined;
+  }
+  return cell.col === wanted.col && cell.row === wanted.row
+    ? fitInCell(grid, feet)
+    : waypoint(cell);
+}
+
+/**
  * The cell that holds a point. A point outside the grid counts as in the cell
  * nearest to it, and so does one on the right or bottom edge of the map.
  */

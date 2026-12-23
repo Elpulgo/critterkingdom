@@ -57,13 +57,13 @@ async function startGame(store: MemoryStore) {
   const place = (
     mapName: string,
     map: GameMap,
-    start?: Vec,
+    entrance?: Vec,
   ): { mapName: string; map: GameMap; actors: Actors } => ({
     mapName,
     map,
     actors: createActors(map, rng, {
-      start,
-      awaitRelease: start !== undefined,
+      entrance,
+      awaitRelease: entrance !== undefined,
       items: sessionItems(session, mapName),
     }),
   });
@@ -163,3 +163,49 @@ it("the fox walks from the village into the house and out to the meadow, and the
   expect(start).toMatchObject({ map: "meadow", position: new Vec(3.5, 16) });
   expect(restore(start.session).questStep("missing_hat")).toBe(1);
 });
+
+const maps = new Map<string, GameMap>();
+for (const path of loader.list("maps")) {
+  const name = path.replace(/^maps\/|\.tmj$/g, "");
+  maps.set(name, (await loadStage(name)).map);
+}
+const warps = [...maps].flatMap(([from, { warps }]) =>
+  warps.map(({ targetMap, targetSpawn }) => ({ from, targetMap, targetSpawn })),
+);
+
+it.each(warps)(
+  "the fox that comes from $from arrives at $targetSpawn on $targetMap, and can walk on from there",
+  ({ targetMap, targetSpawn }) => {
+    const map = maps.get(targetMap)!;
+    const entrance = map.spawn(targetSpawn)!;
+    const arrive = () => createActors(map, rng, { entrance });
+    const nothing = { move: new Vec(0, 0), paw: false, backpack: false };
+
+    const { player } = arrive();
+    expect(player.pos.sub(entrance).len()).toBeLessThanOrEqual(1);
+    expect(map.warpAt(player.pos)).toBeUndefined();
+
+    const walked = [
+      new Vec(0, 1),
+      new Vec(0, -1),
+      new Vec(1, 0),
+      new Vec(-1, 0),
+    ].map((move) => {
+      const actors = arrive();
+      const from = actors.player.pos;
+      for (let ticks = 0; ticks < 0.5 / TICK; ticks++) {
+        actors.update(TICK, { ...nothing, move });
+      }
+      return actors.player.pos.sub(from).len();
+    });
+    expect(Math.max(...walked)).toBeGreaterThan(1);
+
+    // The rest of the map is where its default spawn is.
+    const actors = arrive();
+    const point = map.defaultSpawn()!;
+    for (let ticks = 0; ticks < 20 / TICK; ticks++) {
+      actors.update(TICK, { ...nothing, pointer: { point } });
+    }
+    expect(actors.player.pos).toEqual(point);
+  },
+);
