@@ -10,6 +10,7 @@ import {
   type ItemSprites,
 } from "../render/world/itemSprites";
 import { createMapScene } from "../render/world/mapScene";
+import { createWildModels, type WildModels } from "../render/world/wildModels";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { villagersWithDialogue } from "./talkContent";
@@ -25,6 +26,8 @@ export interface Stage {
    */
   readonly models: readonly CharacterModel[];
   readonly itemSprites: ItemSprites;
+  /** Shows no wild critters until it is told of them. */
+  readonly wildModels: WildModels;
   /**
    * Frees what all of it holds on the GPU. Call it when leaving the map, after
    * the last time it is drawn.
@@ -45,9 +48,10 @@ export async function loadStage(
 ): Promise<Stage> {
   const map = parseMap((await loader.loadMap(mapName)).map);
   const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
-  const [rig, itemSprites] = await Promise.all([
+  const [rig, itemSprites, sparkle] = await Promise.all([
     loader.loadJson("data/rigs/fox.json"),
     createItemSprites(map, itemCatalog, loader.loadImage),
+    loader.loadImage("sprites/effects/hit_spark.png"),
   ]);
 
   const models = [
@@ -58,6 +62,7 @@ export async function loadStage(
   const { scene, unknown } = mapScene;
   models.forEach(({ object }) => scene.add(object));
   scene.add(itemSprites.object);
+  const wildModels = createWildModels(scene, sparkle);
 
   warnAboutSilentVillagers(loader, map);
   if (unknown.length > 0) {
@@ -69,9 +74,11 @@ export async function loadStage(
     scene,
     models,
     itemSprites,
+    wildModels,
     dispose() {
       models.forEach((model) => model.dispose());
       itemSprites.dispose();
+      wildModels.dispose();
       mapScene.dispose();
     },
   };

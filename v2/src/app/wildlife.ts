@@ -27,6 +27,8 @@ export interface WildCritter {
 export interface WildCritterState {
   /** The id of the critter. */
   readonly id: number;
+  readonly speciesId: string;
+  readonly rare: boolean;
   /** Where its feet are when it does not hop, on top of the ground there. */
   readonly position: WorldPoint;
   readonly facing: Facing;
@@ -134,11 +136,13 @@ export function createWildlife(
     },
     remove: (id) => spawner.remove(id),
     states(alpha) {
-      return critters.map(({ id, wild, before }) => {
+      return critters.map(({ id, species, wild, before }) => {
         const step = wild.pos.sub(before.pos);
         const climb = wild.hopHeight() - before.hopHeight;
         return {
           id,
+          speciesId: species.id,
+          rare: wild.rare,
           position: onGround(map, before.pos.add(step.scale(alpha))),
           facing: wild.facing,
           hopHeight: before.hopHeight + climb * alpha,
