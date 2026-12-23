@@ -35,6 +35,7 @@ export const defaultPreferences: Preferences = {
   readAloud: true,
   controls: "tap",
   peaceful: false,
+  // Sharper than this costs a tablet a lot of fill rate for little gain.
   maxPixelRatio: 1.5,
 };
 

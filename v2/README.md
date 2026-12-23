@@ -94,8 +94,8 @@ There is no settings menu yet. Add these to the address of the game, for example
 | `?debug`     | Shows the [debug overlay](#the-debug-overlay); `?debug=0` leaves it off                                                                          |
 | `?demo=walk` | Makes the fox walk a loop around where it starts, and no control but the backpack works; any other value does nothing                            |
 | `?lang=en`   | Shows the game's texts in English, and `?lang=sv` in Swedish; anything else gives the language in the [device settings](#saves), or else Swedish |
-| `?dpr=2`     | Caps the pixel ratio at 2 instead of 1.5                                                                                                         |
-| `?pad`       | Turns on the [joystick](#the-joystick); `?pad=0` leaves it off                                                                                   |
+| `?dpr=2`     | Caps the pixel ratio at 2 instead of at the cap in the [preferences](#preferences)                                                               |
+| `?pad`       | Turns on the [joystick](#the-joystick), and `?pad=0` turns it off, whatever the [preferences](#preferences) say                                  |
 | `?arrow=0`   | Turns off the [guide arrow](#the-guide-arrow); anything else leaves it on                                                                        |
 
 `?map=` takes the name of a file in `../assets/maps`, without `.tmj`. The fox starts
@@ -108,9 +108,31 @@ game.
 
 The pixel ratio is how many pixels the game draws per CSS pixel, in each
 direction. It is the screen's own ratio, but never more than the cap. `?dpr=`
-takes a number and keeps it between 0.5 and 3; anything else gives the default,
-which is `DEFAULT_MAX_PIXEL_RATIO` in
-[`src/app/settings.ts`](src/app/settings.ts).
+takes a number and keeps it between 0.5 and 3; anything else gives the cap in the
+[preferences](#preferences).
+
+### Preferences
+
+The preferences are the player's choices for the device, the same for all save slots:
+sound, reading aloud, the controls (tapping or the joystick), Peaceful and the pixel
+ratio cap (1, 1.5 or 2). They are kept in the browser [beside the saves](#saves), under
+the same key and in the same shape as in v1, with the cap added. Without any the game
+plays with sound, reading aloud, tapping, Peaceful off and a cap of 1.5.
+
+There is no screen to change them on yet. The controls and the cap already do something;
+the others are only kept, until there is sound (#143) and there are enemies (#137).
+
+`createLiveSettings` in [`src/app/liveSettings.ts`](src/app/liveSettings.ts) holds what
+the game runs with:
+
+- It starts from the stored preferences, with `?pad` and `?dpr=` laid over them. What the
+  URL says holds for that run and is not stored.
+- `attach()` connects a part of the game that a preference changes, such as the renderer,
+  and applies the preferences to it.
+- `change()` applies new preferences to every attached part at once. It stores only what
+  differs from what the game ran with, so a value from the URL is stored only once the
+  player changes that preference. When storing fails, the change holds until the page is
+  closed and the console shows a warning.
 
 ### The debug overlay
 
@@ -186,9 +208,9 @@ Every device works at any time. When several are used in the same tick:
 
 ### The joystick
 
-With `?pad` in the URL, a finger that lands on the left half of the screen steers
-instead of tapping. A joystick shows where it landed, and the critter walks once
-the finger has slid 16 CSS pixels from there. A second finger on the left half
+With the joystick on, in the [preferences](#preferences) or with `?pad` in the URL, a
+finger that lands on the left half of the screen steers instead of tapping. A
+joystick shows where it landed, and the critter walks once the finger has slid 16 CSS pixels from there. A second finger on the left half
 does nothing, and the right half still takes taps. What a finger does is decided
 where it lands and stays so until it lifts.
 
@@ -769,6 +791,7 @@ error message instead of the game.
 | `critterkingdom.v2.save.slot1` to `critterkingdom.v2.save.slot3` | The save in that slot, as JSON                                                        |
 | `critterkingdom.v2.save.slot1-broken` to `…slot3-broken`         | A copy of a save that the game [could not use](#when-saving-goes-wrong)               |
 | `critterkingdom.v2.save.settings`                                | The device settings: the language and `lastSlot`. v2 reads it but never writes it yet |
+| `critterkingdom.v2.save.preferences`                             | The [preferences](#preferences), as JSON                                              |
 
 ### Save points
 
@@ -858,8 +881,8 @@ asked, as on a page without https.
 both, so a child can go on in v2 where they were in v1, with the same quests and items.
 
 - When v2 has nothing under a key, it reads v1's key for the same slot, or for the
-  device settings. As soon as v2 has something there, v2's own is the one it reads,
-  even when it is damaged. What is played in v1 after that does not reach v2.
+  device settings and the [preferences](#preferences). As soon as v2 has something
+  there, v2's own is the one it reads, even when it is damaged. What is played in v1 after that does not reach v2.
 - v2 never writes to v1's keys, and a `-broken` copy of a v1 save goes to v2's key
   too. So v1 goes on from its own save, and does not see what was played in v2.
 - v1's save formats are versions 1 and 2, and v2 writes version 3. The only change

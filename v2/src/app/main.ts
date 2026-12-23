@@ -52,12 +52,18 @@ import { guideArrow, guideTarget } from "./guideArrow";
 import { guardCanvas } from "./input/gestures";
 import { createInput } from "./input/input";
 import { loadItemCatalog } from "./itemCatalog";
+import { createLiveSettings, type LiveSettings } from "./liveSettings";
 import { createPauseController } from "./pause";
 import { pickAt } from "./pick";
 import { openStore } from "./save/localStorageStore";
 import type { Place } from "./save/saving";
 import { sessionItems } from "./sessionItems";
-import { readMapOverride, readSettings, type Settings } from "./settings";
+import {
+  readMapOverride,
+  readPreferenceOverrides,
+  readSettings,
+  type Settings,
+} from "./settings";
 import { loadStage, type Stage } from "./stage";
 import { startLanguage } from "./startLanguage";
 import { createStartTimer } from "./startTimer";
@@ -113,7 +119,11 @@ try {
   // Before everything else, because the title and the start button have texts.
   use(await loadCatalog(loader, lang));
 
-  const site: Site = { store, loader, settings, lang };
+  const liveSettings = createLiveSettings({
+    store,
+    overrides: readPreferenceOverrides(window.location.search),
+  });
+  const site: Site = { store, loader, settings, liveSettings, lang };
   if (settings.title) {
     await startWithTitle(site);
   } else {
@@ -129,6 +139,11 @@ interface Site {
   readonly store: Store;
   readonly loader: AssetLoader<Texture, unknown>;
   readonly settings: Settings;
+  /**
+   * The joystick and the pixel ratio cap to play with, among others. Those in
+   * settings are only what the URL says.
+   */
+  readonly liveSettings: LiveSettings;
   /** The language of what the session and the item catalog name. */
   readonly lang: Lang;
 }
@@ -145,12 +160,12 @@ interface GameContent {
 
 /** Shows the title over its scene, and plays the game that is chosen on it. */
 async function startWithTitle(site: Site) {
-  const { store, loader, settings } = site;
+  const { store, loader, liveSettings } = site;
   const [content, titleScene] = await Promise.all([
     loadContent(site),
     loadTitleScene(loader),
   ]);
-  const renderer = createGameRenderer(settings);
+  const renderer = createGameRenderer(liveSettings);
   const stopScene = playTitleScene(renderer, titleScene);
 
   const title = new Title(store);
@@ -189,7 +204,7 @@ async function startWithButton(site: Site) {
       startTimer.pressed(performance.now());
       screens.hide();
       try {
-        const renderer = createGameRenderer(site.settings);
+        const renderer = createGameRenderer(site.liveSettings);
         playGame({ ...site, ...content, ...game, renderer });
       } catch (error) {
         showError(error);
@@ -241,8 +256,10 @@ function openChosenGame(
 }
 
 /** Sets up drawing to the page's canvas, for the title and every map. */
-function createGameRenderer({ maxPixelRatio }: Settings): Renderer {
+function createGameRenderer(liveSettings: LiveSettings): Renderer {
+  const { maxPixelRatio } = liveSettings.current();
   const renderer = createRenderer(canvas, { maxPixelRatio });
+  liveSettings.attach(renderer);
   renderer.enableStaticShadows();
   return renderer;
 }
@@ -314,6 +331,7 @@ function playGame({
   potDrops,
   loader,
   settings,
+  liveSettings,
   lang,
 }: Game) {
   /** Puts the critter and the villagers on the map with this name. */
@@ -449,7 +467,6 @@ function playGame({
       const size = { width: canvas.clientWidth, height: canvas.clientHeight };
       return pickAt(followCamera.camera, x, y, size, actors.tapTargets);
     },
-    touchPad: settings.touchPad,
     // Conversations and celebrations are played with the game's keys too, unlike
     // other screens.
     worldHasInput: () =>
@@ -457,6 +474,8 @@ function playGame({
       talker.speaker() !== undefined ||
       celebrator.isOpen(),
   });
+  // The sound (#143) and the enemies (#137) are not there yet to be attached.
+  liveSettings.attach(input);
   const hud = createHud({
     url: loader.url,
     onPaw: () => input.press("paw"),
@@ -505,10 +524,9 @@ function playGame({
     );
   }
 
-  const joystick = settings.touchPad ? createJoystick() : undefined;
-  if (joystick) {
-    document.body.append(joystick.element);
-  }
+  // Always on the page: it is hidden unless a finger steers with it.
+  const joystick = createJoystick();
+  document.body.append(joystick.element);
   const inputStats: InputStats = {
     move: new Vec(0, 0),
     pawPresses: 0,
@@ -574,7 +592,7 @@ function playGame({
     fade.show(travel.opacity());
     renderer.render(stage.scene, followCamera.camera);
     startTimer.firstFrame(performance.now());
-    joystick?.update(input.pad());
+    joystick.update(input.pad());
   }
 
   const gameLoop = createGameLoop({
