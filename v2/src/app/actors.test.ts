@@ -1,13 +1,17 @@
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
+import { parseEnemies } from "../rules/combat/enemies";
+import { Health } from "../rules/combat/health";
+import { Regrowth } from "../rules/combat/regrowth";
 import { Vec } from "../rules/geom/geom";
 import type { Commands } from "../rules/input/commands";
 import { parseCatalog } from "../rules/inventory/catalog";
 import { parseQuest } from "../rules/quest/definition";
 import type { Rng } from "../rules/random";
 import { createSession } from "../rules/session/session";
+import { GameClock } from "../rules/tick";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
-import { type Actors, createActors } from "./actors";
+import { type Actors, type ActorsFight, createActors } from "./actors";
 import { sessionItems } from "./sessionItems";
 
 const TICK = 1 / 60;
@@ -320,6 +324,7 @@ function newSession() {
 
 const RIGHT: Commands = { ...NO_COMMANDS, move: new Vec(1, 0) };
 const LEFT: Commands = { ...NO_COMMANDS, move: new Vec(-1, 0) };
+const DOWN: Commands = { ...NO_COMMANDS, move: new Vec(0, 1) };
 
 it("picks up an item once, when the fox comes within half a unit of it", () => {
   const { session, items } = newSession();
@@ -432,13 +437,14 @@ function shipped(name: string): unknown {
  * without holds on cell (22, 4), one with a key on (25, 6) and one with a heart
  * on (27, 8). A pot without holds always leaves a berry here.
  */
-function puzzleRoom(start: Vec) {
+function puzzleRoom(start: Vec, fight?: ActorsFight) {
   const catalog = parseCatalog(shipped("data/items.json"));
   const session = createSession([], catalog);
   const actors = createActors(parseMap(shipped("maps/puzzle_test.tmj")), rng, {
     start,
     items: sessionItems(session, "puzzle_test"),
     potDrops: [{ item: "berry", chance: 1 }],
+    fight,
   });
   const targetAt = (x: number, y: number) =>
     actors.tapTargets.find(({ pos }) => pos.x === x && pos.y === y);
@@ -501,4 +507,301 @@ it("walks the fox to a tapped pot and lifts it, and a heart it left is picked up
   expect(targetAt(27.5, 8.5)).toBeUndefined();
   expect(held()).toEqual([]);
   expect(logged).not.toHaveBeenCalled();
+});
+
+const definitions = parseEnemies(shipped("data/enemies.json"));
+
+/** The fight of a fox with a stick and all its 3 petals, for explorers. */
+function newFight(weapon = "stick") {
+  const clock = new GameClock();
+  const health = new Health(clock.now);
+  const defeats: string[] = [];
+  const fight: ActorsFight = {
+    definitions,
+    preset: "explorer",
+    health,
+    regrowth: new Regrowth(health),
+    clock,
+    weapon: () => weapon,
+    onDefeat: (enemyId) => defeats.push(enemyId),
+  };
+  return { fight, health, defeats };
+}
+
+function enemyAt(col: number, row: number, enemy = "sulky_slime", id = 9) {
+  const properties = [{ name: "enemy", type: "string", value: enemy }];
+  return { id, type: "enemy", x: col * 128, y: row * 128, properties };
+}
+
+/** A roll that no drop of an enemy hits, one for a heart only, and for both. */
+const NO_DROP: Rng = () => 0.9;
+const HEART_DROP: Rng = () => 0.3;
+const HEART_AND_BERRY_DROP: Rng = () => 0.1;
+
+it("turns a swing on paw to the enemy a little off the way the fox faces, and hits it", () => {
+  const { fight, defeats } = newFight();
+  // 1.74 units away along (20/29, 21/29). A swing straight down misses it.
+  const map = field([spawnAt(4, 6), enemyAt(5.2, 7.26)]);
+  const actors = createActors(map, NO_DROP, { fight });
+
+  run(actors, 1, PAW);
+
+  expect(actors.player.swingDir().x).toBeCloseTo(20 / 29, 9);
+  expect(actors.player.swingDir().y).toBeCloseTo(21 / 29, 9);
+  run(actors, 15);
+  expect(defeats).toEqual(["sulky_slime"]);
+});
+
+it("swings straight ahead on paw, past a defeated enemy that runs off close by", () => {
+  const { fight, defeats } = newFight();
+  const map = field([spawnAt(4, 6), enemyAt(4.6, 6.8)]);
+  const actors = createActors(map, NO_DROP, { fight });
+  run(actors, 1, PAW);
+  // The hold of the hit and the rest of the swing.
+  run(actors, 3 + 14);
+  expect(defeats).toEqual(["sulky_slime"]);
+
+  run(actors, 1, PAW);
+
+  expect(actors.enemyStates(1)).toHaveLength(1);
+  expect(actors.player.swinging()).toBe(true);
+  expect(actors.player.swingDir()).toEqual(new Vec(0, 1));
+});
+
+it("talks on paw to a villager in front of the fox, even with an enemy nearer", () => {
+  const { fight, defeats } = newFight();
+  const map = field([spawnAt(4.5, 5), owl, enemyAt(5.6, 5)]);
+  const actors = createActors(map, NO_DROP, { fight });
+  run(actors, 1, RIGHT);
+
+  expect(run(actors, 1, PAW)).toEqual(["mayor_owl"]);
+  expect(actors.player.swinging()).toBe(false);
+  run(actors, 15);
+  expect(defeats).toEqual([]);
+});
+
+it("does what paw and a short tap ask for while a hit holds everybody still, right after the hold", () => {
+  const { fight } = newFight();
+  const map = field([spawnAt(4, 6), enemyAt(4, 7)]);
+  const actors = createActors(map, NO_DROP, { fight });
+  // The swing hits on the tick it starts, and the hold is the next 3 ticks.
+  run(actors, 1, PAW);
+
+  run(actors, 1, { ...NO_COMMANDS, pointer: { point: new Vec(1, 6) } });
+  run(actors, 90);
+
+  expect(actors.player.pos.x).toBeCloseTo(1, 9);
+});
+
+it.each([
+  { petals: 2, healed: 3 },
+  { petals: 3, healed: 3 },
+])(
+  "heals a petal with a heart that an enemy dropped, from $petals to $healed of 3",
+  ({ petals, healed }) => {
+    const { fight, health } = newFight();
+    const { session, items } = newSession();
+    const map = field([spawnAt(4, 6), enemyAt(4, 7)]);
+    const actors = createActors(map, HEART_DROP, { fight, items });
+    health.hit(3 - petals);
+    run(actors, 1, PAW);
+    // The swing is over, and the fox has not walked over the heart yet.
+    run(actors, 18);
+    expect(actors.tapTargets).toMatchObject([
+      { id: "heart", kind: "item", pos: { x: 4, y: 7 } },
+    ]);
+    expect(health.petals()).toBe(petals);
+
+    run(actors, 10, DOWN);
+
+    expect(health.petals()).toBe(healed);
+    expect(actors.tapTargets).toEqual([]);
+    expect(session.inventory().items()).toEqual([]);
+  },
+);
+
+it("gives the player the berry that an enemy dropped beside a heart", () => {
+  const { fight } = newFight();
+  const { session, items } = newSession();
+  const map = field([spawnAt(4, 6), enemyAt(4, 7)]);
+  const actors = createActors(map, HEART_AND_BERRY_DROP, { fight, items });
+  run(actors, 1, PAW);
+  run(actors, 18);
+  expect(session.itemCount("berry")).toBe(0);
+
+  run(actors, 30, DOWN);
+
+  expect(session.itemCount("berry")).toBe(1);
+  expect(actors.drops).toEqual([]);
+});
+
+it.each([
+  { petals: 2, healed: 3 },
+  { petals: 3, healed: 3 },
+])(
+  "heals a petal with a heart that a pot left, from $petals to $healed of 3",
+  ({ petals, healed }) => {
+    const { fight, health } = newFight();
+    const { actors, tap, targetAt } = puzzleRoom(new Vec(24.5, 8.5), fight);
+    health.hit(3 - petals);
+
+    tap(27.5, 8.5);
+    expect(targetAt(27.5, 8.5)?.id).toBe("heart");
+    expect(health.petals()).toBe(petals);
+    tap(27.5, 8.5);
+
+    expect(health.petals()).toBe(healed);
+    expect(actors.leftByPot(17)).toBeUndefined();
+  },
+);
+
+it("lets the napping fox do nothing, and wakes it at the entrance with every pot standing again", () => {
+  const { fight, health } = newFight();
+  const start = new Vec(24.5, 4.8);
+  const { actors, session, tap } = puzzleRoom(start, fight);
+  tap(22.5, 4.5);
+  expect(actors.leftByPot(15)).toBe("berry");
+  // It loses its last petal on top of the berry.
+  const berry = new Vec(22.5, 4.5);
+  actors.player.place(berry);
+  health.hit(3);
+
+  // It naps for 1.5 seconds, while the child tries everything.
+  const pointer = { point: new Vec(20.5, 5.5) };
+  run(actors, 90, { move: new Vec(1, 0), paw: true, backpack: false, pointer });
+  expect(actors.player.pos).toEqual(berry);
+  expect(actors.player.swinging()).toBe(false);
+  expect(actors.leftByPot(15)).toBe("berry");
+
+  run(actors, 1, { ...NO_COMMANDS, pointer });
+
+  expect(health.petals()).toBe(3);
+  expect(actors.player.pos).toEqual(start);
+  // It is drawn there at once, and does not glide there.
+  expect(actors.states(0.5)[0].position).toMatchObject({ x: 24.5, z: 4.8 });
+  expect(actors.potStands(15)).toBe(true);
+  expect(actors.leftByPot(15)).toBeUndefined();
+
+  // The finger that is still down since the nap does not lead the fox away.
+  run(actors, 30, { ...NO_COMMANDS, pointer });
+  expect(actors.player.pos).toEqual(start);
+  // The pot is in the way again, and can be lifted again.
+  run(actors, 60, LEFT);
+  expect(actors.player.pos.x).toBeCloseTo(23.375, 9);
+  run(actors, 1, PAW);
+  expect(actors.leftByPot(15)).toBe("berry");
+  expect(session.itemCount("berry")).toBe(0);
+});
+
+it("stops the walk that the fox was on when it falls asleep", () => {
+  const { fight, health } = newFight();
+  const actors = createActors(field([spawnAt(4, 6)]), rng, { fight });
+  run(actors, 1, { ...NO_COMMANDS, pointer: { point: new Vec(9, 6) } });
+  health.hit(3);
+  const { x } = actors.player.pos;
+
+  run(actors, 60);
+
+  expect(actors.player.pos.x).toBe(x);
+});
+
+it("tells how to draw each enemy, by its marker, until it has run off and again after a nap", () => {
+  const { fight, health } = newFight();
+  const slime = enemyAt(4, 7, "sulky_slime", 12);
+  const bee = enemyAt(9, 1, "buzzy_bee", 11);
+  const map = field([spawnAt(4, 6), slime, bee]);
+  const actors = createActors(map, NO_DROP, { fight });
+  const drawn = (id: number) =>
+    actors.enemyStates(1).find(({ objectId }) => objectId === id);
+
+  run(actors, 1);
+  expect(drawn(12)).toEqual({
+    objectId: 12,
+    enemyId: "sulky_slime",
+    position: { x: 4, y: 0, z: 7 },
+    facing: "up",
+    phase: "telegraph",
+    defeated: false,
+    flash: 0,
+  });
+
+  run(actors, 1, PAW);
+  expect(drawn(12)).toMatchObject({ defeated: true, flash: 1 });
+
+  // The 3 ticks of the hold, and half a second of the run-off at 3.75 a second.
+  run(actors, 3 + 30);
+  expect(drawn(12)).toMatchObject({ facing: "down", flash: 0 });
+  expect(drawn(12)?.position.z).toBeCloseTo(8.875, 9);
+  run(actors, 30);
+  expect(drawn(12)).toBeUndefined();
+
+  health.hit(3);
+  run(actors, 91);
+  expect(actors.enemyStates(0.5)[0]).toMatchObject({
+    objectId: 12,
+    position: { x: 4, z: 7 },
+    defeated: false,
+  });
+});
+
+it("tells the fox's action: a nap before a swing, and a swing before being hurt", () => {
+  const { fight, health } = newFight();
+  const actors = createActors(field([spawnAt(4, 6)]), rng, { fight });
+  expect(actors.action()).toBeUndefined();
+
+  health.hit(1);
+  run(actors, 30);
+  expect(actors.action()).toEqual({ name: "hurt", seconds: 0.5 });
+
+  run(actors, 6, PAW);
+  expect(actors.action()?.name).toBe("swing");
+  // The swing starts and takes its first step on the same tick.
+  expect(actors.action()?.seconds).toBeCloseTo(0.1, 9);
+
+  run(actors, 24);
+  expect(actors.action()).toBeUndefined();
+
+  run(actors, 1, PAW);
+  health.hit(2);
+  run(actors, 3);
+  expect(actors.action()?.name).toBe("nap");
+  expect(actors.action()?.seconds).toBeCloseTo(0.05, 9);
+});
+
+it("tells where the wand's sparkle is", () => {
+  const { fight } = newFight("sparkle_wand");
+  const actors = createActors(field([spawnAt(4, 6)]), rng, { fight });
+
+  run(actors, 1, PAW);
+  run(actors, 15);
+
+  // Down from the middle of the body, for 16 ticks at 5.625 units a second.
+  expect(actors.shots).toEqual([new Vec(4, 7)]);
+});
+
+it("tells where a mushroom's spores are, and takes no other attack for one", () => {
+  const { fight } = newFight();
+  const mushroom = enemyAt(4, 9, "grumpy_mushroom", 10);
+  const map = field([spawnAt(4, 6), enemyAt(2, 6), mushroom]);
+  const actors = createActors(map, NO_DROP, { fight });
+
+  // The slime is about to land, and the spores have flown for 12 ticks at
+  // 1.5625 units a second.
+  run(actors, 67);
+
+  expect(actors.enemyStates(1).map(({ phase }) => phase)).toEqual([
+    "attack",
+    "attack",
+  ]);
+  expect(
+    actors.spores.map(({ x, y }) => [
+      Number(x.toFixed(9)),
+      Number(y.toFixed(9)),
+    ]),
+  ).toEqual([
+    [4, 8.1875],
+    [4, 8.8125],
+    [3.6875, 8.5],
+    [4.3125, 8.5],
+  ]);
 });
