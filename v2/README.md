@@ -1799,6 +1799,7 @@ also the slot loading of [`cmd/game/load.go`](../cmd/game/load.go).
 | `avatar/`              | The playable species, the coats and preset names on offer, and the typed name rule      |
 | `preset/`              | What each age preset turns on, such as easier enemies and the guide arrow               |
 | `settings/`            | The player's choices for the device, such as sound and the controls                     |
+| `title/`               | The steps of the title: the save slots, and making a new critter                        |
 | `world/`               | The maps, their walls and [pots](#pots), tapped routes, and `transition.ts`: the fade   |
 | `save/`                | The [save](#saves) format, the save slots and the autosaver                             |
 | `content/`             | The helper that the parsers read fields with                                            |
