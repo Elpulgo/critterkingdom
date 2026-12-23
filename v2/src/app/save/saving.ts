@@ -31,7 +31,7 @@ export interface Start extends Pick<Place, "map"> {
 /** Saves the game to the slot that is played. None of it ever throws. */
 export interface Saving {
   readonly start: Start;
-  /** The critter saved in the slot; its texts are empty in a new game. */
+  /** The critter to play; its texts are empty when nothing says which. */
   readonly critter: Critter;
   /**
    * Makes every later write hold what snapshot returns then. Until it is
@@ -53,6 +53,11 @@ export interface SavingOptions {
   readonly store: Store;
   /** The slot to play, 1 to SLOT_COUNT; the one played last if left out. */
   readonly slot?: number;
+  /**
+   * The critter to play and to save, as the title gave it; the one saved in the
+   * slot if left out. The slot has none when the title could not write it.
+   */
+  readonly critter?: Critter;
   /** The map to open instead of the saved one, on its default spawn. */
   readonly mapOverride?: string;
   /**
@@ -70,26 +75,28 @@ export interface SavingOptions {
 
 /**
  * Opens the given save slot, or else the one that was played last, or else slot
- * 1, and says where the game starts and with which critter. The critter and
- * preset in the slot are written back as they were, and so is the session until
- * useSession is called. A slot whose save could be lost by writing to it is never
+ * 1, and says where the game starts and with which critter. The preset in the slot
+ * is written back as it was, and so are the critter, unless one is given, and the
+ * session until useSession is called. A slot whose save could be lost by writing to it is never
  * written. Throws a SaveError with code "invalid-slot" for a slot that does not
  * exist.
  */
 export function openSaving({
   store,
   slot,
+  critter: chosenCritter,
   mapOverride,
   checkSession,
   storageManager,
   log = console.warn,
 }: SavingOptions): Saving {
   const key = slotKey(slot ?? lastPlayedSlot(store, log));
-  const { critter, preset, progress, autosave, problem } = loadPlaythrough(
+  const { preset, progress, autosave, problem, ...saved } = loadPlaythrough(
     store,
     key,
     checkSession,
   );
+  const critter = chosenCritter ?? saved.critter;
   if (problem !== undefined) {
     log(problem);
   }
