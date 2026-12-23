@@ -44,7 +44,7 @@ Add these to the address of the deployed v2, which ends in `/v2/`:
 - The texts are in Swedish. Add `&lang=en` for English.
 
 Each link starts with one button, "Spela!" or "Play!", which can be pressed once
-everything is loaded.
+everything is loaded. Until then a bar under it shows the progress.
 
 **The quest to test is on the meadow because all of it is on that one map.** The village
 has quests too. [Berry Pie and The Missing Hat][across] can be finished by walking to the
@@ -85,8 +85,13 @@ come from a computer in the same room. The frame rate can be read that way.
 **Clearing the site's data deletes the saves of both games on this tablet.** Ask the
 children first.
 
-**Open v2 before v1.** v1 installs a service worker that also covers `v2/`. From then on
-v2's requests go through it, and that changes its load times.
+**Only a first visit counts.** On the first visit, as soon as the button can be pressed,
+v2's own service worker starts to [store the whole build][offline] on the tablet. Every
+later visit starts from those copies, so its times say nothing about the network. That is
+why step 1 comes before every measurement. It does not matter which of the two games you
+open first, because v1's service worker ignores `v2/`.
+
+[offline]: ../v2/README.md#installing-and-offline-play
 
 1. Close every tab with either game. Then delete the site's data in the iPad's settings:
    Safari > Advanced > Website Data, search for the site's domain, swipe left on it and
@@ -98,7 +103,8 @@ v2's requests go through it, and that changes its load times.
      Neither includes the time you took to press.
    - `Download`: the size of all files so far, compressed as they were sent, and how many
      there are. It grows while the maps next to the village load in the background. Stand
-     still until it stops, and write that number down.
+     still until it stops, and write that number down. It does not count what the service
+     worker downloads to store the build.
 3. Do steps 1 and 2 three times and write down the middle value of each number.
 4. Do step 1 again, and open v1 with `?title=0&preset=explorer`. This skips the title
    screen and the age question, so v1 goes straight to its village as well. v1 does not
@@ -114,14 +120,19 @@ v2's requests go through it, and that changes its load times.
      .reduce((sum, { encodedBodySize }) => sum + encodedBodySize, 0) / 1000;
    ```
 
-v1 downloads the whole game at once, and v2 only the map you are on and the ones next to
-it. Remember that when you compare the two sizes.
+v1 downloads the whole game before it starts. v2 starts with only the map you are on, then
+loads the ones next to it, and meanwhile its service worker downloads the whole build,
+which `Download` leaves out. Remember that when you compare the two sizes.
 
 ### Frame rate
 
 Read `FPS` in the overlay, without Web Inspector connected. It is an average over half a
 second, so it may move by one or so when the game runs steadily. Watch it for a minute,
 and write down what it shows most of the time and the lowest you saw.
+
+First open v2 once and wait until its service worker has stored the build, so that the
+download does not disturb the reading. The first check of
+[the installed app](../v2/README.md#still-to-check-by-hand) says how to tell.
 
 - **Walking:** open `?map=village&demo=walk&debug`. The fox walks a loop by itself.
 - **Talking:** open `?map=village&debug`, without `demo=walk`, because that turns the

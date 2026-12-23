@@ -579,7 +579,9 @@ World scene, built with `world.WithCritter`, in with `engine.Stack.SetBase`;
   included (a 404 on the pack, as under `make serve`, does not stop it), and
   its cache is `critter-kingdom-v2`. It then answers
   network-first with a cache fallback: an online visit always gets the newest
-  build, and the stored copy is used only when the network fails. `loader.js`
+  build, and the stored copy is used only when the network fails. It ignores
+  requests under `v2/`, because v2 has a worker and a cache of its own
+  ([v2/README.md](../v2/README.md#installing-and-offline-play)). `loader.js`
   registers it only where service workers exist (not on plain http over the
   LAN), and a failed registration never stops the game.
 - Portrait on a phone: show a "turn your device" picture (iOS cannot lock
