@@ -45,7 +45,8 @@ Add `&count=30` after a `?style=` to show 30 foxes, as many as the characters we
 - **The primitives fox** is `FOX` in [`playable.ts`](../v2/src/render/models/playable.ts):
   balls and cones in flat palette colours, with one bone per part. It has the sprite's
   proportions, and it moves by the same rig, `assets/data/rigs/fox.json`: idle, blink,
-  walk, swing, hurt and nap. It has the same faces and coats too. The page shows only the walk, in the first coat.
+  walk, swing, hurt and nap. It has the same faces and coats too. The page shows only
+  the walk, in the first coat.
 - **The Blender fox** was never made, and will not be. Its slot on the page shows only a
   text.
 

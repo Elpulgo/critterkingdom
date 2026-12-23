@@ -307,9 +307,8 @@ far. Its parts come from [`kit.ts`](../v2/src/render/models/kit.ts), and
 [`characterModel.ts`](../v2/src/render/models/characterModel.ts) does steps 2 and 3:
 
 1. Build each part from primitives in one palette colour, or in one of the coat's two
-   (see below). Use the part names of the
-   2D drawing (`body`, `head`, `ear_left`, `tail` and so on), and one bone for each
-   part that moves.
+   (see below). Use the part names of the 2D drawing (`body`, `head`, `ear_left`, `tail`
+   and so on), and one bone for each part that moves.
 2. Merge the parts and the ground shadow into one `SkinnedMesh`, with a
    `MeshLambertMaterial` that has `flatShading` on.
 3. Move the bones by the character's rig in `assets/data/rigs/`, the same one that
