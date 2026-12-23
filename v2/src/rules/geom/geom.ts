@@ -68,6 +68,16 @@ export class Rect {
     );
   }
 
+  /** Whether the rectangles share more than an edge. */
+  overlaps(o: Rect): boolean {
+    return (
+      this.min.x < o.max.x &&
+      o.min.x < this.max.x &&
+      this.min.y < o.max.y &&
+      o.min.y < this.max.y
+    );
+  }
+
   /** The point inside the rectangle, edges included, that is closest to p. */
   clamp(p: Vec): Vec {
     return new Vec(

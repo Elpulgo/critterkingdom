@@ -117,7 +117,7 @@ export function joinNear(rects: readonly Rect[], radius: number): Rect[] {
     // Every join makes the group larger, and so maybe near another one.
     for (;;) {
       const reach = group.inset(-2 * radius);
-      const near = joined.findIndex((other) => overlap(reach, other));
+      const near = joined.findIndex((other) => reach.overlaps(other));
       if (near < 0) break;
       const [other] = joined.splice(near, 1);
       group = around(group, other);
@@ -125,16 +125,6 @@ export function joinNear(rects: readonly Rect[], radius: number): Rect[] {
     joined.push(group);
   }
   return joined;
-}
-
-/** Whether the rectangles share more than an edge. */
-function overlap(a: Rect, b: Rect): boolean {
-  return (
-    a.min.x < b.max.x &&
-    b.min.x < a.max.x &&
-    a.min.y < b.max.y &&
-    b.min.y < a.max.y
-  );
 }
 
 /** The smallest rectangle with both in it. */

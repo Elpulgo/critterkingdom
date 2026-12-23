@@ -14,6 +14,8 @@ import { type Actors, createActors } from "./actors";
 import { loadItemCatalog } from "./itemCatalog";
 import { openSaving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
+import { sessionPieces } from "./sessionPieces";
+import { loadSpecies } from "./speciesList";
 import { loadQuests } from "./talkContent";
 import { createTravel } from "./travel";
 
@@ -40,6 +42,7 @@ const rng: Rng = () => 0.5;
 
 const quests = await loadQuests(loader);
 const itemCatalog = await loadItemCatalog(loader);
+const species = await loadSpecies(loader);
 const restore = (state: unknown) => restoreSession(quests, itemCatalog, state);
 
 async function loadStage(mapName: string): Promise<{ map: GameMap }> {
@@ -65,6 +68,7 @@ async function startGame(store: MemoryStore) {
       entrance,
       awaitRelease: entrance !== undefined,
       items: sessionItems(session, mapName),
+      pieces: sessionPieces(session, mapName, itemCatalog, species),
     }),
   });
   const { map: startMap } = saving.start;
