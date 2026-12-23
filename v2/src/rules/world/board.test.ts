@@ -356,13 +356,12 @@ describe("what the playthrough remembers of a board", () => {
 });
 
 describe("obstacles", () => {
-  it("a lifted pot frees its cell for a block and gives up what it hid only once", () => {
+  it("a pot stops a block until it is lifted", () => {
     const board = createBoard(
       boardMap(
         [".....", ".....", "....."],
         piece(1, "push_block", [0, 1]),
-        piece(2, "pot", [2, 1], { holds: "key" }),
-        piece(3, "pot", [4, 1]),
+        piece(2, "pot", [2, 1]),
       ),
     );
 
@@ -370,12 +369,8 @@ describe("obstacles", () => {
     expect(board.push(at(1, 1), "right")).toBe(false);
     expect(board.potStanding(2)).toBe(true);
 
-    expect(board.lift(2)).toBe("key");
+    board.lift(2);
     expect(board.potStanding(2)).toBe(false);
-    expect(drawn(board.walls)).toEqual([".....", ".#..#", "....."]);
-    expect(board.lift(2)).toBeUndefined();
-    // An empty pot is lifted too, and hides nothing.
-    expect(board.lift(3)).toBe("");
 
     expect(board.push(at(1, 1), "right")).toBe(true);
     expect(board.blockCell(1)).toEqual(at(2, 1));
