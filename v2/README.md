@@ -86,8 +86,8 @@ Loading and drawing are kept apart so that each can be timed: the
 ## Settings in the URL
 
 The player's own choices are on the [settings screen](#the-settings-screen). Add these to
-the address of the game, for example
-`/?debug&dpr=2`; they work in the production build too.
+the address of the game, for example `/?debug&dpr=2`; they work in the production build
+too.
 
 | Setting      | What it does                                                                                                                                     |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -139,7 +139,8 @@ the game runs with:
 ### The settings screen
 
 A gear opens it: one on the title's first screen, and one under the backpack button of the
-[HUD](#the-hud). It has, in pictures and without a text to read:
+[HUD](#the-hud). The switches and the languages are pictures, for a player who cannot read
+yet:
 
 - **A button for each switch**: sound, reading aloud, the controls and Peaceful. One that
   is off is grey with a red slash. The controls are never off: the button shows a joystick
@@ -728,9 +729,10 @@ yet.
   HUD or the canvas.
 - **The browser keeps the keys**, so Tab, Space and Enter work in the screen. The game
   does not close a screen on Esc; a screen has to listen for that itself, as the backpack
-  and the settings do with `closeOnEscape`. A walking key first pressed while the screen is open has to be pressed again after
-  it closes. A [conversation](#talking) and a celebration are the exceptions: the game
-  keeps its keys there, because paw goes on in both and the arrows pick an answer.
+  and the settings do with `closeOnEscape`. A walking key first pressed while the screen is
+  open has to be pressed again after it closes. A [conversation](#talking) and a
+  celebration are the exceptions: the game keeps its keys there, because paw goes on in
+  both and the arrows pick an answer.
   `worldHasInput` in `main.ts` decides this.
 - **The world does not pause.** A walk to a spot that was tapped before the screen
   opened goes on.

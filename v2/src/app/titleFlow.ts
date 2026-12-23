@@ -60,8 +60,8 @@ export interface TitleTapsOptions {
 }
 
 /**
- * What the title's own buttons do, all but the gear to the settings: each tap goes to the title, and then
- * shows what it changed or starts the game.
+ * What the title's own buttons do, all but the gear to the settings: each tap
+ * goes to the title, and then shows what it changed or starts the game.
  */
 export function createTitleTaps(
   title: Title,
