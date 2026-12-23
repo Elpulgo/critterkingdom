@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import { Vec } from "../geom/geom";
+import { createBoard } from "./board";
+import { activeLights, lightSources, MAX_LIGHTS } from "./lights";
+import { type GameMap, parseMap } from "./tilemap";
+
+/** A mushroom on the cell (col, row), at this place in the order of its puzzle. */
+interface Mushroom {
+  readonly cell: [col: number, row: number];
+  readonly colour: string;
+  readonly order: number;
+}
+
+/** An open map of 10 x 5 cells whose mushrooms, with ids from 1, are one puzzle. */
+function cave(dark: boolean, mushrooms: Mushroom[]): GameMap {
+  return parseMap({
+    width: 10,
+    height: 5,
+    orientation: "orthogonal",
+    infinite: false,
+    tilewidth: 128,
+    tileheight: 128,
+    tilesets: [],
+    properties: [{ name: "dark", type: "bool", value: dark }],
+    layers: [
+      {
+        name: "objects",
+        type: "objectgroup",
+        objects: mushrooms.map(({ cell: [col, row], colour, order }, i) => ({
+          id: i + 1,
+          type: "mushroom",
+          x: col * 128,
+          y: row * 128,
+          width: 128,
+          height: 128,
+          properties: [
+            { name: "puzzle", value: "shrooms" },
+            { name: "order", value: order },
+            { name: "colour", value: colour },
+          ],
+        })),
+      },
+    ],
+  });
+}
+
+const critter = new Vec(4.5, 1.5);
+const lantern = { pos: critter, radius: 3.5, color: "lantern" };
+
+describe("the light sources of a map", () => {
+  const mushrooms: Mushroom[] = [
+    { cell: [1, 1], colour: "blue", order: 2 },
+    { cell: [3, 1], colour: "yellow", order: 3 },
+    { cell: [6, 2], colour: "red", order: 1 },
+  ];
+
+  it("a map that is not dark has none, not even from a lit mushroom", () => {
+    const map = cave(false, mushrooms);
+    const board = createBoard(map, { solved: ["shrooms"] });
+
+    expect(lightSources(map, critter, board)).toEqual([]);
+  });
+
+  it("a dark map has the critter's, and one for each mushroom once it is lit", () => {
+    const map = cave(true, mushrooms);
+    const board = createBoard(map);
+    expect(lightSources(map, critter, board)).toEqual([lantern]);
+
+    board.light(3);
+    board.light(1);
+
+    expect(lightSources(map, critter, board)).toEqual([
+      lantern,
+      { pos: new Vec(1.5, 1.5), radius: 2.5, color: "blue" },
+      { pos: new Vec(6.5, 2.5), radius: 2.5, color: "red" },
+    ]);
+  });
+});
+
+describe("the lights that are on", () => {
+  it("are the critter's and the nearest ones up to the cap, the earlier of two as near", () => {
+    const map = cave(true, [
+      { cell: [8, 3], colour: "purple", order: 1 },
+      { cell: [7, 1], colour: "red", order: 2 },
+      { cell: [1, 1], colour: "blue", order: 3 },
+      { cell: [4, 3], colour: "yellow", order: 4 },
+      { cell: [5, 1], colour: "green", order: 5 },
+    ]);
+    const board = createBoard(map, { solved: ["shrooms"] });
+
+    const on = activeLights(lightSources(map, critter, board), MAX_LIGHTS);
+
+    expect(on.map(({ color }) => color)).toEqual([
+      "lantern",
+      "green",
+      "yellow",
+      "red",
+    ]);
+  });
+});

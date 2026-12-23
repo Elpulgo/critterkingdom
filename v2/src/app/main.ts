@@ -5,7 +5,7 @@ import { createFollowCamera, type FollowCamera } from "../render/followCamera";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
 import { type Drop, parsePotDrops } from "../rules/combat/drops";
-import type { TimeOfDay } from "../rules/critter/species";
+import type { Species, TimeOfDay } from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
 import { type Atlas, createAtlas, type Here } from "../rules/guide/guide";
@@ -24,7 +24,8 @@ import {
   type TrackerRow,
   trackerRows,
 } from "../rules/ui/tracker";
-import { toWorld } from "../rules/world/space";
+import { activeLights, lightSources, MAX_LIGHTS } from "../rules/world/lights";
+import { toFloorPlan, toWorld } from "../rules/world/space";
 import { createBackpackView } from "../ui/backpackView";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createDialogueView } from "../ui/dialogueView";
@@ -56,7 +57,9 @@ import { pickAt } from "./pick";
 import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
+import { sessionPieces } from "./sessionPieces";
 import { readMapOverride, readSettings, type Settings } from "./settings";
+import { loadSpecies } from "./speciesList";
 import { loadStage, type Stage } from "./stage";
 import { createStartTimer } from "./startTimer";
 import { createTalker } from "./talk";
@@ -109,6 +112,7 @@ try {
           saving,
           dialogues,
           itemCatalog,
+          species,
           potDrops,
           loader,
           settings,
@@ -122,12 +126,14 @@ try {
 
   // Of the whole game, not only of the first map, and before the slot is
   // opened: whether its session can be played on depends on them.
-  const [quests, itemCatalog, { dialogues }, potDrops] = await Promise.all([
-    loadQuests(loader),
-    loadItemCatalog(loader),
-    loadTalkContent(loader, villagersWithDialogue(loader), settings.lang),
-    loader.loadJson("data/pots.json").then(parsePotDrops),
-  ]);
+  const [quests, itemCatalog, species, { dialogues }, potDrops] =
+    await Promise.all([
+      loadQuests(loader),
+      loadItemCatalog(loader),
+      loadSpecies(loader),
+      loadTalkContent(loader, villagersWithDialogue(loader), settings.lang),
+      loader.loadJson("data/pots.json").then(parsePotDrops),
+    ]);
   const restore = (state: unknown) =>
     restoreSession(quests, itemCatalog, state, timeOfDay);
   const saving = openSaving({
@@ -173,6 +179,7 @@ interface Game {
   /** Those of the villagers on every map. */
   readonly dialogues: ReadonlyMap<string, Dialogue>;
   readonly itemCatalog: ItemCatalog;
+  readonly species: readonly Species[];
   /** What the pots can leave, on every map. */
   readonly potDrops: readonly Drop[];
   readonly loader: AssetLoader<Texture, unknown>;
@@ -202,6 +209,7 @@ function playGame({
   saving,
   dialogues,
   itemCatalog,
+  species,
   potDrops,
   loader,
   settings,
@@ -224,6 +232,7 @@ function playGame({
       demoWalk: settings.demoWalk,
       items,
       potDrops,
+      pieces: sessionPieces(session, mapName, itemCatalog, species),
     });
     // The fox comes first.
     stage.models[0].setHat(session.hat());
@@ -445,7 +454,8 @@ function playGame({
     // Placed first, because the bubble and the arrow show where the camera sees
     // them now.
     followCamera.apply(drawnAlpha);
-    actors.states(drawnAlpha).forEach((state, i) =>
+    const states = actors.states(drawnAlpha);
+    states.forEach((state, i) =>
       stage.models[i].update({
         ...state,
         face: "default",
@@ -453,11 +463,16 @@ function playGame({
         dtSeconds: undrawnSeconds,
       }),
     );
+    stage.pieceView.update(actors.board, actors.gateClosed, undrawnSeconds);
     stage.itemSprites.update(items.shown, actors.leftByPot, undrawnSeconds);
     undrawnSeconds = 0;
     if (stage.showPots(actors.potStands)) {
       renderer.renderShadowsNextFrame();
     }
+    // From where the critter is drawn, so that its light moves as smoothly.
+    const critter = toFloorPlan(states[0].position);
+    const sources = lightSources(stage.map, critter, actors.board);
+    stage.setLights(activeLights(sources, MAX_LIGHTS));
     showQuests();
     // Both are worked out before either is shown: a change to the page between
     // them would make the browser lay it out twice.

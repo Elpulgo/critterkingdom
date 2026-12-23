@@ -1,6 +1,6 @@
 import { feetBox } from "../entity/body";
 import { Rect, Vec } from "../geom/geom";
-import type { Grid } from "./collision";
+import { cellsRect, type Grid } from "./collision";
 import { isSolidPiece, type PuzzlePiece } from "./puzzle";
 import type { GameMap } from "./tilemap";
 
@@ -40,9 +40,5 @@ export function blockPiece(
   { min, max }: Pick<PuzzlePiece, "min" | "max">,
   on: boolean,
 ): void {
-  const cells = new Rect(
-    new Vec(min.col, min.row),
-    new Vec(max.col + 1, max.row + 1),
-  );
-  walls.setBlocked(cells, on);
+  walls.setBlocked(cellsRect(min, max), on);
 }
