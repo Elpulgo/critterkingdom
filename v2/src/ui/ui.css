@@ -187,10 +187,11 @@
 
 /*
  * What fills the screens layer. A tap anywhere on it counts, except on the start
- * screen and in the mini-games, where only the buttons do, and on the backpack's
- * panel.
+ * screen and in the mini-games, where only the buttons do, on the backpack's
+ * panel, and on the message that there is no WebGL, where nothing does.
  */
 .start,
+.no-webgl,
 .dialogue,
 .celebration,
 .snacks,
@@ -317,13 +318,19 @@
   rotate: -45deg;
 }
 
-/* The start screen: one button in the middle. */
+/*
+ * The start screen: one button in the middle, and the progress bar under it.
+ * The rows over and under the button are equally high, so that the button stays
+ * where it is when the bar goes away.
+ */
 .start {
   display: grid;
-  place-items: center;
+  grid-template-rows: 1fr auto 1fr;
+  justify-items: center;
 }
 
 .start-button {
+  grid-row: 2;
   min-width: 240px;
   min-height: 96px;
   font-size: 36px;
@@ -333,6 +340,47 @@
 /* While the game still loads. */
 .start-button:disabled {
   opacity: 0.5;
+}
+
+/* v1's loading bar, on a dark track because the page is white here. */
+.start-progress {
+  grid-row: 3;
+  width: min(60vw, 320px);
+  height: 16px;
+  margin-top: 16px;
+  border-radius: 8px;
+  background: var(--color-cocoa);
+  overflow: hidden;
+}
+
+/* startScreen.ts sets how wide it is. */
+.start-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-sunny-yellow);
+  transition: width 0.15s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-progress-fill {
+    transition: none;
+  }
+}
+
+/* The message in place of the game, in a browser without WebGL. */
+.no-webgl {
+  display: grid;
+  place-items: center;
+}
+
+.no-webgl-text {
+  width: 100%;
+  max-width: 520px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* The celebration of a finished quest, with the sizes of v1. */

@@ -28,6 +28,11 @@ export interface Companion {
    */
   update(playerPos: Vec): void;
   /**
+   * Puts the companion at the player's feet at once, as after a nap, which takes
+   * the player to another spot of the map. Without a companion it does nothing.
+   */
+  place(playerPos: Vec): void;
+  /**
    * How to draw the companion, alpha of the way between the last two ticks;
    * undefined when nobody follows the player.
    */
@@ -93,6 +98,12 @@ export function createCompanion(
       } else if (following) {
         following.before = following.follower.pos;
         following.follower.update(playerPos);
+      }
+    },
+    place(playerPos) {
+      if (following) {
+        following.follower.place(playerPos);
+        following.before = playerPos;
       }
     },
     state(alpha) {

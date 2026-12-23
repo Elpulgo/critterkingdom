@@ -72,6 +72,24 @@ describe("closing the game and opening it again", () => {
     expect(readSave(store, "slot1")).toEqual({ version: 3, ...inTheVillage });
   });
 
+  it.each([
+    { saved: "little-explorer", played: "little-explorer" },
+    { saved: "", played: "explorer" },
+    { saved: "grown-up", played: "explorer" },
+  ])(
+    'plays a slot with the preset "$saved" on $played, and leaves it in the slot',
+    ({ saved, played }) => {
+      const store = new MemoryStore();
+      writeSave(store, "slot1", { ...inTheVillage, preset: saved });
+
+      const saving = openSaving({ store });
+      saving.saveNow({ map: "village", position: new Vec(3, 4) });
+
+      expect(saving.preset).toBe(played);
+      expect(readSave(store, "slot1").preset).toBe(saved);
+    },
+  );
+
   it("opens the map named in the URL at its own spawn instead of the saved place", () => {
     const store = new MemoryStore();
     writeSave(store, "slot1", inTheVillage);

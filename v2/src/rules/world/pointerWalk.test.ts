@@ -308,15 +308,40 @@ describe("a tapped villager, critter or item", () => {
 });
 
 describe("a tapped enemy", () => {
-  it("is walked to like the ground under the pointer", () => {
-    const { player, run } = critterAt(WEST, GARDEN);
+  it("is walked to when it is tapped again after a direction ended the walk", () => {
+    const { player, run } = critterAt(WEST, MEADOW);
     const enemy: TapTarget = {
       id: "grub",
       kind: "enemy",
-      pos: new Vec(5, 2),
+      pos: new Vec(5, 1.8125),
+    };
+    run(hold(enemy.pos, enemy), 5);
+    run(walk(-1, 0), 5);
+
+    run(hold(enemy.pos, enemy), 1);
+    const reached = run(NOTHING, 60);
+
+    expect(reached[0]).toBe(enemy);
+    // Within 1.425, where the swing reaches it, by one step at most.
+    expect(player.pos.x).toBeGreaterThan(3.575 - 1e-9);
+    expect(player.pos.x).toBeLessThan(3.65);
+  });
+
+  it("is given up when a wall stops the critter on its way, also when it comes near later", () => {
+    const { player, run } = critterAt(WEST, GARDEN);
+    const enemy = {
+      id: "grub",
+      kind: "enemy" as const,
+      pos: new Vec(5.5, 1.8125),
     };
 
+    // The pointer stays down all the time, and the critter does not go round the
+    // wall to the ground under it either.
     expect(run(hold(BEHIND_WALL, enemy), LONG_ENOUGH)).toEqual([]);
-    expectStoppedAt(player, BEHIND_WALL);
+    // 1.125 from the critter, so that a swing would reach it.
+    enemy.pos = new Vec(3.75, 1.8125);
+
+    expect(run(hold(BEHIND_WALL, enemy), 60)).toEqual([]);
+    expectStoppedAt(player, new Vec(2.625, 1.8125));
   });
 });

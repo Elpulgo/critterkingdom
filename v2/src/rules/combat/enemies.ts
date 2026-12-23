@@ -7,11 +7,11 @@ import type { Drop } from "./drops";
  * The shortest wind-up an enemy attack may have before anything can hurt the
  * critter (docs/PLAN.md §2.7).
  */
-const MIN_TELEGRAPH_SECONDS = 0.6;
+export const MIN_TELEGRAPH_SECONDS = 0.6;
 
 /**
- * The state machine that drives an enemy. Behaviours are code; everything else
- * about an enemy is data.
+ * Names the state machine that drives an enemy. Behaviours are code; everything
+ * else about an enemy is data.
  *
  * - hop_toward: hops toward the critter
  * - charge: shakes, then charges in a straight line
@@ -21,7 +21,7 @@ const MIN_TELEGRAPH_SECONDS = 0.6;
  * - fly_wave: winds up, then flies toward the critter in one lazy sideways
  *   sway, hurting with its body the whole way
  */
-export type Behaviour = (typeof BEHAVIOURS)[number];
+export type BehaviourName = (typeof BEHAVIOURS)[number];
 
 const BEHAVIOURS = [
   "hop_toward",
@@ -60,7 +60,7 @@ export interface EnemyDef extends Stats {
   readonly name: Translated;
   /** The folder of its art under sprites/, such as "enemies/sulky_slime". */
   readonly sprite: string;
-  readonly behaviour: Behaviour;
+  readonly behaviour: BehaviourName;
   /** How long the wind-up before each attack lasts, at least 0.6. */
   readonly telegraphSeconds: number;
   readonly drops: readonly Drop[];
@@ -171,6 +171,6 @@ function problemWithStats({ hp, damage, speed }: Stats): string | undefined {
   return speed <= 0 ? `speed ${speed} is not positive` : undefined;
 }
 
-function isBehaviour(text: string): text is Behaviour {
+function isBehaviour(text: string): text is BehaviourName {
   return (BEHAVIOURS as readonly string[]).includes(text);
 }
