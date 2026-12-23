@@ -407,9 +407,9 @@ A pot is solid until it is lifted. The player lifts it with paw, when it is in f
 the critter with no villager or item there, or with a tap on it, which walks the critter
 to it first. Then the pot is gone and its cell can be walked on.
 
-**What it leaves** lies on that cell. The critter picks it up like [an
-item](#picking-up-items), and it goes into the [backpack](#the-backpack) and counts for a
-quest that collects such items.
+**What it leaves** lies on that cell, and the critter picks it up like
+[an item of the map](#picking-up-items). An item goes into the [backpack](#the-backpack)
+and counts for a quest that collects such items. A heart does not go into the backpack.
 
 - A pot with a `holds` property on the map always leaves that.
 - Any other pot rolls the entries of `../assets/data/pots.json` in order and leaves the
