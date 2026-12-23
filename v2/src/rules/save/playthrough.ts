@@ -50,30 +50,35 @@ export function loadPlaythrough(store: Store, key: string): Playthrough {
         `save ${key}: ${error}; playing without saving so it is kept`,
       );
     }
-    return keepBroken(store, key, text, error);
+    const { autosave, problem } = keepBroken(store, key, error);
+    return newGame(autosave, problem);
   }
 }
 
-/** Copies the unreadable text of a slot aside and starts a new game. */
-function keepBroken(
+/**
+ * Copies the text of a slot that cannot be used unchanged to the key with
+ * "-broken" added, so that a new game may use the slot. Never throws: autosave
+ * is false when the copy fails, and the game must then never write to the slot.
+ * The problem is a line to log, with why the save cannot be used.
+ */
+export function keepBroken(
   store: Store,
   key: string,
-  text: string,
   why: unknown,
-): Playthrough {
+): Required<Pick<Playthrough, "autosave" | "problem">> {
   const broken = key + BROKEN_SUFFIX;
   try {
-    store.save(broken, text);
+    store.save(broken, store.load(key));
   } catch (error) {
-    return newGame(
-      false,
-      `save ${key}: ${why}; keeping it under ${broken} failed: ${error}; playing without saving`,
-    );
+    return {
+      autosave: false,
+      problem: `save ${key}: ${why}; keeping it under ${broken} failed: ${error}; playing without saving`,
+    };
   }
-  return newGame(
-    true,
-    `save ${key}: ${why}; kept it under ${broken} and started a new game`,
-  );
+  return {
+    autosave: true,
+    problem: `save ${key}: ${why}; kept it under ${broken} and started a new game`,
+  };
 }
 
 function newGame(autosave: boolean, problem?: string): Playthrough {

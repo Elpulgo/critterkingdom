@@ -1,10 +1,11 @@
 import { Vec } from "../../rules/geom/geom";
 import { createAutosaver } from "../../rules/save/autosave";
-import { loadPlaythrough } from "../../rules/save/playthrough";
+import { keepBroken, loadPlaythrough } from "../../rules/save/playthrough";
 import type { Progress } from "../../rules/save/save";
 import { readSettings } from "../../rules/save/settings";
 import { slotKey } from "../../rules/save/slots";
 import type { Store } from "../../rules/save/store";
+import type { SessionState } from "../../rules/session/state";
 import { DEFAULT_MAP } from "../settings";
 import { type PersistenceManager, requestPersistence } from "./persist";
 
@@ -20,15 +21,31 @@ export type Start = Pick<Place, "map"> & Partial<Pick<Place, "position">>;
 /** Saves the game to the slot that is played. None of it ever throws. */
 export interface Saving {
   readonly start: Start;
+  /**
+   * The session in the save that was loaded, for restoreSession. Undefined when
+   * there was none, and once it is discarded.
+   */
+  readonly session: Progress["session"];
+  /**
+   * Call it when the loaded session cannot be restored, before a new one is
+   * played. Keeps a copy of the slot's save, and logs why. When the copy fails,
+   * the slot is never written again. Does nothing when there is no session.
+   */
+  discardSession(why: unknown): void;
   /** Records a save point, so the next flush writes the game. */
   markDirty(): void;
   /**
-   * Call it at the end of every tick, with where the critter is then. Writes
-   * the game when there was a save point since the last successful write.
+   * Call it at the end of every tick, with where the critter is and how the
+   * session stands then. Writes the game when there was a save point since the
+   * last successful write. What the loaded session has besides the given one is
+   * written back as it was, and so is all of it when none is given.
    */
-  flush(place: Place): void;
-  /** Writes the game at once, as when the page may be about to close. */
-  saveNow(place: Place): void;
+  flush(place: Place, session?: SessionState): void;
+  /**
+   * Writes the game at once, as when the page may be about to close. It takes
+   * what flush does.
+   */
+  saveNow(place: Place, session?: SessionState): void;
 }
 
 export interface SavingOptions {
@@ -45,8 +62,9 @@ export interface SavingOptions {
 
 /**
  * Opens the save slot that was played last, or else slot 1, and says where the
- * game starts. The critter, preset and session in the slot are written back as
- * they were. A slot whose save could be lost by writing to it is never written.
+ * game starts. The critter and preset in the slot are written back as they were,
+ * and so is what v2 does not know of its session. A slot whose save could be
+ * lost by writing to it is never written.
  */
 export function openSaving({
   store,
@@ -59,10 +77,10 @@ export function openSaving({
     log(`device settings: ${error}; using the defaults`);
   }
   const key = slotKey(settings.lastSlot || 1);
-  const { critter, preset, progress, autosave, problem } = loadPlaythrough(
-    store,
-    key,
-  );
+  const playthrough = loadPlaythrough(store, key);
+  const { critter, preset, progress, problem } = playthrough;
+  let { autosave } = playthrough;
+  let loadedSession = progress?.session;
   if (problem !== undefined) {
     log(problem);
   }
@@ -79,26 +97,28 @@ export function openSaving({
     },
   };
 
-  /** Where the critter is at the flush under way. */
-  let place: Place;
+  /** Where the critter is, and the session, at the flush under way. */
+  let now: { readonly place: Place; readonly session?: SessionState };
   const autosaver = createAutosaver(askingStore, key, () => ({
     critter,
     preset,
     progress: {
-      map: place.map,
-      x: place.position.x,
-      y: place.position.y,
-      session: progress?.session,
+      map: now.place.map,
+      x: now.place.position.x,
+      y: now.place.position.y,
+      session: now.session
+        ? { ...loadedSession, ...now.session }
+        : loadedSession,
     },
   }));
 
   /** True from a failed write until one succeeds, to log it only once. */
   let failing = false;
-  function flush(at: Place) {
+  function flush(place: Place, session?: SessionState) {
     if (!autosave) {
       return;
     }
-    place = at;
+    now = { place, session };
     try {
       autosaver.flush();
       failing = false;
@@ -112,11 +132,23 @@ export function openSaving({
 
   return {
     start: startOf(mapOverride, progress),
+    get session() {
+      return loadedSession;
+    },
+    discardSession(why) {
+      if (loadedSession === undefined) {
+        return;
+      }
+      loadedSession = undefined;
+      const kept = keepBroken(store, key, why);
+      autosave = kept.autosave;
+      log(kept.problem);
+    },
     markDirty: () => autosaver.markDirty(),
     flush,
-    saveNow(at) {
+    saveNow(place, session) {
       autosaver.markDirty();
-      flush(at);
+      flush(place, session);
     },
   };
 }
