@@ -5,6 +5,7 @@ import { createFollowCamera, type FollowCamera } from "../render/followCamera";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
 import { type Drop, parsePotDrops } from "../rules/combat/drops";
+import { type EnemyDef, parseEnemies } from "../rules/combat/enemies";
 import type { TimeOfDay } from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
@@ -29,7 +30,7 @@ import { createBackpackView } from "../ui/backpackView";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createDialogueView } from "../ui/dialogueView";
 import { createFadeView } from "../ui/fadeView";
-import { createHud } from "../ui/hud";
+import { createHud, type HudState } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
 import { createScreens } from "../ui/screens";
@@ -55,6 +56,7 @@ import { createPauseController } from "./pause";
 import { pickAt } from "./pick";
 import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
+import { sessionFight } from "./sessionFight";
 import { sessionItems } from "./sessionItems";
 import { readMapOverride, readSettings, type Settings } from "./settings";
 import { loadStage, type Stage } from "./stage";
@@ -69,9 +71,6 @@ import {
 import { createTravel } from "./travel";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
-
-/** Nothing can hurt the critter yet, so it keeps the petals it starts with. */
-const PETALS = { petals: 3, maxPetals: 3 };
 
 /** More files than the whole game has. */
 const MAX_COUNTED_DOWNLOADS = 2000;
@@ -110,6 +109,7 @@ try {
           dialogues,
           itemCatalog,
           potDrops,
+          enemies,
           loader,
           settings,
         });
@@ -122,12 +122,14 @@ try {
 
   // Of the whole game, not only of the first map, and before the slot is
   // opened: whether its session can be played on depends on them.
-  const [quests, itemCatalog, { dialogues }, potDrops] = await Promise.all([
-    loadQuests(loader),
-    loadItemCatalog(loader),
-    loadTalkContent(loader, villagersWithDialogue(loader), settings.lang),
-    loader.loadJson("data/pots.json").then(parsePotDrops),
-  ]);
+  const [quests, itemCatalog, { dialogues }, potDrops, enemies] =
+    await Promise.all([
+      loadQuests(loader),
+      loadItemCatalog(loader),
+      loadTalkContent(loader, villagersWithDialogue(loader), settings.lang),
+      loader.loadJson("data/pots.json").then(parsePotDrops),
+      loader.loadJson("data/enemies.json").then(parseEnemies),
+    ]);
   const restore = (state: unknown) =>
     restoreSession(quests, itemCatalog, state, timeOfDay);
   const saving = openSaving({
@@ -168,13 +170,18 @@ interface Game {
   /** What the first map is drawn with; the game loads the next ones. */
   readonly stage: Stage;
   readonly session: Session;
-  /** Says where the critter starts, and gets every save from then on. */
+  /**
+   * Says where the critter starts and on which age preset, and gets every save
+   * from then on.
+   */
   readonly saving: Saving;
   /** Those of the villagers on every map. */
   readonly dialogues: ReadonlyMap<string, Dialogue>;
   readonly itemCatalog: ItemCatalog;
   /** What the pots can leave, on every map. */
   readonly potDrops: readonly Drop[];
+  /** Every enemy that a map can have. */
+  readonly enemies: readonly EnemyDef[];
   readonly loader: AssetLoader<Texture, unknown>;
   readonly settings: Settings;
 }
@@ -203,6 +210,7 @@ function playGame({
   dialogues,
   itemCatalog,
   potDrops,
+  enemies,
   loader,
   settings,
 }: Game) {
@@ -210,6 +218,14 @@ function playGame({
     maxPixelRatio: settings.maxPixelRatio,
   });
   renderer.enableStaticShadows();
+
+  // One for all maps, so that the petals and the game time go on.
+  const fight = sessionFight(session, {
+    definitions: enemies,
+    preset: saving.preset,
+    // Nothing may hurt the critter while the player cannot steer it.
+    paused: () => screens.isOpen() || travel.underWay(),
+  });
 
   /** Puts the critter and the villagers on the map with this name. */
   function visitMap(
@@ -224,6 +240,7 @@ function playGame({
       demoWalk: settings.demoWalk,
       items,
       potDrops,
+      fight: fight.needs,
     });
     // The fox comes first.
     stage.models[0].setHat(session.hat());
@@ -356,12 +373,25 @@ function playGame({
     onPaw: () => input.press("paw"),
     onBackpack: () => input.press("backpack"),
   });
-  hud.update(PETALS);
   overlay.hud.append(hud.element);
   // Also reports the size once at the start, before the first frame is shown.
   new ResizeObserver(([{ contentRect }]) => hud.resize(contentRect)).observe(
     overlay.root,
   );
+
+  let shownPetals: HudState | undefined;
+  /** Brings the petals up to date with the critter's. */
+  function showPetals() {
+    const now = fight.petals();
+    if (
+      now.petals !== shownPetals?.petals ||
+      now.maxPetals !== shownPetals.maxPetals
+    ) {
+      hud.update(now);
+      shownPetals = now;
+    }
+  }
+  showPetals();
 
   let shownQuests: readonly TrackerRow[] = [];
   /** Brings the quest tracker up to date with the session. */
@@ -393,7 +423,7 @@ function playGame({
         camera: followCamera.camera,
         canvas: { width: canvas.clientWidth, height: canvas.clientHeight },
         overlay: overlay.root.getBoundingClientRect(),
-        maxPetals: PETALS.maxPetals,
+        maxPetals: fight.petals().maxPetals,
         questCount: shownQuests.length,
       })
     );
@@ -458,6 +488,7 @@ function playGame({
     if (stage.showPots(actors.potStands)) {
       renderer.renderShadowsNextFrame();
     }
+    showPetals();
     showQuests();
     // Both are worked out before either is shown: a change to the page between
     // them would make the browser lay it out twice.
@@ -514,6 +545,8 @@ function playGame({
       }
       // After everything that can complete a quest or close a screen.
       celebrator.update(TICK_SECONDS, asked);
+      // After everything that can give the player an item.
+      fight.update();
       // Last, so that it opens over neither a conversation nor a celebration.
       backpack.update(commands.backpack);
       undrawnSeconds += TICK_SECONDS;

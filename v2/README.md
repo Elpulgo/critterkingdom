@@ -315,7 +315,7 @@ A tap beside the buttons does nothing, and neither does paw while no button is
 highlighted.
 
 The world gets no commands during a conversation, but it
-[does not pause](#while-a-screen-is-open): the other villagers walk on.
+[does not stop](#while-a-screen-is-open): the other villagers walk on.
 
 ### What is not there yet
 
@@ -543,7 +543,7 @@ What a tap on a tile does:
 The worn hat and the weapon in use look pressed and say "På dig" and "Används", in English
 "Wearing" and "Using". Both are [saved](#saves).
 
-The world does not pause behind the backpack. A walk that began before it opened goes on,
+Only the [fight pauses](#while-a-screen-is-open) behind the backpack. A walk that began before it opened goes on,
 and what the critter picks up on the way shows among the tiles. When the walk ends at a
 villager, no conversation starts.
 
@@ -674,11 +674,12 @@ yet.
   it closes. A [conversation](#talking) and a celebration are the exceptions: the game
   keeps its keys there, because paw goes on in both and the arrows pick an answer.
   `worldHasInput` in `main.ts` decides this.
-- **The world does not pause.** A walk to a spot that was tapped before the screen
-  opened goes on.
+- **Only the fight pauses.** The enemies stand still and nothing can hurt the fox. The
+  villagers walk on, and so does a fox on its way to a spot that was tapped before the
+  screen opened.
 
 The world gets no commands while the fox is [leaving a map](#travel) either. The walk stops
-then too.
+then too, and the fight pauses.
 
 ### Colours, pictures and font
 
@@ -967,8 +968,8 @@ Some props are drawn with tiles in the map:
   are drawn as flat `path` ground.
 
 Every `pot` in the `objects` layer stands as the model `pot` in the middle of its cell.
-On every frame `main.ts` tells `showPots()` of the map's scene which pots still stand,
-and a lifted one is gone.
+On every frame `main.ts` tells `showPots()` of the map's scene which pots stand: a
+lifted one is gone until the fox has napped.
 
 The `above` layer is not drawn, because the tree models have their own tops.
 
