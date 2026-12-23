@@ -34,12 +34,7 @@ import { createScreens } from "../ui/screens";
 import { createStartScreen } from "../ui/startScreen";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import "../ui/ui.css";
-import {
-  type ActorItems,
-  type Actors,
-  type ActorsOptions,
-  createActors,
-} from "./actors";
+import { type Actors, type ActorsOptions, createActors } from "./actors";
 import { createCelebrator } from "./celebrate";
 import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
@@ -172,7 +167,6 @@ interface Game {
 interface Visit {
   readonly mapName: string;
   readonly stage: Stage;
-  readonly items: ActorItems;
   readonly actors: Actors;
   /** Fits the window, and looks at the critter from the start. */
   readonly followCamera: FollowCamera;
@@ -206,11 +200,10 @@ function playGame({
     arrival: Pick<ActorsOptions, "start" | "entrance" | "awaitRelease">,
   ): Visit {
     const { map } = stage;
-    const items = sessionItems(session, mapName);
     const actors = createActors(map, Math.random, {
       ...arrival,
       demoWalk: settings.demoWalk,
-      items,
+      items: sessionItems(session, mapName),
       pieces: sessionPieces(session, mapName, itemCatalog),
     });
 
@@ -231,9 +224,9 @@ function playGame({
         actors.tapTargets.find(
           (target) => target.kind === "villager" && target.id === id,
         )?.pos,
-      itemShown: (_map, spawn) => items.shown(spawn),
+      itemShown: (_map, spawn) => actors.itemShown(spawn),
     };
-    return { mapName, stage, items, actors, followCamera, atlas, here };
+    return { mapName, stage, actors, followCamera, atlas, here };
   }
 
   /** The map that the critter is on now. */
@@ -412,7 +405,7 @@ function playGame({
   /** How far the animations must still advance in the next frame. */
   let undrawnSeconds = 0;
   function draw() {
-    const { stage, items, actors, followCamera } = visit;
+    const { stage, actors, followCamera } = visit;
     // Placed first, because the bubble and the arrow show where the camera sees
     // them now.
     followCamera.apply(drawnAlpha);
@@ -425,7 +418,7 @@ function playGame({
       }),
     );
     undrawnSeconds = 0;
-    stage.itemSprites.update(items.shown);
+    stage.itemSprites.update(actors.itemShown);
     showQuests();
     // Both are worked out before either is shown: a change to the page between
     // them would make the browser lay it out twice.

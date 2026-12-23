@@ -12,14 +12,16 @@ import type { PieceKind, PuzzlePiece } from "./puzzle";
 const PAW_KINDS: readonly PieceKind[] = [
   "push_block",
   "mushroom",
+  "pot",
   "door",
   "bramble",
 ];
 
 /**
  * The puzzle piece that paw acts on for a critter with its feet at pos: a block,
- * a mushroom, a closed key door or a standing bramble, picked by the point of its
- * cells that is nearest to the feet. It is picked whether or not it can react.
+ * a mushroom, a standing pot, a closed key door or a standing bramble, picked by
+ * the point of its cells that is nearest to the feet. It is picked whether or not
+ * it can react.
  */
 export function pieceInFront(
   pieces: readonly PuzzlePiece[],
@@ -41,6 +43,8 @@ export function pieceInFront(
 
 function takesPaw({ kind, objectId, key }: PuzzlePiece, board: Board): boolean {
   switch (kind) {
+    case "pot":
+      return board.potStanding(objectId);
     case "door":
       return key && !board.doorOpen(objectId);
     case "bramble":

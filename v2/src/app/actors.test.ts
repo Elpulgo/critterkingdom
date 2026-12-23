@@ -746,6 +746,64 @@ it("cuts a bramble on paw only with the snippers held, and the session remembers
   expect(cut()).toBe(true);
 });
 
+const POT = 15;
+
+it.each([
+  { how: "the fox walks onto its cell", ticks: 12, commands: RIGHT },
+  { how: "the fox gives paw again", ticks: 1, commands: PAW },
+])(
+  "leaves the key of a lifted pot on its cell until $how, and gives it only once",
+  ({ ticks, commands }) => {
+    const { session, items, pieces } = newSession();
+    const map = field([
+      BESIDE_BLOCK,
+      pieceAt(POT, "pot", [4, 5], { holds: "key" }),
+    ]);
+    const visit = () => createActors(map, rng, { items, pieces });
+    const lift = (actors: Actors) => {
+      run(actors, 1, RIGHT);
+      expect(actors.board.potStanding(POT)).toBe(true);
+      expect(actors.tapTargets).toEqual([]);
+      run(actors, 1, PAW);
+      expect(actors.board.potStanding(POT)).toBe(false);
+      expect(actors.player.swinging()).toBe(false);
+    };
+
+    const first = visit();
+    lift(first);
+    expect(first.tapTargets).toMatchObject([
+      { id: "key", kind: "item", pos: { x: 4.5, y: 5.5 } },
+    ]);
+    expect(session.itemCount("key")).toBe(0);
+    run(first, ticks, commands);
+    expect(session.itemCount("key")).toBe(1);
+    expect(first.tapTargets).toEqual([]);
+
+    // The pot stands again, but the key is gone.
+    const second = visit();
+    lift(second);
+    expect(second.tapTargets).toEqual([]);
+    run(second, 60, RIGHT);
+    expect(second.player.pos.x).toBeGreaterThan(5);
+    expect(session.itemCount("key")).toBe(1);
+  },
+);
+
+it.each([
+  { what: "a heart", holds: { holds: "heart" } },
+  { what: "nothing", holds: {} },
+])("leaves nothing on the cell of a pot that holds $what", ({ holds }) => {
+  const { items, pieces } = newSession();
+  const map = field([BESIDE_BLOCK, pieceAt(POT, "pot", [4, 5], holds)]);
+  const actors = createActors(map, rng, { items, pieces });
+
+  run(actors, 1, RIGHT);
+  run(actors, 1, PAW);
+
+  expect(actors.board.potStanding(POT)).toBe(false);
+  expect(actors.tapTargets).toEqual([]);
+});
+
 it("talks on paw to a villager in front of the fox, even with a block nearer", () => {
   const map = field([spawnAt(6, 3.5), owl, pieceAt(11, "push_block", [6, 4])]);
   const actors = createActors(map, rng);
@@ -761,6 +819,7 @@ it.each([
     change: "opens a key door",
     obstacle: pieceAt(3, "door", [6, 5], { key: true }),
   },
+  { change: "lifts a pot", obstacle: pieceAt(3, "pot", [6, 5]) },
   {
     change: "pushes a block off it",
     obstacle: pieceAt(3, "push_block", [6, 5]),

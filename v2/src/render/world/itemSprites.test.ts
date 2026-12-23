@@ -14,8 +14,11 @@ const catalog = parseCatalog([
   { id: "plank", name: { en: "Plank", sv: "Planka" }, icon: "plank" },
 ]);
 
-/** A berry on flat ground, and right of it a plank on a ledge of height 0.5. */
-function berryAndPlank(): GameMap {
+/**
+ * A berry on flat ground, and right of it a plank on a ledge of height 0.5. The
+ * other objects are there too.
+ */
+function berryAndPlank(others: object[] = []): GameMap {
   const item = (id: number, x: number, itemId: string) => ({
     id,
     type: "item",
@@ -44,7 +47,12 @@ function berryAndPlank(): GameMap {
       {
         name: "objects",
         type: "objectgroup",
-        objects: [item(1, 64, "berry"), item(2, 320, "plank"), ledge],
+        objects: [
+          item(1, 64, "berry"),
+          item(2, 320, "plank"),
+          ledge,
+          ...others,
+        ],
       },
     ],
   });
@@ -92,4 +100,21 @@ it("an item without a pickup image is drawn as a star", async () => {
   items.update(({ itemId }) => itemId === "plank");
 
   expect(Object.keys(shownIn(items.object))).toEqual([starPicture]);
+});
+
+it("the item that a pot hides is on the middle of the pot's cell while it is shown", async () => {
+  const pot = {
+    id: 4,
+    type: "pot",
+    x: 160,
+    y: 32,
+    point: true,
+    properties: [{ name: "holds", value: "berry" }],
+  };
+  const map = berryAndPlank([pot]);
+  const items = await createItemSprites(map, catalog, loadImage);
+
+  items.update(({ objectId }) => objectId === 4);
+
+  expect(shownIn(items.object)).toEqual({ [berryPicture]: [1.5, 0, 0.5] });
 });

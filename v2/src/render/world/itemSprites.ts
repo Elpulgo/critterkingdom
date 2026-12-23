@@ -9,6 +9,7 @@ import { restPose } from "../../rules/anim/pose";
 import { Rect, Vec } from "../../rules/geom/geom";
 import type { Catalog } from "../../rules/inventory/catalog";
 import type { ItemSpawn } from "../../rules/world/markers";
+import { potItems } from "../../rules/world/potItems";
 import { toWorld } from "../../rules/world/space";
 import type { GameMap } from "../../rules/world/tilemap";
 import { disposeObject3D } from "../dispose";
@@ -31,7 +32,7 @@ const STAR = "icons/star_64";
 /** Where v1 draws that star when it is at its largest. */
 const STAR_BOX = new Rect(new Vec(-4, -7), new Vec(4, 1));
 
-/** The items lying on one map. */
+/** The items lying on one map, and those that its pots hide. */
 export interface ItemSprites {
   /** What to add to the scene. No item shows before the first update. */
   readonly object: Object3D;
@@ -45,8 +46,8 @@ export interface ItemSprites {
 }
 
 /**
- * Creates an upright sprite for every item of the map, on the ground at its
- * place: the item's pickup image, or a star for an item without one. The images
+ * Creates an upright sprite for every item of the map, also for one in a pot, on
+ * the ground at its place: the item's pickup image, or a star for an item without one. The images
  * come from loadImage, by their path in the assets; rejects when it does.
  *
  * The sprites are made for the game's camera, which never turns.
@@ -56,15 +57,16 @@ export async function createItemSprites(
   catalog: Catalog,
   loadImage: (path: string) => Promise<Texture>,
 ): Promise<ItemSprites> {
+  const spawns = [...map.items, ...potItems(map.puzzles)];
   const pickups = catalog.pickups();
   const textures = await Promise.all(
-    map.items.map(({ itemId }) =>
+    spawns.map(({ itemId }) =>
       loadImage(`sprites/ui/${pickups.get(itemId) ?? STAR}.png`),
     ),
   );
 
   const object = new Group();
-  const sprites = map.items.map((spawn, i) => {
+  const sprites = spawns.map((spawn, i) => {
     const box = pickups.has(spawn.itemId) ? PICKUP_BOX : STAR_BOX;
     const mesh = createItemMesh(textures[i], box);
     const { x, y } = spawn.pos;

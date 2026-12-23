@@ -869,14 +869,15 @@ A prop has at most 500 triangles. Then:
 ### Items on the map
 
 [`itemSprites.ts`](src/render/world/itemSprites.ts) makes one flat, upright sprite for
-every item in the map's `objects` layer, on top of the cell it lies on. Its picture is
-the item's `pickup` image from `items.json`, `sprites/ui/<pickup>.png`, or the star
-`icons/star_64` for an item without one, such as the plank.
+every item in the map's `objects` layer, on top of the cell it lies on, and for every item
+that a pot holds, on the middle of the pot's cell. Its picture is the item's `pickup`
+image from `items.json`, `sprites/ui/<pickup>.png`, or the star `icons/star_64` for an
+item without one, such as the plank.
 
 On every frame `main.ts` shows exactly the items that the
 [session](src/rules/session/session.ts) says are there: those not picked up yet, and
-those of a quest only while it is active. Each one costs a draw call while it is in
-view. Unlike in v1, an item has no shadow and the star does not pulse.
+those of a quest only while it is active. The item in a pot shows once the pot is lifted.
+Each one costs a draw call while it is in view. Unlike in v1, an item has no shadow and the star does not pulse.
 
 ### Light, fog and sky
 

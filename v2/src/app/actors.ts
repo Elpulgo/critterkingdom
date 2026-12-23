@@ -12,6 +12,7 @@ import { type Cell, cellRange, type Grid } from "../rules/world/collision";
 import type { ItemSpawn } from "../rules/world/markers";
 import { pieceInFront } from "../rules/world/pieceInFront";
 import { PointerWalk } from "../rules/world/pointerWalk";
+import { potItems } from "../rules/world/potItems";
 import { PushHold } from "../rules/world/pushHold";
 import type { PuzzlePiece } from "../rules/world/puzzle";
 import { standingCell, standNear } from "../rules/world/route";
@@ -39,6 +40,11 @@ export interface Actors {
    */
   readonly tapTargets: readonly TapTarget[];
   /**
+   * Whether the item lies on the map now, ready to be picked up. One that a pot
+   * hides does not until the pot is lifted.
+   */
+  itemShown(spawn: ItemSpawn): boolean;
+  /**
    * The villager that paw would talk to now, right in front of the critter.
    * Without one, paw picks up the item in front, or else acts on the puzzle piece
    * in front, or else swings the stick. The demo walk hears no paw, so it never
@@ -64,7 +70,10 @@ export interface Actors {
 
 /** Which of the map's items lie there, and who gets the ones picked up. */
 export interface ActorItems {
-  /** Whether the item lies on the map now. It is asked again on every tick. */
+  /**
+   * Whether the item lies on the map now. It is asked again on every tick, and
+   * for the item of a pot, which has the pot's object id, once that is lifted.
+   */
   shown(spawn: ItemSpawn): boolean;
   /** Takes a shown item that the critter picks up. From then on it is not shown. */
   pick(spawn: ItemSpawn): void;
@@ -115,7 +124,7 @@ export interface ActorsOptions {
    * until it is let go.
    */
   readonly awaitRelease?: boolean;
-  /** Without it, the map's items are not there. */
+  /** Without it, the map's items and those in its pots are not there. */
   readonly items?: ActorItems;
   /**
    * Without it, every puzzle piece starts as the map has it, nobody hears of a
@@ -185,8 +194,11 @@ export function createActors(
     },
   }));
 
-  /** Every item of the map, shown or not, with what a tap on it picks. */
-  const mapItems = map.items.map((spawn) => {
+  /**
+   * Every item of the map and then of its pots, shown or not, with what a tap on
+   * it picks.
+   */
+  const mapItems = [...map.items, ...potItems(map.puzzles)].map((spawn) => {
     const target: TapTarget = {
       id: spawn.itemId,
       kind: "item",
@@ -194,18 +206,19 @@ export function createActors(
     };
     return { spawn, target };
   });
-  const shownItems = () =>
-    mapItems.filter(({ spawn }) => items?.shown(spawn) ?? false);
+  const itemShown = (spawn: ItemSpawn) =>
+    !board.potStanding(spawn.objectId) && (items?.shown(spawn) ?? false);
+  const shownItems = () => mapItems.filter(({ spawn }) => itemShown(spawn));
 
   /** Picks up the item, unless it is no longer shown. */
   function pickUp(spawn: ItemSpawn) {
-    if (items?.shown(spawn)) {
-      items.pick(spawn);
+    if (itemShown(spawn)) {
+      items?.pick(spawn);
     }
   }
 
   function pickUpUnderfoot() {
-    for (const spawn of map.items) {
+    for (const { spawn } of mapItems) {
       if (spawn.pos.sub(player.pos).len() <= PICKUP_REACH) {
         pickUp(spawn);
       }
@@ -286,8 +299,8 @@ export function createActors(
   }
 
   /**
-   * Pushes the block, lights the mushroom, opens the key door or cuts the
-   * bramble, if the piece can react and the critter has what that takes.
+   * Pushes the block, lights the mushroom, lifts the pot, opens the key door or
+   * cuts the bramble, if the piece can react and the critter has what that takes.
    */
   function pawAt({ kind, objectId }: PuzzlePiece) {
     const cell = board.blockCell(objectId);
@@ -297,6 +310,9 @@ export function createActors(
       }
     } else if (kind === "mushroom") {
       board.light(objectId);
+    } else if (kind === "pot") {
+      board.lift(objectId);
+      replanWalk();
     } else if (kind === "door") {
       if (pieces?.unlockDoor(objectId) && board.unlock(objectId)) {
         replanWalk();
@@ -348,6 +364,7 @@ export function createActors(
     get tapTargets() {
       return [...villagerTargets, ...shownItems().map(({ target }) => target)];
     },
+    itemShown,
     pawTarget,
     update(dtSeconds, commands) {
       previous = everybody.map(({ pos }) => pos);
