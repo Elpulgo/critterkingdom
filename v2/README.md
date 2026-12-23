@@ -1127,6 +1127,9 @@ numbers of one fox alone, open the page with one `?style=` and subtract the read
 Every fox has a texture or a geometry of its own, as different characters on a map would
 have.
 
+[`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md) has the decision that this page is for,
+the numbers of each style so far, and how to measure the rest on the tablet.
+
 The page is not part of the production build.
 
 #### The Blender model
@@ -1304,6 +1307,9 @@ list.
 The characters are the drawings in parts of [`../assets/sprites`](../assets/sprites),
 moved in code as in v1. In the 3D world each one is a flat sprite that stands upright
 and turns to the camera.
+
+The characters will become 3D models. [`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md)
+has that decision and what is left to check first.
 
 | Folder                                      | What it does                                                            |
 | ------------------------------------------- | ----------------------------------------------------------------------- |
