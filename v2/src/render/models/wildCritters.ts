@@ -1,11 +1,6 @@
 /** The wild critters, with the proportions and the colours of their sprites. */
-import { PALETTE, type PaletteColor } from "../palette";
-import type {
-  BoneDescription,
-  CharacterDescription,
-  CharacterMotions,
-} from "./characterModel";
-import { mirrored, motion, trotFoot } from "./critter";
+import { PALETTE } from "../palette";
+import { mirrored, trotFoot } from "./critter";
 import {
   ball,
   bothSides,
@@ -27,164 +22,14 @@ import {
   type Triple,
   tube,
 } from "./kit";
-
-/** Where the bones turn. Of a pair, it is the one on the viewer's right. */
-interface WildJoints {
-  /** The middle of the eye. */
-  readonly eyes: Triple;
-  readonly neck: Triple;
-  /** The middle of the body, if the critter flies. */
-  readonly body?: Triple;
-  /** The middle of the sole, if it has feet that it lifts. */
-  readonly foot?: Triple;
-  /** Where the wing leaves the body, if it has wings. */
-  readonly wing?: Triple;
-}
-
-/**
- * A wild critter. It has no rig: standing it breathes and blinks, and walking it
- * bobs and patters. One with wings flaps them, and one without feet or wings
- * stretches and shrinks as it creeps.
- */
-function wildCritter(
-  id: string,
-  joints: WildJoints,
-  pieces: () => Piece[],
-): CharacterDescription {
-  return {
-    id,
-    bones: wildBones(joints),
-    motions: wildMotions(joints),
-    pieces,
-  };
-}
-
-function wildBones({
-  eyes: [, eyeHeight, eyeDepth],
-  neck,
-  body = [0, 0.03, 0],
-  foot,
-  wing,
-}: WildJoints): CharacterDescription["bones"] {
-  const face: BoneDescription = {
-    pivot: [0, eyeHeight, eyeDepth],
-    parent: "head",
-  };
-  return {
-    ground: { pivot: [0, 0, 0] },
-    body: { pivot: body },
-    head: { pivot: neck },
-    eyes: face,
-    eyes_happy: face,
-    ...(foot && {
-      foot_left: { pivot: mirrored(foot) },
-      foot_right: { pivot: foot },
-    }),
-    // Opposite axes, so that the wings go up and down together.
-    ...(wing && {
-      wing_left: { pivot: mirrored(wing), parent: "body" },
-      wing_right: { pivot: wing, parent: "body", turnAxis: [0, 0, -1] },
-    }),
-  };
-}
-
-function wildMotions({ foot, wing }: WildJoints): CharacterMotions {
-  const wings = ["wing_left", "wing_right"];
-  return {
-    idle: [
-      motion("breathe", ["body"], { size: 0.06, period: 2.4 }),
-      motion("blink", ["eyes"], { period: 4, duration: 0.15 }),
-      ...(wing ? [motion("wiggle", wings, { size: 8, period: 0.4 })] : []),
-    ],
-    walk: [
-      foot || wing
-        ? motion("bob", ["body", "head"], { size: 1, period: 0.3 })
-        : motion("breathe", ["body"], { size: 0.1, period: 0.6 }),
-      ...(foot
-        ? [
-            motion("patter", ["foot_left"], { size: 1, period: 0.3 }),
-            motion("patter", ["foot_right"], {
-              size: 1,
-              period: 0.3,
-              phase: 0.5,
-            }),
-          ]
-        : []),
-      ...(wing ? [motion("wiggle", wings, { size: 16, period: 0.2 })] : []),
-    ],
-  };
-}
-
-/** How the wings of a pair lie, in degrees. */
-interface WingPlacing {
-  /** From straight up to the side. */
-  readonly out: number;
-  /** From upright to flat, with the tips to the back. */
-  readonly back: number;
-}
-
-/**
- * A pair of flat wings, which are round at the end and pointed where they leave
- * the body. The point is where the one on the viewer's right does.
- */
-function wings(
-  at: Triple,
-  radius: number,
-  length: number,
-  color: PaletteColor,
-  { out, back }: WingPlacing,
-): Piece[] {
-  return bothSides((side, x) => {
-    const wing = drop(radius, length, 0.18)
-      .rotateX(Math.PI)
-      .translate(0, length, 0)
-      .rotateZ((-x * out * Math.PI) / 180);
-    return [
-      piece(
-        `wing_${side}`,
-        placed(wing, x < 0 ? mirrored(at) : at, { turn: [-back, 0, 0] }),
-        color,
-      ),
-    ];
-  });
-}
-
-/** Two feelers with a knob at the end, which lean outwards by some degrees. */
-function feelers(
-  at: Triple,
-  length: number,
-  lean: number,
-  color: PaletteColor,
-  knob: PaletteColor = color,
-): Piece[] {
-  return bothSides((_, x) => {
-    const place = (part: Piece): Piece => ({
-      ...part,
-      geometry: placed(part.geometry, x < 0 ? mirrored(at) : at, {
-        turn: [0, 0, x * -lean],
-      }),
-    });
-    return [
-      place(piece("head", tube(0.022, 0.018, length, 4), color)),
-      place(piece("head", ball(0, [0.05, 0.05, 0.05], [0, length, 0]), knob)),
-    ];
-  });
-}
-
-/** Balls of one size and colour at these points, for spots and the like. */
-function spots(
-  bone: string,
-  color: PaletteColor,
-  radii: Triple,
-  points: readonly Triple[],
-): Piece[] {
-  return points.map((point) => piece(bone, ball(0, radii, point), color));
-}
-
-/** The points and the ones on the other side of the critter. */
-function onBothSides(...points: readonly Triple[]): Triple[] {
-  return points.flatMap((point) => [mirrored(point), point]);
-}
+import {
+  feelers,
+  feet,
+  onBothSides,
+  spots,
+  unriggedCharacter,
+  wings,
+} from "./unrigged";
 
 /** The whites of the eyes of a dark face. The point is that of the right one. */
 function eyeWhites(at: Triple, radii: Triple): Piece[] {
@@ -199,17 +44,10 @@ function eyeWhites(at: Triple, radii: Triple): Piece[] {
   ]);
 }
 
-/** The feet of a critter with two. The point is the middle of the right one. */
-function feet(at: Triple, radii: Triple, color: PaletteColor): Piece[] {
-  return bothSides((side, x) => [
-    piece(`foot_${side}`, ball(0, radii, x < 0 ? mirrored(at) : at), color),
-  ]);
-}
-
 const FIREFLY_EYES: Triple = [0.1, 0.63, 0.335];
 const FIREFLY_WING: Triple = [0.08, 0.72, -0.02];
 
-export const FIREFLY = wildCritter(
+export const FIREFLY = unriggedCharacter(
   "firefly",
   {
     eyes: FIREFLY_EYES,
@@ -249,7 +87,7 @@ export const FIREFLY = wildCritter(
 
 const FROG_EYES: Triple = [0.19, 0.6, 0.18];
 
-export const FROG = wildCritter(
+export const FROG = unriggedCharacter(
   "frog",
   { eyes: FROG_EYES, neck: [0, 0.25, 0], foot: [0.34, 0, 0.05] },
   () => [
@@ -291,7 +129,7 @@ export const FROG = wildCritter(
 
 const SNAIL_EYES: Triple = [0.13, 0.7, 0.44];
 
-export const SNAIL = wildCritter(
+export const SNAIL = unriggedCharacter(
   "snail",
   { eyes: SNAIL_EYES, neck: [0, 0.2, 0.25] },
   () => [
@@ -347,7 +185,7 @@ export const SNAIL = wildCritter(
 const BIRD_EYES: Triple = [0.13, 0.57, 0.28];
 const BIRD_WING: Triple = [0.27, 0.48, -0.04];
 
-export const BIRD = wildCritter(
+export const BIRD = unriggedCharacter(
   "bird",
   { eyes: BIRD_EYES, neck: [0, 0.4, 0], foot: [0.1, 0, 0.06], wing: BIRD_WING },
   () => [
@@ -401,7 +239,7 @@ export const BIRD = wildCritter(
 
 const SQUIRREL_EYES: Triple = [0.16, 0.87, 0.29];
 
-export const SQUIRREL = wildCritter(
+export const SQUIRREL = unriggedCharacter(
   "squirrel",
   { eyes: SQUIRREL_EYES, neck: [0, 0.55, 0], foot: [0.14, 0, 0.1] },
   () => [
@@ -466,7 +304,7 @@ export const SQUIRREL = wildCritter(
 const BUTTERFLY_EYES: Triple = [0.075, 0.55, 0.36];
 const BUTTERFLY_WING: Triple = [0.05, 0.52, 0.02];
 
-export const BUTTERFLY = wildCritter(
+export const BUTTERFLY = unriggedCharacter(
   "butterfly",
   {
     eyes: BUTTERFLY_EYES,
@@ -518,7 +356,7 @@ export const BUTTERFLY = wildCritter(
 
 const LADYBUG_EYES: Triple = [0.09, 0.33, 0.55];
 
-export const LADYBUG = wildCritter(
+export const LADYBUG = unriggedCharacter(
   "ladybug",
   { eyes: LADYBUG_EYES, neck: [0, 0.2, 0.3], foot: [0.28, 0, 0] },
   () => [
@@ -569,7 +407,7 @@ export const LADYBUG = wildCritter(
 const DRAGONFLY_EYES: Triple = [0.1, 0.55, 0.47];
 const DRAGONFLY_WING: Triple = [0.05, 0.55, 0.05];
 
-export const DRAGONFLY = wildCritter(
+export const DRAGONFLY = unriggedCharacter(
   "dragonfly",
   {
     eyes: DRAGONFLY_EYES,
@@ -615,7 +453,7 @@ export const DRAGONFLY = wildCritter(
 
 const CATERPILLAR_EYES: Triple = [0.11, 0.38, 0.55];
 
-export const CATERPILLAR = wildCritter(
+export const CATERPILLAR = unriggedCharacter(
   "caterpillar",
   { eyes: CATERPILLAR_EYES, neck: [0, 0.2, 0.3], foot: [0.12, 0, 0] },
   () => [
@@ -673,7 +511,7 @@ export const CATERPILLAR = wildCritter(
 
 const FAWN_EYES: Triple = [0.14, 0.98, 0.51];
 
-export const FAWN = wildCritter(
+export const FAWN = unriggedCharacter(
   "fawn",
   { eyes: FAWN_EYES, neck: [0, 0.65, 0.2], foot: [0.14, 0, 0] },
   () => [
@@ -739,7 +577,7 @@ const RACCOON_EYES: Triple = [0.15, 0.83, 0.33];
 /** The raccoon's tail from its foot to its tip, as widths of its bands. */
 const RACCOON_TAIL = [0.09, 0.15, 0.18, 0.17, 0.12] as const;
 
-export const RACCOON = wildCritter(
+export const RACCOON = unriggedCharacter(
   "raccoon",
   { eyes: RACCOON_EYES, neck: [0, 0.55, 0], foot: [0.15, 0, 0.1] },
   () => [
@@ -804,7 +642,7 @@ export const RACCOON = wildCritter(
 
 const TURTLE_EYES: Triple = [0.09, 0.38, 0.62];
 
-export const TURTLE = wildCritter(
+export const TURTLE = unriggedCharacter(
   "turtle",
   { eyes: TURTLE_EYES, neck: [0, 0.25, 0.3], foot: [0.3, 0, 0] },
   () => [
@@ -864,7 +702,7 @@ export const TURTLE = wildCritter(
 
 const SEAL_EYES: Triple = [0.14, 0.86, 0.42];
 
-export const SEAL = wildCritter(
+export const SEAL = unriggedCharacter(
   "seal",
   { eyes: SEAL_EYES, neck: [0, 0.5, 0.1], foot: [0.36, 0, 0.2] },
   () => [
@@ -921,7 +759,7 @@ export const SEAL = wildCritter(
 const BAT_EYES: Triple = [0.08, 0.66, 0.24];
 const BAT_WING: Triple = [0.1, 0.52, -0.05];
 
-export const BAT = wildCritter(
+export const BAT = unriggedCharacter(
   "bat",
   {
     eyes: BAT_EYES,
@@ -996,7 +834,7 @@ export const BAT = wildCritter(
 
 const MOLE_EYES: Triple = [0.11, 0.42, 0.42];
 
-export const MOLE = wildCritter(
+export const MOLE = unriggedCharacter(
   "mole",
   { eyes: MOLE_EYES, neck: [0, 0.2, 0.1], foot: [0.3, 0, 0.3] },
   () => [
