@@ -4,6 +4,7 @@ import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera, type FollowCamera } from "../render/followCamera";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
+import { type Drop, parsePotDrops } from "../rules/combat/drops";
 import type { TimeOfDay } from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
@@ -24,6 +25,7 @@ import {
   trackerRows,
 } from "../rules/ui/tracker";
 import { toWorld } from "../rules/world/space";
+import { createBackpackView } from "../ui/backpackView";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createDialogueView } from "../ui/dialogueView";
 import { createFadeView } from "../ui/fadeView";
@@ -40,6 +42,7 @@ import {
   type ActorsOptions,
   createActors,
 } from "./actors";
+import { createBackpack } from "./backpack";
 import { createCelebrator } from "./celebrate";
 import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
@@ -106,6 +109,7 @@ try {
           saving,
           dialogues,
           itemCatalog,
+          potDrops,
           loader,
           settings,
         });
@@ -118,10 +122,11 @@ try {
 
   // Of the whole game, not only of the first map, and before the slot is
   // opened: whether its session can be played on depends on them.
-  const [quests, itemCatalog, { dialogues }] = await Promise.all([
+  const [quests, itemCatalog, { dialogues }, potDrops] = await Promise.all([
     loadQuests(loader),
     loadItemCatalog(loader),
     loadTalkContent(loader, villagersWithDialogue(loader), settings.lang),
+    loader.loadJson("data/pots.json").then(parsePotDrops),
   ]);
   const restore = (state: unknown) =>
     restoreSession(quests, itemCatalog, state, timeOfDay);
@@ -138,7 +143,12 @@ try {
   saving.useSession(() => session.snapshot());
   session.onSavePoint(() => saving.markDirty());
 
-  const stage = await loadStage(loader, saving.start.map, itemCatalog);
+  const stage = await loadStage(
+    loader,
+    saving.start.map,
+    itemCatalog,
+    potDrops,
+  );
   startScreen.setReady();
   startTimer.ready(performance.now());
 } catch (error) {
@@ -163,6 +173,8 @@ interface Game {
   /** Those of the villagers on every map. */
   readonly dialogues: ReadonlyMap<string, Dialogue>;
   readonly itemCatalog: ItemCatalog;
+  /** What the pots can leave, on every map. */
+  readonly potDrops: readonly Drop[];
   readonly loader: AssetLoader<Texture, unknown>;
   readonly settings: Settings;
 }
@@ -190,6 +202,7 @@ function playGame({
   saving,
   dialogues,
   itemCatalog,
+  potDrops,
   loader,
   settings,
 }: Game) {
@@ -210,7 +223,10 @@ function playGame({
       ...arrival,
       demoWalk: settings.demoWalk,
       items,
+      potDrops,
     });
+    // The fox comes first.
+    stage.models[0].setHat(session.hat());
 
     const followCamera = createFollowCamera(map);
     followCamera.resize(window.innerWidth, window.innerHeight);
@@ -252,7 +268,7 @@ function playGame({
   fitToWindow();
 
   const travel = createTravel<Stage>({
-    load: (mapName) => loadStage(loader, mapName, itemCatalog),
+    load: (mapName) => loadStage(loader, mapName, itemCatalog, potDrops),
     enter(stage, mapName, spawn) {
       const left = visit;
       visit = visitMap(mapName, stage, { entrance: spawn, awaitRelease: true });
@@ -293,6 +309,21 @@ function playGame({
     url: loader.url,
     rng: Math.random,
     screens,
+  });
+  const backpack = createBackpack({
+    session,
+    catalog: itemCatalog,
+    lang: settings.lang,
+    t,
+    screens,
+    view: createBackpackView({
+      url: loader.url,
+      t,
+      onTile: (id) => backpack.tap(id),
+      onClose: () => backpack.close(),
+    }),
+    // The fox comes first.
+    onHat: (id) => visit.stage.models[0].setHat(id),
   });
   /** Whom the camera looks at: the villager who talks, otherwise the critter. */
   function cameraSubject() {
@@ -422,8 +453,11 @@ function playGame({
         dtSeconds: undrawnSeconds,
       }),
     );
+    stage.itemSprites.update(items.shown, actors.leftByPot, undrawnSeconds);
     undrawnSeconds = 0;
-    stage.itemSprites.update(items.shown);
+    if (stage.showPots(actors.potStands)) {
+      renderer.renderShadowsNextFrame();
+    }
     showQuests();
     // Both are worked out before either is shown: a change to the page between
     // them would make the browser lay it out twice.
@@ -462,8 +496,9 @@ function playGame({
       // its first line.
       talker.update(TICK_SECONDS, asked);
       const talkTo = visit.actors.update(TICK_SECONDS, commands);
-      // A walk goes on behind a celebration, but no conversation opens over it.
-      if (talkTo !== undefined && !celebrator.isOpen()) {
+      // A walk goes on behind a celebration and the backpack, but no conversation
+      // opens over them.
+      if (talkTo !== undefined && !celebrator.isOpen() && !backpack.isOpen()) {
         talker.talkTo(talkTo);
       }
       try {
@@ -479,6 +514,8 @@ function playGame({
       }
       // After everything that can complete a quest or close a screen.
       celebrator.update(TICK_SECONDS, asked);
+      // Last, so that it opens over neither a conversation nor a celebration.
+      backpack.update(commands.backpack);
       undrawnSeconds += TICK_SECONDS;
       visit.followCamera.setTarget(toWorld(cameraSubject().pos));
       visit.followCamera.update(TICK_SECONDS);

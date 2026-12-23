@@ -1,5 +1,6 @@
 import type { TimeOfDay } from "../critter/species";
 import type { Catalog } from "../inventory/catalog";
+import { Inventory } from "../inventory/inventory";
 import type { Quest, Reward } from "../quest/definition";
 import type { Change, Entry, QuestLog } from "../quest/log";
 import { restoreQuestLog, snapshot } from "../quest/state";
@@ -32,7 +33,7 @@ const KEY_ITEM = "key";
 
 /**
  * One playthrough: the quest log, the items and weapons the player holds, the
- * hat worn, the unlocked stickers, the companion, and what changed in the world:
+ * weapon chosen, the hat worn, the unlocked stickers, the companion, and what changed in the world:
  * the map items picked up, the puzzles solved, the key doors opened, the
  * brambles cut and the stickers on the walls.
  */
@@ -155,9 +156,16 @@ export interface Session extends TalkState {
   setCompanion(species: string): void;
   /** Sends the companion home. It is a save point only if there was one. */
   clearCompanion(): void;
-  /** The ids of the weapons the player has, in the order they were given. */
+  /**
+   * The ids of the weapons the player was given, in the order they were given.
+   * The Stick, which is owned from the start, is among them only if it was
+   * given.
+   */
   weapons(): string[];
-  /** Gives the player the weapon. It is a save point only when it is new. */
+  /**
+   * Gives the player the weapon. A new one ends the choice made with equip, so
+   * that it is used at once. It is a save point only when it is new.
+   */
   grantWeapon(id: string): void;
   /**
    * Puts the hat on the critter, in place of the one it wears. Throws, and
@@ -172,6 +180,18 @@ export interface Session extends TalkState {
   takeOffHat(): void;
   /** The item id of the worn hat; undefined for none. */
   hat(): string | undefined;
+  /**
+   * Chooses the weapon to use, in place of any chosen before. Throws an
+   * InventoryError ("not-owned"), and changes nothing, for a weapon the player
+   * does not own; the Stick is always owned. It is a save point only when the
+   * choice changes.
+   */
+  equip(id: string): void;
+  /**
+   * What the player carries. Read it only: a change made on it directly is not
+   * counted by any quest and tells of no save point.
+   */
+  inventory(): Inventory;
   /**
    * Has listener told about every move of a quest from now on, after the
    * listeners added before it. When it hears that a quest is completed, the
@@ -217,8 +237,8 @@ export function createSession(
  * counts, and an empty one leaves the slot empty. A quest that is not among the
  * quests is dropped. Throws for what the game data cannot hold: an unknown quest
  * status, a quest step or count out of range, an item the catalog does not know,
- * a negative item count, a worn hat that is not a held hat and a field of the
- * wrong JSON type. timeOfDay is as in createSession.
+ * a negative item count, a worn hat that is not a held hat, a chosen weapon
+ * that is not owned and a field of the wrong JSON type. timeOfDay is as in createSession.
  */
 export function restoreSession(
   quests: readonly Quest[],
@@ -234,7 +254,8 @@ export function restoreSession(
 
 /**
  * The session that starts with the log and with what start holds; what start
- * leaves out is empty. Throws for a worn hat that is not a held hat.
+ * leaves out is empty. Throws for a worn hat that is not a held hat and a
+ * chosen weapon that is not owned.
  */
 function sessionFrom(
   log: QuestLog,
@@ -242,24 +263,32 @@ function sessionFrom(
   start: Partial<SessionContents>,
   timeOfDay?: () => TimeOfDay,
 ): Session {
-  const items = new Map(start.items);
+  const inventory = new Inventory(
+    catalog,
+    Object.fromEntries(start.items ?? []),
+  );
   const picked = byId(idOf, start.picked);
   const solved = byId(puzzleIdOf, start.solved);
   const opened = byId(idOf, start.opened);
   const cut = byId(idOf, start.cut);
   const decor = new Map<string, WallSticker>();
-  const stickers = new Set(start.stickers);
-  const weapons = new Set(start.weapons);
+  for (const id of start.stickers ?? []) {
+    inventory.unlockSticker(id);
+  }
+  for (const id of start.weapons ?? []) {
+    inventory.grantWeapon(id);
+  }
+  if (start.companion !== undefined) {
+    inventory.setCompanion(start.companion);
+  }
   let species: ReadonlySet<string> = new Set();
-  let companion = start.companion;
-  let hat: string | undefined;
   const listeners: ((change: Change) => void)[] = [];
   const saveListeners: (() => void)[] = [];
 
-  const itemCount = (id: string) => items.get(id) ?? 0;
+  const itemCount = (id: string) => inventory.count(id);
 
   function addItem(id: string): void {
-    items.set(id, itemCount(id) + 1);
+    inventory.add(id, 1);
   }
 
   /**
@@ -267,14 +296,10 @@ function sessionFrom(
    * worn hat comes off with the last one, so that it is always a held one.
    */
   function takeItems(id: string, count: number): boolean {
-    const left = itemCount(id) - count;
-    if (left < 0) {
+    if (!inventory.has(id, count)) {
       return false;
     }
-    items.set(id, left);
-    if (left === 0 && hat === id) {
-      hat = undefined;
-    }
+    inventory.remove(id, count);
     return true;
   }
 
@@ -308,7 +333,7 @@ function sessionFrom(
       addItem(item);
     }
     if (sticker) {
-      stickers.add(sticker);
+      inventory.unlockSticker(sticker);
     }
   }
 
@@ -359,7 +384,7 @@ function sessionFrom(
     if (itemCount(itemId) < 1) {
       throw new Error(`hat "${itemId}": not held`);
     }
-    hat = itemId;
+    inventory.wear(itemId);
   }
 
   for (const { slot, sticker } of start.decor ?? []) {
@@ -367,6 +392,9 @@ function sessionFrom(
   }
   if (start.hat !== undefined) {
     putOn(start.hat);
+  }
+  if (start.weapon !== undefined) {
+    inventory.equip(start.weapon);
   }
 
   return {
@@ -378,7 +406,7 @@ function sessionFrom(
       savePoint();
       report(changes);
     },
-    companion: () => companion,
+    companion: () => inventory.companion(),
     itemCount,
     collect(key, itemId) {
       const what = `item "${itemId}" from map "${key.map}" object ${key.objectId}`;
@@ -410,7 +438,7 @@ function sessionFrom(
         log.handle({
           kind: "talked_to",
           id: npc,
-          companion,
+          companion: inventory.companion(),
           time: timeOfDay?.(),
         }),
       );
@@ -452,7 +480,7 @@ function sessionFrom(
     },
     brambleCut: (key) => cut.has(idOf(key)),
     decorate(slot, sticker) {
-      if (sticker !== "" && !stickers.has(sticker)) {
+      if (sticker !== "" && !inventory.hasSticker(sticker)) {
         throw new Error(
           `sticker "${sticker}" on map "${slot.map}" object ${slot.objectId}: not unlocked`,
         );
@@ -465,23 +493,21 @@ function sessionFrom(
     },
     decoration: (slot) => decor.get(idOf(slot))?.sticker,
     questEntries: () => log.entries(),
-    stickers: () => [...stickers],
+    stickers: () => inventory.stickers(),
     unlockSticker(id) {
-      if (stickers.has(id)) {
+      if (!inventory.unlockSticker(id)) {
         return false;
       }
-      stickers.add(id);
       savePoint();
       return true;
     },
     befriend(sticker, rewards, weapon) {
-      const isNew = !stickers.has(sticker);
+      const isNew = inventory.unlockSticker(sticker);
       if (isNew) {
-        stickers.add(sticker);
         const known = rewards.filter((id) => catalog.item(id));
         known.forEach(addItem);
         if (weapon) {
-          weapons.add(weapon);
+          inventory.grantWeapon(weapon);
         }
         known.forEach(countCollected);
         savePoint();
@@ -496,45 +522,53 @@ function sessionFrom(
       if (!species.has(id)) {
         throw new Error(`companion "${id}": not a critter species`);
       }
-      if (!stickers.has(id)) {
+      if (!inventory.hasSticker(id)) {
         throw new Error(`companion "${id}": not befriended`);
       }
-      if (companion === id) {
+      if (inventory.companion() === id) {
         return;
       }
-      companion = id;
+      inventory.setCompanion(id);
       savePoint();
     },
     clearCompanion() {
-      if (companion === undefined) {
+      if (inventory.companion() === undefined) {
         return;
       }
-      companion = undefined;
+      inventory.clearCompanion();
       savePoint();
     },
-    weapons: () => [...weapons],
+    weapons: () => inventory.weapons(),
     grantWeapon(id) {
-      if (weapons.has(id)) {
+      if (inventory.weapons().includes(id)) {
         return;
       }
-      weapons.add(id);
+      inventory.grantWeapon(id);
       savePoint();
     },
     wearHat(itemId) {
-      if (hat === itemId) {
+      if (inventory.hat() === itemId) {
         return;
       }
       putOn(itemId);
       savePoint();
     },
     takeOffHat() {
-      if (hat === undefined) {
+      if (inventory.hat() === undefined) {
         return;
       }
-      hat = undefined;
+      inventory.takeOffHat();
       savePoint();
     },
-    hat: () => hat,
+    hat: () => inventory.hat(),
+    equip(id) {
+      if (inventory.chosenWeapon() === id) {
+        return;
+      }
+      inventory.equip(id);
+      savePoint();
+    },
+    inventory: () => inventory,
     onChange(listener) {
       listeners.push(listener);
     },
@@ -543,11 +577,12 @@ function sessionFrom(
     },
     snapshot: () =>
       toSessionState(snapshot(log), {
-        items,
-        stickers,
-        companion,
-        weapons,
-        hat,
+        items: inventory.items().map(({ item, count }) => [item.id, count]),
+        stickers: inventory.stickers(),
+        companion: inventory.companion(),
+        weapons: inventory.weapons(),
+        weapon: inventory.chosenWeapon(),
+        hat: inventory.hat(),
         picked: picked.values(),
         solved: solved.values(),
         opened: opened.values(),

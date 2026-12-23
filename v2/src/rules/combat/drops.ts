@@ -1,5 +1,8 @@
 import { Fields } from "../content/fields";
 
+/** The drop that is no item: it is used up when the critter picks it up. */
+export const HEART = "heart";
+
 /** One thing an enemy or a pot may leave behind. */
 export interface Drop {
   /** The id of what drops, such as "heart" or "berry". */
