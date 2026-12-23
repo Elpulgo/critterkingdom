@@ -1,16 +1,17 @@
 # Critter Kingdom v2
 
 A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
-[three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). For
-now the game opens with one [start button](#the-start-button), and no title screen.
-After the press it shows a map as a lit [3D world](#the-3d-world), with
+[three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). The game opens
+on a [title](#the-title), where you go on with your critter or make a new one. Then it
+shows a map as a lit [3D world](#the-3d-world), with
 [your critter and the map's villagers](#characters) in it and a [HUD](#the-ui-layer)
-over it. You [walk around](#controls) as the critter of your [save](#saves), or as the
-fox in a new game, [travel](#travel) to other maps and [talk](#talking) to the
-villagers, who wander about by themselves. Three [quests](#quests) can be played from
-beginning to end. You pick up items, lift [pots](#pots), and wear and use what is in
-your [backpack](#the-backpack). The game saves on the way, and continues from there when
-you open it again.
+over it. You [walk around](#controls), [travel](#travel) to other maps and
+[talk](#talking) to the villagers, who wander about by themselves. Three
+[quests](#quests) can be played from beginning to end. You pick up items, lift
+[pots](#pots), wear and use what is in your [backpack](#the-backpack), and hang
+[stickers on the walls](#stickers-on-the-walls) of your house. The game saves on the way,
+and continues from there when you open it again.
+
 Four pages for developers stand beside the game: the [test page](#the-test-page) shows
 the asset loader at work, the [memory test page](#the-memory-test-page) checks that
 leaving a map frees its GPU memory, the
@@ -55,33 +56,86 @@ reload it yourself.
 
 To put a build where a tablet can open it, see [Preview build](#preview-build).
 
-## The start button
+## The title
 
-The game waits behind one button in the middle of the page, "Spela!" or, with
-[`?lang=en`](#settings-in-the-url), "Play!". It always shows, whatever the settings in
-the URL and also when there is a [save](#saves).
+The game opens on its title, over the village, seen from a camera that slowly drifts. You
+use it with a finger, the mouse, or Tab and then Enter or Space. A gamepad does nothing
+here.
 
-- **Before the press** the game loads the texts, the quests, what the villagers say, the
-  items and what [pots](#pots) can leave behind. Then it reads the save, and loads and
-  builds the map with its characters. The button shows once its own text is there. It is
-  pale and cannot be pressed until the rest is there too. The world is not drawn, no rules
-  run and the game is not saved.
+**The first screen** has:
+
+- **Continue**, the big button with the name of your critter. It goes on with the game
+  that was played last or, if that one cannot be opened, with the first slot that can. It
+  is not there when no slot has a game.
+- **The three [save slots](#saves).** One with a game shows the critter's name and goes on
+  with that game. An empty one says "Nytt spel", in English "New game", and starts a new
+  critter. One whose save [cannot be read](#when-saving-goes-wrong) says "Kan inte öppnas",
+  "Cannot be opened", and cannot be pressed.
+- **A gear** that opens the [settings](#the-settings-screen).
+
+**A new critter** takes three steps. The critter stands in the village behind them, in the
+species and colour that are picked. An arrow at the right goes on, and one at the top goes
+back without forgetting the choices.
+
+1. **Who are you?** Twelve species: the fox, the bunny, the hedgehog, the horse, the pony,
+   three dolls and four little monsters.
+2. **Which colour?** The species' own colour, or grey, pink or yellow.
+3. **What is your name?** One of eight names, or one you type, of at most 12 letters. A tap
+   on a name, or on "Spela!" beside the text field, starts the game. An empty field gives
+   the name Pip.
+
+The new critter is not saved before that last tap, which writes it to its slot. The game
+then opens in the village and asks for the [age preset](#the-age-preset).
+
+**Loading.** The page stays empty until the title can be used. Until then it loads what
+the whole game needs, which is the texts, the quests, what the villagers say, the items,
+the species and what [pots](#pots) can leave behind, and also the village and every
+playable critter for the picture. The map you play on is loaded after you choose a game,
+and the last picture of the title stays until it is there. If loading fails, an
+[error message](#missing-or-broken-assets) shows.
+
+[The title's scene](#the-titles-scene) and [the title's view](#the-titles-view) say how it
+is made.
+
+### The start button
+
+With [`?title=0`](#settings-in-the-url) there is no title. The game waits behind one
+button in the middle of the page instead, "Spela!" or, in English, "Play!". It opens the
+slot that was played last, or else slot 1, and plays the fox when that slot has no
+critter. This is for measuring and for trying things out.
+
+- **Before the press** the game loads everything, also the save and the map with its
+  characters. The button shows once its own text is there. It is pale and cannot be
+  pressed until the rest is there too. The world is not drawn, no rules run and the game
+  is not saved.
 - **The press** takes the button away. Only then does the game draw the world and start
   the [ticks](#ticks-and-frames).
 - **If loading fails**, an [error message](#missing-or-broken-assets) takes the button's
   place.
 
-Press it with a finger or the mouse, or with Tab and then Enter or Space. A gamepad
-cannot press it.
+Press it in the same ways as the buttons of the title.
 
-Loading and drawing are kept apart so that each can be timed: the
-[debug overlay](#the-debug-overlay) shows both times.
+### The start times
 
-| Where                                            | What it does                                                         |
-| ------------------------------------------------ | -------------------------------------------------------------------- |
-| [`src/ui/startScreen.ts`](src/ui/startScreen.ts) | Makes the [screen](#screens) with the button                         |
-| [`src/app/startTimer.ts`](src/app/startTimer.ts) | Works out the two times                                              |
-| [`src/app/main.ts`](src/app/main.ts)             | Loads, calls `setReady()`, and calls `playGame()` when it is pressed |
+The [debug overlay](#the-debug-overlay) shows how long the start took, as two times.
+Neither includes the time that the player took to choose or to press. They do not mean the
+same with and without the title, so compare only starts of the same kind:
+
+| Time          | With the title                                                                      | With `?title=0`                                                                 |
+| ------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `ready`       | From opening the page until the title shows                                         | From opening the page until the button can be pressed, with the map loaded      |
+| `first frame` | From choosing a game until its first frame is drawn, so it includes loading the map | From the press until the first frame is drawn, with nothing left to load for it |
+
+### The code for the start
+
+| Where                                                  | What it does                                                                     |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| [`src/rules/title/title.ts`](src/rules/title/title.ts) | The rules of the title: its screens, what each button does and what is saved     |
+| [`src/app/titleFlow.ts`](src/app/titleFlow.ts)         | Loads the title's scene, passes on the taps, and opens the chosen game           |
+| [`src/ui/titleView.ts`](src/ui/titleView.ts)           | Makes the [screen](#screens) of the title                                        |
+| [`src/ui/startScreen.ts`](src/ui/startScreen.ts)       | Makes the [screen](#screens) with the start button                               |
+| [`src/app/startTimer.ts`](src/app/startTimer.ts)       | Works out the two times                                                          |
+| [`src/app/main.ts`](src/app/main.ts)                   | Shows the title or the start button, and calls `playGame()` with the chosen game |
 
 ## Settings in the URL
 
@@ -91,22 +145,22 @@ too.
 
 | Setting            | What it does                                                                                                                                                                  |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `?map=woods`       | Opens `maps/woods.tmj` instead of the saved map, or the village without a save                                                                                                |
+| `?title=0`         | Skips the [title](#the-title): the game waits behind the [start button](#the-start-button) and opens the slot that was played last. Any other value shows the title           |
+| `?map=woods`       | Opens `maps/woods.tmj` instead of the saved map, or of the village in a new game                                                                                              |
 | `?debug`           | Shows the [debug overlay](#the-debug-overlay); `?debug=0` leaves it off                                                                                                       |
-| `?demo=walk`       | Makes the fox walk a loop around where it starts, and no control but the backpack and the gear works; any other value does nothing                                            |
+| `?demo=walk`       | Makes the critter walk a loop around where it starts, and no control but the backpack and the gear works; any other value does nothing                                        |
 | `?lang=en`         | Shows the game's texts in English, and `?lang=sv` in Swedish; anything else gives the language in the [device settings](#saves), or else Swedish                              |
 | `?dpr=2`           | Caps the pixel ratio at 2 instead of at the cap in the [preferences](#preferences)                                                                                            |
 | `?pad`             | Turns on the [joystick](#the-joystick), and `?pad=0` turns it off, whatever the [preferences](#preferences) say; Little Explorer [turns it off](#the-age-preset) all the same |
 | `?preset=explorer` | Plays on that [age preset](#the-age-preset) without asking, and `?preset=little-explorer` on the other; any other value plays as Explorer, and an empty one counts as none    |
 | `?arrow=0`         | Turns off the [guide arrow](#the-guide-arrow), and `?arrow` turns it on, whatever the [age preset](#the-age-preset) says                                                      |
 
-`?map=` takes the name of a file in `../assets/maps`, without `.tmj`. The fox starts
+`?map=` takes the name of a file in `../assets/maps`, without `.tmj`. The critter starts
 at that map's default spawn, with the quests and items of the save. The game still
-[saves](#saves), so it continues on that map when you open it without `?map=` later. A
-name with anything but a-z, 0-9 and \_ in it is ignored: the game opens the saved map, or
-the village without a save.
-If there is no map with the name, the page shows an error message instead of the
-game.
+[saves](#saves), so it continues on that map when you open it without `?map=` later. It
+does not skip the title, and the map opens for whichever game is chosen there. A name with
+anything but a-z, 0-9 and \_ in it is ignored, as if `?map=` was not there. If there is no
+map with the name, the page shows an error message instead of the game.
 
 The pixel ratio is how many pixels the game draws per CSS pixel, in each
 direction. It is the screen's own ratio, but never more than the cap. `?dpr=`
@@ -172,15 +226,15 @@ yet:
 - **A flag for each language**, Swedish and English.
 
 A switch or a cap changes the [preferences](#preferences) at once. A flag stores the
-language in the [device settings](#saves), saves the game that is running and loads the page
-again, because all texts are loaded in one language at the start. It takes `?lang=` out of
-the address, which would win over the choice. When the browser cannot store the language,
-the page is not loaded again and the console shows a warning.
+language in the [device settings](#saves), saves the game that is running and loads the
+page again, because all texts are loaded in one language at the start. It takes `?lang=`
+out of the address, which would win over the choice. When the browser cannot store the
+language, the page is not loaded again and the console shows a warning.
 
 The close button, Esc and a tap outside the panel close it. Unlike the buttons of the HUD
-that press paw and backpack, the gear and the buttons here wait for the click: the click that
-ends a tap would otherwise press what has come under the finger. So the gear on the HUD may
-not react while another finger is held on the ground.
+that press paw and backpack, the gear and the buttons here wait for the click: the click
+that ends a tap would otherwise press what has come under the finger. So the gear on the
+HUD may not react while another finger is held on the ground.
 
 | Where                                                    | What it does                                                 |
 | -------------------------------------------------------- | ------------------------------------------------------------ |
@@ -190,19 +244,19 @@ not react while another finger is held on the ground.
 
 ### The debug overlay
 
-With `?debug` the overlay shows from the press on the [start button](#the-start-button)
-on. It lies on top of the petals of the [HUD](#the-hud), and its text changes at most
-twice a second.
+With `?debug` the overlay shows once a game is chosen on the [title](#the-title), or after
+the press on the [start button](#the-start-button). It lies on top of the petals of the
+[HUD](#the-hud), and its text changes at most twice a second.
 
-| Line                      | What it shows                                                                                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `FPS`, `Frame time`       | The frame rate and the frame time, as averages over the last half second                                                                         |
-| `Start`                   | `ready`: from opening the page until the title or the start button could be used. `first frame`: from the choice until the first frame was drawn |
-| `Download`                | The size of the page and all files it has requested so far, compressed as they were sent, and how many they are. Cached files count too          |
-| `JS heap`                 | The memory that JavaScript uses, or `n/a` in a browser that does not tell it, such as Safari                                                     |
-| `Draw calls`, `Triangles` | Those of the last frame                                                                                                                          |
-| `Textures`, `Geometries`  | How many are on the GPU                                                                                                                          |
-| `Input`                   | What the player asks for                                                                                                                         |
+| Line                      | What it shows                                                                                                                           |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `FPS`, `Frame time`       | The frame rate and the frame time, as averages over the last half second                                                                |
+| `Start`                   | The two [start times](#the-start-times)                                                                                                 |
+| `Download`                | The size of the page and all files it has requested so far, compressed as they were sent, and how many they are. Cached files count too |
+| `JS heap`                 | The memory that JavaScript uses, or `n/a` in a browser that does not tell it, such as Safari                                            |
+| `Draw calls`, `Triangles` | Those of the last frame                                                                                                                 |
+| `Textures`, `Geometries`  | How many are on the GPU                                                                                                                 |
+| `Input`                   | What the player asks for                                                                                                                |
 
 `Download` grows for a while after the start and after [travelling](#travel), because the
 maps next to the open one load in the background.
@@ -240,14 +294,15 @@ yet: the critter only stands still for a quarter of a second. **Backpack** opens
 [backpack](#the-backpack). With [`?debug`](#settings-in-the-url) the debug overlay counts
 the presses of both.
 
-Tapping a villager walks the fox straight up to it, and the two start to talk when the fox
-gets there. A tapped item is picked up, a tapped pot is lifted and a tapped wall slot
-opens the sticker picker in the same way; the fox also picks up every item it walks over,
-and whatever a [pot](#pots) left behind. The items of a [quest](#quests) are only there
-while the quest is active. If a wall stops the fox on the way, nothing happens. Critters
-can be tapped in the rules too, but the game has none of them on the map yet: `tapTargets`
-in [`src/app/actors.ts`](src/app/actors.ts) holds only the villagers, the pots, the items
-and the wall slots. A tapped enemy counts as the ground under the tap until #137.
+Tapping a villager walks the critter straight up to it, and the two start to talk when the
+critter gets there. A tapped item is picked up, a tapped pot is lifted and a tapped wall
+slot opens the sticker picker in the same way; the critter also picks up every item it
+walks over, and whatever a [pot](#pots) left behind. The items of a [quest](#quests) are
+only there while the quest is active. If a wall stops the critter on the way, nothing
+happens. Critters can be tapped in the rules too, but the game has none of them on the map
+yet: `tapTargets` in [`src/app/actors.ts`](src/app/actors.ts) holds only the villagers,
+the pots, the items and the wall slots. A tapped enemy counts as the ground under the tap
+until #137.
 
 ### Which device wins
 
@@ -301,35 +356,35 @@ another one is held on the ground.
 
 ## Travel
 
-The fox travels to another map by walking into a **warp**, such as the door of the house
-or the path out of the village. A warp is a rectangle on the map that names the map it
-leads to and the spawn to arrive on; the [Maps](../README.md#maps) section of the root
+The critter travels to another map by walking into a **warp**, such as the door of the
+house or the path out of the village. A warp is a rectangle on the map that names the map
+it leads to and the spawn to arrive on; the [Maps](../README.md#maps) section of the root
 README says how to make one.
 
-1. **Leaving.** On the [tick](#ticks-and-frames) that the fox's feet are in a warp, the
-   next map starts to load. The fox stops, and the world gets no commands until the fox
-   has arrived. The picture fades to cream in 0.2 seconds. The [HUD](#the-hud) stays in
-   sight, and the villagers walk on.
+1. **Leaving.** On the [tick](#ticks-and-frames) that the critter's feet are in a warp,
+   the next map starts to load. The critter stops, and the world gets no commands until
+   the critter has arrived. The picture fades to cream in 0.2 seconds. The [HUD](#the-hud)
+   stays in sight, and the villagers walk on.
 2. **Waiting.** The picture stays covered until the next map is ready, however long that
    takes. It is usually short, because the maps next to the open one are loaded ahead.
-3. **Arriving.** The fox stands on the spawn that the warp names, the map that was left is
-   [freed](#leaving-a-map), and the game [saves](#saves). The picture fades in again in
-   0.2 seconds, and the fox can already walk. A finger or mouse button held since before
-   the arrival does nothing until it is let go, so it does not walk the fox straight back.
-   Keys, a gamepad and [the joystick](#the-joystick) steer at once.
+3. **Arriving.** The critter stands on the spawn that the warp names, the map that was
+   left is [freed](#leaving-a-map), and the game [saves](#saves). The picture fades in
+   again in 0.2 seconds, and the critter can already walk. A finger or mouse button held
+   since before the arrival does nothing until it is let go, so it does not walk the
+   critter straight back. Keys, a gamepad and [the joystick](#the-joystick) steer at once.
 
 **When the spawn is blocked**, because a closed door, bramble or shallow water leaves no
-room for the fox's feet there, the fox stands next to it instead: on the nearest free
-place from which it can walk to the map's default spawn, so never shut in behind what is
-closed. This happens now on the way out of the bramble thicket, the pebble beach and the
-tree roots. Without such a place the fox stands on the default spawn.
+room for the critter's feet there, the critter stands next to it instead: on the nearest
+free place from which it can walk to the map's default spawn, so never shut in behind what
+is closed. This happens now on the way out of the bramble thicket, the pebble beach and
+the tree roots. Without such a place the critter stands on the default spawn.
 
 **When the next map cannot be entered**, because it does not load, has no spawn with that
 name or has a villager without a 3D model, the game stops for good and shows an
 [error message](#missing-or-broken-assets) that names the map.
 
-**Not every map can be reached yet.** From the village the fox can walk to the house and
-the meadow, and from the meadow to the glow cave and the woods. The tree roots, the
+**Not every map can be reached yet.** From the village the critter can walk to the house
+and the meadow, and from the meadow to the glow cave and the woods. The tree roots, the
 bramble thicket and the pebble beach, with the shell grotto behind it, lie behind brambles
 or shallow water, which stay closed until #140. The gates on the meadow, in front of the
 cave and on the bridge, are the other way around: they are always open until #140.
@@ -352,16 +407,16 @@ for the first map and again on every arrival, also when the track stays the same
 | [`src/ui/fadeView.ts`](src/ui/fadeView.ts)                         | The flat colour over the picture, under the HUD; `ui.css` gives it the colour |
 | [`src/app/stage.ts`](src/app/stage.ts)                             | Loads a map, builds what is drawn on it, and frees that with `dispose()`      |
 | [`src/rules/world/pointerWalk.ts`](src/rules/world/pointerWalk.ts) | Ignores a pointer held since before the arrival, with `awaitRelease`          |
-| [`src/app/actors.ts`](src/app/actors.ts)                           | Puts the fox on the spawn, or next to it when that is blocked                 |
+| [`src/app/actors.ts`](src/app/actors.ts)                           | Puts the critter on the spawn, or next to it when that is blocked             |
 | [`src/app/main.ts`](src/app/main.ts)                               | Connects them: runs `travel.update()` on every tick, after the actors         |
 
-What is made anew for each map is a `Visit` in `main.ts`: the stage, the fox and the
+What is made anew for each map is a `Visit` in `main.ts`: the stage, the critter and the
 villagers, the items, the camera and the place of the [guide arrow](#the-guide-arrow). The
 session, the saving, the renderer, the input and the UI last for the whole game.
 
 [`travelPlay.test.ts`](src/app/travelPlay.test.ts) walks from the village into the house
 and out to the meadow with the real map and data files, and checks the save on the way. It
-also arrives through every warp of every map, and checks that the fox can walk on from
+also arrives through every warp of every map, and checks that the critter can walk on from
 there.
 
 ## Talking
@@ -375,8 +430,8 @@ a text that types out. The conversations are v1's, from
 one within 1.5 tiles and in front of the critter. It is hidden while a screen is open.
 
 **A conversation starts** when the player presses paw while the bubble shows, or when
-the fox reaches a villager that was tapped. The camera eases to the villager, and back
-to the fox at the end. A villager without a dialogue file, or with nothing to say at
+the critter reaches a villager that was tapped. The camera eases to the villager, and back
+to the critter at the end. A villager without a dialogue file, or with nothing to say at
 the moment, opens no box; the console shows a warning.
 
 **It advances** with paw, from any device, or a tap anywhere on the screen. The first
@@ -398,9 +453,9 @@ The world gets no commands during a conversation, but it
 
 ### What is not there yet
 
-- **Companions** (#139). Nobody follows the fox, and the player cannot choose a companion.
-  Only a [save from v1](#saves-from-v1) can have one, so without such a save a line that
-  asks for a companion never shows.
+- **Companions** (#139). Nobody follows the critter, and the player cannot choose a
+  companion. Only a [save from v1](#saves-from-v1) can have one, so without such a save a
+  line that asks for a companion never shows.
 - **Night** (#140). It is always day, so a line for the night never shows.
 - **Reading aloud** (#143). There is no speaker button, and talking makes no sound.
 
@@ -444,9 +499,10 @@ Everything in this quest is on one map. The Beaver only offers it when the
 [save](#saves) has not finished it yet and has fewer than two side quests active;
 otherwise [start over](#starting-over) first.
 
-1. Open the game with `/?map=meadow&lang=en&preset=little-explorer`, which turns on the
-   guide arrow, and press "Play!". The fox starts at the left edge of the meadow, and
-   Beaver Woodcutter is near its top right corner, by the bridge.
+1. Open the game with `/?map=meadow&title=0&lang=en&preset=little-explorer`, which skips
+   the title and turns on the guide arrow, and press "Play!". The critter starts at the
+   left edge of the meadow, and Beaver Woodcutter is near its top right corner, by the
+   bridge.
 2. Talk to the Beaver and answer "Yes!". Three planks appear in the grass nearby. A row
    with 0/3 shows in the tracker, and the arrow leads to the nearest plank.
 3. Pick up the planks. After the third one the arrow leads to the Beaver. The tracker
@@ -498,7 +554,7 @@ buttons, and a tap on it goes through to the world.
 
 There is no arrow while a screen is open, or when the step has no goal on this map. The
 rules in `guide.ts` can also lead to the way out towards another map, but the arrow does
-not do that yet: `main.ts` only tells them about the map the fox is on.
+not do that yet: `main.ts` only tells them about the map the critter is on.
 As in v1, the arrow shows for Little Explorer and not for Explorer, the two
 [age presets](#the-age-preset). [`?arrow` and `?arrow=0`](#settings-in-the-url) win over
 the preset.
@@ -616,7 +672,7 @@ What a tap on a tile does:
 
 | Tile       | A tap                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------- |
-| Hat        | The fox puts it on, and takes off the one it wore. A tap on the worn hat takes it off       |
+| Hat        | The critter puts it on, and takes off the one it wore. A tap on the worn hat takes it off   |
 | Weapon     | The critter uses it from now on                                                             |
 | Other item | Nothing. A snack is not eaten, and the lantern, the boots and the like only have to be held |
 
@@ -658,7 +714,7 @@ the bosses who give the weapons with #138. Until then only a
 | [`src/ui/backpackView.ts`](src/ui/backpackView.ts)                       | Draws the screen in HTML, and takes the taps and Esc                               |
 | [`src/app/backpack.ts`](src/app/backpack.ts)                             | Opens and closes the backpack, and passes a tap on to the session                  |
 
-`main.ts` connects them, and puts the worn hat on the fox. Only the
+`main.ts` connects them, and puts the worn hat on the critter. Only the
 [session](src/rules/session/session.ts) changes the inventory, with `wearHat`,
 `takeOffHat` and `equip` for the backpack, so every change can be saved.
 
@@ -738,15 +794,15 @@ screens.hide();
 ```
 
 `show` moves the focus to the element, and `hide` gives it back to what had it before. The
-screens so far are the [start button](#the-start-button), the box in which a villager
-[talks](#talking), the [celebration](#the-celebration) of a finished quest, the
-[backpack](#the-backpack), the [settings](#the-settings-screen), the picker of the
-[age preset](#the-age-preset) and the [sticker picker](#the-sticker-picker).
+screens so far are the [title](#the-title), the [start button](#the-start-button), the box
+in which a villager [talks](#talking), the [celebration](#the-celebration) of a finished
+quest, the [backpack](#the-backpack), the [settings](#the-settings-screen), the picker of
+the [age preset](#the-age-preset) and the [sticker picker](#the-sticker-picker).
 
 #### While a screen is open
 
-This is about the screens of a running game. Behind the start button there is no world
-yet.
+This is about the screens of a running game. While the title or the start button shows, no
+game runs yet.
 
 - **The world gets no commands**: no direction, no tap, no paw and no backpack,
   from any device. `main.ts` still reads the input on every tick and passes it
@@ -765,8 +821,8 @@ yet.
   opened goes on. The picker of the [age preset](#the-age-preset) is the exception: until
   the player picks, the game loop reads the input and does nothing else.
 
-The world gets no commands while the fox is [leaving a map](#travel) either. The walk stops
-then too.
+The world gets no commands while the critter is [leaving a map](#travel) either. The walk
+stops then too.
 
 ### Colours, pictures and font
 
@@ -806,15 +862,16 @@ so below 10 FPS the game slows down instead of trying to catch up.
 
 ### Pausing
 
-The game does not run from the moment the page loads: the press on the
-[start button](#the-start-button) starts it. From then on it pauses while its page is
-hidden or does not have the focus. No frames are asked for, so no rules run and nothing
-is drawn, except that a page that is still visible is redrawn when it is resized. The
-game resumes once the page is visible and focused again, and does not catch up on the
-time in between.
+The game does not run from the moment the page loads: choosing a game on the
+[title](#the-title), or the press on the [start button](#the-start-button), starts it. The
+drifting picture behind the title has a loop of its own, which stops then. From then on it
+pauses while its page is hidden or does not have the focus. No frames are asked for, so no
+rules run and nothing is drawn, except that a page that is still visible is redrawn when
+it is resized. The game resumes once the page is visible and focused again, and does not
+catch up on the time in between.
 
 [`src/app/pause.ts`](src/app/pause.ts) does this for a list of targets. `main.ts` calls
-it after the press, and that also starts the targets for the first time. The game
+it when a game starts, and that also starts the targets for the first time. The game
 loop is the only one so far, because the game plays no sound yet. When it does,
 pass `audioPauseTarget(context)` as another target in `src/app/main.ts` to pause
 the sound too.
@@ -832,12 +889,14 @@ it again. A save holds:
   in the world.
 
 **When.** The game saves at every [save point](#save-points), and when its page is hidden,
-which includes closing the tab, reloading and switching to another tab. It does not save
-before the [start button](#the-start-button) is pressed.
+which includes closing the tab, reloading and switching to another tab. Before a game is
+chosen it saves nothing of a game. Choosing one on the [title](#the-title) writes which
+slot was played last and, for a new game, the new critter.
 
-**Which slot.** There are three slots, as in v1. The game plays the one that was
-played last, which is `lastSlot` in the device settings, or else slot 1. Starting a game on
-the title writes `lastSlot`, and until then it can come [from v1](#saves-from-v1).
+**Which slot.** There are three slots, as in v1, and the player chooses one on the
+[title](#the-title). The slot that was played last is `lastSlot` in the device settings,
+which can come [from v1](#saves-from-v1) at first. Continue on the title goes by it, and so
+does [`?title=0`](#the-start-button), which plays slot 1 when nothing was played yet.
 
 **Where it starts.** The game opens the saved map at the saved position, or the village
 when the slot has no position yet. If the critter cannot stand on the saved position, for
@@ -860,7 +919,7 @@ error message instead of the game.
 
 A save point is a moment in play after which the game saves by itself:
 
-- the fox arrives on another map; the map that the game opens on does not count
+- the critter arrives on another map; the map that the game opens on does not count
 - a quest starts, moves on or ends. Each item that a quest counts moves it on.
 - the player puts on or takes off a hat, or chooses a weapon, in the
   [backpack](#the-backpack)
@@ -893,39 +952,50 @@ The session is saved in the same JSON shape as in v1, under `progress.session`:
 
 v2 adds one key that v1 does not have: `inventory.weapon`, the weapon the player chose,
 which is left out while none is chosen. What v2 does not use yet it still reads and writes
-back, so nothing from a [v1 save](#saves-from-v1) is lost. Lists that are missing or `null` read as empty. A quest
-that no longer has a file is dropped.
+back, so nothing from a [v1 save](#saves-from-v1) is lost. Lists that are missing or
+`null` read as empty. A quest that no longer has a file is dropped.
 
 `session.snapshot()` gives this value, and `restoreSession()` makes a session that plays on
 from it. Without a saved session `main.ts` calls `createSession()`.
 
 ### Starting over
 
-There is no title screen yet to begin a new game on (#142). Open the game in a private
-window instead: it does not see the save, and forgets its own when it closes. To delete the
-save for good:
+Pick an empty slot on the [title](#the-title) to begin a new game. The other slots keep
+theirs. To try something out without touching your saves, open the game in a private
+window: it does not see them, and forgets its own when it closes.
 
-1. Open the game, and do not press the start button. After the press it would save again
-   when you leave the page.
+The game has no button to empty a slot. To do that by hand:
+
+1. Open the game and stay on the title. Once a game runs, it would save again when you
+   leave the page.
 2. In the browser's developer tools, delete the key of [the slot](#saves), such as
    `critterkingdom.v2.save.slot1`.
 3. Reload the page.
 
-If v1 has a save in the same slot, the game then [goes on from that one](#saves-from-v1).
+If v1 has a save in the same slot, the slot then [has that one](#saves-from-v1) instead of
+being empty.
 
 ### When saving goes wrong
 
-None of these stops the game or shows the player a message; the console logs why.
+None of these stops the game or shows the player a message, except that the
+[title](#the-title) says so on a slot that it cannot open. The console logs why, but not
+for such a slot.
 
-- **The save is damaged.** The game copies it unchanged to the slot's `-broken` key,
-  then starts a new game in the slot. If the copy cannot be written, it starts a new
-  game that is not saved, so the damaged save stays where it is.
+- **The save is damaged, is from a newer version of the game, or the browser fails to read
+  it.** The title shows the slot as one that cannot be opened, and leaves it alone. The
+  other slots work.
 - **The session does not fit the game's data**, for example because it holds an item that
   is not in `items.json`, a quest on a step that the quest does not have, or a worn hat
-  that the player does not hold. The game treats the save as a damaged one. That is why
-  `main.ts` loads the quests and the items before it opens the slot.
-- **The save is from a newer version of the game**, or the browser fails to read it.
-  The game starts a new game that is not saved, and leaves the slot alone.
+  that the player does not hold. The title does not check this, so the slot can be chosen.
+  The game then copies the save unchanged to the slot's `-broken` key, and starts a new
+  game in the slot with the same critter. If the copy cannot be written, the new game is
+  not saved, so the save stays where it is. That is why `main.ts` loads the quests and the
+  items before it opens the slot.
+- **With [`?title=0`](#the-start-button)** nothing stops an unreadable slot from being
+  opened. A damaged save is then treated like a session that does not fit, except that the
+  new game has no critter and plays the fox. For a save from a newer version, or one that
+  the browser fails to read, a new game starts that is not saved, and the slot is left
+  alone.
 - **The storage is blocked**, as in some private windows. The game keeps its saves in
   memory, so they are gone when the page closes, and it does not look for saves from
   v1.
@@ -946,7 +1016,8 @@ both, so a child can go on in v2 where they were in v1, with the same quests and
 
 - When v2 has nothing under a key, it reads v1's key for the same slot, or for the
   device settings and the [preferences](#preferences). As soon as v2 has something
-  there, v2's own is the one it reads, even when it is damaged. What is played in v1 after that does not reach v2.
+  there, v2's own is the one it reads, even when it is damaged. What is played in v1 after
+  that does not reach v2.
 - v2 never writes to v1's keys, and a `-broken` copy of a v1 save goes to v2's key
   too. So v1 goes on from its own save, and does not see what was played in v2.
 - v1's save formats are versions 1 and 2, and v2 writes version 3. The only change
@@ -959,12 +1030,12 @@ This only works when both games are served from the same origin: the same scheme
 and port. During development they are not, because `make serve` and `npm run dev` use
 different ports. To try a v1 save there:
 
-1. Close the game in v2 and open `/loader-test.html` from the same address instead. The
-   game itself would save to its own key when you leave it, and v2 would read that.
+1. Close the game in v2 and open `/loader-test.html` from the same address instead. A game
+   that runs would save to its own key when you leave it, and v2 would read that.
 2. In the browser's developer tools, copy the value of `critterkingdom.save.slot1` from
    v1's page to the same key on this page, and delete `critterkingdom.v2.save.slot1` if
    it is there.
-3. Open the game and press the start button.
+3. Open the game and pick the first slot on the title.
 
 ### Where the save code is
 
@@ -1169,43 +1240,44 @@ These constants set the view. They are starting values, to be tuned on the table
 | `CAMERA_PITCH_DEGREES` | 50    | How steeply it looks down; 90 would be straight down       |
 | `CAMERA_EASE_RATE`     | 6     | How fast it catches up; the higher, the closer it follows  |
 
-The camera follows the player's fox. It starts where [the save](#saves) says, or else at
-the map's default spawn, or in the middle of a map without one, and after
-[travel](#travel) on the spawn that the warp names, or next to it when that is
-blocked. `main.ts` passes the fox's position to `setTarget()` on every tick. Call
-`snap()` after that to jump there at once; `main.ts` does so whenever the fox enters a
-map, also the first. During a [conversation](#talking) `main.ts` passes the villager's
-position instead, without `snap()`, so the camera eases there and back.
+The camera follows the player's critter. It starts where [the save](#saves) says, or else
+at the map's default spawn, or in the middle of a map without one, and after
+[travel](#travel) on the spawn that the warp names, or next to it when that is blocked.
+`main.ts` passes the critter's position to `setTarget()` on every tick. Call `snap()`
+after that to jump there at once; `main.ts` does so whenever the critter enters a map,
+also the first. During a [conversation](#talking) `main.ts` passes the villager's position
+instead, without `snap()`, so the camera eases there and back.
 
 ### The title's scene
 
 [`src/render/title/titleScene.ts`](src/render/title/titleScene.ts) builds the picture
-behind the title: the village without villagers, and on its default spawn one critter
-in the species and coat that `setPreview()` is given. The camera of
+behind the title: the village without villagers, and on its default spawn one critter in
+the species and coat that `setPreview()` is given. The camera of
 [`titleCamera.ts`](src/render/title/titleCamera.ts) drifts round a closed path in
-`DRIFT_PERIOD_SECONDS` and keeps looking at the critter. It looks less steeply down than the
-game's camera, so the sky shows over the village. `main.ts` draws the scene while the title
-is up, and frees it when a game is chosen.
+`DRIFT_PERIOD_SECONDS` and keeps looking at the critter. It looks less steeply down than
+the game's camera, so the sky shows over the village. `main.ts` draws the scene while the
+title is up, and frees it when a game is chosen.
 
 ### The title's view
 
 [`src/ui/titleView.ts`](src/ui/titleView.ts) draws the title's buttons in HTML, as a
 [screen](#screens): Continue and the save slots, and the steps to a new critter. `show()`
-draws the screen that the [`Title`](src/rules/title/title.ts) is on. A tap is only reported,
-so the caller passes it on to the `Title` and calls `show()` again. The steps to a new
-critter leave the middle free for the critter of the [scene](#the-titles-scene).
+draws the screen that the [`Title`](src/rules/title/title.ts) is on. A tap is only
+reported, so the caller passes it on to the `Title` and calls `show()` again. The steps to
+a new critter leave the middle free for the critter of the [scene](#the-titles-scene).
 
-[`src/app/titleFlow.ts`](src/app/titleFlow.ts) ties the two to the game. `createTitleTaps()`
-passes each tap on to the `Title`, and then shows its screen and the selected critter.
-Once a game is chosen, `openGame()` opens saving on its slot, brings the session back and
-loads the map, and `main.ts` plays it. `?title=0` skips the title: the game then waits
-behind the [start button](#the-start-button) and opens the slot that was played last.
+[`src/app/titleFlow.ts`](src/app/titleFlow.ts) ties the two to the game.
+`createTitleTaps()` passes each tap on to the `Title`, and then shows its screen and the
+selected critter. Once a game is chosen, `openGame()` opens saving on its slot, brings the
+session back and loads the map, and `main.ts` plays it. `?title=0` skips the title: the
+game then waits behind the [start button](#the-start-button) and opens the slot that was
+played last.
 
 ## Performance budget
 
 The players use tablets, and the tablet's GPU is the first limit. Open the game
-with [`?debug`](#the-debug-overlay) and press the start button to see the overlay that
-this table refers to:
+with [`?debug`](#the-debug-overlay) and choose a game to see the overlay that this table
+refers to:
 
 | What                                                                                              | Budget                                      | How to read it                                                   |
 | ------------------------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------- |
@@ -1236,7 +1308,7 @@ iPad's exact model and iPadOS version.
 
 ### Leaving a map
 
-three.js does not free GPU memory by itself. So when the fox [travels](#travel),
+three.js does not free GPU memory by itself. So when the critter [travels](#travel),
 `main.ts` calls `dispose()` on the stage that `loadStage` in
 [`src/app/stage.ts`](src/app/stage.ts) made of the map that is left. That frees the map's
 scene, its item sprites, its wall stickers and the model of each character. It happens
@@ -1257,30 +1329,39 @@ uploads them again when they are next drawn.
 ### Still to check by hand
 
 These need a real browser or tablet, and none of them has been done yet. Each time you
-open the game for one of them, press the [start button](#the-start-button) first. The
-memory test, characters test and art spike pages have no such button.
+open the game for one of them, choose a game on the [title](#the-title) first, or add
+`title=0` and press the [start button](#the-start-button). The memory test, characters test
+and art spike pages have neither.
 
-- The start button looks right on a phone and on the tablet, in portrait and landscape:
-  pale while the game loads, and then clearly ready to press.
+- [The title](#the-title) looks right on a phone and on the tablet, in portrait and
+  landscape: the first screen with and without games in the slots, and the three steps to a
+  new critter. The critter stays in view on each step, no button covers it, and the longest
+  names, such as "Utforskare", fit on their buttons.
+- The village drifts by calmly and smoothly behind the title, and nothing flashes between
+  the title and the game.
+- On the tablet, a name can be typed on the title with the keyboard on the screen, and its
+  Enter key starts the game.
+- With `?title=0` the start button looks right on a phone and on the tablet, in portrait
+  and landscape: pale while the game loads, and then clearly ready to press.
 - A hidden tab draws nothing. Start a recording in the performance panel of a
-  desktop browser after the press, then click the page, because the game is also paused
+  desktop browser once a game runs, then click the page, because the game is also paused
   while the browser's developer tools have the focus. Switch to another tab for a while
   and come back. The recording shows no frames while the tab was hidden, and frames
-  again after it. Do it once more just after a tap far away: the fox walks on from
+  again after it. Do it once more just after a tap far away: the critter walks on from
   where it was, without a jump.
-- Walk somewhere, close the tab, open the game again and press the start button: it
+- Walk somewhere, close the tab, open the game again and press Continue on the title: it
   [continues](#saves) on the same map at the same spot, with the same quests in the
-  tracker, the same things in the backpack and the same hat on the fox. Do it on the
+  tracker, the same things in the backpack and the same hat on the critter. Do it on the
   tablet too, also by closing the whole browser.
 - [Travel](#travel) from the village into the house, out again and to the meadow, on the
   tablet too. The fade is soft and covers the whole picture, also beside a notch, and the
   HUD stays readable on it. The new map has its shadows, and a finger held through the
-  fade does not move the fox.
+  fade does not move the critter.
 - `Textures` and `Geometries` in the `?debug` overlay do not keep growing while you go in
   and out of the house ten times.
 - The village and the woods (`?map=woods`) look right and calm on the tablet: the
   colours, the light, the shadows, the fog and the angle of the camera.
-- The fox and its shadow look at home in the village and the woods, both
+- The critter and its shadow look at home in the village and the woods, both
   while it stands and with `?demo=walk`.
 - A character behind a tree, a house or a fence is hidden by it, and one in front of
   it is not.
@@ -1298,8 +1379,8 @@ memory test, characters test and art spike pages have no such button.
   page is not resized.
 - The [memory test page](#the-memory-test-page) ends in `PASS`, on the tablet too
   if possible.
-- On the tablet, tapping the ground walks the fox there, around obstacles such as the
-  house. Tapping a villager walks the fox up to it and starts a conversation.
+- On the tablet, tapping the ground walks the critter there, around obstacles such as the
+  house. Tapping a villager walks the critter up to it and starts a conversation.
 - [Talking](#talking) to Mayor Owl plays the same conversation as in v1, in Swedish and
   with `?lang=en`: once with taps only, once with the keyboard and once with a gamepad.
   The bubble sits over the mayor's head before it, and the camera eases to the mayor
@@ -1311,8 +1392,8 @@ memory test, characters test and art spike pages have no such button.
 - [The backpack](#the-backpack) looks right on a phone and on the tablet, in portrait and
   landscape. With more tiles than fit, a finger scrolls them without choosing one. The
   close button, a tap outside and Esc close it, and Tab shows which tile has the focus.
-- A hat from the backpack sits right on the fox while it stands and walks, and comes off
-  with a second tap. To get one, accept [The Missing
+- A hat from the backpack sits right on the critter while it stands and walks, and comes
+  off with a second tap. To get one, accept [The Missing
   Hat](#quests-that-cannot-be-finished-yet) in the village and pick it up with
   `?map=meadow`.
 - A [pot](#pots) in `?map=testroom` and `?map=glow_cave` can be lifted with paw and with a
@@ -1335,12 +1416,12 @@ memory test, characters test and art spike pages have no such button.
   also with two choices.
 - On the tablet, nothing scrolls, zooms or opens a long-press menu on the canvas:
   slide, pinch, double-tap and hold.
-- A keyboard and a gamepad both move the fox, and each press of their [backpack
+- A keyboard and a gamepad both move the critter, and each press of their [backpack
   buttons](#controls) adds one to the count in the `?debug` overlay and opens the
   backpack. Close it before the next press, with Esc or a tap outside: presses while it is
   open do not count.
 - With `?pad`, [the joystick](#the-joystick) shows under a finger on the left half,
-  steers the fox, and disappears when the finger lifts.
+  steers the critter, and disappears when the finger lifts.
 - [The HUD](#the-hud) looks right on a phone and on the tablet, in portrait and
   landscape: the pictures are sharp, the text is in Fredoka, and nothing overlaps.
 - The paw button and the backpack button each add one to their count in the
@@ -1484,22 +1565,25 @@ celebration shows it. A face without a portrait shows the `neutral` one; without
 too, the conversation does not open, or closes, the celebration is skipped, and the
 console logs the error.
 
-Maps and rigs have no fallback, so a map does not load in production either when its
-own file is missing or broken, and the game does not start without the rig of the
-critter that is played. A map that fails while it is only being preloaded gives a
-warning in both modes, and is tried again when the player [travels](#travel) to it. If
-it fails then too, the game stops.
+Maps and rigs have no fallback, so a map does not load in production either when its own
+file is missing or broken. The title does not show without the village's map and the rigs
+of all the playable critters, and with `?title=0` the game does not start without the rig
+of the critter that is played. A map that fails while it is only being preloaded gives a
+warning in both modes, and is tried again when the player [travels](#travel) to it. If it
+fails then too, the game stops.
 
-The texts and what the villagers say have no fallback either: the game does not start when
-a string table, any dialogue, any quest, `items.json`, `pots.json` or `critters.json` is
-broken or cannot be loaded, or when a dialogue names a quest without a file. Only a
-villager without any dialogue file is let through, and has nothing to say.
+The texts and what the villagers say have no fallback either: neither the title nor the
+start button can be used when a string table, any dialogue, any quest, `items.json`,
+`pots.json` or `critters.json` is broken or cannot be loaded, or when a dialogue names a
+quest without a file. Only a villager without any dialogue file is let through, and has
+nothing to say.
 
-When the game cannot show the map it opens on or its characters, or cannot load the
-items, the quests or what the villagers say, in either mode, the page shows the error's
-message instead, and the console logs the error. When it cannot show a map that the player
-travels to, the message shows on top of the covered picture, and the game does not go on
-until the page is reloaded.
+When the game cannot load any of this, or cannot show the map it opens on or its
+characters, in either mode, the page shows the error's message instead, and the console
+logs the error. For a map that opens after the title, the message shows on top of the
+title's last picture. When it cannot show a map that the player travels to, the message
+shows on top of the covered picture, and the game does not go on until the page is
+reloaded.
 
 ### The test page
 
@@ -1609,8 +1693,8 @@ is wrong. The parsers are as strict as v1's, except that they cannot see
 They read their fields with the helper in
 [`src/rules/content/fields.ts`](src/rules/content/fields.ts). So far the game itself uses
 only `parseMap`, `parseCharacter`, for [talking](#talking) and the quests `parseDialogue`,
-`parseQuest`, `parseTable` and `parseCatalog`, and for the [pots](#pots) `parsePotDrops`;
-the tests use them all.
+`parseQuest`, `parseTable` and `parseCatalog`, for the [pots](#pots) `parsePotDrops`, and
+for the [sticker picker](#the-sticker-picker) `parseSpecies`; the tests use them all.
 
 ### Maps
 
@@ -1731,7 +1815,7 @@ list.
 
 ## Characters
 
-The game draws the fox and the villagers as 3D models, built in code from round
+The game draws your critter and the villagers as 3D models, built in code from round
 primitives and moved as in v1. Each turns to the way it faces. The art bible tells
 [how they are built](../docs/ART-BIBLE.md#how-3d-characters-are-built), and
 [`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md) why.
@@ -1755,7 +1839,7 @@ frame.
 [`src/rules/entity/`](src/rules/entity) holds how the player, the villagers, the
 follower and the wild critters move, and picks what the player can interact with.
 `createActors(map, rng)` in [`src/app/actors.ts`](src/app/actors.ts) puts the player's
-fox and the villagers on a map, and on every tick makes the fox do what the
+critter and the villagers on a map, and on every tick makes the critter do what the
 [controls](#controls) ask for. The follower and the wild critters are not in the game
 yet.
 
@@ -1845,8 +1929,8 @@ model.setEmote(undefined);
 | Effect | Flat on the ground with its middle at the feet, drawn over the character; `lift` does not raise it | A square of the size you pass |
 
 The model never frees the textures, because characters share them. In the game only the
-fox wears something, the hat chosen in the [backpack](#the-backpack); the [characters test
-page](#the-characters-test-page) shows hats and emotes.
+player's critter wears something, the hat chosen in the [backpack](#the-backpack); the
+[characters test page](#the-characters-test-page) shows hats and emotes.
 
 The two pictures are drawn like the [items on the map](#items-on-the-map), with
 [`spriteGeometry.ts`](src/render/sprites/spriteGeometry.ts) and
@@ -1933,8 +2017,8 @@ what goes into the state.
 **`src/rules/` must not import three.js or anything from `src/render/`,
 `src/ui/`, `src/app/` or `src/assets/`, and must not touch the DOM.** The other
 folders may import from `src/rules/`. For example, `src/rules/entity/player.ts`
-says where the fox is, `src/render/followCamera.ts` works out the camera's focus, the
-point it looks at, and `src/app/main.ts` passes the position of the fox, or of the
+says where the critter is, `src/render/followCamera.ts` works out the camera's focus, the
+point it looks at, and `src/app/main.ts` passes the position of the critter, or of the
 villager who [talks](#talking), to the camera and moves the focus on every tick and, on
 every frame, draws with a focus between the last two.
 
