@@ -644,9 +644,9 @@ palette of the [art bible](../docs/ART-BIBLE.md). Its section
 [3D art for v2](../docs/ART-BIBLE.md#3d-art-for-v2) has the rules for making models:
 colours, shading, shapes and budgets.
 
-Characters and items are not part of it: `main.ts` adds them to the scene, the characters
-as 3D models and the items as flat sprites. See [Characters](#characters) and
-[Items](#items-on-the-map).
+Characters and items are not part of it: [`stage.ts`](src/app/stage.ts) adds them to the
+scene, the characters as 3D models and the items as flat sprites. See
+[Characters](#characters) and [Items](#items-on-the-map).
 
 ### Ground
 
@@ -820,9 +820,10 @@ iPad's exact model and iPadOS version.
 ### Leaving a map
 
 three.js does not free GPU memory by itself. When the game leaves a map, call
-`dispose()` on what `createMapScene` and `createItemSprites` returned, and on the
-model of each character. For now that happens only when the page is closed, because
-the game shows one map until then.
+`dispose()` on the stage that `loadStage` in [`src/app/stage.ts`](src/app/stage.ts)
+made of it. That frees the map's scene, its item sprites and the model of each
+character. For now that happens only when the page is closed, because the game shows
+one map until then.
 
 For anything else, call `disposeObject3D(root)` from
 [`src/render/dispose.ts`](src/render/dispose.ts). It frees every geometry, every
@@ -1449,7 +1450,7 @@ scene.add(model.object);
 
 Call `model.update(state)` on every frame, and `model.dispose()` when
 [leaving the map](#leaving-a-map). A character that `createActors` moves also needs its
-model in `loadModels` in `main.ts`, in the same order.
+model in `loadStage` in `stage.ts`, in the same order.
 
 `CharacterState` in [`characterModel.ts`](src/render/models/characterModel.ts) says
 what goes into the state.

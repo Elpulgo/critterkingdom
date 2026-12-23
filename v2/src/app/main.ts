@@ -1,19 +1,8 @@
-import type { Texture } from "three";
 import { createBrowserLoader } from "../assets/browserLoader";
 import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera } from "../render/followCamera";
-import {
-  type CharacterModel,
-  createCharacterModel,
-} from "../render/models/characterModel";
-import { describeCharacter } from "../render/models/roster";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
-import {
-  createItemSprites,
-  type ItemSprites,
-} from "../render/world/itemSprites";
-import { createMapScene } from "../render/world/mapScene";
 import type { TimeOfDay } from "../rules/critter/species";
 import { Vec } from "../rules/geom/geom";
 import { createAtlas, type Here } from "../rules/guide/guide";
@@ -29,7 +18,6 @@ import {
   trackerRows,
 } from "../rules/ui/tracker";
 import { toWorld } from "../rules/world/space";
-import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createDialogueView } from "../ui/dialogueView";
 import { createHud } from "../ui/hud";
@@ -54,6 +42,7 @@ import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
 import { readMapOverride, readSettings, type Settings } from "./settings";
+import { loadStage, type Stage } from "./stage";
 import { createStartTimer } from "./startTimer";
 import { createTalker } from "./talk";
 import { loadCatalog, loadTalkContent, type TalkContent } from "./talkContent";
@@ -90,16 +79,7 @@ try {
       startTimer.pressed(performance.now());
       screens.hide();
       try {
-        showMap(
-          map,
-          models,
-          itemSprites,
-          talkContent,
-          itemCatalog,
-          loader,
-          settings,
-          saving,
-        );
+        showMap(stage, talkContent, itemCatalog, loader, settings, saving);
       } catch (error) {
         showError(error);
       }
@@ -113,51 +93,18 @@ try {
     // Browsers leave it out on a page that is served without https.
     storageManager: navigator.storage,
   });
-  const map = await loadMap(loader, saving.start.map);
-  const [models, talkContent, itemCatalog] = await Promise.all([
-    loadModels(loader, map),
-    loadTalkContent(
-      loader,
-      map.npcs.map(({ id }) => id),
-      settings.lang,
-    ),
-    loadItemCatalog(loader),
-  ]);
-  const itemSprites = await createItemSprites(
-    map,
-    itemCatalog,
-    loader.loadImage,
+  const itemCatalog = await loadItemCatalog(loader);
+  const stage = await loadStage(loader, saving.start.map, itemCatalog);
+  const talkContent = await loadTalkContent(
+    loader,
+    stage.map.npcs.map(({ id }) => id),
+    settings.lang,
   );
   startScreen.setReady();
   startTimer.ready(performance.now());
 } catch (error) {
   screens.hide();
   showError(error);
-}
-
-async function loadMap(
-  loader: AssetLoader<Texture, unknown>,
-  name: string,
-): Promise<GameMap> {
-  const { map } = await loader.loadMap(name);
-  return parseMap(map);
-}
-
-/**
- * Makes the models of everybody on the map, in the order that createActors has
- * them: the fox, then the villagers. Rejects, naming the villager, when the map
- * has one without a model.
- */
-async function loadModels(
-  loader: AssetLoader<Texture, unknown>,
-  map: GameMap,
-): Promise<CharacterModel[]> {
-  const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
-  const rig = await loader.loadJson("data/rigs/fox.json");
-  return [
-    createCharacterModel(describeCharacter("playable", "fox"), { rig }),
-    ...villagers.map((villager) => createCharacterModel(villager)),
-  ];
 }
 
 function showError(error: unknown) {
@@ -169,21 +116,18 @@ function showError(error: unknown) {
 }
 
 /**
- * Draws the map, with everybody and every item on it, on the canvas and starts
- * the game loop. The critter starts where saving says, and saving gets every
- * save from then on.
+ * Draws the stage on the canvas and starts the game loop. The critter starts
+ * where saving says, and saving gets every save from then on.
  */
 function showMap(
-  map: GameMap,
-  models: readonly CharacterModel[],
-  itemSprites: ItemSprites,
-  { dialogues, quests, warnings }: TalkContent,
+  stage: Stage,
+  { dialogues, quests }: TalkContent,
   itemCatalog: ItemCatalog,
-  loader: AssetLoader<Texture, unknown>,
+  loader: AssetLoader<unknown, unknown>,
   settings: Settings,
   saving: Saving,
 ) {
-  warnings.forEach((warning) => console.warn(warning));
+  const { map, scene, models, itemSprites } = stage;
   // There is no night yet.
   const timeOfDay = (): TimeOfDay => "day";
   const session = createSession(quests, itemCatalog, {}, timeOfDay);
@@ -197,13 +141,6 @@ function showMap(
     map: saving.start.map,
     position: actors.player.pos,
   });
-  const mapScene = createMapScene(map);
-  const { scene, unknown } = mapScene;
-  models.forEach(({ object }) => scene.add(object));
-  scene.add(itemSprites.object);
-  if (unknown.length > 0) {
-    console.warn(`Props without a model are not shown: ${unknown.join(", ")}`);
-  }
 
   const renderer = createRenderer(canvas, {
     maxPixelRatio: settings.maxPixelRatio,
@@ -464,9 +401,7 @@ function showMap(
     // The browser can show a persisted page again, just as it was.
     if (!persisted) {
       gameLoop.stop();
-      models.forEach((model) => model.dispose());
-      itemSprites.dispose();
-      mapScene.dispose();
+      stage.dispose();
     }
   });
 }
