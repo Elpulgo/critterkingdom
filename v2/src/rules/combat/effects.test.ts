@@ -108,6 +108,21 @@ describe("a burst", () => {
   });
 });
 
+it("a poof has a cloud in its middle that fades with it, and no other burst has one", () => {
+  effects.add("poof", new Vec(40, 30));
+  effects.add("pop", new Vec(10, 20));
+  effects.add("sparkle", new Vec(10, 20));
+  effects.add("hearts", new Vec(10, 20));
+
+  effects.update(0.15);
+  expect(effects.clouds()).toEqual([
+    { pos: { x: 40, y: 30 }, alpha: expect.closeTo(0.75, 9) },
+  ]);
+
+  effects.update(0.5);
+  expect(effects.clouds()).toEqual([]);
+});
+
 describe("the effects", () => {
   it("age every burst on its own and keep those that still have time left", () => {
     effects.add("hearts", new Vec(40, 30));

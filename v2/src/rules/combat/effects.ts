@@ -19,6 +19,9 @@ export interface Particle {
   readonly alpha: number;
 }
 
+/** The puff of cloud in the middle of a poof as it is now. */
+export type Cloud = Omit<Particle, "kind">;
+
 /** The way of one particle, relative to where its burst is, in world units. */
 interface Path {
   readonly kind: ParticleKind;
@@ -91,6 +94,7 @@ function ring(
 }
 
 interface Burst {
+  readonly kind: BurstKind;
   readonly shape: Shape;
   readonly pos: Vec;
   ageSeconds: number;
@@ -105,7 +109,7 @@ export class Effects {
 
   /** Starts a burst at pos. */
   add(kind: BurstKind, pos: Vec): void {
-    this.bursts.push({ shape: SHAPES[kind], pos, ageSeconds: 0 });
+    this.bursts.push({ kind, shape: SHAPES[kind], pos, ageSeconds: 0 });
   }
 
   /** Ages every burst and drops each that has outlived its life. */
@@ -129,7 +133,7 @@ export class Effects {
    */
   particles(): Particle[] {
     return this.bursts.flatMap(({ shape, pos, ageSeconds }) => {
-      const alpha = 1 - ageSeconds / shape.lifeSeconds;
+      const alpha = opacity(shape, ageSeconds);
       const spread = 1 - alpha * alpha;
       return shape.paths.map(({ kind, from, travel }) => ({
         kind,
@@ -138,4 +142,22 @@ export class Effects {
       }));
     });
   }
+
+  /**
+   * The cloud of every poof, the oldest first. It stays where the poof is and
+   * fades with its particles.
+   */
+  clouds(): Cloud[] {
+    return this.bursts
+      .filter(({ kind }) => kind === "poof")
+      .map(({ shape, pos, ageSeconds }) => ({
+        pos,
+        alpha: opacity(shape, ageSeconds),
+      }));
+  }
+}
+
+/** How opaque a burst of this age is, from 1 at its start to 0 at its end. */
+function opacity({ lifeSeconds }: Shape, ageSeconds: number): number {
+  return 1 - ageSeconds / lifeSeconds;
 }

@@ -779,6 +779,27 @@ it("tells the fox's action: a nap before a swing, and a swing before being hurt"
   expect(actors.action()?.seconds).toBeCloseTo(0.05, 9);
 });
 
+it("tells where the fox's swing is and how far it has got, until it ends or the fox naps", () => {
+  const { fight, health } = newFight();
+  const actors = createActors(field([spawnAt(4, 6)]), rng, { fight });
+  expect(actors.swing).toBeUndefined();
+
+  // The swing starts and takes its first of 15 steps on the same tick.
+  run(actors, 1, PAW);
+  run(actors, 2);
+  expect(actors.swing).toEqual({
+    origin: { x: 4, y: 5.5 },
+    dir: { x: 0, y: 1 },
+    progress: expect.closeTo(0.2, 9),
+  });
+  run(actors, 12);
+  expect(actors.swing).toBeUndefined();
+
+  run(actors, 1, PAW);
+  health.hit(3);
+  expect(actors.swing).toBeUndefined();
+});
+
 it("tells where the wand's sparkle is", () => {
   const { fight } = newFight("sparkle_wand");
   const actors = createActors(field([spawnAt(4, 6)]), rng, { fight });

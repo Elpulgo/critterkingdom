@@ -2,7 +2,7 @@ import type { ActionName } from "../rules/anim/animator";
 import { aim } from "../rules/combat/aim";
 import type { Phase } from "../rules/combat/behaviour";
 import { type Drop, HEART } from "../rules/combat/drops";
-import type { Particle } from "../rules/combat/effects";
+import type { Cloud, Particle } from "../rules/combat/effects";
 import { feetBox } from "../rules/entity/body";
 import type { Enemy } from "../rules/entity/enemy";
 import { dir, type Facing } from "../rules/entity/facing";
@@ -19,7 +19,7 @@ import { PointerWalk } from "../rules/world/pointerWalk";
 import { createPots, potCentre } from "../rules/world/pots";
 import type { PuzzlePiece } from "../rules/world/puzzle";
 import { standNear } from "../rules/world/route";
-import { toWorld, type WorldPoint } from "../rules/world/space";
+import { heightUnder, toWorld, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
 import { standingWalls, walkableArea } from "../rules/world/walls";
 import {
@@ -48,6 +48,16 @@ export interface EnemyState extends ActorState {
   readonly defeated: boolean;
   /** How white it is, from 0 to 1. */
   readonly flash: number;
+}
+
+/** The swing of the critter that is under way. */
+export interface SwingState {
+  /** Where it starts: the middle of the critter's body, on the floor plan. */
+  readonly origin: Vec;
+  /** The unit vector that it goes along. */
+  readonly dir: Vec;
+  /** How far it has got, from 0 at its start to 1 at its end. */
+  readonly progress: number;
 }
 
 /** What the critter does on top of walking and standing. */
@@ -116,6 +126,8 @@ export interface Actors {
    * second in which nothing can hurt it again. Undefined when it does none of them.
    */
   action(): CritterAction | undefined;
+  /** The swing under way; undefined without one, and while the critter naps. */
+  readonly swing: SwingState | undefined;
   /** What enemies dropped and nobody has picked up, in the order it fell. */
   readonly drops: readonly GroundDrop[];
   /** The middle of every sparkle in flight, on the floor plan. */
@@ -124,6 +136,8 @@ export interface Actors {
   readonly spores: readonly Vec[];
   /** The particles of every effect under way, the oldest effect first. */
   readonly particles: readonly Particle[];
+  /** The cloud of every poof under way, the oldest first. */
+  readonly clouds: readonly Cloud[];
 }
 
 /** Which of the map's items lie there, and who gets the ones picked up. */
@@ -630,6 +644,15 @@ export function createActors(
         ? { name: "hurt", seconds: sinceHit }
         : undefined;
     },
+    get swing() {
+      return player.swinging() && !napping()
+        ? {
+            origin: player.swingOrigin(),
+            dir: player.swingDir(),
+            progress: player.swingProgress(),
+          }
+        : undefined;
+    },
     get drops() {
       return fight?.drops ?? [];
     },
@@ -643,6 +666,9 @@ export function createActors(
     },
     get particles() {
       return fight?.effects.particles() ?? [];
+    },
+    get clouds() {
+      return fight?.effects.clouds() ?? [];
     },
   };
 }
@@ -661,13 +687,4 @@ function canStand(pos: Vec, walls: Grid, area: Rect): boolean {
     }
   }
   return true;
-}
-
-/**
- * How high the ground is under feet at pos. Feet on the line between two rows
- * stand on the upper one, because the feet box lies above them: a critter that
- * walks down against a ledge is not on top of it yet.
- */
-function heightUnder(map: GameMap, pos: Vec): number {
-  return map.heightAt(Math.floor(pos.x), Math.ceil(pos.y) - 1);
 }

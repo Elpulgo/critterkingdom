@@ -18,3 +18,17 @@ export interface WorldPoint {
 export function toWorld(p: Vec, height = 0): WorldPoint {
   return { x: p.x, y: height, z: p.y };
 }
+
+/** What is known of a map's ground: how high the top of each cell is. */
+export interface Ground {
+  heightAt(col: number, row: number): number;
+}
+
+/**
+ * How high the ground is under feet at pos. Feet on the line between two rows
+ * stand on the upper one, because the feet box lies above them: a critter that
+ * walks down against a ledge is not on top of it yet.
+ */
+export function heightUnder(ground: Ground, pos: Vec): number {
+  return ground.heightAt(Math.floor(pos.x), Math.ceil(pos.y) - 1);
+}
