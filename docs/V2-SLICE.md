@@ -128,6 +128,12 @@ and write down what it shows most of the time and the lowest you saw.
   controls off. Tap Mayor Owl, a little to the left of and below where the fox starts.
   Watch `FPS` while the camera moves to the mayor, while the text types out, and while
   the box waits for a tap.
+- **The Glow Cave:** open `?map=glow_cave&debug`. It is dark, and has four point lights
+  instead of the sun. Walk through all five rooms: up to the first one, right to the room
+  with the block, down through the door there, and right to the last one. The door opens
+  when you push the block two cells to the right, onto the switch. Watch `Frame time` as
+  well as `FPS`, also while the block slides. Measure this in v2 only, because v1 has no
+  link that opens the cave in the browser.
 - **v1:** only a debug build shows its frame rate. Run `make serve TAGS=debug` and
   [open it on the tablet](../README.md#playing-on-a-tablet-during-development), with
   `?title=0&preset=explorer` as above. Walk around the same part of the village and talk
@@ -173,14 +179,16 @@ v1 has no figure for these four, so leave its cells empty.
 
 The budgets are those of v2's [README](../v2/README.md#performance-budget).
 
-| What                 | Budget                         | v2 measured | v1 measured |
-| -------------------- | ------------------------------ | ----------- | ----------- |
-| Frame rate, walking  | 60 FPS                         |             |             |
-| Frame rate, talking  | 60 FPS                         |             |             |
-| Draw calls per frame | At most 100                    |             |             |
-| Texture memory       | At most 64 MB                  |             |             |
-| JavaScript           | At most 250 000 bytes, gzipped |             |             |
-| Pixel ratio          | 1.5                            |             |             |
+| What                  | Budget                         | v2 measured | v1 measured  |
+| --------------------- | ------------------------------ | ----------- | ------------ |
+| Frame rate, walking   | 60 FPS                         |             |              |
+| Frame rate, talking   | 60 FPS                         |             |              |
+| Frame rate, Glow Cave | 60 FPS                         |             | Not measured |
+| Frame time, Glow Cave | 16.7 ms, which is 60 FPS       |             | Not measured |
+| Draw calls per frame  | At most 100                    |             |              |
+| Texture memory        | At most 64 MB                  |             |              |
+| JavaScript            | At most 250 000 bytes, gzipped |             |              |
+| Pixel ratio           | 1.5                            |             |              |
 
 These have no budget yet, only something of v1's to compare with:
 
