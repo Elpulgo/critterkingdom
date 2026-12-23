@@ -173,10 +173,8 @@ function parseRig(
   return parseCharacter(layout, json);
 }
 
-/** The ids of the villagers on a map, from sheets such as "npcs/mayor_owl". */
 function placedVillagers(json: unknown): string[] {
-  const { npcSheets } = mapNeeds(json as MapJson).assets;
-  return npcSheets.map((sheet) => sheet.replace(/^npcs\//, ""));
+  return mapNeeds(json as MapJson).npcs;
 }
 
 function villagerFolders(files: ReadonlySet<string>): string[] {

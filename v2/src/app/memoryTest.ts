@@ -1,19 +1,15 @@
-import {
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-  OrthographicCamera,
-  PlaneGeometry,
-  Scene,
-  type Texture,
-} from "three";
+import { HemisphereLight, OrthographicCamera, Scene } from "three";
 import { createBrowserLoader } from "../assets/browserLoader";
-import { disposeObject3D } from "../render/dispose";
+import { createCharacterModel } from "../render/models/characterModel";
+import { describeCharacter } from "../render/models/roster";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { mapNeeds } from "../rules/mapNeeds";
 import { readSettings } from "./settings";
 
 const ROUNDS = 10;
+
+/** The room for each villager in the picture, in world units. */
+const VILLAGER_ROOM = { width: 2, height: 3 };
 
 /** How many of each three.js has on the GPU. */
 interface MemoryCounts {
@@ -21,7 +17,7 @@ interface MemoryCounts {
   textures: number;
 }
 
-/** The counts while the stand-in map is on screen, and after leaving it. */
+/** The counts while the villagers are on screen, and after leaving them. */
 interface Round {
   drawn: MemoryCounts;
   left: MemoryCounts;
@@ -31,7 +27,7 @@ const canvas = document.querySelector("canvas")!;
 const result = document.querySelector("pre")!;
 
 try {
-  const textures = await loadTextures();
+  const villagers = await loadVillagers();
   const { maxPixelRatio } = readSettings(window.location.search);
   const renderer = createRenderer(canvas, { maxPixelRatio });
   renderer.resize(
@@ -41,7 +37,7 @@ try {
   );
 
   const rounds = Array.from({ length: ROUNDS }, () =>
-    drawAndLeave(renderer, textures),
+    drawAndLeave(renderer, villagers),
   );
   result.textContent = [
     ...rounds.map(describe),
@@ -53,43 +49,43 @@ try {
   throw error;
 }
 
-/** The images of the village's villagers and of the frog. */
-async function loadTextures(): Promise<Texture[]> {
+/** The ids of the village's villagers. */
+async function loadVillagers(): Promise<string[]> {
   const loader = await createBrowserLoader();
   const { map } = await loader.loadMap("village");
-  const sheets = await Promise.all(
-    [...mapNeeds(map).assets.npcSheets, "critters/frog"].map((character) =>
-      loader.loadPartSheet(character),
-    ),
-  );
-  return sheets.flatMap((sheet) => Object.values(sheet.textures));
+  return mapNeeds(map).npcs;
 }
 
-/** Enters a stand-in for a map, draws it once and leaves it again. */
-function drawAndLeave(renderer: Renderer, textures: Texture[]): Round {
-  // The planes fill a square grid, all in view: three.js uploads nothing for a
-  // mesh that the camera cannot see.
-  const columns = Math.ceil(Math.sqrt(textures.length));
-  const camera = new OrthographicCamera(0, columns, columns, 0, 0, 2);
-  camera.position.z = 1;
-
-  const map = new Group();
-  textures.forEach((texture, i) => {
-    const plane = new Mesh(
-      new PlaneGeometry(1, 1),
-      new MeshBasicMaterial({ map: texture, transparent: true }),
-    );
-    plane.position.set((i % columns) + 0.5, Math.floor(i / columns) + 0.5, 0);
-    map.add(plane);
+/**
+ * Makes the models of the villagers, as entering their map does, draws them
+ * once and leaves them again.
+ */
+function drawAndLeave(renderer: Renderer, villagers: string[]): Round {
+  const models = villagers.map((id) =>
+    createCharacterModel(describeCharacter("villager", id)),
+  );
+  // They stand side by side, all in view: three.js uploads nothing for a mesh
+  // that the camera cannot see.
+  const { width, height } = VILLAGER_ROOM;
+  models.forEach(({ object }, i) => {
+    object.position.x = (i + 0.5) * width;
   });
+  const camera = new OrthographicCamera(
+    0,
+    models.length * width,
+    height,
+    0,
+    0,
+    20,
+  );
+  camera.position.z = 10;
 
   const scene = new Scene();
-  scene.add(map);
+  scene.add(new HemisphereLight(), ...models.map(({ object }) => object));
   renderer.render(scene, camera);
   const drawn = readMemory(renderer);
 
-  scene.remove(map);
-  disposeObject3D(map);
+  models.forEach((model) => model.dispose());
   return { drawn, left: readMemory(renderer) };
 }
 
@@ -100,9 +96,8 @@ function readMemory(renderer: Renderer): MemoryCounts {
 }
 
 /**
- * True when the last round left as much on the GPU as the first one did. The
- * loader's textures are the same ones in every round, so their number would not
- * grow if they were never freed: they must also go down on leaving.
+ * True when the last round left as much on the GPU as the first one did, and
+ * leaving has freed textures: a model keeps the places of its bones in one.
  */
 function memoryWentBackDown(rounds: Round[]): boolean {
   const first = rounds[0].left;

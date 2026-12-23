@@ -8,18 +8,10 @@ const manifest = {
   "audio/pond.ogg": { url: "assets/audio/pond-33333333.ogg", bytes: 700 },
   "sprites/gone.png": { url: "assets/sprites/gone-44444444.png", bytes: 300 },
   "data/broken.json": { url: "assets/data/broken-55555555.json", bytes: 100 },
-  "sprites/critters/newt/newt.json": { url: "assets/newt.json", bytes: 100 },
-  "sprites/critters/newt/down_body.png": { url: "assets/db.png", bytes: 300 },
-  "sprites/critters/newt/side_body.png": { url: "assets/sb.png", bytes: 300 },
-  "sprites/critters/newt/eyes.png": { url: "assets/eyes.png", bytes: 300 },
   "maps/town.tmj": { url: "assets/town.tmj", bytes: 100 },
   "audio/music/town.ogg": { url: "assets/town.ogg", bytes: 100 },
-  "sprites/npcs/owl/owl.json": { url: "assets/owl.json", bytes: 100 },
-  "sprites/npcs/owl/body.png": { url: "assets/owl.png", bytes: 100 },
   "maps/lane.tmj": { url: "assets/lane.tmj", bytes: 100 },
   "audio/music/lane.ogg": { url: "assets/lane.ogg", bytes: 100 },
-  "sprites/npcs/mole/mole.json": { url: "assets/mole.json", bytes: 100 },
-  "sprites/npcs/mole/body.png": { url: "assets/mole.png", bytes: 100 },
   "maps/far.tmj": { url: "assets/far.tmj", bytes: 100 },
   "maps/crossing.tmj": { url: "assets/crossing.tmj", bytes: 100 },
 };
@@ -51,13 +43,6 @@ const contentByUrl: Record<string, string> = {
   "/game/assets/sprites/frog-22222222.png": "frog",
   "/game/assets/audio/pond-33333333.ogg": "pond",
   "/game/assets/data/broken-55555555.json": '{"coin":',
-  "/game/assets/newt.json": `{"views":{
-    "down":{"parts":[{"image":"down_body.png"},{"image":"eyes.png"}]},
-    "side":{"parts":[{"image":"side_body.png"},{"image":"eyes.png"}]}
-  }}`,
-  "/game/assets/db.png": "front",
-  "/game/assets/sb.png": "side",
-  "/game/assets/eyes.png": "eyes",
   // town <-> lane -> far
   "/game/assets/town.tmj": mapFile({
     music: "town",
@@ -65,18 +50,12 @@ const contentByUrl: Record<string, string> = {
     warps: ["lane"],
   }),
   "/game/assets/town.ogg": "town music",
-  "/game/assets/owl.json":
-    '{"views":{"down":{"parts":[{"image":"body.png"}]}}}',
-  "/game/assets/owl.png": "owl",
   "/game/assets/lane.tmj": mapFile({
     music: "lane",
     npc: "mole",
     warps: ["town", "far"],
   }),
   "/game/assets/lane.ogg": "lane music",
-  "/game/assets/mole.json":
-    '{"views":{"down":{"parts":[{"image":"body.png"}]}}}',
-  "/game/assets/mole.png": "mole",
   "/game/assets/far.tmj": mapFile({}),
   // The manifest does not list the map "nowhere".
   "/game/assets/crossing.tmj": mapFile({ warps: ["nowhere", "far"] }),
@@ -283,29 +262,6 @@ describe("asset loader", () => {
     expect(await loader.loadImage("sprites/frog.png")).toBe("image of frog");
   });
 
-  it("loads a part sheet with each image its views name, once", async () => {
-    const progress: number[] = [];
-
-    const { sheet, textures } = await newLoader().loadPartSheet(
-      "critters/newt",
-      (fraction) => progress.push(fraction),
-    );
-
-    expect(Object.keys(sheet.views)).toEqual(["down", "side"]);
-    expect(textures).toEqual({
-      "down_body.png": "image of front",
-      "side_body.png": "image of side",
-      "eyes.png": "image of eyes",
-    });
-    expect([...requests].sort()).toEqual([
-      "/game/assets/db.png",
-      "/game/assets/eyes.png",
-      "/game/assets/newt.json",
-      "/game/assets/sb.png",
-    ]);
-    expect(progress).toEqual([0.1, 0.4, 0.7, 1]);
-  });
-
   it("loads what a map needs first, then preloads the maps one warp away", async () => {
     const progress: number[] = [];
     let requestsWhenLoaded: string[] = [];
@@ -315,19 +271,16 @@ describe("asset loader", () => {
       requestsWhenLoaded = [...requests];
     });
 
-    expect(progress).toEqual([0.25, 0.5, 0.75, 1]);
+    expect(progress).toEqual([0.5, 1]);
+    // Nothing of the villager who is on each map: those are 3D models.
     expect(requestsWhenLoaded.sort()).toEqual([
-      "/game/assets/owl.json",
-      "/game/assets/owl.png",
       "/game/assets/town.ogg",
       "/game/assets/town.tmj",
     ]);
     await preloaded;
-    expect(requests.slice(4).sort()).toEqual([
+    expect(requests.slice(2).sort()).toEqual([
       "/game/assets/lane.ogg",
       "/game/assets/lane.tmj",
-      "/game/assets/mole.json",
-      "/game/assets/mole.png",
     ]);
   });
 

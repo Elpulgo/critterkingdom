@@ -31,15 +31,16 @@ describe("mapNeeds", () => {
     expect(needs).toEqual({
       assets: {
         music: "audio/music/village.ogg",
-        npcSheets: ["npcs/mayor_owl", "npcs/pip_mouse"],
       },
+      npcs: ["mayor_owl", "pip_mouse"],
       neighbours: ["house", "meadow"],
     });
   });
 
   it("needs nothing for a map without properties or objects", () => {
     expect(mapNeeds({ layers: [{ name: "ground" }] })).toEqual({
-      assets: { npcSheets: [] },
+      assets: {},
+      npcs: [],
       neighbours: [],
     });
   });

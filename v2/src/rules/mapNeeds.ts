@@ -16,14 +16,14 @@ interface TiledProperty {
   value: unknown;
 }
 
-/** What to load for a map, and which maps to load ahead. */
+/** What to load for a map, who is on it, and which maps to load ahead. */
 export interface MapNeeds {
   assets: {
     /** The logical path of the map's music; absent when the map is silent. */
     music?: string;
-    /** The folder under sprites/ of each villager, such as npcs/mayor_owl. */
-    npcSheets: string[];
   };
+  /** The ids of the villagers on the map, such as mayor_owl. */
+  npcs: string[];
   /** The names of the maps that a warp on this map leads to. */
   neighbours: string[];
 }
@@ -35,12 +35,11 @@ export interface MapNeeds {
  */
 export function mapNeeds(map: MapJson): MapNeeds {
   const music = textProperty(map.properties, "music");
-  const npcs = objectProperties(map, "npc", "id");
   return {
     assets: {
       ...(music && { music: `audio/music/${music}.ogg` }),
-      npcSheets: npcs.map((id) => `npcs/${id}`),
     },
+    npcs: objectProperties(map, "npc", "id"),
     neighbours: objectProperties(map, "warp", "target_map"),
   };
 }
