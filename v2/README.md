@@ -89,15 +89,16 @@ The player's own choices are on the [settings screen](#the-settings-screen). Add
 the address of the game, for example `/?debug&dpr=2`; they work in the production build
 too.
 
-| Setting      | What it does                                                                                                                                     |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `?map=woods` | Opens `maps/woods.tmj` instead of the saved map, or the village without a save                                                                   |
-| `?debug`     | Shows the [debug overlay](#the-debug-overlay); `?debug=0` leaves it off                                                                          |
-| `?demo=walk` | Makes the fox walk a loop around where it starts, and no control but the backpack and the gear works; any other value does nothing               |
-| `?lang=en`   | Shows the game's texts in English, and `?lang=sv` in Swedish; anything else gives the language in the [device settings](#saves), or else Swedish |
-| `?dpr=2`     | Caps the pixel ratio at 2 instead of at the cap in the [preferences](#preferences)                                                               |
-| `?pad`       | Turns on the [joystick](#the-joystick), and `?pad=0` turns it off, whatever the [preferences](#preferences) say                                  |
-| `?arrow=0`   | Turns off the [guide arrow](#the-guide-arrow); anything else leaves it on                                                                        |
+| Setting            | What it does                                                                                                                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `?map=woods`       | Opens `maps/woods.tmj` instead of the saved map, or the village without a save                                                                                                |
+| `?debug`           | Shows the [debug overlay](#the-debug-overlay); `?debug=0` leaves it off                                                                                                       |
+| `?demo=walk`       | Makes the fox walk a loop around where it starts, and no control but the backpack and the gear works; any other value does nothing                                            |
+| `?lang=en`         | Shows the game's texts in English, and `?lang=sv` in Swedish; anything else gives the language in the [device settings](#saves), or else Swedish                              |
+| `?dpr=2`           | Caps the pixel ratio at 2 instead of at the cap in the [preferences](#preferences)                                                                                            |
+| `?pad`             | Turns on the [joystick](#the-joystick), and `?pad=0` turns it off, whatever the [preferences](#preferences) say; Little Explorer [turns it off](#the-age-preset) all the same |
+| `?preset=explorer` | Plays on that [age preset](#the-age-preset) without asking, and `?preset=little-explorer` on the other; any other value plays as Explorer, and an empty one counts as none    |
+| `?arrow=0`         | Turns off the [guide arrow](#the-guide-arrow), and `?arrow` turns it on, whatever the [age preset](#the-age-preset) says                                                      |
 
 `?map=` takes the name of a file in `../assets/maps`, without `.tmj`. The fox starts
 at that map's default spawn, with the quests and items of the save. The game still
@@ -135,6 +136,27 @@ the game runs with:
   differs from what the game ran with, so a value from the URL is stored only once the
   player changes that preference. When storing fails, the change holds until the page is
   closed and the console shows a warning.
+- `changeForRun()` applies preferences without storing them. The
+  [age preset](#the-age-preset) turns the joystick off with it.
+
+### The age preset
+
+The first time a slot is played, the game asks who is playing, with two picture buttons
+over the village: one star for Little Explorer and two for Explorer. The world waits behind
+the picker, and only a pick closes it. The pick is in the slot from its next
+[save](#saves), so the next start does not ask.
+
+| Preset          | Guide arrow | Joystick                                                  |
+| --------------- | ----------- | --------------------------------------------------------- |
+| Little Explorer | Shows       | Off at every start; the player can turn it on for the run |
+| Explorer        | Hidden      | As in the [preferences](#preferences)                     |
+
+`choosePreset` in [`src/app/preset.ts`](src/app/preset.ts) decides what a start plays on:
+[`?preset=`](#settings-in-the-url), else the preset in the slot, else it asks. It also asks
+when the slot holds a preset that the game does not know. A preset from the URL replaces
+the one in the slot. `createAgePreset` in the same file applies the preset, and
+[`src/ui/presetPickerView.ts`](src/ui/presetPickerView.ts) makes the picker. In v1 the
+preset also decides how strong the enemies are, which comes with #137.
 
 ### The settings screen
 
@@ -421,9 +443,9 @@ Everything in this quest is on one map. The Beaver only offers it when the
 [save](#saves) has not finished it yet and has fewer than two side quests active;
 otherwise [start over](#starting-over) first.
 
-1. Open the game with `/?map=meadow&lang=en` and press "Play!". The fox starts at the
-   left edge of the meadow, and Beaver Woodcutter is near its top right corner, by the
-   bridge.
+1. Open the game with `/?map=meadow&lang=en&preset=little-explorer`, which turns on the
+   guide arrow, and press "Play!". The fox starts at the left edge of the meadow, and
+   Beaver Woodcutter is near its top right corner, by the bridge.
 2. Talk to the Beaver and answer "Yes!". Three planks appear in the grass nearby. A row
    with 0/3 shows in the tracker, and the arrow leads to the nearest plank.
 3. Pick up the planks. After the third one the arrow leads to the Beaver. The tracker
@@ -476,8 +498,9 @@ buttons, and a tap on it goes through to the world.
 There is no arrow while a screen is open, or when the step has no goal on this map. The
 rules in `guide.ts` can also lead to the way out towards another map, but the arrow does
 not do that yet: `main.ts` only tells them about the map the fox is on.
-[`?arrow=0`](#settings-in-the-url) turns the arrow off. v1 ties it to the age preset,
-which v2 cannot choose yet.
+As in v1, the arrow shows for Little Explorer and not for Explorer, the two
+[age presets](#the-age-preset). [`?arrow` and `?arrow=0`](#settings-in-the-url) win over
+the preset.
 
 ### The celebration
 
@@ -646,18 +669,19 @@ layer for screens, such as the box in which a villager [talks](#talking). Under 
 the flat colour that covers the picture during [travel](#travel). A touch beside the HUD's
 buttons goes through to the canvas.
 
-| Where                                                    | What it does                                                                              |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [`src/ui/overlay.ts`](src/ui/overlay.ts)                 | Makes the overlay with its two layers                                                     |
-| [`src/ui/theme.ts`](src/ui/theme.ts)                     | Sets the CSS variables for the colours and pictures, and loads the font                   |
-| [`src/ui/ui.css`](src/ui/ui.css)                         | The stylesheet of the whole overlay                                                       |
-| [`src/ui/hud.ts`](src/ui/hud.ts)                         | Makes the HUD                                                                             |
-| [`src/rules/ui/hudLayout.ts`](src/rules/ui/hudLayout.ts) | Works out where each part of the HUD goes                                                 |
-| [`src/ui/screens.ts`](src/ui/screens.ts)                 | Shows and hides screens                                                                   |
-| [`src/ui/fadeView.ts`](src/ui/fadeView.ts)               | Makes the cover for the fade between maps                                                 |
-| [`src/ui/titleView.ts`](src/ui/titleView.ts)             | Makes the [title](#the-titles-view)                                                       |
-| [`src/ui/settingsView.ts`](src/ui/settingsView.ts)       | Makes the [settings screen](#the-settings-screen)                                         |
-| [`src/ui/parts.ts`](src/ui/parts.ts)                     | Makes buttons, and finds the pictures of icons and portraits, for the HUD and the screens |
+| Where                                                      | What it does                                                                              |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [`src/ui/overlay.ts`](src/ui/overlay.ts)                   | Makes the overlay with its two layers                                                     |
+| [`src/ui/theme.ts`](src/ui/theme.ts)                       | Sets the CSS variables for the colours and pictures, and loads the font                   |
+| [`src/ui/ui.css`](src/ui/ui.css)                           | The stylesheet of the whole overlay                                                       |
+| [`src/ui/hud.ts`](src/ui/hud.ts)                           | Makes the HUD                                                                             |
+| [`src/rules/ui/hudLayout.ts`](src/rules/ui/hudLayout.ts)   | Works out where each part of the HUD goes                                                 |
+| [`src/ui/screens.ts`](src/ui/screens.ts)                   | Shows and hides screens                                                                   |
+| [`src/ui/fadeView.ts`](src/ui/fadeView.ts)                 | Makes the cover for the fade between maps                                                 |
+| [`src/ui/titleView.ts`](src/ui/titleView.ts)               | Makes the [title](#the-titles-view)                                                       |
+| [`src/ui/settingsView.ts`](src/ui/settingsView.ts)         | Makes the [settings screen](#the-settings-screen)                                         |
+| [`src/ui/presetPickerView.ts`](src/ui/presetPickerView.ts) | Makes the picker of the [age preset](#the-age-preset)                                     |
+| [`src/ui/parts.ts`](src/ui/parts.ts)                       | Makes buttons, and finds the pictures of icons and portraits, for the HUD and the screens |
 
 `main.ts` connects them. The joystick and the debug overlay are not in the
 overlay; they are elements of their own on the page.
@@ -714,7 +738,8 @@ screens.hide();
 `show` moves the focus to the element, and `hide` gives it back to what had it before. The
 screens so far are the [start button](#the-start-button), the box in which a villager
 [talks](#talking), the [celebration](#the-celebration) of a finished quest, the
-[backpack](#the-backpack) and the [settings](#the-settings-screen).
+[backpack](#the-backpack), the [settings](#the-settings-screen) and the picker of the
+[age preset](#the-age-preset).
 
 #### While a screen is open
 
@@ -735,7 +760,8 @@ yet.
   both and the arrows pick an answer.
   `worldHasInput` in `main.ts` decides this.
 - **The world does not pause.** A walk to a spot that was tapped before the screen
-  opened goes on.
+  opened goes on. The picker of the [age preset](#the-age-preset) is the exception: until
+  the player picks, the game loop reads the input and does nothing else.
 
 The world gets no commands while the fox is [leaving a map](#travel) either. The walk stops
 then too.
@@ -797,9 +823,9 @@ The game saves to the browser's `localStorage`, and continues from there when yo
 it again. A save holds:
 
 - the map, and where the critter stands on it
-- the critter (name, species and coat) and the age preset. v2 has no screen to choose
-  them yet, so it only keeps what the slot already had. You play as the saved species in
-  its saved coat, and as the fox when the slot has no critter or one without a model.
+- the critter (name, species and coat). You play as the saved species in its saved coat,
+  and as the fox when the slot has no critter or one without a model.
+- the [age preset](#the-age-preset), once the player has picked one.
 - [the session](#what-a-save-holds): the quests, what the player holds, and what changed
   in the world.
 
@@ -1238,9 +1264,9 @@ memory test, characters test and art spike pages have no such button.
   with `?lang=en`: once with taps only, once with the keyboard and once with a gamepad.
   The bubble sits over the mayor's head before it, and the camera eases to the mayor
   and back.
-- [Fix the Bridge](#playing-fix-the-bridge) can be played to the end on the tablet. The
-  arrow points the right way and bobs over the planks and the Beaver, the tracker is easy
-  to read, and the confetti falls smoothly.
+- [Fix the Bridge](#playing-fix-the-bridge) can be played to the end on the tablet, as
+  Little Explorer. The arrow points the right way and bobs over the planks and the Beaver,
+  the tracker is easy to read, and the confetti falls smoothly.
 - The celebration looks right on a phone and on the tablet, in portrait and landscape.
 - [The backpack](#the-backpack) looks right on a phone and on the tablet, in portrait and
   landscape. With more tiles than fit, a finger scrolls them without choosing one. The
@@ -1255,6 +1281,10 @@ memory test, characters test and art spike pages have no such button.
   portrait and landscape, from the title and from the HUD. Closing it with a tap outside
   presses nothing on the title behind it, and after a tap on a flag the game opens in that
   language.
+- The picker of the [age preset](#the-age-preset) looks right on a phone and on the tablet,
+  in portrait and landscape, also in Swedish with its longer names. The village stands
+  still behind it, and a tap beside the buttons and Esc do nothing. Start in an empty slot
+  to see it.
 - The dialogue box looks right on a phone and on the tablet, in portrait and landscape,
   also with two choices.
 - On the tablet, nothing scrolls, zooms or opens a long-press menu on the canvas:
