@@ -155,7 +155,14 @@ export type ActorsFight = Pick<
   | "clock"
   | "weapon"
   | "onDefeat"
->;
+> & {
+  /**
+   * Whether the fight stands still now, asked on every tick. The enemies, the
+   * sparkles and a nap then wait, nothing can hurt the critter, and it does not
+   * swing at a tapped enemy. The critter and the villagers can still walk.
+   */
+  readonly paused: () => boolean;
+};
 
 export interface ActorsOptions {
   /**
@@ -448,8 +455,14 @@ export function createActors(
     fight.startSwing(aim(player.swingOrigin(), dir(player.facing), middles));
   }
 
-  /** Swings straight at the enemy that was tapped, unless a swing is under way. */
+  /**
+   * Swings straight at the enemy that was tapped, unless a swing is under way or
+   * the fight is paused.
+   */
   function swingAt(target: TapTarget) {
+    if (fightNeeds?.paused()) {
+      return;
+    }
     const enemy = undefeated().find((other) => enemyTarget(other) === target);
     if (enemy) {
       fight?.startSwing(player.aimAt(enemy.hurtBox()));
@@ -576,7 +589,9 @@ export function createActors(
       if (!naps) {
         pickUpUnderfoot();
       }
-      fight?.update(dtSeconds);
+      if (!fightNeeds?.paused()) {
+        fight?.update(dtSeconds);
+      }
       return talkTo?.id;
     },
     states(alpha) {

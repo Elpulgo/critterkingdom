@@ -524,6 +524,7 @@ function newFight(weapon = "stick") {
     clock,
     weapon: () => weapon,
     onDefeat: (enemyId) => defeats.push(enemyId),
+    paused: () => false,
   };
   return { fight, health, defeats };
 }
@@ -918,4 +919,25 @@ it("leaves a tapped enemy alone once paw starts a conversation beside it", () =>
 
   expect(swingsIn(actors, 60)).toBe(0);
   expect(defeats).toEqual([]);
+});
+
+it("keeps the fox safe and its stick still while the fight is paused, and goes on with both after that", () => {
+  let paused = true;
+  const { fight, health, defeats } = newFight();
+  // The slime touches the fox, which only has to turn to the tapped one.
+  const map = field([spawnAt(4, 6), enemyAt(4, 6.5)]);
+  const actors = createActors(map, NO_DROP, {
+    fight: { ...fight, paused: () => paused },
+  });
+  const slime = () => actors.enemyStates(1);
+  const before = slime();
+
+  tapEnemy(actors);
+  expect(swingsIn(actors, 120)).toBe(0);
+  expect(health.petals()).toBe(3);
+  expect(slime()).toEqual(before);
+
+  paused = false;
+  expect(swingsIn(actors, 30)).toBe(1);
+  expect(defeats).toEqual(["sulky_slime"]);
 });
