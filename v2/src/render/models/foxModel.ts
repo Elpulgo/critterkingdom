@@ -87,8 +87,11 @@ interface Piece {
   readonly alphas?: readonly number[];
 }
 
-/** From the middle of the ground shadow to its rim, in world units. */
-const SHADOW_RADIUS = { x: 0.4, z: 0.3 };
+/**
+ * From the middle of the ground shadow to its rim, in world units. It fades all
+ * the way out, so it must be wider than the body to show beside it.
+ */
+const SHADOW_RADIUS = { x: 0.6, z: 0.5 };
 
 /** How solid the middle of the shadow is, as in v1. */
 const SHADOW_ALPHA = 0.235;
