@@ -61,6 +61,10 @@ function meetFrog() {
       }
       return button;
     },
+    highlighted: () =>
+      [...layer.querySelectorAll(".snacks-choice-highlighted")].map(
+        ({ textContent }) => textContent,
+      ),
     triesLeft: () =>
       layer.querySelector("[role=img]")?.getAttribute("aria-label"),
   };
@@ -121,3 +125,24 @@ it("the tap that met the critter gives it no snack when it ends on one", () => {
   expect(screens.isOpen()).toBe(true);
   expect(triesLeft()).toBe("3/3");
 });
+
+it("the highlight starts on the middle snack and moves to the one that was tapped", () => {
+  const { snack, highlighted, wait } = meetFrog();
+  expect(highlighted()).toEqual(["Kaka"]);
+
+  tap(snack("Nöt"));
+  wait(1);
+
+  expect(highlighted()).toEqual(["Nöt"]);
+});
+
+it.each(["min-width", "min-height"])(
+  "the %s of a snack button is at least 64 CSS pixels",
+  (side) => {
+    const css = readFileSync(`${import.meta.dirname}/ui.css`, "utf8");
+    const styles = /^\.snacks-choice \{([^}]*)\}/m.exec(css)?.[1] ?? "";
+    const size = new RegExp(`^ *${side}: (\\d+)px;$`, "m").exec(styles)?.[1];
+
+    expect(Number(size)).toBeGreaterThanOrEqual(64);
+  },
+);

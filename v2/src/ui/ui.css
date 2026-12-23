@@ -274,7 +274,8 @@
 }
 
 /* The one that paw picks: left and right move it. */
-.dialogue-choice-highlighted {
+.dialogue-choice-highlighted,
+.snacks-choice-highlighted {
   border-image-source: var(--img-button-pressed);
   border-radius: 14px;
   outline: 4px solid var(--color-cocoa);
@@ -473,7 +474,11 @@
   }
 }
 
-/* The snack choice, with v1's sizes for the name and the dots of the tries. */
+/*
+ * Snack Time, with v1's sizes for the name, the dots of the tries, the wobble and
+ * the hearts. snackView.ts sets data-phase to the phase of the round, and the
+ * animations last as long as the phases in snackRound.ts.
+ */
 .snacks {
   display: grid;
   place-items: center;
@@ -517,11 +522,17 @@
 .snacks-choices {
   display: flex;
   gap: 8px;
+  /* Keeps the hearts' z-index in here. */
+  isolation: isolate;
 }
 
 .snacks-choice {
+  /* The hearts take their place from it. */
+  position: relative;
   /* As wide as each other, also on a narrow phone. */
   flex: 1 1 0;
+  min-width: 64px;
+  min-height: 64px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -538,6 +549,81 @@
 .snacks-icon {
   width: 48px;
   height: 48px;
+}
+
+/* The snack that the critter giggles at. */
+.snacks-choice-wrong {
+  animation: snacks-wobble 0.8s ease-in-out;
+}
+
+/* The third wrong one, for as long as the critter hops off. */
+.snacks[data-phase="hopping_off"] .snacks-choice-wrong {
+  animation-duration: 1.5s;
+}
+
+/* Sways to both sides, less and less. */
+@keyframes snacks-wobble {
+  6% {
+    translate: 6px;
+  }
+  19% {
+    translate: -5px;
+  }
+  31% {
+    translate: 4px;
+  }
+  44% {
+    translate: -3.5px;
+  }
+  56% {
+    translate: 2.5px;
+  }
+  69% {
+    translate: -2px;
+  }
+  81% {
+    translate: 1px;
+  }
+}
+
+/*
+ * A heart that rises from the right snack. snackView.ts sets its place and its
+ * delay; the last of the five is gone when the choice closes, after 1.5 s.
+ */
+.snacks-heart {
+  position: absolute;
+  /* Above the buttons beside it. */
+  z-index: 1;
+  /* It starts in the middle of the snack's picture. */
+  top: 8px;
+  width: 32px;
+  height: 32px;
+  margin-left: -16px;
+  /* Not to be seen before it starts and after it has risen. */
+  opacity: 0;
+  animation: snacks-heart-rise 0.9s linear;
+}
+
+@keyframes snacks-heart-rise {
+  from {
+    translate: 0 0;
+    scale: 0.6;
+    opacity: 1;
+  }
+  25% {
+    translate: 5px -35px;
+  }
+  50% {
+    opacity: 0.75;
+  }
+  75% {
+    translate: -5px -105px;
+  }
+  to {
+    translate: 0 -140px;
+    scale: 1;
+    opacity: 0;
+  }
 }
 
 /*
