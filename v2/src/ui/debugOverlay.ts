@@ -6,6 +6,15 @@ const REWRITE_INTERVAL_MS = 500;
 export interface DebugStats {
   framesPerSecond: number;
   frameMs: number;
+  /** From opening the page until the start button could be pressed. */
+  readyMs: number | undefined;
+  /** From the press on the start button until the first frame was drawn. */
+  firstFrameMs: number | undefined;
+  /** What the page has downloaded so far. */
+  downloadBytes: number;
+  downloadFiles: number;
+  /** The memory that JavaScript uses now, where the browser tells it. */
+  heapBytes: number | undefined;
   drawCalls: number;
   triangles: number;
   /** Textures and geometries that are on the GPU now. */
@@ -21,8 +30,11 @@ export interface DebugStats {
 export interface DebugOverlay {
   /** The element to put on the page, after the canvas so that it is on top. */
   readonly element: HTMLElement;
-  /** Shows the stats, unless the text was rewritten under half a second ago. */
-  update(nowMs: number, stats: DebugStats): void;
+  /**
+   * Reads and shows the stats, unless the text was rewritten under half a second
+   * ago.
+   */
+  update(nowMs: number, readStats: () => DebugStats): void;
 }
 
 /**
@@ -47,14 +59,18 @@ export function createDebugOverlay(): DebugOverlay {
 
   return {
     element,
-    update(nowMs, stats) {
+    update(nowMs, readStats) {
       if (nowMs - lastRewriteMs < REWRITE_INTERVAL_MS) {
         return;
       }
       lastRewriteMs = nowMs;
+      const stats = readStats();
       element.textContent = [
         `FPS        ${stats.framesPerSecond.toFixed(0)}`,
         `Frame time ${stats.frameMs.toFixed(1)} ms`,
+        `Start      ready ${milliseconds(stats.readyMs)}, first frame ${milliseconds(stats.firstFrameMs)}`,
+        `Download   ${(stats.downloadBytes / 1000).toFixed(0)} kB in ${stats.downloadFiles} files`,
+        `JS heap    ${megabytes(stats.heapBytes)}`,
         `Draw calls ${stats.drawCalls}`,
         `Triangles  ${stats.triangles}`,
         `Textures   ${stats.textures}`,
@@ -63,4 +79,13 @@ export function createDebugOverlay(): DebugOverlay {
       ].join("\n");
     },
   };
+}
+
+/** A time that is not known yet shows as "-". */
+function milliseconds(ms: number | undefined): string {
+  return `${ms?.toFixed(0) ?? "-"} ms`;
+}
+
+function megabytes(bytes: number | undefined): string {
+  return bytes === undefined ? "n/a" : `${(bytes / 1e6).toFixed(0)} MB`;
 }

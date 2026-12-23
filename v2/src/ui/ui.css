@@ -172,7 +172,11 @@
   gap: 12px;
 }
 
-/* What fills the screens layer and hears a tap anywhere on it. */
+/*
+ * What fills the screens layer. A tap anywhere on it counts, except on the start
+ * screen, where only its button does.
+ */
+.start,
 .dialogue,
 .celebration {
   position: absolute;
@@ -289,6 +293,24 @@
 
 .dialogue-cross::after {
   rotate: -45deg;
+}
+
+/* The start screen: one button in the middle. */
+.start {
+  display: grid;
+  place-items: center;
+}
+
+.start-button {
+  min-width: 240px;
+  min-height: 96px;
+  font-size: 36px;
+  font-weight: 700;
+}
+
+/* While the game still loads. */
+.start-button:disabled {
+  opacity: 0.5;
 }
 
 /* The celebration of a finished quest, with the sizes of v1. */

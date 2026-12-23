@@ -38,11 +38,13 @@ import { createHud } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
 import { createScreens } from "../ui/screens";
+import { createStartScreen } from "../ui/startScreen";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import "../ui/ui.css";
 import { createActors } from "./actors";
 import { createCelebrator } from "./celebrate";
 import { type CharacterSource, loadCharacterArt } from "./characterArt";
+import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
 import { guideArrow, guideTarget } from "./guideArrow";
@@ -54,17 +56,59 @@ import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
 import { readMapOverride, readSettings, type Settings } from "./settings";
+import { createStartTimer } from "./startTimer";
 import { createTalker } from "./talk";
-import { loadTalkContent, type TalkContent } from "./talkContent";
+import { loadCatalog, loadTalkContent, type TalkContent } from "./talkContent";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
 /** Nothing can hurt the critter yet, so it keeps the petals it starts with. */
 const PETALS = { petals: 3, maxPetals: 3 };
 
+/** More files than the whole game has. */
+const MAX_COUNTED_DOWNLOADS = 2000;
+
+const startTimer = createStartTimer();
+const canvas = document.createElement("canvas");
+const overlay = createOverlay();
+const screens = createScreens(overlay.screens);
+document.body.append(canvas, overlay.root);
+
 try {
   const settings = readSettings(window.location.search);
+  if (settings.debug) {
+    // Browsers list only the first 250 files, and the game comes close to that.
+    performance.setResourceTimingBufferSize(MAX_COUNTED_DOWNLOADS);
+  }
   const loader = await createBrowserLoader();
+  applyTheme(overlay.root, loader.url);
+  void loadUiFont(loader.url);
+  // Before everything else, because the start button has a text.
+  use(await loadCatalog(loader, settings.lang));
+  const startScreen = createStartScreen({
+    label: t("ui.title.continue"),
+    // Uses what is loaded below: the button cannot be pressed before setReady.
+    onStart() {
+      startTimer.pressed(performance.now());
+      screens.hide();
+      try {
+        showMap(
+          map,
+          sprites,
+          itemSprites,
+          talkContent,
+          itemCatalog,
+          loader,
+          settings,
+          saving,
+        );
+      } catch (error) {
+        showError(error);
+      }
+    },
+  });
+  screens.show(startScreen);
+
   const saving = openSaving({
     store: openStore(() => window.localStorage),
     mapOverride: readMapOverride(window.location.search),
@@ -86,18 +130,10 @@ try {
     itemCatalog,
     loader.loadImage,
   );
-  showMap(
-    map,
-    sprites,
-    itemSprites,
-    talkContent,
-    itemCatalog,
-    loader,
-    settings,
-    saving,
-  );
+  startScreen.setReady();
+  startTimer.ready(performance.now());
 } catch (error) {
-  console.error(error);
+  screens.hide();
   showError(error);
 }
 
@@ -130,6 +166,7 @@ function loadSprites(
 }
 
 function showError(error: unknown) {
+  console.error(error);
   const message = document.createElement("p");
   message.setAttribute("role", "alert");
   message.textContent = error instanceof Error ? error.message : String(error);
@@ -137,21 +174,20 @@ function showError(error: unknown) {
 }
 
 /**
- * Puts the map, with everybody and every item on it, on the page and starts the
- * game loop. The critter starts where saving says, and saving gets every save
- * from then on.
+ * Draws the map, with everybody and every item on it, on the canvas and starts
+ * the game loop. The critter starts where saving says, and saving gets every
+ * save from then on.
  */
 function showMap(
   map: GameMap,
   sprites: readonly CharacterSprite[],
   itemSprites: ItemSprites,
-  { catalog, dialogues, quests, warnings }: TalkContent,
+  { dialogues, quests, warnings }: TalkContent,
   itemCatalog: ItemCatalog,
   loader: AssetLoader<Texture, unknown>,
   settings: Settings,
   saving: Saving,
 ) {
-  use(catalog);
   warnings.forEach((warning) => console.warn(warning));
   // There is no night yet.
   const timeOfDay = (): TimeOfDay => "day";
@@ -174,11 +210,6 @@ function showMap(
     console.warn(`Props without a model are not shown: ${unknown.join(", ")}`);
   }
 
-  const canvas = document.createElement("canvas");
-  const overlay = createOverlay();
-  applyTheme(overlay.root, loader.url);
-  void loadUiFont(loader.url);
-  document.body.append(canvas, overlay.root);
   const renderer = createRenderer(canvas, {
     maxPixelRatio: settings.maxPixelRatio,
   });
@@ -196,7 +227,6 @@ function showMap(
   followCamera.setTarget(toWorld(actors.player.pos));
   followCamera.snap();
 
-  const screens = createScreens(overlay.screens);
   const talker = createTalker({
     dialogues,
     state: session,
@@ -383,6 +413,7 @@ function showMap(
     hud.showBubble(head);
     hud.showArrow(arrow);
     renderer.render(scene, followCamera.camera);
+    startTimer.firstFrame(performance.now());
     joystick?.update(input.pad());
   }
 
@@ -471,14 +502,37 @@ function showDebugOverlay(renderer: Renderer, inputStats: InputStats) {
   return () => {
     const nowMs = performance.now();
     frameMeter.addFrame(nowMs);
-    const { render, memory } = renderer.info;
-    overlay.update(nowMs, {
-      ...frameMeter.read(),
-      drawCalls: render.calls,
-      triangles: render.triangles,
-      textures: memory.textures,
-      geometries: memory.geometries,
-      ...inputStats,
+    overlay.update(nowMs, () => {
+      const { render, memory } = renderer.info;
+      const download = downloadTotal(readDownloads());
+      return {
+        ...frameMeter.read(),
+        ...startTimer.read(),
+        downloadBytes: download.bytes,
+        downloadFiles: download.files,
+        heapBytes: readHeapBytes(),
+        drawCalls: render.calls,
+        triangles: render.triangles,
+        textures: memory.textures,
+        geometries: memory.geometries,
+        ...inputStats,
+      };
     });
   };
+}
+
+/** The page itself and every file it has requested so far. */
+function readDownloads(): DownloadEntry[] {
+  return ["navigation", "resource"].flatMap(
+    // Both types are resource timings, which the DOM's types do not say.
+    (type) => performance.getEntriesByType(type) as PerformanceResourceTiming[],
+  );
+}
+
+/** Undefined in Safari and Firefox: only Chromium has performance.memory. */
+function readHeapBytes(): number | undefined {
+  const { memory } = performance as Performance & {
+    memory?: { usedJSHeapSize: number };
+  };
+  return memory?.usedJSHeapSize;
 }
