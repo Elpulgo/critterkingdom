@@ -24,21 +24,14 @@ is made in Blender, which was the alternative. The other reasons:
 - A fox made this way exists, and moves like the sprite.
 
 The game itself shows [the fox and the villagers](../v2/README.md#characters) as such
-models. The page below still compares the fox with the sprite that the game had before.
+models.
 
 ## The three spikes
 
-All three are the same fox, on the [art spike page](../v2/README.md#the-art-spike-page).
-Run `npm run dev` in `v2/` and open these at the address it prints:
-
-| Spike                                     | Open                               | State                            |
-| ----------------------------------------- | ---------------------------------- | -------------------------------- |
-| All of them, side by side                 | `/art-spike.html`                  | The third slot shows only a text |
-| The sprite, with its outline and shadow   | `/art-spike.html?style=sprite`     | Drawn as the game had it before  |
-| A low-poly model built from primitives    | `/art-spike.html?style=primitives` | Built, and moves like the sprite |
-| A low-poly model made in Blender, as glTF | `/art-spike.html?style=gltf`       | Never made, only a text          |
-
-Add `&count=30` after a `?style=` to show 30 foxes, as many as the characters we need.
+All three are the same fox. The [art spike page](../v2/README.md#the-art-spike-page) was
+made to compare them side by side. Now that the choice is made, it shows only the
+primitives fox: run `npm run dev` in `v2/` and open `/art-spike.html` at the address it
+prints. Add `?count=30` to show 30 foxes, as many as the characters we need.
 
 - **The sprite** is the fox of v1: drawings of its parts, moved in code. Unlike
   the 3D fox, it can also wear a hat.
@@ -47,8 +40,7 @@ Add `&count=30` after a `?style=` to show 30 foxes, as many as the characters we
   proportions, and it moves by the same rig, `assets/data/rigs/fox.json`: idle, blink,
   walk, swing, hurt and nap. It has the same faces and coats too. The page shows only
   the walk, in the first coat.
-- **The Blender fox** was never made, and will not be. Its slot on the page shows only a
-  text.
+- **The Blender fox** was never made, and will not be.
 
 ## The comparison
 
@@ -76,14 +68,15 @@ What the numbers say so far:
 
 ### How to measure on the tablet
 
+Only the primitives fox can still be measured, because the page no longer shows the sprite.
 Use the tablet of [the v2 slice](V2-SLICE.md#the-tablet), with Low Power Mode off and the
 other tabs closed. The page is not part of the production build, so serve it with
 `npm run dev -- --host` in `v2/` and open the `Network` address on the tablet.
 
-1. **Frame time:** open `?style=sprite` and `?style=primitives`, each with `&count=1` and
-   then with `&count=30`. Wait until `Frame time` in the corner is steady, and write it
-   down. It does not go below about 16.7 ms on a screen of 60 Hz, so equal numbers there
-   mean "fast enough", not "equally fast".
+1. **Frame time:** open `/art-spike.html` with `?count=1` and then with `?count=30`. Wait
+   until `Frame time` in the corner is steady, and write it down. It does not go below
+   about 16.7 ms on a screen of 60 Hz, so equal numbers
+   there mean "fast enough", not "equally fast".
 2. **Hours:** count the drawing or building, the bones and the animation. Leave out the
    code of the page, which is made only once.
 
@@ -150,10 +143,10 @@ console.log(ROSTER.playable.map((critter) => createCharacterModel(critter)));
 
 #### Triangles, draw calls and texture memory
 
-This script builds both foxes as the page does and prints the three numbers, and the memory
-that the shape of the primitives fox takes. The foxes face the viewer, as on the page. From
-behind, the sprite has 16 triangles, because its face does not show. The page shows
-triangles and draw calls too, and should give the same.
+This script builds both foxes as the page did when it had both. It prints the three numbers,
+and the memory that the shape of the primitives fox takes. The foxes face the viewer, as on
+the page. From behind, the sprite has 16 triangles, because its face does not show. The
+page shows triangles and draw calls too, and should give the same for the primitives fox.
 
 ```sh
 node --input-type=module <<'EOF'
@@ -231,8 +224,8 @@ ticked**, or until the open steps have moved to a follow-up issue that is named 
 was closed while its tables in [V2-SLICE.md](V2-SLICE.md) were still empty. That must not
 happen again.
 
-- [ ] [Measure](#how-to-measure-on-the-tablet) the frame times of both styles on the tablet,
-      and fill in [the table](#the-comparison)
+- [ ] [Measure](#how-to-measure-on-the-tablet) the frame times of the primitives fox on the
+      tablet, and fill in [the table](#the-comparison)
 - [ ] Fill in the hours that each style took to make
 - [x] Compare the looks on the tablet and settle [how the models are made](#the-decision):
       in code, on 23 December 2026

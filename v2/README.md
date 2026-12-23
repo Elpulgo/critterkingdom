@@ -12,8 +12,8 @@ Four pages for developers stand beside the game: the [test page](#the-test-page)
 the asset loader at work, the [memory test page](#the-memory-test-page) checks that
 leaving a map frees its GPU memory, the
 [characters test page](#the-characters-test-page) shows every character and every
-animation, and the [art spike page](#the-art-spike-page) compares ways to make a
-character for the 3D world.
+animation, and the [art spike page](#the-art-spike-page) shows what many characters
+cost in the 3D world.
 
 This is the slice that decides whether the rest of the game is ported to 3D.
 [`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says how to measure it on a tablet, and has
@@ -861,11 +861,9 @@ memory test, characters test and art spike pages have no such button.
 - All 41 characters look right on the
   [characters test page](#the-characters-test-page), in every animation, with every face
   and from every side, on the tablet too.
-- On the [art spike page](#the-art-spike-page) both foxes look right in the light of the
-  village, on the tablet too: the outline and the shadow of the sprite, and the colours,
-  the flat faces and the soft shadow of the primitives fox. All 30 are in the picture
-  with `?style=primitives&count=30`. Once the [Blender model](#the-blender-model) is made,
-  it loads, stands on the ground, faces you and walks, on the tablet too.
+- On the [art spike page](#the-art-spike-page) the fox looks right in the light of the
+  village, on the tablet too: its colours, its flat faces and its soft shadow. All 30 are
+  in the picture with `?count=30`.
 - `Draw calls` in the `?debug` overlay stays under 100 in the village. It should be
   at most 15: about 10 for the map, and one for each character in view.
 - The shadows do not move the draw calls after the first frame. The overlay's first
@@ -1006,9 +1004,7 @@ A new file type also needs a content type in `CONTENT_TYPES` in
 in `loadersByExtension` in [`src/assets/loader.ts`](src/assets/loader.ts). A type
 that the browser fetches by itself, such as a font, needs no loader there:
 `loader.url("fonts/Fredoka.ttf")` gives the URL to hand to the browser. It throws
-an `AssetError`, in production too, when the asset is not in the manifest. The
-[art spike page](#the-art-spike-page) gets the URL of its 3D model (`models/<name>.glb`)
-in the same way and loads it with three.js's own loader, so models have none there either.
+an `AssetError`, in production too, when the asset is not in the manifest.
 
 ### Missing or broken assets
 
@@ -1106,68 +1102,33 @@ The page is not part of the production build.
 
 ### The art spike page
 
-This page compares three ways to make a character for the 3D world, with the fox as the
-example. Run `npm run dev` and open `/art-spike.html` at the address it prints; the
+This page shows what characters cost, with the fox as the example: `FOX` in
+[`playable.ts`](src/render/models/playable.ts), the same 3D model as in the game. Run
+`npm run dev` and open `/art-spike.html` at the address it prints; the
 [memory test page](#the-memory-test-page) says how to open it from the tablet. The foxes
 walk on the spot in the village, in its light, seen from the angle and distance of the
-[game's camera](#camera). From left to right:
+[game's camera](#camera).
 
-| Style        | What it shows                                                                                                           |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `sprite`     | The flat [sprite](#how-a-sprite-is-built) with its outline and shadow, as the game had it before the models             |
-| `primitives` | A 3D model built from round primitives in code: `FOX` in [`playable.ts`](src/render/models/playable.ts); as in the game |
-| `gltf`       | A 3D model [made in Blender](#the-blender-model); while there is none, only a text that says it is not made yet         |
-
-| Setting         | What it does                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------------------------- |
-| `?style=sprite` | Shows only that style, over the whole picture; anything but the three names above shows all three             |
-| `?count=30`     | Shows 30 foxes of each shown style, spread over the picture; anything but a whole number from 1 to 30 gives 1 |
+| Setting     | What it does                                                                              |
+| ----------- | ----------------------------------------------------------------------------------------- |
+| `?count=30` | Shows 30 foxes, spread over the picture; anything but a whole number from 1 to 30 gives 1 |
 
 `?dpr=` works as [in the game](#settings-in-the-url).
 
 The text in the corner changes at most twice a second. `Frame time` and `FPS` are averages
 over the last half second, from one frame to the next. A browser draws no faster than the
 screen shows, so on a screen of 60 Hz the frame time does not go below about 16.7 ms: show
-more foxes to tell the styles apart. `Draw calls` and `Triangles` are for the whole
-picture, with the village; the first reading includes drawing the shadows. To get the
-numbers of one fox alone, open the page with one `?style=` and subtract the reading with
-`&count=1` from the one with `&count=2`.
+more foxes to see what they cost. `Draw calls` and `Triangles` are for the whole picture,
+with the village; the first reading includes drawing the shadows. To get the numbers of one
+fox alone, subtract the reading with `?count=1` from the one with `?count=2`.
 
-Every fox has a texture or a geometry of its own, as different characters on a map would
-have.
+Every fox has a geometry of its own, as different characters on a map would have.
 
-[`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md) has the decision that this page is for,
-the numbers of each style so far, and how to measure the rest on the tablet.
+The page once compared this fox with the flat sprite.
+[`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md) has the decision that came out of it
+and the numbers of both.
 
 The page is not part of the production build.
-
-#### The Blender model
-
-**Nobody has made this model yet, and the code that loads it, glTF and KTX2, has not been
-tried with a real model.** Put the model in `assets/models/fox.glb`, beside the other
-[assets](#assets), and reload the page: it needs no change in the code. The file must hold:
-
-- one binary glTF (`.glb`) with everything inside it, and no Draco or meshopt compression,
-  which the page cannot read
-- a fox about 2 units tall that stands on y = 0, with the point between its feet at the
-  origin, and looks towards positive z. In Blender that is a fox on the ground that looks
-  towards negative y, exported with "+Y Up"
-- its texture as KTX2 (`KHR_texture_basisu`), encoded as ETC1S or UASTC. Blender does not
-  write KTX2 itself, so convert the texture after the export
-- its walk as the first animation, on the spot and as a loop. The page plays only that one,
-  over and over; a model without an animation stands still
-
-The page changes nothing about the model: it is drawn with the materials in the file, and
-gets no ground shadow and no shadows of the village on it.
-
-When the file or a texture in it cannot be loaded, the text below the slot shows the error,
-the browser's console may say more, and the other two styles work as before. The model is
-freed from the GPU when the page is closed.
-
-`npm run build` copies the file into `dist/` like every other asset, although the game does
-not load it. The code that loads it is in
-[`gltfFox.ts`](src/render/models/gltfFox.ts), which only this page may import: three.js's
-glTF and KTX2 loaders must stay out of the [bundle](#bundle-size).
 
 ## Content data
 
@@ -1323,7 +1284,7 @@ primitives and moved as in v1. Each turns to the way it faces. The art bible tel
 [`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md) why.
 
 The game itself no longer uses the flat sprites that the rest of this chapter also
-describes. Only the [art spike page](#the-art-spike-page) still shows one.
+describes.
 
 | Folder                                      | What it does                                                                |
 | ------------------------------------------- | --------------------------------------------------------------------------- |
