@@ -6,10 +6,10 @@ export interface TapTarget {
   readonly kind:
     "villager" | "critter" | "item" | "pot" | "enemy" | "wall_slot";
   /**
-   * Where its feet touch the ground, in world units, or for something in a wall the
-   * point to walk up to. It is read again on every
-   * tick, so a critter on its way to a target that moves follows it when this is
-   * the target's position of the moment.
+   * Where its feet touch the ground, in world units, or for something in a wall
+   * the point to walk up to. It is read again on every tick, so a critter on its
+   * way to a target that moves follows it when this is the target's position of
+   * the moment.
    */
   readonly pos: Vec;
   /**

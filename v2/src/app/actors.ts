@@ -46,7 +46,8 @@ export interface Actors {
   /**
    * The villager that paw would talk to now, right in front of the critter.
    * Without one, paw picks up the item in front, or else lifts the pot in front,
-   * or else reports the wall slot in front, or else swings the stick. The demo walk hears no paw, so it never has one.
+   * or else reports the wall slot in front, or else swings the stick. The demo
+   * walk hears no paw, so it never has one.
    */
   pawTarget(): TapTarget | undefined;
   /**

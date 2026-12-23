@@ -1108,7 +1108,8 @@ maps load none.
 Paw in front of a wall slot, or a tap on it, opens the picker, a [screen](#screens) with
 all the stickers in `../assets/sprites/stickers`: first those of the species, in the order
 of `../assets/critters.json`, then the others by id. A sticker the player does not have
-yet is a dark shape that cannot be pressed. The one on the slot has a check.
+yet is a dark shape that cannot be pressed. The one on the slot has a check
+mark.
 
 A press on a sticker hangs it on the slot in place of the one there, and closes the
 picker. While the slot holds a sticker, a button above them all takes it down. The close
@@ -1328,7 +1329,8 @@ memory test, characters test and art spike pages have no such button.
   portrait and landscape: a finger scrolls the stickers without choosing one, and the
   locked ones are dark but easy to recognise. Open it at the wall of `?map=house`, with
   paw and with a tap on a slot; the three slots side by side are easy to tell apart. The
-  game has no way to a sticker yet but a [save from v1](#saves-from-v1).
+  game gives no sticker of a species yet (#139), but a [save from v1](#saves-from-v1) can
+  have some.
 - The dialogue box looks right on a phone and on the tablet, in portrait and landscape,
   also with two choices.
 - On the tablet, nothing scrolls, zooms or opens a long-press menu on the canvas:

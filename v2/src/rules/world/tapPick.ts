@@ -33,9 +33,8 @@ export function groundPoint({ origin, direction }: Ray): Vec | undefined {
 
 /**
  * The target whose tap box the ray hits, or whose area it meets the ground in, or
- * undefined when it hits none. Of
- * several, the one nearest the viewer wins; of equally near ones, the last in
- * the list.
+ * undefined when it hits none. Of several, the one nearest the viewer wins; of
+ * equally near ones, the last in the list.
  *
  * The stretch is how many times higher above the feet the tap boxes reach. It is
  * for a viewer who looks down: a target has depth, so its top then shows higher

@@ -46,8 +46,8 @@ export class PointerWalk {
    * tick, before the player's update.
    *
    * A direction ends every walk. A press on a villager, critter, item, pot or wall
-   * slot walks straight to it, also after the pointer lets go. Any other press walks around
-   * the solid cells of grid to the point, clamped to area, and follows the
+   * slot walks straight to it, also after the pointer lets go. Any other press walks
+   * around the solid cells of grid to the point, clamped to area, and follows the
    * pointer while it is held.
    *
    * Returns the tapped target on the one tick that finds the critter within
