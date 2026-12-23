@@ -136,6 +136,7 @@ try {
     map,
     itemCatalog,
     loader.loadImage,
+    potDrops,
   );
   startScreen.setReady();
   startTimer.ready(performance.now());
@@ -403,8 +404,11 @@ function showMap(
         dtSeconds: undrawnSeconds,
       }),
     );
+    itemSprites.update(items.shown, actors.leftByPot, undrawnSeconds);
     undrawnSeconds = 0;
-    itemSprites.update(items.shown);
+    if (mapScene.showPots(actors.potStands)) {
+      renderer.renderShadowsNextFrame();
+    }
     showQuests();
     // Both are worked out before either is shown: a change to the page between
     // them would make the browser lay it out twice.

@@ -1,4 +1,5 @@
 import type { Drop } from "../combat/drops";
+import { Vec } from "../geom/geom";
 import type { Rng } from "../random";
 import type { Grid } from "./collision";
 import type { PuzzlePiece } from "./puzzle";
@@ -38,6 +39,19 @@ export function liftPot(
   rng: Rng,
 ): string {
   return holds || (drops.find(({ chance }) => rng() < chance)?.item ?? "");
+}
+
+/** Everything that liftPot can leave of this pot, each once, except nothing. */
+export function potContents(
+  { holds }: Pick<PuzzlePiece, "holds">,
+  drops: readonly Drop[],
+): string[] {
+  return holds ? [holds] : [...new Set(drops.map(({ item }) => item))];
+}
+
+/** The middle of the pot's cell, where what it leaves lies. */
+export function potCentre({ min }: Pick<PuzzlePiece, "min">): Vec {
+  return new Vec(min.col + 0.5, min.row + 0.5);
 }
 
 /** The pots among the puzzle pieces of a map, all of them standing. */

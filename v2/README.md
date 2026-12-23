@@ -374,7 +374,7 @@ help, because it loads a new page, and that [forgets the quests](#what-is-not-th
 | [`src/app/itemCatalog.ts`](src/app/itemCatalog.ts)                   | Loads `items.json`                                                                     |
 | [`src/app/sessionItems.ts`](src/app/sessionItems.ts)                 | Connects the items of the map to the session                                           |
 | [`src/app/actors.ts`](src/app/actors.ts)                             | Lets the critter pick up items                                                         |
-| [`src/render/world/itemSprites.ts`](src/render/world/itemSprites.ts) | Draws the items of the map                                                             |
+| [`src/render/world/itemSprites.ts`](src/render/world/itemSprites.ts) | Draws the items of the map, and what lifted pots left                                  |
 | [`src/rules/ui/tracker.ts`](src/rules/ui/tracker.ts)                 | Works out the rows of the tracker and where they go; `hud.ts` draws them               |
 | [`src/rules/guide/guide.ts`](src/rules/guide/guide.ts)               | Finds the place on the map that a step leads to                                        |
 | [`src/rules/ui/arrow.ts`](src/rules/ui/arrow.ts)                     | Places the arrow on the screen, clear of the rest of the HUD                           |
@@ -709,6 +709,10 @@ Some props are drawn with tiles in the map:
   them is a `roof`. Without a roof they are the walls of a room or a cave, which
   are drawn as flat `path` ground.
 
+Every `pot` in the `objects` layer stands as the model `pot` in the middle of its cell.
+On every frame `main.ts` tells `showPots()` of the map's scene which pots still stand,
+and a lifted one is gone.
+
 The `above` layer is not drawn, because the tree models have their own tops.
 
 To add a model, first read the [rules for 3D art](../docs/ART-BIBLE.md#3d-art-for-v2).
@@ -727,12 +731,15 @@ A prop has at most 500 triangles. Then:
 [`itemSprites.ts`](src/render/world/itemSprites.ts) makes one flat, upright sprite for
 every item in the map's `objects` layer, on top of the cell it lies on. Its picture is
 the item's `pickup` image from `items.json`, `sprites/ui/<pickup>.png`, or the star
-`icons/star_64` for an item without one, such as the plank.
+`icons/star_64` for an item without one, such as the plank. The star pulses, as in v1.
+What a pot can leave has a sprite on the pot's cell in the same way, with
+`icons/heart_64` for a heart. All these images are loaded before the map is shown.
 
 On every frame `main.ts` shows exactly the items that the
 [session](src/rules/session/session.ts) says are there: those not picked up yet, and
-those of a quest only while it is active. Each one costs a draw call while it is in
-view. Unlike in v1, an item has no shadow and the star does not pulse.
+those of a quest only while it is active. What a pot left shows from the lift until it
+is picked up, which [`actors.ts`](src/app/actors.ts) keeps track of. Each one costs a
+draw call while it is in view. Unlike in v1, an item has no shadow.
 
 ### Light, fog and sky
 
@@ -749,14 +756,14 @@ close to its own palette colour.
 ### Shadows
 
 The props cast shadows on the ground and on each other; raised ground casts none.
-Nothing that casts a shadow moves, so the shadows are drawn once and then kept.
-The [renderer](src/render/renderer.ts) has two methods for this:
+Nothing that casts a shadow moves, so the shadows are drawn once and then kept, until a
+pot is lifted. The [renderer](src/render/renderer.ts) has two methods for this:
 
 - `enableStaticShadows()` turns the shadows on. `main.ts` calls it once.
 - `renderShadowsNextFrame()` draws the shadows again in the next frame. **Call it
   after entering a scene, and again whenever something in the static scene that
-  casts a shadow has changed**, such as a prop that is added or removed. Without
-  the call, the old shadows stay.
+  casts a shadow has changed**, such as a pot that is lifted. Without the call, the
+  old shadows stay.
 
 Do not let anything that moves cast a shadow this way: its shadow would stay
 behind. A [character](#characters) brings a shadow of its own instead.

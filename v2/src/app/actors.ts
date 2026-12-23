@@ -10,7 +10,7 @@ import type { Rng } from "../rules/random";
 import { cellRange, type Grid } from "../rules/world/collision";
 import type { ItemSpawn } from "../rules/world/markers";
 import { PointerWalk } from "../rules/world/pointerWalk";
-import { createPots } from "../rules/world/pots";
+import { createPots, potCentre } from "../rules/world/pots";
 import type { PuzzlePiece } from "../rules/world/puzzle";
 import { toWorld, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
@@ -34,6 +34,13 @@ export interface Actors {
    * that lie there now. What a lifted pot left is one of those items, a heart too.
    */
   readonly tapTargets: readonly TapTarget[];
+  /** Whether the pot with this object id has not been lifted. */
+  potStands(objectId: number): boolean;
+  /**
+   * What the lifted pot with this object id left, "heart" or the id of an item,
+   * for as long as it lies on the pot's cell; otherwise undefined.
+   */
+  leftByPot(objectId: number): string | undefined;
   /**
    * The villager that paw would talk to now, right in front of the critter.
    * Without one, paw picks up the item in front, or else lifts the pot in front,
@@ -149,7 +156,7 @@ export function createActors(
     const target: TapTarget = {
       id: String(pot.objectId),
       kind: "pot",
-      pos: new Vec(pot.min.col + 0.5, pot.min.row + 0.5),
+      pos: potCentre(pot),
     };
     return { pot, target };
   });
@@ -166,18 +173,20 @@ export function createActors(
   }));
   const shownItems = () => lyingItems.filter((item) => item.shown());
 
+  /** What lies where a pot stood, by the pot's object id. */
+  const leftByPot = new Map<number, string>();
   /** Lifts the pot, unless it was lifted before, and lays what it left there. */
   function lift({ pot, target }: { pot: PuzzlePiece; target: TapTarget }) {
     const left = pots.lift(pot.objectId);
     if (!left || !items) {
       return;
     }
-    let taken = false;
+    leftByPot.set(pot.objectId, left);
     lyingItems.push({
       target: { id: left, kind: "item", pos: target.pos },
-      shown: () => !taken,
+      shown: () => leftByPot.has(pot.objectId),
       take() {
-        taken = true;
+        leftByPot.delete(pot.objectId);
         items.pickDrop(left);
       },
     });
@@ -295,6 +304,9 @@ export function createActors(
         ...[...standingPots(), ...shownItems()].map(({ target }) => target),
       ];
     },
+    potStands: (objectId) =>
+      pots.standing().some((pot) => pot.objectId === objectId),
+    leftByPot: (objectId) => leftByPot.get(objectId),
     pawTarget,
     update(dtSeconds, commands) {
       previous = everybody.map(({ pos }) => pos);

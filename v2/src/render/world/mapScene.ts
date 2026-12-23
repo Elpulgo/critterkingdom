@@ -18,8 +18,8 @@ import type { GameMap } from "../../rules/world/tilemap";
 import { disposeObject3D } from "../dispose";
 import { PALETTE, type PaletteColor } from "../palette";
 import { biomeLook } from "./biomes";
-import { buildPropMeshes } from "./propModels";
-import { placeProps } from "./propPlacement";
+import { buildPropMeshes, showPlacements } from "./propModels";
+import { placePots, placeProps } from "./propPlacement";
 import { buildTerrain, type GroundMaterial, type TerrainMesh } from "./terrain";
 
 /** The most draw calls a frame may take, from the budget in v2/README.md. */
@@ -45,15 +45,27 @@ export interface MapScene {
   readonly scene: Scene;
   /** What the props that have no model are called, each name once. */
   readonly unknown: readonly string[];
+  /**
+   * Shows exactly the pots for whose object id stands is true. A pot that was
+   * hidden never stands again. Returns whether a pot went away, in which case the
+   * shadows must be drawn again.
+   */
+  showPots(stands: (objectId: number) => boolean): boolean;
   /** Frees what the scene holds on the GPU. Call it when leaving the map. */
   dispose(): void;
 }
 
-/** Builds the 3D world of a map, in the light and the air of its biome. */
+/**
+ * Builds the 3D world of a map, in the light and the air of its biome, with every
+ * pot standing.
+ */
 export function createMapScene(map: GameMap): MapScene {
   const look = biomeLook(map.biome);
   const { placements, unknown } = placeProps(map);
   const props = buildPropMeshes(placements);
+  const pots = placePots(map);
+  // One mesh, or none on a map without pots.
+  const potMeshes = buildPropMeshes(pots);
 
   const scene = new Scene();
   scene.background = new Color(look.sky);
@@ -61,7 +73,7 @@ export function createMapScene(map: GameMap): MapScene {
   for (const [material, mesh] of buildTerrain(map)) {
     scene.add(buildGroundMesh(material, mesh));
   }
-  props.forEach((mesh) => scene.add(mesh));
+  [...props, ...potMeshes].forEach((mesh) => scene.add(mesh));
 
   const sun = new DirectionalLight(look.sun.color, look.sun.intensity);
   shineOn(sun, map, scene);
@@ -76,10 +88,16 @@ export function createMapScene(map: GameMap): MapScene {
   return {
     scene,
     unknown,
+    showPots(stands) {
+      const standing = pots.filter(({ objectId }) => stands(objectId));
+      const gone = potMeshes.filter(({ count }) => count > standing.length);
+      gone.forEach((mesh) => showPlacements(mesh, standing));
+      return gone.length > 0;
+    },
     dispose() {
       disposeObject3D(scene);
       // The places of the instances are the mesh's own, not its geometry's.
-      props.forEach((mesh) => mesh.dispose());
+      [...props, ...potMeshes].forEach((mesh) => mesh.dispose());
       sun.shadow.dispose();
     },
   };
