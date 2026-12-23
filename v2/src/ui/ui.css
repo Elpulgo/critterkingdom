@@ -188,7 +188,7 @@
 /*
  * What fills the screens layer. A tap anywhere on it counts, except on the start
  * screen, the title and the preset picker, where only the buttons do, and on the
- * panel of the backpack and the settings.
+ * panel of the backpack, the settings and the sticker picker.
  */
 .start,
 .title,
@@ -196,7 +196,8 @@
 .dialogue,
 .celebration,
 .backpack,
-.settings {
+.settings,
+.stickers {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
@@ -215,7 +216,8 @@
 .dialogue img,
 .celebration img,
 .backpack img,
-.settings img {
+.settings img,
+.stickers img {
   /* A long press or a drag is on the screen, not on a picture to save. */
   pointer-events: none;
 }
@@ -346,6 +348,7 @@
 .celebration::before,
 .backpack::before,
 .settings::before,
+.stickers::before,
 .preset::before {
   content: "";
   position: fixed;
@@ -479,11 +482,12 @@
 }
 
 /*
- * The backpack, the settings and the preset picker: a panel that is never higher
- * than the screen.
+ * The backpack, the settings, the sticker picker and the preset picker: a panel
+ * that is never higher than the screen.
  */
 .backpack,
 .settings,
+.stickers,
 .preset {
   display: flex;
   justify-content: center;
@@ -492,6 +496,7 @@
 
 .backpack-panel,
 .settings-panel,
+.stickers-panel,
 .preset-panel {
   /* Above the dimmed world. */
   position: relative;
@@ -504,7 +509,8 @@
 }
 
 .backpack-header,
-.settings-header {
+.settings-header,
+.stickers-header {
   flex: none;
   display: flex;
   justify-content: space-between;
@@ -513,14 +519,16 @@
 }
 
 .backpack-title,
-.settings-title {
+.settings-title,
+.stickers-title {
   font-size: 32px;
   font-weight: 700;
   line-height: 1;
 }
 
 .backpack-close,
-.settings-close {
+.settings-close,
+.stickers-close {
   flex: none;
   display: grid;
   place-content: center;
@@ -571,12 +579,14 @@
 }
 
 /*
- * The worn hat and the weapon in use, the title's selected critter, and the
- * pixel ratio cap and the language that the game runs with.
+ * The worn hat and the weapon in use, the title's selected critter, the pixel
+ * ratio cap and the language that the game runs with, and the sticker on the wall
+ * slot.
  */
 .backpack-tile[aria-pressed="true"],
 .title-choice[aria-pressed="true"],
-.settings-choice[aria-pressed="true"] {
+.settings-choice[aria-pressed="true"],
+.stickers-choice[aria-pressed="true"] {
   border-image-source: var(--img-button-pressed);
   border-radius: 14px;
   outline: 4px solid var(--color-cocoa);
@@ -588,6 +598,8 @@
 .title-choice:focus-visible,
 .settings-switch:focus-visible,
 .settings-choice:focus-visible,
+.stickers-choice:focus-visible,
+.stickers-take-down:focus-visible,
 .preset-choice:focus-visible {
   outline: 4px solid var(--color-deep-water-blue);
   /* Inside the tile, where the scrolling list does not cut it off. */
@@ -688,8 +700,9 @@
   height: 64px;
 }
 
-/* On: a check in the corner, as in v1. */
-.settings-on-off[aria-pressed="true"]::after {
+/* On, or on the wall slot: a check in the corner, as in v1. */
+.settings-on-off[aria-pressed="true"]::after,
+.stickers-choice[aria-pressed="true"]::after {
   content: "";
   position: absolute;
   right: -8px;
@@ -749,6 +762,58 @@
 .settings-choices {
   display: flex;
   gap: 8px;
+}
+
+/* The stickers for a wall slot, as many in a row as fit. */
+.stickers-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  /* Scrolls under the header when there are more stickers than fit. */
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.stickers-choice {
+  position: relative;
+  display: grid;
+  place-content: center;
+  min-width: 96px;
+  min-height: 96px;
+}
+
+.stickers-picture {
+  width: 64px;
+  height: 64px;
+}
+
+/* A sticker the player does not have yet: a dark shape that says which it is. */
+.stickers-choice:disabled .stickers-picture {
+  filter: brightness(0);
+  opacity: 0.6;
+}
+
+/* Also under a finger, where the button would look pressed. */
+.stickers-choice:disabled {
+  border-image-source: var(--img-button);
+}
+
+/* In a row of its own, above the stickers. */
+.stickers-take-down {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.stickers-take-down img {
+  width: 40px;
+  height: 40px;
 }
 
 /* Who is playing: two big buttons side by side, with the sizes of v1. */
