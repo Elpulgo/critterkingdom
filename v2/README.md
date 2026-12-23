@@ -59,10 +59,10 @@ The game waits behind one button in the middle of the page, "Spela!" or, with
 [`?lang=en`](#settings-in-the-url), "Play!". It always shows, whatever the settings in
 the URL and also when there is a [save](#saves).
 
-- **Before the press** the game loads the texts, the quests, what the villagers say and
-  the items. Then it reads the save, and loads and builds the map with its characters.
-  The button shows once its own text is there. It is pale and cannot be pressed until the
-  rest is there too. The world is not drawn, no rules run and the game is not saved.
+- **Before the press** the game loads the texts, the quests, what the villagers say, the
+  items and the critter species. Then it reads the save, and loads and builds the map with
+  its characters. The button shows once its own text is there. It is pale and cannot be
+  pressed until the rest is there too. The world is not drawn, no rules run and the game is not saved.
 - **The press** takes the button away. Only then does the game draw the world and start
   the [ticks](#ticks-and-frames).
 - **If loading fails**, an [error message](#missing-or-broken-assets) takes the button's
@@ -235,7 +235,7 @@ README says how to make one.
    the arrival does nothing until it is let go, so it does not walk the fox straight back.
    Keys, a gamepad and [the joystick](#the-joystick) steer at once.
 
-**When the spawn is blocked**, because a closed door, bramble or shallow water leaves no
+**When the spawn is blocked**, because a closed door, gate, bramble or shallow water leaves no
 room for the fox's feet there, the fox stands next to it instead: on the nearest free
 place from which it can walk to the map's default spawn, so never shut in behind what is
 closed. This happens now on the way out of the bramble thicket, the pebble beach and the
@@ -1195,12 +1195,12 @@ that fails while it is only being preloaded gives a warning in both modes, and i
 again when the player [travels](#travel) to it. If it fails then too, the game stops.
 
 The texts and what the villagers say have no fallback either: the game does not start
-when a string table, any dialogue, any quest or `items.json` is broken or cannot be
-loaded, or when a dialogue names a quest without a file. Only a villager without any
+when a string table, any dialogue, any quest, `items.json` or `critters.json` is broken or
+cannot be loaded, or when a dialogue names a quest without a file. Only a villager without any
 dialogue file is let through, and has nothing to say.
 
 When the game cannot show the map it opens on or its characters, or cannot load the
-items, the quests or what the villagers say, in either mode, the page shows the error's
+items, the critter species, the quests or what the villagers say, in either mode, the page shows the error's
 message instead, and the console logs the error. When it cannot show a map that the player
 travels to, the message shows on top of the covered picture, and the game does not go on
 until the page is reloaded.
@@ -1312,9 +1312,9 @@ is wrong. The parsers are as strict as v1's, except that they cannot see
 
 They read their fields with the helper in
 [`src/rules/content/fields.ts`](src/rules/content/fields.ts). So far the game
-itself uses only `parseMap`, `parseCharacter` and, for [talking](#talking) and the
-quests, `parseDialogue`, `parseQuest`, `parseTable` and `parseCatalog`; the tests use
-them all.
+itself uses only `parseMap`, `parseCharacter`, `parseSpecies` for the companion that opens a
+gate and, for [talking](#talking) and the quests, `parseDialogue`, `parseQuest`,
+`parseTable` and `parseCatalog`; the tests use them all.
 
 ### Maps
 
