@@ -658,6 +658,9 @@ describe("decorate", () => {
 
     session.decorate(left, "frog");
     session.decorate(right, "frog");
+    expect(session.decoration(left)).toBe("frog");
+    expect(session.decoration(right)).toBe("frog");
+
     session.decorate(left, "");
 
     expect(session.decoration(left)).toBeUndefined();
