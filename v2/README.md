@@ -12,10 +12,11 @@ and wear and use what is in your [backpack](#the-backpack). [Wild
 critters](#wild-critters-and-the-sticker-book) hop about on the maps: you befriend them
 with a snack, collect them in the Sticker Book and have one of them follow you. A sleep in
 the bed turns [day into night](#day-and-night) and back. The game [saves](#saves) on the
-way, and continues from there when you open it again. Four pages for developers stand
-beside the game: the [test page](#the-test-page) shows the asset loader at work, the
-[memory test page](#the-memory-test-page) checks that leaving a map frees its GPU memory,
-the [characters test page](#the-characters-test-page) shows every character and every
+way, and continues from there when you open it again. A deployed build can be [installed
+and played offline](#installing-and-offline-play). Four pages for developers stand beside
+the game: the [test page](#the-test-page) shows the asset loader at work, the [memory test
+page](#the-memory-test-page) checks that leaving a map frees its GPU memory, the
+[characters test page](#the-characters-test-page) shows every character and every
 animation, and the [art spike page](#the-art-spike-page) shows what many characters cost
 in the 3D world.
 
@@ -67,10 +68,18 @@ the URL and also when there is a [save](#saves).
   save, and loads and builds the map with its characters. The button shows once its own
   text is there. It is pale and cannot be pressed until the rest is there too. The world
   is not drawn, no rules run and the game is not saved.
+- **A progress bar** under the button fills meanwhile, and goes away when the button can be
+  pressed. The first fifth is the texts, quests, conversations, items, critter species and
+  pots, and the rest is the map with its music. The fox's rig and the pictures of the items
+  do not count, so the bar can be full a moment before the button is ready.
 - **The press** takes the button away. Only then does the game draw the world and start
   the [ticks](#ticks-and-frames).
 - **If loading fails**, an [error message](#missing-or-broken-assets) takes the button's
   place.
+- **Without WebGL 2**, which three.js needs, there is no button either. Right after the
+  texts are loaded, a friendly message in the player's language says that the game cannot be
+  shown here, and to try a newer browser or another tablet. The quests, the items and the
+  map are not loaded then. The text is `ui.error.no_webgl` in `../assets/data/strings/`.
 
 Press it with a finger or the mouse, or with Tab and then Enter or Space. A gamepad
 cannot press it.
@@ -78,11 +87,13 @@ cannot press it.
 Loading and drawing are kept apart so that each can be timed: the
 [debug overlay](#the-debug-overlay) shows both times.
 
-| Where                                            | What it does                                                         |
-| ------------------------------------------------ | -------------------------------------------------------------------- |
-| [`src/ui/startScreen.ts`](src/ui/startScreen.ts) | Makes the [screen](#screens) with the button                         |
-| [`src/app/startTimer.ts`](src/app/startTimer.ts) | Works out the two times                                              |
-| [`src/app/main.ts`](src/app/main.ts)             | Loads, calls `setReady()`, and calls `playGame()` when it is pressed |
+| Where                                                      | What it does                                                         |
+| ---------------------------------------------------------- | -------------------------------------------------------------------- |
+| [`src/ui/startScreen.ts`](src/ui/startScreen.ts)           | Makes the [screen](#screens) with the button and the bar             |
+| [`src/app/loadProgress.ts`](src/app/loadProgress.ts)       | Combines the two parts of the loading into one progress              |
+| [`src/render/webglSupport.ts`](src/render/webglSupport.ts) | Tells whether the browser has WebGL 2                                |
+| [`src/app/startTimer.ts`](src/app/startTimer.ts)           | Works out the two times                                              |
+| [`src/app/main.ts`](src/app/main.ts)                       | Loads, calls `setReady()`, and calls `playGame()` when it is pressed |
 
 ## Settings in the URL
 
@@ -130,7 +141,8 @@ twice a second.
 | `Input`                   | What the player asks for                                                                                                                |
 
 `Download` grows for a while after the start and after [travelling](#travel), because the
-maps next to the open one load in the background.
+maps next to the open one load in the background. What the
+[service worker](#installing-and-offline-play) downloads for offline play does not count.
 
 The last line, `Input`, shows the [direction](#controls) of the last tick, x and
 then y, and how often paw and backpack were pressed since the page was opened. A
@@ -910,8 +922,9 @@ screens.hide();
 `show` moves the focus to the element, and `hide` gives it back to what had it before. The
 screens so far are the [start button](#the-start-button), the box in which a villager
 [talks](#talking), the [celebration](#the-celebration) of a finished quest, the
-[backpack](#the-backpack) and the [snack choice](#befriending) for a wild critter. The
-[Sticker Book](#the-sticker-book) is no screen of its own, but a page of the backpack.
+[backpack](#the-backpack), the [snack choice](#befriending) for a wild critter, and the
+message for a browser [without WebGL](#the-start-button). The [Sticker
+Book](#the-sticker-book) is no screen of its own, but a page of the backpack.
 
 #### While a screen is open
 
@@ -1127,8 +1140,9 @@ both, so a child can go on in v2 where they were in v1, with the same quests and
   version 1, as if there were none. v1's version 3 would not mean the same as v2's.
 
 This only works when both games are served from the same origin: the same scheme, host
-and port. During development they are not, because `make serve` and `npm run dev` use
-different ports. To try a v1 save there:
+and port. Even then, a v2 that is [installed on an iPad](#installing-and-offline-play)
+probably does not find v1's saves. During development the origins differ, because
+`make serve` and `npm run dev` use different ports. To try a v1 save there:
 
 1. Close the game in v2 and open `/loader-test.html` from the same address instead. The
    game itself would save to its own key when you leave it, and v2 would read that.
@@ -1150,6 +1164,66 @@ different ports. To try a v1 save there:
 | [`src/app/save/localStorageStore.ts`](src/app/save/localStorageStore.ts) | Keeps the saves in `localStorage`, or in memory when that is blocked          |
 | [`src/app/save/persist.ts`](src/app/save/persist.ts)                     | Asks the browser to keep the saves                                            |
 | [`src/app/save/saving.ts`](src/app/save/saving.ts)                       | Opens the slot and saves to it; `main.ts` calls it                            |
+
+## Installing and offline play
+
+A production build can be installed as an app and played without a network. That needs a
+page with https, or `localhost`. Over plain http on the local network the game plays as
+usual, but nothing is stored, and `npm run dev` has none of this.
+
+**The app.** A web app manifest lets the browser put v2 on the home screen. The app is
+called "Critter Kingdom 3D", and "Critters 3D" under its icon, because it has the same icon
+as v1. It opens without the browser's bars.
+
+**What is cached.** As soon as the start button can be pressed, the page registers v2's
+service worker, `sw.js`. On the first visit the worker downloads every file of the build,
+with all maps, pictures and sounds and not only those of the open map. Once all of them are
+stored, the game starts and plays without a network, also with
+[settings in the URL](#settings-in-the-url). If the download breaks off, the game is not
+stored, and the worker tries again the next time the game is opened online. In a browser
+[without WebGL](#the-start-button) nothing is stored.
+
+From then on the worker answers from its copies, also when there is a network.
+
+**How an update arrives.** A new build shows on the start after every page of v2 was
+closed, so on the second start after a deploy:
+
+1. The first start still shows the stored build. Meanwhile the browser finds the new
+   worker, which downloads the whole new build into a cache of its own. The open game keeps
+   the build it started with, so it can still load the maps it has not shown yet.
+2. The new worker waits until every tab with v2 and the installed app are closed. Reloading
+   the page is not enough. Then it takes over and deletes the older build.
+3. The next start shows the new build.
+
+If the game is closed before the new build is stored, the old one stays, and the download is
+tried again at the next start with a network.
+
+**Beside v1.** The two games are on the same origin, but keep their caches and their saves
+apart:
+
+|                     | v1                                                                      | v2                                                                            |
+| ------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Name of the app     | Critter Kingdom                                                         | Critter Kingdom 3D                                                            |
+| Name under the icon | Critters                                                                | Critters 3D                                                                   |
+| Service worker      | `sw.js` in the root of the site, which ignores `v2/`                    | `v2/sw.js`, which only covers `v2/`                                           |
+| Cache               | `critter-kingdom-v2`: the second version of v1's cache, not of the game | `critterkingdom.v2.cache.<version>`, where the version is a hash of the build |
+| Save keys           | `critterkingdom.save.*`                                                 | `critterkingdom.v2.save.*`                                                    |
+
+Each worker deletes only caches that start with its own prefix. v1's prefix is
+`critter-kingdom-`, so no cache of v2 may ever start with that. v2 only reads v1's save, and
+only [when it has none itself](#saves-from-v1).
+
+**On an iPad**, an app on the home screen has storage of its own, which
+[WebKit keeps apart from Safari's by design](https://bugs.webkit.org/show_bug.cgi?id=181849).
+So expect the installed app to download the game again when it is first opened, and to find
+neither the saves from Safari nor those from v1. Nobody has tried this on the tablet yet.
+
+| Where                                                                  | What it does                                                                                     |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [`tools/pwa/vitePlugin.ts`](tools/pwa/vitePlugin.ts)                   | Adds the manifest, v1's icons from `../web/icons`, the tags in the page and `sw.js` to the build |
+| [`src/sw/offlineCache.ts`](src/sw/offlineCache.ts)                     | Stores a build, answers from it and deletes the older ones                                       |
+| [`src/sw/sw.ts`](src/sw/sw.ts)                                         | The worker itself, which connects `offlineCache.ts` to the browser's events                      |
+| [`src/app/registerServiceWorker.ts`](src/app/registerServiceWorker.ts) | Registers the worker, in a production build only                                                 |
 
 ## The 3D world
 
@@ -1585,6 +1659,37 @@ memory test, characters test and art spike pages have no such button.
   [`villageWalk.test.ts`](tools/content/villageWalk.test.ts) checks a few such walks
   without a browser.
 
+**The installed app and offline play.** Do these in this order. The first five need the
+[deployed](#preview-build) game, because on a tablet the worker only runs with https.
+
+1. Open v2 once on the tablet in Safari, with a network, and wait until the worker has
+   stored the build. To tell, turn on flight mode and reload the page: the game only starts
+   if everything is stored. If it does not, turn flight mode off, reload and wait longer.
+   With a Mac, [Web Inspector](../docs/V2-SLICE.md#memory) tells it too: this line in its
+   console gives an address that ends in `/v2/sw.js` once the build is stored:
+
+   ```js
+   (await navigator.serviceWorker.getRegistration())?.active?.scriptURL;
+   ```
+
+2. Install it from Safari's share menu with "Add to Home Screen". Safari suggests the name
+   "Critters 3D". Open the app once with a network and wait in the same way, because it
+   [may have to store the game again](#installing-and-offline-play).
+3. Close the app, turn on flight mode and start it from the home screen. Press the start
+   button and [travel](#travel) to another map.
+4. Install v1 beside it. There are two apps, "Critters" and "Critters 3D". Play a little in
+   both, close them and open them again: each goes on from its own save.
+5. Deploy a change that is easy to see. The first start with a network still shows the old
+   build. Wait at least as long as in step 1, close the app and every tab with v2, and start
+   it again: the second start shows the change.
+6. The progress bar looks right on a phone and on the tablet, in portrait and landscape. It
+   fills under the start button, and the button does not move when the bar goes away. A slow
+   network, which the developer tools of a desktop browser can imitate, makes it easier to
+   see.
+7. The message for a browser [without WebGL](#the-start-button) looks right and is easy to
+   read, in Swedish and with `?lang=en`, and there is no start button. In Firefox, set
+   `webgl.disabled` to true in `about:config` to see it.
+
 ## Bundle size
 
 `npm run size` gzips every `.js` file in `dist/` and fails when they add up to
@@ -1597,44 +1702,49 @@ To try another limit without changing it, run `npm run size -- --limit 200000`.
 ## Preview build
 
 To try v2 on a tablet, put a build of it on the GitHub Pages site, in a `v2/` folder
-beside v1. Nothing does this by itself yet: a human has to add it to the deploy.
+beside v1. Nothing does this by itself yet.
 
 **First confirm that the Pages deploy from `main` exists and works**, by opening v1 at
-its public address. [`docs/PLAN.md`](../docs/PLAN.md) still has "Deployed to a URL from
-CI" unticked.
+its public address and checking Settings > Pages in the repository on GitHub.
+[`docs/PLAN.md`](../docs/PLAN.md) still has "Deployed to a URL from CI" unticked.
 
-1. Build v2 for the address it will have. The base has to match the folder's path
-   and end with a slash, or the game does not find its files:
+The job that deploys `build/web` needs these steps, which a human still has to add:
+
+1. Set up Node, 22.18 or later.
+2. Build v2, in the folder `v2/`:
 
    ```sh
-   # A project site, https://<owner>.github.io/critterkingdom/
-   npm run build -- --base=/critterkingdom/v2/
-
-   # A custom domain, with v1 at its root
-   npm run build -- --base=/v2/
+   npm ci
+   npm run build -- --base=<pages base>/v2/
    ```
 
-2. Copy the content of `dist/`, not the folder itself, into a `v2/` folder of the site.
-   v1's site is `build/web`, so that is `build/web/v2/`. Copy it after `make web`: the
-   size check there counts every file in `build/web`, and v2's would count towards v1's
-   budget.
-3. Deploy, then open `v2/` under v1's address. The
-   [settings in the URL](#settings-in-the-url) work there too.
-   [`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says which addresses to open and what to
-   measure.
+   The base has to match the folder's path and end with a slash, or the game does not find
+   its files. For `https://elpulgo.github.io/critterkingdom/` it is `/critterkingdom/v2/`,
+   and for a custom domain with v1 at its root it is `/v2/`. It is best to take
+   `<pages base>` from the `base_path` output of `actions/configure-pages`, if the workflow
+   uses that action. It is right in both cases, and has no slash at its end.
+
+3. Copy the content of `v2/dist/`, not the folder itself, into `build/web/v2/`. Do it after
+   `make web` and before the upload to Pages. `make web` ends with a size check that counts
+   every file in `build/web`, and v2's would count towards v1's budget.
+
+Three more things to get right in the workflow:
+
+- **A failure of v2's build must fail the deploy.** Otherwise the site goes live without v2.
+- **Pull requests must still build v2**, but not deploy it.
+- **The change goes in with or after the one that gave v2 its service worker (#144), never
+  before it.** An older v1 worker stores v2's files among its own.
+
+After the deploy, open `v2/` under v1's address. The
+[settings in the URL](#settings-in-the-url) work there too.
+[Still to check by hand](#still-to-check-by-hand) says how to check the installed app, and
+[`docs/V2-SLICE.md`](../docs/V2-SLICE.md) which addresses to open and what to measure.
 
 **Saves.** [v1's saves](#saves-from-v1) only load when v2 has the same origin as v1.
 That is why v2 goes beside v1 and not on a host of its own.
 
-**v1's service worker also covers `v2/`.** It is served from the root of v1's site, so
-once v1 has been opened in a browser, v2's requests there go through it too:
-
-- It keeps a copy of every successful GET response from the same origin, so v2's files
-  are stored with v1's. Copies from older builds of v2 stay until v1 changes the name
-  of its cache or somebody clears the site's data.
-- It asks the network first, so v2 is up to date while the tablet is online. Without a
-  network it answers from its copies, and it may show v1's page at v2's address if it
-  has no copy of v2's.
+**Service workers.** v1's worker is served from the root of the site, but it ignores
+`v2/`. v2 has [its own](#installing-and-offline-play).
 
 ### A first look without a deploy
 
@@ -1651,8 +1761,13 @@ Build without `--base` here. A build for the Pages folder shows a blank page, un
 
 Do not measure load times this way, because the local network is not the real host.
 The page has no https either, so the browser cannot be asked to
-[keep the saves](#when-saving-goes-wrong) and may offer no [gamepads](#controls). v1's
+[keep the saves](#when-saving-goes-wrong) and may offer no [gamepads](#controls). The game
+cannot be [installed or played offline](#installing-and-offline-play) from there. v1's
 saves do not load, because the origin is another one.
+
+On the computer itself, at `localhost`, the service worker does run. So after a new build
+the first start still shows the old one: wait a moment, close every tab with the game and
+open it again.
 
 ## Assets
 
@@ -1669,8 +1784,10 @@ puts a hash of the content in each file name, for example
 - the game can load only what the current map needs, then preload the maps next
   to it, while a pack has to be downloaded whole
 - a file's name changes whenever its content does, so browsers can cache it
-  forever, and an update downloads only what changed
-- the manifest is a ready list of files for the service worker (#144) to store
+  forever
+- the [service worker](#installing-and-offline-play) can store every file by itself for
+  offline play. It gets its list from the files in `dist/`, not from this manifest, and
+  downloads all of them again for a new build
 - building the pack needs Go, and v2 does not
 
 `npm run dev` serves the files under their own names and reads them again on
@@ -1708,6 +1825,8 @@ a console warning:
 | Sound | Silence                                                         |
 | JSON  | The `fallback` passed to `loadJson`; without one, loading fails |
 
+The [progress bar](#the-start-button) counts a file that was replaced as loaded.
+
 The browser itself fetches the pictures and the [font](#colours-pictures-and-font) of the
 UI, so in both modes a broken picture is only left out, and without the font the text is
 shown in another one. A picture of the HUD that is not in the manifest stops the game from
@@ -1734,6 +1853,9 @@ the quests, the critter species or what the villagers say, in either mode, the p
 the error's message instead, and the console logs the error. When it cannot show a map
 that the player travels to, the message shows on top of the covered picture, and the game
 does not go on until the page is reloaded.
+
+A browser without WebGL 2 is not an error of this kind: the player gets a
+[friendly message](#the-start-button) instead of the start button, in both modes.
 
 ### The test page
 
@@ -2167,8 +2289,10 @@ what goes into the state.
 | `src/app/`            | The entry point, `main.ts`, and what it connects, such as `travel.ts`, `wildlife.ts`, `befriend.ts`, `companion.ts` and `dayNight.ts`                           |
 | `src/app/input/`      | Listening to the page for the [controls](#controls)                                                                                                             |
 | `src/app/save/`       | Keeping [saves](#saves) in the browser, and when the game saves                                                                                                 |
+| `src/sw/`             | The [service worker](#installing-and-offline-play) that stores the game for offline play                                                                        |
 | `tools/`              | Scripts for development that are not part of the game                                                                                                           |
 | `tools/content/`      | Reading and checking the [content data](#content-data) in the tests                                                                                             |
+| `tools/pwa/`          | The Vite plugin that makes the build [installable](#installing-and-offline-play)                                                                                |
 
 **`src/rules/` must not import three.js or anything from `src/render/`,
 `src/ui/`, `src/app/` or `src/assets/`, and must not touch the DOM.** The other
