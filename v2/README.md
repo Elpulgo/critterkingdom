@@ -8,10 +8,11 @@ After the press it shows one map as a lit [3D world](#the-3d-world), with
 over it. You [walk around](#controls) as the fox and [talk](#talking) to the
 villagers, who wander about by themselves. One [quest](#quests) can be played from
 beginning to end. The game continues from its [save](#saves) when you open it again.
-Three pages for developers stand beside the game: the [test page](#the-test-page) shows
+Four pages for developers stand beside the game: the [test page](#the-test-page) shows
 the asset loader at work, the [memory test page](#the-memory-test-page) checks that
-leaving a map frees its GPU memory, and the [sprite test page](#the-sprite-test-page) shows the characters and
-their animations.
+leaving a map frees its GPU memory, the [sprite test page](#the-sprite-test-page) shows the characters and
+their animations, and the [art spike page](#the-art-spike-page) compares ways to make a
+character for the 3D world.
 
 This is the slice that decides whether the rest of the game is ported to 3D.
 [`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says how to measure it on a tablet, and has
@@ -830,7 +831,7 @@ uploads them again when they are next drawn.
 
 These need a real browser or tablet, and none of them has been done yet. Each time you
 open the game for one of them, press the [start button](#the-start-button) first. The
-memory and sprite test pages have no such button.
+memory test, sprite test and art spike pages have no such button.
 
 - The start button looks right on a phone and on the tablet, in portrait and landscape:
   pale while the game loads, and then clearly ready to press.
@@ -854,6 +855,10 @@ memory and sprite test pages have no such button.
   it is not.
 - All 12 rigs look right on the [sprite test page](#the-sprite-test-page), in every
   animation and from every side.
+- On the [art spike page](#the-art-spike-page) both foxes look right in the light of the
+  village, on the tablet too: the outline and the shadow of the sprite, and the colours,
+  the flat faces and the soft shadow of the primitives fox. All 30 are in the picture
+  with `?style=primitives&count=30`.
 - `Draw calls` in the `?debug` overlay stays under 100 in the village. It should be
   at most 15: about 10 for the map, and one for each character in view.
 - The shadows do not move the draw calls after the first frame. The overlay's first
@@ -1084,6 +1089,40 @@ swing, hurt and nap. The villager and the enemy have no rig and stand still.
 
 `?dpr=` works as [in the game](#settings-in-the-url). A hat or an emote that does not
 exist gives an error instead of the row, and an unknown coat changes nothing.
+
+The page is not part of the production build.
+
+### The art spike page
+
+This page compares three ways to make a character for the 3D world, with the fox as the
+example. Run `npm run dev` and open `/art-spike.html` at the address it prints; the
+[memory test page](#the-memory-test-page) says how to open it from the tablet. The foxes
+walk on the spot in the village, in its light, seen from the angle and distance of the
+[game's camera](#camera). From left to right:
+
+| Style        | What it shows                                                                                                           |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `sprite`     | The flat [sprite](#how-a-sprite-is-built) with its outline and shadow, as in the game                                   |
+| `primitives` | A 3D model built from round primitives in code, by [`foxModel.ts`](src/render/models/foxModel.ts); not used in the game |
+| `gltf`       | Only a text that says that this model is not made yet: the place is kept for one made in Blender                        |
+
+| Setting         | What it does                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| `?style=sprite` | Shows only that style, over the whole picture; anything but the three names above shows all three             |
+| `?count=30`     | Shows 30 foxes of each shown style, spread over the picture; anything but a whole number from 1 to 30 gives 1 |
+
+`?dpr=` works as [in the game](#settings-in-the-url).
+
+The text in the corner changes at most twice a second. `Frame time` and `FPS` are averages
+over the last half second, from one frame to the next. A browser draws no faster than the
+screen shows, so on a screen of 60 Hz the frame time does not go below about 16.7 ms: show
+more foxes to tell the styles apart. `Draw calls` and `Triangles` are for the whole
+picture, with the village; the first reading includes drawing the shadows. To get the
+numbers of the foxes alone, subtract those of `?style=gltf`, which shows only the village
+for now.
+
+Every fox has a texture or a geometry of its own, as different characters on a map would
+have.
 
 The page is not part of the production build.
 
@@ -1402,6 +1441,7 @@ sprite in `loadSprites` in `main.ts`, in the same order.
 | `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                    |
 | `src/render/world/`   | The [3D world](#the-3d-world) of a map                                       |
 | `src/render/sprites/` | The flat sprites of the [characters](#how-a-sprite-is-built)                 |
+| `src/render/models/`  | 3D models of characters, only on the [art spike page](#the-art-spike-page)   |
 | `src/ui/`             | [UI layer](#the-ui-layer): HUD, screens, dialogue, joystick, debug overlay   |
 | `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)             |
 | `src/app/`            | The entry point, `main.ts`, which connects the other folders to the page     |
