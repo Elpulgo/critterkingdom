@@ -3,6 +3,7 @@ import {
   createButton,
   createPart,
   createPicture,
+  createSpan,
   iconUrl,
   MAIN_BUTTON,
 } from "./parts";
@@ -150,11 +151,4 @@ export function createBackpackView({
       tiles.forEach((tile, i) => parts[i].update(tile));
     },
   };
-}
-
-function createSpan(className: string, text = ""): HTMLSpanElement {
-  const span = document.createElement("span");
-  span.className = className;
-  span.textContent = text;
-  return span;
 }

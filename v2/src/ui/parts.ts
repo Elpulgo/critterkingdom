@@ -20,6 +20,14 @@ export function createPart(
   return part;
 }
 
+/** Makes a part of a text or a button, where a div may not be. */
+export function createSpan(className: string, text = ""): HTMLSpanElement {
+  const span = document.createElement("span");
+  span.className = className;
+  span.textContent = text;
+  return span;
+}
+
 /** Makes a picture without a name: the text beside it says what it shows. */
 export function createPicture(className: string): HTMLImageElement {
   const picture = document.createElement("img");

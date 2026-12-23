@@ -7,12 +7,17 @@ export type AssetUrl = AssetLoader<unknown, unknown>["url"];
 /** The pictures ui.css draws with: sprites/ui/<name>.png as --img-<name>. */
 const PICTURES = ["panel", "button", "button_pressed", "paw_button"];
 
+/** A colour of 0xrrggbb as CSS writes it. */
+export function cssColor(color: number): string {
+  return `#${color.toString(16).padStart(6, "0")}`;
+}
+
 /** The palette as CSS variables: pondBlue is --color-pond-blue. */
 export function paletteCssVariables(): Record<string, string> {
   return Object.fromEntries(
     Object.entries(PALETTE).map(([swatch, color]) => [
       `--color-${swatch.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
-      `#${color.toString(16).padStart(6, "0")}`,
+      cssColor(color),
     ]),
   );
 }
