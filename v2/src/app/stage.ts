@@ -11,6 +11,7 @@ import {
 } from "../render/world/itemSprites";
 import { createMapScene } from "../render/world/mapScene";
 import { createWildModels, type WildModels } from "../render/world/wildModels";
+import type { TimeOfDay } from "../rules/critter/species";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { villagersWithDialogue } from "./talkContent";
@@ -33,6 +34,8 @@ export interface Stage {
    * because the two count their ids on their own.
    */
   readonly companionModels: WildModels;
+  /** Shows the map by day or by night; it starts by day. */
+  setTimeOfDay(time: TimeOfDay): void;
   /**
    * Frees what all of it holds on the GPU. Call it when leaving the map, after
    * the last time it is drawn.
@@ -83,6 +86,7 @@ export async function loadStage(
     itemSprites,
     wildModels,
     companionModels,
+    setTimeOfDay: mapScene.setTimeOfDay,
     dispose() {
       models.forEach((model) => model.dispose());
       itemSprites.dispose();

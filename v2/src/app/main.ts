@@ -229,6 +229,7 @@ function playGame({
     arrival: Pick<ActorsOptions, "start" | "entrance" | "awaitRelease">,
   ): Visit {
     const { map } = stage;
+    stage.setTimeOfDay(dayNight.now());
     const items = sessionItems(session, mapName);
     const wildlife = createWildlife(map, species, Math.random, {
       timeOfDay: dayNight.now,
@@ -254,7 +255,11 @@ function playGame({
           }
         },
       },
-      onSleep: dayNight.sleep,
+      onSleep() {
+        dayNight.sleep();
+        stage.setTimeOfDay(dayNight.now());
+        renderer.renderShadowsNextFrame();
+      },
     });
 
     const companion = createCompanion(session, actors.player.pos, {

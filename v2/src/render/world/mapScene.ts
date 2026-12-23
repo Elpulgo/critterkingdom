@@ -12,12 +12,13 @@ import {
   Scene,
   Vector3,
 } from "three";
+import type { TimeOfDay } from "../../rules/critter/species";
 import { Vec } from "../../rules/geom/geom";
 import { toWorld } from "../../rules/world/space";
 import type { GameMap } from "../../rules/world/tilemap";
 import { disposeObject3D } from "../dispose";
 import { PALETTE, type PaletteColor } from "../palette";
-import { biomeLook } from "./biomes";
+import { type BiomeLook, biomeLook, nightLook } from "./biomes";
 import { buildPropMeshes } from "./propModels";
 import { placeProps } from "./propPlacement";
 import { buildTerrain, type GroundMaterial, type TerrainMesh } from "./terrain";
@@ -45,37 +46,51 @@ export interface MapScene {
   readonly scene: Scene;
   /** What the props that have no model are called, each name once. */
   readonly unknown: readonly string[];
+  /**
+   * Shows the map by day or by night, from the next frame on. The house and
+   * dark maps always look the same, because no sky shines in there.
+   */
+  setTimeOfDay(time: TimeOfDay): void;
   /** Frees what the scene holds on the GPU. Call it when leaving the map. */
   dispose(): void;
 }
 
-/** Builds the 3D world of a map, in the light and the air of its biome. */
+/** Builds the 3D world of a map, in the light and the air of its biome by day. */
 export function createMapScene(map: GameMap): MapScene {
-  const look = biomeLook(map.biome);
   const { placements, unknown } = placeProps(map);
   const props = buildPropMeshes(placements);
 
   const scene = new Scene();
-  scene.background = new Color(look.sky);
-  scene.fog = new Fog(look.fog.color, look.fog.near, look.fog.far);
   for (const [material, mesh] of buildTerrain(map)) {
     scene.add(buildGroundMesh(material, mesh));
   }
   props.forEach((mesh) => scene.add(mesh));
 
-  const sun = new DirectionalLight(look.sun.color, look.sun.intensity);
+  const sun = new DirectionalLight();
   shineOn(sun, map, scene);
-  const { skyColor, groundColor, intensity } = look.hemisphere;
+  const hemisphere = new HemisphereLight();
   // The target is in the scene too, because three.js reads its place there.
-  scene.add(
-    sun,
-    sun.target,
-    new HemisphereLight(skyColor, groundColor, intensity),
-  );
+  scene.add(sun, sun.target, hemisphere);
+
+  function show(look: BiomeLook) {
+    scene.background = new Color(look.sky);
+    scene.fog = new Fog(look.fog.color, look.fog.near, look.fog.far);
+    sun.color.set(look.sun.color);
+    sun.intensity = look.sun.intensity;
+    hemisphere.color.set(look.hemisphere.skyColor);
+    hemisphere.groundColor.set(look.hemisphere.groundColor);
+    hemisphere.intensity = look.hemisphere.intensity;
+  }
+  const dayLook = biomeLook(map.biome);
+  const underTheSky = map.biome !== "house" && !map.dark;
+  show(dayLook);
 
   return {
     scene,
     unknown,
+    setTimeOfDay(time) {
+      show(time === "night" && underTheSky ? nightLook(dayLook) : dayLook);
+    },
     dispose() {
       disposeObject3D(scene);
       // The places of the instances are the mesh's own, not its geometry's.

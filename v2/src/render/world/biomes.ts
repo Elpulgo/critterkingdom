@@ -58,3 +58,20 @@ const LOOKS: ReadonlyMap<string, BiomeLook> = new Map([
 export function biomeLook(biome: string): BiomeLook {
   return LOOKS.get(biome) ?? DEFAULT_LOOK;
 }
+
+/**
+ * The same place at night: weaker, bluer light in front of a dark sky. Flat
+ * ground keeps about a third of its light, so that a child still sees the way.
+ */
+export function nightLook({ sun, hemisphere, fog }: BiomeLook): BiomeLook {
+  return {
+    sun: { color: PALETTE.paleSlate, intensity: sun.intensity * 0.7 },
+    hemisphere: {
+      skyColor: PALETTE.coolGrey,
+      groundColor: PALETTE.slateBlue,
+      intensity: hemisphere.intensity * 0.8,
+    },
+    fog: { ...fog, color: PALETTE.midnightBlue },
+    sky: PALETTE.midnightBlue,
+  };
+}
