@@ -57,7 +57,7 @@ export function critterBones({
 }
 
 /** A motion of these bones. What is left out is 0, as in a rig. */
-function motion(
+export function motion(
   kind: Motion["kind"],
   parts: Motion["parts"],
   values: Partial<Motion>,
@@ -86,6 +86,14 @@ export const CRITTER_MOTIONS: CharacterMotions = {
 /** The point on the other side of the character. */
 export function mirrored([x, y, z]: Triple): Triple {
   return [-x, y, z];
+}
+
+/**
+ * The foot bone of a leg on four legs, of which two diagonal ones lift at once,
+ * as in a trot. The point is where the leg stands.
+ */
+export function trotFoot([x, , z]: Triple): "foot_left" | "foot_right" {
+  return x < 0 === z > 0 ? "foot_left" : "foot_right";
 }
 
 /** The ground shadow, and a round body with two feet and maybe a belly. */

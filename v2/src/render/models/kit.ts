@@ -47,6 +47,9 @@ const SHADOW_ALPHA = 0.235;
 /** Keeps the shadow from flickering through the ground, in world units. */
 const SHADOW_HEIGHT = 0.01;
 
+/** How far a small eye turns to its side, where a small head curves away. */
+const SMALL_EYE_TURN = MathUtils.degToRad(18);
+
 /** Smaller triangles have no area but for rounding, in square world units. */
 const MIN_AREA = 1e-9;
 
@@ -112,6 +115,7 @@ export function cone(
   radius: number,
   height: number,
   depth: number,
+  sides?: number,
 ): BufferGeometry {
   const outline = [
     [1, 0],
@@ -119,7 +123,7 @@ export function cone(
     [0.5, 0.87],
     [0, 1],
   ] as const;
-  return turned(outline, radius, height).scale(1, 1, depth);
+  return turned(outline, radius, height, sides).scale(1, 1, depth);
 }
 
 /** An upright drop with its tip at the top: a flame, or a leaf if it is flat. */
@@ -234,18 +238,24 @@ export interface EarOptions {
   readonly lean: number;
   /** Stretches the ear, which is 0.4 wide and 0.62 high if left out. */
   readonly scale?: Triple;
+  /** How many sides it has; fewer do for a small critter. */
+  readonly sides?: number;
 }
 
 /** An ear with a blunt tip, in another colour on the inside. */
 export function ear(
   bone: string,
-  { at, color, inside, lean, scale = [1, 1, 1] }: EarOptions,
+  { at, color, inside, lean, scale = [1, 1, 1], sides }: EarOptions,
 ): Piece[] {
   const place = (geometry: BufferGeometry) =>
     placed(geometry, at, { turn: [0, 0, lean], scale });
   return [
-    piece(bone, place(cone(0.2, 0.62, 0.55)), color),
-    piece(bone, place(cone(0.13, 0.4, 0.4).translate(0, 0.13, 0.075)), inside),
+    piece(bone, place(cone(0.2, 0.62, 0.55, sides)), color),
+    piece(
+      bone,
+      place(cone(0.13, 0.4, 0.4, sides).translate(0, 0.13, 0.075)),
+      inside,
+    ),
   ];
 }
 
@@ -287,37 +297,74 @@ export function tail(
  * The eyes of every face, on the bones `eyes` and `eyes_happy`: two open ink
  * eyes, each with a white dot near its top-left, and two ink arcs for a happy
  * face. The point is the middle of the eye on the viewer's right; the other one
- * mirrors it. Give both bones a pivot at the height of the eyes.
+ * mirrors it. Give both bones a pivot at the height of the eyes. A small critter
+ * has eyes of a smaller size, which are only front halves to save triangles.
  */
-export function eyes([right, y, z]: Triple): Piece[] {
-  return [-right, right].flatMap((x) => [
-    piece("eyes", ball(1, [0.085, 0.11, 0.05], [x, y, z]), PALETTE.ink),
-    piece(
-      "eyes",
-      ball(0, [0.035, 0.035, 0.02], [x - 0.03, y + 0.05, z + 0.045]),
-      PALETTE.white,
-    ),
-    piece("eyes_happy", happyEye([x, y, z]), PALETTE.ink),
-  ]);
+export function eyes([right, y, z]: Triple, size = 1): Piece[] {
+  return [-right, right].flatMap((x) => {
+    const place = (geometry: BufferGeometry) =>
+      placed(geometry, [x, y, z], { scale: [size, size, size] });
+    return [
+      piece(
+        "eyes",
+        place(
+          size < 1
+            ? halfEye([0.085, 0.11, 0.05]).rotateY(
+                Math.sign(x) * SMALL_EYE_TURN,
+              )
+            : ball(1, [0.085, 0.11, 0.05], [0, 0, 0]),
+        ),
+        PALETTE.ink,
+      ),
+      piece(
+        "eyes",
+        place(ball(0, [0.035, 0.035, 0.02], [-0.03, 0.05, 0.045])),
+        PALETTE.white,
+      ),
+      piece("eyes_happy", place(happyEye(Math.sign(x))), PALETTE.ink),
+    ];
+  });
 }
 
-/** An arc that is open below, turned a little aside as the face is there. */
-function happyEye([x, y, z]: Triple): BufferGeometry {
+/**
+ * The front half of an eye, as deep as an eye at its middle. Its open back
+ * reaches into the head, so that it cannot be seen from the side.
+ */
+export function halfEye([width, height, depth]: Triple): BufferGeometry {
+  const back = 0.8 * depth;
+  return dome(1, 1, 7)
+    .rotateX(-Math.PI / 2)
+    .rotateY(Math.PI)
+    .scale(width, height, depth + back)
+    .translate(0, 0, -back);
+}
+
+/** An arc that is open below, turned a little to its side as the face is there. */
+function happyEye(side: number): BufferGeometry {
   return new TorusGeometry(0.075, 0.025, 3, 4, Math.PI)
-    .rotateY(Math.sign(x) * MathUtils.degToRad(23))
-    .translate(x, y - 0.035, z + 0.02);
+    .rotateY(side * MathUtils.degToRad(23))
+    .translate(0, -0.035, 0.02);
 }
 
 /** A small smile around this point, for a face without a muzzle. */
-export function smile(at: Triple): Piece {
+export function smile(
+  at: Triple,
+  size = 1,
+  color: PaletteColor = PALETTE.cocoa,
+): Piece {
   const arc = new TorusGeometry(0.07, 0.018, 3, 4, Math.PI);
-  return piece("head", placed(arc, at, { turn: [180, 0, 0] }), PALETTE.cocoa);
+  return piece(
+    "head",
+    placed(arc, at, { turn: [180, 0, 0], scale: [size, size, size] }),
+    color,
+  );
 }
 
 /** Rosy cheeks. The point is the middle of the one on the viewer's right. */
-export function cheeks([right, y, z]: Triple): Piece[] {
+export function cheeks([right, y, z]: Triple, size = 1): Piece[] {
+  const radii: Triple = [0.07 * size, 0.045 * size, 0.04 * size];
   return [-right, right].map((x) =>
-    piece("head", ball(0, [0.07, 0.045, 0.04], [x, y, z]), PALETTE.blossomPink),
+    piece("head", ball(0, radii, [x, y, z]), PALETTE.blossomPink),
   );
 }
 

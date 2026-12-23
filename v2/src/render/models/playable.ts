@@ -11,6 +11,7 @@ import {
   roundEars,
   roundHead,
   spines,
+  trotFoot,
 } from "./critter";
 import {
   ball,
@@ -119,7 +120,7 @@ interface HorseLooks {
   readonly muzzle: PaletteColor;
 }
 
-/** A horse on four legs, of which two diagonal ones lift at once, as in a trot. */
+/** A horse on four legs. */
 function horse(
   id: string,
   looks: HorseLooks,
@@ -137,18 +138,17 @@ function horse(
     pieces: () => [
       groundShadow("ground", 0.6, 0.65),
       piece("body", ball(2, body, [0, bodyY, -0.05]), "fur"),
-      ...bothSides((side, x) =>
+      ...bothSides((_, x) =>
         [0.16, -0.26].flatMap((z) => {
-          const lifted = z > 0 ? side : x < 0 ? "right" : "left";
           const at: Triple = [x * 0.16, 0, z];
           return [
             piece(
-              `foot_${lifted}`,
+              trotFoot(at),
               tube(0.115, 0.105, 0.1).translate(...at),
               PALETTE.cocoa,
             ),
             piece(
-              `foot_${lifted}`,
+              trotFoot(at),
               tube(0.105, 0.09, bodyY - 0.1).translate(at[0], 0.1, z),
               "fur",
             ),
