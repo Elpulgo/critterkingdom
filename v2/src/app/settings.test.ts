@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readMapName, readSettings } from "./settings";
+import { readMapName, readSettings, withoutLang } from "./settings";
 
 it.each([
   { search: "", maxPixelRatio: 1.5, debug: false, demoWalk: false },
@@ -79,4 +79,14 @@ it.each([
   { search: "?map=../x", name: "village" },
 ])("opens the $name for the URL query '$search'", ({ search, name }) => {
   expect(readMapName(search)).toBe(name);
+});
+
+it.each([
+  {
+    href: "https://play.test/?debug&lang=sv#top",
+    want: "https://play.test/?debug=#top",
+  },
+  { href: "https://play.test/?pad", want: "https://play.test/?pad" },
+])("reloads $href as $want after a language is chosen", ({ href, want }) => {
+  expect(withoutLang(href)).toBe(want);
 });

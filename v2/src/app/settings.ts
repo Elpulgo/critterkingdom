@@ -65,6 +65,20 @@ export function readPreferenceOverrides(search: string): PreferenceOverrides {
   };
 }
 
+/**
+ * The address without `?lang=`, for opening the game in the language of the
+ * device settings, which `?lang=` would win over.
+ */
+export function withoutLang(href: string): string {
+  const url = new URL(href);
+  if (!url.searchParams.has("lang")) {
+    // Deleting would also write "?pad" as "?pad=".
+    return href;
+  }
+  url.searchParams.delete("lang");
+  return url.href;
+}
+
 function isOn(params: URLSearchParams, name: string): boolean {
   return params.has(name) && params.get(name) !== "0";
 }
