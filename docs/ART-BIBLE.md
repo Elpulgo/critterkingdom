@@ -282,17 +282,20 @@ things from [Contrast](#contrast) do that:
 | Playable critter or villager | 1 500 | All 12 playable critters: 1 324 to 1 500. All 5 villagers: 1 450 to 1 491. Both with their ground shadow |
 | Small critter or enemy | 800 | All 15 wild critters: 708 to 799. All 5 enemies: 550 to 762. Both with their ground shadow |
 | Boss | 2 500 | All 4 bosses: 1 624 to 2 208, with their ground shadow |
+| Hat | 150 | `glow_hat`: 126. `grandmas_hat`: 143. `leaf_crown`: 148. On top of what its wearer has |
 | Prop | 500 | The largest, `big_tree`: 348 |
 
 These are starting values, because nobody has measured them on the tablet yet.
-Tighten them after that. Those of the characters are also in
+Tighten them after that. Those of the characters and the hats are also in
 [`budgets.ts`](../v2/src/render/models/budgets.ts): change both together.
 `npm test` in `v2/` checks the playable critters and the villagers against the first one,
-the wild critters and the enemies against the second, and the bosses against the third.
+the wild critters and the enemies against the second, the bosses against the third, and
+the hats against the fourth.
 Nothing checks the props yet.
 
 A character is also **one mesh with one material**, so that it costs one draw call.
 It has one bone for each part that moves, and each corner of a face follows one bone.
+A hat, an emote and an effect each cost one more draw call while they show.
 
 ### 3D texture budget
 
@@ -338,6 +341,14 @@ a piece the colour `"fur"`, which becomes the coat's fill, or `"furDetail"`, whi
 its darker outline colour, as on the fox's feet. A doll's coat is her outfit. The coats are in
 [`coats.ts`](../v2/src/rules/avatar/coats.ts). All other pieces have a colour from `PALETTE`
 and keep it in every coat: the belly, the face, the inside of the ears and the markings.
+
+The **hats** are in [`hats.ts`](../v2/src/render/models/hats.ts), by their id in
+`assets/data/items.json`. Each is a mesh of its own that hangs on the `head` bone, so it
+moves with the head. It sits a little below the top of the head. When it does not fit
+there, because of thick hair or a pointed head, give the description of the character a
+`hatAt`. **Emotes and effects** are not models: they stay the flat 2D drawings from
+`assets/sprites/`. An emote floats above the character and its hat, and an effect lies on
+the ground at the feet.
 
 ### How 3D props are built
 
