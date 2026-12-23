@@ -1,14 +1,16 @@
 import { Color, Mesh, Vector3 } from "three";
 import { expect, it } from "vitest";
 import { PALETTE } from "../palette";
+import { PLAYABLE_CRITTER_TRIANGLE_BUDGET } from "./budgets";
 import {
-  createFoxModel,
-  type FoxModel,
-  type FoxState,
-  PLAYABLE_CRITTER_TRIANGLE_BUDGET,
-} from "./foxModel";
+  type CharacterModel,
+  type CharacterModelState,
+  createCharacterModel,
+} from "./characterModel";
+import { ball, piece } from "./kit";
+import { FOX } from "./playable";
 
-const standing: FoxState = {
+const standing: CharacterModelState = {
   position: { x: 0, y: 0, z: 0 },
   facing: "down",
   walking: false,
@@ -16,7 +18,7 @@ const standing: FoxState = {
 };
 
 /** How high the lowest point of a foot is above the ground, in world units. */
-function soleHeight({ mesh }: FoxModel, foot: string): number {
+function soleHeight({ mesh }: CharacterModel, foot: string): number {
   mesh.updateMatrixWorld(true);
   const bone = mesh.skeleton.bones.findIndex(({ name }) => name === foot);
   const { skinIndex } = mesh.geometry.attributes;
@@ -31,7 +33,7 @@ function soleHeight({ mesh }: FoxModel, foot: string): number {
 }
 
 it("paints the fox in palette colours only", () => {
-  const { color } = createFoxModel().mesh.geometry.attributes;
+  const { color } = createCharacterModel(FOX).mesh.geometry.attributes;
   const used = new Set<number>();
   for (let vertex = 0; vertex < color.count; vertex++) {
     used.add(new Color().fromBufferAttribute(color, vertex).getHex());
@@ -42,7 +44,7 @@ it("paints the fox in palette colours only", () => {
 });
 
 it("draws the fox and its shadow in one call, within the triangle budget", () => {
-  const { mesh } = createFoxModel();
+  const { mesh } = createCharacterModel(FOX);
 
   const meshes: Mesh[] = [];
   mesh.traverse((object) => {
@@ -60,7 +62,7 @@ it("draws the fox and its shadow in one call, within the triangle budget", () =>
 });
 
 it("keeps both feet of a standing fox on the ground, also after a walk", () => {
-  const fox = createFoxModel();
+  const fox = createCharacterModel(FOX);
   fox.update({ ...standing, walking: true, dtSeconds: 0.075 });
 
   // Every tenth of a second of one whole breath.
@@ -72,7 +74,7 @@ it("keeps both feet of a standing fox on the ground, also after a walk", () => {
 });
 
 it("lifts the feet of a walking fox in turn, never both at once", () => {
-  const fox = createFoxModel();
+  const fox = createCharacterModel(FOX);
   const heights = Array.from({ length: 8 }, () => {
     // An eighth of the 0.3 seconds that a step with both feet takes.
     fox.update({ ...standing, walking: true, dtSeconds: 0.3 / 8 });
@@ -91,7 +93,7 @@ it("lifts the feet of a walking fox in turn, never both at once", () => {
 });
 
 it("frees the geometry and the material of a fox that is left behind", () => {
-  const { mesh, dispose } = createFoxModel();
+  const { mesh, dispose } = createCharacterModel(FOX);
   const freed: string[] = [];
   mesh.geometry.addEventListener("dispose", () => freed.push("geometry"));
   mesh.material.addEventListener("dispose", () => freed.push("material"));
@@ -99,4 +101,16 @@ it("frees the geometry and the material of a fox that is left behind", () => {
   dispose();
 
   expect(freed.sort()).toEqual(["geometry", "material"]);
+});
+
+it("rejects a description whose piece names a bone it does not define", () => {
+  const winged = {
+    ...FOX,
+    pieces: () => [
+      ...FOX.pieces(),
+      piece("wing_left", ball(0, [0.1, 0.1, 0.1], [0, 0.5, 0]), PALETTE.cream),
+    ],
+  };
+
+  expect(() => createCharacterModel(winged)).toThrow('"wing_left"');
 });

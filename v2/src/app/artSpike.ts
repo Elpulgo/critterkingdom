@@ -2,8 +2,12 @@ import type { Camera, Object3D, PerspectiveCamera, Texture } from "three";
 import { createBrowserLoader, fetchManifest } from "../assets/browserLoader";
 import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera } from "../render/followCamera";
-import { createFoxModel, type FoxState } from "../render/models/foxModel";
+import {
+  type CharacterModelState,
+  createCharacterModel,
+} from "../render/models/characterModel";
 import { loadGltfFoxes } from "../render/models/gltfFox";
+import { FOX } from "../render/models/playable";
 import { pointerRay } from "../render/pointerRay";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { createCharacterSprite } from "../render/sprites/characterSprite";
@@ -53,7 +57,7 @@ const SLOT_NAMES: Readonly<Record<ArtStyle, string>> = {
 interface Fox {
   readonly object: Object3D;
   /** Places and poses the fox for the next frame, as the camera sees it. */
-  update(state: FoxState, camera: Camera): void;
+  update(state: CharacterModelState, camera: Camera): void;
 }
 
 /** The foxes of one style, and the text below them. */
@@ -142,7 +146,7 @@ async function loadSpriteFox(
 }
 
 function createPrimitivesFox(): Fox {
-  const { mesh, update } = createFoxModel();
+  const { mesh, update } = createCharacterModel(FOX);
   return { object: mesh, update };
 }
 

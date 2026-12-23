@@ -4,13 +4,13 @@ import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { dir } from "../../rules/entity/facing";
 import { disposeObject3D } from "../dispose";
 import type { Renderer } from "../renderer";
-import type { FoxState } from "./foxModel";
+import type { CharacterModelState } from "./characterModel";
 
 export interface GltfFox {
   /** What to add to the scene. */
   readonly object: Group;
   /** Places the fox for the next frame and plays its animation on. */
-  update(state: FoxState): void;
+  update(state: CharacterModelState): void;
   /** Frees what the fox holds on the GPU. */
   dispose(): void;
 }
@@ -18,8 +18,8 @@ export interface GltfFox {
 /**
  * Loads the fox made in Blender this many times, each with a geometry and a
  * texture of its own. The model must stand on y = 0 with its front towards
- * positive z, as the one of `createFoxModel` does. Rejects when the file or one
- * of its textures cannot be loaded.
+ * positive z, as the ones of `createCharacterModel` do. Rejects when the file or
+ * one of its textures cannot be loaded.
  */
 export async function loadGltfFoxes(
   url: string,
