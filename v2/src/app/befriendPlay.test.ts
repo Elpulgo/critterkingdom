@@ -1,0 +1,261 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, it } from "vitest";
+import { buildManifest, collectAssets } from "../../tools/assets/assetList";
+import { createAssetLoader } from "../assets/loader";
+import { Vec } from "../rules/geom/geom";
+import { type Commands, worldCommands } from "../rules/input/commands";
+import { seededRng } from "../rules/random";
+import { MemoryStore } from "../rules/save/store";
+import { createSession, restoreSession } from "../rules/session/session";
+import type { StickerBook } from "../rules/ui/stickerBook";
+import { type GameMap, parseMap } from "../rules/world/tilemap";
+import type { StickerBookView } from "../ui/stickerBookView";
+import { createActors } from "./actors";
+import {
+  type BefriendView,
+  createBefriender,
+  type SnackChoice,
+} from "./befriend";
+import { createCompanion } from "./companion";
+import { createDayNight } from "./dayNight";
+import { loadItemCatalog } from "./itemCatalog";
+import { openSaving } from "./save/saving";
+import { sessionItems } from "./sessionItems";
+import { loadSpecies } from "./speciesList";
+import { createStickerBook } from "./stickerBook";
+import { loadQuests } from "./talkContent";
+import { createTravel } from "./travel";
+import { createWildlife } from "./wildlife";
+
+const TICK = 1 / 60;
+
+const repoFolder = fileURLToPath(new URL("../../..", import.meta.url));
+
+const loader = createAssetLoader({
+  manifest: buildManifest(collectAssets(join(repoFolder, "assets")), {
+    hashed: false,
+  }),
+  baseUrl: repoFolder,
+  // Stands in for the network: the unhashed URLs are paths in the repository.
+  fetch: async (file) => new Response(await readFile(file)),
+  // Stand in for the browser's image and audio decoding.
+  decodeImage: async (content) => content,
+  decodeAudio: async (content) => content,
+  fallbacks: { image: new Blob(), audio: new ArrayBuffer() },
+  strict: true,
+});
+
+const quests = await loadQuests(loader);
+const itemCatalog = await loadItemCatalog(loader);
+const species = await loadSpecies(loader);
+const restore = (state: unknown) => restoreSession(quests, itemCatalog, state);
+
+/** Stands in for the snack screen: remembers what the player can choose from. */
+class FakeSnackView implements BefriendView {
+  choice: SnackChoice | undefined;
+
+  open(choice: SnackChoice) {
+    this.choice = choice;
+  }
+  giggle() {}
+  close() {
+    this.choice = undefined;
+  }
+}
+
+/** Stands in for the screen of the Sticker Book: remembers what it shows. */
+class FakeBookView implements StickerBookView {
+  readonly element = {} as HTMLElement;
+  shown: StickerBook | undefined;
+
+  open(book: StickerBook) {
+    this.shown = book;
+  }
+  show(book: StickerBook) {
+    this.shown = book;
+  }
+}
+
+async function loadStage(mapName: string): Promise<{ map: GameMap }> {
+  return { map: parseMap((await loader.loadMap(mapName)).map) };
+}
+
+/** A new game with the shipped files, on this map and connected as in main.ts. */
+async function startGame(store: MemoryStore, startMap: string) {
+  // With this seed a firefly is at the pond in the first night.
+  const rng = seededRng(4);
+  const saving = openSaving({
+    store,
+    mapOverride: startMap,
+    checkSession: restore,
+  });
+  const session = createSession(quests, itemCatalog);
+  session.setSpecies(species.map(({ id }) => id));
+  saving.useSession(() => session.snapshot());
+  session.onSavePoint(() => saving.markDirty());
+  const dayNight = createDayNight();
+  const snacks = new FakeSnackView();
+
+  function visitMap(mapName: string, map: GameMap, entrance?: Vec) {
+    const wildlife = createWildlife(map, species, rng, {
+      timeOfDay: dayNight.now,
+    });
+    const befriender = createBefriender({
+      session,
+      wildlife,
+      items: itemCatalog,
+      view: snacks,
+    });
+    const actors = createActors(map, rng, {
+      entrance,
+      awaitRelease: entrance !== undefined,
+      items: sessionItems(session, mapName),
+      wild: {
+        critters: () =>
+          wildlife.critters().map(({ id, wild }) => ({ id, pos: wild.pos })),
+        meet: befriender.meet,
+      },
+      onSleep: dayNight.sleep,
+    });
+    const companion = createCompanion(session, actors.player.pos, {
+      map,
+      species,
+    });
+    return { mapName, map, wildlife, actors, companion };
+  }
+  let visit = visitMap(startMap, (await loadStage(startMap)).map);
+
+  /** The load under way, or the last one. */
+  let loading: Promise<unknown> = Promise.resolve();
+  const travel = createTravel({
+    load(mapName) {
+      const stage = loadStage(mapName);
+      loading = stage;
+      return stage;
+    },
+    enter({ map }, mapName, spawn) {
+      visit = visitMap(mapName, map, spawn);
+    },
+    onArrived(mapName) {
+      session.enterArea(mapName);
+      saving.markDirty();
+    },
+    setMusic() {},
+    onError(error) {
+      throw error;
+    },
+  });
+
+  /** Runs one tick in the order of the game loop. */
+  function tick(asked: Partial<Commands> = {}) {
+    const { map, actors, wildlife, companion } = visit;
+    const commands = { move: new Vec(0, 0), paw: false, backpack: false };
+    actors.update(
+      TICK,
+      worldCommands(
+        { ...commands, ...asked },
+        snacks.choice !== undefined || travel.underWay(),
+      ),
+    );
+    wildlife.update(TICK, actors.player.pos);
+    companion.update(actors.player.pos);
+    travel.update(TICK, map, actors.player.pos);
+    if (travel.underWay()) {
+      actors.player.walkAlong([]);
+    }
+    saving.flush({ map: visit.mapName, position: visit.actors.player.pos });
+  }
+
+  return {
+    session,
+    dayNight,
+    snacks,
+    tick,
+    feet: () => visit.actors.player.pos,
+    follower: () => visit.companion.state(1),
+    /** Taps the ground, and lets the fox walk there. */
+    walkTo(point: Vec) {
+      tick({ pointer: { point } });
+      for (let ticks = 0; ticks < 15 / TICK; ticks++) {
+        tick();
+      }
+    },
+    /** Holds a finger on the ground until the fox comes out on this map. */
+    async walkToMap(mapName: string, point: Vec) {
+      for (let ticks = 0; ticks < 20 / TICK; ticks++) {
+        if (visit.mapName === mapName && !travel.underWay()) {
+          break;
+        }
+        tick({ pointer: { point } });
+        await loading;
+      }
+      tick(); // Lets go.
+      expect(visit.mapName).toBe(mapName);
+    },
+    /** Taps a critter of this species, and walks until the fox has met it. */
+    meet(speciesId: string) {
+      const { wildlife, actors } = visit;
+      const critter = wildlife
+        .critters()
+        .find((each) => each.species.id === speciesId);
+      const target = actors.tapTargets.find(
+        ({ id, kind }) => kind === "critter" && id === String(critter?.id),
+      );
+      if (!target) {
+        throw new Error(`There is no ${speciesId} on ${visit.mapName}`);
+      }
+      tick({ pointer: { point: target.pos, target } });
+      for (let ticks = 0; ticks < 15 / TICK && !snacks.choice; ticks++) {
+        tick();
+      }
+    },
+  };
+}
+
+it("after a sleep in the bed the fox finds a firefly at the pond, befriends it with a berry and has it follow from the Sticker Book, and all of it is saved", async () => {
+  const store = new MemoryStore();
+  const game = await startGame(store, "house");
+
+  // To the side of the bed, and then up against it.
+  game.walkTo(new Vec(2.5, 3.5));
+  for (let ticks = 0; ticks < 5; ticks++) {
+    game.tick({ move: new Vec(-1, 0) });
+  }
+  game.tick({ paw: true });
+  expect(game.dayNight.now()).toBe("night");
+
+  await game.walkToMap("village", new Vec(5.5, 9.5));
+  game.meet("firefly");
+  expect(game.snacks.choice?.species.id).toBe("firefly");
+  game.snacks.choice?.offer("berry");
+  expect(game.snacks.choice).toBeUndefined();
+
+  const view = new FakeBookView();
+  const book = createStickerBook({
+    session: game.session,
+    species,
+    items: itemCatalog,
+    lang: "en",
+    view,
+  });
+  book.open();
+  const befriended = view.shown?.entries.filter(({ unlocked }) => unlocked);
+  expect(befriended).toMatchObject([{ name: "Firefly", companion: false }]);
+  expect(game.follower()).toBeUndefined();
+
+  book.follow("firefly");
+  const metAt = game.feet();
+  game.walkTo(new Vec(11.5, 12.5));
+  expect(game.feet().sub(metAt).len()).toBeGreaterThan(5);
+  expect(game.follower()?.speciesId).toBe("firefly");
+  const { x, z } = game.follower()!.position;
+  expect(game.feet().sub(new Vec(x, z)).len()).toBeLessThan(1);
+
+  const { start } = openSaving({ store, checkSession: restore });
+  expect(start.map).toBe("village");
+  const saved = restore(start.session);
+  expect(saved.stickers()).toEqual(["firefly"]);
+  expect(saved.companion()).toBe("firefly");
+});
