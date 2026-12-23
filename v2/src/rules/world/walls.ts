@@ -1,6 +1,6 @@
 import { feetBox } from "../entity/body";
 import { Rect, Vec } from "../geom/geom";
-import { cellsRect, type Grid } from "./collision";
+import { cellRange, cellsRect, type Grid } from "./collision";
 import { isSolidPiece, type PuzzlePiece } from "./puzzle";
 import type { GameMap } from "./tilemap";
 
@@ -32,6 +32,25 @@ export function standingWalls(
     }
   }
   return walls;
+}
+
+/**
+ * Whether a character can stand with its feet at pos: inside the area, and with
+ * its whole feet box on open cells.
+ */
+export function canStand(pos: Vec, walls: Grid, area: Rect): boolean {
+  if (!area.contains(pos)) {
+    return false;
+  }
+  const { minCol, minRow, maxCol, maxRow } = cellRange(feetBox(pos));
+  for (let row = minRow; row <= maxRow; row++) {
+    for (let col = minCol; col <= maxCol; col++) {
+      if (walls.solid(col, row)) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 /** Blocks or unblocks every cell of a puzzle piece in the walls. */

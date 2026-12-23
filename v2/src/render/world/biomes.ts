@@ -24,8 +24,8 @@ export interface MapLook {
 }
 
 /**
- * The look of every biome without an entry of its own. In every biome's look the
- * sun and the hemisphere light together bring flat ground close to its own
+ * The look of every biome without an entry of its own. In every biome's look by
+ * day, the sun and the hemisphere light together bring flat ground close to its own
  * palette colour: with three.js's Lambert material that takes about π of light.
  */
 export const DEFAULT_LOOK: MapLook = {
@@ -77,4 +77,22 @@ const LOOKS: ReadonlyMap<string, MapLook> = new Map([
  */
 export function mapLook(map: Pick<GameMap, "biome" | "dark">): MapLook {
   return map.dark ? DARK_LOOK : (LOOKS.get(map.biome) ?? DEFAULT_LOOK);
+}
+
+/**
+ * The same place at night: weaker, bluer light in front of a dark sky. Flat
+ * ground keeps a third to a half of its light, so that a child still sees the
+ * way.
+ */
+export function nightLook({ sun, hemisphere, fog }: MapLook): MapLook {
+  return {
+    sun: sun && { color: PALETTE.paleSlate, intensity: sun.intensity * 0.7 },
+    hemisphere: {
+      skyColor: PALETTE.coolGrey,
+      groundColor: PALETTE.slateBlue,
+      intensity: hemisphere.intensity * 0.8,
+    },
+    fog: { ...fog, color: PALETTE.midnightBlue },
+    sky: PALETTE.midnightBlue,
+  };
 }
