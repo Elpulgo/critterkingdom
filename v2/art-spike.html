@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- Only for development: the build leaves this page out. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Art spike</title>
+    <style>
+      body {
+        margin: 0;
+        font: 14px/1.4 monospace;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      pre,
+      li {
+        color: white;
+        background: rgb(0 0 0 / 60%);
+      }
+      pre {
+        position: fixed;
+        top: 0;
+        left: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 8px;
+        font: inherit;
+        white-space: pre-wrap;
+      }
+      /* One name below each slot. The foxes stand in the picture above this. */
+      ul {
+        position: fixed;
+        inset: 87% 10% auto;
+        display: flex;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        text-align: center;
+      }
+      li {
+        flex: 1;
+        padding: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <pre>Loading the village and the foxes</pre>
+    <ul></ul>
+    <script type="module" src="/src/app/artSpike.ts"></script>
+  </body>
+</html>

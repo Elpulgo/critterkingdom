@@ -2,8 +2,13 @@
 
 This is the one-page rulebook for Critter Kingdom's art, expanded from section
 6.1 of [PLAN.md](PLAN.md). Read it before drawing a tile, a prop, a critter, an
-enemy or a UI piece, and keep the palette and the style sheet open next to
-Inkscape while you work.
+enemy or a UI piece. For 2D art, keep the palette and the style sheet open next
+to Inkscape while you work.
+
+**2D or 3D?** The 2D art is all the art of v1, and in [v2](../v2/README.md) the
+UI, the items and, for now, the characters. The 3D models of v2 have their own
+section, [3D art for v2](#3d-art-for-v2), which also says which of the other
+rules hold for them. Everything outside that section is written for 2D art.
 
 ## Mood
 
@@ -13,6 +18,8 @@ storybook**. The world is a warm afternoon in a picture book for
 gentle world.
 
 ## Look
+
+This section is about 2D art; for models see [3D art for v2](#3d-art-for-v2).
 
 Smooth vector shapes drawn at full screen resolution, never scaled-up pixels.
 Real art is drawn in Inkscape at **8 px per world pixel** and exported to PNG,
@@ -45,9 +52,9 @@ code, and never use gradients or blur filters. Soft shadows use palette ink
 
 ### All 32 colours, their roles and their outlines
 
-Characters and props get an 8 px outline (1 world pixel) in a darker palette
-colour from the same family, never `#181425` ink and never black. Ground tiles
-get no outline. The table below lists all 32 colours in palette order, gives
+In 2D, characters and props get an 8 px outline (1 world pixel) in a darker
+palette colour from the same family, never `#181425` ink and never black. Ground
+tiles get no outline. The table below lists all 32 colours in palette order, gives
 each colour its role (or marks it as spare for later biomes and costumes), and
 pairs each fill with its darker outline colour.
 
@@ -135,6 +142,9 @@ so 1 px in the drawing is 1 pixel in the exported PNG). UI art is measured in
 
 ## Lines and shading
 
+These rules are for 2D art. A 3D model has no outline, and the light of the map
+shades it: see [3D shading](#3d-shading).
+
 - **Outlines**: characters and props get an outline **1 world pixel thick (8 px
   in the drawing)** in a darker version of their fill colour from the palette
   (for example, `#f77622` fox fur outlined in `#be4a2f`, `#3e8948` tree canopy
@@ -165,12 +175,15 @@ and make characters and props pop against the meadow through:
 
 1. **Warm and contrasting hues** (orange `#f77622`, cream `#ead4aa`, orchid
    purple `#b55088`) against the green ground.
-2. **Their 8 px darker outlines**, which separate every character and prop from
-   the un-outlined ground.
+2. **Their 8 px darker outlines** (2D only), which separate every character and
+   prop from the un-outlined ground.
 3. **A soft dark ground shadow** (`#181425` with `fill-opacity`) beneath their
    feet or base.
 
 ## Animation
+
+This section is about 2D characters; for models see
+[How 3D characters are built](#how-3d-characters-are-built).
 
 Characters are **sets of vector parts** (head, body, ears, tail, feet, eyes,
 mouth, stick) that the game engine moves, turns and squashes in code instead of
@@ -200,6 +213,145 @@ frame-by-frame sprite sheets:
   parts per view plus spare eyes, mouths and the stick); villagers about 20 (or
   8 if they only face down); small critters 5 to 10; enemies about 12; the boss
   about 20.
+
+## 3D art for v2
+
+[v2](../v2/README.md) shows the world in 3D. Its props are 3D models already, and
+its characters will become 3D models too. [ART-DIRECTION.md](ART-DIRECTION.md)
+has that decision, the three spikes behind it and what is still to be measured.
+For now the game still shows its characters as 2D drawings.
+
+A model can be built in code or made in Blender. The rules for colours, shading,
+shapes and polygons are the same for both. Only
+[the texture budget](#3d-texture-budget) and
+[how characters are built](#how-3d-characters-are-built) differ.
+
+### Which 2D rules hold in 3D
+
+| Rule | In 3D |
+|---|---|
+| [Mood](#mood): sunny, soft, round, friendly, storybook | Holds |
+| [Palette](#palette): Endesga 32 and nothing else | Holds, see [3D colours](#3d-colours) |
+| [Proportions](#shapes): big head, compact round body, small feet | Holds. 16 world pixels are 1 unit, so a 32 by 32 character is about 2 units tall and a 48 by 48 boss about 3 |
+| [Faces](#shapes): big ink eyes with a white dot near the top-left, rounded nose and ears | Holds. The dot is a small piece of the model |
+| [Enemies look grumpy, never scary](#shapes) | Holds |
+| [Light](#lines-and-shading) from the top-left | Holds, but the map's sun does it. Do not paint light or shade on a model |
+| [Ground shadow](#lines-and-shading): a soft ink ellipse under the feet | Holds for characters. Props cast a real shadow instead |
+| 8 px per world pixel, and at least 4 px thick | 2D only |
+| [Outlines](#lines-and-shading) | 2D only, see [3D shading](#3d-shading) |
+| Inkscape, `make art` and its [export](#export) | 2D only |
+| Drawing `down`, `up` and `side` [views](#animation) | 2D only. One model turns to face any way |
+
+### 3D colours
+
+- Every colour comes from [Endesga 32](#all-32-colours-their-roles-and-their-outlines),
+  with the same roles as in 2D. In code, take it from `PALETTE` in
+  [`palette.ts`](../v2/src/render/palette.ts), and never type a hex number.
+- Each part of a model has **one flat colour**: no gradients and no patterns.
+- A part's darker outline colour from the table may be used for small details.
+  It is not used for an outline.
+
+### 3D shading
+
+**Flat shading**: each face of the model has one even tone. The colour is flat, and
+the light of the map makes the faces turned to the sun lighter and the others
+darker. That takes the place of the one shade and one highlight that a 2D drawing
+has. The props are shaded this way too, so characters and props look like one world.
+
+- **No toon ramp.** The props have none, and the light on the faces is enough.
+- **No outline.** It would cost a second draw call for every character.
+
+In 2D the outline makes a character stand out from the ground. In 3D two other
+things from [Contrast](#contrast) do that:
+
+1. **Colour**: warm character colours on calm ground.
+2. **The ground shadow**: the soft ellipse in `#181425` under the feet.
+
+### 3D shapes
+
+- Build a living thing from **balls, capsules and cones** with blunt tips. Never use
+  a box with sharp corners for it. Things that people built, such as a house or a
+  fence, may have boxes.
+- Give a shape enough faces to look round **from the game's camera**, and no more.
+  Large shapes, such as the head, need the most. A nose needs very few.
+- A model stands on y = 0, with the point between its feet at the origin and its
+  front towards positive z, which is down the map.
+
+### Polygon budgets
+
+| Model | Triangles, at most | Built so far |
+|---|---|---|
+| Playable critter or villager | 1 500 | The fox: 1 484, with its ground shadow |
+| Small critter or enemy | 800 | None |
+| Boss | 2 500 | None |
+| Prop | 500 | The largest, `big_tree`: 348 |
+
+These are starting values, because nobody has measured them on the tablet yet.
+Tighten them after that. The first one is `PLAYABLE_CRITTER_TRIANGLE_BUDGET` in
+[`foxModel.ts`](../v2/src/render/models/foxModel.ts), and `npm test` in `v2/`
+checks the fox against it: change both together. Nothing checks the other three
+yet.
+
+A character is also **one mesh with one material**, so that it costs one draw call.
+It has one bone for each part that moves, and each corner of a face follows one bone.
+
+### 3D texture budget
+
+This differs between the two ways to make a model:
+
+- **Built in code**: no texture. The colours are stored in the corners of the faces.
+- **Made in Blender**: one KTX2 texture of at most **256 by 256 pixels**. It is a
+  sheet of flat palette swatches, and each face takes its colour from one swatch. No
+  normal maps and no roughness maps.
+
+### How 3D characters are built
+
+**From primitives in code, like the props.** A glTF model made in Blender is the
+alternative that we measure beside it.
+
+**This choice is provisional.** Either of these would change it to Blender:
+
+- The primitives fox does not look soft and friendly enough next to the sprite.
+- The Blender fox looks clearly better, for a number of hours that we would accept
+  about 30 times over.
+
+**Settle it before many more characters are built in 3D**, because each one would
+have to be made again after a change.
+[ART-DIRECTION.md](ART-DIRECTION.md#the-way-is-provisional) is where the answer is
+written down. Update this section then too.
+
+**In code**, follow [`foxModel.ts`](../v2/src/render/models/foxModel.ts), the only
+one so far:
+
+1. Build each part from primitives in one palette colour. Use the part names of the
+   2D drawing (`body`, `head`, `ear_left`, `tail` and so on), and one bone for each
+   part that moves.
+2. Merge the parts and the ground shadow into one `SkinnedMesh`, with a
+   `MeshLambertMaterial` that has `flatShading` on.
+3. Move the bones in code, with the sizes and periods of the character's rig in
+   `assets/data/rigs/`. The fox can stand and walk. How a 3D character swings, gets
+   hurt, naps, blinks or changes its coat has not been worked out yet.
+
+**In Blender**, nobody has made a model yet. The README of v2 says
+[where the file goes and what it must hold](../v2/README.md#the-blender-model). On
+top of that:
+
+1. Set the faces to **Shade Flat**, and give the one material roughness 1 and
+   metallic 0, so that it does not shine.
+2. Blender does not write KTX2. Convert the exported file with the `etc1s` or
+   `uastc` command of [glTF Transform](https://gltf-transform.dev/cli). Nobody has
+   tried this for the game yet.
+3. Leave the ground shadow out of the file. The art spike page does not draw one for
+   this model yet; the game would need code for it.
+
+### How 3D props are built
+
+In code, from parts in `MODEL_PARTS` in
+[`propModels.ts`](../v2/src/render/world/propModels.ts), each in one palette colour.
+The parts are merged into one geometry for each model. All props with the same model
+are drawn with one `InstancedMesh`, so a model costs one draw call however often it
+stands on the map. A prop has no texture and no bones. The README of v2 has
+[the steps to add one](../v2/README.md#props).
 
 ## References
 

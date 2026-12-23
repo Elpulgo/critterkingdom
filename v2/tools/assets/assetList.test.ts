@@ -29,6 +29,9 @@ describe("asset list", () => {
       "embed.go",
       "fonts/F.ttf",
       "sprites/notes.txt",
+      "models/fox.glb",
+      "models/fox.blend",
+      "sprites/fox.glb",
     ]) {
       writeAsset(path, "hello");
     }
@@ -38,6 +41,7 @@ describe("asset list", () => {
       { path: "data/x/y.json", bytes: 5, hash: "2cf24dba" },
       { path: "fonts/F.ttf", bytes: 5, hash: "2cf24dba" },
       { path: "maps/a.tmj", bytes: 5, hash: "2cf24dba" },
+      { path: "models/fox.glb", bytes: 5, hash: "2cf24dba" },
       { path: "sprites/c/c.png", bytes: 5, hash: "2cf24dba" },
     ]);
   });

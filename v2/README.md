@@ -8,10 +8,11 @@ After the press it shows one map as a lit [3D world](#the-3d-world), with
 over it. You [walk around](#controls) as the fox and [talk](#talking) to the
 villagers, who wander about by themselves. One [quest](#quests) can be played from
 beginning to end. The game continues from its [save](#saves) when you open it again.
-Three pages for developers stand beside the game: the [test page](#the-test-page) shows
+Four pages for developers stand beside the game: the [test page](#the-test-page) shows
 the asset loader at work, the [memory test page](#the-memory-test-page) checks that
-leaving a map frees its GPU memory, and the [sprite test page](#the-sprite-test-page) shows the characters and
-their animations.
+leaving a map frees its GPU memory, the [sprite test page](#the-sprite-test-page) shows the characters and
+their animations, and the [art spike page](#the-art-spike-page) compares ways to make a
+character for the 3D world.
 
 This is the slice that decides whether the rest of the game is ported to 3D.
 [`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says how to measure it on a tablet, and has
@@ -637,7 +638,9 @@ different ports. To try a v1 save there:
 [`GameMap`](#maps) into a three.js scene: the ground, the props, the light, the fog
 and the sky. All of it is in flat colours, without textures. Every colour comes
 from `PALETTE` in [`src/render/palette.ts`](src/render/palette.ts), the Endesga 32
-palette of the [art bible](../docs/ART-BIBLE.md).
+palette of the [art bible](../docs/ART-BIBLE.md). Its section
+[3D art for v2](../docs/ART-BIBLE.md#3d-art-for-v2) has the rules for making models:
+colours, shading, shapes and budgets.
 
 Characters and items are not part of it: they are flat sprites that `main.ts` adds to
 the scene. See [Characters](#characters) and [Items](#items-on-the-map).
@@ -704,7 +707,8 @@ Some props are drawn with tiles in the map:
 
 The `above` layer is not drawn, because the tree models have their own tops.
 
-To add a model:
+To add a model, first read the [rules for 3D art](../docs/ART-BIBLE.md#3d-art-for-v2).
+A prop has at most 500 triangles. Then:
 
 1. Add its name to `PROP_MODELS` in `propPlacement.ts`.
 2. Build it from parts in `MODEL_PARTS` in `propModels.ts`, each part in one colour
@@ -830,7 +834,7 @@ uploads them again when they are next drawn.
 
 These need a real browser or tablet, and none of them has been done yet. Each time you
 open the game for one of them, press the [start button](#the-start-button) first. The
-memory and sprite test pages have no such button.
+memory test, sprite test and art spike pages have no such button.
 
 - The start button looks right on a phone and on the tablet, in portrait and landscape:
   pale while the game loads, and then clearly ready to press.
@@ -854,6 +858,11 @@ memory and sprite test pages have no such button.
   it is not.
 - All 12 rigs look right on the [sprite test page](#the-sprite-test-page), in every
   animation and from every side.
+- On the [art spike page](#the-art-spike-page) both foxes look right in the light of the
+  village, on the tablet too: the outline and the shadow of the sprite, and the colours,
+  the flat faces and the soft shadow of the primitives fox. All 30 are in the picture
+  with `?style=primitives&count=30`. Once the [Blender model](#the-blender-model) is made,
+  it loads, stands on the ground, faces you and walks, on the tablet too.
 - `Draw calls` in the `?debug` overlay stays under 100 in the village. It should be
   at most 15: about 10 for the map, and one for each character in view.
 - The shadows do not move the draw calls after the first frame. The overlay's first
@@ -994,7 +1003,9 @@ A new file type also needs a content type in `CONTENT_TYPES` in
 in `loadersByExtension` in [`src/assets/loader.ts`](src/assets/loader.ts). A type
 that the browser fetches by itself, such as a font, needs no loader there:
 `loader.url("fonts/Fredoka.ttf")` gives the URL to hand to the browser. It throws
-an `AssetError`, in production too, when the asset is not in the manifest.
+an `AssetError`, in production too, when the asset is not in the manifest. The
+[art spike page](#the-art-spike-page) gets the URL of its 3D model (`models/<name>.glb`)
+in the same way and loads it with three.js's own loader, so models have none there either.
 
 ### Missing or broken assets
 
@@ -1086,6 +1097,71 @@ swing, hurt and nap. The villager and the enemy have no rig and stand still.
 exist gives an error instead of the row, and an unknown coat changes nothing.
 
 The page is not part of the production build.
+
+### The art spike page
+
+This page compares three ways to make a character for the 3D world, with the fox as the
+example. Run `npm run dev` and open `/art-spike.html` at the address it prints; the
+[memory test page](#the-memory-test-page) says how to open it from the tablet. The foxes
+walk on the spot in the village, in its light, seen from the angle and distance of the
+[game's camera](#camera). From left to right:
+
+| Style        | What it shows                                                                                                           |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `sprite`     | The flat [sprite](#how-a-sprite-is-built) with its outline and shadow, as in the game                                   |
+| `primitives` | A 3D model built from round primitives in code, by [`foxModel.ts`](src/render/models/foxModel.ts); not used in the game |
+| `gltf`       | A 3D model [made in Blender](#the-blender-model); while there is none, only a text that says it is not made yet         |
+
+| Setting         | What it does                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| `?style=sprite` | Shows only that style, over the whole picture; anything but the three names above shows all three             |
+| `?count=30`     | Shows 30 foxes of each shown style, spread over the picture; anything but a whole number from 1 to 30 gives 1 |
+
+`?dpr=` works as [in the game](#settings-in-the-url).
+
+The text in the corner changes at most twice a second. `Frame time` and `FPS` are averages
+over the last half second, from one frame to the next. A browser draws no faster than the
+screen shows, so on a screen of 60 Hz the frame time does not go below about 16.7 ms: show
+more foxes to tell the styles apart. `Draw calls` and `Triangles` are for the whole
+picture, with the village; the first reading includes drawing the shadows. To get the
+numbers of one fox alone, open the page with one `?style=` and subtract the reading with
+`&count=1` from the one with `&count=2`.
+
+Every fox has a texture or a geometry of its own, as different characters on a map would
+have.
+
+[`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md) has the decision that this page is for,
+the numbers of each style so far, and how to measure the rest on the tablet.
+
+The page is not part of the production build.
+
+#### The Blender model
+
+**Nobody has made this model yet, and the code that loads it, glTF and KTX2, has not been
+tried with a real model.** Put the model in `assets/models/fox.glb`, beside the other
+[assets](#assets), and reload the page: it needs no change in the code. The file must hold:
+
+- one binary glTF (`.glb`) with everything inside it, and no Draco or meshopt compression,
+  which the page cannot read
+- a fox about 2 units tall that stands on y = 0, with the point between its feet at the
+  origin, and looks towards positive z. In Blender that is a fox on the ground that looks
+  towards negative y, exported with "+Y Up"
+- its texture as KTX2 (`KHR_texture_basisu`), encoded as ETC1S or UASTC. Blender does not
+  write KTX2 itself, so convert the texture after the export
+- its walk as the first animation, on the spot and as a loop. The page plays only that one,
+  over and over; a model without an animation stands still
+
+The page changes nothing about the model: it is drawn with the materials in the file, and
+gets no ground shadow and no shadows of the village on it.
+
+When the file or a texture in it cannot be loaded, the text below the slot shows the error,
+the browser's console may say more, and the other two styles work as before. The model is
+freed from the GPU when the page is closed.
+
+`npm run build` copies the file into `dist/` like every other asset, although the game does
+not load it. The code that loads it is in
+[`gltfFox.ts`](src/render/models/gltfFox.ts), which only this page may import: three.js's
+glTF and KTX2 loaders must stay out of the [bundle](#bundle-size).
 
 ## Content data
 
@@ -1234,6 +1310,9 @@ list.
 The characters are the drawings in parts of [`../assets/sprites`](../assets/sprites),
 moved in code as in v1. In the 3D world each one is a flat sprite that stands upright
 and turns to the camera.
+
+The characters will become 3D models. [`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md)
+has that decision and what is left to check first.
 
 | Folder                                      | What it does                                                            |
 | ------------------------------------------- | ----------------------------------------------------------------------- |
@@ -1402,6 +1481,7 @@ sprite in `loadSprites` in `main.ts`, in the same order.
 | `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                    |
 | `src/render/world/`   | The [3D world](#the-3d-world) of a map                                       |
 | `src/render/sprites/` | The flat sprites of the [characters](#how-a-sprite-is-built)                 |
+| `src/render/models/`  | 3D models of characters, only on the [art spike page](#the-art-spike-page)   |
 | `src/ui/`             | [UI layer](#the-ui-layer): HUD, screens, dialogue, joystick, debug overlay   |
 | `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)             |
 | `src/app/`            | The entry point, `main.ts`, which connects the other folders to the page     |
