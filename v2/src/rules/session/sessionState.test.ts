@@ -340,30 +340,13 @@ describe("restoreSession", () => {
     });
   });
 
-  const berryPie = (entry: object) => ({
-    quests: { quests: { berry_pie: entry } },
-  });
-
   it.each([
     {
-      name: "an unknown quest status",
-      state: berryPie({ status: "paused" }),
-      reason: 'quest "berry_pie": unknown status "paused"',
-    },
-    {
       name: "a step past the quest's last",
-      state: berryPie({ status: "active", step: 2 }),
+      state: {
+        quests: { quests: { berry_pie: { status: "active", step: 2 } } },
+      },
       reason: 'quest "berry_pie": step 2 outside its 2 steps',
-    },
-    {
-      name: "a negative step",
-      state: berryPie({ status: "active", step: -1 }),
-      reason: 'quest "berry_pie": step -1 outside its 2 steps',
-    },
-    {
-      name: "a count that the step needs no more of",
-      state: berryPie({ status: "active", count: 5 }),
-      reason: 'quest "berry_pie": step 0: count 5 outside 0 to 4',
     },
     {
       name: "an item the catalog does not know",

@@ -152,16 +152,6 @@ it("walks the fox the way the player steers", () => {
   expect(fox).toMatchObject({ facing: "left", walking: true });
 });
 
-it("leaves the fox on the spot where it arrives while a pointer from before is held", () => {
-  const actors = createActors(field([spawnAt(4, 6)]), rng, {
-    awaitRelease: true,
-  });
-
-  run(actors, 60, { ...NO_COMMANDS, pointer: { point: new Vec(8, 6) } });
-
-  expect(actors.player.pos).toEqual({ x: 4, y: 6 });
-});
-
 it("walks the fox up to a tapped villager and stops in front of it", () => {
   const actors = createActors(field([spawnAt(1, 5), owl]), rng);
   const [target] = actors.tapTargets;

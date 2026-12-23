@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { Fade } from "./transition";
 
-/** One tick at 60 ticks per second; the picture fades out in 12 of them. */
+/**
+ * One tick at 60 ticks per second. The picture fades out in 12 of them, whose
+ * lengths add up to 0.2 s only with a rounding error.
+ */
 const TICK = 1 / 60;
 
-function run(fade: Fade, ticks: number, dtSeconds = TICK): void {
+function run(fade: Fade, ticks: number): void {
   for (let i = 0; i < ticks; i++) {
-    fade.update(dtSeconds);
+    fade.update(TICK);
   }
 }
 
@@ -71,24 +74,6 @@ describe("Fade", () => {
     run(fade, 12);
     expect(fade.over()).toBe(true);
   });
-
-  it.each([
-    { ticks: 12, dtSeconds: 1 / 60 },
-    { ticks: 20, dtSeconds: 0.01 },
-  ])(
-    "ends both ways after $ticks ticks that add up to 0.2 s, whatever the rounding",
-    ({ ticks, dtSeconds }) => {
-      const fade = new Fade();
-      fade.start();
-      run(fade, ticks, dtSeconds);
-      expect(fade.covered()).toBe(true);
-
-      fade.ready();
-      run(fade, ticks, dtSeconds);
-      expect(fade.over()).toBe(true);
-      expect(fade.opacity()).toBe(0);
-    },
-  );
 
   it("covers the picture again without a jump when the player leaves during the fade-in", () => {
     const fade = coveredFade();

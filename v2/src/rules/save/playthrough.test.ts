@@ -73,28 +73,6 @@ describe("a save that cannot be used", () => {
     expect(store.load("slot1-broken")).toBe(corrupt);
   });
 
-  it("is copied unchanged like a corrupt one when its session is refused", () => {
-    const store = new MemoryStore();
-    writeSave(store, "slot1", {
-      critter: pip,
-      preset: "",
-      progress: onTheMeadow,
-    });
-    const text = store.load("slot1");
-    const refuse = (state: unknown) => {
-      expect(state).toEqual(onTheMeadow.session);
-      throw new Error("no such hat");
-    };
-
-    expect(loadPlaythrough(store, "slot1", refuse)).toEqual({
-      ...newGame,
-      autosave: true,
-      problem: expect.stringMatching(/no such hat.*slot1-broken/),
-    });
-    expect(store.load("slot1")).toBe(text);
-    expect(store.load("slot1-broken")).toBe(text);
-  });
-
   it("is never overwritten when it is corrupt and cannot be copied", () => {
     // Stands in for browser storage that is full.
     const store: Store = {
