@@ -437,6 +437,14 @@ describe("lint of a villager with an art folder that no map places", () => {
     setText("en", "npc.hare_postman.name", "Hare the Postman");
   });
 
+  it("reports the map once it places one that has no model", () => {
+    change(content.maps, "village", (ids) => [...ids, "hare_postman"]);
+
+    expect(lint(content)).toEqual([
+      'maps/village.tmj: map village: npc "hare_postman" has no model',
+    ]);
+  });
+
   it("accepts one with a dialogue file and both names", () => {
     expect(lint(content)).toEqual([]);
   });
