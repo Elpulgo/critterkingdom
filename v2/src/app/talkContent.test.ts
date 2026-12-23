@@ -6,7 +6,11 @@ import { buildManifest, collectAssets } from "../../tools/assets/assetList";
 import { type AssetLoader, createAssetLoader } from "../assets/loader";
 import type { Lang } from "../rules/i18n/i18n";
 import { parseMap } from "../rules/world/tilemap";
-import { loadTalkContent } from "./talkContent";
+import {
+  loadQuests,
+  loadTalkContent,
+  villagersWithDialogue,
+} from "./talkContent";
 
 const repoFolder = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -106,4 +110,27 @@ it("fails when a villager's dialogue file is there but cannot be loaded", async 
   await expect(loadTalkContent(loader, ["mayor_owl"], "sv")).rejects.toThrow(
     mayorFile,
   );
+});
+
+it("loads every quest of the game in path order, whichever map it is played on", async () => {
+  const quests = await loadQuests(newLoader());
+
+  expect(quests.map(({ id }) => id)).toEqual([
+    "berry_pie",
+    "fix_bridge",
+    "missing_hat",
+    "scared_mouse",
+    "sleepy_tree",
+    "slimes_in_the_berry_patch",
+  ]);
+});
+
+it("finds every villager of the game who has something to say", () => {
+  expect(villagersWithDialogue(newLoader())).toEqual([
+    "baker_badger",
+    "beaver_woodcutter",
+    "grandma_hedgehog",
+    "mayor_owl",
+    "pip_mouse",
+  ]);
 });
