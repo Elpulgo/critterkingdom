@@ -1260,6 +1260,9 @@ code for that is in `tools/content/`:
 - [`shippedSprites.test.ts`](tools/content/shippedSprites.test.ts) checks that every
   part sheet fits a [texture](#what-a-character-costs) of 1024 by 512 pixels, and
   plays every animation of every rig in all three views.
+- [`shippedModels.test.ts`](tools/content/shippedModels.test.ts) checks that every
+  playable critter, villager, wild critter, enemy and boss of the data has a 3D model
+  in [`roster.ts`](src/render/models/roster.ts), and that no other character has one.
 
 A new `.json` or `.tmj` file in a place that `readContent.ts` does not read fails
 the tests too, so read a new kind of file there.

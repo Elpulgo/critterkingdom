@@ -280,15 +280,16 @@ things from [Contrast](#contrast) do that:
 | Model | Triangles, at most | Built so far |
 |---|---|---|
 | Playable critter or villager | 1 500 | All 12 playable critters: 1 324 to 1 500. All 5 villagers: 1 450 to 1 491. Both with their ground shadow |
-| Small critter or enemy | 800 | All 15 wild critters: 708 to 799, with their ground shadow. No enemy |
-| Boss | 2 500 | None |
+| Small critter or enemy | 800 | All 15 wild critters: 708 to 799. All 5 enemies: 550 to 762. Both with their ground shadow |
+| Boss | 2 500 | All 4 bosses: 1 624 to 2 208, with their ground shadow |
 | Prop | 500 | The largest, `big_tree`: 348 |
 
 These are starting values, because nobody has measured them on the tablet yet.
 Tighten them after that. Those of the characters are also in
 [`budgets.ts`](../v2/src/render/models/budgets.ts): change both together.
 `npm test` in `v2/` checks the playable critters and the villagers against the first one,
-and the wild critters against the second. Nothing checks the other two yet.
+the wild critters and the enemies against the second, and the bosses against the third.
+Nothing checks the props yet.
 
 A character is also **one mesh with one material**, so that it costs one draw call.
 It has one bone for each part that moves, and each corner of a face follows one bone.
@@ -303,12 +304,16 @@ It has one bone for each part that moves, and each corner of a face follows one 
 [ART-DIRECTION.md](ART-DIRECTION.md#the-decision) says when and why.
 
 Follow the critters in [`playable.ts`](../v2/src/render/models/playable.ts), the villagers
-in [`villagers.ts`](../v2/src/render/models/villagers.ts), or the wild critters in
-[`wildCritters.ts`](../v2/src/render/models/wildCritters.ts). Their parts come from
+in [`villagers.ts`](../v2/src/render/models/villagers.ts), the wild critters in
+[`wildCritters.ts`](../v2/src/render/models/wildCritters.ts), the enemies in
+[`enemies.ts`](../v2/src/render/models/enemies.ts), or the bosses in
+[`bosses.ts`](../v2/src/render/models/bosses.ts). Their parts come from
 [`kit.ts`](../v2/src/render/models/kit.ts). The round body, the head and the bones that
 most playable critters and villagers share come from
-[`critter.ts`](../v2/src/render/models/critter.ts).
+[`critter.ts`](../v2/src/render/models/critter.ts), and the bones and motions of wild
+critters, enemies and bosses from [`unrigged.ts`](../v2/src/render/models/unrigged.ts).
 [`roster.ts`](../v2/src/render/models/roster.ts) lists every character that has a model.
+`npm test` checks that these are exactly the characters in the game's data.
 [`characterModel.ts`](../v2/src/render/models/characterModel.ts) does steps 2 and 3:
 
 1. Build each part from primitives in one palette colour, or in one of the coat's two
@@ -320,11 +325,13 @@ most playable critters and villagers share come from
    moves its sprite. That gives idle, walk, swing, hurt and nap, and a blink in idle.
    The description needs a bone for each part that the rig names. A motion that names
    the head and an ear turns only the head, because the ear hangs on it.
-   A character without a rig, such as a villager or a wild critter, has its idle and
-   its walk under `motions` in its description instead.
+   A character without a rig, which is anyone but a playable critter, has its idle and its
+   walk under `motions` in its description instead.
 
 A face shows or hides pieces: `eyes` and `eyes_happy` are two bones, and only one of
-them shows.
+them shows. An enemy or a boss also has `mouth` with its pout, `mouth_happy` with a smile
+for its happy face, and `brows` that show on its usual face only. Tip a hat or a cap to
+the back, so that the high camera sees the face below it.
 
 A playable critter's fur takes its colours from the **coat**. In the description, give such
 a piece the colour `"fur"`, which becomes the coat's fill, or `"furDetail"`, which becomes
