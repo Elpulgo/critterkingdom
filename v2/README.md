@@ -1038,7 +1038,7 @@ that fails while it is only being preloaded gives a warning in both modes, and i
 again when the player enters it.
 
 The texts and what the villagers say have no fallback either: the game does not start
-when a string table, a dialogue, a quest that a dialogue names or `items.json` is
+when a string table, a dialogue, any of the quests or `items.json` is
 broken or cannot be loaded. Only a villager without any dialogue file is let through,
 and has nothing to say.
 

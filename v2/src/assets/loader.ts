@@ -51,6 +51,11 @@ export interface AssetLoader<TImage, TAudio> {
    */
   url(path: string): string;
   /**
+   * The paths of every asset in a folder and the folders below it, sorted.
+   * Requests nothing. The folder ends with a slash.
+   */
+  list(folder: string): string[];
+  /**
    * The fallback replaces the data in production when it cannot be loaded.
    * Without one the load rejects there too, as it does in a batch.
    */
@@ -96,6 +101,12 @@ export function createAssetLoader<TImage, TAudio>(
       throw new AssetError(path, undefined, "is not in the asset manifest");
     }
     return baseUrl + entry.url;
+  }
+
+  function list(folder: string): string[] {
+    return Object.keys(manifest)
+      .filter((path) => path.startsWith(folder))
+      .sort();
   }
 
   function loadJson(path: string, fallback?: unknown) {
@@ -238,6 +249,7 @@ export function createAssetLoader<TImage, TAudio>(
 
   return {
     url,
+    list,
     loadJson,
     loadImage,
     loadAudio,

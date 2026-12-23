@@ -20,7 +20,8 @@ import { createAtlas, type Here } from "../rules/guide/guide";
 import { t, use } from "../rules/i18n/i18n";
 import { worldCommands } from "../rules/input/commands";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
-import { createSession } from "../rules/session/session";
+import type { Quest } from "../rules/quest/definition";
+import { snapshotSession } from "../rules/session/state";
 import { TICKS_PER_SECOND } from "../rules/tick";
 import type { Arrow } from "../rules/ui/arrow";
 import {
@@ -50,9 +51,11 @@ import { createInput } from "./input/input";
 import { loadItemCatalog } from "./itemCatalog";
 import { createPauseController } from "./pause";
 import { pickAt } from "./pick";
+import { loadQuests } from "./quests";
 import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
+import { openSession } from "./sessionSave";
 import { readMapOverride, readSettings, type Settings } from "./settings";
 import { createStartTimer } from "./startTimer";
 import { createTalker } from "./talk";
@@ -95,6 +98,7 @@ try {
           models,
           itemSprites,
           talkContent,
+          quests,
           itemCatalog,
           loader,
           settings,
@@ -114,13 +118,14 @@ try {
     storageManager: navigator.storage,
   });
   const map = await loadMap(loader, saving.start.map);
-  const [models, talkContent, itemCatalog] = await Promise.all([
+  const [models, talkContent, quests, itemCatalog] = await Promise.all([
     loadModels(loader, map),
     loadTalkContent(
       loader,
       map.npcs.map(({ id }) => id),
       settings.lang,
     ),
+    loadQuests(loader),
     loadItemCatalog(loader),
   ]);
   const itemSprites = await createItemSprites(
@@ -170,14 +175,15 @@ function showError(error: unknown) {
 
 /**
  * Draws the map, with everybody and every item on it, on the canvas and starts
- * the game loop. The critter starts where saving says, and saving gets every
- * save from then on.
+ * the game loop. The critter starts where saving says, with the session of the
+ * loaded save, and saving gets every save from then on.
  */
 function showMap(
   map: GameMap,
   models: readonly CharacterModel[],
   itemSprites: ItemSprites,
-  { dialogues, quests, warnings }: TalkContent,
+  { dialogues, warnings }: TalkContent,
+  quests: readonly Quest[],
   itemCatalog: ItemCatalog,
   loader: AssetLoader<Texture, unknown>,
   settings: Settings,
@@ -186,7 +192,12 @@ function showMap(
   warnings.forEach((warning) => console.warn(warning));
   // There is no night yet.
   const timeOfDay = (): TimeOfDay => "day";
-  const session = createSession(quests, itemCatalog, {}, timeOfDay);
+  const session = openSession({
+    saving,
+    quests,
+    catalog: itemCatalog,
+    timeOfDay,
+  });
   const items = sessionItems(session, saving.start.map);
   const actors = createActors(map, Math.random, {
     start: saving.start.position,
@@ -200,6 +211,8 @@ function showMap(
   const mapScene = createMapScene(map);
   const { scene, unknown } = mapScene;
   models.forEach(({ object }) => scene.add(object));
+  // The fox comes first.
+  models[0].setHat(session.inventory().hat());
   scene.add(itemSprites.object);
   if (unknown.length > 0) {
     console.warn(`Props without a model are not shown: ${unknown.join(", ")}`);
@@ -425,7 +438,7 @@ function showMap(
       undrawnSeconds += TICK_SECONDS;
       followCamera.setTarget(toWorld(cameraSubject().pos));
       followCamera.update(TICK_SECONDS);
-      saving.flush(whereabouts());
+      saving.flush(whereabouts(), snapshotSession(session));
     },
     render(alpha) {
       drawnAlpha = alpha;
@@ -456,11 +469,11 @@ function showMap(
   // Closing the tab hides the page, but not every browser sends both events.
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      saving.saveNow(whereabouts());
+      saving.saveNow(whereabouts(), snapshotSession(session));
     }
   });
   window.addEventListener("pagehide", ({ persisted }) => {
-    saving.saveNow(whereabouts());
+    saving.saveNow(whereabouts(), snapshotSession(session));
     // The browser can show a persisted page again, just as it was.
     if (!persisted) {
       gameLoop.stop();
