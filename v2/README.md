@@ -10,8 +10,9 @@ villagers, who wander about by themselves. One [quest](#quests) can be played fr
 beginning to end. The game continues from its [save](#saves) when you open it again.
 Four pages for developers stand beside the game: the [test page](#the-test-page) shows
 the asset loader at work, the [memory test page](#the-memory-test-page) checks that
-leaving a map frees its GPU memory, the [sprite test page](#the-sprite-test-page) shows the characters and
-their animations, and the [art spike page](#the-art-spike-page) compares ways to make a
+leaving a map frees its GPU memory, the
+[characters test page](#the-characters-test-page) shows every character and every
+animation, and the [art spike page](#the-art-spike-page) compares ways to make a
 character for the 3D world.
 
 This is the slice that decides whether the rest of the game is ported to 3D.
@@ -835,7 +836,7 @@ uploads them again when they are next drawn.
 
 These need a real browser or tablet, and none of them has been done yet. Each time you
 open the game for one of them, press the [start button](#the-start-button) first. The
-memory test, sprite test and art spike pages have no such button.
+memory test, characters test and art spike pages have no such button.
 
 - The start button looks right on a phone and on the tablet, in portrait and landscape:
   pale while the game loads, and then clearly ready to press.
@@ -857,8 +858,9 @@ memory test, sprite test and art spike pages have no such button.
   while it stands and with `?demo=walk`.
 - A character behind a tree, a house or a fence is hidden by it, and one in front of
   it is not.
-- All 12 rigs look right on the [sprite test page](#the-sprite-test-page), in every
-  animation and from every side.
+- All 41 characters look right on the
+  [characters test page](#the-characters-test-page), in every animation, with every face
+  and from every side, on the tablet too.
 - On the [art spike page](#the-art-spike-page) both foxes look right in the light of the
   village, on the tablet too: the outline and the shadow of the sprite, and the colours,
   the flat faces and the soft shadow of the primitives fox. All 30 are in the picture
@@ -1075,27 +1077,30 @@ textures, and otherwise in `FAIL`.
 
 It is not part of the production build.
 
-### The sprite test page
+### The characters test page
 
-This page shows the [characters](#characters) without a map around them. Run
-`npm run dev` and open `/sprites-test.html` at the address it prints. The 12 rigs,
-a villager (`npcs/mayor_owl`) and an enemy (`enemies/sulky_slime`) stand in a row on
-flat grass, in the light of the village. The row is 1800 CSS pixels wide, so the
-page scrolls sideways in a narrower window.
+This page shows every [character](#characters) that has a 3D model, without a map around
+them. Run `npm run dev` and open `/characters-test.html` at the address it prints; the
+[memory test page](#the-memory-test-page) says how to open it from the tablet. The 41
+characters of [`roster.ts`](src/render/models/roster.ts) stand on flat grass in the light
+of the village, with a row for each kind. The page scrolls in a window that is smaller
+than the rows, and names everybody above them.
 
-All of them play idle, walk, swing, hurt and nap, one after the other, and then turn
-to the next side. A round of all four sides takes 48 seconds. The page names what
-plays now. A character without that animation keeps idling: so far only the fox has
-swing, hurt and nap. The villager and the enemy have no rig and stand still.
+All of them play the same, one after the other: idle for 4 seconds with the usual face,
+which ends with a blink, idle with the happy and with the closed face, and then walk,
+swing, hurt and nap. After these 16 seconds they turn to the next side, so a round of all
+four sides takes 64 seconds. The page names what plays now. A character without that
+animation keeps idling: so far only the fox has swing, hurt and nap.
 
-| Setting           | What it does                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------ |
-| `?coat=grey`      | Draws the 12 rigs in another coat: `grey`, `pink` or `yellow`                        |
-| `?hat=leaf_crown` | Puts `sprites/hats/leaf_crown.png` on everybody with a head, which the slime has not |
-| `?emote=heart`    | Shows `sprites/emotes/heart.png` above everybody                                     |
+| Setting           | What it does                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `?kind=boss`      | Shows only that kind: `playable`, `villager`, `wild`, `enemy` or `boss`; anything else shows all of them         |
+| `?coat=grey`      | Shows the 12 playable critters in another coat: `grey`, `pink` or `yellow`; anything else gives their first coat |
+| `?hat=leaf_crown` | Puts that hat on everybody with a head: `glow_hat`, `grandmas_hat` or `leaf_crown`                               |
+| `?emote=heart`    | Shows `sprites/emotes/heart.png` above everybody                                                                 |
 
 `?dpr=` works as [in the game](#settings-in-the-url). A hat or an emote that does not
-exist gives an error instead of the row, and an unknown coat changes nothing.
+exist gives an error instead of the characters.
 
 The page is not part of the production build.
 
@@ -1318,8 +1323,7 @@ primitives and moved as in v1. Each turns to the way it faces. The art bible tel
 [`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md) why.
 
 The game itself no longer uses the flat sprites that the rest of this chapter also
-describes. Only the [sprite test page](#the-sprite-test-page) and the
-[art spike page](#the-art-spike-page) still show them.
+describes. Only the [art spike page](#the-art-spike-page) still shows one.
 
 | Folder                                      | What it does                                                                |
 | ------------------------------------------- | --------------------------------------------------------------------------- |
@@ -1425,9 +1429,10 @@ sprite.setEmote(undefined);
 | Effect | Flat on the ground with its middle at the feet, drawn over the parts; `lift` does not raise it | A square of the size you pass |
 
 What you put on shows from the next `update()`, and what you take off is gone at once.
-The sprite never frees these textures, because characters share them. The game does not
-attach anything yet; the [sprite test page](#the-sprite-test-page) shows hats and
-emotes.
+The sprite never frees these textures, because characters share them. A 3D model has the
+same three methods, but its `setHat` takes the id of a hat, such as `"leaf_crown"`, and
+not a texture. The game does not attach anything yet; the
+[characters test page](#the-characters-test-page) shows hats and emotes on the models.
 
 ### What a character costs
 
@@ -1458,8 +1463,10 @@ A **playable character** needs its drawing, part sheet, rig and names first; see
    whatever its coat.
 2. If its fur has a shade that is not between the coat's two colours, add that to
    `EXTRA_SHADES` in [`recolour.ts`](src/rules/avatar/recolour.ts).
-3. Add its id to `RIGS` in [`spritesTest.ts`](src/app/spritesTest.ts), and look at it
-   on the [sprite test page](#the-sprite-test-page), in the other coats too.
+3. Describe its 3D model in [`playable.ts`](src/render/models/playable.ts) and list it
+   in [`roster.ts`](src/render/models/roster.ts).
+4. Look at it on the [characters test page](#the-characters-test-page), which shows
+   everybody in the roster, in the other coats too.
 
 The tests find the new rig and part sheet by themselves. In the game, the player's
 critter is always the fox in its first coat so far.
