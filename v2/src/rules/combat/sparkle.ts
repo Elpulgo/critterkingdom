@@ -13,7 +13,8 @@ const SPARKLE_SIZE = 0.625;
 
 /**
  * The longest step a sparkle takes at once, in world units: too short to pass
- * over a hurt-box or a solid cell without touching it.
+ * over a hurt-box or to jump across a wall. Only the corner of a solid cell can
+ * be cut.
  */
 const MAX_STEP = SPARKLE_SIZE / 2;
 
