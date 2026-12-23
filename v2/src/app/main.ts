@@ -30,6 +30,7 @@ import {
 import { activeLights, lightSources, MAX_LIGHTS } from "../rules/world/lights";
 import { toFloorPlan, toWorld } from "../rules/world/space";
 import { createBackpackView } from "../ui/backpackView";
+import { createBounceView } from "../ui/bounceView";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createDialogueView } from "../ui/dialogueView";
 import { createFadeView } from "../ui/fadeView";
@@ -50,7 +51,7 @@ import {
   createActors,
 } from "./actors";
 import { createBackpack } from "./backpack";
-import { createBefriender } from "./befriend";
+import { type Befriender, createBefriender } from "./befriend";
 import { createCelebrator } from "./celebrate";
 import {
   type Companion,
@@ -298,6 +299,17 @@ function playGame({
     lang: settings.lang,
     screens,
   });
+  const bounceView = createBounceView({
+    url: loader.url,
+    lang: settings.lang,
+    screens,
+  });
+  /**
+   * That of the map on which the player last met a wild critter. It is not part
+   * of the visit, because the fox can step into a warp on the tick on which it
+   * meets a critter: the round then goes on over the next map.
+   */
+  let befriender: Befriender | undefined;
 
   // One for all maps, so that the petals and the game time go on.
   const fight = sessionFight(session, {
@@ -319,11 +331,13 @@ function playGame({
     const wildlife = createWildlife(map, species, Math.random, {
       timeOfDay: dayNight.now,
     });
-    const befriender = createBefriender({
+    const befrienderHere = createBefriender({
       session,
       wildlife,
       items: itemCatalog,
       view: snackView,
+      bounceView,
+      rng: Math.random,
     });
     const actors = createActors(map, Math.random, {
       ...arrival,
@@ -336,9 +350,10 @@ function playGame({
         critters: () =>
           wildlife.critters().map(({ id, wild }) => ({ id, pos: wild.pos })),
         meet(id) {
-          // A walk goes on behind a celebration, but no snack choice opens over
+          // A walk goes on behind a celebration, but no mini-game opens over
           // it.
           if (!screens.isOpen()) {
+            befriender = befrienderHere;
             befriender.meet(id);
           }
         },
@@ -498,12 +513,13 @@ function playGame({
       return pickAt(followCamera.camera, x, y, size, actors.tapTargets);
     },
     touchPad: settings.touchPad,
-    // Conversations and celebrations are played with the game's keys too, unlike
-    // other screens.
+    // Conversations, celebrations and the mini-games are played with the game's
+    // keys too, unlike other screens.
     worldHasInput: () =>
       !screens.isOpen() ||
       talker.speaker() !== undefined ||
-      celebrator.isOpen(),
+      celebrator.isOpen() ||
+      befriender?.isOpen() === true,
   });
   const hud = createHud({
     url: loader.url,
@@ -675,8 +691,8 @@ function playGame({
       }
       // Read on every tick, so that no press waits for a screen to close.
       const asked = input.read();
-      // Before the talker and the celebrator: the press that closes a screen is
-      // not for the world too.
+      // Before the talker, the befriender and the celebrator: the press that
+      // closes a screen is not for the world too.
       const commands = worldCommands(
         asked,
         screens.isOpen() || travel.underWay(),
@@ -688,6 +704,8 @@ function playGame({
       // Before the actors: the press that starts a conversation does not skip
       // its first line.
       talker.update(TICK_SECONDS, asked);
+      // Before the actors too: the press that meets a critter offers no snack.
+      befriender?.update(TICK_SECONDS, asked);
       const talkTo = visit.actors.update(TICK_SECONDS, commands);
       visit.wildlife.update(TICK_SECONDS, visit.actors.player.pos);
       visit.companion.update(visit.actors.player.pos);

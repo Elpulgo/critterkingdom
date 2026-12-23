@@ -187,7 +187,7 @@
 
 /*
  * What fills the screens layer. A tap anywhere on it counts, except on the start
- * screen and the snack choice, where only the buttons do, on the backpack's
+ * screen and in the mini-games, where only the buttons do, on the backpack's
  * panel, and on the message that there is no WebGL, where nothing does.
  */
 .start,
@@ -195,6 +195,7 @@
 .dialogue,
 .celebration,
 .snacks,
+.bounce,
 .backpack {
   position: absolute;
   inset: 0;
@@ -212,6 +213,7 @@
 .dialogue img,
 .celebration img,
 .snacks img,
+.bounce img,
 .stickers img,
 .backpack img {
   /* A long press or a drag is on the screen, not on a picture to save. */
@@ -275,7 +277,8 @@
 }
 
 /* The one that paw picks: left and right move it. */
-.dialogue-choice-highlighted {
+.dialogue-choice-highlighted,
+.snacks-choice-highlighted {
   border-image-source: var(--img-button-pressed);
   border-radius: 14px;
   outline: 4px solid var(--color-cocoa);
@@ -389,6 +392,7 @@
 /* Dims the world, also beside the notch that the overlay keeps clear of. */
 .celebration::before,
 .snacks::before,
+.bounce::before,
 .backpack::before {
   content: "";
   position: fixed;
@@ -521,7 +525,11 @@
   }
 }
 
-/* The snack choice, with v1's sizes for the name and the dots of the tries. */
+/*
+ * Snack Time, with v1's sizes for the name, the dots of the tries, the wobble and
+ * the hearts. snackView.ts sets data-phase to the phase of the round, and the
+ * animations last as long as the phases in snackRound.ts.
+ */
 .snacks {
   display: grid;
   place-items: center;
@@ -565,11 +573,17 @@
 .snacks-choices {
   display: flex;
   gap: 8px;
+  /* Keeps the hearts' z-index in here. */
+  isolation: isolate;
 }
 
 .snacks-choice {
+  /* The hearts take their place from it. */
+  position: relative;
   /* As wide as each other, also on a narrow phone. */
   flex: 1 1 0;
+  min-width: 64px;
+  min-height: 64px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -586,6 +600,321 @@
 .snacks-icon {
   width: 48px;
   height: 48px;
+}
+
+/* The snack that the critter giggles at. */
+.snacks-choice-wrong {
+  animation: snacks-wobble 0.8s ease-in-out;
+}
+
+/* The third wrong one, for as long as the critter hops off. */
+.snacks[data-phase="hopping_off"] .snacks-choice-wrong {
+  animation-duration: 1.5s;
+}
+
+/* Sways to both sides, less and less. */
+@keyframes snacks-wobble {
+  6% {
+    translate: 6px;
+  }
+  19% {
+    translate: -5px;
+  }
+  31% {
+    translate: 4px;
+  }
+  44% {
+    translate: -3.5px;
+  }
+  56% {
+    translate: 2.5px;
+  }
+  69% {
+    translate: -2px;
+  }
+  81% {
+    translate: 1px;
+  }
+}
+
+/*
+ * A heart that rises from the right snack. snackView.ts sets its place and its
+ * delay; the last of the five is gone when the choice closes, after 1.5 s.
+ */
+.snacks-heart {
+  position: absolute;
+  /* Above the buttons beside it. */
+  z-index: 1;
+  /* It starts in the middle of the snack's picture. */
+  top: 8px;
+  width: 32px;
+  height: 32px;
+  margin-left: -16px;
+  /* Not to be seen before it starts and after it has risen. */
+  opacity: 0;
+  animation: snacks-heart-rise 0.9s linear;
+}
+
+@keyframes snacks-heart-rise {
+  from {
+    translate: 0 0;
+    scale: 0.6;
+    opacity: 1;
+  }
+  25% {
+    translate: 5px -35px;
+  }
+  50% {
+    opacity: 0.75;
+  }
+  75% {
+    translate: -5px -105px;
+  }
+  to {
+    translate: 0 -140px;
+    scale: 1;
+    opacity: 0;
+  }
+}
+
+/*
+ * Follow the Bounce, with v1's sizes, colours and movements. bounceView.ts sets
+ * data-phase to the phase of the round and marks the flowers, and the animations
+ * last as long as the times in bounceRound.ts.
+ */
+.bounce {
+  display: grid;
+  place-items: center;
+}
+
+.bounce-panel {
+  /* Above the dimmed world. */
+  position: relative;
+  width: 100%;
+  /* Three flowers, the gaps between them and the border. */
+  max-width: 304px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.bounce-name {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.bounce-flowers {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  /* The room that a flower bounces up into. */
+  padding-top: 24px;
+  /* Keeps the hearts' z-index in here. */
+  isolation: isolate;
+}
+
+/* A flower to press: the button shows nothing but the flower. */
+.bounce-flower {
+  /* The parts of the flower and the hearts take their place from it. */
+  position: relative;
+  /* A little narrower on the narrowest phones. */
+  flex: 0 1 80px;
+  min-width: 64px;
+  min-height: 64px;
+  height: 80px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.bounce-flower-red {
+  --petals: var(--color-poppy-red);
+  --petals-bright: var(--color-blossom-pink);
+  --middle: var(--color-sunny-yellow);
+}
+
+.bounce-flower-yellow {
+  --petals: var(--color-sunny-yellow);
+  /* The palette has no lighter yellow. */
+  --petals-bright: var(--color-sunny-yellow);
+  --middle: var(--color-fox-orange);
+}
+
+.bounce-flower-blue {
+  --petals: var(--color-pond-blue);
+  --petals-bright: var(--color-sky-cyan);
+  --middle: var(--color-sunny-yellow);
+}
+
+/* The one that paw presses: left and right move it. */
+.bounce-flower-highlighted {
+  border-radius: 14px;
+  outline: 4px solid var(--color-cocoa);
+  outline-offset: -4px;
+}
+
+/* The shadow on the ground. */
+.bounce-flower::before {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 48px;
+  height: 10px;
+  margin-left: -24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-ink) 24%, transparent);
+}
+
+.bounce-picture {
+  position: absolute;
+  inset: 0;
+  /* The foot of the stem, around which the flower sways. */
+  transform-origin: 50% calc(100% - 6px);
+}
+
+.bounce-stem {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  width: 6px;
+  height: 45px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: var(--color-leaf-green);
+  transform-origin: bottom;
+}
+
+/* The leaf. */
+.bounce-picture::before {
+  content: "";
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  width: 19px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-leaf-green);
+}
+
+/* A disc, with five shadows around it as the petals and a glow behind them. */
+.bounce-head {
+  position: absolute;
+  top: 19px;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border-radius: 50%;
+  color: var(--petals);
+  background: currentColor;
+  box-shadow:
+    0 -14px,
+    13px -4px,
+    8px 11px,
+    -8px 11px,
+    -13px -4px,
+    0 0 0 var(--glow, 0) var(--color-white);
+}
+
+/* The middle of the flower, with a glint. */
+.bounce-head::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle at 6px 6px,
+      var(--color-white) 2px,
+      transparent 2.5px
+    ),
+    var(--middle);
+}
+
+/* The flower that is shown or was pressed right: brighter, bigger and bouncing. */
+.bounce-flower-bouncing .bounce-head {
+  --glow: 16px;
+  color: var(--petals-bright);
+  scale: 1.1;
+  animation: bounce-rise 0.4s ease-out;
+}
+
+/* Keeps the stem on the flower's head. */
+.bounce-flower-bouncing .bounce-stem {
+  animation: bounce-stretch 0.4s ease-out;
+}
+
+/* A flower of the sequence bounces more slowly than one that was pressed. */
+.bounce[data-phase="showing"] .bounce-flower-bouncing .bounce-head,
+.bounce[data-phase="showing"] .bounce-flower-bouncing .bounce-stem {
+  animation-duration: 0.6s;
+}
+
+@keyframes bounce-rise {
+  50% {
+    translate: 0 -24px;
+    animation-timing-function: ease-in;
+  }
+}
+
+/* As much longer as the head rises. */
+@keyframes bounce-stretch {
+  50% {
+    scale: 1 1.53;
+    animation-timing-function: ease-in;
+  }
+}
+
+.bounce-flower-wrong .bounce-picture {
+  animation: bounce-sway 0.8s ease-in-out;
+}
+
+/* Sways to both sides, less and less. */
+@keyframes bounce-sway {
+  6% {
+    rotate: 12deg;
+  }
+  19% {
+    rotate: -10deg;
+  }
+  31% {
+    rotate: 8deg;
+  }
+  44% {
+    rotate: -7deg;
+  }
+  56% {
+    rotate: 5deg;
+  }
+  69% {
+    rotate: -4deg;
+  }
+  81% {
+    rotate: 2deg;
+  }
+}
+
+/* A heart that rises from the flower's head when the round is won. */
+.bounce-heart {
+  position: absolute;
+  /* Above the flowers beside it. */
+  z-index: 1;
+  top: 13px;
+  left: 50%;
+  width: 32px;
+  height: 32px;
+  margin-left: -16px;
+  /* Not to be seen before it starts and after it has risen. */
+  opacity: 0;
+}
+
+/*
+ * bounceView.ts sets the delay of each heart; the last one is gone when the
+ * overlay closes, after 1.5 s.
+ */
+.bounce[data-phase="cheering"] .bounce-heart {
+  animation: snacks-heart-rise 0.75s linear;
 }
 
 /*
