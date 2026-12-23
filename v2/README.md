@@ -858,7 +858,8 @@ memory test, sprite test and art spike pages have no such button.
 - On the [art spike page](#the-art-spike-page) both foxes look right in the light of the
   village, on the tablet too: the outline and the shadow of the sprite, and the colours,
   the flat faces and the soft shadow of the primitives fox. All 30 are in the picture
-  with `?style=primitives&count=30`.
+  with `?style=primitives&count=30`. Once the [Blender model](#the-blender-model) is made,
+  it loads, stands on the ground, faces you and walks, on the tablet too.
 - `Draw calls` in the `?debug` overlay stays under 100 in the village. It should be
   at most 15: about 10 for the map, and one for each character in view.
 - The shadows do not move the draw calls after the first frame. The overlay's first
@@ -999,7 +1000,9 @@ A new file type also needs a content type in `CONTENT_TYPES` in
 in `loadersByExtension` in [`src/assets/loader.ts`](src/assets/loader.ts). A type
 that the browser fetches by itself, such as a font, needs no loader there:
 `loader.url("fonts/Fredoka.ttf")` gives the URL to hand to the browser. It throws
-an `AssetError`, in production too, when the asset is not in the manifest.
+an `AssetError`, in production too, when the asset is not in the manifest. The
+[art spike page](#the-art-spike-page) gets the URL of its 3D model (`models/<name>.glb`)
+in the same way and loads it with three.js's own loader, so models have none there either.
 
 ### Missing or broken assets
 
@@ -1104,7 +1107,7 @@ walk on the spot in the village, in its light, seen from the angle and distance 
 | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
 | `sprite`     | The flat [sprite](#how-a-sprite-is-built) with its outline and shadow, as in the game                                   |
 | `primitives` | A 3D model built from round primitives in code, by [`foxModel.ts`](src/render/models/foxModel.ts); not used in the game |
-| `gltf`       | Only a text that says that this model is not made yet: the place is kept for one made in Blender                        |
+| `gltf`       | A 3D model [made in Blender](#the-blender-model); while there is none, only a text that says it is not made yet         |
 
 | Setting         | What it does                                                                                                  |
 | --------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -1118,13 +1121,41 @@ over the last half second, from one frame to the next. A browser draws no faster
 screen shows, so on a screen of 60 Hz the frame time does not go below about 16.7 ms: show
 more foxes to tell the styles apart. `Draw calls` and `Triangles` are for the whole
 picture, with the village; the first reading includes drawing the shadows. To get the
-numbers of the foxes alone, subtract those of `?style=gltf`, which shows only the village
-for now.
+numbers of one fox alone, open the page with one `?style=` and subtract the reading with
+`&count=1` from the one with `&count=2`.
 
 Every fox has a texture or a geometry of its own, as different characters on a map would
 have.
 
 The page is not part of the production build.
+
+#### The Blender model
+
+**Nobody has made this model yet, and the code that loads it, glTF and KTX2, has not been
+tried with a real model.** Put the model in `assets/models/fox.glb`, beside the other
+[assets](#assets), and reload the page: it needs no change in the code. The file must hold:
+
+- one binary glTF (`.glb`) with everything inside it, and no Draco or meshopt compression,
+  which the page cannot read
+- a fox about 2 units tall that stands on y = 0, with the point between its feet at the
+  origin, and looks towards positive z. In Blender that is a fox on the ground that looks
+  towards negative y, exported with "+Y Up"
+- its texture as KTX2 (`KHR_texture_basisu`), encoded as ETC1S or UASTC. Blender does not
+  write KTX2 itself, so convert the texture after the export
+- its walk as the first animation, on the spot and as a loop. The page plays only that one,
+  over and over; a model without an animation stands still
+
+The page changes nothing about the model: it is drawn with the materials in the file, and
+gets no ground shadow and no shadows of the village on it.
+
+When the file or a texture in it cannot be loaded, the text below the slot shows the error,
+the browser's console may say more, and the other two styles work as before. The model is
+freed from the GPU when the page is closed.
+
+`npm run build` copies the file into `dist/` like every other asset, although the game does
+not load it. The code that loads it is in
+[`gltfFox.ts`](src/render/models/gltfFox.ts), which only this page may import: three.js's
+glTF and KTX2 loaders must stay out of the [bundle](#bundle-size).
 
 ## Content data
 
