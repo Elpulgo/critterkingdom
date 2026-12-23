@@ -736,19 +736,6 @@
   place-content: center;
 }
 
-/* The tab of the page that is shown. */
-.backpack-tab[aria-current="true"] {
-  border-image-source: var(--img-button-pressed);
-  border-radius: 14px;
-  outline: 4px solid var(--color-cocoa);
-  outline-offset: -4px;
-}
-
-.backpack-tab:focus-visible {
-  outline: 4px solid var(--color-deep-water-blue);
-  outline-offset: -4px;
-}
-
 .backpack-tab-icon {
   width: 40px;
   height: 40px;
@@ -814,7 +801,8 @@
   padding: 16px;
 }
 
-/* The worn hat and the weapon in use. */
+/* The tab of the page that is shown, the worn hat and the weapon in use. */
+.backpack-tab[aria-current="true"],
 .backpack-tile[aria-pressed="true"] {
   border-image-source: var(--img-button-pressed);
   border-radius: 14px;
@@ -822,7 +810,8 @@
   outline-offset: -4px;
 }
 
-/* Also on a marked tile, whose own outline would hide the browser's. */
+/* Also on a marked one, whose own outline would hide the browser's. */
+.backpack-tab:focus-visible,
 .backpack-tile:focus-visible {
   outline: 4px solid var(--color-deep-water-blue);
   /* Inside the tile, where the scrolling list does not cut it off. */
