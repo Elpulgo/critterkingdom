@@ -155,6 +155,38 @@ export function tube(
   return turned(outline, 1, height, sides);
 }
 
+/** The upper half of a ball, standing on the origin and open below. */
+export function dome(
+  radius: number,
+  height: number,
+  sides: number,
+): BufferGeometry {
+  const outline = [
+    [1, 0],
+    [0.92, 0.4],
+    [0.64, 0.77],
+    [0, 1],
+  ] as const;
+  return turned(outline, radius, height, sides);
+}
+
+/**
+ * A round rod that is bent into a ring, or into a part of one. It faces the
+ * viewer with its middle at the origin, and goes from the bottom up on the
+ * viewer's right.
+ */
+export function ring(
+  radius: number,
+  thickness: number,
+  sides: number,
+  degrees = 360,
+): BufferGeometry {
+  const arc = MathUtils.degToRad(degrees);
+  return new TorusGeometry(radius, thickness / 2, 3, sides, arc).rotateZ(
+    -Math.PI / 2,
+  );
+}
+
 /**
  * A star that faces the viewer, with its middle at the origin and a point at the
  * top. It is thickest in the middle. The inner radius is where two points meet: if

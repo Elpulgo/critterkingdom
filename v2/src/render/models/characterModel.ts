@@ -47,6 +47,12 @@ export interface BoneDescription {
   readonly turnAxis?: Triple;
 }
 
+/** How a character without a rig moves. */
+export interface CharacterMotions {
+  readonly idle: Animation;
+  readonly walk: Animation;
+}
+
 /** What a character is built from. */
 export interface CharacterDescription {
   /** For a playable critter also its species, which decides its first coat. */
@@ -58,6 +64,8 @@ export interface CharacterDescription {
    * looks up a little, and the face shows either `eyes` or `eyes_happy`.
    */
   readonly bones: Readonly<Record<string, BoneDescription>>;
+  /** For a character that has no rig. A rig takes the place of these. */
+  readonly motions?: CharacterMotions;
   /**
    * Makes the pieces, new ones at each call: a model owns its geometry. They
    * may reach a little below the ground, where they are cut off flat. Only a
@@ -74,7 +82,8 @@ export interface CharacterModelOptions {
   readonly coat?: CoatChoice;
   /**
    * The parsed data/rigs/<id>.json that the character moves by. Without it the
-   * character holds still.
+   * character has the motions of its description, and holds still if there are
+   * none.
    */
   readonly rig?: unknown;
 }
@@ -214,7 +223,7 @@ function inPalette(hex: number): PaletteColor {
 
 /** The character that the animator poses, with a part for each bone. */
 function readCharacter(
-  { id, bones }: CharacterDescription,
+  { id, bones, motions }: CharacterDescription,
   rig: unknown,
 ): Character {
   const parts = Object.entries(bones)
@@ -227,11 +236,10 @@ function readCharacter(
       pivot: new Vec(pivot[0], -pivot[1]).scale(WORLD_PIXELS_PER_UNIT),
     }));
   const layout = new Layout(1, new Map([[VIEW, { name: VIEW, parts }]]));
-  if (rig === undefined) {
-    return staticCharacter(id, layout);
-  }
-
-  const character = parseCharacter(layout, rig);
+  const character =
+    rig === undefined
+      ? { ...staticCharacter(id, layout), ...motions }
+      : parseCharacter(layout, rig);
   const names = parts.map(({ name }) => name);
   const read = (animation: Animation) =>
     animation.map((motion) => withoutCarried(motion, names, bones));

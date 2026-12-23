@@ -3,11 +3,14 @@ import { PALETTE, type PaletteColor } from "../palette";
 import type { CharacterDescription } from "./characterModel";
 import {
   critterBones,
+  EYES,
   mirrored,
   muzzle,
   pointedEars,
   roundBody,
+  roundEars,
   roundHead,
+  spines,
 } from "./critter";
 import {
   ball,
@@ -29,9 +32,6 @@ import {
   type Triple,
   tube,
 } from "./kit";
-
-/** The middle of the right eye on a head of the usual size. */
-const EYES: Triple = [0.23, 1.06, 0.4];
 
 const FOX_TAIL: Triple = [0.08, 0.28, -0.2];
 const FOX_EAR: Triple = [0.28, 1.12, -0.02];
@@ -101,38 +101,8 @@ export const HEDGEHOG: CharacterDescription = {
     ...roundBody(PALETTE.cream, PALETTE.peach),
     piece("tail", ball(0, [0.1, 0.08, 0.14], HEDGEHOG_TAIL), "fur"),
     roundHead(),
-    // Rings of spines, one behind the other from the face down the back.
-    ...(
-      [
-        [15, 0.72, 1.02, -0.04, -8],
-        [13, 0.64, 0.95, -0.18, -20],
-        [11, 0.54, 0.84, -0.31, -34],
-        [8, 0.42, 0.68, -0.4, -52],
-      ] as const
-    ).map(([points, radius, y, z, back]) =>
-      piece(
-        "spines",
-        placed(star(points, radius, radius * 0.78, 0.5), [0, y, z], {
-          turn: [back, 0, 0],
-        }),
-        PALETTE.barkBrown,
-      ),
-    ),
-    ...bothSides((side, x) => {
-      const [, y, z] = HEDGEHOG_EAR;
-      return [
-        piece(
-          `ear_${side}`,
-          ball(1, [0.14, 0.14, 0.08], [x * 0.36, y, z]),
-          "fur",
-        ),
-        piece(
-          `ear_${side}`,
-          ball(0, [0.08, 0.08, 0.05], [x * 0.36, y, z + 0.06]),
-          PALETTE.blossomPink,
-        ),
-      ];
-    }),
+    ...spines(PALETTE.barkBrown),
+    ...roundEars(HEDGEHOG_EAR, "fur", PALETTE.blossomPink),
     ...muzzle(PALETTE.cream),
     ...eyes(EYES),
   ],
