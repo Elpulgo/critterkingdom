@@ -18,7 +18,6 @@ const CONTENT_TYPES: Record<string, string> = {
   ".png": "image/png",
   ".ogg": "audio/ogg",
   ".ttf": "font/ttf",
-  ".glb": "model/gltf-binary",
 };
 
 /**
