@@ -25,7 +25,8 @@ import {
   type TrackerRow,
   trackerRows,
 } from "../rules/ui/tracker";
-import { toWorld } from "../rules/world/space";
+import { activeLights, lightSources, MAX_LIGHTS } from "../rules/world/lights";
+import { toFloorPlan, toWorld } from "../rules/world/space";
 import { createBackpackView } from "../ui/backpackView";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createDialogueView } from "../ui/dialogueView";
@@ -66,8 +67,9 @@ import { pickAt } from "./pick";
 import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
+import { sessionPieces } from "./sessionPieces";
 import { readMapOverride, readSettings, type Settings } from "./settings";
-import { loadSpecies } from "./speciesCatalog";
+import { loadSpecies } from "./speciesList";
 import { loadStage, type Stage } from "./stage";
 import { createStartTimer } from "./startTimer";
 import { createStickerBook } from "./stickerBook";
@@ -277,6 +279,7 @@ function playGame({
         stage.setTimeOfDay(dayNight.now());
         renderer.renderShadowsNextFrame();
       },
+      pieces: sessionPieces(session, mapName, itemCatalog, species),
     });
 
     const companion = createCompanion(session, actors.player.pos, {
@@ -526,7 +529,8 @@ function playGame({
     // Placed first, because the bubble and the arrow show where the camera sees
     // them now.
     followCamera.apply(drawnAlpha);
-    actors.states(drawnAlpha).forEach((state, i) =>
+    const states = actors.states(drawnAlpha);
+    states.forEach((state, i) =>
       stage.models[i].update({
         ...state,
         face: "default",
@@ -534,6 +538,7 @@ function playGame({
         dtSeconds: undrawnSeconds,
       }),
     );
+    stage.pieceView.update(actors.board, actors.gateClosed, undrawnSeconds);
     stage.itemSprites.update(items.shown, actors.leftByPot, undrawnSeconds);
     stage.wildModels.update(wildlife.states(drawnAlpha), undrawnSeconds);
     const following = companion.state(drawnAlpha);
@@ -545,6 +550,10 @@ function playGame({
     if (stage.showPots(actors.potStands)) {
       renderer.renderShadowsNextFrame();
     }
+    // From where the critter is drawn, so that its light moves as smoothly.
+    const critter = toFloorPlan(states[0].position);
+    const sources = lightSources(stage.map, critter, actors.board);
+    stage.setLights(activeLights(sources, MAX_LIGHTS));
     showQuests();
     // Both are worked out before either is shown: a change to the page between
     // them would make the browser lay it out twice.

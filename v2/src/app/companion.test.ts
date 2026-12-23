@@ -9,7 +9,7 @@ import { createSession, restoreSession } from "../rules/session/session";
 import { parseMap } from "../rules/world/tilemap";
 import { createCompanion } from "./companion";
 import { loadItemCatalog } from "./itemCatalog";
-import { loadSpecies } from "./speciesCatalog";
+import { loadSpecies } from "./speciesList";
 import { loadQuests } from "./talkContent";
 
 const repoFolder = fileURLToPath(new URL("../../..", import.meta.url));

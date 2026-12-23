@@ -15,7 +15,7 @@ import {
   type SnackChoice,
 } from "./befriend";
 import { loadItemCatalog } from "./itemCatalog";
-import { loadSpecies } from "./speciesCatalog";
+import { loadSpecies } from "./speciesList";
 import { loadQuests } from "./talkContent";
 import { createWildlife } from "./wildlife";
 

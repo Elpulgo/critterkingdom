@@ -13,7 +13,7 @@ import type { StickerBookView } from "../ui/stickerBookView";
 import { createCompanion } from "./companion";
 import { loadItemCatalog } from "./itemCatalog";
 import { openSaving } from "./save/saving";
-import { loadSpecies } from "./speciesCatalog";
+import { loadSpecies } from "./speciesList";
 import { createStickerBook } from "./stickerBook";
 import { loadQuests } from "./talkContent";
 

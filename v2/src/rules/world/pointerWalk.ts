@@ -4,7 +4,7 @@ import type { Player } from "../entity/player";
 import type { Rect, Vec } from "../geom/geom";
 import type { Commands, TapTarget } from "../input/commands";
 import type { Cell, Grid } from "./collision";
-import { cellAt, fitInCell, planRoute } from "./route";
+import { cellAt, fitInCell, planRoute, standingCell } from "./route";
 
 export interface PointerWalkOptions {
   /**
@@ -13,6 +13,14 @@ export interface PointerWalkOptions {
    * walk it straight back. A direction still counts.
    */
   readonly awaitRelease?: boolean;
+}
+
+/** Which way the player steers the critter. */
+export interface Steering {
+  /** The way, of any length but zero. */
+  readonly way: Vec;
+  /** Whether a held pointer steers, and not a direction. */
+  readonly byPointer: boolean;
 }
 
 /**
@@ -30,10 +38,11 @@ export class PointerWalk {
   /** What the critter walks to because it was tapped. */
   private target?: TapTarget;
   /**
-   * The cell that the route to the pointer was planned for, and whether that
-   * route ends on the pointer; undefined when the last walk was to a target.
+   * The point that the last route was planned for or follows, its cell, and
+   * whether that route ends on the point; undefined when the last walk was to a
+   * target.
    */
-  private planned?: { cell: Cell; toTap: boolean };
+  private planned?: { point: Vec; cell: Cell; toTap: boolean };
 
   constructor({ awaitRelease = false }: PointerWalkOptions = {}) {
     // As if the pointer went down on an earlier tick, so that it is no press.
@@ -83,6 +92,42 @@ export class PointerWalk {
     return undefined;
   }
 
+  /**
+   * Which way the player steers the critter with the commands that steer got on
+   * this tick: along the direction, or else from its feet to the pointer that
+   * leads it. Undefined for neither, and for a pointer in the cell that the
+   * critter stands in.
+   */
+  steering(
+    player: Player,
+    { move, pointer }: Commands,
+    grid: Grid,
+    area: Rect,
+  ): Steering | undefined {
+    if (!move.isZero()) {
+      return { way: move, byPointer: false };
+    }
+    if (!pointer || this.ignoresPoint) {
+      return undefined;
+    }
+    const point = area.clamp(pointer.point);
+    const pointed = cellAt(grid, point);
+    const standing = standingCell(grid, player.pos);
+    return pointed.col === standing.col && pointed.row === standing.row
+      ? undefined
+      : { way: point.sub(player.pos), byPointer: true };
+  }
+
+  /**
+   * Plans the route that the critter is walking to a point again. Call it when
+   * the solid cells of grid have changed.
+   */
+  replan(player: Player, grid: Grid): void {
+    if (this.planned && player.target()) {
+      this.planWalk(player, this.planned.point, grid);
+    }
+  }
+
   /** Walks on to the tapped target, and returns it once it is in reach. */
   private walkToTarget(
     player: Player,
@@ -119,14 +164,19 @@ export class PointerWalk {
       planned?.cell.col === cell.col &&
       planned.cell.row === cell.row
     ) {
+      this.planned = { ...planned, point };
       if (planned.toTap) {
         player.retarget(fitInCell(grid, point));
       }
       return;
     }
+    this.planWalk(player, point, grid);
+  }
+
+  private planWalk(player: Player, point: Vec, grid: Grid): void {
     const { route, toTap } = planRoute(grid, player.pos, point);
     player.walkAlong(route);
-    this.planned = { cell, toTap };
+    this.planned = { point, cell: cellAt(grid, point), toTap };
   }
 }
 

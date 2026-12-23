@@ -23,7 +23,7 @@ import { createDayNight } from "./dayNight";
 import { loadItemCatalog } from "./itemCatalog";
 import { openSaving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
-import { loadSpecies } from "./speciesCatalog";
+import { loadSpecies } from "./speciesList";
 import { createStickerBook } from "./stickerBook";
 import { loadQuests } from "./talkContent";
 import { createTravel } from "./travel";

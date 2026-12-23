@@ -8,7 +8,7 @@ import { Vec } from "../rules/geom/geom";
 import { seededRng } from "../rules/random";
 import { parseMap } from "../rules/world/tilemap";
 import { standingWalls } from "../rules/world/walls";
-import { loadSpecies } from "./speciesCatalog";
+import { loadSpecies } from "./speciesList";
 import { createWildlife, type WildCritter, type Wildlife } from "./wildlife";
 
 const TICK = 1 / 60;

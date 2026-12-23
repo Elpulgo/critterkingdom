@@ -9,10 +9,10 @@ import {
   createItemSprites,
   type ItemSprites,
 } from "../render/world/itemSprites";
-import { createMapScene } from "../render/world/mapScene";
+import { createMapScene, type MapScene } from "../render/world/mapScene";
+import { createPieceView, type PieceView } from "../render/world/pieceView";
 import { createWildModels, type WildModels } from "../render/world/wildModels";
 import type { Drop } from "../rules/combat/drops";
-import type { TimeOfDay } from "../rules/critter/species";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { villagersWithDialogue } from "./talkContent";
@@ -20,7 +20,10 @@ import { villagersWithDialogue } from "./talkContent";
 /** One map with everything that is drawn on it. */
 export interface Stage {
   readonly map: GameMap;
-  /** The world of the map, with the models and the item sprites in it. */
+  /**
+   * The world of the map, with the models, the item sprites, the puzzle pieces
+   * and the gates in it.
+   */
   readonly scene: Scene;
   /**
    * Everybody on the map, in the order that createActors has them: the fox, then
@@ -35,13 +38,14 @@ export interface Stage {
    * because the two count their ids on their own.
    */
   readonly companionModels: WildModels;
-  /** Shows the map by day or by night; it starts by day. */
-  setTimeOfDay(time: TimeOfDay): void;
-  /**
-   * Shows exactly the pots for whose object id stands is true. Returns whether a
-   * pot went away, in which case the shadows must be drawn again.
-   */
-  showPots(stands: (objectId: number) => boolean): boolean;
+  /** The gates and the puzzle pieces of the map, but not its pots. */
+  readonly pieceView: PieceView;
+  /** Shows the map by day or by night, as MapScene has it; it starts by day. */
+  readonly setTimeOfDay: MapScene["setTimeOfDay"];
+  /** Turns the lights of a dark map on and off, as MapScene has it. */
+  readonly setLights: MapScene["setLights"];
+  /** Shows the pots that still stand, as MapScene has it. */
+  readonly showPots: MapScene["showPots"];
   /**
    * Frees what all of it holds on the GPU. Call it when leaving the map, after
    * the last time it is drawn.
@@ -74,10 +78,11 @@ export async function loadStage(
     createCharacterModel(describeCharacter("playable", "fox"), { rig }),
     ...villagers.map((villager) => createCharacterModel(villager)),
   ];
+  const pieceView = createPieceView(map);
   const mapScene = createMapScene(map);
-  const { scene, unknown } = mapScene;
+  const { scene, unknown, setTimeOfDay, setLights, showPots } = mapScene;
   models.forEach(({ object }) => scene.add(object));
-  scene.add(itemSprites.object);
+  scene.add(itemSprites.object, pieceView.object);
   const wildModels = createWildModels(scene, { sparkle, heart });
   const companionModels = createWildModels(scene, { sparkle, heart });
 
@@ -93,13 +98,16 @@ export async function loadStage(
     itemSprites,
     wildModels,
     companionModels,
-    setTimeOfDay: mapScene.setTimeOfDay,
-    showPots: (stands) => mapScene.showPots(stands),
+    pieceView,
+    setTimeOfDay,
+    setLights,
+    showPots,
     dispose() {
       models.forEach((model) => model.dispose());
       itemSprites.dispose();
       wildModels.dispose();
       companionModels.dispose();
+      pieceView.dispose();
       mapScene.dispose();
     },
   };

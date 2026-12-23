@@ -7,16 +7,17 @@ press it shows a map as a lit [3D world](#the-3d-world), with [the fox and the m
 villagers](#characters) in it and a [HUD](#the-ui-layer) over it. You [walk
 around](#controls) as the fox, [travel](#travel) to other maps and [talk](#talking) to the
 villagers, who wander about by themselves. Four [quests](#quests) can be played from
-beginning to end. You pick up items, lift [pots](#pots), and wear and use what is in your
-[backpack](#the-backpack). [Wild critters](#wild-critters-and-the-sticker-book) hop about
-on the maps: you befriend them with a snack, collect them in the Sticker Book and have one
-of them follow you. A sleep in the bed turns [day into night](#day-and-night) and back.
-The game [saves](#saves) on the way, and continues from there when you open it again. Four
-pages for developers stand beside the game: the [test page](#the-test-page) shows the
-asset loader at work, the [memory test page](#the-memory-test-page) checks that leaving a
-map frees its GPU memory, the [characters test page](#the-characters-test-page) shows
-every character and every animation, and the [art spike page](#the-art-spike-page) shows
-what many characters cost in the 3D world.
+beginning to end. You pick up items, solve [puzzles](#puzzle-pieces), lift [pots](#pots),
+and wear and use what is in your [backpack](#the-backpack). [Wild
+critters](#wild-critters-and-the-sticker-book) hop about on the maps: you befriend them
+with a snack, collect them in the Sticker Book and have one of them follow you. A sleep in
+the bed turns [day into night](#day-and-night) and back. The game [saves](#saves) on the
+way, and continues from there when you open it again. Four pages for developers stand
+beside the game: the [test page](#the-test-page) shows the asset loader at work, the
+[memory test page](#the-memory-test-page) checks that leaving a map frees its GPU memory,
+the [characters test page](#the-characters-test-page) shows every character and every
+animation, and the [art spike page](#the-art-spike-page) shows what many characters cost
+in the 3D world.
 
 This is the slice that decides whether the rest of the game is ported to 3D.
 [`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says how to measure it on a tablet, and has
@@ -162,7 +163,7 @@ critter:
 1. It [meets a wild critter](#befriending) that is nearer than every villager and item.
 2. It [talks](#talking) to a villager.
 3. It picks up an item.
-4. It lifts a pot.
+4. It uses the [puzzle piece](#puzzle-pieces), such as a [pot](#pots).
 5. It [sleeps in a bed](#day-and-night).
 6. It swings the stick the way the critter faces. No swing is drawn yet: the critter only
    stands still for a quarter of a second.
@@ -178,6 +179,35 @@ is active. If a wall stops the fox on the way, nothing happens. `tapTargets` in
 [`src/app/actors.ts`](src/app/actors.ts) holds all that can be tapped: the villagers, the
 wild critters, the pots and the items. A tapped bed, companion or enemy (#137) counts as
 the ground under the tap.
+
+### Puzzle pieces
+
+What the player can do with each kind of piece on a map:
+
+| Piece         | With paw                                                                           | By walking                                                       |
+| ------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Block         | Pushes it one cell, the way the critter faces                                      | Walk against it for 0.3 seconds, and again for each further cell |
+| Switch        | Nothing                                                                            | Push a block onto it; every switch of a puzzle needs one         |
+| Mushroom      | Lights it. In the right order they solve the puzzle; a wrong one puts them all out | Nothing                                                          |
+| Painting      | Nothing                                                                            | Nothing; it shows the order of the mushrooms, from left to right |
+| Step tile     | Nothing                                                                            | Step on the tiles in the order of their dots                     |
+| Pot           | Lifts it away, and what it leaves, if anything, can be picked up                   | Nothing                                                          |
+| Key door      | Opens it and uses up one key                                                       | Nothing                                                          |
+| Puzzle door   | Nothing                                                                            | It opens by itself when its puzzle is solved                     |
+| Bramble       | Cuts it, if the critter has the snippers, which are not used up                    | Nothing                                                          |
+| Shallow water | Nothing                                                                            | Walk through it once the critter has the splash boots            |
+
+- **Walking against a block** works with a direction, or with a finger or mouse button held
+  on the ground beyond it. A tap alone does not push.
+- **A mushroom out of order** puts them all out. Only the first one of the order lights
+  even then, as a new start.
+- **When paw cannot do anything** with the piece in front, such as a key door without a key
+  or a block with a wall behind it, nothing happens. The critter does not swing either.
+- **Tapping a piece** counts as a tap on the ground there, except on a [pot](#pots), which
+  the critter walks up to and lifts.
+- **What stays.** Solved puzzles, open key doors and cut brambles stay so, also in the
+  [save](#what-a-save-holds). A puzzle that is not solved yet starts over each time the fox
+  arrives on the map, and lifted [pots](#pots) are back.
 
 ### Which device wins
 
@@ -247,22 +277,34 @@ README says how to make one.
    the arrival does nothing until it is let go, so it does not walk the fox straight back.
    Keys, a gamepad and [the joystick](#the-joystick) steer at once.
 
-**When the spawn is blocked**, because a closed door, bramble or shallow water leaves no
-room for the fox's feet there, the fox stands next to it instead: on the nearest free
-place from which it can walk to the map's default spawn, so never shut in behind what is
-closed. This happens now on the way out of the bramble thicket, the pebble beach and the
-tree roots. Without such a place the fox stands on the default spawn.
+**When the spawn is blocked**, because a closed door, gate, bramble or shallow water
+leaves no room for the fox's feet there, the fox stands next to it instead: on the nearest
+free place from which it can walk to the map's default spawn, so never shut in behind what
+is closed. This happens on the way out of the bramble thicket, the pebble beach and the
+tree roots while the bramble or the water outside is still closed, as it can be after
+opening one of them with `?map=`. Without such a place the fox stands on the default spawn.
 
 **When the next map cannot be entered**, because it does not load, has no spawn with that
 name or has a villager without a 3D model, the game stops for good and shows an
 [error message](#missing-or-broken-assets) that names the map.
 
-**Not every map can be reached yet.** From the village the fox can walk to the house and
-the meadow, and from the meadow to the glow cave and the woods. The tree roots, the
-bramble thicket and the pebble beach, with the shell grotto behind it, lie behind brambles
-or shallow water, which stay closed until #140. The gates on the meadow, in front of the
-cave and on the bridge, are the other way around: they are always open until #140.
-[`?map=`](#settings-in-the-url) opens any map.
+**What closes the way.** From the village the fox can always walk to the house and the
+meadow. The other maps lie behind something that has to open first:
+
+| Map                                          | What is in the way                        | What opens it                                       |
+| -------------------------------------------- | ----------------------------------------- | --------------------------------------------------- |
+| Woods                                        | A gate on the bridge in the meadow        | Finishing [Fix the Bridge](#playing-fix-the-bridge) |
+| Bramble thicket                              | A bramble in the woods                    | The snippers, which lie in the woods                |
+| Glow Cave                                    | A gate in front of the cave in the meadow | A firefly as companion, or the lantern              |
+| Tree roots                                   | Shallow water in the village              | The splash boots                                    |
+| Pebble beach, and the shell grotto behind it | Shallow water in the woods                | The splash boots                                    |
+
+**Not every map can be reached yet.** Nothing in v2 gives the player a firefly until
+companions come (#139), and nothing gives the lantern, so only a
+[save from v1](#saves-from-v1) with a firefly as companion opens the Glow Cave. The splash
+boots are the reward of a boss (#138). [`?map=`](#settings-in-the-url) opens any map
+without all this: `?map=glow_cave` starts inside the cave. The map for testing
+`?map=gate_test` has both the snippers and the splash boots, and the save keeps them.
 
 ### Music on travel
 
@@ -384,7 +426,7 @@ otherwise [start over](#starting-over) first.
 4. Talk to the Beaver, who takes the planks. When the conversation closes, the
    celebration opens.
 
-The bridge itself stays as it was, because gates come with #140.
+The gate on the bridge is then open, and the fox can [walk on into the woods](#travel).
 
 ### Playing across maps
 
@@ -521,11 +563,14 @@ and counts for a quest that collects such items. A heart does not go into the ba
   first one that hits, or else nothing. With today's file that is a heart half of the
   time, and otherwise a berry one time in five.
 
-**Pots stand again** whenever the map is opened, as after a reload. The game saves nothing
-about them, so what a pot left is gone too if nobody picked it up.
+**Pots stand again** whenever the fox arrives on the map, and after a reload. What a pot
+left is gone then, if nobody picked it up. An item that a pot `holds` is given only once:
+when the critter has picked it up, the [save](#what-a-save-holds) remembers that, and the pot
+is empty from then on. Hearts and rolled items can come again every time.
 
 The village and the meadow have no pots. To see some, open `?map=testroom`, which has two
-that roll, or `?map=glow_cave`, which has one with a heart.
+that roll, `?map=glow_cave`, which has one with a heart, or `?map=puzzle_test`, which has
+one that rolls, one with a key and one with a heart.
 
 **Not there yet** (#137):
 
@@ -592,7 +637,8 @@ the bosses who give the weapons with #138. Until then only a
 
 ### What the backpack does not have yet
 
-- **What the items do in the world**: the lantern's light comes with #140, for example.
+- **What the Big Petal does**: it is to give the critter one more petal, but the critter
+  has no petals yet (#137).
 - **v1's pages for quests and hats.** The [tracker](#the-quest-tracker) shows the quests,
   and the hats are among the tiles.
 - **The stickers of quests and bosses** (#142). The session keeps them, but nothing shows
@@ -733,7 +779,7 @@ yet (#143).
 | [`src/rules/entity/wild.ts`](src/rules/entity/wild.ts)             | How a wild critter rests, hops and notices the fox                                           |
 | [`src/rules/entity/follower.ts`](src/rules/entity/follower.ts)     | How the companion follows                                                                    |
 | [`src/rules/ui/stickerBook.ts`](src/rules/ui/stickerBook.ts)       | What the Sticker Book shows, and what a silhouette hides                                     |
-| [`src/app/speciesCatalog.ts`](src/app/speciesCatalog.ts)           | Loads `critters.json`                                                                        |
+| [`src/app/speciesList.ts`](src/app/speciesList.ts)                 | Loads `critters.json`                                                                        |
 | [`src/app/wildlife.ts`](src/app/wildlife.ts)                       | The wild critters of one map: puts them in their zones, moves them, cheers and removes them  |
 | [`src/app/actors.ts`](src/app/actors.ts)                           | Tells which critter paw or a tap meets                                                       |
 | [`src/app/befriend.ts`](src/app/befriend.ts)                       | The befriender: runs the snack choice, and befriends the critter or has it hop off           |
@@ -984,17 +1030,18 @@ error message instead of the game.
 A save point is a moment in play after which the game saves by itself:
 
 - the fox arrives on another map; the map that the game opens on does not count
-- a quest starts, moves on or ends. Each item that a quest counts moves it on.
+- a quest starts, moves on or ends. Each item that a quest counts moves it on
 - the player puts on or takes off a hat, or chooses a weapon, in the
   [backpack](#the-backpack)
 - the player [befriends](#befriending) a new species of critter
 - the player has another [companion](#the-companion) follow the fox, or sends it home
+- the fox cuts a bramble.
 
-Picking up an item that no quest counts is not a save point. The next save has it too.
+Picking up an item or solving a puzzle is not a save point when it moves no quest on, and
+opening a key door never is. The next save has them too.
 
 The session has more save points, for parts of the game that are not there yet: a new
-weapon (#137), an item given to the player (#138), a bramble that is cut (#140), and another
-wall sticker (#142).
+weapon (#137), an item given to the player (#138), and another wall sticker (#142).
 
 In the code, `session.onSavePoint()` calls `saving.markDirty()`, and so does an arrival.
 `saving.flush()` runs at the end of every [tick](#ticks-and-frames) and writes the game if
@@ -1010,9 +1057,9 @@ The session is saved in the same JSON shape as in v1, under `progress.session`:
 | `quests`    | Every quest that was started, with its step and count                                                 | Yes                                                      |
 | `inventory` | The items and stickers the player has, the weapons and the one chosen, the companion and the worn hat | Yes, but of the stickers it shows only those of critters |
 | `picked`    | The items picked up from the maps, which do not come back                                             | Yes                                                      |
-| `solved`    | The puzzles that are solved                                                                           | No (#140)                                                |
-| `opened`    | The key doors that are open                                                                           | No (#140)                                                |
-| `cut`       | The brambles that are cut                                                                             | No (#140)                                                |
+| `solved`    | The puzzles that are solved                                                                           | Yes                                                      |
+| `opened`    | The key doors that are open                                                                           | Yes                                                      |
+| `cut`       | The brambles that are cut                                                                             | Yes                                                      |
 | `decor`     | The stickers on the walls                                                                             | No (#142)                                                |
 
 v2 adds one key that v1 does not have: `inventory.weapon`, the weapon the player chose,
@@ -1115,9 +1162,10 @@ palette of the [art bible](../docs/ART-BIBLE.md). Its section
 [3D art for v2](../docs/ART-BIBLE.md#3d-art-for-v2) has the rules for making models:
 colours, shading, shapes and budgets.
 
-Characters and items are not part of it: [`stage.ts`](src/app/stage.ts) adds them to the
-scene, the characters as 3D models and the items as flat sprites. See
-[Characters](#characters) and [Items](#items-on-the-map).
+Characters, items, puzzle pieces and gates are not part of it:
+[`stage.ts`](src/app/stage.ts) adds them to the scene, the items as flat sprites and the
+others as 3D models. See [Characters](#characters), [Items](#items-on-the-map) and
+[Puzzle pieces and gates](#puzzle-pieces-and-gates-on-the-map).
 
 ### Ground
 
@@ -1164,8 +1212,8 @@ has no model either, as for a `quest_prop`, its `sprite_before` decides:
 
 A prop without a model is not shown, and neither is one whose `model` is not in
 `PROP_MODELS`: the models of this table and `pot`. The game names them in one console
-warning. A `quest_prop` keeps showing its `sprite_before`, also when its quest is done,
-until #140.
+warning. A `quest_prop` keeps showing its `sprite_before`, also when its quest is done. No
+issue covers its `sprite_after` yet.
 
 A prop stands in the middle of its rectangle, on top of the cell there. Each model
 has a size of its own, which the prop's `scale` multiplies. Only the house is
@@ -1212,11 +1260,62 @@ those of a quest only while it is active. What a pot left shows from the lift un
 is picked up, which [`actors.ts`](src/app/actors.ts) keeps track of. Each one costs a
 draw call while it is in view. Unlike in v1, an item has no shadow.
 
+### Puzzle pieces and gates on the map
+
+[`pieceView.ts`](src/render/world/pieceView.ts) makes one mesh for every gate and every
+puzzle piece except the pots, with the models of
+[`pieceModels.ts`](src/render/world/pieceModels.ts). Each one costs a draw call while it is
+in view, and none casts a shadow. The pots are drawn [with the props](#props).
+
+On every frame `main.ts` brings them up to date with the board and the gates of
+[`actors.ts`](src/app/actors.ts):
+
+- A pushed block slides to its new cell in 0.15 seconds. In the rules it is there at once.
+- An open door, a cut bramble and an open gate are hidden.
+- A lit mushroom glows in its own colour. A pressed step tile sinks and glows yellow. A
+  switch under a block glows pink and grows, so that its rim shows around the block.
+
+[Puzzle pieces](#puzzle-pieces) says what the player does with them, and
+[What closes the way](#travel) what opens each gate. A gate can close again, when the
+firefly is no longer the companion, but never on the critter standing in it.
+
+### The code for puzzle pieces, gates and lights
+
+| Where                                                                | What it does                                                                 |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [`src/rules/world/puzzle.ts`](src/rules/world/puzzle.ts)             | Reads the pieces from the map                                                |
+| [`src/rules/puzzle/sequence.ts`](src/rules/puzzle/sequence.ts)       | The order in which mushrooms and step tiles solve their puzzle               |
+| [`src/rules/world/board.ts`](src/rules/world/board.ts)               | The pieces as they are now, and the walls they make                          |
+| [`src/rules/world/pieceInFront.ts`](src/rules/world/pieceInFront.ts) | Finds the piece that paw acts on                                             |
+| [`src/rules/world/pushHold.ts`](src/rules/world/pushHold.ts)         | Pushes a block by walking against it for `PUSH_HOLD` seconds                 |
+| [`src/rules/world/pots.ts`](src/rules/world/pots.ts)                 | The [pots](#pots) that stand, and what a lifted one leaves                   |
+| [`src/rules/world/gates.ts`](src/rules/world/gates.ts)               | What opens a gate, and which gates are closed now                            |
+| [`src/rules/world/lights.ts`](src/rules/world/lights.ts)             | What gives light on a dark map, and which of those lights are on             |
+| [`src/app/actors.ts`](src/app/actors.ts)                             | Lets the critter use the pieces, and runs the board and the gates every tick |
+| [`src/app/sessionPieces.ts`](src/app/sessionPieces.ts)               | Connects the pieces and gates to the session, the items and the companion    |
+| [`src/app/speciesList.ts`](src/app/speciesList.ts)                   | Loads `critters.json`, which says that the firefly gives light               |
+| [`src/render/world/pieceModels.ts`](src/render/world/pieceModels.ts) | Builds the 3D models of the pieces and gates                                 |
+| [`src/render/world/pieceView.ts`](src/render/world/pieceView.ts)     | Draws them as they are now                                                   |
+| [`src/render/world/lightPool.ts`](src/render/world/lightPool.ts)     | The [point lights](#dark-maps) of a dark map                                 |
+
+[`meadowGates.test.ts`](tools/content/meadowGates.test.ts) walks to the cave and over the
+bridge on the real meadow.
+
+These parts of v1 are left out for now:
+
+- **Pots** cannot be carried or thrown, and a heart from one does not heal
+  ([Pots](#pots) says more).
+- **Rooms do not lock.** The doors that close behind the player in a room with enemies
+  stay open, and are not drawn, until there are enemies (#137).
+- **Tapping a piece** other than a pot does not walk the critter up to it and use it, as a
+  tap on a villager or an item does.
+- The pieces and gates make no sound (#143).
+
 ### Light, fog and sky
 
-The map's `biome` property picks its look from `LOOKS` in
-[`biomes.ts`](src/render/world/biomes.ts): the colour and strength of one sun and
-one hemisphere light, the fog and the sky. The sun always shines from the top left
+On a map that is not [dark](#dark-maps), the `biome` property picks the look from
+`LOOKS` in [`biomes.ts`](src/render/world/biomes.ts): the colour and strength of one sun
+and one hemisphere light, the fog and the sky. The sun always shines from the top left
 of the map. Only `village` and `woods` have an entry. Every other biome gets
 `DEFAULT_LOOK`, which is the village's look.
 
@@ -1227,7 +1326,48 @@ To add a look, add an entry to `LOOKS` with the name of the biome. Keep the
 strengths of the two lights at about π together, so that flat ground comes out
 close to its own palette colour.
 
+### Dark maps
+
+A map with the `dark` property set gets `DARK_LOOK` in `biomes.ts`, whatever its biome.
+It has no sun, only a dim hemisphere light, and the fog and the sky are `ink`. Of the
+game's maps these are the Glow Cave and the shell grotto, and `dark_test` is one for
+testing.
+
+On such a map these things give light, as [`lights.ts`](src/rules/world/lights.ts) says:
+
+- **the critter**, always. It does not need the lantern for this. The light is cream and
+  reaches 3.5 tiles over the ground.
+- **every lit mushroom**, in its own colour. It reaches 2.5 tiles. No dark map of the game
+  has mushrooms yet.
+
+Each light hangs 3 units above the ground at its source and 1 unit towards the camera. So
+it is clear of the critter and its hat, and falls on the sides that the camera sees. A light
+inside the head or close to it would leave most of the critter black. Because it hangs
+towards the camera, it reaches 2 tiles farther on that side.
+
+At most `MAX_LIGHTS` of them, which is 4, are on at once: the critter's, and then the
+nearest to the critter. The others give no light, though a lit mushroom still looks lit.
+
+[`lightPool.ts`](src/render/world/lightPool.ts) makes the lights: always `MAX_LIGHTS` point
+lights, of which the unused ones have strength 0. three.js compiles the shaders again when
+the number of lights in a scene changes, which would make the game stutter. So never add a
+light to a scene or remove one during play. A map that is not dark has no point lights. On
+every frame `main.ts` calls `stage.setLights()`, so the light moves along with the critter.
+
+These are starting values, to be [tuned on the tablet](#still-to-check-by-hand):
+
+- the strength of the dim light, in `DARK_LOOK`
+- `MAX_LIGHTS` and the two distances, in `lights.ts`
+- where a light hangs, `LIGHT_HEIGHT` and `LIGHT_TOWARDS_CAMERA`, in `lightPool.ts`. Keep it
+  well above the tallest hat, which ends about 2 units above the ground.
+- how strong it is and how fast it fades, `LIGHT_INTENSITY` and `LIGHT_DECAY`, in
+  `lightPool.ts`. A light that hangs higher needs a higher `LIGHT_INTENSITY`.
+
 ### Shadows
+
+On a [dark map](#dark-maps) nothing casts a shadow, because there is no sun; only the soft
+shadow under each [character](#characters) is there. The rest of this section is about the
+other maps.
 
 The props cast shadows on the ground and on each other; raised ground casts none. Nothing
 that casts a shadow moves, so the shadows are drawn once and then kept, until a pot is
@@ -1274,27 +1414,34 @@ The players use tablets, and the tablet's GPU is the first limit. Open the game
 with [`?debug`](#the-debug-overlay) and press the start button to see the overlay that
 this table refers to:
 
-| What                                                                                              | Budget                                      | How to read it                                                   |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------- |
-| Frame rate on the test iPad (2048 by 1536 screen, exact model and iPadOS version to be filled in) | 60 FPS                                      | `FPS` in the overlay                                             |
-| Draw calls per frame                                                                              | At most 100                                 | `Draw calls` in the overlay                                      |
-| Texture memory on the GPU at once                                                                 | At most 64 MB                               | Add up the textures; the overlay only counts them, as `Textures` |
-| [Bundle size](#bundle-size)                                                                       | At most 250 000 bytes of gzipped JavaScript | `npm run size`; not in the overlay                               |
-| Pixel ratio cap                                                                                   | 1.5                                         | Set it with `?dpr=`; not in the overlay                          |
+| What                                                                                              | Budget                                                       | How to read it                                                   |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Frame rate on the test iPad (2048 by 1536 screen, exact model and iPadOS version to be filled in) | 60 FPS                                                       | `FPS` in the overlay                                             |
+| Draw calls per frame                                                                              | At most 100                                                  | `Draw calls` in the overlay                                      |
+| Texture memory on the GPU at once                                                                 | At most 64 MB                                                | Add up the textures; the overlay only counts them, as `Textures` |
+| [Bundle size](#bundle-size)                                                                       | At most 250 000 bytes of gzipped JavaScript                  | `npm run size`; not in the overlay                               |
+| Lights on a [dark map](#dark-maps)                                                                | 4 (`MAX_LIGHTS`), also when fewer are on; none on other maps | `npm test` checks it; not in the overlay                         |
+| Pixel ratio cap                                                                                   | 1.5                                                          | Set it with `?dpr=`; not in the overlay                          |
 
 A texture counts as width × height × 4 bytes, however small its file is, so one
 of 1024 by 1024 pixels takes about 4 MB. The [shadows](#shadows) take two textures
-of 2048 by 2048, about 34 MB together, which is over half of the budget. A
-[character](#what-a-character-costs) adds next to nothing.
+of 2048 by 2048, about 34 MB together, which is over half of the budget; a dark map does
+not have them. A [character](#what-a-character-costs) adds next to nothing.
+
+Every light costs time on each pixel, so on a dark map watch the frame rate rather than
+the draw calls. If the tablet cannot hold 60 FPS there, lower `MAX_LIGHTS` first. The tests
+that expect 4 lights, in `mapScene.test.ts` and `shippedMaps.test.ts`, change with it.
 
 These are starting values. A human has checked on the tablet that the game holds 60 FPS
-with the fox and the villagers as 3D models. Nobody has measured the draw calls and the
-texture memory on a device yet; tighten those after measuring. `npm run size` checks the
-bundle size. `npm test` checks that the village and the woods have at most 100 meshes with
-the fox and their villagers, each of which is one draw call (`DRAW_CALL_BUDGET` in
-`src/render/world/mapScene.ts`); it does not count the wild critters and the companion. It
-also limits [all the PNGs together](#how-the-real-files-are-checked), but it does not see
-what is on the GPU. The rest has to be measured by hand.
+with the fox and the villagers as 3D models, but not yet on a dark map. Nobody has
+measured the draw calls and the texture memory on a device yet; tighten those after
+measuring. `npm run size` checks the bundle size. `npm test` checks that the village and
+the woods have at most 100 meshes with the fox and their villagers, each of which is one
+draw call (`DRAW_CALL_BUDGET` in `src/render/world/mapScene.ts`); it does not count the
+wild critters and the companion. It checks the same of the Glow Cave, the puzzle test map,
+the tree roots and the shell grotto with their puzzle pieces too. It also limits [all the
+PNGs together](#how-the-real-files-are-checked), but it does not see what is on the GPU.
+The rest has to be measured by hand.
 
 **The time to first frame, the download size and the memory have no budget yet.** They
 are measured and compared with v1 first. [`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says
@@ -1305,12 +1452,12 @@ iPad's exact model and iPadOS version.
 
 three.js does not free GPU memory by itself. So when the fox [travels](#travel), `main.ts`
 calls `dispose()` on the stage that `loadStage` in [`src/app/stage.ts`](src/app/stage.ts)
-made of the map that is left. That frees the map's scene, its item sprites and the model
-of each character, also those of the wild critters and the companion. The model of a wild
-critter that disappears before that is freed at once. The stage is freed while the picture
-is covered, before the next map is drawn for the first time. The last stage is freed when
-the page is closed. Whatever else puts something on the GPU for one map has to free it in
-that `dispose()` too.
+made of the map that is left. That frees the map's scene, its item sprites, its puzzle
+pieces and gates, and the model of each character, also those of the wild critters and the
+companion. The model of a wild critter that disappears before that is freed at once. The
+stage is freed while the picture is covered, before the next map is drawn for the first
+time. The last stage is freed when the page is closed. Whatever else puts something on the
+GPU for one map has to free it in that `dispose()` too.
 
 For anything else, call `disposeObject3D(root)` from
 [`src/render/dispose.ts`](src/render/dispose.ts). It frees every geometry, every
@@ -1348,6 +1495,22 @@ memory test, characters test and art spike pages have no such button.
   and out of the house ten times.
 - The village and the woods (`?map=woods`) look right and calm on the tablet: the
   colours, the light, the shadows, the fog and the angle of the camera.
+- The Glow Cave holds 60 FPS on the tablet. Open `?map=glow_cave&debug` and watch `FPS`
+  and `Frame time` while you walk through all five rooms: up from the start, right to the
+  room with the block, down through the door there, and right to the last room. The door
+  opens when you push the block two cells to the right, onto the switch. Write the result
+  down in [`docs/V2-SLICE.md`](../docs/V2-SLICE.md#the-numbers).
+- The dark of the Glow Cave looks right on the tablet: cosy and not scary, with walls,
+  pots and doors that can still be told apart outside the light. The light around the fox
+  is soft at its edge and moves along smoothly. The fox itself is well lit from every side,
+  also with a hat on: its face is not dark, and nothing on it is glaring. If not, tune the
+  values that [Dark maps](#dark-maps) names.
+- All the [puzzle pieces](#puzzle-pieces) work on the tablet with `?map=puzzle_test`, and
+  are easy to recognise. Its rooms, from left to right: push the block onto the switch,
+  both with paw and by holding a finger on the ground beyond it; light the mushrooms in
+  the order of the painting, red, blue and yellow, and once in a wrong order; step on the
+  tiles in the order of their dots; lift the three pots, of which the middle one hides a
+  key; and open the last door with that key. Each door is gone once it is open.
 - The fox and its shadow look at home in the village and the woods, both
   while it stands and with `?demo=walk`.
 - A character behind a tree, a house or a fence is hidden by it, and one in front of
@@ -1386,7 +1549,8 @@ memory test, characters test and art spike pages have no such button.
   Hat](#quests-that-cannot-be-finished-yet) in the village and pick it up with
   `?map=meadow`.
 - A [pot](#pots) in `?map=testroom` and `?map=glow_cave` can be lifted with paw and with a
-  tap. The pot and its shadow disappear together, and what it left is easy to see.
+  tap, and what it left is easy to see. In the test room, which is not dark, its shadow
+  disappears together with it.
 - With `?map=meadow`, [wild critters](#wild-critters-and-the-sticker-book) hop about, and
   stop to look at the fox when it comes near. A tap on one walks the fox up to it, also
   while it hops, and opens the snack choice. The right snack leaves a heart over it, and
@@ -1680,8 +1844,8 @@ They read their fields with the helper in
 [`src/rules/content/fields.ts`](src/rules/content/fields.ts). So far the game itself uses
 only `parseMap`, `parseCharacter`, for [talking](#talking) and the quests `parseDialogue`,
 `parseQuest`, `parseTable` and `parseCatalog`, for the [pots](#pots) `parsePotDrops`, and
-for the [wild critters](#wild-critters-and-the-sticker-book) `parseSpecies`; the tests use
-them all.
+for the [wild critters](#wild-critters-and-the-sticker-book) and the companion that opens
+a gate `parseSpecies`; the tests use them all.
 
 ### Maps
 
@@ -1698,8 +1862,8 @@ the size of a tile, so an object at (256, 384) in Tiled is at (2, 3) in the mode
 grows down the map. `toWorld(p, height)` in
 [`world/space.ts`](src/rules/world/space.ts) turns a point on it into three.js
 axes: x stays x, y becomes z, and the height, 0 if left out, becomes y. Use it
-wherever a position goes from the map to the scene, so that the axes are decided
-in one place.
+wherever a position goes from the map to the scene, and `toFloorPlan(point)` beside
+it for the way back, so that the axes are decided in one place.
 
 These custom properties are for 3D only. They are all optional, no shipped map
 sets them yet, and v1 ignores them:
@@ -1846,12 +2010,13 @@ they are made. The game passes `Math.random`. A test passes `seededRng(seed)` fr
 for the same seed. Do not call `Math.random` in the rules themselves, because a test
 cannot repeat its numbers.
 
-**Walls.** `standingWalls(map)` in [`world/walls.ts`](src/rules/world/walls.ts)
-gives the walls of a map as play starts. Set it as the `walls` of the player, the
-villagers and the wild critters; without it they walk through everything. The
-player's `update()` also takes the area its feet may not leave, which is
-`walkableArea(map)`. The follower needs neither, because it only walks where the
-player has walked.
+**Walls.** `standingWalls(map)` in [`world/walls.ts`](src/rules/world/walls.ts) gives the
+walls of a map as play starts. In play they come from the map's board instead,
+`createBoard(map, start).walls` in [`world/board.ts`](src/rules/world/board.ts), because
+puzzle pieces and gates move, open and close. Set them as the `walls` of the player, the
+villagers and the wild critters; without them they walk through everything. The player's
+`update()` also takes the area its feet may not leave, which is `walkableArea(map)`. The
+follower needs neither, because it only walks where the player has walked.
 
 ### How a character is built
 
@@ -2033,6 +2198,7 @@ also the slot loading of [`cmd/game/load.go`](../cmd/game/load.go).
 | `inventory/`           | The item catalog, and what the player carries                                                                                     |
 | `combat/`              | Enemies, what enemies and pots drop, what bosses give, and the weapons                                                            |
 | `critter/`             | The critter species, when and where they [appear](#where-critters-appear), and Snack Time                                         |
+| `puzzle/`              | The order in which the steps of a [puzzle](#puzzle-pieces) solve it                                                               |
 | `quest/`               | The [quests](#quests), and where each one stands                                                                                  |
 | `guide/`               | The place on the map that a quest step leads to                                                                                   |
 | `dialogue/`            | The conversations with villagers, and stepping through one                                                                        |
@@ -2040,6 +2206,6 @@ also the slot loading of [`cmd/game/load.go`](../cmd/game/load.go).
 | `ui/`                  | The rules of the [HUD](#the-hud) and the screens, such as the [backpack](#the-backpack) and the [Sticker Book](#the-sticker-book) |
 | `anim/`                | Part sheets, rigs, and posing a character's parts over time                                                                       |
 | `avatar/`              | The coats a critter can have                                                                                                      |
-| `world/`               | The maps, their walls and [pots](#pots), tapped routes, and `transition.ts`: the fade                                             |
+| `world/`               | The maps, walls, [pots](#pots), tapped routes, puzzle pieces, gates, lights, and `transition.ts`: the fade                        |
 | `save/`                | The [save](#saves) format, the save slots and the autosaver                                                                       |
 | `content/`             | The helper that the parsers read fields with                                                                                      |
