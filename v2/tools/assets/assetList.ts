@@ -11,7 +11,8 @@ export const ASSET_ALLOWLIST: readonly RegExp[] = [
   /^critters\.json$/,
   /^data\/.+\.json$/,
   /^maps\/[^/]+\.tmj$/,
-  /^sprites\/.+\.(png|json)$/,
+  // Not the drawings of the characters, which only v1 uses: v2 has 3D models.
+  /^sprites\/(?!(critters|npcs|enemies)\/).+\.(png|json)$/,
   /^tiles\/[^/]+\.png$/,
   /^audio\/.+\.ogg$/,
   /^fonts\/[^/]+\.ttf$/,
