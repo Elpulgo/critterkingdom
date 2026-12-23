@@ -85,14 +85,15 @@ Loading and drawing are kept apart so that each can be timed: the
 
 ## Settings in the URL
 
-There is no settings menu yet. Add these to the address of the game, for example
+The player's own choices are on the [settings screen](#the-settings-screen). Add these to
+the address of the game, for example
 `/?debug&dpr=2`; they work in the production build too.
 
 | Setting      | What it does                                                                                                                                     |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `?map=woods` | Opens `maps/woods.tmj` instead of the saved map, or the village without a save                                                                   |
 | `?debug`     | Shows the [debug overlay](#the-debug-overlay); `?debug=0` leaves it off                                                                          |
-| `?demo=walk` | Makes the fox walk a loop around where it starts, and no control but the backpack works; any other value does nothing                            |
+| `?demo=walk` | Makes the fox walk a loop around where it starts, and no control but the backpack and the gear works; any other value does nothing               |
 | `?lang=en`   | Shows the game's texts in English, and `?lang=sv` in Swedish; anything else gives the language in the [device settings](#saves), or else Swedish |
 | `?dpr=2`     | Caps the pixel ratio at 2 instead of at the cap in the [preferences](#preferences)                                                               |
 | `?pad`       | Turns on the [joystick](#the-joystick), and `?pad=0` turns it off, whatever the [preferences](#preferences) say                                  |
@@ -119,8 +120,9 @@ ratio cap (1, 1.5 or 2). They are kept in the browser [beside the saves](#saves)
 the same key and in the same shape as in v1, with the cap added. Without any the game
 plays with sound, reading aloud, tapping, Peaceful off and a cap of 1.5.
 
-There is no screen to change them on yet. The controls and the cap already do something;
-the others are only kept, until there is sound (#143) and there are enemies (#137).
+The player changes them on the [settings screen](#the-settings-screen). The controls and
+the cap already do something; the others are only kept, until there is sound (#143) and
+there are enemies (#137).
 
 `createLiveSettings` in [`src/app/liveSettings.ts`](src/app/liveSettings.ts) holds what
 the game runs with:
@@ -133,6 +135,35 @@ the game runs with:
   differs from what the game ran with, so a value from the URL is stored only once the
   player changes that preference. When storing fails, the change holds until the page is
   closed and the console shows a warning.
+
+### The settings screen
+
+A gear opens it: one on the title's first screen, and one under the backpack button of the
+[HUD](#the-hud). It has, in pictures and without a text to read:
+
+- **A button for each switch**: sound, reading aloud, the controls and Peaceful. One that
+  is off is grey with a red slash. The controls are never off: the button shows a joystick
+  or, for tapping, footsteps.
+- **The three pixel ratio caps**, 1, 1.5 and 2. None is marked while `?dpr=` gives another
+  one.
+- **A flag for each language**, Swedish and English.
+
+A switch or a cap changes the [preferences](#preferences) at once. A flag stores the
+language in the [device settings](#saves), saves the game that is running and loads the page
+again, because all texts are loaded in one language at the start. It takes `?lang=` out of
+the address, which would win over the choice. When the browser cannot store the language,
+the page is not loaded again and the console shows a warning.
+
+The close button, Esc and a tap outside the panel close it. Unlike the buttons of the HUD
+that press paw and backpack, the gear and the buttons here wait for the click: the click that
+ends a tap would otherwise press what has come under the finger. So the gear on the HUD may
+not react while another finger is held on the ground.
+
+| Where                                                    | What it does                                                 |
+| -------------------------------------------------------- | ------------------------------------------------------------ |
+| [`src/ui/settingsView.ts`](src/ui/settingsView.ts)       | Makes the [screen](#screens), and reports what is pressed    |
+| [`src/app/settingsScreen.ts`](src/app/settingsScreen.ts) | Opens and closes it, and applies and stores what is pressed  |
+| [`src/app/main.ts`](src/app/main.ts)                     | Makes one for the title and one for the game, and the reload |
 
 ### The debug overlay
 
@@ -236,7 +267,7 @@ until the next one.
 | [`src/rules/world/tapPick.ts`](src/rules/world/tapPick.ts)         | Finds the ground or the character on that line                                               |
 | [`src/rules/world/pointerWalk.ts`](src/rules/world/pointerWalk.ts) | Walks the player to what was tapped                                                          |
 | [`src/rules/world/route.ts`](src/rules/world/route.ts)             | Plans the route there, with the A\* search in [`path.ts`](src/rules/world/path.ts)           |
-| [`src/ui/hud.ts`](src/ui/hud.ts)                                   | Makes the paw button and the backpack button                                                 |
+| [`src/ui/hud.ts`](src/ui/hud.ts)                                   | Makes the paw, the backpack and the gear button                                              |
 | [`src/ui/joystick.ts`](src/ui/joystick.ts)                         | Draws the joystick                                                                           |
 
 A button on the screen calls `input.press("paw")` or `input.press("backpack")`,
@@ -624,6 +655,7 @@ buttons goes through to the canvas.
 | [`src/ui/screens.ts`](src/ui/screens.ts)                 | Shows and hides screens                                                                   |
 | [`src/ui/fadeView.ts`](src/ui/fadeView.ts)               | Makes the cover for the fade between maps                                                 |
 | [`src/ui/titleView.ts`](src/ui/titleView.ts)             | Makes the [title](#the-titles-view)                                                       |
+| [`src/ui/settingsView.ts`](src/ui/settingsView.ts)       | Makes the [settings screen](#the-settings-screen)                                         |
 | [`src/ui/parts.ts`](src/ui/parts.ts)                     | Makes buttons, and finds the pictures of icons and portraits, for the HUD and the screens |
 
 `main.ts` connects them. The joystick and the debug overlay are not in the
@@ -636,7 +668,8 @@ layout, so how the UI looks has to be [checked by hand](#still-to-check-by-hand)
 ### The HUD
 
 The HUD shows the petals (the player's health) top left, the backpack button top
-right and the paw button bottom right. Under the petals is the
+right with the gear to the [settings](#the-settings-screen) under it, and the paw button
+bottom right. Under the petals is the
 [quest tracker](#the-quest-tracker), the element with `data-slot="quest-tracker"`. The
 [speech bubble](#talking) and the [guide arrow](#the-guide-arrow) are in the HUD too,
 under the other parts, and a tap on either goes through to the canvas.
@@ -653,9 +686,9 @@ under the other parts, and a tap on either goes through to the canvas.
 `hudLayout` gives each part but the bubble and the arrow a rectangle, in CSS pixels, for
 the size of the overlay. That of the tracker is its first row; `trackerRowBoxes` puts the
 others below it, as big as the first. The parts keep the same size on every screen, except
-that the tracker gets narrower where it would reach the backpack button. The tests hold
-the layout to phone and tablet sizes in portrait and landscape, with up to 5 petals: 320
-by 568, 568 by 320, 768 by 1024 and 1024 by 768.
+that the tracker gets narrower where it would reach the backpack button and the gear. The
+tests hold the layout to phone and tablet sizes in portrait and landscape, with up to 5
+petals: 320 by 568, 568 by 320, 768 by 1024 and 1024 by 768.
 
 **Everything to tap is at least 64 by 64 CSS pixels.** For a part of the HUD, use
 `MIN_TOUCH_TARGET` in `hudLayout.ts`, and add the part to the check in
@@ -679,8 +712,8 @@ screens.hide();
 
 `show` moves the focus to the element, and `hide` gives it back to what had it before. The
 screens so far are the [start button](#the-start-button), the box in which a villager
-[talks](#talking), the [celebration](#the-celebration) of a finished quest and the
-[backpack](#the-backpack).
+[talks](#talking), the [celebration](#the-celebration) of a finished quest, the
+[backpack](#the-backpack) and the [settings](#the-settings-screen).
 
 #### While a screen is open
 
@@ -695,7 +728,7 @@ yet.
   HUD or the canvas.
 - **The browser keeps the keys**, so Tab, Space and Enter work in the screen. The game
   does not close a screen on Esc; a screen has to listen for that itself, as the backpack
-  does. A walking key first pressed while the screen is open has to be pressed again after
+  and the settings do with `closeOnEscape`. A walking key first pressed while the screen is open has to be pressed again after
   it closes. A [conversation](#talking) and a celebration are the exceptions: the game
   keeps its keys there, because paw goes on in both and the arrows pick an answer.
   `worldHasInput` in `main.ts` decides this.
@@ -773,9 +806,8 @@ which includes closing the tab, reloading and switching to another tab. It does 
 before the [start button](#the-start-button) is pressed.
 
 **Which slot.** There are three slots, as in v1. The game plays the one that was
-played last, which is `lastSlot` in the device settings, or else slot 1. v2 has no
-title screen to pick a slot on and never writes the device settings, so `lastSlot` can
-only come [from v1](#saves-from-v1), and follows the slot that is played there.
+played last, which is `lastSlot` in the device settings, or else slot 1. Starting a game on
+the title writes `lastSlot`, and until then it can come [from v1](#saves-from-v1).
 
 **Where it starts.** The game opens the saved map at the saved position, or the village
 when the slot has no position yet. If the critter cannot stand on the saved position, for
@@ -787,12 +819,12 @@ error message instead of the game.
 **Keys.** v2 only writes keys that start with `critterkingdom.v2.save.`, never v1's
 `critterkingdom.save.`, so you can play both without one overwriting the other:
 
-| Key                                                              | What it holds                                                                         |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `critterkingdom.v2.save.slot1` to `critterkingdom.v2.save.slot3` | The save in that slot, as JSON                                                        |
-| `critterkingdom.v2.save.slot1-broken` to `…slot3-broken`         | A copy of a save that the game [could not use](#when-saving-goes-wrong)               |
-| `critterkingdom.v2.save.settings`                                | The device settings: the language and `lastSlot`. v2 reads it but never writes it yet |
-| `critterkingdom.v2.save.preferences`                             | The [preferences](#preferences), as JSON                                              |
+| Key                                                              | What it holds                                                           |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `critterkingdom.v2.save.slot1` to `critterkingdom.v2.save.slot3` | The save in that slot, as JSON                                          |
+| `critterkingdom.v2.save.slot1-broken` to `…slot3-broken`         | A copy of a save that the game [could not use](#when-saving-goes-wrong) |
+| `critterkingdom.v2.save.settings`                                | The device settings: the language and `lastSlot`                        |
+| `critterkingdom.v2.save.preferences`                             | The [preferences](#preferences), as JSON                                |
 
 ### Save points
 
@@ -1217,6 +1249,10 @@ memory test, characters test and art spike pages have no such button.
   `?map=meadow`.
 - A [pot](#pots) in `?map=testroom` and `?map=glow_cave` can be lifted with paw and with a
   tap. The pot and its shadow disappear together, and what it left is easy to see.
+- [The settings screen](#the-settings-screen) looks right on a phone and on the tablet, in
+  portrait and landscape, from the title and from the HUD. Closing it with a tap outside
+  presses nothing on the title behind it, and after a tap on a flag the game opens in that
+  language.
 - The dialogue box looks right on a phone and on the tablet, in portrait and landscape,
   also with two choices.
 - On the tablet, nothing scrolls, zooms or opens a long-press menu on the canvas:

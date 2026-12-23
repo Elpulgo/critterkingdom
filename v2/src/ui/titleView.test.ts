@@ -44,6 +44,7 @@ function openTitle(store: MemoryStore) {
     onName: onTap((name) => title.pickName(name)),
     onTypedName: onTap((text) => title.typeName(text)),
     onBack: onTap(() => title.back()),
+    onSettings: () => {},
   });
   document.body.replaceChildren(view.element);
   view.show(title);

@@ -34,6 +34,8 @@ export interface HudLayout {
   readonly paw: Rect;
   /** The backpack button, top right. */
   readonly backpack: Rect;
+  /** The gear that opens the settings, under the backpack button. */
+  readonly settings: Rect;
   /** The slot for the quest tracker, under the petals. */
   readonly tracker: Rect;
 }
@@ -62,14 +64,20 @@ export function hudLayout(size: OverlaySize, maxPetals: number): HudLayout {
     MIN_TOUCH_TARGET,
     MIN_TOUCH_TARGET,
   );
+  const settings = rectAt(
+    backpack.min.x,
+    backpack.max.y + PART_GAP,
+    MIN_TOUCH_TARGET,
+    MIN_TOUCH_TARGET,
+  );
   const tracker = rectAt(
     MARGIN,
     petals.max.y + PART_GAP,
-    // The slot reaches down beside the backpack button, so it stops before it.
+    // The slot reaches down beside the two buttons, so it stops before them.
     Math.min(TRACKER_MAX_WIDTH, backpack.min.x - PART_GAP - MARGIN),
     TRACKER_HEIGHT,
   );
-  return { petals, paw, backpack, tracker };
+  return { petals, paw, backpack, settings, tracker };
 }
 
 function rectAt(

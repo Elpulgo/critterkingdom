@@ -7,7 +7,13 @@ import {
 import { type Coat, coatsOf } from "../rules/avatar/coats";
 import type { Slot } from "../rules/save/slots";
 import type { FilledSlot, Title } from "../rules/title/title";
-import { createPart, createPicture, createSpan } from "./parts";
+import {
+  createClickButton,
+  createPart,
+  createPicture,
+  createSpan,
+  iconUrl,
+} from "./parts";
 import type { GameScreen } from "./screens";
 import { type AssetUrl, cssColor } from "./theme";
 
@@ -32,6 +38,8 @@ export interface TitleViewOptions {
   onTypedName: (text: string) => void;
   /** Called when the player presses the arrow to the step before. */
   onBack: () => void;
+  /** Called when the player presses the gear on the first screen. */
+  onSettings: () => void;
 }
 
 /** What the view shows of a Title. */
@@ -72,6 +80,7 @@ export function createTitleView({
   onName,
   onTypedName,
   onBack,
+  onSettings,
 }: TitleViewOptions): TitleView {
   const element = createPart("title");
   let shownScreen: TitleState["screen"] | undefined;
@@ -90,13 +99,13 @@ export function createTitleView({
 
   /** The bar on top of a step: the way back, and what the step asks. */
   function createStepHeader(headingKey: string): HTMLElement {
-    const back = createTitleButton("title-back", onBack, createArrow());
+    const back = createClickButton("title-back", onBack, createArrow());
     back.setAttribute("aria-label", t("ui.title.back"));
     return createPart("title-header", back, createHeading(headingKey));
   }
 
   function createNext(): HTMLButtonElement {
-    const next = createTitleButton("title-next", onNext, createArrow());
+    const next = createClickButton("title-next", onNext, createArrow());
     next.setAttribute("aria-label", t("ui.title.next"));
     return next;
   }
@@ -112,26 +121,31 @@ export function createTitleView({
       const name = createSpan("title-continue-name", nameOf(continueSlot));
       const play = createSpan("title-play", t("ui.title.continue"));
       play.prepend(createArrow());
-      main.append(createTitleButton("title-continue", onContinue, name, play));
+      main.append(createClickButton("title-continue", onContinue, name, play));
     }
     main.append(createPart("title-slots", ...slots.map(createSlot)));
-    return [createPart("title-header", heading), main];
+
+    const gear = createPicture("title-gear");
+    gear.src = iconUrl(url, "gear");
+    const settings = createClickButton("title-settings", onSettings, gear);
+    settings.setAttribute("aria-label", t("ui.settings.title"));
+    return [createPart("title-header", heading, settings), main];
   }
 
   function createSlot(slot: Slot): HTMLButtonElement {
     const pick = () => onSlot(slot.number);
     switch (slot.state) {
       case "filled":
-        return createTitleButton("title-slot", pick, createLabel(nameOf(slot)));
+        return createClickButton("title-slot", pick, createLabel(nameOf(slot)));
       case "empty":
-        return createTitleButton(
+        return createClickButton(
           "title-slot",
           pick,
           createSpan("title-plus"),
           createLabel(t("ui.title.new_game")),
         );
       case "unreadable": {
-        const button = createTitleButton(
+        const button = createClickButton(
           "title-slot",
           pick,
           createLabel(t("ui.title.unreadable_slot")),
@@ -145,7 +159,7 @@ export function createTitleView({
   function createSpeciesScreen(): Node[] {
     choices = SPECIES.map((id) => ({
       id,
-      button: createTitleButton(
+      button: createClickButton(
         "title-choice",
         () => onSpecies(id),
         createLabel(t(`ui.title.species.${id}`)),
@@ -174,7 +188,7 @@ export function createTitleView({
     const swatch = createSpan("title-swatch");
     swatch.style.backgroundColor = cssColor(fur);
     swatch.style.borderColor = cssColor(outline);
-    const button = createTitleButton(
+    const button = createClickButton(
       "title-choice title-coat",
       () => onColour(id),
       swatch,
@@ -208,7 +222,7 @@ export function createTitleView({
     });
 
     const names = PRESET_NAMES.map((name) =>
-      createTitleButton("title-name", () => onName(name), createLabel(name)),
+      createClickButton("title-name", () => onName(name), createLabel(name)),
     );
     return [
       createStepHeader("ui.title.pick_name"),
@@ -263,17 +277,4 @@ function nameOf({ critter }: FilledSlot): string {
 
 function createLabel(text: string): HTMLSpanElement {
   return createSpan("title-label", text);
-}
-
-function createTitleButton(
-  className: string,
-  onPress: () => void,
-  ...content: Node[]
-): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = `${className} button`;
-  button.append(...content);
-  button.addEventListener("click", () => onPress());
-  return button;
 }

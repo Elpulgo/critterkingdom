@@ -33,6 +33,7 @@ import { createHud } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
 import { createScreens } from "../ui/screens";
+import { createSettingsView } from "../ui/settingsView";
 import { createStartScreen } from "../ui/startScreen";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import { createTitleView } from "../ui/titleView";
@@ -63,7 +64,9 @@ import {
   readPreferenceOverrides,
   readSettings,
   type Settings,
+  withoutLang,
 } from "./settings";
+import { createSettingsScreen, type SettingsScreen } from "./settingsScreen";
 import { loadStage, type Stage } from "./stage";
 import { startLanguage } from "./startLanguage";
 import { createStartTimer } from "./startTimer";
@@ -172,9 +175,13 @@ async function startWithTitle(site: Site) {
   if (title.settingsError !== undefined) {
     console.warn(`device settings: ${title.settingsError}; using the defaults`);
   }
+  const settingsScreen = openableSettings(site, {
+    leave: () => screens.show(view),
+  });
   const view = createTitleView({
     url: loader.url,
     t,
+    onSettings: settingsScreen.open,
     ...createTitleTaps(title, {
       show: (title) => view.show(title),
       setPreview: titleScene.setPreview,
@@ -193,6 +200,46 @@ async function startWithTitle(site: Site) {
   view.show(title);
   screens.show(view);
   startTimer.ready(performance.now());
+}
+
+/** The settings screen of this page, for a gear to open. */
+function openableSettings(
+  {
+    store,
+    loader,
+    liveSettings,
+    lang,
+  }: Pick<Site, "store" | "loader" | "liveSettings" | "lang">,
+  game: { leave: () => void; saveGame?: () => void },
+): SettingsScreen {
+  const settingsScreen = createSettingsScreen({
+    store,
+    liveSettings,
+    lang,
+    screens,
+    view: createSettingsView({
+      url: loader.url,
+      t,
+      lang,
+      onChange: (next) => settingsScreen.change(next),
+      onLang: (chosen) => settingsScreen.chooseLang(chosen),
+      onClose: () => settingsScreen.close(),
+    }),
+    reload: reloadPage,
+    ...game,
+  });
+  return settingsScreen;
+}
+
+/** Starts the page again, in the language of the device settings. */
+function reloadPage() {
+  const { href } = window.location;
+  const next = withoutLang(href);
+  if (next === href) {
+    window.location.reload();
+  } else {
+    window.location.replace(next);
+  }
 }
 
 /** Shows the start button, and plays the slot that was played last. */
@@ -329,6 +376,7 @@ function playGame({
   dialogues,
   itemCatalog,
   potDrops,
+  store,
   loader,
   settings,
   liveSettings,
@@ -449,6 +497,13 @@ function playGame({
     // The critter comes first.
     onHat: (id) => visit.stage.models[0].setHat(id),
   });
+  const settingsScreen = openableSettings(
+    { store, loader, liveSettings, lang },
+    {
+      leave: screens.hide,
+      saveGame: () => saving.saveNow(whereabouts()),
+    },
+  );
   /** Whom the camera looks at: the villager who talks, otherwise the critter. */
   function cameraSubject() {
     const { actors } = visit;
@@ -478,8 +533,15 @@ function playGame({
   liveSettings.attach(input);
   const hud = createHud({
     url: loader.url,
+    t,
     onPaw: () => input.press("paw"),
     onBackpack: () => input.press("backpack"),
+    onSettings() {
+      // The Tab key reaches the gear behind an open screen too.
+      if (!screens.isOpen()) {
+        settingsScreen.open();
+      }
+    },
   });
   hud.update(PETALS);
   overlay.hud.append(hud.element);
@@ -619,9 +681,11 @@ function playGame({
       // its first line.
       talker.update(TICK_SECONDS, asked);
       const talkTo = visit.actors.update(TICK_SECONDS, commands);
-      // A walk goes on behind a celebration and the backpack, but no conversation
-      // opens over them.
-      if (talkTo !== undefined && !celebrator.isOpen() && !backpack.isOpen()) {
+      // A walk goes on behind a celebration, the backpack and the settings, but no
+      // conversation opens over them.
+      const covered =
+        celebrator.isOpen() || backpack.isOpen() || settingsScreen.isOpen();
+      if (talkTo !== undefined && !covered) {
         talker.talkTo(talkTo);
       }
       try {

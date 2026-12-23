@@ -60,13 +60,13 @@ export interface TitleTapsOptions {
 }
 
 /**
- * What the buttons of the title's view do: each tap goes to the title, and then
+ * What the title's own buttons do, all but the gear to the settings: each tap goes to the title, and then
  * shows what it changed or starts the game.
  */
 export function createTitleTaps(
   title: Title,
   { show, setPreview, onStart }: TitleTapsOptions,
-): Omit<TitleViewOptions, "url" | "t"> {
+): Omit<TitleViewOptions, "url" | "t" | "onSettings"> {
   function afterTap() {
     if (title.result) {
       onStart(title.result);
