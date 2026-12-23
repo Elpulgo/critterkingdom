@@ -284,11 +284,12 @@ things from [Contrast](#contrast) do that:
 | Boss | 2 500 | `cranky_crab`, 2 208 |
 | Hat, on top of what its wearer has | 150 | `leaf_crown`, 148 |
 | Prop | 500 | `big_tree`, 348 |
+| Puzzle piece or closed gate | 500 | `bramble`, 364 |
 
 The numbers of the characters include their ground shadow. The budgets of the characters
 and the hats are also in [`budgets.ts`](../v2/src/render/models/budgets.ts): change both
-together. `npm test` in `v2/` checks every character and every hat against them. Nothing
-checks the props yet.
+together. `npm test` in `v2/` checks every character, hat, puzzle piece and closed gate
+against its budget. Nothing checks the props yet.
 
 The budgets are starting values. The game holds 60 FPS on the tablet with the characters
 it shows so far, the fox and the villagers.
