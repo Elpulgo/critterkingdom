@@ -1,7 +1,16 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Vec } from "../../rules/geom/geom";
+import { parseCatalog } from "../../rules/inventory/catalog";
+import { parseQuest } from "../../rules/quest/definition";
 import { writeSettings } from "../../rules/save/settings";
-import { MemoryStore, readSave, writeSave } from "../../rules/save/store";
+import {
+  MemoryStore,
+  readSave,
+  type Store,
+  writeSave,
+} from "../../rules/save/store";
+import { createSession, restoreSession } from "../../rules/session/session";
 import { openStore } from "./localStorageStore";
 import { openSaving } from "./saving";
 
@@ -47,7 +56,11 @@ describe("closing the game and opening it again", () => {
     });
 
     const saving = openSaving({ store });
-    expect(saving.start).toEqual({ map: "meadow", position: new Vec(3, 4) });
+    expect(saving.start).toEqual({
+      map: "meadow",
+      position: new Vec(3, 4),
+      session,
+    });
     saving.saveNow({ map: "meadow", position: new Vec(5, 6) });
 
     expect(readSave(store, "slot2")).toEqual({
@@ -66,6 +79,104 @@ describe("closing the game and opening it again", () => {
     expect(openSaving({ store, mapOverride: "woods" }).start).toEqual({
       map: "woods",
     });
+  });
+});
+
+describe("the saved session", () => {
+  const assets = new URL("../../../../assets/data/", import.meta.url);
+  const json = (path: string): unknown =>
+    JSON.parse(readFileSync(new URL(path, assets), "utf8"));
+  const quests = readdirSync(new URL("quests/", assets)).map((file) =>
+    parseQuest(json(`quests/${file}`)),
+  );
+  const items = parseCatalog(json("items.json"));
+  const restore = (state: unknown) => restoreSession(quests, items, state);
+
+  const here = { map: "meadow", position: new Vec(3, 4) };
+
+  it("has the quest accepted and the item picked up before the page closed", () => {
+    const store = new MemoryStore();
+    const berry = { map: "meadow", objectId: 158 };
+    const first = openSaving({ store, checkSession: restore });
+    expect(first.start).toStrictEqual({ map: "village" });
+    const session = createSession(quests, items);
+    first.useSession(() => session.snapshot());
+    session.onSavePoint(() => first.markDirty());
+
+    session.startQuest("berry_pie");
+    first.flush(here);
+    session.collect(berry, "berry");
+    first.flush(here);
+
+    const second = openSaving({ store, checkSession: restore });
+    const restored = restore(second.start.session);
+    expect(
+      restored.questEntries().filter(({ status }) => status === "active"),
+    ).toMatchObject([{ quest: { id: "berry_pie" }, step: 0, count: 1 }]);
+    expect(restored.itemCount("berry")).toBe(1);
+    expect(restored.itemShown(berry, "")).toBe(false);
+
+    // The map named in the URL replaces the place, not the session.
+    expect(openSaving({ store, mapOverride: "woods" }).start).toEqual({
+      map: "woods",
+      session: second.start.session,
+    });
+  });
+
+  const refused = {
+    ...inTheVillage,
+    progress: {
+      ...inTheVillage.progress,
+      map: "meadow",
+      session: { inventory: { items: { acorn: 1 } } },
+    },
+  };
+
+  it("is kept aside when the game data cannot hold it, and a new game starts in the slot", () => {
+    const store = new MemoryStore();
+    writeSave(store, "slot1", refused);
+    const text = store.load("slot1");
+    const logged: string[] = [];
+
+    const saving = openSaving({
+      store,
+      checkSession: restore,
+      log: (line) => logged.push(line),
+    });
+    saving.saveNow(here);
+
+    expect(saving.start).toStrictEqual({ map: "village" });
+    expect(store.load("slot1-broken")).toBe(text);
+    expect(readSave(store, "slot1")).toEqual({
+      version: 3,
+      critter: { name: "", species: "", colour: "" },
+      preset: "",
+      progress: { map: "meadow", x: 3, y: 4 },
+    });
+    expect(logged).toEqual([expect.stringContaining('"acorn": unknown item')]);
+  });
+
+  it("is never overwritten when the game data cannot hold it and it cannot be kept aside", () => {
+    const slots = new MemoryStore();
+    writeSave(slots, "slot1", refused);
+    const text = slots.load("slot1");
+    // Stands in for browser storage that has no room for one more key.
+    const store: Store = {
+      load: (key) => slots.load(key),
+      save(key, data) {
+        if (key !== "slot1") {
+          throw new Error("storage is full");
+        }
+        slots.save(key, data);
+      },
+    };
+
+    const saving = openSaving({ store, checkSession: restore, log: () => {} });
+    saving.useSession(() => createSession(quests, items).snapshot());
+    saving.saveNow(here);
+
+    expect(saving.start).toStrictEqual({ map: "village" });
+    expect(slots.load("slot1")).toBe(text);
   });
 });
 
