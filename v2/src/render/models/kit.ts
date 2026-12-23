@@ -446,12 +446,12 @@ export function groundShadow(
  * All pieces as one geometry, with the colour and the bone of each vertex. What
  * reaches below the ground is cut off flat, and triangles that nobody can see
  * are left out. `boneIndex` gives a bone's place in the skeleton, and `coat` the
- * colours of the pieces that name one of its own.
+ * colours of the pieces that name one of its own. Without a coat no piece may.
  */
 export function mergePieces(
   pieces: readonly Piece[],
   boneIndex: (bone: string) => number,
-  coat: CoatColors,
+  coat?: CoatColors,
 ): BufferGeometry {
   const merged = mergeGeometries(
     pieces.map((each) => paintAndBind(each, boneIndex(each.bone), coat)),
@@ -484,7 +484,7 @@ function visibleCorners(position: BufferGeometry["attributes"][string]) {
 function paintAndBind(
   { geometry, color, alphas }: Piece,
   boneIndex: number,
-  coat: CoatColors,
+  coat: CoatColors | undefined,
 ) {
   // Primitives differ in having an index, and only alike ones can merge.
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -492,9 +492,7 @@ function paintAndBind(
   const { count } = flat.getAttribute("position");
   const corners = Array.from({ length: count }, (_, corner) => corner);
   // Color turns the hex number into the linear values three.js lights with.
-  const rgb = new Color(
-    typeof color === "string" ? coat[color] : color,
-  ).toArray();
+  const rgb = new Color(paletteColor(color, coat)).toArray();
   const alphaOf = (corner: number) =>
     alphas?.[geometry.index?.getX(corner) ?? corner] ?? 1;
   return flat
@@ -519,4 +517,14 @@ function paintAndBind(
         4,
       ),
     );
+}
+
+function paletteColor(color: PieceColor, coat?: CoatColors): PaletteColor {
+  if (typeof color !== "string") {
+    return color;
+  }
+  if (coat === undefined) {
+    throw new Error(`a piece is "${color}", but there is no coat`);
+  }
+  return coat[color];
 }
