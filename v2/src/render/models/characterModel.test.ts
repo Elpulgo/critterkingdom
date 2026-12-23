@@ -367,7 +367,11 @@ it.each([
     const top = hat
       ? boxOf(fox.mesh.getObjectByName(hat)!).max.y
       : 0.5 + extentOf(fox, "ear_left").top;
-    expect(boxOf(emote).max.y - top).toBeCloseTo(10 / 16, 5);
+    // To a camera that looks down by 50 degrees, what stands upright shows
+    // cos 50 = 0.6428 as high as it is. The emote itself is 8 pixels high.
+    const { min, max } = boxOf(emote);
+    expect((max.y - top) * 0.6427876).toBeCloseTo(10 / 16, 5);
+    expect((min.y - top) * 0.6427876).toBeCloseTo(2 / 16, 5);
   }
 
   fox.setEmote(undefined);

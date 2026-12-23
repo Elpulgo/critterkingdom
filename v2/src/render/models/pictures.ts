@@ -15,7 +15,10 @@ import { createSpriteMesh } from "../sprites/spriteMesh";
 /** How wide and high an emote is drawn, in world pixels. */
 const EMOTE_SIZE = 8;
 
-/** How far an emote's top edge is above the character, in world pixels. */
+/**
+ * How far an emote's top edge is above the character, in world pixels as the
+ * camera sees them. That leaves 2 of them free below the emote.
+ */
 const EMOTE_RISE = 10;
 
 /**
@@ -63,8 +66,9 @@ export function createEmote(object: Object3D): Emote {
     isShown: () => mesh.parent !== null,
     placeAbove(top) {
       // The quad moves and not the mesh, which has to stay at the feet to be
-      // drawn right after the character. The stretch is for the drawing only.
-      const lift = (top * WORLD_PIXELS_PER_UNIT + EMOTE_RISE) / stretch;
+      // drawn right after the character. The lift gets stretched, but the
+      // character is not, so its top must be as high as it was.
+      const lift = (top * WORLD_PIXELS_PER_UNIT) / stretch + EMOTE_RISE;
       writeUprightQuad(vertices, 0, pose, WHOLE_IMAGE, { lift, stretch });
       showQuads(1);
     },
