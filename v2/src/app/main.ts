@@ -32,6 +32,7 @@ import {
 } from "../rules/ui/tracker";
 import { toWorld } from "../rules/world/space";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
+import { createBackpackView } from "../ui/backpackView";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createDialogueView } from "../ui/dialogueView";
 import { createHud } from "../ui/hud";
@@ -42,6 +43,7 @@ import { createStartScreen } from "../ui/startScreen";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import "../ui/ui.css";
 import { createActors } from "./actors";
+import { createBackpack } from "./backpack";
 import { createCelebrator } from "./celebrate";
 import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
@@ -265,6 +267,21 @@ function showMap(
     rng: Math.random,
     screens,
   });
+  const backpack = createBackpack({
+    session,
+    catalog: itemCatalog,
+    lang: settings.lang,
+    t,
+    screens,
+    view: createBackpackView({
+      url: loader.url,
+      t,
+      onTile: (id) => backpack.tap(id),
+      onClose: () => backpack.close(),
+    }),
+    // The fox comes first.
+    onHat: (id) => models[0].setHat(id),
+  });
   /** Whom the camera looks at: the villager who talks, otherwise the critter. */
   function cameraSubject() {
     const speaker = talker.speaker();
@@ -439,12 +456,15 @@ function showMap(
       // its first line.
       talker.update(TICK_SECONDS, asked);
       const talkTo = actors.update(TICK_SECONDS, commands);
-      // A walk goes on behind a celebration, but no conversation opens over it.
-      if (talkTo !== undefined && !celebrator.isOpen()) {
+      // A walk goes on behind a celebration and the backpack, but no conversation
+      // opens over them.
+      if (talkTo !== undefined && !celebrator.isOpen() && !backpack.isOpen()) {
         talker.talkTo(talkTo);
       }
       // After everything that can complete a quest or close a screen.
       celebrator.update(TICK_SECONDS, asked);
+      // Last, so that it opens over neither a conversation nor a celebration.
+      backpack.update(commands.backpack);
       undrawnSeconds += TICK_SECONDS;
       followCamera.setTarget(toWorld(cameraSubject().pos));
       followCamera.update(TICK_SECONDS);
