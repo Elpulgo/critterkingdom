@@ -543,9 +543,9 @@ What a tap on a tile does:
 The worn hat and the weapon in use look pressed and say "På dig" and "Används", in English
 "Wearing" and "Using". Both are [saved](#saves).
 
-Only the [fight pauses](#while-a-screen-is-open) behind the backpack. A walk that began before it opened goes on,
-and what the critter picks up on the way shows among the tiles. When the walk ends at a
-villager, no conversation starts.
+Only the [fight pauses](#while-a-screen-is-open) behind the backpack. A walk that began
+before it opened goes on, and what the critter picks up on the way shows among the tiles.
+When the walk ends at a villager, no conversation starts.
 
 ### The weapon in use
 
@@ -739,7 +739,8 @@ it again. A save holds:
 
 - the map, and where the critter stands on it
 - the critter (name, species and coat) and the age preset. v2 has no screen to choose
-  them yet and always shows the fox, so it only keeps what the slot already had.
+  them yet, so it only keeps what the slot already had. It always shows the fox, but the
+  enemies are those of the slot's preset, or of `explorer` when it has none.
 - [the session](#what-a-save-holds): the quests, what the player holds, and what changed
   in the world.
 
