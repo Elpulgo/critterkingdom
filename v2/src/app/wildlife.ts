@@ -14,9 +14,12 @@ import { canStand, standingWalls, walkableArea } from "../rules/world/walls";
  */
 const PLACE_TRIES = 20;
 
+/** How long a critter is cheered, in seconds of game time. */
+const CHEER_SECONDS = 1;
+
 /** One wild critter on the map. */
 export interface WildCritter {
-  /** Identifies this critter for remove; unique per wildlife. */
+  /** Identifies this critter for remove and cheer; unique per wildlife. */
   readonly id: number;
   readonly species: Species;
   /** Where the critter is and what it does, and whether it is rare. */
@@ -36,6 +39,8 @@ export interface WildCritterState {
   readonly hopHeight: number;
   /** Whether it was in the middle of a hop in the last tick. */
   readonly hopping: boolean;
+  /** Whether it is being cheered. */
+  readonly cheered: boolean;
 }
 
 /** The wild critters in the spawn zones of one map. */
@@ -54,6 +59,12 @@ export interface Wildlife {
    */
   remove(id: number): void;
   /**
+   * Cheers the critter with the id, because it was befriended, for one second of
+   * the time given to update. Cheering it again starts that second anew. An
+   * unknown id is ignored.
+   */
+  cheer(id: number): void;
+  /**
    * How to draw every critter, alpha of the way between the last two ticks, in
    * the order of critters.
    */
@@ -68,6 +79,8 @@ export interface WildlifeOptions {
 /** A critter with how it was a tick ago. */
 interface Tracked extends WildCritter {
   before: Moment;
+  /** The game time at which its cheer is over. */
+  cheeredUntil: number;
 }
 
 interface Moment {
@@ -107,7 +120,7 @@ export function createWildlife(
       const wild = new Wild(pos, zone, rng);
       wild.walls = walls;
       wild.rare = rare;
-      return { id, species, wild, before: momentOf(wild) };
+      return { id, species, wild, before: momentOf(wild), cheeredUntil: 0 };
     });
   }
 
@@ -135,8 +148,14 @@ export function createWildlife(
       }
     },
     remove: (id) => spawner.remove(id),
+    cheer(id) {
+      const critter = critters.find((each) => each.id === id);
+      if (critter) {
+        critter.cheeredUntil = gameSeconds + CHEER_SECONDS;
+      }
+    },
     states(alpha) {
-      return critters.map(({ id, species, wild, before }) => {
+      return critters.map(({ id, species, wild, before, cheeredUntil }) => {
         const step = wild.pos.sub(before.pos);
         const climb = wild.hopHeight() - before.hopHeight;
         return {
@@ -148,6 +167,7 @@ export function createWildlife(
           hopHeight: before.hopHeight + climb * alpha,
           // On the tick that ends a hop the critter still comes down.
           hopping: before.hopping,
+          cheered: gameSeconds < cheeredUntil,
         };
       });
     },

@@ -48,10 +48,11 @@ export async function loadStage(
 ): Promise<Stage> {
   const map = parseMap((await loader.loadMap(mapName)).map);
   const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
-  const [rig, itemSprites, sparkle] = await Promise.all([
+  const [rig, itemSprites, sparkle, heart] = await Promise.all([
     loader.loadJson("data/rigs/fox.json"),
     createItemSprites(map, itemCatalog, loader.loadImage),
     loader.loadImage("sprites/effects/hit_spark.png"),
+    loader.loadImage("sprites/emotes/heart.png"),
   ]);
 
   const models = [
@@ -62,7 +63,7 @@ export async function loadStage(
   const { scene, unknown } = mapScene;
   models.forEach(({ object }) => scene.add(object));
   scene.add(itemSprites.object);
-  const wildModels = createWildModels(scene, sparkle);
+  const wildModels = createWildModels(scene, { sparkle, heart });
 
   warnAboutSilentVillagers(loader, map);
   if (unknown.length > 0) {

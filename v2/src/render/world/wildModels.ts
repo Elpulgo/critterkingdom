@@ -24,6 +24,16 @@ export interface WildModelState {
   /** How high above position it is, in world units. */
   readonly hopHeight: number;
   readonly hopping: boolean;
+  /** Whether it has a heart over it. */
+  readonly cheered: boolean;
+}
+
+/** The pictures shown with the critters; they stay the caller's. */
+export interface WildPictures {
+  /** On the ground around a rare critter. */
+  readonly sparkle: Texture;
+  /** Over a critter that is cheered. */
+  readonly heart: Texture;
 }
 
 /** The models of the wild critters on one map. */
@@ -40,10 +50,12 @@ export interface WildModels {
 
 /**
  * Makes the wild critters of a map visible in its scene, none before the first
- * update. A rare one has the sparkle on the ground around it. The texture stays
- * the caller's.
+ * update.
  */
-export function createWildModels(scene: Scene, sparkle: Texture): WildModels {
+export function createWildModels(
+  scene: Scene,
+  { sparkle, heart }: WildPictures,
+): WildModels {
   const models = new Map<number, CharacterModel>();
 
   function appear({ id, speciesId, rare }: WildModelState): CharacterModel {
@@ -71,9 +83,11 @@ export function createWildModels(scene: Scene, sparkle: Texture): WildModels {
         }
       }
       for (const critter of critters) {
-        const { id, position, facing, hopHeight, hopping } = critter;
+        const { id, position, facing, hopHeight, hopping, cheered } = critter;
         const known = models.get(id);
-        (known ?? appear(critter)).update({
+        const model = known ?? appear(critter);
+        model.setEmote(cheered ? heart : undefined);
+        model.update({
           position,
           facing,
           walking: hopping,
