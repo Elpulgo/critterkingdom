@@ -291,7 +291,7 @@ together. `npm test` in `v2/` checks every character and every hat against them.
 checks the props yet.
 
 The budgets are starting values. The game holds 60 FPS on the tablet with the characters
-it shows so far, the fox and the villagers.
+that were tried there so far, the fox and the villagers.
 
 A character is also **one mesh with one material**, so that it costs one draw call.
 It has one bone for each part that moves, and each corner of a face follows one bone.
