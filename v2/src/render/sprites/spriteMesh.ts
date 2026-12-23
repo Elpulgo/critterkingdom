@@ -12,17 +12,17 @@ import {
 import { createSpriteVertices, type SpriteVertices } from "./spriteGeometry";
 
 /**
- * How much nearer the camera a sprite counts as when it is tested against the
+ * How much nearer the camera a picture counts as when it is tested against the
  * props and the ground, as a share of its distance. Without it the ground would
- * flicker through the shadow and cut off the feet, which are drawn a little
- * below the ground plane. This is enough for feet 2 world pixels below it.
+ * flicker through an effect and cut off the bottom of an item, which is drawn a
+ * little below the ground plane. This is enough for 2 world pixels below it.
  */
 const DEPTH_PULL = 0.025;
 
 /** Quads of one texture that are rewritten for each frame. */
 export interface SpriteMesh {
   readonly mesh: Mesh<BufferGeometry, MeshLambertMaterial>;
-  /** Where to write the quads, in world units from the character's feet. */
+  /** Where to write the quads, in world units from the mesh's own place. */
   readonly vertices: SpriteVertices;
   /** Draws the first quads as they are written now. */
   showQuads(count: number): void;
@@ -34,9 +34,10 @@ export interface SpriteMesh {
  * Creates a mesh with room for a number of quads, of which none are drawn yet.
  * A mesh created without a texture needs one before it is first drawn.
  *
- * All meshes of one character must stand at its feet, without a place or a turn
- * of their own: three.js then finds them equally far from the camera and draws
- * them in the order they were created, with no other character in between.
+ * The pictures of one character must stand at its feet, without a place or a turn
+ * of their own: three.js then finds them as far from the camera as the character
+ * and draws them in the order they were created, with no other character in
+ * between.
  */
 export function createSpriteMesh(
   quads: number,
@@ -46,10 +47,9 @@ export function createSpriteMesh(
   const written = [
     new BufferAttribute(vertices.positions, 3),
     new BufferAttribute(vertices.uvs, 2),
-    new BufferAttribute(vertices.flash, 1),
   ];
   written.forEach((attribute) => attribute.setUsage(DynamicDrawUsage));
-  const [positions, uvs, flash] = written;
+  const [positions, uvs] = written;
   // Normals that point up make the light fall on a sprite as on flat ground.
   const normals = new Float32Array(vertices.positions.length);
   for (let y = 1; y < normals.length; y += 3) {
@@ -59,7 +59,6 @@ export function createSpriteMesh(
   const geometry = new BufferGeometry()
     .setAttribute("position", positions)
     .setAttribute("uv", uvs)
-    .setAttribute("flash", flash)
     .setAttribute("normal", new BufferAttribute(normals, 3))
     .setIndex(quadIndices(quads));
   geometry.setDrawRange(0, 0);
@@ -119,34 +118,17 @@ function createMaterial(texture: Texture | null): MeshLambertMaterial {
     fog: true,
   });
   // three.js shares one program between all materials with this same function.
-  material.onBeforeCompile = addFlashAndDepthPull;
+  material.onBeforeCompile = pullNearer;
   return material;
 }
 
-function addFlashAndDepthPull(shader: {
-  vertexShader: string;
-  fragmentShader: string;
-}): void {
+function pullNearer(shader: { vertexShader: string }): void {
   shader.vertexShader = insertAfter(
-    insertAfter(
-      shader.vertexShader,
-      "#include <common>",
-      "attribute float flash;\nvarying float vFlash;",
-    ),
+    shader.vertexShader,
     "#include <project_vertex>",
     // Moving a point straight toward the camera leaves its place on the screen.
-    `vFlash = flash;
-    gl_Position = projectionMatrix *
+    `gl_Position = projectionMatrix *
       vec4( mvPosition.xyz * ${1 - DEPTH_PULL}, 1.0 );`,
-  );
-  shader.fragmentShader = insertAfter(
-    insertAfter(
-      shader.fragmentShader,
-      "#include <common>",
-      "varying float vFlash;",
-    ),
-    "#include <map_fragment>",
-    "diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 1.0 ), vFlash );",
   );
 }
 

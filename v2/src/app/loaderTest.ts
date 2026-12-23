@@ -20,6 +20,5 @@ function describe(summary: LoaderDemoSummary): string {
   return [
     `Village: ${summary.mapWidth} by ${summary.mapHeight} tiles`,
     `Items: ${summary.itemCount}`,
-    `Frog: ${summary.frogTextures.join(", ")}`,
   ].join("\n");
 }

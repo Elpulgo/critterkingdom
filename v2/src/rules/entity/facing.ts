@@ -2,7 +2,7 @@ import { Vec } from "../geom/geom";
 
 /**
  * The way a character looks. Characters walk in eight directions but face only
- * four, so every sprite needs four views.
+ * four, so there are four views of them.
  */
 export type Facing = "down" | "up" | "left" | "right";
 

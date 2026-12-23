@@ -1,3 +1,4 @@
+import { ROSTER } from "../../src/render/models/roster.ts";
 import type { BossReward } from "../../src/rules/combat/bosses.ts";
 import type { Drop } from "../../src/rules/combat/drops.ts";
 import type { EnemyDef } from "../../src/rules/combat/enemies.ts";
@@ -217,6 +218,9 @@ function lintMap(
     }
     if (!content.villagers.includes(id)) {
       report(`map ${name}: npc "${id}" has no art folder sprites/npcs/${id}`);
+    }
+    if (!ROSTER.villager.some((villager) => villager.id === id)) {
+      report(`map ${name}: npc "${id}" has no model`);
     }
   }
 }

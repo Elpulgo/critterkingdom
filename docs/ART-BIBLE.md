@@ -6,9 +6,10 @@ enemy or a UI piece. For 2D art, keep the palette and the style sheet open next
 to Inkscape while you work.
 
 **2D or 3D?** The 2D art is all the art of v1, and in [v2](../v2/README.md) the
-UI, the items and, for now, the characters. The 3D models of v2 have their own
-section, [3D art for v2](#3d-art-for-v2), which also says which of the other
-rules hold for them. Everything outside that section is written for 2D art.
+UI, the items, the portraits, the stickers, the emotes and the effects. The 3D
+models of v2, which are its characters, hats and props, have their own section,
+[3D art for v2](#3d-art-for-v2), which also says which of the other rules hold for
+them. Everything outside that section is written for 2D art.
 
 ## Mood
 
@@ -216,15 +217,12 @@ frame-by-frame sprite sheets:
 
 ## 3D art for v2
 
-[v2](../v2/README.md) shows the world in 3D. Its props are 3D models already, and
-its characters will become 3D models too. [ART-DIRECTION.md](ART-DIRECTION.md)
-has that decision, the three spikes behind it and what is still to be measured.
-For now the game still shows its characters as 2D drawings.
+[v2](../v2/README.md) shows the world in 3D. Its props are 3D models, and so are all its
+characters and their hats. [ART-DIRECTION.md](ART-DIRECTION.md) has that decision and the
+numbers behind it.
 
-A model can be built in code or made in Blender. The rules for colours, shading,
-shapes and polygons are the same for both. Only
-[the texture budget](#3d-texture-budget) and
-[how characters are built](#how-3d-characters-are-built) differ.
+Every model is built in code, from primitives. No model is made in Blender or another
+3D program.
 
 ### Which 2D rules hold in 3D
 
@@ -279,70 +277,93 @@ things from [Contrast](#contrast) do that:
 
 ### Polygon budgets
 
-| Model | Triangles, at most | Built so far |
+| Model | Triangles, at most | The largest so far |
 |---|---|---|
-| Playable critter or villager | 1 500 | The fox: 1 484, with its ground shadow |
-| Small critter or enemy | 800 | None |
-| Boss | 2 500 | None |
-| Prop | 500 | The largest, `big_tree`: 348 |
+| Playable critter or villager | 1 500 | Playable critter: `hedgehog`, 1 500. Villager: `mayor_owl`, 1 491 |
+| Wild critter or enemy | 800 | Wild critter: `raccoon`, 799. Enemy: `thistle_beast`, 762 |
+| Boss | 2 500 | `cranky_crab`, 2 208 |
+| Hat, on top of what its wearer has | 150 | `leaf_crown`, 148 |
+| Prop | 500 | `big_tree`, 348 |
 
-These are starting values, because nobody has measured them on the tablet yet.
-Tighten them after that. The first one is `PLAYABLE_CRITTER_TRIANGLE_BUDGET` in
-[`foxModel.ts`](../v2/src/render/models/foxModel.ts), and `npm test` in `v2/`
-checks the fox against it: change both together. Nothing checks the other three
-yet.
+The numbers of the characters include their ground shadow. The budgets of the characters
+and the hats are also in [`budgets.ts`](../v2/src/render/models/budgets.ts): change both
+together. `npm test` in `v2/` checks every character and every hat against them. Nothing
+checks the props yet.
+
+The budgets are starting values. The game holds 60 FPS on the tablet with the characters
+it shows so far, the fox and the villagers.
 
 A character is also **one mesh with one material**, so that it costs one draw call.
 It has one bone for each part that moves, and each corner of a face follows one bone.
+A hat, an emote and an effect each cost one more draw call while they show.
 
 ### 3D texture budget
 
-This differs between the two ways to make a model:
-
-- **Built in code**: no texture. The colours are stored in the corners of the faces.
-- **Made in Blender**: one KTX2 texture of at most **256 by 256 pixels**. It is a
-  sheet of flat palette swatches, and each face takes its colour from one swatch. No
-  normal maps and no roughness maps.
+**Models have no texture.** The colours are stored in the corners of the faces.
 
 ### How 3D characters are built
 
-**From primitives in code, like the props.** A glTF model made in Blender is the
-alternative that we measure beside it.
+**From primitives in code, like the props.** This is settled;
+[ART-DIRECTION.md](ART-DIRECTION.md#the-decision) says when and why.
 
-**This choice is provisional.** Either of these would change it to Blender:
+A character is a **description**: its bones, and its pieces with their colours. Most
+pieces come from a **kit** of parts that all characters share. The files are in
+[`v2/src/render/models/`](../v2/src/render/models):
 
-- The primitives fox does not look soft and friendly enough next to the sprite.
-- The Blender fox looks clearly better, for a number of hours that we would accept
-  about 30 times over.
+| File | What it holds |
+|---|---|
+| [`playable.ts`](../v2/src/render/models/playable.ts), [`villagers.ts`](../v2/src/render/models/villagers.ts), [`wildCritters.ts`](../v2/src/render/models/wildCritters.ts), [`enemies.ts`](../v2/src/render/models/enemies.ts), [`bosses.ts`](../v2/src/render/models/bosses.ts) | The descriptions, one file for each kind |
+| [`kit.ts`](../v2/src/render/models/kit.ts) | The kit: balls, drops, cones and tubes, and ears, tails, eyes with the white dot, mouths, cheeks, feet and the ground shadow |
+| [`critter.ts`](../v2/src/render/models/critter.ts) | What most playable critters and villagers share: the bones, the round body, the head and the muzzle |
+| [`unrigged.ts`](../v2/src/render/models/unrigged.ts) | What wild critters, enemies and bosses share: the bones and the motions, and wings, feelers and spots |
+| [`roster.ts`](../v2/src/render/models/roster.ts) | The list of every character. `npm test` checks that these are exactly the characters in the game's data |
+| [`characterModel.ts`](../v2/src/render/models/characterModel.ts) | Makes a model from a description, and moves it |
 
-**Settle it before many more characters are built in 3D**, because each one would
-have to be made again after a change.
-[ART-DIRECTION.md](ART-DIRECTION.md#the-way-is-provisional) is where the answer is
-written down. Update this section then too.
+To describe a character:
 
-**In code**, follow [`foxModel.ts`](../v2/src/render/models/foxModel.ts), the only
-one so far:
+1. **Start from one of the same kind**, and use the kit before you make a new shape. Code
+   that characters share also keeps the game's download small.
+2. **Give it a bone for each part that moves**, with the part names of the 2D drawing:
+   `body`, `head`, `ear_left`, `tail` and so on. Left is the viewer's left when the
+   character faces down. A bone can hang on another: the ears and the eyes hang on the
+   head, and move with it.
+3. **Build its pieces**, each on one bone and in one colour, with `groundShadow` first;
+   `roundBody` brings one. Pieces may reach a little below the ground, where they are cut
+   off flat.
+4. **List it in `roster.ts`.** The README of v2 has
+   [the other steps](../v2/README.md#adding-a-character).
 
-1. Build each part from primitives in one palette colour. Use the part names of the
-   2D drawing (`body`, `head`, `ear_left`, `tail` and so on), and one bone for each
-   part that moves.
-2. Merge the parts and the ground shadow into one `SkinnedMesh`, with a
-   `MeshLambertMaterial` that has `flatShading` on.
-3. Move the bones in code, with the sizes and periods of the character's rig in
-   `assets/data/rigs/`. The fox can stand and walk. How a 3D character swings, gets
-   hurt, naps, blinks or changes its coat has not been worked out yet.
+`characterModel.ts` merges the pieces into one `SkinnedMesh`, with a `MeshLambertMaterial`
+that has `flatShading` on.
 
-**In Blender**, nobody has made a model yet. The README of v2 says
-[where the file goes and what it must hold](../v2/README.md#the-blender-model). On
-top of that:
+**Motions.** A playable critter moves by its rig in `assets/data/rigs/`, the same one that
+moves its drawing in v1, so it needs a bone for each part that the rig names. All rigs have
+idle, with a blink, and walk. So far only the fox's rig also has swing, hurt and nap. The
+other characters have no rig, and have their idle and walk under `motions` in their
+description. A motion that names the head and an ear turns only the head, because the ear
+hangs on it.
 
-1. Set the faces to **Shade Flat**, and give the one material roughness 1 and
-   metallic 0, so that it does not shine.
-2. Blender does not write KTX2. Convert the exported file with the `etc1s` or
-   `uastc` command of [glTF Transform](https://gltf-transform.dev/cli). Nobody has
-   tried this for the game yet.
-3. Leave the ground shadow out of the file. The art spike page does not draw one for
-   this model yet; the game would need code for it.
+**Faces** show or hide bones. `eyes` and `eyes_happy` are two bones, and only one of them
+shows. The closed face presses `eyes` flat. An enemy or a boss also has `mouth` with its
+pout, `mouth_happy` with a smile for its happy face, and `brows` that show on its usual
+face only.
+
+**Coats.** A playable critter's fur takes its colours from the coat. Give such a piece the
+colour `"fur"`, which becomes the coat's fill, or `"furDetail"`, which becomes its darker
+outline colour, as on the fox's feet. A doll's coat is her outfit. The coats are in
+[`coats.ts`](../v2/src/rules/avatar/coats.ts). All other pieces have a colour from
+`PALETTE` and keep it in every coat: the belly, the face, the inside of the ears and the
+markings.
+
+**Hats** are in [`hats.ts`](../v2/src/render/models/hats.ts), by their id in
+`assets/data/items.json`. Each is a mesh of its own that hangs on the `head` bone, so it
+moves with the head. It sits a little below the top of the head. When it does not fit
+there, because of thick hair or a pointed head, give the description of the character a
+`hatAt`. Tip a hat or a cap to the back, so that the high camera sees the face below it.
+
+**Emotes and effects** are not models: they stay the flat 2D drawings from
+`assets/sprites/`. An emote floats above the character and its hat, and an effect lies on
+the ground at the feet.
 
 ### How 3D props are built
 

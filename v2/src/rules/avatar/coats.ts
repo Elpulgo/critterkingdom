@@ -14,7 +14,7 @@ export interface Coat {
 const FOX_ORANGE: Coat = { id: "orange", fur: 0xf77622, outline: 0xbe4a2f };
 
 /** The coats every species can have after its own. */
-const SHARED_COATS: readonly Coat[] = [
+export const SHARED_COATS: readonly Coat[] = [
   { id: "grey", fur: 0x8b9bb4, outline: 0x5a6988 },
   { id: "pink", fur: 0xf6757a, outline: 0xb55088 },
   { id: "yellow", fur: 0xfeae34, outline: 0xd77643 },

@@ -36,8 +36,9 @@ export function groundPoint({ origin, direction }: Ray): Vec | undefined {
  * several, the one nearest the viewer wins; of equally near ones, the last in
  * the list.
  *
- * The stretch is how many times taller than their own size the targets are
- * drawn. The tap boxes grow upwards from the feet by as much.
+ * The stretch is how many times higher above the feet the tap boxes reach. It is
+ * for a viewer who looks down: a target has depth, so its top then shows higher
+ * on the upright plane of its box than the target is tall.
  */
 export function pickTarget(
   ray: Ray,

@@ -41,8 +41,29 @@ describe("asset list", () => {
       { path: "data/x/y.json", bytes: 5, hash: "2cf24dba" },
       { path: "fonts/F.ttf", bytes: 5, hash: "2cf24dba" },
       { path: "maps/a.tmj", bytes: 5, hash: "2cf24dba" },
-      { path: "models/fox.glb", bytes: 5, hash: "2cf24dba" },
       { path: "sprites/c/c.png", bytes: 5, hash: "2cf24dba" },
+    ]);
+  });
+
+  it("leaves out the drawings of the characters, and keeps the other pictures", () => {
+    for (const path of [
+      "sprites/critters/fox/fox.json",
+      "sprites/critters/fox/down_body.png",
+      "sprites/npcs/mayor_owl/mayor_owl.json",
+      "sprites/npcs/mayor_owl/down_body.png",
+      "sprites/enemies/sulky_slime/sulky_slime.json",
+      "sprites/enemies/sulky_slime/down_body.png",
+      "sprites/hats/leaf_crown.png",
+      "sprites/emotes/heart.png",
+      "sprites/portraits/mayor_owl_happy.png",
+    ]) {
+      writeAsset(path, "hello");
+    }
+
+    expect(collectAssets(dir).map(({ path }) => path)).toEqual([
+      "sprites/emotes/heart.png",
+      "sprites/hats/leaf_crown.png",
+      "sprites/portraits/mayor_owl_happy.png",
     ]);
   });
 });

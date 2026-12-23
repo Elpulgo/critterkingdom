@@ -8,7 +8,7 @@ import { runLoaderDemo } from "./loaderDemo";
 
 const repoFolder = fileURLToPath(new URL("../../..", import.meta.url));
 
-it("loads the village, the items and the frog from the game's own assets", async () => {
+it("loads the village and the items from the game's own assets", async () => {
   const loader = createAssetLoader({
     manifest: buildManifest(collectAssets(join(repoFolder, "assets")), {
       hashed: false,
@@ -32,17 +32,6 @@ it("loads the village, the items and the frog from the game's own assets", async
     mapWidth: 40,
     mapHeight: 30,
     itemCount: 13,
-    frogTextures: [
-      "down_legs.png",
-      "down_body.png",
-      "down_eyes.png",
-      "side_body.png",
-      "side_legs.png",
-      "side_eyes.png",
-      "up_legs.png",
-      "up_body.png",
-      "up_eyes.png",
-    ],
   });
   expect(progress).toEqual([...progress].sort((a, b) => a - b));
   expect(progress.indexOf(1)).toBe(progress.length - 1);

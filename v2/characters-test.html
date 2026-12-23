@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Only for development: the build leaves this page out. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Characters test</title>
+    <style>
+      /* As wide as the longest row, so a narrow window scrolls sideways. */
+      body {
+        width: max-content;
+      }
+      canvas {
+        display: block;
+      }
+      /* Keeps the text in view while the rows scroll sideways. */
+      h1,
+      p,
+      pre {
+        position: sticky;
+        left: 8px;
+        width: fit-content;
+      }
+      /* What plays now also stays in view while the page scrolls down. */
+      #now {
+        top: 0;
+        z-index: 1;
+        padding: 4px;
+        background: white;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Characters test</h1>
+    <p>A character without the animation keeps idling.</p>
+    <pre id="names"></pre>
+    <pre id="now">Loading the characters</pre>
+    <canvas></canvas>
+    <script type="module" src="/src/app/charactersTest.ts"></script>
+  </body>
+</html>

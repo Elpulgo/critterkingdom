@@ -1,9 +1,9 @@
 # The v2 slice: is 3D worth porting the rest?
 
 The slice is the checkpoint of [v2](../v2/README.md), the rebuild of Critter Kingdom
-in 3D for the browser: the village in 3D, one critter to play as a sprite, walking,
-collision, a conversation and one quest. Its look and its frame rate on a real tablet
-decide whether the rest of the game is ported.
+in 3D for the browser: the village in 3D, one critter to play, walking, collision, a
+conversation and one quest. Its look and its frame rate on a real tablet decide whether
+the rest of the game is ported.
 
 **The decision is "go", and it was made before anything here was measured.** The slice
 is built, but it has not been deployed, measured on the tablet or played by children.

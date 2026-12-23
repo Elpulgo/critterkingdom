@@ -16,8 +16,7 @@ export async function createBrowserLoader(): Promise<
   });
 }
 
-/** Fetches the list of every asset that can be loaded. */
-export async function fetchManifest(): Promise<AssetManifest> {
+async function fetchManifest(): Promise<AssetManifest> {
   const url = import.meta.env.BASE_URL + __ASSET_MANIFEST_URL__;
   const response = await fetch(url);
   if (!response.ok) {

@@ -10,9 +10,10 @@ villagers, who wander about by themselves. One [quest](#quests) can be played fr
 beginning to end. The game continues from its [save](#saves) when you open it again.
 Four pages for developers stand beside the game: the [test page](#the-test-page) shows
 the asset loader at work, the [memory test page](#the-memory-test-page) checks that
-leaving a map frees its GPU memory, the [sprite test page](#the-sprite-test-page) shows the characters and
-their animations, and the [art spike page](#the-art-spike-page) compares ways to make a
-character for the 3D world.
+leaving a map frees its GPU memory, the
+[characters test page](#the-characters-test-page) shows every character and every
+animation, and the [art spike page](#the-art-spike-page) shows what many characters
+cost in the 3D world.
 
 This is the slice that decides whether the rest of the game is ported to 3D.
 [`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says how to measure it on a tablet, and has
@@ -199,6 +200,7 @@ until the next one.
 | [`index.html`](index.html)                                         | Stops scrolling, zooming and selecting with CSS                                    |
 | [`src/rules/input/`](src/rules/input)                              | `Commands`, and what each key, gamepad button and finger means                     |
 | [`src/rules/input/commands.ts`](src/rules/input/commands.ts)       | `worldCommands`: no commands [while a screen is open](#while-a-screen-is-open)     |
+| [`src/app/pick.ts`](src/app/pick.ts)                               | Finds what is under a point of the canvas, with the two below                      |
 | [`src/render/pointerRay.ts`](src/render/pointerRay.ts)             | Turns a point of the canvas into a line of sight                                   |
 | [`src/rules/world/tapPick.ts`](src/rules/world/tapPick.ts)         | Finds the ground or the character on that line                                     |
 | [`src/rules/world/pointerWalk.ts`](src/rules/world/pointerWalk.ts) | Walks the player to what was tapped                                                |
@@ -642,8 +644,9 @@ palette of the [art bible](../docs/ART-BIBLE.md). Its section
 [3D art for v2](../docs/ART-BIBLE.md#3d-art-for-v2) has the rules for making models:
 colours, shading, shapes and budgets.
 
-Characters and items are not part of it: they are flat sprites that `main.ts` adds to
-the scene. See [Characters](#characters) and [Items](#items-on-the-map).
+Characters and items are not part of it: `main.ts` adds them to the scene, the characters
+as 3D models and the items as flat sprites. See [Characters](#characters) and
+[Items](#items-on-the-map).
 
 ### Ground
 
@@ -797,16 +800,17 @@ this table refers to:
 
 A texture counts as width × height × 4 bytes, however small its file is, so one
 of 1024 by 1024 pixels takes about 4 MB. The [shadows](#shadows) take two textures
-of 2048 by 2048, about 34 MB together, which is over half of the budget. Each
-[character](#what-a-character-costs) takes at most 2 MB more.
+of 2048 by 2048, about 34 MB together, which is over half of the budget. A
+[character](#what-a-character-costs) adds next to nothing.
 
-These are starting values that nobody has measured on a device yet. Tighten them
-after measuring. `npm run size` checks the bundle size. `npm test` checks that the
-village and the woods have at most 100 meshes with their characters, each of which
-is one draw call (`DRAW_CALL_BUDGET` in `src/render/world/mapScene.ts`). It also
-limits each character's texture and
-[all the PNGs together](#how-the-real-files-are-checked), but it does not see what
-is on the GPU. The rest has to be measured by hand.
+These are starting values. A human has checked on the tablet that the game holds 60 FPS
+with the fox and the villagers as 3D models. Nobody has measured the draw calls and the
+texture memory on a device yet; tighten those after measuring. `npm run size` checks the
+bundle size. `npm test` checks that the village and the woods have at most 100 meshes
+with their characters, each of which is one draw call (`DRAW_CALL_BUDGET` in
+`src/render/world/mapScene.ts`). It also limits [all the PNGs
+together](#how-the-real-files-are-checked), but it does not see what is on the GPU. The
+rest has to be measured by hand.
 
 **The time to first frame, the download size and the memory have no budget yet.** They
 are measured and compared with v1 first. [`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says
@@ -817,7 +821,7 @@ iPad's exact model and iPadOS version.
 
 three.js does not free GPU memory by itself. When the game leaves a map, call
 `dispose()` on what `createMapScene` and `createItemSprites` returned, and on the
-sprite of each character. For now that happens only when the page is closed, because
+model of each character. For now that happens only when the page is closed, because
 the game shows one map until then.
 
 For anything else, call `disposeObject3D(root)` from
@@ -834,13 +838,10 @@ uploads them again when they are next drawn.
 
 These need a real browser or tablet, and none of them has been done yet. Each time you
 open the game for one of them, press the [start button](#the-start-button) first. The
-memory test, sprite test and art spike pages have no such button.
+memory test, characters test and art spike pages have no such button.
 
 - The start button looks right on a phone and on the tablet, in portrait and landscape:
   pale while the game loads, and then clearly ready to press.
-- The game runs at 60 FPS on the test iPad with the village's characters shown, read
-  with `?debug`. Open it there with `npm run dev -- --host`, as for the memory test
-  page, add `?map=village&demo=walk&debug` to the address and press the start button.
 - A hidden tab draws nothing. Start a recording in the performance panel of a
   desktop browser after the press, then click the page, because the game is also paused
   while the browser's developer tools have the focus. Switch to another tab for a while
@@ -852,17 +853,16 @@ memory test, sprite test and art spike pages have no such button.
   too, also by closing the whole browser.
 - The village and the woods (`?map=woods`) look right and calm on the tablet: the
   colours, the light, the shadows, the fog and the angle of the camera.
-- The fox, its outline and its shadow look at home in the village and the woods, both
+- The fox and its shadow look at home in the village and the woods, both
   while it stands and with `?demo=walk`.
 - A character behind a tree, a house or a fence is hidden by it, and one in front of
   it is not.
-- All 12 rigs look right on the [sprite test page](#the-sprite-test-page), in every
-  animation and from every side.
-- On the [art spike page](#the-art-spike-page) both foxes look right in the light of the
-  village, on the tablet too: the outline and the shadow of the sprite, and the colours,
-  the flat faces and the soft shadow of the primitives fox. All 30 are in the picture
-  with `?style=primitives&count=30`. Once the [Blender model](#the-blender-model) is made,
-  it loads, stands on the ground, faces you and walks, on the tablet too.
+- All 41 characters look right on the
+  [characters test page](#the-characters-test-page), in every animation, with every face
+  and from every side, on the tablet too.
+- On the [art spike page](#the-art-spike-page) the fox looks right in the light of the
+  village, on the tablet too: its colours, its flat faces and its soft shadow. All 30 are
+  in the picture with `?count=30`.
 - `Draw calls` in the `?debug` overlay stays under 100 in the village. It should be
   at most 15: about 10 for the map, and one for each character in view.
 - The shadows do not move the draw calls after the first frame. The overlay's first
@@ -995,17 +995,18 @@ every request.
 
 Only files that match `ASSET_ALLOWLIST` in
 [`tools/assets/assetList.ts`](tools/assets/assetList.ts) are served and built. A
-new map, sprite or font (`fonts/<name>.ttf`) in a folder that is already listed
-needs no change. When v2 starts using another folder, add a pattern for it there.
+new map, picture or font (`fonts/<name>.ttf`) in a folder that is already listed
+needs no change. When v2 starts using another folder, add a pattern for it there. The
+drawings of the characters, in `sprites/critters/`, `sprites/npcs/` and
+`sprites/enemies/`, are left out on purpose: only v1 uses them, and v2 has
+[3D models](#characters) instead.
 
 A new file type also needs a content type in `CONTENT_TYPES` in
 [`tools/assets/vitePlugin.ts`](tools/assets/vitePlugin.ts), and a way to load it
 in `loadersByExtension` in [`src/assets/loader.ts`](src/assets/loader.ts). A type
 that the browser fetches by itself, such as a font, needs no loader there:
 `loader.url("fonts/Fredoka.ttf")` gives the URL to hand to the browser. It throws
-an `AssetError`, in production too, when the asset is not in the manifest. The
-[art spike page](#the-art-spike-page) gets the URL of its 3D model (`models/<name>.glb`)
-in the same way and loads it with three.js's own loader, so models have none there either.
+an `AssetError`, in production too, when the asset is not in the manifest.
 
 ### Missing or broken assets
 
@@ -1031,11 +1032,10 @@ celebration shows it. A face without a portrait shows the `neutral` one; without
 one too, the conversation does not open, or closes, the celebration is skipped, and the
 console logs the error.
 
-Maps, part sheets and rigs have no fallback, so a map does not load in production
-either when its own file or a villager's part sheet is missing or broken, and the
-game does not start without the fox's rig and part sheet. A map that fails while it
-is only being preloaded gives a warning in both modes, and is tried again when the
-player enters it.
+Maps and rigs have no fallback, so a map does not load in production either when its
+own file is missing or broken, and the game does not start without the fox's rig. A map
+that fails while it is only being preloaded gives a warning in both modes, and is tried
+again when the player enters it.
 
 The texts and what the villagers say have no fallback either: the game does not start
 when a string table, a dialogue, a quest that a dialogue names or `items.json` is
@@ -1049,9 +1049,9 @@ instead, and the console logs the error.
 ### The test page
 
 Run `npm run dev` and open `/loader-test.html` at the address it prints. The page
-loads the village, `items.json` and the frog's sprites behind a progress bar,
-then shows a summary, or the error if something fails to load. It is not part of
-the production build.
+loads the village with its music and `items.json` behind a progress bar, then shows a
+summary, or the error if something fails to load. It is not part of the production
+build.
 
 ### The memory test page
 
@@ -1064,104 +1064,71 @@ address it prints:
 npm run dev -- --host
 ```
 
-A map's scene has no textures from image files, so a group of planes stands in for
-one, each with a texture of the frog or of one of the village's villagers. The
-page tests `disposeObject3D`, not the `dispose()` of a map's scene or of a
-character's sprite. It draws the group once and leaves it, ten times over, and
-prints how many geometries and textures are left on the GPU after each round. It
+The page makes the 3D models of the village's villagers, draws them once and calls
+their `dispose()`, ten times over. It prints how many geometries and textures are left
+on the GPU after each round. The textures are small ones in which three.js keeps the
+places of a model's bones. The page does not test the `dispose()` of a map's scene. It
 ends in `PASS` when round 10 leaves as many as round 1 and leaving has freed
 textures, and otherwise in `FAIL`.
 
 It is not part of the production build.
 
-### The sprite test page
+### The characters test page
 
-This page shows the [characters](#characters) without a map around them. Run
-`npm run dev` and open `/sprites-test.html` at the address it prints. The 12 rigs,
-a villager (`npcs/mayor_owl`) and an enemy (`enemies/sulky_slime`) stand in a row on
-flat grass, in the light of the village. The row is 1800 CSS pixels wide, so the
-page scrolls sideways in a narrower window.
+This page shows every [character](#characters) that has a 3D model, without a map around
+them. Run `npm run dev` and open `/characters-test.html` at the address it prints; the
+[memory test page](#the-memory-test-page) says how to open it from the tablet. The 41
+characters of [`roster.ts`](src/render/models/roster.ts) stand on flat grass in the light
+of the village, with a row for each kind. The page scrolls in a window that is smaller
+than the rows, and names everybody above them.
 
-All of them play idle, walk, swing, hurt and nap, one after the other, and then turn
-to the next side. A round of all four sides takes 48 seconds. The page names what
-plays now. A character without that animation keeps idling: so far only the fox has
-swing, hurt and nap. The villager and the enemy have no rig and stand still.
+All of them play the same, one after the other: idle for 4 seconds with the usual face,
+which ends with a blink, idle with the happy and with the closed face, and then walk,
+swing, hurt and nap. After these 16 seconds they turn to the next side, so a round of all
+four sides takes 64 seconds. The page names what plays now. A character without that
+animation keeps idling: so far only the fox has swing, hurt and nap.
 
-| Setting           | What it does                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------ |
-| `?coat=grey`      | Draws the 12 rigs in another coat: `grey`, `pink` or `yellow`                        |
-| `?hat=leaf_crown` | Puts `sprites/hats/leaf_crown.png` on everybody with a head, which the slime has not |
-| `?emote=heart`    | Shows `sprites/emotes/heart.png` above everybody                                     |
+| Setting           | What it does                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `?kind=boss`      | Shows only that kind: `playable`, `villager`, `wild`, `enemy` or `boss`; anything else shows all of them         |
+| `?coat=grey`      | Shows the 12 playable critters in another coat: `grey`, `pink` or `yellow`; anything else gives their first coat |
+| `?hat=leaf_crown` | Puts that hat on everybody with a head: `glow_hat`, `grandmas_hat` or `leaf_crown`                               |
+| `?emote=heart`    | Shows `sprites/emotes/heart.png` above everybody                                                                 |
 
 `?dpr=` works as [in the game](#settings-in-the-url). A hat or an emote that does not
-exist gives an error instead of the row, and an unknown coat changes nothing.
+exist gives an error instead of the characters.
 
 The page is not part of the production build.
 
 ### The art spike page
 
-This page compares three ways to make a character for the 3D world, with the fox as the
-example. Run `npm run dev` and open `/art-spike.html` at the address it prints; the
+This page shows what characters cost, with the fox as the example: `FOX` in
+[`playable.ts`](src/render/models/playable.ts), the same 3D model as in the game. Run
+`npm run dev` and open `/art-spike.html` at the address it prints; the
 [memory test page](#the-memory-test-page) says how to open it from the tablet. The foxes
 walk on the spot in the village, in its light, seen from the angle and distance of the
-[game's camera](#camera). From left to right:
+[game's camera](#camera).
 
-| Style        | What it shows                                                                                                           |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `sprite`     | The flat [sprite](#how-a-sprite-is-built) with its outline and shadow, as in the game                                   |
-| `primitives` | A 3D model built from round primitives in code, by [`foxModel.ts`](src/render/models/foxModel.ts); not used in the game |
-| `gltf`       | A 3D model [made in Blender](#the-blender-model); while there is none, only a text that says it is not made yet         |
-
-| Setting         | What it does                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------------------------- |
-| `?style=sprite` | Shows only that style, over the whole picture; anything but the three names above shows all three             |
-| `?count=30`     | Shows 30 foxes of each shown style, spread over the picture; anything but a whole number from 1 to 30 gives 1 |
+| Setting     | What it does                                                                              |
+| ----------- | ----------------------------------------------------------------------------------------- |
+| `?count=30` | Shows 30 foxes, spread over the picture; anything but a whole number from 1 to 30 gives 1 |
 
 `?dpr=` works as [in the game](#settings-in-the-url).
 
 The text in the corner changes at most twice a second. `Frame time` and `FPS` are averages
 over the last half second, from one frame to the next. A browser draws no faster than the
 screen shows, so on a screen of 60 Hz the frame time does not go below about 16.7 ms: show
-more foxes to tell the styles apart. `Draw calls` and `Triangles` are for the whole
-picture, with the village; the first reading includes drawing the shadows. To get the
-numbers of one fox alone, open the page with one `?style=` and subtract the reading with
-`&count=1` from the one with `&count=2`.
+more foxes to see what they cost. `Draw calls` and `Triangles` are for the whole picture,
+with the village; the first reading includes drawing the shadows. To get the numbers of one
+fox alone, subtract the reading with `?count=1` from the one with `?count=2`.
 
-Every fox has a texture or a geometry of its own, as different characters on a map would
-have.
+Every fox has a geometry of its own, as different characters on a map would have.
 
-[`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md) has the decision that this page is for,
-the numbers of each style so far, and how to measure the rest on the tablet.
+The page once compared this fox with the flat sprite.
+[`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md) has the decision that came out of it
+and the numbers of both.
 
 The page is not part of the production build.
-
-#### The Blender model
-
-**Nobody has made this model yet, and the code that loads it, glTF and KTX2, has not been
-tried with a real model.** Put the model in `assets/models/fox.glb`, beside the other
-[assets](#assets), and reload the page: it needs no change in the code. The file must hold:
-
-- one binary glTF (`.glb`) with everything inside it, and no Draco or meshopt compression,
-  which the page cannot read
-- a fox about 2 units tall that stands on y = 0, with the point between its feet at the
-  origin, and looks towards positive z. In Blender that is a fox on the ground that looks
-  towards negative y, exported with "+Y Up"
-- its texture as KTX2 (`KHR_texture_basisu`), encoded as ETC1S or UASTC. Blender does not
-  write KTX2 itself, so convert the texture after the export
-- its walk as the first animation, on the spot and as a loop. The page plays only that one,
-  over and over; a model without an animation stands still
-
-The page changes nothing about the model: it is drawn with the materials in the file, and
-gets no ground shadow and no shadows of the village on it.
-
-When the file or a texture in it cannot be loaded, the text below the slot shows the error,
-the browser's console may say more, and the other two styles work as before. The model is
-freed from the GPU when the page is closed.
-
-`npm run build` copies the file into `dist/` like every other asset, although the game does
-not load it. The code that loads it is in
-[`gltfFox.ts`](src/render/models/gltfFox.ts), which only this page may import: three.js's
-glTF and KTX2 loaders must stay out of the [bundle](#bundle-size).
 
 ## Content data
 
@@ -1186,9 +1153,9 @@ is wrong. The parsers are as strict as v1's, except that they cannot see
 
 They read their fields with the helper in
 [`src/rules/content/fields.ts`](src/rules/content/fields.ts). So far the game
-itself uses only `parseMap`, `parseLayout`, `parseCharacter` and, for
-[talking](#talking) and the quests, `parseDialogue`, `parseQuest`, `parseTable` and
-`parseCatalog`; the tests use them all.
+itself uses only `parseMap`, `parseCharacter` and, for [talking](#talking) and the
+quests, `parseDialogue`, `parseQuest`, `parseTable` and `parseCatalog`; the tests use
+them all.
 
 ### Maps
 
@@ -1253,13 +1220,14 @@ code for that is in `tools/content/`:
   only takes the villagers; `shippedMaps.test.ts` parses the [whole map](#maps).
 - [`lint.ts`](tools/content/lint.ts) then checks that the files fit together. For
   example, a quest may only name items, villagers, critters, enemies and maps that
-  exist, every critter needs a sticker image, and every text must be in both
-  Swedish and English. It lists all the problems it finds.
+  exist, every villager on a map needs a 3D model, every critter needs a sticker
+  image, and every text must be in both Swedish and English. It lists all the
+  problems it finds.
 - [`artBudget.ts`](tools/content/artBudget.ts) checks that all the PNGs together
   take at most 64 000 000 bytes of memory once decoded.
-- [`shippedSprites.test.ts`](tools/content/shippedSprites.test.ts) checks that every
-  part sheet fits a [texture](#what-a-character-costs) of 1024 by 512 pixels, and
-  plays every animation of every rig in all three views.
+- [`shippedModels.test.ts`](tools/content/shippedModels.test.ts) checks that every
+  playable critter, villager, wild critter, enemy and boss of the data has a 3D model
+  in [`roster.ts`](src/render/models/roster.ts), and that no other character has one.
 
 A new `.json` or `.tmj` file in a place that `readContent.ts` does not read fails
 the tests too, so read a new kind of file there.
@@ -1307,24 +1275,23 @@ list.
 
 ## Characters
 
-The characters are the drawings in parts of [`../assets/sprites`](../assets/sprites),
-moved in code as in v1. In the 3D world each one is a flat sprite that stands upright
-and turns to the camera.
+The game draws the fox and the villagers as 3D models, built in code from round
+primitives and moved as in v1. Each turns to the way it faces. The art bible tells
+[how they are built](../docs/ART-BIBLE.md#how-3d-characters-are-built), and
+[`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md) why.
 
-The characters will become 3D models. [`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md)
-has that decision and what is left to check first.
-
-| Folder                                      | What it does                                                            |
-| ------------------------------------------- | ----------------------------------------------------------------------- |
-| [`src/rules/entity/`](src/rules/entity)     | Where a character is, which way it faces and which view of it shows     |
-| [`src/rules/anim/`](src/rules/anim)         | Where each part is at a moment, from the character's part sheet and rig |
-| [`src/rules/avatar/`](src/rules/avatar)     | The coats, and recolouring a drawing                                    |
-| [`src/render/sprites/`](src/render/sprites) | The texture, the mesh, and what is attached to a character              |
-| [`src/app/`](src/app)                       | `characterArt.ts` loads a character, `actors.ts` moves those on a map   |
+| Folder                                      | What it does                                                       |
+| ------------------------------------------- | ------------------------------------------------------------------ |
+| [`src/rules/entity/`](src/rules/entity)     | Where a character is and which way it faces                        |
+| [`src/rules/anim/`](src/rules/anim)         | Where each part is at a moment, from the character's bones and rig |
+| [`src/rules/avatar/`](src/rules/avatar)     | The coats of the playable critters                                 |
+| [`src/render/models/`](src/render/models)   | The 3D models, with every character by kind and id in `roster.ts`  |
+| [`src/render/sprites/`](src/render/sprites) | The flat pictures of items, emotes and effects                     |
+| [`src/app/`](src/app)                       | `actors.ts` moves the characters on a map                          |
 
 `main.ts` ties them together. On every [tick](#ticks-and-frames) it moves the actors.
 On every frame it passes each one's place, facing and whether it walks to its
-sprite's `update()`, which also advances the animations by the ticks since the last
+model's `update()`, which also advances the animations by the ticks since the last
 frame.
 
 ### How a character moves
@@ -1339,8 +1306,8 @@ yet.
 **Units.** Positions, sizes and distances are in world units, like
 [the maps](#maps), and speeds in world units per second. v1 measures them in world
 pixels, 16 to a tile, so divide a length or speed from v1 by 16: its walking speed
-of 72 is 4.5 here. Times are in seconds in both. Part sheets, rigs and the options of
-a sprite do keep world pixels; `WORLD_PIXELS_PER_UNIT` in
+of 72 is 4.5 here. Times are in seconds in both. Rigs, part sheets and
+the `lift` of a character do keep world pixels; `WORLD_PIXELS_PER_UNIT` in
 [`anim/pose.ts`](src/rules/anim/pose.ts) is that 16.
 
 **Randomness.** Villagers and wild critters take a random source, an `Rng`, when
@@ -1356,122 +1323,136 @@ player's `update()` also takes the area its feet may not leave, which is
 `walkableArea(map)`. The follower needs neither, because it only walks where the
 player has walked.
 
-### How a sprite is built
+### How a character is built
 
-**Atlas.** `buildAtlas()` in [`atlas.ts`](src/render/sprites/atlas.ts) paints all the
-part images of a character, from all its views, into one texture. It does so once,
-when the character is loaded, so none of the following costs anything per frame:
+A character is a `CharacterDescription`: its id, its bones, and `pieces()`, which makes its
+parts. A piece is a round shape on one bone, in one colour of the palette. Most pieces come
+from the **kit** in [`kit.ts`](src/render/models/kit.ts), which has balls, drops, ears,
+tails, eyes, mouths, feet and the ground shadow, so a new character is mostly a list of
+parts and colours.
 
-- **Recolouring.** In a coat other than the species' first, the images of the fur
-  parts take the coat's colours, by the same rules as in v1 (see
-  [Art](../README.md#art) in the root README).
-- **Outline.** A soft edge in the palette's darkest colour, `ink`, surrounds each part
-  and fades out over `OUTLINE_PX`, 4 pixels of the drawing or half a world pixel.
-- **Shadow.** The atlas also holds a soft, dark ellipse.
+`createCharacterModel` in [`characterModel.ts`](src/render/models/characterModel.ts)
+merges the pieces into one mesh and moves its bones. The art bible lists
+[the files and the steps](../docs/ART-BIBLE.md#how-3d-characters-are-built), and the
+[triangle budget](../docs/ART-BIBLE.md#polygon-budgets) of each kind.
 
-**Mesh.** Each frame, `writeSpriteVertices()` in
-[`spriteGeometry.ts`](src/render/sprites/spriteGeometry.ts) writes the places of the
-character's rectangles into one mesh: first the shadow, then the parts that its face
-shows, from back to front. The shadow lies flat on the ground at the feet and stays
-there when `lift` raises the parts. It is 10 world pixels wide unless `shadowWidth`
-says otherwise.
+### Animations and faces
 
-**Upright stretch.** The parts stand upright, so that they are in front of and behind
-the right things. They turn with the camera, but only about the vertical axis. A
-camera that looks down sees an upright thing too short, so the parts are stretched
-upwards by 1 / cos(pitch), and show at the height they are drawn at.
+| Animation              | Who has it          | How it plays                                                               |
+| ---------------------- | ------------------- | -------------------------------------------------------------------------- |
+| `idle`, with a blink   | Everybody           | While `walking` is false                                                   |
+| `walk`                 | Everybody           | While `walking` is true; idle and walk blend into each other in 0.1 second |
+| `swing`, `hurt`, `nap` | Only the fox so far | While the state has an `action` with that name                             |
 
-**View.** `viewFrom()` in [`facing.ts`](src/rules/entity/facing.ts) picks the down, up
-or side view from the character's facing and the camera's turn. The side view is
-drawn facing right, and mirrored for left. A character whose part sheet lacks a view,
-such as an enemy, shows its down view.
+A playable critter gets them from its rig in `../assets/data/rigs/`, the same file that v1
+uses. Pass it as `rig`, or the critter holds still. Everybody else has no rig, and has the
+idle and the walk in its description. A character without the animation that `action` names
+goes on with its idle or walk. Whoever sets an `action` also counts its `seconds`. While
+the fox is hurt, it flashes white, and its hat too.
 
-**Light.** The [light and the fog](#light-fog-and-sky) of the map fall on a sprite as
-on flat ground, so it darkens and takes on colour with its surroundings. The shadows
-of the props do not fall on it.
+The `face` in the state is `default`, `happy` or `closed`. The game itself plays only idle
+and walk, with the usual face, so far. The
+[characters test page](#the-characters-test-page) shows all of them.
 
-**Sorting.** Each pixel of a sprite is hidden by a prop that is in front of it. A
-sprite does not hide anything that way itself, because its soft edges must blend with
-what is behind them. Instead, three.js draws the sprites after the props, the one
-whose feet are farthest from the camera first. For the comparison with the props a
-sprite counts as a little nearer than it is (`DEPTH_PULL` in
-[`spriteMesh.ts`](src/render/sprites/spriteMesh.ts)); otherwise the ground would cover
-its shadow and the bottom of its feet.
+### Coats
+
+A playable critter's fur can have other colours. Pass the coat when you make the model:
+
+```ts
+const model = createCharacterModel(describeCharacter("playable", "bunny"), {
+  rig,
+  coat: { species: "bunny", coatId: "grey" },
+});
+```
+
+Every critter has a first coat of its own, and also `grey`, `pink` and `yellow`; they are
+in [`coats.ts`](src/rules/avatar/coats.ts). Without a `coat`, or with one that does not
+exist, it has its first one. A model keeps its coat, so make a new model to change it.
 
 ### Hats, emotes and effects
 
-A sprite from `createCharacterSprite` has a method for each. Pass a texture from the
-asset loader, or `undefined` to take it off again:
+A model has a method for each. A hat is a small 3D model, taken by its id. An emote and
+an effect are flat pictures: pass a texture from the asset loader. Pass `undefined` to
+take any of them off again:
 
 ```ts
-sprite.setHat(await loader.loadImage("sprites/hats/leaf_crown.png"));
-sprite.setEmote(await loader.loadImage("sprites/emotes/heart.png"));
-sprite.setEffect(await loader.loadImage("sprites/effects/dust_puff.png"), 16);
-sprite.setEmote(undefined);
+model.setHat("leaf_crown");
+model.setEmote(await loader.loadImage("sprites/emotes/heart.png"));
+model.setEffect(await loader.loadImage("sprites/effects/dust_puff.png"), 16);
+model.setEmote(undefined);
 ```
 
-| What   | Where it shows                                                                                 | Size in world pixels          |
-| ------ | ---------------------------------------------------------------------------------------------- | ----------------------------- |
-| Hat    | On the part `head`, and moves with it; a character without that part shows none                | 16 by 16                      |
-| Emote  | Above the character, its top edge 10 world pixels over the highest part; never mirrored        | 8 by 8                        |
-| Effect | Flat on the ground with its middle at the feet, drawn over the parts; `lift` does not raise it | A square of the size you pass |
+| What   | Where it shows                                                                                     | Size in world pixels          |
+| ------ | -------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Hat    | On the bone `head`, and moves with it; a character without that bone shows none                    | That of its model             |
+| Emote  | Above the character, its top edge 10 world pixels over the character and its hat                   | 8 by 8                        |
+| Effect | Flat on the ground with its middle at the feet, drawn over the character; `lift` does not raise it | A square of the size you pass |
 
-What you put on shows from the next `update()`, and what you take off is gone at once.
-The sprite never frees these textures, because characters share them. The game does not
-attach anything yet; the [sprite test page](#the-sprite-test-page) shows hats and
-emotes.
+The model never frees the textures, because characters share them. The game does not
+attach anything yet; the [characters test page](#the-characters-test-page) shows hats
+and emotes.
+
+The two pictures are drawn like the [items on the map](#items-on-the-map), with
+[`spriteGeometry.ts`](src/render/sprites/spriteGeometry.ts) and
+[`spriteMesh.ts`](src/render/sprites/spriteMesh.ts). An emote and an item stand upright,
+and a camera that looks down sees an upright thing too short, so they are stretched
+upwards by 1 / cos(pitch) and show at the height they are drawn at.
 
 ### What a character costs
 
-- **One draw call** while it is in view, however many parts it has. A hat, an emote and
-  an effect cost one more each while they show.
-- **At most 2 MB of texture memory**, for an atlas of at most 1024 by 512 pixels. The
-  fox's is 512 by 512, which is 1 MB. `npm test` fails when a part sheet needs a larger
-  one: make its drawings smaller then.
+**One draw call** while it is in view, and no texture but a tiny one in which three.js
+keeps the places of its bones. A hat, an emote and an effect cost one more draw call each
+while they show.
 
-Two characters of the same kind do not share an atlas: each call of `loadCharacterArt`
-makes one, and the sprite's `dispose()` frees it. Images of hats, emotes and effects
-come on top, once each.
+Its triangles have [a budget for each kind](../docs/ART-BIBLE.md#polygon-budgets), which
+`npm test` checks. Its code counts towards the [bundle size](#bundle-size), but little,
+because characters share the kit: the 11 playable critters after the fox added 3 566 bytes
+[together](../docs/ART-DIRECTION.md#the-bundle-with-more-critters).
 
 ### Adding a character
 
-A **villager** on a map needs no code here. The game shows every villager in the
-map's `objects` layer with the art in `sprites/npcs/<id>`.
-[`docs/CONTENT.md`](../docs/CONTENT.md) lists what else a villager needs.
+Every playable critter, villager, wild critter, enemy and boss in the game's data needs a
+3D model, or `npm test` fails. The game also does not start on a map with a villager that
+has none. [`docs/CONTENT.md`](../docs/CONTENT.md) lists what else each kind needs. For the
+model:
 
-A **playable character** needs its drawing, part sheet, rig and names first; see
-[A playable character](../docs/CONTENT.md#a-playable-character). For v2:
+1. [Describe it](../docs/ART-BIBLE.md#how-3d-characters-are-built) in the file of its kind
+   in [`src/render/models/`](src/render/models): `playable.ts`, `villagers.ts`,
+   `wildCritters.ts`, `enemies.ts` or `bosses.ts`.
+2. List it under its kind in [`roster.ts`](src/render/models/roster.ts).
+3. Correct the number of characters in
+   [`shippedModels.test.ts`](tools/content/shippedModels.test.ts). Add a villager to
+   `villagerIds` in [`roster.test.ts`](src/render/models/roster.test.ts) too. That test
+   finds the other kinds in the data, and checks the colours, the draw call and the
+   triangles of each model.
+4. Look at it on the [characters test page](#the-characters-test-page), which shows
+   everybody in the roster.
 
-1. Add its first coat to `FIRST_COATS` in
-   [`coats.ts`](src/rules/avatar/coats.ts), with the colours that v1 has in
-   `internal/avatar`. Without it, the character keeps the colours it is drawn in,
-   whatever its coat.
-2. If its fur has a shade that is not between the coat's two colours, add that to
-   `EXTRA_SHADES` in [`recolour.ts`](src/rules/avatar/recolour.ts).
-3. Add its id to `RIGS` in [`spritesTest.ts`](src/app/spritesTest.ts), and look at it
-   on the [sprite test page](#the-sprite-test-page), in the other coats too.
+A **playable critter** needs its drawing, part sheet, rig and names first; see
+[A playable character](../docs/CONTENT.md#a-playable-character). Its description needs a
+bone for each part that the rig names. Also add its first coat to `FIRST_COATS` in
+[`coats.ts`](src/rules/avatar/coats.ts), with the colours that v1 has in `internal/avatar`.
+Without it, the critter is orange like the fox, whatever its coat.
 
 The tests find the new rig and part sheet by themselves. In the game, the player's
 critter is always the fox in its first coat so far.
 
-To **show a character** in a scene, load its art and make a sprite of it:
+To **show a character** in the game, make a model of it, with its rig if it has one:
 
 ```ts
-const art = await loadCharacterArt(
-  loader,
-  { rig: "bunny" }, // or { sprite: "enemies/sulky_slime" } without a rig
-  { species: "bunny", coatId: "grey" }, // leave out for the drawn colours
-);
-const sprite = createCharacterSprite(art.character, art.texture, art.atlas);
-scene.add(sprite.object);
+const rig = await loader.loadJson("data/rigs/fox.json");
+const model = createCharacterModel(describeCharacter("playable", "fox"), {
+  rig,
+});
+scene.add(model.object);
 ```
 
-A character without a rig holds still. Call `sprite.update(state, camera)` on every
-frame, after placing the camera; the sprite shows nothing before the first call.
-`CharacterState` in [`characterSprite.ts`](src/render/sprites/characterSprite.ts) says
-what goes into the state. Call `sprite.dispose()` when
+Call `model.update(state)` on every frame, and `model.dispose()` when
 [leaving the map](#leaving-a-map). A character that `createActors` moves also needs its
-sprite in `loadSprites` in `main.ts`, in the same order.
+model in `loadModels` in `main.ts`, in the same order.
+
+`CharacterState` in [`characterModel.ts`](src/render/models/characterModel.ts) says
+what goes into the state.
 
 ## Folder layout
 
@@ -1480,8 +1461,8 @@ sprite in `loadSprites` in `main.ts`, in the same order.
 | `src/rules/`          | The rules of the game, as plain TypeScript that can be tested without a page |
 | `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                    |
 | `src/render/world/`   | The [3D world](#the-3d-world) of a map                                       |
-| `src/render/sprites/` | The flat sprites of the [characters](#how-a-sprite-is-built)                 |
-| `src/render/models/`  | 3D models of characters, only on the [art spike page](#the-art-spike-page)   |
+| `src/render/sprites/` | The flat pictures of items, emotes and effects                               |
+| `src/render/models/`  | The 3D models of the [characters](#characters)                               |
 | `src/ui/`             | [UI layer](#the-ui-layer): HUD, screens, dialogue, joystick, debug overlay   |
 | `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)             |
 | `src/app/`            | The entry point, `main.ts`, which connects the other folders to the page     |
@@ -1524,7 +1505,7 @@ also the slot loading of [`cmd/game/load.go`](../cmd/game/load.go).
 | `session/`             | The quests, items and stickers of one playthrough            |
 | `ui/`                  | The rules of the [HUD](#the-hud) and the screens             |
 | `anim/`                | Part sheets, rigs, and posing a character's parts over time  |
-| `avatar/`              | The coats a critter can have, and recolouring its art        |
+| `avatar/`              | The coats a critter can have                                 |
 | `world/`               | The maps, their walls, and finding the way to a tapped spot  |
 | `save/`                | The [save](#saves) format, the save slots and the autosaver  |
 | `content/`             | The helper that the parsers read fields with                 |
