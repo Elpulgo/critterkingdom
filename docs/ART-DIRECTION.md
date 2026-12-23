@@ -21,7 +21,7 @@ is made in Blender, which was the alternative. The other reasons:
 - The [props](../v2/README.md#props) are made this way, so characters and props get the
   same look and are built with the same tools.
 - It needs no Blender, no export and no texture to convert.
-- A fox made this way exists and walks.
+- A fox made this way exists, and moves like the sprite.
 
 The game itself still shows [sprites](../v2/README.md#characters). The 3D fox is only on
 the page below.
@@ -35,16 +35,17 @@ Run `npm run dev` in `v2/` and open these at the address it prints:
 | ----------------------------------------- | ---------------------------------- | -------------------------------- |
 | All of them, side by side                 | `/art-spike.html`                  | The third slot shows only a text |
 | The sprite, with its outline and shadow   | `/art-spike.html?style=sprite`     | Drawn as in the game             |
-| A low-poly model built from primitives    | `/art-spike.html?style=primitives` | Built, with idle and walk        |
+| A low-poly model built from primitives    | `/art-spike.html?style=primitives` | Built, and moves like the sprite |
 | A low-poly model made in Blender, as glTF | `/art-spike.html?style=gltf`       | Never made, only a text          |
 
 Add `&count=30` after a `?style=` to show 30 foxes, as many as the characters we need.
 
-- **The sprite** is the fox of v1: drawings of its parts, moved in code. It can do more
-  than the 3D spikes: it also has swing, hurt, nap, faces and coats.
+- **The sprite** is the fox of v1: drawings of its parts, moved in code. Unlike
+  the 3D fox, it can also change its coat and wear a hat.
 - **The primitives fox** is `FOX` in [`playable.ts`](../v2/src/render/models/playable.ts):
   balls and cones in flat palette colours, with one bone per part. It has the sprite's
-  proportions and its sizes and speeds for idle and walk. The page shows only the walk.
+  proportions, and it moves by the same rig, `assets/data/rigs/fox.json`: idle, blink,
+  walk, swing, hurt and nap. It has the same faces too. The page shows only the walk.
 - **The Blender fox** was never made, and will not be. Its slot on the page shows only a
   text.
 
@@ -56,20 +57,21 @@ the village. Empty cells have not been measured.
 | Style              | Frame time on the tablet, 1 fox | Frame time on the tablet, 30 foxes | [Download size](#download-size) | [Triangles](#triangles-draw-calls-and-texture-memory) | [Draw calls](#triangles-draw-calls-and-texture-memory) | [Texture memory](#triangles-draw-calls-and-texture-memory) | Hours to make |
 | ------------------ | ------------------------------- | ---------------------------------- | ------------------------------- | ----------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------- | ------------- |
 | Sprite             |                                 |                                    | 47 898 bytes                    | 22                                                    | 1                                                      | 1 048 576 bytes                                            |               |
-| Primitives in code |                                 |                                    | 3 966 bytes                     | 1 484                                                 | 1                                                      | 1 024 bytes                                                |               |
+| Primitives in code |                                 |                                    | 5 278 bytes                     | 1 492                                                 | 1                                                      | 1 024 bytes                                                |               |
 
 What the numbers say so far:
 
 - **Draw calls do not decide it.** Both cost one per character.
 - **The primitives fox hardly needs textures.** Its 1 024 bytes are not a picture but the
   places of its bones, which three.js keeps in a small texture. Its shape takes memory
-  instead: 284 928 bytes, about a quarter of what the sprite's texture takes.
+  instead: 303 096 bytes, about 30 % of what the sprite's texture takes.
 - **The primitives fox has far more triangles.** Whether 30 of them are too many for the
   tablet is what the empty cells have to tell.
 - **The primitives fox counts towards the [bundle size](../v2/README.md#bundle-size)**,
-  because it is code, and the sprite's drawings do not. 30 times 3 966 bytes is about
-  119 kB, and only about 77 kB of that budget is left. The real growth will be smaller,
-  because characters can share much of that code. Measure it again with the second one.
+  because it is code, and the sprite's drawings do not. 30 times 4 918 bytes, its size
+  without the rig, is about 148 kB, and only about 77 kB of that budget is left. The real
+  growth will be smaller, because characters can share much of that code. Measure it again
+  with the second one.
 
 ### How to measure on the tablet
 
@@ -107,9 +109,9 @@ share is not counted.
     gzip -9nc data/rigs/fox.json) | wc -c
   ```
 
-- **The primitives fox** is what it adds to the game's JavaScript. Run
-  `npm run build && npm run size`, add these lines at the end of `src/app/main.ts`, and run
-  it again. It went from 173 398 to 177 364 bytes. Take the lines out afterwards.
+- **The primitives fox** is its rig, 360 bytes, and what it adds to the game's JavaScript,
+  4 918 bytes. For the second number, run `npm run build && npm run size`, add these lines
+  at the end of `src/app/main.ts`, and run it again. It went from 173 398 to 178 316 bytes. Take the lines out afterwards.
 
   ```ts
   import { createCharacterModel } from "../render/models/characterModel";
@@ -165,7 +167,8 @@ const art = await loadCharacterArt(
   { rig: "fox" },
 );
 const sprite = createCharacterSprite(art.character, art.texture, art.atlas);
-const { mesh } = createCharacterModel(FOX);
+const rig = JSON.parse(file("data/rigs/fox.json"));
+const { mesh } = createCharacterModel(FOX, { rig });
 const state = { position: { x: 0, y: 0, z: 0 }, facing: "down", walking: true };
 sprite.update(
   { ...state, face: "default", lift: 0, dtSeconds: 0 },
@@ -187,7 +190,8 @@ function report(name, object, texture) {
 }
 report("sprite", sprite.object, art.texture);
 report("primitives", mesh, mesh.skeleton.boneTexture);
-const shape = Object.values(mesh.geometry.attributes);
+const { attributes, index } = mesh.geometry;
+const shape = [...Object.values(attributes), index];
 console.log({
   shapeBytes: shape.reduce((sum, { array }) => sum + array.byteLength, 0),
 });

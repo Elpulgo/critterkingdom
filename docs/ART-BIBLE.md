@@ -279,7 +279,7 @@ things from [Contrast](#contrast) do that:
 
 | Model | Triangles, at most | Built so far |
 |---|---|---|
-| Playable critter or villager | 1 500 | The fox: 1 484, with its ground shadow |
+| Playable critter or villager | 1 500 | The fox: 1 492, with its ground shadow |
 | Small critter or enemy | 800 | None |
 | Boss | 2 500 | None |
 | Prop | 500 | The largest, `big_tree`: 348 |
@@ -311,9 +311,13 @@ far. Its parts come from [`kit.ts`](../v2/src/render/models/kit.ts), and
    part that moves.
 2. Merge the parts and the ground shadow into one `SkinnedMesh`, with a
    `MeshLambertMaterial` that has `flatShading` on.
-3. Move the bones in code, with the sizes and periods of the character's rig in
-   `assets/data/rigs/`. The fox can stand and walk. How a 3D character swings, gets
-   hurt, naps, blinks or changes its coat has not been worked out yet.
+3. Move the bones by the character's rig in `assets/data/rigs/`, the same one that
+   moves its sprite. That gives idle, walk, swing, hurt and nap, and a blink in idle.
+   The description needs a bone for each part that the rig names. A motion that names
+   the head and an ear turns only the head, because the ear hangs on it.
+
+A face shows or hides pieces: `eyes` and `eyes_happy` are two bones, and only one of
+them shows. How a 3D character changes its coat has not been worked out yet.
 
 ### How 3D props are built
 
