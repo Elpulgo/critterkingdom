@@ -14,7 +14,7 @@ import {
   type Texture,
   Vector3,
 } from "three";
-import { Animator } from "../../rules/anim/animator";
+import { type ActionName, Animator } from "../../rules/anim/animator";
 import {
   type Animation,
   type Character,
@@ -27,12 +27,10 @@ import { Layout } from "../../rules/anim/layout";
 import { BLINK_CLOSED_SCALE_Y } from "../../rules/anim/motion";
 import { type PartPose, WORLD_PIXELS_PER_UNIT } from "../../rules/anim/pose";
 import { coatOf } from "../../rules/avatar/coats";
-import { dir } from "../../rules/entity/facing";
+import { dir, type Facing } from "../../rules/entity/facing";
 import { Rect, Vec } from "../../rules/geom/geom";
 import type { WorldPoint } from "../../rules/world/space";
 import { PALETTE, type PaletteColor } from "../palette";
-import type { CoatChoice } from "../sprites/atlas";
-import type { CharacterState } from "../sprites/characterSprite";
 import { createHat, type Hat, HAT_BONE } from "./hats";
 import { type CoatColors, mergePieces, type Piece, type Triple } from "./kit";
 import { createEffect, createEmote } from "./pictures";
@@ -86,6 +84,12 @@ export interface CharacterDescription {
   pieces(): Piece[];
 }
 
+/** Which colours a playable critter has; see coatOf. */
+export interface CoatChoice {
+  readonly species: string;
+  readonly coatId: string;
+}
+
 export interface CharacterModelOptions {
   /**
    * The coat of a playable critter; its first one if left out, or if the species
@@ -98,6 +102,21 @@ export interface CharacterModelOptions {
    * none.
    */
   readonly rig?: unknown;
+}
+
+/** What a character does and shows at one moment. */
+export interface CharacterState {
+  /** Where the feet are, or the ground below them when the character is lifted. */
+  readonly position: WorldPoint;
+  readonly facing: Facing;
+  readonly walking: boolean;
+  /** What plays on top of idle and walk, and how many seconds into it. */
+  readonly action?: { readonly name: ActionName; readonly seconds: number };
+  readonly face: Face;
+  /** How high the character is above the ground, in world pixels. */
+  readonly lift: number;
+  /** How far the animations advance; 0 for a frame without a new tick. */
+  readonly dtSeconds: number;
 }
 
 export interface CharacterModel {
@@ -200,8 +219,8 @@ export function createCharacterModel(
   const mesh = new SkinnedMesh(geometry, material);
   mesh.name = description.id;
   mesh.receiveShadow = true;
-  // three.js sorts by the middle of this sphere. At the feet, where a sprite has
-  // its own, models and sprites cover each other in the right order.
+  // three.js sorts by the middle of this sphere. At the feet, where an item's
+  // picture has its own, characters and items cover each other in the right order.
   mesh.boundingSphere = new Sphere(new Vector3(), BOUNDS_RADIUS);
 
   const allBones = [...bones.values()].map(({ bone }) => bone);

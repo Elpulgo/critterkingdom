@@ -2,9 +2,12 @@ import { readFileSync } from "node:fs";
 import { Box3, Color, Mesh, type Object3D, Texture, Vector3 } from "three";
 import { expect, it } from "vitest";
 import { PALETTE } from "../palette";
-import type { CharacterState } from "../sprites/characterSprite";
 import { PLAYABLE_CRITTER_TRIANGLE_BUDGET } from "./budgets";
-import { type CharacterModel, createCharacterModel } from "./characterModel";
+import {
+  type CharacterModel,
+  type CharacterState,
+  createCharacterModel,
+} from "./characterModel";
 import { SULKY_SLIME } from "./enemies";
 import { ball, piece } from "./kit";
 import { FOX } from "./playable";

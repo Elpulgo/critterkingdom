@@ -1,5 +1,5 @@
+import type { CharacterState } from "../render/models/characterModel";
 import { type CharacterKind, ROSTER } from "../render/models/roster";
-import type { CharacterState } from "../render/sprites/characterSprite";
 import type { ActionName } from "../rules/anim/animator";
 import type { Face } from "../rules/anim/face";
 import { SHARED_COATS } from "../rules/avatar/coats";

@@ -2,13 +2,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import { Color, Mesh, Vector3 } from "three";
 import { expect, it } from "vitest";
 import { PALETTE } from "../palette";
-import type { CharacterState } from "../sprites/characterSprite";
 import {
   BOSS_TRIANGLE_BUDGET,
   PLAYABLE_CRITTER_TRIANGLE_BUDGET,
   SMALL_CHARACTER_TRIANGLE_BUDGET,
 } from "./budgets";
-import { type CharacterModel, createCharacterModel } from "./characterModel";
+import {
+  type CharacterModel,
+  type CharacterState,
+  createCharacterModel,
+} from "./characterModel";
 import { type CharacterKind, describeCharacter } from "./roster";
 
 const rigs = new URL("../../../../assets/data/rigs/", import.meta.url);
