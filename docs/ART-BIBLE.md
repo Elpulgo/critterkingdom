@@ -6,8 +6,8 @@ enemy or a UI piece. For 2D art, keep the palette and the style sheet open next
 to Inkscape while you work.
 
 **2D or 3D?** The 2D art is all the art of v1, and in [v2](../v2/README.md) the
-UI, the items and, for now, the characters. The 3D models of v2 have their own
-section, [3D art for v2](#3d-art-for-v2), which also says which of the other
+UI, the items, the portraits, the stickers, the emotes and the effects. The 3D
+models of v2, which are its characters, hats and props, have their own section, [3D art for v2](#3d-art-for-v2), which also says which of the other
 rules hold for them. Everything outside that section is written for 2D art.
 
 ## Mood
@@ -216,9 +216,9 @@ frame-by-frame sprite sheets:
 
 ## 3D art for v2
 
-[v2](../v2/README.md) shows the world in 3D. Its props are 3D models, and so are the
-fox and the villagers. [ART-DIRECTION.md](ART-DIRECTION.md) has that decision, the
-three spikes behind it and what is still to be measured.
+[v2](../v2/README.md) shows the world in 3D. Its props are 3D models, and so are all its
+characters and their hats. [ART-DIRECTION.md](ART-DIRECTION.md) has that decision and the
+numbers behind it.
 
 Every model is built in code, from primitives. No model is made in Blender or another
 3D program.
@@ -276,21 +276,21 @@ things from [Contrast](#contrast) do that:
 
 ### Polygon budgets
 
-| Model | Triangles, at most | Built so far |
+| Model | Triangles, at most | The largest so far |
 |---|---|---|
-| Playable critter or villager | 1 500 | All 12 playable critters: 1 324 to 1 500. All 5 villagers: 1 450 to 1 491. Both with their ground shadow |
-| Small critter or enemy | 800 | All 15 wild critters: 708 to 799. All 5 enemies: 550 to 762. Both with their ground shadow |
-| Boss | 2 500 | All 4 bosses: 1 624 to 2 208, with their ground shadow |
-| Hat | 150 | `glow_hat`: 126. `grandmas_hat`: 143. `leaf_crown`: 148. On top of what its wearer has |
-| Prop | 500 | The largest, `big_tree`: 348 |
+| Playable critter or villager | 1 500 | Playable critter: `hedgehog`, 1 500. Villager: `mayor_owl`, 1 491 |
+| Wild critter or enemy | 800 | Wild critter: `raccoon`, 799. Enemy: `thistle_beast`, 762 |
+| Boss | 2 500 | `cranky_crab`, 2 208 |
+| Hat, on top of what its wearer has | 150 | `leaf_crown`, 148 |
+| Prop | 500 | `big_tree`, 348 |
 
-These are starting values, because nobody has measured them on the tablet yet.
-Tighten them after that. Those of the characters and the hats are also in
-[`budgets.ts`](../v2/src/render/models/budgets.ts): change both together.
-`npm test` in `v2/` checks the playable critters and the villagers against the first one,
-the wild critters and the enemies against the second, the bosses against the third, and
-the hats against the fourth.
-Nothing checks the props yet.
+The numbers of the characters include their ground shadow. The budgets of the characters
+and the hats are also in [`budgets.ts`](../v2/src/render/models/budgets.ts): change both
+together. `npm test` in `v2/` checks every character and every hat against them. Nothing
+checks the props yet.
+
+The budgets are starting values. The game holds 60 FPS on the tablet with the characters
+it shows so far, the fox and the villagers.
 
 A character is also **one mesh with one material**, so that it costs one draw call.
 It has one bone for each part that moves, and each corner of a face follows one bone.
@@ -305,47 +305,61 @@ A hat, an emote and an effect each cost one more draw call while they show.
 **From primitives in code, like the props.** This is settled;
 [ART-DIRECTION.md](ART-DIRECTION.md#the-decision) says when and why.
 
-Follow the critters in [`playable.ts`](../v2/src/render/models/playable.ts), the villagers
-in [`villagers.ts`](../v2/src/render/models/villagers.ts), the wild critters in
-[`wildCritters.ts`](../v2/src/render/models/wildCritters.ts), the enemies in
-[`enemies.ts`](../v2/src/render/models/enemies.ts), or the bosses in
-[`bosses.ts`](../v2/src/render/models/bosses.ts). Their parts come from
-[`kit.ts`](../v2/src/render/models/kit.ts). The round body, the head and the bones that
-most playable critters and villagers share come from
-[`critter.ts`](../v2/src/render/models/critter.ts), and the bones and motions of wild
-critters, enemies and bosses from [`unrigged.ts`](../v2/src/render/models/unrigged.ts).
-[`roster.ts`](../v2/src/render/models/roster.ts) lists every character that has a model.
-`npm test` checks that these are exactly the characters in the game's data.
-[`characterModel.ts`](../v2/src/render/models/characterModel.ts) does steps 2 and 3:
+A character is a **description**: its bones, and its pieces with their colours. Most
+pieces come from a **kit** of parts that all characters share. The files are in
+[`v2/src/render/models/`](../v2/src/render/models):
 
-1. Build each part from primitives in one palette colour, or in one of the coat's two
-   (see below). Use the part names of the 2D drawing (`body`, `head`, `ear_left`, `tail`
-   and so on), and one bone for each part that moves.
-2. Merge the parts and the ground shadow into one `SkinnedMesh`, with a
-   `MeshLambertMaterial` that has `flatShading` on.
-3. Move the bones by the character's rig in `assets/data/rigs/`, the same one that
-   moves its sprite. That gives idle, walk, swing, hurt and nap, and a blink in idle.
-   The description needs a bone for each part that the rig names. A motion that names
-   the head and an ear turns only the head, because the ear hangs on it.
-   A character without a rig, which is anyone but a playable critter, has its idle and its
-   walk under `motions` in its description instead.
+| File | What it holds |
+|---|---|
+| [`playable.ts`](../v2/src/render/models/playable.ts), [`villagers.ts`](../v2/src/render/models/villagers.ts), [`wildCritters.ts`](../v2/src/render/models/wildCritters.ts), [`enemies.ts`](../v2/src/render/models/enemies.ts), [`bosses.ts`](../v2/src/render/models/bosses.ts) | The descriptions, one file for each kind |
+| [`kit.ts`](../v2/src/render/models/kit.ts) | The kit: balls, drops, cones and tubes, and ears, tails, eyes with the white dot, mouths, cheeks, feet and the ground shadow |
+| [`critter.ts`](../v2/src/render/models/critter.ts) | What most playable critters and villagers share: the bones, the round body, the head and the muzzle |
+| [`unrigged.ts`](../v2/src/render/models/unrigged.ts) | What wild critters, enemies and bosses share: the bones and the motions, and wings, feelers and spots |
+| [`roster.ts`](../v2/src/render/models/roster.ts) | The list of every character. `npm test` checks that these are exactly the characters in the game's data |
+| [`characterModel.ts`](../v2/src/render/models/characterModel.ts) | Makes a model from a description, and moves it |
 
-A face shows or hides pieces: `eyes` and `eyes_happy` are two bones, and only one of
-them shows. An enemy or a boss also has `mouth` with its pout, `mouth_happy` with a smile
-for its happy face, and `brows` that show on its usual face only. Tip a hat or a cap to
-the back, so that the high camera sees the face below it.
+To describe a character:
 
-A playable critter's fur takes its colours from the **coat**. In the description, give such
-a piece the colour `"fur"`, which becomes the coat's fill, or `"furDetail"`, which becomes
-its darker outline colour, as on the fox's feet. A doll's coat is her outfit. The coats are in
-[`coats.ts`](../v2/src/rules/avatar/coats.ts). All other pieces have a colour from `PALETTE`
-and keep it in every coat: the belly, the face, the inside of the ears and the markings.
+1. **Start from one of the same kind**, and use the kit before you make a new shape. Code
+   that characters share also keeps the game's download small.
+2. **Give it a bone for each part that moves**, with the part names of the 2D drawing:
+   `body`, `head`, `ear_left`, `tail` and so on. Left is the viewer's left when the
+   character faces down. A bone can hang on another: the ears and the eyes hang on the
+   head, and move with it.
+3. **Build its pieces**, each on one bone and in one colour, with `groundShadow` first. They
+   may reach a little below the ground, where they are cut off flat.
+4. **List it in `roster.ts`.** The README of v2 has
+   [the other steps](../v2/README.md#adding-a-character).
 
-The **hats** are in [`hats.ts`](../v2/src/render/models/hats.ts), by their id in
+`characterModel.ts` merges the pieces into one `SkinnedMesh`, with a `MeshLambertMaterial`
+that has `flatShading` on.
+
+**Motions.** A playable critter moves by its rig in `assets/data/rigs/`, the same one that
+moves its drawing in v1, so it needs a bone for each part that the rig names. All rigs have
+idle, with a blink, and walk. So far only the fox's rig also has swing, hurt and nap. The
+other characters have no rig, and have their idle and walk under `motions` in their
+description. A motion that names the head and an ear turns only the head, because the ear
+hangs on it.
+
+**Faces** show or hide bones. `eyes` and `eyes_happy` are two bones, and only one of them
+shows. The closed face presses `eyes` flat. An enemy or a boss also has `mouth` with its
+pout, `mouth_happy` with a smile for its happy face, and `brows` that show on its usual
+face only.
+
+**Coats.** A playable critter's fur takes its colours from the coat. Give such a piece the
+colour `"fur"`, which becomes the coat's fill, or `"furDetail"`, which becomes its darker
+outline colour, as on the fox's feet. A doll's coat is her outfit. The coats are in
+[`coats.ts`](../v2/src/rules/avatar/coats.ts). All other pieces have a colour from
+`PALETTE` and keep it in every coat: the belly, the face, the inside of the ears and the
+markings.
+
+**Hats** are in [`hats.ts`](../v2/src/render/models/hats.ts), by their id in
 `assets/data/items.json`. Each is a mesh of its own that hangs on the `head` bone, so it
 moves with the head. It sits a little below the top of the head. When it does not fit
 there, because of thick hair or a pointed head, give the description of the character a
-`hatAt`. **Emotes and effects** are not models: they stay the flat 2D drawings from
+`hatAt`. Tip a hat or a cap to the back, so that the high camera sees the face below it.
+
+**Emotes and effects** are not models: they stay the flat 2D drawings from
 `assets/sprites/`. An emote floats above the character and its hat, and an effect lies on
 the ground at the feet.
 
