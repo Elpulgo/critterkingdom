@@ -4,6 +4,7 @@ import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera, type FollowCamera } from "../render/followCamera";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
+import { supportsWebGL } from "../render/webglSupport";
 import type { WildModelState } from "../render/world/wildModels";
 import { type Drop, parsePotDrops } from "../rules/combat/drops";
 import { type EnemyDef, parseEnemies } from "../rules/combat/enemies";
@@ -35,7 +36,8 @@ import { createFadeView } from "../ui/fadeView";
 import { createHud, type HudState } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
-import { createScreens } from "../ui/screens";
+import { createPart } from "../ui/parts";
+import { createScreens, type GameScreen } from "../ui/screens";
 import { createSnackView } from "../ui/snackView";
 import { createStartScreen } from "../ui/startScreen";
 import { createStickerBookView } from "../ui/stickerBookView";
@@ -63,8 +65,10 @@ import { guideArrow, guideTarget } from "./guideArrow";
 import { guardCanvas } from "./input/gestures";
 import { createInput } from "./input/input";
 import { loadItemCatalog } from "./itemCatalog";
+import { createLoadProgress } from "./loadProgress";
 import { createPauseController } from "./pause";
 import { pickAt } from "./pick";
+import { registerServiceWorker } from "./registerServiceWorker";
 import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
 import { sessionFight } from "./sessionFight";
@@ -108,8 +112,35 @@ try {
   const loader = await createBrowserLoader();
   applyTheme(overlay.root, loader.url);
   void loadUiFont(loader.url);
-  // Before everything else, because the start button has a text.
+  // Before everything else, because every screen below has a text.
   use(await loadCatalog(loader, settings.lang));
+  if (supportsWebGL()) {
+    await loadGame(loader, settings);
+  } else {
+    screens.show(createNoWebGLScreen());
+  }
+} catch (error) {
+  screens.hide();
+  showError(error);
+}
+
+/** Says, in the player's language, that this browser cannot draw the game. */
+function createNoWebGLScreen(): GameScreen {
+  const text = createPart("no-webgl-text panel");
+  text.textContent = t("ui.error.no_webgl");
+  const element = createPart("no-webgl", text);
+  element.setAttribute("role", "alert");
+  return { element };
+}
+
+/**
+ * Shows the start screen, and loads everything that the game needs before the
+ * player can start it there.
+ */
+async function loadGame(
+  loader: AssetLoader<Texture, unknown>,
+  settings: Settings,
+) {
   const startScreen = createStartScreen({
     label: t("ui.title.continue"),
     // Uses what is loaded below: the button cannot be pressed before setReady.
@@ -135,6 +166,22 @@ try {
     },
   });
   screens.show(startScreen);
+
+  const progress = createLoadProgress(startScreen.setProgress);
+  // As one batch, for the progress. The loads below get these files from the
+  // loader's cache.
+  await loader.loadAll(
+    [
+      ...loader.list("data/strings"),
+      ...loader.list("data/quests"),
+      ...loader.list("data/dialogue"),
+      "data/items.json",
+      "critters.json",
+      "data/pots.json",
+      "data/enemies.json",
+    ],
+    progress.content,
+  );
 
   // Of the whole game, not only of the first map, and before the slot is
   // opened: whether its session can be played on depends on them.
@@ -169,12 +216,16 @@ try {
     itemCatalog,
     potDrops,
     enemies,
+    progress.firstMap,
   );
   startScreen.setReady();
   startTimer.ready(performance.now());
-} catch (error) {
-  screens.hide();
-  showError(error);
+  // Only now, because the worker downloads the whole game, which would slow
+  // down the loading of the first map.
+  void registerServiceWorker(navigator, {
+    enabled: import.meta.env.PROD,
+    baseUrl: import.meta.env.BASE_URL,
+  });
 }
 
 function showError(error: unknown) {

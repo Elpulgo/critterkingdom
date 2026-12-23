@@ -7,6 +7,10 @@
 const CACHE = 'critter-kingdom-v2';
 const CACHE_PREFIX = 'critter-kingdom-';
 
+// The other version of the game, which has a service worker and a cache of its
+// own. This worker covers its folder too, but must leave it alone.
+const V2_FOLDER = new URL('v2/', self.location.href).href;
+
 // Every file of the bundle, relative to this script. Keep one plain string
 // per line: pwa_test.go reads this list. `./` stands for the page, because
 // wasmserve answers index.html with a page of its own.
@@ -85,6 +89,9 @@ async function fromCache(request) {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) {
+    return;
+  }
+  if (request.url.startsWith(V2_FOLDER)) {
     return;
   }
 

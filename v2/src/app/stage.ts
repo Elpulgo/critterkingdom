@@ -1,5 +1,5 @@
 import type { Scene, Texture } from "three";
-import type { AssetLoader } from "../assets/loader";
+import type { AssetLoader, ProgressCallback } from "../assets/loader";
 import {
   type CharacterModel,
   createCharacterModel,
@@ -63,10 +63,10 @@ export interface Stage {
 /**
  * Loads the map with this name and builds what it is drawn with, with pictures
  * for what the pots can leave and what its enemies, by their definitions, can
- * drop. Rejects when a file cannot be loaded and, naming
- * the character, when the map has a villager or an enemy without a model. A
- * villager without a dialogue and a prop without a model only give a warning in
- * the console.
+ * drop. Rejects when a file cannot be loaded and, naming the character, when the
+ * map has a villager or an enemy without a model. A villager without a dialogue
+ * and a prop without a model only give a warning in the console. Progress covers
+ * the map and its music, not the models and the pictures.
  */
 export async function loadStage(
   loader: AssetLoader<Texture, unknown>,
@@ -74,8 +74,9 @@ export async function loadStage(
   itemCatalog: ItemCatalog,
   potDrops: readonly Drop[],
   definitions: readonly EnemyDef[],
+  onProgress?: ProgressCallback,
 ): Promise<Stage> {
-  const map = parseMap((await loader.loadMap(mapName)).map);
+  const map = parseMap((await loader.loadMap(mapName, onProgress)).map);
   const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
   const [rig, itemSprites, effects, sparkle, heart] = await Promise.all([
     loader.loadJson("data/rigs/fox.json"),
