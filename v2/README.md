@@ -1,22 +1,21 @@
 # Critter Kingdom v2
 
 A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
-[three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). For
-now the game opens with one [start button](#the-start-button), and no title screen.
-After the press it shows a map as a lit [3D world](#the-3d-world), with
-[the fox and the map's villagers](#characters) in it and a [HUD](#the-ui-layer)
-over it. You [walk around](#controls) as the fox, [travel](#travel) to other maps and
-[talk](#talking) to the villagers, who wander about by themselves. Four
+[three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). For now the
+game opens with one [start button](#the-start-button), and no title screen. After the
+press it shows a map as a lit [3D world](#the-3d-world), with
+[the fox and the map's villagers and enemies](#characters) in it and a
+[HUD](#the-ui-layer) over it. You [walk around](#controls) as the fox, [travel](#travel)
+to other maps and [talk](#talking) to the villagers, who wander about by themselves. Four
 [quests](#quests) can be played from beginning to end. You pick up items, lift
 [pots](#pots), [fight](#fights) grumpy enemies with a stick, and wear and use what is in
 your [backpack](#the-backpack). The game [saves](#saves) on the way, and continues from
-there when you open it again.
-Four pages for developers stand beside the game: the [test page](#the-test-page) shows
-the asset loader at work, the [memory test page](#the-memory-test-page) checks that
-leaving a map frees its GPU memory, the
-[characters test page](#the-characters-test-page) shows every character and every
-animation, and the [art spike page](#the-art-spike-page) shows what many characters
-cost in the 3D world.
+there when you open it again. Four pages for developers stand beside the game: the
+[test page](#the-test-page) shows the asset loader at work, the
+[memory test page](#the-memory-test-page) checks that leaving a map frees its GPU memory,
+the [characters test page](#the-characters-test-page) shows every character and every
+animation, and the [art spike page](#the-art-spike-page) shows what many characters cost
+in the 3D world.
 
 This is the slice that decides whether the rest of the game is ported to 3D.
 [`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says how to measure it on a tablet, and has
@@ -277,9 +276,10 @@ for the first map and again on every arrival, also when the track stays the same
 | [`src/app/actors.ts`](src/app/actors.ts)                           | Puts the fox on the spawn, or next to it when that is blocked                 |
 | [`src/app/main.ts`](src/app/main.ts)                               | Connects them: runs `travel.update()` on every tick, after the actors         |
 
-What is made anew for each map is a `Visit` in `main.ts`: the stage, the fox and the
-villagers, the items, the camera and the place of the [guide arrow](#the-guide-arrow). The
-session, the saving, the renderer, the input and the UI last for the whole game.
+What is made anew for each map is a `Visit` in `main.ts`: the stage, the fox, the
+villagers and the enemies, the items, the camera and the place of the
+[guide arrow](#the-guide-arrow). The session, the petals, the saving, the renderer, the
+input and the UI last for the whole game.
 
 [`travelPlay.test.ts`](src/app/travelPlay.test.ts) walks from the village into the house
 and out to the meadow with the real map and data files, and checks the save on the way. It
@@ -525,7 +525,8 @@ head and the next paw throws it. Here a lifted pot just disappears.
 
 Some maps have grumpy enemies. Nobody dies: a defeated enemy cheers up and runs off, and a
 critter without petals takes a nap. The rules come from v1. A fight stands still while
-[a screen is open](#while-a-screen-is-open) and during [travel](#travel).
+[a screen is open](#while-a-screen-is-open) and while the fox is
+[leaving the map](#travel).
 
 To try a fight, open `?map=testroom`, which has a slime, a thistle beast, a mushroom and a
 Big Petal, or walk to the meadow. There are enemies in the woods and the glow cave too.
@@ -1509,11 +1510,11 @@ a string table, any dialogue, any quest, `items.json`, `pots.json` or `enemies.j
 broken or cannot be loaded, or when a dialogue names a quest without a file. Only a
 villager without any dialogue file is let through, and has nothing to say.
 
-When the game cannot show the map it opens on or its characters, or cannot load the
-items, the quests or what the villagers say, in either mode, the page shows the error's
-message instead, and the console logs the error. When it cannot show a map that the player
-travels to, the message shows on top of the covered picture, and the game does not go on
-until the page is reloaded.
+When the game cannot show the map it opens on or its characters, or cannot load the items,
+the enemies, the quests or what the villagers say, in either mode, the page shows the
+error's message instead, and the console logs the error. When it cannot show a map that
+the player travels to, the message shows on top of the covered picture, and the game does
+not go on until the page is reloaded.
 
 ### The test page
 
