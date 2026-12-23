@@ -12,6 +12,7 @@ import { Rect, Vec } from "../rules/geom/geom";
 import type { Rng } from "../rules/random";
 import type { GameClock } from "../rules/tick";
 import type { Grid } from "../rules/world/collision";
+import { centreOf } from "../rules/world/markerObject";
 import type { GameMap } from "../rules/world/tilemap";
 import { walkableArea } from "../rules/world/walls";
 
@@ -75,8 +76,12 @@ export interface FightOptions {
 export interface Fight {
   /** In the order of the map; a defeated one stays until it has run off. */
   readonly enemies: readonly Enemy[];
-  /** What defeated enemies left, in the order it fell. */
+  /** The object id of the map's marker that an enemy of the fight stands for. */
+  markerOf(enemy: Enemy): number;
+  /** What defeated enemies left and nobody has taken, in the order it fell. */
   readonly drops: readonly GroundDrop[];
+  /** Takes the drop off the ground. */
+  take(drop: GroundDrop): void;
   readonly effects: Effects;
   /** The sparkles in flight, in the order they were shot. */
   readonly shots: readonly SparkleShot[];
@@ -148,7 +153,8 @@ export function createFight(
   const area = walkableArea(map);
   const mapBounds = new Rect(new Vec(0, 0), new Vec(map.cols, map.rows));
   const effects = new Effects();
-  const drops: GroundDrop[] = [];
+  let drops: GroundDrop[] = [];
+  const markers = new WeakMap<Enemy, number>();
   let enemies = spawnEnemies();
   /** Undefined when no swing can hit. */
   let swing: Swing | undefined;
@@ -173,6 +179,7 @@ export function createFight(
       }
       const enemy = new Enemy(forPreset(def, preset), pos, clock.now, onDefeat);
       enemy.walls = walls;
+      markers.set(enemy, objectId);
       spawned.push(enemy);
     }
     return spawned;
@@ -200,9 +207,9 @@ export function createFight(
       return false;
     }
     holdFor = HOLD_SECONDS;
-    effects.add("pop", middle(enemy.hurtBox()));
+    effects.add("pop", centreOf(enemy.hurtBox()));
     if (enemy.defeated()) {
-      effects.add("poof", middle(enemy.box()));
+      effects.add("poof", centreOf(enemy.box()));
       for (const itemId of rollDrops(enemy.def.drops, rng)) {
         drops.push({ itemId, pos: enemy.pos });
       }
@@ -225,7 +232,7 @@ export function createFight(
         return touched !== undefined;
       });
       if (shot.done && !landed) {
-        effects.add("pop", middle(shot.box()));
+        effects.add("pop", centreOf(shot.box()));
       }
     }
     flights = flights.filter(({ shot }) => !shot.done);
@@ -236,7 +243,7 @@ export function createFight(
     const body = player.hurtBox();
     for (const hazard of enemy.hazards()) {
       if (overlap(hazard, body) && health.hit(enemy.def.damage)) {
-        effects.add("pop", middle(body));
+        effects.add("pop", centreOf(body));
       }
     }
   }
@@ -245,7 +252,7 @@ export function createFight(
   function touchCheckpoint() {
     const touched = map.checkpoints.find((rect) => rect.contains(player.pos));
     if (touched) {
-      wakePoint = middle(touched);
+      wakePoint = centreOf(touched);
     }
   }
 
@@ -278,7 +285,19 @@ export function createFight(
     get enemies() {
       return enemies;
     },
-    drops,
+    markerOf(enemy) {
+      const objectId = markers.get(enemy);
+      if (objectId === undefined) {
+        throw new Error(`"${enemy.def.id}" is no enemy of this fight`);
+      }
+      return objectId;
+    },
+    get drops() {
+      return drops;
+    },
+    take(drop) {
+      drops = drops.filter((lying) => lying !== drop);
+    },
     effects,
     get shots() {
       return flights.map(({ shot }) => shot);
@@ -330,8 +349,4 @@ export function createFight(
       regrowth.update(dtSeconds, fighting());
     },
   };
-}
-
-function middle({ min, max }: Rect): Vec {
-  return min.add(max).scale(0.5);
 }
