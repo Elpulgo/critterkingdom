@@ -1574,7 +1574,7 @@ primitives and moved as in v1. Each turns to the way it faces. The art bible tel
 | ------------------------------------------- | ------------------------------------------------------------------ |
 | [`src/rules/entity/`](src/rules/entity)     | Where a character is and which way it faces                        |
 | [`src/rules/anim/`](src/rules/anim)         | Where each part is at a moment, from the character's bones and rig |
-| [`src/rules/avatar/`](src/rules/avatar)     | The coats of the playable critters                                 |
+| [`src/rules/avatar/`](src/rules/avatar)     | The playable species, their coats and their names                  |
 | [`src/render/models/`](src/render/models)   | The 3D models, with every character by kind and id in `roster.ts`  |
 | [`src/render/sprites/`](src/render/sprites) | The flat pictures of items, emotes and effects                     |
 | [`src/app/`](src/app)                       | `actors.ts` moves the characters on a map                          |
@@ -1720,9 +1720,10 @@ that has none, and stops when the player travels to one.
 
 A **playable critter** needs its drawing, part sheet, rig and names first; see
 [A playable character](../docs/CONTENT.md#a-playable-character). Its description needs a
-bone for each part that the rig names. Also add its first coat to `FIRST_COATS` in
+bone for each part that the rig names. Also add its id to `SPECIES` in
+[`avatar.ts`](src/rules/avatar/avatar.ts), and its first coat to `FIRST_COATS` in
 [`coats.ts`](src/rules/avatar/coats.ts), with the colours that v1 has in `internal/avatar`.
-Without it, the critter is orange like the fox, whatever its coat.
+Without the coat, the critter is orange like the fox, whatever its coat.
 
 The tests find the new rig and part sheet by themselves. In the game, the player's
 critter is always the fox in its first coat so far.
@@ -1795,7 +1796,7 @@ also the slot loading of [`cmd/game/load.go`](../cmd/game/load.go).
 | `session/`             | The state of one playthrough, and what is saved of it                                   |
 | `ui/`                  | The rules of the [HUD](#the-hud) and the screens, such as the [backpack](#the-backpack) |
 | `anim/`                | Part sheets, rigs, and posing a character's parts over time                             |
-| `avatar/`              | The coats a critter can have                                                            |
+| `avatar/`              | The playable species, the coats and preset names on offer, and the typed name rule      |
 | `world/`               | The maps, their walls and [pots](#pots), tapped routes, and `transition.ts`: the fade   |
 | `save/`                | The [save](#saves) format, the save slots and the autosaver                             |
 | `content/`             | The helper that the parsers read fields with                                            |

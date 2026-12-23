@@ -41,6 +41,14 @@ const FIRST_COATS: ReadonlyMap<string, Coat> = new Map([
 ]);
 
 /**
+ * The coats a child can pick for a species, its own first. An unknown species
+ * gets the fox's.
+ */
+export function coatsOf(species: string): readonly Coat[] {
+  return [FIRST_COATS.get(species) ?? FOX_ORANGE, ...SHARED_COATS];
+}
+
+/**
  * The species' coat with the given id. An unknown coat gives the species' first
  * coat and an unknown species the fox's first coat, so a save from an older or
  * newer game still draws a critter.
