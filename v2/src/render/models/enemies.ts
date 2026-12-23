@@ -5,13 +5,13 @@
 import { PALETTE } from "../palette";
 import {
   ball,
+  bothSides,
   brows,
   cheeks,
   dome,
   eyes,
   groundShadow,
   grumpyMouth,
-  bothSides,
   piece,
   placed,
   star,
