@@ -7,7 +7,6 @@ import {
   createCharacterModel,
 } from "../render/models/characterModel";
 import { describeCharacter } from "../render/models/roster";
-import { pointerRay } from "../render/pointerRay";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
 import {
@@ -30,7 +29,6 @@ import {
   trackerRows,
 } from "../rules/ui/tracker";
 import { toWorld } from "../rules/world/space";
-import { groundPoint, pickTarget } from "../rules/world/tapPick";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createDialogueView } from "../ui/dialogueView";
@@ -51,6 +49,7 @@ import { guardCanvas } from "./input/gestures";
 import { createInput } from "./input/input";
 import { loadItemCatalog } from "./itemCatalog";
 import { createPauseController } from "./pause";
+import { pickAt } from "./pick";
 import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
@@ -259,16 +258,8 @@ function showMap(
     // Browsers leave it out on a page that is served without https.
     getGamepads: () => navigator.getGamepads?.() ?? [],
     pick(x, y) {
-      const { clientWidth, clientHeight } = canvas;
-      const ray = pointerRay(
-        followCamera.camera,
-        x,
-        y,
-        clientWidth,
-        clientHeight,
-      );
-      const point = groundPoint(ray);
-      return point && { point, target: pickTarget(ray, actors.tapTargets) };
+      const size = { width: canvas.clientWidth, height: canvas.clientHeight };
+      return pickAt(followCamera.camera, x, y, size, actors.tapTargets);
     },
     touchPad: settings.touchPad,
     // Conversations and celebrations are played with the game's keys too, unlike

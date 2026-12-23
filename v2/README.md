@@ -200,6 +200,7 @@ until the next one.
 | [`index.html`](index.html)                                         | Stops scrolling, zooming and selecting with CSS                                    |
 | [`src/rules/input/`](src/rules/input)                              | `Commands`, and what each key, gamepad button and finger means                     |
 | [`src/rules/input/commands.ts`](src/rules/input/commands.ts)       | `worldCommands`: no commands [while a screen is open](#while-a-screen-is-open)     |
+| [`src/app/pick.ts`](src/app/pick.ts)                               | Finds what is under a point of the canvas, with the two below                      |
 | [`src/render/pointerRay.ts`](src/render/pointerRay.ts)             | Turns a point of the canvas into a line of sight                                   |
 | [`src/rules/world/tapPick.ts`](src/rules/world/tapPick.ts)         | Finds the ground or the character on that line                                     |
 | [`src/rules/world/pointerWalk.ts`](src/rules/world/pointerWalk.ts) | Walks the player to what was tapped                                                |
