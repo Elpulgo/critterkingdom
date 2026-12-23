@@ -87,15 +87,15 @@ Loading and drawing are kept apart so that each can be timed: the
 There is no settings menu yet. Add these to the address of the game, for example
 `/?debug&dpr=2`; they work in the production build too.
 
-| Setting      | What it does                                                                                                          |
-| ------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `?map=woods` | Opens `maps/woods.tmj` instead of the saved map, or the village without a save                                        |
-| `?debug`     | Shows the [debug overlay](#the-debug-overlay); `?debug=0` leaves it off                                               |
-| `?demo=walk` | Makes the fox walk a loop around where it starts, and no control but the backpack works; any other value does nothing |
-| `?lang=en`   | Shows the game's texts in English; anything else, or no `?lang=`, gives Swedish, the default                          |
-| `?dpr=2`     | Caps the pixel ratio at 2 instead of 1.5                                                                              |
-| `?pad`       | Turns on the [joystick](#the-joystick); `?pad=0` leaves it off                                                        |
-| `?arrow=0`   | Turns off the [guide arrow](#the-guide-arrow); anything else leaves it on                                             |
+| Setting      | What it does                                                                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `?map=woods` | Opens `maps/woods.tmj` instead of the saved map, or the village without a save                                                                   |
+| `?debug`     | Shows the [debug overlay](#the-debug-overlay); `?debug=0` leaves it off                                                                          |
+| `?demo=walk` | Makes the fox walk a loop around where it starts, and no control but the backpack works; any other value does nothing                            |
+| `?lang=en`   | Shows the game's texts in English, and `?lang=sv` in Swedish; anything else gives the language in the [device settings](#saves), or else Swedish |
+| `?dpr=2`     | Caps the pixel ratio at 2 instead of 1.5                                                                                                         |
+| `?pad`       | Turns on the [joystick](#the-joystick); `?pad=0` leaves it off                                                                                   |
+| `?arrow=0`   | Turns off the [guide arrow](#the-guide-arrow); anything else leaves it on                                                                        |
 
 `?map=` takes the name of a file in `../assets/maps`, without `.tmj`. The fox starts
 at that map's default spawn, with the quests and items of the save. The game still
@@ -289,8 +289,8 @@ there.
 
 A villager talks in a box at the bottom of the screen, with a portrait, a name and
 a text that types out. The conversations are v1's, from
-`../assets/data/dialogue/<villager>.json`, in the language that
-[`?lang=`](#settings-in-the-url) chooses.
+`../assets/data/dialogue/<villager>.json`, in the language
+[the game starts in](#settings-in-the-url).
 
 **The speech bubble** shows over the villager that paw would talk to now: the nearest
 one within 1.5 tiles and in front of the critter. It is hidden while a screen is open.

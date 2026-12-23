@@ -22,8 +22,9 @@ it.each([
       debug,
       demoWalk,
       touchPad: false,
-      guideArrow: true,
-      lang: "sv",
+      guideArrow: undefined,
+      lang: undefined,
+      title: true,
     });
   },
 );
@@ -49,14 +50,27 @@ it.each([
 );
 
 it.each([
+  { search: "?title=0", title: false },
+  { search: "?title=1", title: true },
+])(
+  "sets the title screen to $title for the URL query '$search'",
+  ({ search, title }) => {
+    expect(readSettings(search).title).toBe(title);
+  },
+);
+
+it.each([
   { search: "?lang=en", lang: "en" },
   { search: "?lang=sv", lang: "sv" },
-  { search: "?lang=de", lang: "sv" },
-  { search: "?lang", lang: "sv" },
-  { search: "", lang: "sv" },
-])("speaks $lang for the URL query '$search'", ({ search, lang }) => {
-  expect(readSettings(search).lang).toBe(lang);
-});
+  { search: "?lang=de", lang: undefined },
+  { search: "?lang", lang: undefined },
+  { search: "", lang: undefined },
+])(
+  "asks for the language $lang for the URL query '$search'",
+  ({ search, lang }) => {
+    expect(readSettings(search).lang).toBe(lang);
+  },
+);
 
 it.each([
   { search: "", name: "village" },

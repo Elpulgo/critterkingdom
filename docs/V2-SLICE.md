@@ -41,7 +41,8 @@ Add these to the address of the deployed v2, which ends in `/v2/`:
 - **`?map=` only chooses the map.** The quests and what is in the backpack come from the save,
   or from v1's save when v2 has none yet, so a quest that was finished before is not offered
   again. Use a new private tab for a new game, as the [playtest](#playtest) does.
-- The texts are in Swedish. Add `&lang=en` for English.
+- The texts are in Swedish, unless English was chosen in v1 on the same address. Add
+  `&lang=en` or `&lang=sv` to be sure of the language.
 
 Each link starts with one button, "Spela!" or "Play!", which can be pressed once
 everything is loaded.

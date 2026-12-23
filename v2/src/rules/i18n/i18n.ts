@@ -15,6 +15,11 @@ export type StringTable = ReadonlyMap<string, string>;
  */
 const FALLBACK_ORDER: readonly Lang[] = ["sv", "en"];
 
+/** Tells whether the game has a language with this code. */
+export function isLang(code: string): code is Lang {
+  return (FALLBACK_ORDER as readonly string[]).includes(code);
+}
+
 /**
  * Reads a string table from parsed JSON: a flat object of key to text. Throws
  * on anything else, such as nested objects, numbers, null or a list.

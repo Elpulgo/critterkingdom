@@ -9,9 +9,10 @@ import type { TimeOfDay } from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
 import { type Atlas, createAtlas, type Here } from "../rules/guide/guide";
-import { t, use } from "../rules/i18n/i18n";
+import { type Lang, t, use } from "../rules/i18n/i18n";
 import { worldCommands } from "../rules/input/commands";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
+import { readSettings as readDeviceSettings } from "../rules/save/settings";
 import {
   createSession,
   restoreSession,
@@ -58,6 +59,7 @@ import { openSaving, type Place, type Saving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
 import { readMapOverride, readSettings, type Settings } from "./settings";
 import { loadStage, type Stage } from "./stage";
+import { startLanguage } from "./startLanguage";
 import { createStartTimer } from "./startTimer";
 import { createTalker } from "./talk";
 import {
@@ -91,11 +93,15 @@ try {
     // Browsers list only the first 250 files, and the game comes close to that.
     performance.setResourceTimingBufferSize(MAX_COUNTED_DOWNLOADS);
   }
+  const store = openStore(() => window.localStorage);
+  // An error is left to openSaving, which reads the same settings and logs it.
+  const { settings: deviceSettings } = readDeviceSettings(store);
+  const lang = startLanguage(settings.lang, deviceSettings.lang);
   const loader = await createBrowserLoader();
   applyTheme(overlay.root, loader.url);
   void loadUiFont(loader.url);
   // Before everything else, because the start button has a text.
-  use(await loadCatalog(loader, settings.lang));
+  use(await loadCatalog(loader, lang));
   const startScreen = createStartScreen({
     label: t("ui.title.continue"),
     // Uses what is loaded below: the button cannot be pressed before setReady.
@@ -112,6 +118,7 @@ try {
           potDrops,
           loader,
           settings,
+          lang,
         });
       } catch (error) {
         showError(error);
@@ -125,13 +132,13 @@ try {
   const [quests, itemCatalog, { dialogues }, potDrops] = await Promise.all([
     loadQuests(loader),
     loadItemCatalog(loader),
-    loadTalkContent(loader, villagersWithDialogue(loader), settings.lang),
+    loadTalkContent(loader, villagersWithDialogue(loader), lang),
     loader.loadJson("data/pots.json").then(parsePotDrops),
   ]);
   const restore = (state: unknown) =>
     restoreSession(quests, itemCatalog, state, timeOfDay);
   const saving = openSaving({
-    store: openStore(() => window.localStorage),
+    store,
     mapOverride: readMapOverride(window.location.search),
     // Browsers leave it out on a page that is served without https.
     storageManager: navigator.storage,
@@ -177,6 +184,8 @@ interface Game {
   readonly potDrops: readonly Drop[];
   readonly loader: AssetLoader<Texture, unknown>;
   readonly settings: Settings;
+  /** The language of what the session and the item catalog name. */
+  readonly lang: Lang;
 }
 
 /** The stay on one map, with everything that is made anew for each map. */
@@ -205,6 +214,7 @@ function playGame({
   potDrops,
   loader,
   settings,
+  lang,
 }: Game) {
   const renderer = createRenderer(canvas, {
     maxPixelRatio: settings.maxPixelRatio,
@@ -304,7 +314,7 @@ function playGame({
   const celebrator = createCelebrator({
     session,
     items: itemCatalog,
-    lang: settings.lang,
+    lang,
     t,
     url: loader.url,
     rng: Math.random,
@@ -313,7 +323,7 @@ function playGame({
   const backpack = createBackpack({
     session,
     catalog: itemCatalog,
-    lang: settings.lang,
+    lang,
     t,
     screens,
     view: createBackpackView({
@@ -380,7 +390,7 @@ function playGame({
    * screen is open. Call it after placing the camera.
    */
   function arrowToGoal(): Arrow | undefined {
-    if (!settings.guideArrow || screens.isOpen()) {
+    if (settings.guideArrow === false || screens.isOpen()) {
       return undefined;
     }
     const { stage, actors, followCamera, atlas, here } = visit;
