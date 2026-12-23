@@ -43,7 +43,7 @@ export class Inventory {
    * An inventory for the items in the catalog that holds the given counts, by
    * item id, or nothing. The counts are not checked: an item that is not in the
    * catalog can be counted, but not listed, added to or removed. For counts from
-   * a save, use restoreInventory, which checks them.
+   * a save, use restoreSession, which checks them.
    */
   constructor(catalog: Catalog, counts: Readonly<Record<string, number>> = {}) {
     this.catalog = catalog;
@@ -154,16 +154,19 @@ export class Inventory {
   }
 
   /**
-   * Gives the player the weapon. A new one ends the choice made with equip, so
-   * that the reward can be used at once; one already owned, as the Stick always
-   * is, changes nothing.
+   * Gives the player the weapon, which weapons then lists. A new one ends the
+   * choice made with equip, so that the reward can be used at once; the Stick,
+   * which is owned from the start, is no new one.
    */
   grantWeapon(id: string): void {
-    if (this.hasWeapon(id)) {
+    if (this.ownedWeapons.has(id)) {
       return;
     }
+    const isNew = !this.hasWeapon(id);
     this.ownedWeapons.add(id);
-    this.equippedWeapon = undefined;
+    if (isNew) {
+      this.equippedWeapon = undefined;
+    }
   }
 
   /** Whether the player owns the weapon; the Stick is owned from the start. */
@@ -173,7 +176,7 @@ export class Inventory {
 
   /**
    * The ids of the weapons that were granted, in the order they were first
-   * granted. The Stick is never among them.
+   * granted. The Stick is among them only if it was granted.
    */
   weapons(): string[] {
     return [...this.ownedWeapons];

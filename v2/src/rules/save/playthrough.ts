@@ -2,7 +2,7 @@ import { SaveError, decode } from "./save";
 import type { Critter, SaveGame } from "./save";
 import type { Store } from "./store";
 
-/** Added to a slot's key to name where its unreadable save is kept. */
+/** Added to a slot's key to name where its unusable save is kept. */
 const BROKEN_SUFFIX = "-broken";
 
 const NO_CRITTER: Critter = { name: "", species: "", colour: "" };
@@ -22,14 +22,25 @@ export interface Playthrough extends Omit<SaveGame, "version"> {
 }
 
 /**
- * Reads what the game starts from out of the slot's key. Never throws.
- *
- * A corrupt save is first copied unchanged to the key with "-broken" added;
- * then a new game may use the slot. When that copy fails, when the save is
- * from a newer game or when the store cannot load it, a new game starts that
- * must not be saved.
+ * Throws when the game data cannot hold the session of a save, as read from
+ * its JSON.
  */
-export function loadPlaythrough(store: Store, key: string): Playthrough {
+export type CheckSession = (state: unknown) => void;
+
+/**
+ * Reads what the game starts from out of the slot's key. Never throws. Without
+ * checkSession every session is accepted.
+ *
+ * A save that is corrupt, or whose session checkSession refuses, is first
+ * copied unchanged to the key with "-broken" added; then a new game may use the
+ * slot. When that copy fails, when the save is from a newer game or when the
+ * store cannot load it, a new game starts that must not be saved.
+ */
+export function loadPlaythrough(
+  store: Store,
+  key: string,
+  checkSession?: CheckSession,
+): Playthrough {
   let text: string;
   try {
     text = store.load(key);
@@ -42,6 +53,9 @@ export function loadPlaythrough(store: Store, key: string): Playthrough {
 
   try {
     const { critter, preset, progress } = decode(text);
+    if (progress?.session) {
+      checkSession?.(progress.session);
+    }
     return { critter, preset, ...(progress && { progress }), autosave: true };
   } catch (error) {
     if (hasCode(error, "newer-version")) {
@@ -50,35 +64,30 @@ export function loadPlaythrough(store: Store, key: string): Playthrough {
         `save ${key}: ${error}; playing without saving so it is kept`,
       );
     }
-    const { autosave, problem } = keepBroken(store, key, error);
-    return newGame(autosave, problem);
+    return keepBroken(store, key, text, error);
   }
 }
 
-/**
- * Copies the text of a slot that cannot be used unchanged to the key with
- * "-broken" added, so that a new game may use the slot. Never throws: autosave
- * is false when the copy fails, and the game must then never write to the slot.
- * The problem is a line to log, with why the save cannot be used.
- */
-export function keepBroken(
+/** Copies the unusable text of a slot aside and starts a new game. */
+function keepBroken(
   store: Store,
   key: string,
+  text: string,
   why: unknown,
-): Required<Pick<Playthrough, "autosave" | "problem">> {
+): Playthrough {
   const broken = key + BROKEN_SUFFIX;
   try {
-    store.save(broken, store.load(key));
+    store.save(broken, text);
   } catch (error) {
-    return {
-      autosave: false,
-      problem: `save ${key}: ${why}; keeping it under ${broken} failed: ${error}; playing without saving`,
-    };
+    return newGame(
+      false,
+      `save ${key}: ${why}; keeping it under ${broken} failed: ${error}; playing without saving`,
+    );
   }
-  return {
-    autosave: true,
-    problem: `save ${key}: ${why}; kept it under ${broken} and started a new game`,
-  };
+  return newGame(
+    true,
+    `save ${key}: ${why}; kept it under ${broken} and started a new game`,
+  );
 }
 
 function newGame(autosave: boolean, problem?: string): Playthrough {

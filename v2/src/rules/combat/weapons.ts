@@ -1,4 +1,7 @@
-/** The weapon that every critter has; the inventory never lists it. */
+/**
+ * The weapon that every critter has; the inventory lists it only if it was
+ * granted.
+ */
 export const OWNED_FROM_START = "stick";
 
 /** The weapons of the game, oldest first. */

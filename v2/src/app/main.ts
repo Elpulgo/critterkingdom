@@ -1,28 +1,22 @@
 import type { Texture } from "three";
 import { createBrowserLoader } from "../assets/browserLoader";
 import type { AssetLoader } from "../assets/loader";
-import { createFollowCamera } from "../render/followCamera";
-import {
-  type CharacterModel,
-  createCharacterModel,
-} from "../render/models/characterModel";
-import { describeCharacter } from "../render/models/roster";
+import { createFollowCamera, type FollowCamera } from "../render/followCamera";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
-import {
-  createItemSprites,
-  type ItemSprites,
-} from "../render/world/itemSprites";
-import { createMapScene } from "../render/world/mapScene";
 import { type Drop, parsePotDrops } from "../rules/combat/drops";
 import type { TimeOfDay } from "../rules/critter/species";
+import type { Dialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
-import { createAtlas, type Here } from "../rules/guide/guide";
+import { type Atlas, createAtlas, type Here } from "../rules/guide/guide";
 import { t, use } from "../rules/i18n/i18n";
 import { worldCommands } from "../rules/input/commands";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
-import type { Quest } from "../rules/quest/definition";
-import { snapshotSession } from "../rules/session/state";
+import {
+  createSession,
+  restoreSession,
+  type Session,
+} from "../rules/session/session";
 import { TICKS_PER_SECOND } from "../rules/tick";
 import type { Arrow } from "../rules/ui/arrow";
 import {
@@ -31,10 +25,10 @@ import {
   trackerRows,
 } from "../rules/ui/tracker";
 import { toWorld } from "../rules/world/space";
-import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { createBackpackView } from "../ui/backpackView";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createDialogueView } from "../ui/dialogueView";
+import { createFadeView } from "../ui/fadeView";
 import { createHud } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
@@ -42,7 +36,12 @@ import { createScreens } from "../ui/screens";
 import { createStartScreen } from "../ui/startScreen";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import "../ui/ui.css";
-import { createActors } from "./actors";
+import {
+  type ActorItems,
+  type Actors,
+  type ActorsOptions,
+  createActors,
+} from "./actors";
 import { createBackpack } from "./backpack";
 import { createCelebrator } from "./celebrate";
 import { type DownloadEntry, downloadTotal } from "./downloadSize";
@@ -54,15 +53,20 @@ import { createInput } from "./input/input";
 import { loadItemCatalog } from "./itemCatalog";
 import { createPauseController } from "./pause";
 import { pickAt } from "./pick";
-import { loadQuests } from "./quests";
 import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
-import { openSession } from "./sessionSave";
 import { readMapOverride, readSettings, type Settings } from "./settings";
+import { loadStage, type Stage } from "./stage";
 import { createStartTimer } from "./startTimer";
 import { createTalker } from "./talk";
-import { loadCatalog, loadTalkContent, type TalkContent } from "./talkContent";
+import {
+  loadCatalog,
+  loadQuests,
+  loadTalkContent,
+  villagersWithDialogue,
+} from "./talkContent";
+import { createTravel } from "./travel";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
@@ -71,6 +75,9 @@ const PETALS = { petals: 3, maxPetals: 3 };
 
 /** More files than the whole game has. */
 const MAX_COUNTED_DOWNLOADS = 2000;
+
+/** There is no night yet. */
+const timeOfDay = (): TimeOfDay => "day";
 
 const startTimer = createStartTimer();
 const canvas = document.createElement("canvas");
@@ -96,18 +103,16 @@ try {
       startTimer.pressed(performance.now());
       screens.hide();
       try {
-        showMap(
-          map,
-          models,
-          itemSprites,
-          talkContent,
-          quests,
+        playGame({
+          stage,
+          session,
+          saving,
+          dialogues,
           itemCatalog,
           potDrops,
           loader,
           settings,
-          saving,
-        );
+        });
       } catch (error) {
         showError(error);
       }
@@ -115,29 +120,33 @@ try {
   });
   screens.show(startScreen);
 
+  // Of the whole game, not only of the first map, and before the slot is
+  // opened: whether its session can be played on depends on them.
+  const [quests, itemCatalog, { dialogues }, potDrops] = await Promise.all([
+    loadQuests(loader),
+    loadItemCatalog(loader),
+    loadTalkContent(loader, villagersWithDialogue(loader), settings.lang),
+    loader.loadJson("data/pots.json").then(parsePotDrops),
+  ]);
+  const restore = (state: unknown) =>
+    restoreSession(quests, itemCatalog, state, timeOfDay);
   const saving = openSaving({
     store: openStore(() => window.localStorage),
     mapOverride: readMapOverride(window.location.search),
     // Browsers leave it out on a page that is served without https.
     storageManager: navigator.storage,
+    checkSession: restore,
   });
-  const map = await loadMap(loader, saving.start.map);
-  const [models, talkContent, quests, itemCatalog, potDrops] =
-    await Promise.all([
-      loadModels(loader, map),
-      loadTalkContent(
-        loader,
-        map.npcs.map(({ id }) => id),
-        settings.lang,
-      ),
-      loadQuests(loader),
-      loadItemCatalog(loader),
-      loader.loadJson("data/pots.json").then(parsePotDrops),
-    ]);
-  const itemSprites = await createItemSprites(
-    map,
+  const session = saving.start.session
+    ? restore(saving.start.session)
+    : createSession(quests, itemCatalog, {}, timeOfDay);
+  saving.useSession(() => session.snapshot());
+  session.onSavePoint(() => saving.markDirty());
+
+  const stage = await loadStage(
+    loader,
+    saving.start.map,
     itemCatalog,
-    loader.loadImage,
     potDrops,
   );
   startScreen.setReady();
@@ -145,31 +154,6 @@ try {
 } catch (error) {
   screens.hide();
   showError(error);
-}
-
-async function loadMap(
-  loader: AssetLoader<Texture, unknown>,
-  name: string,
-): Promise<GameMap> {
-  const { map } = await loader.loadMap(name);
-  return parseMap(map);
-}
-
-/**
- * Makes the models of everybody on the map, in the order that createActors has
- * them: the fox, then the villagers. Rejects, naming the villager, when the map
- * has one without a model.
- */
-async function loadModels(
-  loader: AssetLoader<Texture, unknown>,
-  map: GameMap,
-): Promise<CharacterModel[]> {
-  const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
-  const rig = await loader.loadJson("data/rigs/fox.json");
-  return [
-    createCharacterModel(describeCharacter("playable", "fox"), { rig }),
-    ...villagers.map((villager) => createCharacterModel(villager)),
-  ];
 }
 
 function showError(error: unknown) {
@@ -180,69 +164,128 @@ function showError(error: unknown) {
   document.body.append(message);
 }
 
-/**
- * Draws the map, with everybody and every item on it, on the canvas and starts
- * the game loop. The critter starts where saving says, with the session of the
- * loaded save, and saving gets every save from then on.
- */
-function showMap(
-  map: GameMap,
-  models: readonly CharacterModel[],
-  itemSprites: ItemSprites,
-  { dialogues, warnings }: TalkContent,
-  quests: readonly Quest[],
-  itemCatalog: ItemCatalog,
-  potDrops: readonly Drop[],
-  loader: AssetLoader<Texture, unknown>,
-  settings: Settings,
-  saving: Saving,
-) {
-  warnings.forEach((warning) => console.warn(warning));
-  // There is no night yet.
-  const timeOfDay = (): TimeOfDay => "day";
-  const session = openSession({
-    saving,
-    quests,
-    catalog: itemCatalog,
-    timeOfDay,
-  });
-  const items = sessionItems(session, saving.start.map);
-  const actors = createActors(map, Math.random, {
-    start: saving.start.position,
-    demoWalk: settings.demoWalk,
-    items,
-    potDrops,
-  });
-  const whereabouts = (): Place => ({
-    map: saving.start.map,
-    position: actors.player.pos,
-  });
-  const mapScene = createMapScene(map);
-  const { scene, unknown } = mapScene;
-  models.forEach(({ object }) => scene.add(object));
-  // The fox comes first.
-  models[0].setHat(session.inventory().hat());
-  scene.add(itemSprites.object);
-  if (unknown.length > 0) {
-    console.warn(`Props without a model are not shown: ${unknown.join(", ")}`);
-  }
+interface Game {
+  /** What the first map is drawn with; the game loads the next ones. */
+  readonly stage: Stage;
+  readonly session: Session;
+  /** Says where the critter starts, and gets every save from then on. */
+  readonly saving: Saving;
+  /** Those of the villagers on every map. */
+  readonly dialogues: ReadonlyMap<string, Dialogue>;
+  readonly itemCatalog: ItemCatalog;
+  /** What the pots can leave, on every map. */
+  readonly potDrops: readonly Drop[];
+  readonly loader: AssetLoader<Texture, unknown>;
+  readonly settings: Settings;
+}
 
+/** The stay on one map, with everything that is made anew for each map. */
+interface Visit {
+  readonly mapName: string;
+  readonly stage: Stage;
+  readonly items: ActorItems;
+  readonly actors: Actors;
+  /** Fits the window, and looks at the critter from the start. */
+  readonly followCamera: FollowCamera;
+  readonly atlas: Atlas;
+  /** Where the guide arrow leads from. */
+  readonly here: Here;
+}
+
+/**
+ * Draws the critter's map on the canvas and starts the game loop, which also
+ * takes the critter to other maps.
+ */
+function playGame({
+  stage: firstStage,
+  session,
+  saving,
+  dialogues,
+  itemCatalog,
+  potDrops,
+  loader,
+  settings,
+}: Game) {
   const renderer = createRenderer(canvas, {
     maxPixelRatio: settings.maxPixelRatio,
   });
   renderer.enableStaticShadows();
-  renderer.renderShadowsNextFrame();
 
-  const followCamera = createFollowCamera(map);
+  /** Puts the critter and the villagers on the map with this name. */
+  function visitMap(
+    mapName: string,
+    stage: Stage,
+    arrival: Pick<ActorsOptions, "start" | "entrance" | "awaitRelease">,
+  ): Visit {
+    const { map } = stage;
+    const items = sessionItems(session, mapName);
+    const actors = createActors(map, Math.random, {
+      ...arrival,
+      demoWalk: settings.demoWalk,
+      items,
+      potDrops,
+    });
+    // The fox comes first.
+    stage.models[0].setHat(session.hat());
+
+    const followCamera = createFollowCamera(map);
+    followCamera.resize(window.innerWidth, window.innerHeight);
+    followCamera.setTarget(toWorld(actors.player.pos));
+    followCamera.snap();
+
+    // Only this map, so the arrow does not lead to other maps yet.
+    const { npcs, items: spawns, warps } = map;
+    const atlas = createAtlas([{ name: mapName, npcs, items: spawns, warps }]);
+    const here: Here = {
+      map: mapName,
+      get player() {
+        return actors.player.pos;
+      },
+      npcPos: (id) =>
+        actors.tapTargets.find(
+          (target) => target.kind === "villager" && target.id === id,
+        )?.pos,
+      itemShown: (_map, spawn) => items.shown(spawn),
+    };
+    return { mapName, stage, items, actors, followCamera, atlas, here };
+  }
+
+  /** The map that the critter is on now. */
+  let visit = visitMap(saving.start.map, firstStage, {
+    start: saving.start.position,
+  });
+  renderer.renderShadowsNextFrame();
+  const whereabouts = (): Place => ({
+    map: visit.mapName,
+    position: visit.actors.player.pos,
+  });
+
   function fitToWindow() {
     const { innerWidth, innerHeight, devicePixelRatio } = window;
     renderer.resize(innerWidth, innerHeight, devicePixelRatio);
-    followCamera.resize(innerWidth, innerHeight);
+    visit.followCamera.resize(innerWidth, innerHeight);
   }
   fitToWindow();
 
-  followCamera.setTarget(toWorld(actors.player.pos));
-  followCamera.snap();
+  const travel = createTravel<Stage>({
+    load: (mapName) => loadStage(loader, mapName, itemCatalog, potDrops),
+    enter(stage, mapName, spawn) {
+      const left = visit;
+      visit = visitMap(mapName, stage, { entrance: spawn, awaitRelease: true });
+      left.stage.dispose();
+      renderer.renderShadowsNextFrame();
+    },
+    onArrived(mapName) {
+      session.enterArea(mapName);
+      saving.markDirty();
+    },
+    // Nothing plays music yet; #143 does.
+    setMusic() {},
+    onError: stopWithError,
+  });
+  const fade = createFadeView();
+  // Under the HUD, which stays in sight.
+  overlay.root.prepend(fade.element);
 
   const talker = createTalker({
     dialogues,
@@ -280,10 +323,11 @@ function showMap(
       onClose: () => backpack.close(),
     }),
     // The fox comes first.
-    onHat: (id) => models[0].setHat(id),
+    onHat: (id) => visit.stage.models[0].setHat(id),
   });
   /** Whom the camera looks at: the villager who talks, otherwise the critter. */
   function cameraSubject() {
+    const { actors } = visit;
     const speaker = talker.speaker();
     return actors.tapTargets.find(({ id }) => id === speaker) ?? actors.player;
   }
@@ -295,6 +339,7 @@ function showMap(
     // Browsers leave it out on a page that is served without https.
     getGamepads: () => navigator.getGamepads?.() ?? [],
     pick(x, y) {
+      const { followCamera, actors } = visit;
       const size = { width: canvas.clientWidth, height: canvas.clientHeight };
       return pickAt(followCamera.camera, x, y, size, actors.tapTargets);
     },
@@ -330,22 +375,6 @@ function showMap(
     }
   }
 
-  // Only this map: there is no way to another one yet.
-  const { npcs, items: spawns, warps } = map;
-  const atlas = createAtlas([
-    { name: saving.start.map, npcs, items: spawns, warps },
-  ]);
-  const here: Here = {
-    map: saving.start.map,
-    get player() {
-      return actors.player.pos;
-    },
-    npcPos: (id) =>
-      actors.tapTargets.find(
-        (target) => target.kind === "villager" && target.id === id,
-      )?.pos,
-    itemShown: (_map, spawn) => items.shown(spawn),
-  };
   /**
    * The arrow to the goal of the top quest in the tracker. There is none while a
    * screen is open. Call it after placing the camera.
@@ -354,11 +383,12 @@ function showMap(
     if (!settings.guideArrow || screens.isOpen()) {
       return undefined;
     }
+    const { stage, actors, followCamera, atlas, here } = visit;
     const target = guideTarget(atlas, session.questEntries(), here);
     return (
       target &&
       guideArrow(target, {
-        map,
+        map: stage.map,
         critter: actors.player.pos,
         camera: followCamera.camera,
         canvas: { width: canvas.clientWidth, height: canvas.clientHeight },
@@ -388,12 +418,13 @@ function showMap(
    * There is none while a screen is open. Call it after drawing the villagers.
    */
   function pawTargetHead(): Vec | undefined {
+    const { stage, actors, followCamera } = visit;
     const target = screens.isOpen() ? undefined : actors.pawTarget();
     if (!target) {
       return undefined;
     }
     // The fox comes before the villagers.
-    const model = models[actors.tapTargets.indexOf(target) + 1];
+    const model = stage.models[actors.tapTargets.indexOf(target) + 1];
     const { clientWidth, clientHeight } = canvas;
     const head = screenPoint(
       followCamera.camera,
@@ -410,20 +441,21 @@ function showMap(
   /** How far the animations must still advance in the next frame. */
   let undrawnSeconds = 0;
   function draw() {
+    const { stage, items, actors, followCamera } = visit;
     // Placed first, because the bubble and the arrow show where the camera sees
     // them now.
     followCamera.apply(drawnAlpha);
     actors.states(drawnAlpha).forEach((state, i) =>
-      models[i].update({
+      stage.models[i].update({
         ...state,
         face: "default",
         lift: 0,
         dtSeconds: undrawnSeconds,
       }),
     );
-    itemSprites.update(items.shown, actors.leftByPot, undrawnSeconds);
+    stage.itemSprites.update(items.shown, actors.leftByPot, undrawnSeconds);
     undrawnSeconds = 0;
-    if (mapScene.showPots(actors.potStands)) {
+    if (stage.showPots(actors.potStands)) {
       renderer.renderShadowsNextFrame();
     }
     showQuests();
@@ -433,7 +465,8 @@ function showMap(
     const arrow = arrowToGoal();
     hud.showBubble(head);
     hud.showArrow(arrow);
-    renderer.render(scene, followCamera.camera);
+    fade.show(travel.opacity());
+    renderer.render(stage.scene, followCamera.camera);
     startTimer.firstFrame(performance.now());
     joystick?.update(input.pad());
   }
@@ -443,11 +476,18 @@ function showMap(
     // A longer frame slows the game down instead of making it catch up.
     maxFrameSeconds: 0.1,
     update() {
+      if (failed) {
+        // The frame in which the game stopped can have more ticks to run.
+        return;
+      }
       // Read on every tick, so that no press waits for a screen to close.
       const asked = input.read();
       // Before the talker and the celebrator: the press that closes a screen is
       // not for the world too.
-      const commands = worldCommands(asked, screens.isOpen());
+      const commands = worldCommands(
+        asked,
+        screens.isOpen() || travel.underWay(),
+      );
       inputStats.move = commands.move;
       inputStats.pawPresses += Number(commands.paw);
       inputStats.backpackPresses += Number(commands.backpack);
@@ -455,20 +495,31 @@ function showMap(
       // Before the actors: the press that starts a conversation does not skip
       // its first line.
       talker.update(TICK_SECONDS, asked);
-      const talkTo = actors.update(TICK_SECONDS, commands);
+      const talkTo = visit.actors.update(TICK_SECONDS, commands);
       // A walk goes on behind a celebration and the backpack, but no conversation
       // opens over them.
       if (talkTo !== undefined && !celebrator.isOpen() && !backpack.isOpen()) {
         talker.talkTo(talkTo);
+      }
+      try {
+        const { stage, actors } = visit;
+        travel.update(TICK_SECONDS, stage.map, actors.player.pos);
+      } catch (error) {
+        stopWithError(error);
+        return;
+      }
+      if (travel.underWay()) {
+        // Without commands it would still finish the walk that a tap began.
+        visit.actors.player.walkAlong([]);
       }
       // After everything that can complete a quest or close a screen.
       celebrator.update(TICK_SECONDS, asked);
       // Last, so that it opens over neither a conversation nor a celebration.
       backpack.update(commands.backpack);
       undrawnSeconds += TICK_SECONDS;
-      followCamera.setTarget(toWorld(cameraSubject().pos));
-      followCamera.update(TICK_SECONDS);
-      saving.flush(whereabouts(), snapshotSession(session));
+      visit.followCamera.setTarget(toWorld(cameraSubject().pos));
+      visit.followCamera.update(TICK_SECONDS);
+      saving.flush(whereabouts());
     },
     render(alpha) {
       drawnAlpha = alpha;
@@ -490,26 +541,33 @@ function showMap(
   });
 
   // Starts the loop too, unless the page is opened in a tab in the background.
-  createPauseController({
+  const stopPausing = createPauseController({
     page: { document, window },
     isHidden: () => document.hidden,
     targets: [{ pause: () => gameLoop.stop(), resume: () => gameLoop.start() }],
   });
 
+  let failed = false;
+  /** Ends the game for good, also when the page gets the focus again. */
+  function stopWithError(error: unknown) {
+    failed = true;
+    stopPausing();
+    gameLoop.stop();
+    showError(error);
+  }
+
   // Closing the tab hides the page, but not every browser sends both events.
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      saving.saveNow(whereabouts(), snapshotSession(session));
+      saving.saveNow(whereabouts());
     }
   });
   window.addEventListener("pagehide", ({ persisted }) => {
-    saving.saveNow(whereabouts(), snapshotSession(session));
+    saving.saveNow(whereabouts());
     // The browser can show a persisted page again, just as it was.
     if (!persisted) {
       gameLoop.stop();
-      models.forEach((model) => model.dispose());
-      itemSprites.dispose();
-      mapScene.dispose();
+      visit.stage.dispose();
     }
   });
 }

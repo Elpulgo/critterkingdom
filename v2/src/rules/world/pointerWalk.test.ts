@@ -4,7 +4,7 @@ import { Player } from "../entity/player";
 import { Vec } from "../geom/geom";
 import type { Commands, TapTarget } from "../input/commands";
 import { Grid } from "./collision";
-import { PointerWalk } from "./pointerWalk";
+import { PointerWalk, type PointerWalkOptions } from "./pointerWalk";
 import { walkableArea } from "./walls";
 
 /** One tick at 60 ticks per second. The critter walks 0.075 in one tick. */
@@ -45,10 +45,10 @@ const hold = (point: Vec, target?: TapTarget): Commands => ({
 });
 
 /** A critter on a map, steered by a PointerWalk. */
-function critterAt(pos: Vec, grid: Grid) {
+function critterAt(pos: Vec, grid: Grid, options?: PointerWalkOptions) {
   const player = new Player(pos);
   player.walls = grid;
-  const pointerWalk = new PointerWalk();
+  const pointerWalk = new PointerWalk(options);
   return {
     player,
     /** Gives the same commands for some ticks; returns the targets reached. */
@@ -140,6 +140,42 @@ describe("a pointer held on the ground", () => {
 
     run(hold(moved), LONG_ENOUGH);
     expectStoppedAt(player, want);
+  });
+});
+
+describe("a pointer held since before the critter arrived", () => {
+  const SPOT = new Vec(5, 1.5);
+
+  it.each([
+    { on: "the ground", target: undefined },
+    {
+      on: "a villager",
+      target: { id: "baker", kind: "villager", pos: SPOT } as const,
+    },
+  ])(
+    "does not walk it to $on until it is let go and pressed again",
+    ({ target }) => {
+      const { player, run } = critterAt(WEST, MEADOW, { awaitRelease: true });
+
+      expect(run(hold(SPOT, target), LONG_ENOUGH)).toEqual([]);
+      expectStoppedAt(player, WEST);
+
+      run(NOTHING, 1);
+      expectStoppedAt(player, WEST);
+
+      run(hold(SPOT, target), 1);
+      expect(player.target()).toEqual(SPOT);
+    },
+  );
+
+  it("does not keep a direction from moving it at once", () => {
+    const { player, run } = critterAt(WEST, MEADOW, { awaitRelease: true });
+
+    // Ten ticks at 4.5 a second are 0.75.
+    run({ ...hold(SPOT), move: new Vec(1, 0) }, 10);
+    run(hold(SPOT), 60);
+
+    expectStoppedAt(player, WEST.add(new Vec(0.75, 0)));
   });
 });
 

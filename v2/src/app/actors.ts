@@ -12,6 +12,7 @@ import type { ItemSpawn } from "../rules/world/markers";
 import { PointerWalk } from "../rules/world/pointerWalk";
 import { createPots, potCentre } from "../rules/world/pots";
 import type { PuzzlePiece } from "../rules/world/puzzle";
+import { standNear } from "../rules/world/route";
 import { toWorld, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
 import { standingWalls, walkableArea } from "../rules/world/walls";
@@ -79,10 +80,22 @@ export interface ActorsOptions {
    */
   readonly start?: Vec;
   /**
+   * The spawn on which the critter arrives by a warp, instead of start. When a
+   * closed door, bramble or water leaves no room there, it arrives next to it,
+   * on the side from which it can walk to the map's default spawn, or else on that
+   * spawn.
+   */
+  readonly entrance?: Vec;
+  /**
    * Makes the critter walk round and round the place where it arrives, whatever
    * the player asks for.
    */
   readonly demoWalk?: boolean;
+  /**
+   * Ignores a pointer that is held since before the critter arrived on the map,
+   * until it is let go.
+   */
+  readonly awaitRelease?: boolean;
   /** Without it, the map's items are not there, and pots leave nothing. */
   readonly items?: ActorItems;
   /** What a pot without holds may leave, from pots.json; without it, nothing. */
@@ -112,8 +125,9 @@ const DEMO_LOOP: readonly Vec[] = [
 const NOWHERE = new Vec(0, 0);
 
 /**
- * Puts the critter on the start position, or else on the map's default spawn,
- * or in the middle of a map without one, and every villager on its own place.
+ * Puts the critter on the entrance or the start position, or else on the map's
+ * default spawn, or in the middle of a map without one, and every villager on its
+ * own place.
  * The map's walls stop them all, every pot stands, and rng makes the villagers'
  * choices and rolls what the pots leave.
  */
@@ -122,17 +136,23 @@ export function createActors(
   rng: Rng,
   {
     start: wantedStart,
+    entrance,
     demoWalk = false,
+    awaitRelease,
     items,
     potDrops = [],
   }: ActorsOptions = {},
 ): Actors {
   const walls = standingWalls(map);
   const mapArea = walkableArea(map);
+  const defaultStart =
+    map.defaultSpawn() ?? new Vec(map.cols / 2, map.rows / 2);
+  const spots = entrance
+    ? [entrance, standNear(walls, entrance, defaultStart)]
+    : [wantedStart];
   const start =
-    wantedStart && canStand(wantedStart, walls, mapArea)
-      ? wantedStart
-      : (map.defaultSpawn() ?? new Vec(map.cols / 2, map.rows / 2));
+    spots.find((spot) => spot && canStand(spot, walls, mapArea)) ??
+    defaultStart;
 
   const player = new Player(start);
   player.walls = walls;
@@ -241,7 +261,7 @@ export function createActors(
       : inFront(villagerTargets.map((target) => ({ target })))?.target;
   }
 
-  const pointerWalk = new PointerWalk();
+  const pointerWalk = new PointerWalk({ awaitRelease });
   /**
    * Lets the critter walk, talk, pick up an item, lift a pot or swing as the
    * player asks for, and returns the villager that it starts to talk to.

@@ -6,15 +6,27 @@ import type { Commands, TapTarget } from "../input/commands";
 import type { Cell, Grid } from "./collision";
 import { cellAt, fitInCell, planRoute } from "./route";
 
+export interface PointerWalkOptions {
+  /**
+   * Ignores a pointer that is already held on the first tick, until it is let
+   * go. For a critter that arrives on a map: the press that led it there would
+   * walk it straight back. A direction still counts.
+   */
+  readonly awaitRelease?: boolean;
+}
+
 /**
  * Walks the critter to where the player taps or holds the pointer. It remembers
  * the press under way from tick to tick, so one PointerWalk serves one player.
  */
 export class PointerWalk {
   /** Whether the pointer was held on the tick before. */
-  private wasHeld = false;
-  /** Whether the last press was on a target, and so walks to no point. */
-  private pressedTarget = false;
+  private wasHeld: boolean;
+  /**
+   * Whether the last press walks to no point: it was on a target, or it began
+   * before this walk did.
+   */
+  private ignoresPoint: boolean;
   /** What the critter walks to because it was tapped. */
   private target?: TapTarget;
   /**
@@ -22,6 +34,12 @@ export class PointerWalk {
    * route ends on the pointer; undefined when the last walk was to a target.
    */
   private planned?: { cell: Cell; toTap: boolean };
+
+  constructor({ awaitRelease = false }: PointerWalkOptions = {}) {
+    // As if the pointer went down on an earlier tick, so that it is no press.
+    this.wasHeld = awaitRelease;
+    this.ignoresPoint = awaitRelease;
+  }
 
   /**
    * Turns the commands of one tick into where the player walks. Call it on every
@@ -46,7 +64,7 @@ export class PointerWalk {
     this.wasHeld = pointer !== undefined;
     if (pressed) {
       this.target = walkTarget(pointer.target);
-      this.pressedTarget = this.target !== undefined;
+      this.ignoresPoint = this.target !== undefined;
     }
 
     if (!move.isZero()) {
@@ -59,7 +77,7 @@ export class PointerWalk {
     if (this.target) {
       return this.walkToTarget(player, this.target, pressed);
     }
-    if (pointer && !this.pressedTarget) {
+    if (pointer && !this.ignoresPoint) {
       this.walkToPoint(player, area.clamp(pointer.point), grid);
     }
     return undefined;

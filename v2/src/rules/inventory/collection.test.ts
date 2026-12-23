@@ -22,13 +22,14 @@ describe("Inventory's collections", () => {
     expect(inventory.weapons()).toEqual(["sparkle_wand", "sturdy_stick"]);
   });
 
-  it("owns the Stick from the start, without listing it among the weapons won", () => {
+  it("owns the Stick from the start, and lists it only once it is granted", () => {
     const inventory = new Inventory(catalog);
     expect(inventory.hasWeapon("stick")).toBe(true);
+    expect(inventory.weapons()).toEqual([]);
 
     inventory.grantWeapon("stick");
 
-    expect(inventory.weapons()).toEqual([]);
+    expect(inventory.weapons()).toEqual(["stick"]);
   });
 
   it("tells a sticker is new only the first time it is unlocked", () => {

@@ -38,21 +38,22 @@ Add these to the address of the deployed v2, which ends in `/v2/`:
   overlay with the numbers. Leave it out for the playtest.
 - **Do not use the plain address.** Without `?map=` the game opens the saved map, so
   what you get depends on what was played before, in v1 too.
-- **The game remembers what was played**, with these links too: the quests, and what is in
-  the backpack. [Clear it](#playtest) before the next child plays.
+- **`?map=` only chooses the map.** The quests and what is in the backpack come from the save,
+  or from v1's save when v2 has none yet, so a quest that was finished before is not offered
+  again. Use a new private tab for a new game, as the [playtest](#playtest) does.
 - The texts are in Swedish. Add `&lang=en` for English.
 
 Each link starts with one button, "Spela!" or "Play!", which can be pressed once
 everything is loaded.
 
-**The quest is on the meadow because the village's quests cannot be finished yet.** Its
-villagers do offer quests, and a player can accept them, but they stop at the first step
-until the player can travel between maps (#135). Some also wait for
-[other parts of v2][unfinished].
-Changing from one link to the other keeps the quests, but does not make up for travel: only
-Berry Pie can be finished that way, and nothing in the game tells a child to do so.
+**The quest to test is on the meadow because all of it is on that one map.** The village
+has quests too. [Berry Pie and The Missing Hat][across] can be finished by walking to the
+meadow and back, but the guide arrow does not show the way to another map yet. The other
+quests of the village can be accepted but not finished, because they
+[wait for other parts of v2][unfinished].
 
 [bridge]: ../v2/README.md#playing-fix-the-bridge
+[across]: ../v2/README.md#playing-across-maps
 [unfinished]: ../v2/README.md#quests-that-cannot-be-finished-yet
 
 ## The tablet
@@ -195,8 +196,14 @@ These have no budget yet, only something of v1's to compare with:
 Let children of 5 to 9 years play both links, without `&debug`: first the village, then
 the meadow. Watch, and do not explain.
 
-**A child who gets stuck on a quest from the village has not failed to understand it.**
-Those quests [cannot be finished yet](#the-two-links). Say so, and open the meadow.
+**Open each link in a new private tab, and close the one before it.** Then every child
+starts a new game. Otherwise the game goes on from the save, and the Beaver does not offer
+the quest to a child when it is done already, or when two side quests from the village are
+still active.
+
+**A child who gets stuck on a quest from the village may not have failed to understand
+it.** Some of those quests [cannot be finished yet](#the-two-links), and no arrow leads to
+the meadow for the others. Say so, and open the meadow.
 
 **Start each child from nothing.** The game saves the quests, so after one child has
 finished Fix the Bridge it is done for the next one too. Close both games and delete the

@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
 import { parseDialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
@@ -8,7 +10,7 @@ import { parseCatalog } from "../rules/inventory/catalog";
 import { parseQuest } from "../rules/quest/definition";
 import { seededRng } from "../rules/random";
 import { MemoryStore } from "../rules/save/store";
-import { snapshotSession } from "../rules/session/state";
+import { createSession, restoreSession } from "../rules/session/session";
 import { createBackpackView } from "../ui/backpackView";
 import { createDialogueView } from "../ui/dialogueView";
 import { createScreens } from "../ui/screens";
@@ -16,7 +18,6 @@ import { createBackpack } from "./backpack";
 import { createCelebrator } from "./celebrate";
 import { openSaving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
-import { openSession } from "./sessionSave";
 import { createTalker } from "./talk";
 
 const TICK = 1 / 60;
@@ -24,8 +25,12 @@ const here = { map: "meadow", position: new Vec(3, 4) };
 
 const catalog = parseCatalog(
   JSON.parse(
+    // Not new URL: happy-dom's URL is no file URL to node:fs.
     readFileSync(
-      new URL("../../../assets/data/items.json", import.meta.url),
+      join(
+        fileURLToPath(import.meta.url),
+        "../../../../assets/data/items.json",
+      ),
       "utf8",
     ),
   ),
@@ -58,8 +63,14 @@ afterEach(() => document.body.replaceChildren());
  * the player does and sees in it.
  */
 function openGame(store = new MemoryStore(), lang: Lang = "en") {
-  const saving = openSaving({ store });
-  const session = openSession({ saving, quests: [sayHello], catalog });
+  const restore = (state: unknown) =>
+    restoreSession([sayHello], catalog, state);
+  const saving = openSaving({ store, checkSession: restore });
+  const session = saving.start.session
+    ? restore(saving.start.session)
+    : createSession([sayHello], catalog);
+  saving.useSession(() => session.snapshot());
+  session.onSavePoint(() => saving.markDirty());
   const items = sessionItems(session, "meadow");
   const layer = document.createElement("div");
   document.body.replaceChildren(layer);
@@ -110,7 +121,7 @@ function openGame(store = new MemoryStore(), lang: Lang = "en") {
     talker.update(TICK, { move, paw });
     celebrator.update(TICK, { paw });
     backpack.update(askBackpack);
-    saving.flush(here, snapshotSession(session));
+    saving.flush(here);
   }
 
   const tiles = () => [

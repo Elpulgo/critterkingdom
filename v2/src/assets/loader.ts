@@ -51,8 +51,9 @@ export interface AssetLoader<TImage, TAudio> {
    */
   url(path: string): string;
   /**
-   * The paths of every asset in a folder and the folders below it, sorted.
-   * Requests nothing. The folder ends with a slash.
+   * The logical paths of the manifest's assets under a folder, such as
+   * data/quests, and its subfolders, in path order. Requests nothing. Empty
+   * for a folder without files.
    */
   list(folder: string): string[];
   /**
@@ -105,7 +106,7 @@ export function createAssetLoader<TImage, TAudio>(
 
   function list(folder: string): string[] {
     return Object.keys(manifest)
-      .filter((path) => path.startsWith(folder))
+      .filter((path) => path.startsWith(`${folder}/`))
       .sort();
   }
 

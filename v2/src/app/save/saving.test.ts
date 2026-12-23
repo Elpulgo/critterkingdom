@@ -1,8 +1,16 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Vec } from "../../rules/geom/geom";
+import { parseCatalog } from "../../rules/inventory/catalog";
+import { parseQuest } from "../../rules/quest/definition";
 import { writeSettings } from "../../rules/save/settings";
-import { MemoryStore, readSave, writeSave } from "../../rules/save/store";
-import type { SessionState } from "../../rules/session/state";
+import {
+  MemoryStore,
+  readSave,
+  type Store,
+  writeSave,
+} from "../../rules/save/store";
+import { createSession, restoreSession } from "../../rules/session/session";
 import { openStore } from "./localStorageStore";
 import { openSaving } from "./saving";
 
@@ -48,7 +56,11 @@ describe("closing the game and opening it again", () => {
     });
 
     const saving = openSaving({ store });
-    expect(saving.start).toEqual({ map: "meadow", position: new Vec(3, 4) });
+    expect(saving.start).toEqual({
+      map: "meadow",
+      position: new Vec(3, 4),
+      session,
+    });
     saving.saveNow({ map: "meadow", position: new Vec(5, 6) });
 
     expect(readSave(store, "slot2")).toEqual({
@@ -67,6 +79,104 @@ describe("closing the game and opening it again", () => {
     expect(openSaving({ store, mapOverride: "woods" }).start).toEqual({
       map: "woods",
     });
+  });
+});
+
+describe("the saved session", () => {
+  const assets = new URL("../../../../assets/data/", import.meta.url);
+  const json = (path: string): unknown =>
+    JSON.parse(readFileSync(new URL(path, assets), "utf8"));
+  const quests = readdirSync(new URL("quests/", assets)).map((file) =>
+    parseQuest(json(`quests/${file}`)),
+  );
+  const items = parseCatalog(json("items.json"));
+  const restore = (state: unknown) => restoreSession(quests, items, state);
+
+  const here = { map: "meadow", position: new Vec(3, 4) };
+
+  it("has the quest accepted and the item picked up before the page closed", () => {
+    const store = new MemoryStore();
+    const berry = { map: "meadow", objectId: 158 };
+    const first = openSaving({ store, checkSession: restore });
+    expect(first.start).toStrictEqual({ map: "village" });
+    const session = createSession(quests, items);
+    first.useSession(() => session.snapshot());
+    session.onSavePoint(() => first.markDirty());
+
+    session.startQuest("berry_pie");
+    first.flush(here);
+    session.collect(berry, "berry");
+    first.flush(here);
+
+    const second = openSaving({ store, checkSession: restore });
+    const restored = restore(second.start.session);
+    expect(
+      restored.questEntries().filter(({ status }) => status === "active"),
+    ).toMatchObject([{ quest: { id: "berry_pie" }, step: 0, count: 1 }]);
+    expect(restored.itemCount("berry")).toBe(1);
+    expect(restored.itemShown(berry, "")).toBe(false);
+
+    // The map named in the URL replaces the place, not the session.
+    expect(openSaving({ store, mapOverride: "woods" }).start).toEqual({
+      map: "woods",
+      session: second.start.session,
+    });
+  });
+
+  const refused = {
+    ...inTheVillage,
+    progress: {
+      ...inTheVillage.progress,
+      map: "meadow",
+      session: { inventory: { items: { acorn: 1 } } },
+    },
+  };
+
+  it("is kept aside when the game data cannot hold it, and a new game starts in the slot", () => {
+    const store = new MemoryStore();
+    writeSave(store, "slot1", refused);
+    const text = store.load("slot1");
+    const logged: string[] = [];
+
+    const saving = openSaving({
+      store,
+      checkSession: restore,
+      log: (line) => logged.push(line),
+    });
+    saving.saveNow(here);
+
+    expect(saving.start).toStrictEqual({ map: "village" });
+    expect(store.load("slot1-broken")).toBe(text);
+    expect(readSave(store, "slot1")).toEqual({
+      version: 3,
+      critter: { name: "", species: "", colour: "" },
+      preset: "",
+      progress: { map: "meadow", x: 3, y: 4 },
+    });
+    expect(logged).toEqual([expect.stringContaining('"acorn": unknown item')]);
+  });
+
+  it("is never overwritten when the game data cannot hold it and it cannot be kept aside", () => {
+    const slots = new MemoryStore();
+    writeSave(slots, "slot1", refused);
+    const text = slots.load("slot1");
+    // Stands in for browser storage that has no room for one more key.
+    const store: Store = {
+      load: (key) => slots.load(key),
+      save(key, data) {
+        if (key !== "slot1") {
+          throw new Error("storage is full");
+        }
+        slots.save(key, data);
+      },
+    };
+
+    const saving = openSaving({ store, checkSession: restore, log: () => {} });
+    saving.useSession(() => createSession(quests, items).snapshot());
+    saving.saveNow(here);
+
+    expect(saving.start).toStrictEqual({ map: "village" });
+    expect(slots.load("slot1")).toBe(text);
   });
 });
 
@@ -142,109 +252,6 @@ describe("saving during play", () => {
 
     saving.saveNow(here);
     expect(requests).toBe(1);
-  });
-});
-
-describe("the session in the save", () => {
-  const here = { map: "meadow", position: new Vec(3, 4) };
-
-  /** What v1 saves of a session and v2 does not know yet. */
-  const unknownToV2 = {
-    solved: [{ map: "glow_cave", id: "door" }],
-    opened: [{ map: "glow_cave", object: 7 }],
-    cut: [{ map: "forest", object: 31 }],
-    decor: [{ map: "house", object: 12, sticker: "hat_hero" }],
-  };
-  const loaded = {
-    quests: { quests: { berry_pie: { status: "active", count: 2 } } },
-    inventory: { items: { berry: 2, grandmas_hat: 1 }, hat: "grandmas_hat" },
-    picked: [{ map: "meadow", object: 158 }],
-    ...unknownToV2,
-  };
-  const played: SessionState = {
-    quests: { quests: { berry_pie: { status: "active", step: 0, count: 3 } } },
-    inventory: {
-      items: { berry: 3, grandmas_hat: 1 },
-      stickers: [],
-      companion: "",
-      weapons: [],
-    },
-    picked: [
-      { map: "meadow", object: 158 },
-      { map: "meadow", object: 159 },
-    ],
-  };
-  const saved = {
-    ...inTheVillage,
-    progress: { map: "meadow", x: 1, y: 2, session: loaded },
-  };
-
-  it("is the one played at the save, with what v2 does not know kept as it was", () => {
-    const store = new MemoryStore();
-    writeSave(store, "slot1", saved);
-    const saving = openSaving({ store });
-    expect(saving.session).toEqual(loaded);
-
-    saving.markDirty();
-    saving.flush(here, played);
-    expect(readSave(store, "slot1").progress).toEqual({
-      map: "meadow",
-      x: 3,
-      y: 4,
-      session: { ...played, ...unknownToV2 },
-    });
-
-    const playedOn = { ...played, picked: [] };
-    saving.saveNow(here, playedOn);
-    expect(readSave(store, "slot1").progress?.session).toEqual({
-      ...playedOn,
-      ...unknownToV2,
-    });
-  });
-
-  it("is kept aside when it cannot be used, and nothing of it reaches the next save", () => {
-    const store = new MemoryStore();
-    writeSave(store, "slot1", saved);
-    const before = store.load("slot1");
-    const logged: string[] = [];
-    const saving = openSaving({ store, log: (line) => logged.push(line) });
-
-    saving.discardSession(new Error("no item golden_acorn"));
-
-    expect(saving.session).toBeUndefined();
-    expect(store.load("slot1-broken")).toBe(before);
-    expect(logged).toEqual([
-      expect.stringMatching(/golden_acorn.*slot1-broken/),
-    ]);
-    saving.saveNow(here, played);
-    expect(readSave(store, "slot1")).toEqual({
-      version: 3,
-      critter: PIP,
-      preset: "explorer",
-      progress: { map: "meadow", x: 3, y: 4, session: played },
-    });
-    expect(store.load("slot1-broken")).toBe(before);
-  });
-
-  it("is never overwritten when it cannot be used and cannot be kept aside", () => {
-    const browser = fakeStorage();
-    const store = openStore(() => browser.storage);
-    writeSave(store, "slot1", saved);
-    const before = store.load("slot1");
-    const logged: string[] = [];
-    const saving = openSaving({ store, log: (line) => logged.push(line) });
-
-    browser.isFull = true;
-    saving.discardSession(new Error("no item golden_acorn"));
-    browser.isFull = false;
-    saving.markDirty();
-    saving.flush(here, played);
-    saving.saveNow(here, played);
-
-    expect(store.load("slot1")).toBe(before);
-    expect(logged).toEqual([
-      expect.stringMatching(/golden_acorn.*QuotaExceededError/),
-    ]);
   });
 });
 

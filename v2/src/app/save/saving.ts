@@ -1,11 +1,13 @@
 import { Vec } from "../../rules/geom/geom";
 import { createAutosaver } from "../../rules/save/autosave";
-import { keepBroken, loadPlaythrough } from "../../rules/save/playthrough";
+import {
+  type CheckSession,
+  loadPlaythrough,
+} from "../../rules/save/playthrough";
 import type { Progress } from "../../rules/save/save";
 import { readSettings } from "../../rules/save/settings";
 import { slotKey } from "../../rules/save/slots";
 import type { Store } from "../../rules/save/store";
-import type { SessionState } from "../../rules/session/state";
 import { DEFAULT_MAP } from "../settings";
 import { type PersistenceManager, requestPersistence } from "./persist";
 
@@ -15,43 +17,45 @@ export interface Place {
   readonly position: Vec;
 }
 
-/** Where the game starts; without a position, on the map's default spawn. */
-export type Start = Pick<Place, "map"> & Partial<Pick<Place, "position">>;
+/** The state of a session, as the JSON object a save holds. */
+type SavedSession = NonNullable<Progress["session"]>;
+
+/** What the game starts from. */
+export interface Start extends Pick<Place, "map"> {
+  /** Absent to start on the map's default spawn. */
+  readonly position?: Vec;
+  /** The saved session to play on from; absent when there is none. */
+  readonly session?: SavedSession;
+}
 
 /** Saves the game to the slot that is played. None of it ever throws. */
 export interface Saving {
   readonly start: Start;
   /**
-   * The session in the save that was loaded, for restoreSession. Undefined when
-   * there was none, and once it is discarded.
+   * Makes every later write hold what snapshot returns then. Until it is
+   * called, the session that was in the slot is written back unchanged.
    */
-  readonly session: Progress["session"];
-  /**
-   * Call it when the loaded session cannot be restored, before a new one is
-   * played. Keeps a copy of the slot's save, and logs why. When the copy fails,
-   * the slot is never written again. Does nothing when there is no session.
-   */
-  discardSession(why: unknown): void;
+  useSession(snapshot: () => SavedSession): void;
   /** Records a save point, so the next flush writes the game. */
   markDirty(): void;
   /**
-   * Call it at the end of every tick, with where the critter is and how the
-   * session stands then. Writes the game when there was a save point since the
-   * last successful write. What the loaded session has besides the given one is
-   * written back as it was, and so is all of it when none is given.
+   * Call it at the end of every tick, with where the critter is then. Writes
+   * the game when there was a save point since the last successful write.
    */
-  flush(place: Place, session?: SessionState): void;
-  /**
-   * Writes the game at once, as when the page may be about to close. It takes
-   * what flush does.
-   */
-  saveNow(place: Place, session?: SessionState): void;
+  flush(place: Place): void;
+  /** Writes the game at once, as when the page may be about to close. */
+  saveNow(place: Place): void;
 }
 
 export interface SavingOptions {
   readonly store: Store;
   /** The map to open instead of the saved one, on its default spawn. */
   readonly mapOverride?: string;
+  /**
+   * Throws for a saved session that the game cannot play on from. The save is
+   * then kept aside and a new game starts. Without it every one is accepted.
+   */
+  readonly checkSession?: CheckSession;
   /**
    * The browser's navigator.storage, which is asked once to keep the saves,
    * after the first one is written.
@@ -62,13 +66,14 @@ export interface SavingOptions {
 
 /**
  * Opens the save slot that was played last, or else slot 1, and says where the
- * game starts. The critter and preset in the slot are written back as they were,
- * and so is what v2 does not know of its session. A slot whose save could be
- * lost by writing to it is never written.
+ * game starts. The critter and preset in the slot are written back as they
+ * were, and so is the session until useSession is called. A slot whose save
+ * could be lost by writing to it is never written.
  */
 export function openSaving({
   store,
   mapOverride,
+  checkSession,
   storageManager,
   log = console.warn,
 }: SavingOptions): Saving {
@@ -77,10 +82,11 @@ export function openSaving({
     log(`device settings: ${error}; using the defaults`);
   }
   const key = slotKey(settings.lastSlot || 1);
-  const playthrough = loadPlaythrough(store, key);
-  const { critter, preset, progress, problem } = playthrough;
-  let { autosave } = playthrough;
-  let loadedSession = progress?.session;
+  const { critter, preset, progress, autosave, problem } = loadPlaythrough(
+    store,
+    key,
+    checkSession,
+  );
   if (problem !== undefined) {
     log(problem);
   }
@@ -97,28 +103,28 @@ export function openSaving({
     },
   };
 
-  /** Where the critter is, and the session, at the flush under way. */
-  let now: { readonly place: Place; readonly session?: SessionState };
+  /** Gives the session to write. */
+  let snapshotSession = () => progress?.session;
+  /** Where the critter is at the flush under way. */
+  let place: Place;
   const autosaver = createAutosaver(askingStore, key, () => ({
     critter,
     preset,
     progress: {
-      map: now.place.map,
-      x: now.place.position.x,
-      y: now.place.position.y,
-      session: now.session
-        ? { ...loadedSession, ...now.session }
-        : loadedSession,
+      map: place.map,
+      x: place.position.x,
+      y: place.position.y,
+      session: snapshotSession(),
     },
   }));
 
   /** True from a failed write until one succeeds, to log it only once. */
   let failing = false;
-  function flush(place: Place, session?: SessionState) {
+  function flush(at: Place) {
     if (!autosave) {
       return;
     }
-    now = { place, session };
+    place = at;
     try {
       autosaver.flush();
       failing = false;
@@ -131,29 +137,26 @@ export function openSaving({
   }
 
   return {
-    start: startOf(mapOverride, progress),
-    get session() {
-      return loadedSession;
+    start: {
+      ...placeToStart(mapOverride, progress),
+      ...(progress?.session && { session: progress.session }),
     },
-    discardSession(why) {
-      if (loadedSession === undefined) {
-        return;
-      }
-      loadedSession = undefined;
-      const kept = keepBroken(store, key, why);
-      autosave = kept.autosave;
-      log(kept.problem);
+    useSession(snapshot) {
+      snapshotSession = snapshot;
     },
     markDirty: () => autosaver.markDirty(),
     flush,
-    saveNow(place, session) {
+    saveNow(at) {
       autosaver.markDirty();
-      flush(place, session);
+      flush(at);
     },
   };
 }
 
-function startOf(mapOverride?: string, progress?: Progress): Start {
+function placeToStart(
+  mapOverride?: string,
+  progress?: Progress,
+): Pick<Start, "map" | "position"> {
   if (mapOverride !== undefined) {
     return { map: mapOverride };
   }

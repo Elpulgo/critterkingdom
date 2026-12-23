@@ -23,7 +23,10 @@
       }
       /* What went wrong, when the map cannot be shown. */
       p {
+        /* On top of the canvas and the overlay, when a later map fails. */
+        position: relative;
         margin: 16px;
+        background: white;
         font: 16px/1.4 sans-serif;
       }
     </style>
