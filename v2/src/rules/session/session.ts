@@ -1,8 +1,14 @@
 import type { TimeOfDay } from "../critter/species";
 import type { Catalog } from "../inventory/catalog";
 import type { Quest, Reward } from "../quest/definition";
-import type { Change, Entry } from "../quest/log";
-import { restoreQuestLog } from "../quest/state";
+import type { Change, Entry, QuestLog } from "../quest/log";
+import { restoreQuestLog, snapshot } from "../quest/state";
+import { readSessionContents, toSessionState } from "./sessionState";
+import type {
+  SessionContents,
+  SessionState,
+  WallSticker,
+} from "./sessionState";
 import type { InitialTalkState, TalkState } from "./talkState";
 
 /** One object of one map: an item, a key door, a bramble or a wall slot. */
@@ -179,6 +185,11 @@ export interface Session extends TalkState {
    * What happened is in place by then, so a save taken in listener holds it.
    */
   onSavePoint(listener: () => void): void;
+  /**
+   * What a save keeps of the session, for restoreSession. It is a copy, which
+   * later play does not change.
+   */
+  snapshot(): SessionState;
 }
 
 /**
@@ -193,16 +204,54 @@ export function createSession(
   timeOfDay?: () => TimeOfDay,
 ): Session {
   const log = restoreQuestLog(quests, { quests: initial.quests });
-  const items = new Map(Object.entries(initial.items ?? {}));
-  const picked = new Set<string>();
-  const solved = new Set<string>();
-  const opened = new Set<string>();
-  const cut = new Set<string>();
-  const decor = new Map<string, string>();
-  const stickers = new Set<string>();
-  const weapons = new Set<string>();
+  const { companion, items = {} } = initial;
+  const start = { companion, items: Object.entries(items) };
+  return sessionFrom(log, catalog, start, timeOfDay);
+}
+
+/**
+ * The playthrough whose snapshot() is state, as read from a save, to play on
+ * from there. The state may also be one v1 saved. What is absent or null in it
+ * reads as empty, so a save from before something was kept has none of it. What
+ * is listed twice is kept once; of a wall slot listed twice the last sticker
+ * counts, and an empty one leaves the slot empty. A quest that is not among the
+ * quests is dropped. Throws for what the game data cannot hold: an unknown quest
+ * status, a quest step or count out of range, an item the catalog does not know,
+ * a negative item count, a worn hat that is not a held hat and a field of the
+ * wrong JSON type. timeOfDay is as in createSession.
+ */
+export function restoreSession(
+  quests: readonly Quest[],
+  catalog: Catalog,
+  state: unknown,
+  timeOfDay?: () => TimeOfDay,
+): Session {
+  const contents = readSessionContents(state, catalog);
+  const { quests: savedQuests } = state as { readonly quests?: unknown };
+  const log = restoreQuestLog(quests, savedQuests ?? {});
+  return sessionFrom(log, catalog, contents, timeOfDay);
+}
+
+/**
+ * The session that starts with the log and with what start holds; what start
+ * leaves out is empty. Throws for a worn hat that is not a held hat.
+ */
+function sessionFrom(
+  log: QuestLog,
+  catalog: Catalog,
+  start: Partial<SessionContents>,
+  timeOfDay?: () => TimeOfDay,
+): Session {
+  const items = new Map(start.items);
+  const picked = byId(idOf, start.picked);
+  const solved = byId(puzzleIdOf, start.solved);
+  const opened = byId(idOf, start.opened);
+  const cut = byId(idOf, start.cut);
+  const decor = new Map<string, WallSticker>();
+  const stickers = new Set(start.stickers);
+  const weapons = new Set(start.weapons);
   let species: ReadonlySet<string> = new Set();
-  let companion = initial.companion;
+  let companion = start.companion;
   let hat: string | undefined;
   const listeners: ((change: Change) => void)[] = [];
   const saveListeners: (() => void)[] = [];
@@ -293,6 +342,33 @@ export function createSession(
     }
   }
 
+  /** Puts the sticker on the wall slot; "" takes down the one there. */
+  function hang(slot: ItemKey, sticker: string): void {
+    if (sticker === "") {
+      decor.delete(idOf(slot));
+    } else {
+      decor.set(idOf(slot), { slot, sticker });
+    }
+  }
+
+  /** Throws, and changes nothing, for an item that is not a held hat. */
+  function putOn(itemId: string): void {
+    if (!catalog.isHat(itemId)) {
+      throw new Error(`hat "${itemId}": not a hat`);
+    }
+    if (itemCount(itemId) < 1) {
+      throw new Error(`hat "${itemId}": not held`);
+    }
+    hat = itemId;
+  }
+
+  for (const { slot, sticker } of start.decor ?? []) {
+    hang(slot, sticker);
+  }
+  if (start.hat !== undefined) {
+    putOn(start.hat);
+  }
+
   return {
     questStatus: (id) => log.status(id),
     questStep: (id) => log.progress(id)?.step,
@@ -310,7 +386,7 @@ export function createSession(
         throw new Error(`${what}: already picked up`);
       }
       requireKnown(itemId, what);
-      picked.add(idOf(key));
+      picked.set(idOf(key), key);
       pickUp(itemId);
     },
     collectDrop(itemId) {
@@ -352,7 +428,7 @@ export function createSession(
       if (solved.has(puzzleIdOf(key))) {
         return;
       }
-      solved.add(puzzleIdOf(key));
+      solved.set(puzzleIdOf(key), key);
       report(log.handle({ kind: "puzzle_solved", id: key.id }));
     },
     puzzleSolved: (key) => solved.has(puzzleIdOf(key)),
@@ -363,7 +439,7 @@ export function createSession(
       if (!takeItems(KEY_ITEM, 1)) {
         return false;
       }
-      opened.add(idOf(key));
+      opened.set(idOf(key), key);
       return true;
     },
     doorOpened: (key) => opened.has(idOf(key)),
@@ -371,7 +447,7 @@ export function createSession(
       if (cut.has(idOf(key))) {
         return;
       }
-      cut.add(idOf(key));
+      cut.set(idOf(key), key);
       savePoint();
     },
     brambleCut: (key) => cut.has(idOf(key)),
@@ -381,18 +457,13 @@ export function createSession(
           `sticker "${sticker}" on map "${slot.map}" object ${slot.objectId}: not unlocked`,
         );
       }
-      const id = idOf(slot);
-      if ((decor.get(id) ?? "") === sticker) {
+      if ((decor.get(idOf(slot))?.sticker ?? "") === sticker) {
         return;
       }
-      if (sticker === "") {
-        decor.delete(id);
-      } else {
-        decor.set(id, sticker);
-      }
+      hang(slot, sticker);
       savePoint();
     },
-    decoration: (slot) => decor.get(idOf(slot)),
+    decoration: (slot) => decor.get(idOf(slot))?.sticker,
     questEntries: () => log.entries(),
     stickers: () => [...stickers],
     unlockSticker(id) {
@@ -453,13 +524,7 @@ export function createSession(
       if (hat === itemId) {
         return;
       }
-      if (!catalog.isHat(itemId)) {
-        throw new Error(`hat "${itemId}": not a hat`);
-      }
-      if (itemCount(itemId) < 1) {
-        throw new Error(`hat "${itemId}": not held`);
-      }
-      hat = itemId;
+      putOn(itemId);
       savePoint();
     },
     takeOffHat() {
@@ -476,10 +541,31 @@ export function createSession(
     onSavePoint(listener) {
       saveListeners.push(listener);
     },
+    snapshot: () =>
+      toSessionState(snapshot(log), {
+        items,
+        stickers,
+        companion,
+        weapons,
+        hat,
+        picked: picked.values(),
+        solved: solved.values(),
+        opened: opened.values(),
+        cut: cut.values(),
+        decor: decor.values(),
+      }),
   };
 }
 
-/** One text per key, since a Set compares objects by identity. */
+/** The keys by their id, each id once. */
+function byId<Key>(
+  id: (key: Key) => string,
+  keys: Iterable<Key> = [],
+): Map<string, Key> {
+  return new Map([...keys].map((key) => [id(key), key]));
+}
+
+/** One text per key, since a Map compares objects by identity. */
 function idOf({ map, objectId }: ItemKey): string {
   return `${objectId} ${map}`;
 }
