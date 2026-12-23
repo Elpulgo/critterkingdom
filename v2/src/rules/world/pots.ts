@@ -7,15 +7,20 @@ import { blockPiece } from "./walls";
 
 /** The pots of one map while it is open: each stands until it is lifted. */
 export interface Pots {
-  /** The pots that still stand, in the order of the map. */
+  /** The pots that stand now, in the order of the map. */
   standing(): PuzzlePiece[];
   /**
    * Lifts the pot with this object id, which opens its cell in the walls, and
    * returns what it leaves behind, as liftPot does: "" for nothing. Returns
-   * undefined, and changes nothing, for a pot that was lifted before and for an
-   * id that is no pot.
+   * undefined, and changes nothing, for a pot that does not stand and for an id
+   * that is no pot.
    */
   lift(objectId: number): string | undefined;
+  /**
+   * Makes every pot stand on its own cell again, which closes the cell in the
+   * walls. A pot that is lifted after that leaves something again.
+   */
+  standAgain(): void;
 }
 
 export interface PotsOptions {
@@ -59,21 +64,23 @@ export function createPots(
   pieces: readonly PuzzlePiece[],
   { walls, drops, rng }: PotsOptions,
 ): Pots {
-  const standing = new Map(
-    pieces
-      .filter(({ kind }) => kind === "pot")
-      .map((pot) => [pot.objectId, pot]),
-  );
+  const pots = pieces.filter(({ kind }) => kind === "pot");
+  const lifted = new Set<number>();
+  const stands = ({ objectId }: PuzzlePiece) => !lifted.has(objectId);
   return {
-    standing: () => [...standing.values()],
+    standing: () => pots.filter(stands),
     lift(objectId) {
-      const pot = standing.get(objectId);
-      if (!pot) {
+      const pot = pots.find((pot) => pot.objectId === objectId);
+      if (!pot || !stands(pot)) {
         return undefined;
       }
-      standing.delete(objectId);
+      lifted.add(objectId);
       blockPiece(walls, pot, false);
       return liftPot(pot, drops, rng);
+    },
+    standAgain() {
+      lifted.clear();
+      pots.forEach((pot) => blockPiece(walls, pot, true));
     },
   };
 }
