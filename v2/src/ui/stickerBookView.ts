@@ -21,6 +21,8 @@ export interface StickerBookViewOptions {
 /** The Sticker Book, to be placed in whatever opens it. */
 export interface StickerBookView {
   readonly element: HTMLElement;
+  /** Shows this book from its start: the grid, scrolled to the top. */
+  open(book: StickerBook): void;
   /**
    * Shows this book in place of the one before; call it on every change. A
    * sticker that is open stays open.
@@ -30,7 +32,7 @@ export interface StickerBookView {
 
 /**
  * Makes the Sticker Book: a grid with a button for each species, and a page for
- * the one that is pressed. It is empty before the first show.
+ * the one that is pressed. It is empty before the first open or show.
  */
 export function createStickerBookView({
   url,
@@ -152,6 +154,12 @@ export function createStickerBookView({
 
   return {
     element,
+    open(newBook) {
+      book = newBook;
+      openId = undefined;
+      gridScroll = 0;
+      showGrid();
+    },
     show(newBook) {
       book = newBook;
       const open = book.entries.find(({ id }) => id === openId);
