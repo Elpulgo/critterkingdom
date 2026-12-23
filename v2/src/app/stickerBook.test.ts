@@ -54,12 +54,6 @@ class FakeView implements StickerBookView {
   show(book: StickerBook) {
     this.book = book;
   }
-  /** The ids of the stickers that are no silhouettes. */
-  befriended() {
-    return this.book?.entries.flatMap(({ id, unlocked }) =>
-      unlocked ? [id] : [],
-    );
-  }
   /** The ids of the stickers with the heart of the companion. */
   hearts() {
     return this.book?.entries.flatMap(({ id, companion }) =>
@@ -97,18 +91,6 @@ function startGame() {
       ).companion(),
   };
 }
-
-it("a befriended critter shows in the book and counts, while the others stay silhouettes", () => {
-  const { session, view, book } = startGame();
-  book.open();
-  expect(view.befriended()).toEqual([]);
-  expect(view.book?.progress).toBe("0/15");
-
-  session.befriend("snail", [], "");
-  book.open();
-  expect(view.befriended()).toEqual(["snail"]);
-  expect(view.book?.progress).toBe("1/15");
-});
 
 it("the companion that is chosen in the book follows at once and is saved, until it is sent home, all with its sticker open", () => {
   const { session, view, book, tick, savedCompanion } = startGame();

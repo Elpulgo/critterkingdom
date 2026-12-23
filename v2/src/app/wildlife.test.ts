@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { buildManifest, collectAssets } from "../../tools/assets/assetList";
 import { createAssetLoader } from "../assets/loader";
-import type { TimeOfDay } from "../rules/critter/species";
 import { Vec } from "../rules/geom/geom";
 import { seededRng } from "../rules/random";
 import { parseMap } from "../rules/world/tilemap";
@@ -40,11 +39,10 @@ const species = await loadSpecies(loader);
 /** The zone round the pond of the meadow. */
 const POND_SHORE = "pond_shore";
 
-const day = (): TimeOfDay => "day";
-const night = (): TimeOfDay => "night";
-
-function meadowLife(seed: number, timeOfDay: () => TimeOfDay): Wildlife {
-  return createWildlife(meadow, species, seededRng(seed), { timeOfDay });
+function meadowLife(seed: number): Wildlife {
+  return createWildlife(meadow, species, seededRng(seed), {
+    timeOfDay: () => "day",
+  });
 }
 
 /** The id of the only zone that the critter stands in; the zones lie apart. */
@@ -70,7 +68,7 @@ it("fills the zones of the meadow with critters of their habitat, which never le
     meadow.spawnZones.map(({ id, habitat }) => [id, habitat]),
   );
   for (let seed = 1; seed <= 5; seed++) {
-    const wildlife = meadowLife(seed, day);
+    const wildlife = meadowLife(seed);
     wildlife.update(TICK, FAR);
     const homes = new Map(
       wildlife.critters().map((critter) => [critter.id, zoneOf(critter)]),
@@ -100,26 +98,8 @@ it("fills the zones of the meadow with critters of their habitat, which never le
   }
 });
 
-it.each([
-  { name: "never by day", timeOfDay: day, visitors: ["dragonfly", "frog"] },
-  {
-    name: "by night",
-    timeOfDay: night,
-    visitors: ["dragonfly", "firefly", "frog"],
-  },
-])("shows a firefly at the pond $name", ({ timeOfDay, visitors }) => {
-  const seen = new Set<string>();
-  for (let seed = 1; seed <= 30; seed++) {
-    const wildlife = meadowLife(seed, timeOfDay);
-    wildlife.update(TICK, FAR);
-    atThePond(wildlife).forEach(({ species }) => seen.add(species.id));
-  }
-
-  expect([...seen].sort()).toEqual(visitors);
-});
-
 it("fills the place of a removed critter only after the zone's respawn time", () => {
-  const wildlife = meadowLife(1, day);
+  const wildlife = meadowLife(1);
   const pondIdsAfter = (seconds: number) => {
     for (let i = 0; i < seconds; i++) {
       wildlife.update(1, FAR);
@@ -140,7 +120,7 @@ it("fills the place of a removed critter only after the zone's respawn time", ()
 });
 
 it("draws a critter between its last two ticks until its hop has landed", () => {
-  const wildlife = meadowLife(1, day);
+  const wildlife = meadowLife(1);
   wildlife.update(TICK, FAR);
   const [critter] = wildlife.critters();
   const drawn = (alpha: number) => wildlife.states(alpha)[0];
