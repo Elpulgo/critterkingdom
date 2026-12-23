@@ -545,6 +545,13 @@
   outline-offset: -4px;
 }
 
+/* Also on a marked tile, whose own outline would hide the browser's. */
+.backpack-tile:focus-visible {
+  outline: 4px solid var(--color-deep-water-blue);
+  /* Inside the tile, where the scrolling list does not cut it off. */
+  outline-offset: -4px;
+}
+
 .backpack-picture {
   width: 64px;
   height: 64px;
