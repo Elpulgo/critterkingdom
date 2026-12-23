@@ -72,11 +72,11 @@ cannot press it.
 Loading and drawing are kept apart so that each can be timed: the
 [debug overlay](#the-debug-overlay) shows both times.
 
-| Where                                            | What it does                                                        |
-| ------------------------------------------------ | ------------------------------------------------------------------- |
-| [`src/ui/startScreen.ts`](src/ui/startScreen.ts) | Makes the [screen](#screens) with the button                        |
-| [`src/app/startTimer.ts`](src/app/startTimer.ts) | Works out the two times                                             |
-| [`src/app/main.ts`](src/app/main.ts)             | Loads, calls `setReady()`, and calls `showMap()` when it is pressed |
+| Where                                            | What it does                                                         |
+| ------------------------------------------------ | -------------------------------------------------------------------- |
+| [`src/ui/startScreen.ts`](src/ui/startScreen.ts) | Makes the [screen](#screens) with the button                         |
+| [`src/app/startTimer.ts`](src/app/startTimer.ts) | Works out the two times                                              |
+| [`src/app/main.ts`](src/app/main.ts)             | Loads, calls `setReady()`, and calls `playGame()` when it is pressed |
 
 ## Settings in the URL
 

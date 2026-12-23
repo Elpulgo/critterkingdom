@@ -14,6 +14,19 @@
   pointer-events: none;
 }
 
+/*
+ * Covers the picture while the next map loads. The HUD stays on top of it, and
+ * its dark text is readable on this colour.
+ */
+.fade {
+  /* The whole canvas, also beside a notch, where the overlay does not reach. */
+  position: fixed;
+  inset: 0;
+  background: var(--color-cream);
+  /* A finger that is held through the fade stays on the canvas below. */
+  pointer-events: none;
+}
+
 .overlay-hud,
 .overlay-screens {
   position: absolute;
