@@ -802,12 +802,14 @@ of 1024 by 1024 pixels takes about 4 MB. The [shadows](#shadows) take two textur
 of 2048 by 2048, about 34 MB together, which is over half of the budget. A
 [character](#what-a-character-costs) adds next to nothing.
 
-These are starting values that nobody has measured on a device yet. Tighten them
-after measuring. `npm run size` checks the bundle size. `npm test` checks that the
-village and the woods have at most 100 meshes with their characters, each of which
-is one draw call (`DRAW_CALL_BUDGET` in `src/render/world/mapScene.ts`). It also
-limits [all the PNGs together](#how-the-real-files-are-checked), but it does not see
-what is on the GPU. The rest has to be measured by hand.
+These are starting values. A human has checked on the tablet that the game holds 60 FPS
+with the fox and the villagers as 3D models. Nobody has measured the draw calls and the
+texture memory on a device yet; tighten those after measuring. `npm run size` checks the
+bundle size. `npm test` checks that the village and the woods have at most 100 meshes
+with their characters, each of which is one draw call (`DRAW_CALL_BUDGET` in
+`src/render/world/mapScene.ts`). It also limits [all the PNGs
+together](#how-the-real-files-are-checked), but it does not see what is on the GPU. The
+rest has to be measured by hand.
 
 **The time to first frame, the download size and the memory have no budget yet.** They
 are measured and compared with v1 first. [`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says
@@ -839,9 +841,6 @@ memory test, characters test and art spike pages have no such button.
 
 - The start button looks right on a phone and on the tablet, in portrait and landscape:
   pale while the game loads, and then clearly ready to press.
-- The game runs at 60 FPS on the test iPad with the village's characters shown, read
-  with `?debug`. Open it there with `npm run dev -- --host`, as for the memory test
-  page, add `?map=village&demo=walk&debug` to the address and press the start button.
 - A hidden tab draws nothing. Start a recording in the performance panel of a
   desktop browser after the press, then click the page, because the game is also paused
   while the browser's developer tools have the focus. Switch to another tab for a while
@@ -1323,6 +1322,52 @@ player's `update()` also takes the area its feet may not leave, which is
 `walkableArea(map)`. The follower needs neither, because it only walks where the
 player has walked.
 
+### How a character is built
+
+A character is a `CharacterDescription`: its id, its bones, and `pieces()`, which makes its
+parts. A piece is a round shape on one bone, in one colour of the palette. Most pieces come
+from the **kit** in [`kit.ts`](src/render/models/kit.ts), which has balls, drops, ears,
+tails, eyes, mouths, feet and the ground shadow, so a new character is mostly a list of
+parts and colours.
+
+`createCharacterModel` in [`characterModel.ts`](src/render/models/characterModel.ts)
+merges the pieces into one mesh and moves its bones. The art bible lists
+[the files and the steps](../docs/ART-BIBLE.md#how-3d-characters-are-built), and the
+[triangle budget](../docs/ART-BIBLE.md#polygon-budgets) of each kind.
+
+### Animations and faces
+
+| Animation              | Who has it          | How it plays                                                               |
+| ---------------------- | ------------------- | -------------------------------------------------------------------------- |
+| `idle`, with a blink   | Everybody           | While `walking` is false                                                   |
+| `walk`                 | Everybody           | While `walking` is true; idle and walk blend into each other in 0.1 second |
+| `swing`, `hurt`, `nap` | Only the fox so far | While the state has an `action` with that name                             |
+
+A playable critter gets them from its rig in `../assets/data/rigs/`, the same file that v1
+uses. Pass it as `rig`, or the critter holds still. Everybody else has no rig, and has the
+idle and the walk in its description. A character without the animation that `action` names
+goes on with its idle or walk. Whoever sets an `action` also counts its `seconds`. While
+the fox is hurt, it flashes white, and its hat too.
+
+The `face` in the state is `default`, `happy` or `closed`. The game itself plays only idle
+and walk, with the usual face, so far. The
+[characters test page](#the-characters-test-page) shows all of them.
+
+### Coats
+
+A playable critter's fur can have other colours. Pass the coat when you make the model:
+
+```ts
+const model = createCharacterModel(describeCharacter("playable", "bunny"), {
+  rig,
+  coat: { species: "bunny", coatId: "grey" },
+});
+```
+
+Every critter has a first coat of its own, and also `grey`, `pink` and `yellow`; they are in
+[`coats.ts`](src/rules/avatar/coats.ts). Without a `coat`, or with one that does not exist,
+it has its first one. A model keeps its coat, so make a new model to change it.
+
 ### Hats, emotes and effects
 
 A model has a method for each. A hat is a small 3D model, taken by its id. An emote and
@@ -1358,25 +1403,35 @@ upwards by 1 / cos(pitch) and show at the height they are drawn at.
 keeps the places of its bones. A hat, an emote and an effect cost one more draw call each
 while they show.
 
+Its triangles have [a budget for each kind](../docs/ART-BIBLE.md#polygon-budgets), which
+`npm test` checks. Its code counts towards the [bundle size](#bundle-size), but little,
+because characters share the kit: the 11 playable critters after the fox added 3 566 bytes
+[together](../docs/ART-DIRECTION.md#the-bundle-with-more-critters).
+
 ### Adding a character
 
-A **villager** on a map needs a 3D model: a description in
-[`villagers.ts`](src/render/models/villagers.ts), listed in
-[`roster.ts`](src/render/models/roster.ts). The game does not start on a map with a
-villager that has none, and `npm test` reports it.
-[`docs/CONTENT.md`](../docs/CONTENT.md) lists what else a villager needs.
+Every playable critter, villager, wild critter, enemy and boss in the game's data needs a
+3D model, or `npm test` fails. The game also does not start on a map with a villager that
+has none. [`docs/CONTENT.md`](../docs/CONTENT.md) lists what else each kind needs. For the
+model:
 
-A **playable character** needs its drawing, part sheet, rig and names first; see
-[A playable character](../docs/CONTENT.md#a-playable-character). For v2:
+1. [Describe it](../docs/ART-BIBLE.md#how-3d-characters-are-built) in the file of its kind
+   in [`src/render/models/`](src/render/models): `playable.ts`, `villagers.ts`,
+   `wildCritters.ts`, `enemies.ts` or `bosses.ts`.
+2. List it under its kind in [`roster.ts`](src/render/models/roster.ts).
+3. Correct the number of characters in
+   [`shippedModels.test.ts`](tools/content/shippedModels.test.ts). Add a villager to
+   `villagerIds` in [`roster.test.ts`](src/render/models/roster.test.ts) too. That test
+   finds the other kinds in the data, and checks the colours, the draw call and the
+   triangles of each model.
+4. Look at it on the [characters test page](#the-characters-test-page), which shows
+   everybody in the roster.
 
-1. Add its first coat to `FIRST_COATS` in
-   [`coats.ts`](src/rules/avatar/coats.ts), with the colours that v1 has in
-   `internal/avatar`. Without it, the character is orange like the fox, whatever its
-   coat.
-2. Describe its 3D model in [`playable.ts`](src/render/models/playable.ts) and list it
-   in [`roster.ts`](src/render/models/roster.ts).
-3. Look at it on the [characters test page](#the-characters-test-page), which shows
-   everybody in the roster, in the other coats too.
+A **playable critter** needs its drawing, part sheet, rig and names first; see
+[A playable character](../docs/CONTENT.md#a-playable-character). Its description needs a
+bone for each part that the rig names. Also add its first coat to `FIRST_COATS` in
+[`coats.ts`](src/rules/avatar/coats.ts), with the colours that v1 has in `internal/avatar`.
+Without it, the critter is orange like the fox, whatever its coat.
 
 The tests find the new rig and part sheet by themselves. In the game, the player's
 critter is always the fox in its first coat so far.
