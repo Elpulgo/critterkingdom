@@ -24,9 +24,13 @@ export interface Gates {
    * Opens every gate that isOpen allows and closes every other one; all of them
    * without isOpen. A gate with feetBox in one of its cells does not close: it
    * waits, open, for an update after the box has left, so that it never shuts
-   * the critter in a wall.
+   * the critter in a wall. Without feetBox, no gate waits. Returns whether any
+   * gate opened or closed.
    */
-  update(isOpen: ((gate: Gate) => boolean) | undefined, feetBox: Rect): void;
+  update(
+    isOpen: ((gate: Gate) => boolean) | undefined,
+    feetBox?: Rect,
+  ): boolean;
   /** Whether the gate with this object id is closed. */
   closed(objectId: number): boolean;
 }
@@ -40,21 +44,25 @@ export function createGates(gates: readonly Gate[], walls: Grid): Gates {
 
   return {
     update(isOpen, feetBox) {
+      let changed = false;
       for (const gate of gates) {
         const { objectId, rect } = gate;
         const open = isOpen?.(gate) ?? false;
         if (open && closed.has(objectId)) {
           closed.delete(objectId);
           walls.setBlocked(rect, false);
+          changed = true;
         } else if (
           !open &&
           !closed.has(objectId) &&
-          !feetBox.overlaps(blockedArea(rect))
+          !feetBox?.overlaps(blockedArea(rect))
         ) {
           closed.add(objectId);
           walls.setBlocked(rect, true);
+          changed = true;
         }
       }
+      return changed;
     },
     closed: (objectId) => closed.has(objectId),
   };
