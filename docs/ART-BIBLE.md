@@ -303,8 +303,9 @@ It has one bone for each part that moves, and each corner of a face follows one 
 [ART-DIRECTION.md](ART-DIRECTION.md#the-decision) says when and why.
 
 Follow the critters in [`playable.ts`](../v2/src/render/models/playable.ts), or the villagers
-in [`villagers.ts`](../v2/src/render/models/villagers.ts). Their parts come from [`kit.ts`](../v2/src/render/models/kit.ts), and the round body, the head and the
-bones that most of them share from [`critter.ts`](../v2/src/render/models/critter.ts).
+in [`villagers.ts`](../v2/src/render/models/villagers.ts). Their parts come from
+[`kit.ts`](../v2/src/render/models/kit.ts), and the round body, the head and the bones that
+most of them share from [`critter.ts`](../v2/src/render/models/critter.ts).
 [`roster.ts`](../v2/src/render/models/roster.ts) lists every character that has a model.
 [`characterModel.ts`](../v2/src/render/models/characterModel.ts) does steps 2 and 3:
 

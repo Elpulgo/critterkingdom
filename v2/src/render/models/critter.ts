@@ -66,8 +66,9 @@ function motion(
 }
 
 /**
- * How a critter with the bones above moves if it has no rig: as the playable
- * ones do. The ears, the eyes and the like rise with the head they hang on.
+ * How a critter with the bones above moves if it has no rig: as the fox does by
+ * its rig, but without wagging its tail. The ears, the eyes and the like rise
+ * with the head they hang on.
  */
 export const CRITTER_MOTIONS: CharacterMotions = {
   idle: [
