@@ -1,3 +1,4 @@
+import type { Preset } from "../../rules/combat/enemies";
 import { Vec } from "../../rules/geom/geom";
 import { createAutosaver } from "../../rules/save/autosave";
 import {
@@ -33,6 +34,16 @@ export interface Saving {
   readonly start: Start;
   /** The critter to play; its texts are empty when nothing says which. */
   readonly critter: Critter;
+  /**
+   * The age preset that was in the slot: empty when none is picked yet, and
+   * possibly one that the game does not know.
+   */
+  readonly preset: string;
+  /**
+   * Makes every later write hold this preset, and records a save point. Until it
+   * is called, the preset that was in the slot is written back unchanged.
+   */
+  usePreset(preset: Preset): void;
   /**
    * Makes every later write hold what snapshot returns then. Until it is
    * called, the session that was in the slot is written back unchanged.
@@ -75,11 +86,11 @@ export interface SavingOptions {
 
 /**
  * Opens the given save slot, or else the one that was played last, or else slot
- * 1, and says where the game starts and with which critter. The preset in the slot
- * is written back as it was, and so are the critter, unless one is given, and the
- * session until useSession is called. A slot whose save could be lost by writing
- * to it is never written. Throws a SaveError with code "invalid-slot" for a slot
- * that does not exist.
+ * 1, and says where the game starts and with which critter. The critter in the slot
+ * is written back as it was, unless one is given, and so are the preset until
+ * usePreset is called and the session until useSession is called. A slot whose
+ * save could be lost by writing to it is never written. Throws a SaveError with
+ * code "invalid-slot" for a slot that does not exist.
  */
 export function openSaving({
   store,
@@ -113,13 +124,15 @@ export function openSaving({
     },
   };
 
+  /** The preset to write. */
+  let playedPreset = preset;
   /** Gives the session to write. */
   let snapshotSession = () => progress?.session;
   /** Where the critter is at the flush under way. */
   let place: Place;
   const autosaver = createAutosaver(askingStore, key, () => ({
     critter,
-    preset,
+    preset: playedPreset,
     progress: {
       map: place.map,
       x: place.position.x,
@@ -152,6 +165,11 @@ export function openSaving({
       ...(progress?.session && { session: progress.session }),
     },
     critter,
+    preset,
+    usePreset(picked) {
+      playedPreset = picked;
+      autosaver.markDirty();
+    },
     useSession(snapshot) {
       snapshotSession = snapshot;
     },

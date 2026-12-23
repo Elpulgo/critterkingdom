@@ -31,6 +31,11 @@ export interface LiveSettings {
    * stored only once the player changes it.
    */
   change(next: LivePreferences): void;
+  /**
+   * Applies these at once for the rest of the run, without storing them. Each is
+   * stored only once the player changes it.
+   */
+  changeForRun(changes: Partial<LivePreferences>): void;
 }
 
 export interface LiveSettingsOptions {
@@ -76,6 +81,10 @@ export function createLiveSettings({
       } catch (error) {
         log(`preferences: ${error}; the change lasts for this run only`);
       }
+    },
+    changeForRun(changes) {
+      live = { ...live, ...changes };
+      attached.forEach(apply);
     },
   };
 }
