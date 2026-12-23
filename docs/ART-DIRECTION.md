@@ -63,8 +63,10 @@ What the numbers say so far:
 - **The primitives fox counts towards the [bundle size](../v2/README.md#bundle-size)**,
   because it is code, and the sprite's drawings do not. But characters share most of that
   code: the fox adds 5 254 bytes, the bunny after it only 625, and
-  [all 12 playable critters](#the-bundle-with-more-critters) together 8 820. That leaves
-  67 782 bytes of the budget for the other characters.
+  [all 12 playable critters](#the-bundle-with-more-critters) together 8 820.
+- **All 41 characters fit in the bundle.** With them the game is
+  [186 469 bytes](#the-bundle-with-all-41-characters), which leaves 63 531 bytes of the
+  budget of 250 000.
 
 ### How to measure on the tablet
 
@@ -104,9 +106,10 @@ share is not counted.
   ```
 
 - **The primitives fox** is its rig, 360 bytes, and what it adds to the game's JavaScript,
-  5 254 bytes. For the second number, run `npm run build && npm run size`, add these lines
-  at the end of `src/app/main.ts`, take the other critters out of `playable.ts`, and run it
-  again. It went from 173 398 to 178 652 bytes. Undo both changes afterwards.
+  5 254 bytes. For the second number, take commit `2f1d1ad`, from before the game itself
+  showed models. Run `npm run build && npm run size`, add these lines at the end of
+  `src/app/main.ts`, take the other critters out of `playable.ts`, and run it again. It
+  went from 173 398 to 178 652 bytes. Undo both changes afterwards.
 
   ```ts
   import { createCharacterModel } from "../render/models/characterModel";
@@ -123,7 +126,8 @@ share is not counted.
 
 #### The bundle with more critters
 
-The gzipped size of the game's JavaScript, measured in the same way:
+The gzipped size of the game's JavaScript, measured in the same way and at the same
+commit:
 
 | Critters in the bundle      | Total         | Added by them |
 | --------------------------- | ------------- | ------------- |
@@ -140,6 +144,22 @@ import { createCharacterModel } from "../render/models/characterModel";
 import { ROSTER } from "../render/models/roster";
 console.log(ROSTER.playable.map((critter) => createCharacterModel(critter)));
 ```
+
+#### The bundle with all 41 characters
+
+On 23 December 2026, at commit `a582789`, the gzipped size of the game's JavaScript was
+**186 469 bytes**. That is 74.6 % of the budget of 250 000 bytes, and **63 531 bytes are
+left**.
+
+To measure it, run `npm run build && npm run size`, without changing any code. The game
+looks up its characters in the `ROSTER` of
+[`roster.ts`](../v2/src/render/models/roster.ts), so all 41 are in the bundle, also those
+that no map shows yet: 12 playable critters, 5 villagers, 15 wild critters, 5 enemies and
+4 bosses.
+
+Do not subtract the totals of the table above from this one to get the cost of the other
+29 characters. The game changed in between: the hats came in, for example, and the code
+that drew characters as sprites went out.
 
 #### Triangles, draw calls and texture memory
 
