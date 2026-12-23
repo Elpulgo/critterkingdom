@@ -7,8 +7,9 @@ to Inkscape while you work.
 
 **2D or 3D?** The 2D art is all the art of v1, and in [v2](../v2/README.md) the
 UI, the items, the portraits, the stickers, the emotes and the effects. The 3D
-models of v2, which are its characters, hats and props, have their own section, [3D art for v2](#3d-art-for-v2), which also says which of the other
-rules hold for them. Everything outside that section is written for 2D art.
+models of v2, which are its characters, hats and props, have their own section,
+[3D art for v2](#3d-art-for-v2), which also says which of the other rules hold for
+them. Everything outside that section is written for 2D art.
 
 ## Mood
 
@@ -326,8 +327,9 @@ To describe a character:
    `body`, `head`, `ear_left`, `tail` and so on. Left is the viewer's left when the
    character faces down. A bone can hang on another: the ears and the eyes hang on the
    head, and move with it.
-3. **Build its pieces**, each on one bone and in one colour, with `groundShadow` first. They
-   may reach a little below the ground, where they are cut off flat.
+3. **Build its pieces**, each on one bone and in one colour, with `groundShadow` first;
+   `roundBody` brings one. Pieces may reach a little below the ground, where they are cut
+   off flat.
 4. **List it in `roster.ts`.** The README of v2 has
    [the other steps](../v2/README.md#adding-a-character).
 

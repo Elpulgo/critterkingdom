@@ -1364,9 +1364,9 @@ const model = createCharacterModel(describeCharacter("playable", "bunny"), {
 });
 ```
 
-Every critter has a first coat of its own, and also `grey`, `pink` and `yellow`; they are in
-[`coats.ts`](src/rules/avatar/coats.ts). Without a `coat`, or with one that does not exist,
-it has its first one. A model keeps its coat, so make a new model to change it.
+Every critter has a first coat of its own, and also `grey`, `pink` and `yellow`; they are
+in [`coats.ts`](src/rules/avatar/coats.ts). Without a `coat`, or with one that does not
+exist, it has its first one. A model keeps its coat, so make a new model to change it.
 
 ### Hats, emotes and effects
 
