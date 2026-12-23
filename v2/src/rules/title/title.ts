@@ -2,7 +2,6 @@ import { PRESET_NAMES, SPECIES, cleanName } from "../avatar/avatar";
 import { coatsOf } from "../avatar/coats";
 import type { Critter } from "../save/save";
 import { readSettings, writeSettings } from "../save/settings";
-import type { Settings } from "../save/settings";
 import { readSlots, slotKey } from "../save/slots";
 import type { Slot } from "../save/slots";
 import { writeSave } from "../save/store";
@@ -58,7 +57,6 @@ export class Title {
    */
   readonly settingsError?: unknown;
 
-  private readonly settings: Settings;
   private readonly firstScreen: "home" | "slots";
   private currentScreen: TitleScreen;
   /** The empty slot the new critter is for, once one is picked. */
@@ -69,7 +67,6 @@ export class Title {
 
   constructor(private readonly store: Store) {
     const { settings, error } = readSettings(store);
-    this.settings = settings;
     this.settingsError = error;
     this.slots = readSlots(store);
     this.continueSlot = slotToContinue(this.slots, settings.lastSlot);
@@ -205,9 +202,11 @@ export class Title {
     critter: Critter,
     earlierErrors: readonly unknown[] = [],
   ): void {
-    const settingsErrors = errorsOf(() =>
-      writeSettings(this.store, { ...this.settings, lastSlot: slot }),
-    );
+    const settingsErrors = errorsOf(() => {
+      // Read again, because the settings on the title can change the language.
+      const { lang } = readSettings(this.store).settings;
+      writeSettings(this.store, { lang, lastSlot: slot });
+    });
     this.started = {
       slot,
       critter,

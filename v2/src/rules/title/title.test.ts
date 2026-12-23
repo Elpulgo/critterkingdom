@@ -71,6 +71,21 @@ describe("Continue", () => {
   });
 });
 
+it("starting a game keeps the language that was chosen while the title was up", () => {
+  const store = storeWithPipAndNova();
+  writeSettings(store, { lang: "sv", lastSlot: 1 });
+  const title = new Title(store);
+  // As the settings screen of the title does.
+  writeSettings(store, { lang: "en", lastSlot: 1 });
+
+  title.pickSlot(3);
+
+  expect(readSettings(store).settings).toMatchObject({
+    lang: "en",
+    lastSlot: 3,
+  });
+});
+
 describe("a save slot", () => {
   it("that is filled starts its saved critter, and is remembered", () => {
     const store = storeWithPipAndNova();
