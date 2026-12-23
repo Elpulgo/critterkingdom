@@ -4,6 +4,7 @@ import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera, type FollowCamera } from "../render/followCamera";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
+import type { WildModelState } from "../render/world/wildModels";
 import type { Species, TimeOfDay } from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
@@ -43,6 +44,11 @@ import {
 } from "./actors";
 import { createBefriender } from "./befriend";
 import { createCelebrator } from "./celebrate";
+import {
+  type Companion,
+  type CompanionState,
+  createCompanion,
+} from "./companion";
 import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
@@ -141,6 +147,7 @@ try {
   const session = saving.start.session
     ? restore(saving.start.session)
     : createSession(quests, itemCatalog, {}, timeOfDay);
+  session.setSpecies(species.map(({ id }) => id));
   saving.useSession(() => session.snapshot());
   session.onSavePoint(() => saving.markDirty());
 
@@ -182,6 +189,7 @@ interface Visit {
   readonly items: ActorItems;
   readonly actors: Actors;
   readonly wildlife: Wildlife;
+  readonly companion: Companion;
   /** Fits the window, and looks at the critter from the start. */
   readonly followCamera: FollowCamera;
   readonly atlas: Atlas;
@@ -245,6 +253,11 @@ function playGame({
       },
     });
 
+    const companion = createCompanion(session, actors.player.pos, {
+      map,
+      species,
+    });
+
     const followCamera = createFollowCamera(map);
     followCamera.resize(window.innerWidth, window.innerHeight);
     followCamera.setTarget(toWorld(actors.player.pos));
@@ -270,6 +283,7 @@ function playGame({
       items,
       actors,
       wildlife,
+      companion,
       followCamera,
       atlas,
       here,
@@ -452,7 +466,7 @@ function playGame({
   /** How far the animations must still advance in the next frame. */
   let undrawnSeconds = 0;
   function draw() {
-    const { stage, items, actors, wildlife, followCamera } = visit;
+    const { stage, items, actors, wildlife, companion, followCamera } = visit;
     // Placed first, because the bubble and the arrow show where the camera sees
     // them now.
     followCamera.apply(drawnAlpha);
@@ -465,6 +479,11 @@ function playGame({
       }),
     );
     stage.wildModels.update(wildlife.states(drawnAlpha), undrawnSeconds);
+    const following = companion.state(drawnAlpha);
+    stage.companionModels.update(
+      following ? [companionModelState(following)] : [],
+      undrawnSeconds,
+    );
     undrawnSeconds = 0;
     stage.itemSprites.update(items.shown);
     showQuests();
@@ -506,6 +525,7 @@ function playGame({
       talker.update(TICK_SECONDS, asked);
       const talkTo = visit.actors.update(TICK_SECONDS, commands);
       visit.wildlife.update(TICK_SECONDS, visit.actors.player.pos);
+      visit.companion.update(visit.actors.player.pos);
       // A walk goes on behind a celebration, but no conversation opens over it.
       if (talkTo !== undefined && !celebrator.isOpen()) {
         talker.talkTo(talkTo);
@@ -577,6 +597,21 @@ function playGame({
       visit.stage.dispose();
     }
   });
+}
+
+/** The companion's model is that of its species in the wild, on the ground. */
+function companionModelState({
+  walking,
+  ...companion
+}: CompanionState): WildModelState {
+  return {
+    ...companion,
+    rare: false,
+    hopHeight: 0,
+    // The model of a wild critter plays its walk while it hops.
+    hopping: walking,
+    cheered: false,
+  };
 }
 
 /** What the debug overlay shows of the player's input; every tick updates it. */

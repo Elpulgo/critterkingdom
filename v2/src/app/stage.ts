@@ -29,6 +29,11 @@ export interface Stage {
   /** Shows no wild critters until it is told of them. */
   readonly wildModels: WildModels;
   /**
+   * Shows the companion, which is a wild critter too. Apart from wildModels,
+   * because the two count their ids on their own.
+   */
+  readonly companionModels: WildModels;
+  /**
    * Frees what all of it holds on the GPU. Call it when leaving the map, after
    * the last time it is drawn.
    */
@@ -64,6 +69,7 @@ export async function loadStage(
   models.forEach(({ object }) => scene.add(object));
   scene.add(itemSprites.object);
   const wildModels = createWildModels(scene, { sparkle, heart });
+  const companionModels = createWildModels(scene, { sparkle, heart });
 
   warnAboutSilentVillagers(loader, map);
   if (unknown.length > 0) {
@@ -76,10 +82,12 @@ export async function loadStage(
     models,
     itemSprites,
     wildModels,
+    companionModels,
     dispose() {
       models.forEach((model) => model.dispose());
       itemSprites.dispose();
       wildModels.dispose();
+      companionModels.dispose();
       mapScene.dispose();
     },
   };
