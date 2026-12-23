@@ -3,11 +3,12 @@
 A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
 [three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). For
 now the game opens with one [start button](#the-start-button), and no title screen.
-After the press it shows one map as a lit [3D world](#the-3d-world), with
+After the press it shows a map as a lit [3D world](#the-3d-world), with
 [the fox and the map's villagers](#characters) in it and a [HUD](#the-ui-layer)
-over it. You [walk around](#controls) as the fox and [talk](#talking) to the
-villagers, who wander about by themselves. One [quest](#quests) can be played from
-beginning to end. The game continues from its [save](#saves) when you open it again.
+over it. You [walk around](#controls) as the fox, [travel](#travel) to other maps and
+[talk](#talking) to the villagers, who wander about by themselves. Three
+[quests](#quests) can be played from beginning to end. The game [saves](#saves) on the
+way, and continues from there when you open it again.
 Four pages for developers stand beside the game: the [test page](#the-test-page) shows
 the asset loader at work, the [memory test page](#the-memory-test-page) checks that
 leaving a map frees its GPU memory, the
@@ -58,11 +59,12 @@ The game waits behind one button in the middle of the page, "Spela!" or, with
 [`?lang=en`](#settings-in-the-url), "Play!". It always shows, whatever the settings in
 the URL and also when there is a [save](#saves).
 
-- **Before the press** the game loads the texts, the map, the characters and the items.
+- **Before the press** the game loads the texts, the quests, what the villagers say and
+  the items. Then it reads the save, and loads and builds the map with its characters.
   The button shows once its own text is there. It is pale and cannot be pressed until the
-  rest is there too. The world is not drawn, no rules run and nothing is saved.
-- **The press** takes the button away. Only then does the game build the world, draw it
-  and start the [ticks](#ticks-and-frames).
+  rest is there too. The world is not drawn, no rules run and the game is not saved.
+- **The press** takes the button away. Only then does the game draw the world and start
+  the [ticks](#ticks-and-frames).
 - **If loading fails**, an [error message](#missing-or-broken-assets) takes the button's
   place.
 
@@ -72,11 +74,11 @@ cannot press it.
 Loading and drawing are kept apart so that each can be timed: the
 [debug overlay](#the-debug-overlay) shows both times.
 
-| Where                                            | What it does                                                        |
-| ------------------------------------------------ | ------------------------------------------------------------------- |
-| [`src/ui/startScreen.ts`](src/ui/startScreen.ts) | Makes the [screen](#screens) with the button                        |
-| [`src/app/startTimer.ts`](src/app/startTimer.ts) | Works out the two times                                             |
-| [`src/app/main.ts`](src/app/main.ts)             | Loads, calls `setReady()`, and calls `showMap()` when it is pressed |
+| Where                                            | What it does                                                         |
+| ------------------------------------------------ | -------------------------------------------------------------------- |
+| [`src/ui/startScreen.ts`](src/ui/startScreen.ts) | Makes the [screen](#screens) with the button                         |
+| [`src/app/startTimer.ts`](src/app/startTimer.ts) | Works out the two times                                              |
+| [`src/app/main.ts`](src/app/main.ts)             | Loads, calls `setReady()`, and calls `playGame()` when it is pressed |
 
 ## Settings in the URL
 
@@ -94,9 +96,10 @@ There is no settings menu yet. Add these to the address of the game, for example
 | `?arrow=0`   | Turns off the [guide arrow](#the-guide-arrow); anything else leaves it on                                   |
 
 `?map=` takes the name of a file in `../assets/maps`, without `.tmj`. The fox starts
-at that map's default spawn, and the game still [saves](#saves), so it continues on
-that map when you open it without `?map=` later. A name with anything but a-z, 0-9
-and \_ in it is ignored: the game opens the saved map, or the village without a save.
+at that map's default spawn, with the quests and items of the save. The game still
+[saves](#saves), so it continues on that map when you open it without `?map=` later. A
+name with anything but a-z, 0-9 and \_ in it is ignored: the game opens the saved map, or
+the village without a save.
 If there is no map with the name, the page shows an error message instead of the
 game.
 
@@ -122,8 +125,8 @@ twice a second.
 | `Textures`, `Geometries`  | How many are on the GPU                                                                                                                 |
 | `Input`                   | What the player asks for                                                                                                                |
 
-`Download` grows for a while after the start, because the maps next to the open one load
-in the background.
+`Download` grows for a while after the start and after [travelling](#travel), because the
+maps next to the open one load in the background.
 
 The last line, `Input`, shows the [direction](#controls) of the last tick, x and
 then y, and how often paw and backpack were pressed since the page was opened. A
@@ -193,25 +196,90 @@ of a key that begins and ends between two ticks is still in exactly one
 `Commands`. A gamepad is only looked at once per tick, so there a press must last
 until the next one.
 
-| Where                                                              | What it does                                                                       |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| [`src/app/input/input.ts`](src/app/input/input.ts)                 | Listens to the page, asks for the gamepads and makes the `Commands`                |
-| [`src/app/input/gestures.ts`](src/app/input/gestures.ts)           | Stops the long-press menu, and pinch zoom in old versions of Safari, on the canvas |
-| [`index.html`](index.html)                                         | Stops scrolling, zooming and selecting with CSS                                    |
-| [`src/rules/input/`](src/rules/input)                              | `Commands`, and what each key, gamepad button and finger means                     |
-| [`src/rules/input/commands.ts`](src/rules/input/commands.ts)       | `worldCommands`: no commands [while a screen is open](#while-a-screen-is-open)     |
-| [`src/app/pick.ts`](src/app/pick.ts)                               | Finds what is under a point of the canvas, with the two below                      |
-| [`src/render/pointerRay.ts`](src/render/pointerRay.ts)             | Turns a point of the canvas into a line of sight                                   |
-| [`src/rules/world/tapPick.ts`](src/rules/world/tapPick.ts)         | Finds the ground or the character on that line                                     |
-| [`src/rules/world/pointerWalk.ts`](src/rules/world/pointerWalk.ts) | Walks the player to what was tapped                                                |
-| [`src/rules/world/route.ts`](src/rules/world/route.ts)             | Plans the route there, with the A\* search in [`path.ts`](src/rules/world/path.ts) |
-| [`src/ui/hud.ts`](src/ui/hud.ts)                                   | Makes the paw button and the backpack button                                       |
-| [`src/ui/joystick.ts`](src/ui/joystick.ts)                         | Draws the joystick                                                                 |
+| Where                                                              | What it does                                                                                 |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| [`src/app/input/input.ts`](src/app/input/input.ts)                 | Listens to the page, asks for the gamepads and makes the `Commands`                          |
+| [`src/app/input/gestures.ts`](src/app/input/gestures.ts)           | Stops the long-press menu, and pinch zoom in old versions of Safari, on the canvas           |
+| [`index.html`](index.html)                                         | Stops scrolling, zooming and selecting with CSS                                              |
+| [`src/rules/input/`](src/rules/input)                              | `Commands`, and what each key, gamepad button and finger means                               |
+| [`src/rules/input/commands.ts`](src/rules/input/commands.ts)       | `worldCommands`: no commands behind [a screen](#while-a-screen-is-open) or a [fade](#travel) |
+| [`src/app/pick.ts`](src/app/pick.ts)                               | Finds what is under a point of the canvas, with the two below                                |
+| [`src/render/pointerRay.ts`](src/render/pointerRay.ts)             | Turns a point of the canvas into a line of sight                                             |
+| [`src/rules/world/tapPick.ts`](src/rules/world/tapPick.ts)         | Finds the ground or the character on that line                                               |
+| [`src/rules/world/pointerWalk.ts`](src/rules/world/pointerWalk.ts) | Walks the player to what was tapped                                                          |
+| [`src/rules/world/route.ts`](src/rules/world/route.ts)             | Plans the route there, with the A\* search in [`path.ts`](src/rules/world/path.ts)           |
+| [`src/ui/hud.ts`](src/ui/hud.ts)                                   | Makes the paw button and the backpack button                                                 |
+| [`src/ui/joystick.ts`](src/ui/joystick.ts)                         | Draws the joystick                                                                           |
 
 A button on the screen calls `input.press("paw")` or `input.press("backpack")`,
 as `main.ts` lets those of the HUD do. Those press as soon as a finger lands on
 them, not on the click: a browser may send no click for a finger that taps while
 another one is held on the ground.
+
+## Travel
+
+The fox travels to another map by walking into a **warp**, such as the door of the house
+or the path out of the village. A warp is a rectangle on the map that names the map it
+leads to and the spawn to arrive on; the [Maps](../README.md#maps) section of the root
+README says how to make one.
+
+1. **Leaving.** On the [tick](#ticks-and-frames) that the fox's feet are in a warp, the
+   next map starts to load. The fox stops, and the world gets no commands until the fox
+   has arrived. The picture fades to cream in 0.2 seconds. The [HUD](#the-hud) stays in
+   sight, and the villagers walk on.
+2. **Waiting.** The picture stays covered until the next map is ready, however long that
+   takes. It is usually short, because the maps next to the open one are loaded ahead.
+3. **Arriving.** The fox stands on the spawn that the warp names, the map that was left is
+   [freed](#leaving-a-map), and the game [saves](#saves). The picture fades in again in
+   0.2 seconds, and the fox can already walk. A finger or mouse button held since before
+   the arrival does nothing until it is let go, so it does not walk the fox straight back.
+   Keys, a gamepad and [the joystick](#the-joystick) steer at once.
+
+**When the spawn is blocked**, because a closed door, bramble or shallow water leaves no
+room for the fox's feet there, the fox stands next to it instead: on the nearest free
+place from which it can walk to the map's default spawn, so never shut in behind what is
+closed. This happens now on the way out of the bramble thicket, the pebble beach and the
+tree roots. Without such a place the fox stands on the default spawn.
+
+**When the next map cannot be entered**, because it does not load, has no spawn with that
+name or has a villager without a 3D model, the game stops for good and shows an
+[error message](#missing-or-broken-assets) that names the map.
+
+**Not every map can be reached yet.** From the village the fox can walk to the house and
+the meadow, and from the meadow to the glow cave and the woods. The tree roots, the
+bramble thicket and the pebble beach, with the shell grotto behind it, lie behind brambles
+or shallow water, which stay closed until #140. The gates on the meadow, in front of the
+cave and on the bridge, are the other way around: they are always open until #140.
+[`?map=`](#settings-in-the-url) opens any map.
+
+### Music on travel
+
+Nothing plays music yet (#143), but the place for it is there. `createTravel` calls
+`setMusic(track)` with the `music` property of the map, or `""` for a map without one: once
+for the first map and again on every arrival, also when the track stays the same.
+`main.ts` passes a function that does nothing. The track's file,
+`audio/music/<track>.ogg`, is already loaded together with the map.
+
+### The code for travel
+
+| Where                                                              | What it does                                                                  |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| [`src/app/travel.ts`](src/app/travel.ts)                           | Notices the warp, runs the fade, waits for the next map and enters it         |
+| [`src/rules/world/transition.ts`](src/rules/world/transition.ts)   | The timing of the fade: out, covered while waiting, and in                    |
+| [`src/ui/fadeView.ts`](src/ui/fadeView.ts)                         | The flat colour over the picture, under the HUD; `ui.css` gives it the colour |
+| [`src/app/stage.ts`](src/app/stage.ts)                             | Loads a map, builds what is drawn on it, and frees that with `dispose()`      |
+| [`src/rules/world/pointerWalk.ts`](src/rules/world/pointerWalk.ts) | Ignores a pointer held since before the arrival, with `awaitRelease`          |
+| [`src/app/actors.ts`](src/app/actors.ts)                           | Puts the fox on the spawn, or next to it when that is blocked                 |
+| [`src/app/main.ts`](src/app/main.ts)                               | Connects them: runs `travel.update()` on every tick, after the actors         |
+
+What is made anew for each map is a `Visit` in `main.ts`: the stage, the fox and the
+villagers, the items, the camera and the place of the [guide arrow](#the-guide-arrow). The
+session, the saving, the renderer, the input and the UI last for the whole game.
+
+[`travelPlay.test.ts`](src/app/travelPlay.test.ts) walks from the village into the house
+and out to the meadow with the real map and data files, and checks the save on the way. It
+also arrives through every warp of every map, and checks that the fox can walk on from
+there.
 
 ## Talking
 
@@ -247,12 +315,11 @@ The world gets no commands during a conversation, but it
 
 ### What is not there yet
 
-- **Saves** (#135). Progress is forgotten when the page is reloaded: the quests, the
-  items the player holds and the items picked up from the map.
 - **Items** (#136). The player can pick up items and hand them over, but there is no
   backpack to see or use them in.
-- **Companions** (#139). Nobody follows the fox, so a line that asks for a companion
-  never shows.
+- **Companions** (#139). Nobody follows the fox, and the player cannot choose a companion.
+  Only a [save from v1](#saves-from-v1) can have one, so without such a save a line that
+  asks for a companion never shows.
 - **Night** (#140). It is always day, so a line for the night never shows.
 - **Reading aloud** (#143). There is no speaker button, and talking makes no sound.
 
@@ -261,7 +328,7 @@ The world gets no commands during a conversation, but it
 | Where                                                          | What it does                                                                                           |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | [`src/app/talk.ts`](src/app/talk.ts)                           | The talker: opens a conversation, runs it once per tick, closes it, and tells who is speaking          |
-| [`src/app/talkContent.ts`](src/app/talkContent.ts)             | Loads both string tables, the dialogues of the map's villagers and the quests those name               |
+| [`src/app/talkContent.ts`](src/app/talkContent.ts)             | Loads both string tables, every dialogue and every quest, whichever map they are for                   |
 | [`src/app/actors.ts`](src/app/actors.ts)                       | Tells whom paw would talk to, and when the critter starts to talk                                      |
 | [`src/rules/dialogue/runner.ts`](src/rules/dialogue/runner.ts) | Picks the node a conversation starts at, and steps through its lines and choices                       |
 | [`src/rules/session/`](src/rules/session)                      | What a dialogue file's conditions and actions mean, and the quests, items and companion they are about |
@@ -272,11 +339,12 @@ The world gets no commands during a conversation, but it
 | [`src/render/screenPoint.ts`](src/render/screenPoint.ts)       | Finds where a point of the world, such as that head, shows on the canvas                               |
 
 `main.ts` connects them. It makes one session, from
-[`session.ts`](src/rules/session/session.ts), for as long as the page is open. The
-dialogues ask about it and change it through the `TalkState` interface, and the talker
-tells it about every talk, also with a villager who has nothing to say. It hears of the
-talk after the conversation has picked where it starts, so a villager still says the
-lines for handing in a quest that the talk finishes.
+[`session.ts`](src/rules/session/session.ts), which goes on from [the save](#saves) and
+lasts on every map for as long as the page is open. The dialogues ask about it and
+change it through the `TalkState` interface, and the talker tells it about every talk,
+also with a villager who has nothing to say. It hears of the talk after the conversation
+has picked where it starts, so a villager still says the lines for handing in a quest
+that the talk finishes.
 
 [Appendix A of the plan](../docs/PLAN.md#appendix-a-data-format-sketches) describes a
 dialogue file, with its conditions and actions. A new kind of condition or action goes
@@ -291,7 +359,9 @@ quests can be active at once.
 
 ### Playing "Fix the Bridge"
 
-This is the one quest that can be finished so far. Everything in it is on one map:
+Everything in this quest is on one map. The Beaver only offers it when the
+[save](#saves) has not finished it yet and has fewer than two side quests active;
+otherwise [start over](#starting-over) first.
 
 1. Open the game with `/?map=meadow&lang=en` and press "Play!". The fox starts at the
    left edge of the meadow, and Beaver Woodcutter is near its top right corner, by the
@@ -304,6 +374,19 @@ This is the one quest that can be finished so far. Everything in it is on one ma
    celebration opens.
 
 The bridge itself stays as it was, because gates come with #140.
+
+### Playing across maps
+
+Two side quests of the village lead to the meadow and back. Start in the village, and
+leave it by the path at its right edge:
+
+- **Berry Pie.** Baker Badger asks for five berries. Pick them up in the meadow, then talk
+  to the Baker again.
+- **The Missing Hat.** Grandma Hedgehog has lost her hat. Entering the meadow finishes the
+  first step. Pick up the hat there, then talk to Grandma again.
+
+The guide arrow does not show the way to the other map yet: it only shows on the map that
+has the goal.
 
 ### Picking up items
 
@@ -332,9 +415,10 @@ edge of the screen and points the way. It keeps clear of the tracker, the petals
 buttons, and a tap on it goes through to the world.
 
 There is no arrow while a screen is open, or when the step has no goal on this map. The
-arrow can also lead to the way out towards another map, but `main.ts` only tells it about
-the loaded map until the player can travel (#135). [`?arrow=0`](#settings-in-the-url)
-turns the arrow off. v1 ties it to the age preset, which v2 cannot choose yet.
+rules in `guide.ts` can also lead to the way out towards another map, but the arrow does
+not do that yet: `main.ts` only tells them about the map the fox is on.
+[`?arrow=0`](#settings-in-the-url) turns the arrow off. v1 ties it to the age preset,
+which v2 cannot choose yet.
 
 ### The celebration
 
@@ -351,41 +435,42 @@ player who is still tapping through the conversation gets to see it. It makes no
 
 The villagers who give these are in the village:
 
-| Quest                     | Giver            | What it waits for                                                           |
-| ------------------------- | ---------------- | --------------------------------------------------------------------------- |
-| Berry Pie                 | Baker Badger     | Travel between maps (#135): the berries are in the meadow                   |
-| The Missing Hat           | Grandma Hedgehog | Travel (#135): the hat is in the meadow                                     |
-| Slimes in the Berry Patch | Baker Badger     | Travel (#135) and enemies (#137); it is only offered once Berry Pie is done |
-| Scared Little Mouse       | Pip Mouse        | Befriending a firefly (#139), and night (#140)                              |
-| The Sleepy Tree           | Mayor Owl        | Travel (#135) and the bosses (#138), who give the glow seeds                |
+| Quest                     | Giver        | What it waits for                                         |
+| ------------------------- | ------------ | --------------------------------------------------------- |
+| Slimes in the Berry Patch | Baker Badger | Enemies (#137); it is only offered once Berry Pie is done |
+| Scared Little Mouse       | Pip Mouse    | Befriending a firefly (#139), and night (#140)            |
+| The Sleepy Tree           | Mayor Owl    | The bosses (#138), who give the glow seeds                |
 
-All but Slimes in the Berry Patch can be accepted. Such a quest then gets no further than
-its first step, with a row in the tracker but no arrow. Opening the meadow with `?map=` does not
-help, because it loads a new page, and that [forgets the quests](#what-is-not-there-yet).
+All of them can be accepted. Such a quest then gets no further than its first step, with a
+row in the tracker but no arrow. The first two are side quests, and count towards the two
+that can be active at once: with both accepted, no other side quest is offered.
 
 ### The code for quests
 
-| Where                                                                | What it does                                                                           |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| [`src/rules/quest/log.ts`](src/rules/quest/log.ts)                   | The quest log: where each quest stands, and which events move it                       |
-| [`src/rules/quest/state.ts`](src/rules/quest/state.ts)               | Turns the log into a value to save, and back; the game does not save it yet (#135)     |
-| [`src/rules/session/session.ts`](src/rules/session/session.ts)       | The session: the quest log, the items held and picked up, the rewards and the stickers |
-| [`src/app/itemCatalog.ts`](src/app/itemCatalog.ts)                   | Loads `items.json`                                                                     |
-| [`src/app/sessionItems.ts`](src/app/sessionItems.ts)                 | Connects the items of the map to the session                                           |
-| [`src/app/actors.ts`](src/app/actors.ts)                             | Lets the critter pick up items                                                         |
-| [`src/render/world/itemSprites.ts`](src/render/world/itemSprites.ts) | Draws the items of the map                                                             |
-| [`src/rules/ui/tracker.ts`](src/rules/ui/tracker.ts)                 | Works out the rows of the tracker and where they go; `hud.ts` draws them               |
-| [`src/rules/guide/guide.ts`](src/rules/guide/guide.ts)               | Finds the place on the map that a step leads to                                        |
-| [`src/rules/ui/arrow.ts`](src/rules/ui/arrow.ts)                     | Places the arrow on the screen, clear of the rest of the HUD                           |
-| [`src/app/guideArrow.ts`](src/app/guideArrow.ts)                     | Combines those two for the top quest and the camera; `hud.ts` draws the arrow          |
-| [`src/app/celebrate.ts`](src/app/celebrate.ts)                       | The celebrator: queues the finished quests, and opens and closes their celebrations    |
-| [`src/rules/ui/celebration.ts`](src/rules/ui/celebration.ts)         | What a celebration shows, and when it may close                                        |
-| [`src/ui/celebrationView.ts`](src/ui/celebrationView.ts)             | Draws the celebration and its confetti in HTML, and takes the taps                     |
+| Where                                                                    | What it does                                                                           |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| [`src/rules/quest/log.ts`](src/rules/quest/log.ts)                       | The quest log: where each quest stands, and which events move it                       |
+| [`src/rules/quest/state.ts`](src/rules/quest/state.ts)                   | Turns the log into a value to save, and back, as a part of the session's               |
+| [`src/rules/session/session.ts`](src/rules/session/session.ts)           | The session: the quest log, the items held and picked up, the rewards and the stickers |
+| [`src/rules/session/sessionState.ts`](src/rules/session/sessionState.ts) | What [a save holds](#what-a-save-holds) of the session                                 |
+| [`src/app/talkContent.ts`](src/app/talkContent.ts)                       | Loads every quest, with `loadQuests`                                                   |
+| [`src/app/itemCatalog.ts`](src/app/itemCatalog.ts)                       | Loads `items.json`                                                                     |
+| [`src/app/sessionItems.ts`](src/app/sessionItems.ts)                     | Connects the items of the map to the session                                           |
+| [`src/app/actors.ts`](src/app/actors.ts)                                 | Lets the critter pick up items                                                         |
+| [`src/render/world/itemSprites.ts`](src/render/world/itemSprites.ts)     | Draws the items of the map                                                             |
+| [`src/rules/ui/tracker.ts`](src/rules/ui/tracker.ts)                     | Works out the rows of the tracker and where they go; `hud.ts` draws them               |
+| [`src/rules/guide/guide.ts`](src/rules/guide/guide.ts)                   | Finds the place on the map that a step leads to                                        |
+| [`src/rules/ui/arrow.ts`](src/rules/ui/arrow.ts)                         | Places the arrow on the screen, clear of the rest of the HUD                           |
+| [`src/app/guideArrow.ts`](src/app/guideArrow.ts)                         | Combines those two for the top quest and the camera; `hud.ts` draws the arrow          |
+| [`src/app/celebrate.ts`](src/app/celebrate.ts)                           | The celebrator: queues the finished quests, and opens and closes their celebrations    |
+| [`src/rules/ui/celebration.ts`](src/rules/ui/celebration.ts)             | What a celebration shows, and when it may close                                        |
+| [`src/ui/celebrationView.ts`](src/ui/celebrationView.ts)                 | Draws the celebration and its confetti in HTML, and takes the taps                     |
 
-`main.ts` connects them. A quest only moves through the session: `talkTo`, `collect` and
-`enterArea` tell the quest log what happened. Nothing calls `enterArea` yet (#135). The
-log already knows the events of every type of step, so a new one, such as a defeated enemy
-(#137), only needs a method on the session that passes it on.
+`main.ts` connects them. A quest only moves through the session, which tells the quest log
+what happened. The game calls `startQuest` and `talkTo` for a conversation, `collect` for
+an item on the map and `enterArea` for [arriving on a map](#travel); the map that the game
+opens on is no arrival. The session has a method for every other type of step too, such as
+`defeatEnemy` (#137) and `befriend` (#139), but nothing in the game calls those yet.
 
 [`questPlay.test.ts`](src/app/questPlay.test.ts) plays Fix the Bridge with the real map
 and data files, from the first talk to the end of the celebration.
@@ -394,8 +479,9 @@ and data files, from the first talk to the end of the celebration.
 
 The buttons, pictures and text over the 3D world are HTML and CSS, in one element
 on top of the canvas: the overlay. It has a layer for the HUD and, above that, a
-layer for screens, such as the box in which a villager [talks](#talking). A touch
-beside the HUD's buttons goes through to the canvas.
+layer for screens, such as the box in which a villager [talks](#talking). Under both lies
+the flat colour that covers the picture during [travel](#travel). A touch beside the HUD's
+buttons goes through to the canvas.
 
 | Where                                                    | What it does                                                            |
 | -------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -405,6 +491,7 @@ beside the HUD's buttons goes through to the canvas.
 | [`src/ui/hud.ts`](src/ui/hud.ts)                         | Makes the HUD                                                           |
 | [`src/rules/ui/hudLayout.ts`](src/rules/ui/hudLayout.ts) | Works out where each part of the HUD goes                               |
 | [`src/ui/screens.ts`](src/ui/screens.ts)                 | Shows and hides screens                                                 |
+| [`src/ui/fadeView.ts`](src/ui/fadeView.ts)               | Makes the cover for the fade between maps                               |
 | [`src/ui/parts.ts`](src/ui/parts.ts)                     | Finds the pictures of icons and portraits, for the HUD and the screens  |
 
 `main.ts` connects them. The joystick and the debug overlay are not in the
@@ -481,6 +568,9 @@ yet.
 - **The world does not pause.** A walk to a spot that was tapped before the screen
   opened goes on.
 
+The world gets no commands while the fox is [leaving a map](#travel) either. The walk stops
+then too.
+
 ### Colours, pictures and font
 
 `theme.ts` sets these variables on the overlay, for use in `ui.css`:
@@ -540,15 +630,12 @@ it again. A save holds:
 - the map, and where the critter stands on it
 - the critter (name, species and coat) and the age preset. v2 has no screen to choose
   them yet and always shows the fox, so it only keeps what the slot already had.
-- the session: the quests, the inventory and the items picked up from the maps. v2
-  does not use it yet (#135), and writes it back unchanged. So it forgets the
-  [quests](#quests) you play in v2 when the page is reloaded.
+- [the session](#what-a-save-holds): the quests, what the player holds, and what changed
+  in the world.
 
-**When.** The game saves when its page is hidden, which includes closing the tab,
-reloading and switching to another tab, but not before the
-[start button](#the-start-button) is pressed. Save points during play, such as a finished
-quest step, come with #135. They only have to call `markDirty()`, because the game
-loop already calls `flush()` after every [tick](#ticks-and-frames).
+**When.** The game saves at every [save point](#save-points), and when its page is hidden,
+which includes closing the tab, reloading and switching to another tab. It does not save
+before the [start button](#the-start-button) is pressed.
 
 **Which slot.** There are three slots, as in v1. The game plays the one that was
 played last, which is `lastSlot` in the device settings, or else slot 1. v2 has no
@@ -568,8 +655,61 @@ instead of the game.
 | Key                                                              | What it holds                                                                         |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `critterkingdom.v2.save.slot1` to `critterkingdom.v2.save.slot3` | The save in that slot, as JSON                                                        |
-| `critterkingdom.v2.save.slot1-broken` to `…slot3-broken`         | A copy of a save that the game could not read                                         |
+| `critterkingdom.v2.save.slot1-broken` to `…slot3-broken`         | A copy of a save that the game [could not use](#when-saving-goes-wrong)               |
 | `critterkingdom.v2.save.settings`                                | The device settings: the language and `lastSlot`. v2 reads it but never writes it yet |
+
+### Save points
+
+A save point is a moment in play after which the game saves by itself:
+
+- the fox arrives on another map; the map that the game opens on does not count
+- a quest starts, moves on or ends. Each item that a quest counts moves it on.
+
+Picking up an item that no quest counts is not a save point. The next save has it too.
+
+The session has more save points, for parts of the game that are not there yet: a new
+sticker, a new friend, another companion (#139), a new weapon (#137), an item given to the
+player (#138), a bramble that is cut (#140), and another hat or wall sticker (#142).
+
+In the code, `session.onSavePoint()` calls `saving.markDirty()`, and so does an arrival.
+`saving.flush()` runs at the end of every [tick](#ticks-and-frames) and writes the game if
+there was a save point, so several in one tick become one write. For a new kind of save
+point, either have the session reach it or call `markDirty()`.
+
+### What a save holds
+
+The session is saved in the same JSON shape as in v1, under `progress.session`:
+
+| Key         | What it holds                                                                      | Used by v2 so far |
+| ----------- | ---------------------------------------------------------------------------------- | ----------------- |
+| `quests`    | Every quest that was started, with its step and count                              | Yes               |
+| `inventory` | The items and stickers the player has, the weapons, the companion and the worn hat | The items         |
+| `picked`    | The items picked up from the maps, which do not come back                          | Yes               |
+| `solved`    | The puzzles that are solved                                                        | No (#140)         |
+| `opened`    | The key doors that are open                                                        | No (#140)         |
+| `cut`       | The brambles that are cut                                                          | No (#140)         |
+| `decor`     | The stickers on the walls                                                          | No (#142)         |
+
+What v2 does not use yet it still reads and writes back, so nothing from a
+[v1 save](#saves-from-v1) is lost. Lists that are missing or `null` read as empty. A quest
+that no longer has a file is dropped.
+
+`session.snapshot()` gives this value, and `restoreSession()` makes a session that plays on
+from it. Without a saved session `main.ts` calls `createSession()`.
+
+### Starting over
+
+There is no title screen yet to begin a new game on (#142). Open the game in a private
+window instead: it does not see the save, and forgets its own when it closes. To delete the
+save for good:
+
+1. Open the game, and do not press the start button. After the press it would save again
+   when you leave the page.
+2. In the browser's developer tools, delete the key of [the slot](#saves), such as
+   `critterkingdom.v2.save.slot1`.
+3. Reload the page.
+
+If v1 has a save in the same slot, the game then [goes on from that one](#saves-from-v1).
 
 ### When saving goes wrong
 
@@ -578,6 +718,10 @@ None of these stops the game or shows the player a message; the console logs why
 - **The save is damaged.** The game copies it unchanged to the slot's `-broken` key,
   then starts a new game in the slot. If the copy cannot be written, it starts a new
   game that is not saved, so the damaged save stays where it is.
+- **The session does not fit the game's data**, for example because it holds an item that
+  is not in `items.json`, a quest on a step that the quest does not have, or a worn hat
+  that the player does not hold. The game treats the save as a damaged one. That is why
+  `main.ts` loads the quests and the items before it opens the slot.
 - **The save is from a newer version of the game**, or the browser fails to read it.
   The game starts a new game that is not saved, and leaves the slot alone.
 - **The storage is blocked**, as in some private windows. The game keeps its saves in
@@ -596,7 +740,7 @@ asked, as on a page without https.
 ### Saves from v1
 
 **Decision: v2 loads v1's saves.** The maps, quests and items have the same ids in
-both, so a child can go on in v2 where they were in v1.
+both, so a child can go on in v2 where they were in v1, with the same quests and items.
 
 - When v2 has nothing under a key, it reads v1's key for the same slot, or for the
   device settings. As soon as v2 has something there, v2's own is the one it reads,
@@ -626,9 +770,10 @@ different ports. To try a v1 save there:
 | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
 | [`src/rules/save/save.ts`](src/rules/save/save.ts)                       | The save format: `encode` and `decode`                                        |
 | [`src/rules/save/migrate.ts`](src/rules/save/migrate.ts)                 | The step from each older version to the next; a new version needs a step here |
-| [`src/rules/save/playthrough.ts`](src/rules/save/playthrough.ts)         | Loads a slot, and decides whether the game may save to it                     |
+| [`src/rules/save/playthrough.ts`](src/rules/save/playthrough.ts)         | Loads and checks a slot, and decides whether the game may save to it          |
 | [`src/rules/save/autosave.ts`](src/rules/save/autosave.ts)               | `markDirty()` and `flush()`                                                   |
 | [`src/rules/save/v1Fallback.ts`](src/rules/save/v1Fallback.ts)           | Reads v1's save where v2 has none                                             |
+| [`src/rules/session/sessionState.ts`](src/rules/session/sessionState.ts) | Turns the session into the value a save holds, and reads it back              |
 | [`src/app/save/localStorageStore.ts`](src/app/save/localStorageStore.ts) | Keeps the saves in `localStorage`, or in memory when that is blocked          |
 | [`src/app/save/persist.ts`](src/app/save/persist.ts)                     | Asks the browser to keep the saves                                            |
 | [`src/app/save/saving.ts`](src/app/save/saving.ts)                       | Opens the slot and saves to it; `main.ts` calls it                            |
@@ -644,9 +789,9 @@ palette of the [art bible](../docs/ART-BIBLE.md). Its section
 [3D art for v2](../docs/ART-BIBLE.md#3d-art-for-v2) has the rules for making models:
 colours, shading, shapes and budgets.
 
-Characters and items are not part of it: `main.ts` adds them to the scene, the characters
-as 3D models and the items as flat sprites. See [Characters](#characters) and
-[Items](#items-on-the-map).
+Characters and items are not part of it: [`stage.ts`](src/app/stage.ts) adds them to the
+scene, the characters as 3D models and the items as flat sprites. See
+[Characters](#characters) and [Items](#items-on-the-map).
 
 ### Ground
 
@@ -777,12 +922,13 @@ These constants set the view. They are starting values, to be tuned on the table
 | `CAMERA_PITCH_DEGREES` | 50    | How steeply it looks down; 90 would be straight down       |
 | `CAMERA_EASE_RATE`     | 6     | How fast it catches up; the higher, the closer it follows  |
 
-The camera follows the player's fox, which starts where [the save](#saves) says, or
-else at the map's default spawn, or in the middle of a map without one. `main.ts`
-passes the fox's position to `setTarget()` on every tick. Call `snap()` after that to
-jump there at once, as when entering a map; `main.ts` does so once, at the start.
-During a [conversation](#talking) `main.ts` passes the villager's position instead,
-without `snap()`, so the camera eases there and back.
+The camera follows the player's fox. It starts where [the save](#saves) says, or else at
+the map's default spawn, or in the middle of a map without one, and after
+[travel](#travel) on the spawn that the warp names, or next to it when that is
+blocked. `main.ts` passes the fox's position to `setTarget()` on every tick. Call
+`snap()` after that to jump there at once; `main.ts` does so whenever the fox enters a
+map, also the first. During a [conversation](#talking) `main.ts` passes the villager's
+position instead, without `snap()`, so the camera eases there and back.
 
 ## Performance budget
 
@@ -819,10 +965,13 @@ iPad's exact model and iPadOS version.
 
 ### Leaving a map
 
-three.js does not free GPU memory by itself. When the game leaves a map, call
-`dispose()` on what `createMapScene` and `createItemSprites` returned, and on the
-model of each character. For now that happens only when the page is closed, because
-the game shows one map until then.
+three.js does not free GPU memory by itself. So when the fox [travels](#travel),
+`main.ts` calls `dispose()` on the stage that `loadStage` in
+[`src/app/stage.ts`](src/app/stage.ts) made of the map that is left. That frees the map's
+scene, its item sprites and the model of each character. It happens while the picture is
+covered, before the next map is drawn for the first time. The last stage is freed when the
+page is closed. Whatever else puts something on the GPU for one map has to free it in that
+`dispose()` too.
 
 For anything else, call `disposeObject3D(root)` from
 [`src/render/dispose.ts`](src/render/dispose.ts). It frees every geometry, every
@@ -849,8 +998,14 @@ memory test, characters test and art spike pages have no such button.
   again after it. Do it once more just after a tap far away: the fox walks on from
   where it was, without a jump.
 - Walk somewhere, close the tab, open the game again and press the start button: it
-  [continues](#saves) on the same map at the same spot. Do it on the tablet
-  too, also by closing the whole browser.
+  [continues](#saves) on the same map at the same spot, with the same quests in the
+  tracker. Do it on the tablet too, also by closing the whole browser.
+- [Travel](#travel) from the village into the house, out again and to the meadow, on the
+  tablet too. The fade is soft and covers the whole picture, also beside a notch, and the
+  HUD stays readable on it. The new map has its shadows, and a finger held through the
+  fade does not move the fox.
+- `Textures` and `Geometries` in the `?debug` overlay do not keep growing while you go in
+  and out of the house ten times.
 - The village and the woods (`?map=woods`) look right and calm on the tablet: the
   colours, the light, the shadows, the fog and the angle of the camera.
 - The fox and its shadow look at home in the village and the woods, both
@@ -1035,16 +1190,18 @@ console logs the error.
 Maps and rigs have no fallback, so a map does not load in production either when its
 own file is missing or broken, and the game does not start without the fox's rig. A map
 that fails while it is only being preloaded gives a warning in both modes, and is tried
-again when the player enters it.
+again when the player [travels](#travel) to it. If it fails then too, the game stops.
 
 The texts and what the villagers say have no fallback either: the game does not start
-when a string table, a dialogue, a quest that a dialogue names or `items.json` is
-broken or cannot be loaded. Only a villager without any dialogue file is let through,
-and has nothing to say.
+when a string table, any dialogue, any quest or `items.json` is broken or cannot be
+loaded, or when a dialogue names a quest without a file. Only a villager without any
+dialogue file is let through, and has nothing to say.
 
 When the game cannot show the map it opens on or its characters, or cannot load the
-items or what the villagers say, in either mode, the page shows the error's message
-instead, and the console logs the error.
+items, the quests or what the villagers say, in either mode, the page shows the error's
+message instead, and the console logs the error. When it cannot show a map that the player
+travels to, the message shows on top of the covered picture, and the game does not go on
+until the page is reloaded.
 
 ### The test page
 
@@ -1411,10 +1568,10 @@ because characters share the kit: the 11 playable critters after the fox added 3
 
 ### Adding a character
 
-Every playable critter, villager, wild critter, enemy and boss in the game's data needs a
-3D model, or `npm test` fails. The game also does not start on a map with a villager that
-has none. [`docs/CONTENT.md`](../docs/CONTENT.md) lists what else each kind needs. For the
-model:
+Every playable critter, villager, wild critter, enemy and boss in the game's data needs
+a 3D model, or `npm test` fails. The game also does not start on a map with a villager
+that has none, and stops when the player travels to one.
+[`docs/CONTENT.md`](../docs/CONTENT.md) lists what else each kind needs. For the model:
 
 1. [Describe it](../docs/ART-BIBLE.md#how-3d-characters-are-built) in the file of its kind
    in [`src/render/models/`](src/render/models): `playable.ts`, `villagers.ts`,
@@ -1449,27 +1606,27 @@ scene.add(model.object);
 
 Call `model.update(state)` on every frame, and `model.dispose()` when
 [leaving the map](#leaving-a-map). A character that `createActors` moves also needs its
-model in `loadModels` in `main.ts`, in the same order.
+model in `loadStage` in `stage.ts`, in the same order.
 
 `CharacterState` in [`characterModel.ts`](src/render/models/characterModel.ts) says
 what goes into the state.
 
 ## Folder layout
 
-| Folder                | What belongs there                                                           |
-| --------------------- | ---------------------------------------------------------------------------- |
-| `src/rules/`          | The rules of the game, as plain TypeScript that can be tested without a page |
-| `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                    |
-| `src/render/world/`   | The [3D world](#the-3d-world) of a map                                       |
-| `src/render/sprites/` | The flat pictures of items, emotes and effects                               |
-| `src/render/models/`  | The 3D models of the [characters](#characters)                               |
-| `src/ui/`             | [UI layer](#the-ui-layer): HUD, screens, dialogue, joystick, debug overlay   |
-| `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)             |
-| `src/app/`            | The entry point, `main.ts`, which connects the other folders to the page     |
-| `src/app/input/`      | Listening to the page for the [controls](#controls)                          |
-| `src/app/save/`       | Keeping [saves](#saves) in the browser, and when the game saves              |
-| `tools/`              | Scripts for development that are not part of the game                        |
-| `tools/content/`      | Reading and checking the [content data](#content-data) in the tests          |
+| Folder                | What belongs there                                                                  |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| `src/rules/`          | The rules of the game, as plain TypeScript that can be tested without a page        |
+| `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                           |
+| `src/render/world/`   | The [3D world](#the-3d-world) of a map                                              |
+| `src/render/sprites/` | The flat pictures of items, emotes and effects                                      |
+| `src/render/models/`  | The 3D models of the [characters](#characters)                                      |
+| `src/ui/`             | [UI layer](#the-ui-layer): HUD, screens, joystick, debug overlay, and `fadeView.ts` |
+| `src/assets/`         | Loading maps, data, images and sound from [`../assets`](#assets)                    |
+| `src/app/`            | The entry point, `main.ts`, with `stage.ts` and `travel.ts` for [travel](#travel)   |
+| `src/app/input/`      | Listening to the page for the [controls](#controls)                                 |
+| `src/app/save/`       | Keeping [saves](#saves) in the browser, and when the game saves                     |
+| `tools/`              | Scripts for development that are not part of the game                               |
+| `tools/content/`      | Reading and checking the [content data](#content-data) in the tests                 |
 
 **`src/rules/` must not import three.js or anything from `src/render/`,
 `src/ui/`, `src/app/` or `src/assets/`, and must not touch the DOM.** The other
@@ -1490,22 +1647,22 @@ The folders in `src/rules/` have the names of the v1 packages in
 `input/` ports is part of v1's `internal/engine`. `save/` ports `internal/save` and
 also the slot loading of [`cmd/game/load.go`](../cmd/game/load.go).
 
-| Folder in `src/rules/` | What it holds                                                |
-| ---------------------- | ------------------------------------------------------------ |
-| `geom/`                | Vectors and rectangles                                       |
-| `entity/`              | The player, villagers, the follower and wild critters        |
-| `input/`               | The commands, and how each device gives them                 |
-| `i18n/`                | The texts in Swedish and English, and switching between them |
-| `inventory/`           | The item catalog                                             |
-| `combat/`              | Enemies, what enemies and pots drop, and what bosses give    |
-| `critter/`             | The critter species                                          |
-| `quest/`               | The [quests](#quests), and where each one stands             |
-| `guide/`               | The place on the map that a quest step leads to              |
-| `dialogue/`            | The conversations with villagers, and stepping through one   |
-| `session/`             | The quests, items and stickers of one playthrough            |
-| `ui/`                  | The rules of the [HUD](#the-hud) and the screens             |
-| `anim/`                | Part sheets, rigs, and posing a character's parts over time  |
-| `avatar/`              | The coats a critter can have                                 |
-| `world/`               | The maps, their walls, and finding the way to a tapped spot  |
-| `save/`                | The [save](#saves) format, the save slots and the autosaver  |
-| `content/`             | The helper that the parsers read fields with                 |
+| Folder in `src/rules/` | What it holds                                                 |
+| ---------------------- | ------------------------------------------------------------- |
+| `geom/`                | Vectors and rectangles                                        |
+| `entity/`              | The player, villagers, the follower and wild critters         |
+| `input/`               | The commands, and how each device gives them                  |
+| `i18n/`                | The texts in Swedish and English, and switching between them  |
+| `inventory/`           | The item catalog                                              |
+| `combat/`              | Enemies, what enemies and pots drop, and what bosses give     |
+| `critter/`             | The critter species                                           |
+| `quest/`               | The [quests](#quests), and where each one stands              |
+| `guide/`               | The place on the map that a quest step leads to               |
+| `dialogue/`            | The conversations with villagers, and stepping through one    |
+| `session/`             | The state of one playthrough, and what is saved of it         |
+| `ui/`                  | The rules of the [HUD](#the-hud) and the screens              |
+| `anim/`                | Part sheets, rigs, and posing a character's parts over time   |
+| `avatar/`              | The coats a critter can have                                  |
+| `world/`               | The maps, walls, tapped routes, and `transition.ts`: the fade |
+| `save/`                | The [save](#saves) format, the save slots and the autosaver   |
+| `content/`             | The helper that the parsers read fields with                  |

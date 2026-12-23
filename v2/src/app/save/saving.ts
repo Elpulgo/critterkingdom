@@ -1,6 +1,9 @@
 import { Vec } from "../../rules/geom/geom";
 import { createAutosaver } from "../../rules/save/autosave";
-import { loadPlaythrough } from "../../rules/save/playthrough";
+import {
+  type CheckSession,
+  loadPlaythrough,
+} from "../../rules/save/playthrough";
 import type { Progress } from "../../rules/save/save";
 import { readSettings } from "../../rules/save/settings";
 import { slotKey } from "../../rules/save/slots";
@@ -14,12 +17,25 @@ export interface Place {
   readonly position: Vec;
 }
 
-/** Where the game starts; without a position, on the map's default spawn. */
-export type Start = Pick<Place, "map"> & Partial<Pick<Place, "position">>;
+/** The state of a session, as the JSON object a save holds. */
+type SavedSession = NonNullable<Progress["session"]>;
+
+/** What the game starts from. */
+export interface Start extends Pick<Place, "map"> {
+  /** Absent to start on the map's default spawn. */
+  readonly position?: Vec;
+  /** The saved session to play on from; absent when there is none. */
+  readonly session?: SavedSession;
+}
 
 /** Saves the game to the slot that is played. None of it ever throws. */
 export interface Saving {
   readonly start: Start;
+  /**
+   * Makes every later write hold what snapshot returns then. Until it is
+   * called, the session that was in the slot is written back unchanged.
+   */
+  useSession(snapshot: () => SavedSession): void;
   /** Records a save point, so the next flush writes the game. */
   markDirty(): void;
   /**
@@ -36,6 +52,11 @@ export interface SavingOptions {
   /** The map to open instead of the saved one, on its default spawn. */
   readonly mapOverride?: string;
   /**
+   * Throws for a saved session that the game cannot play on from. The save is
+   * then kept aside and a new game starts. Without it every one is accepted.
+   */
+  readonly checkSession?: CheckSession;
+  /**
    * The browser's navigator.storage, which is asked once to keep the saves,
    * after the first one is written.
    */
@@ -45,12 +66,14 @@ export interface SavingOptions {
 
 /**
  * Opens the save slot that was played last, or else slot 1, and says where the
- * game starts. The critter, preset and session in the slot are written back as
- * they were. A slot whose save could be lost by writing to it is never written.
+ * game starts. The critter and preset in the slot are written back as they
+ * were, and so is the session until useSession is called. A slot whose save
+ * could be lost by writing to it is never written.
  */
 export function openSaving({
   store,
   mapOverride,
+  checkSession,
   storageManager,
   log = console.warn,
 }: SavingOptions): Saving {
@@ -62,6 +85,7 @@ export function openSaving({
   const { critter, preset, progress, autosave, problem } = loadPlaythrough(
     store,
     key,
+    checkSession,
   );
   if (problem !== undefined) {
     log(problem);
@@ -79,6 +103,8 @@ export function openSaving({
     },
   };
 
+  /** Gives the session to write. */
+  let snapshotSession = () => progress?.session;
   /** Where the critter is at the flush under way. */
   let place: Place;
   const autosaver = createAutosaver(askingStore, key, () => ({
@@ -88,7 +114,7 @@ export function openSaving({
       map: place.map,
       x: place.position.x,
       y: place.position.y,
-      session: progress?.session,
+      session: snapshotSession(),
     },
   }));
 
@@ -111,7 +137,13 @@ export function openSaving({
   }
 
   return {
-    start: startOf(mapOverride, progress),
+    start: {
+      ...placeToStart(mapOverride, progress),
+      ...(progress?.session && { session: progress.session }),
+    },
+    useSession(snapshot) {
+      snapshotSession = snapshot;
+    },
     markDirty: () => autosaver.markDirty(),
     flush,
     saveNow(at) {
@@ -121,7 +153,10 @@ export function openSaving({
   };
 }
 
-function startOf(mapOverride?: string, progress?: Progress): Start {
+function placeToStart(
+  mapOverride?: string,
+  progress?: Progress,
+): Pick<Start, "map" | "position"> {
   if (mapOverride !== undefined) {
     return { map: mapOverride };
   }

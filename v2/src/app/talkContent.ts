@@ -41,6 +41,34 @@ export async function loadTalkContent(
   return { catalog, dialogues, quests, warnings };
 }
 
+/**
+ * Loads every quest of the game, in path order, whichever map its villagers
+ * are on. Rejects, in production too, when a file cannot be loaded or is
+ * broken.
+ */
+export async function loadQuests(
+  loader: AssetLoader<unknown, unknown>,
+): Promise<Quest[]> {
+  return Promise.all(
+    loader
+      .list("data/quests")
+      .map(async (path) => parseQuest(await loader.loadJson(path))),
+  );
+}
+
+/**
+ * The ids of all villagers with a dialogue file, whichever map they are on, in
+ * path order. Requests nothing; loadTalkContent loads what they say.
+ */
+export function villagersWithDialogue(
+  loader: AssetLoader<unknown, unknown>,
+): string[] {
+  const folder = "data/dialogue";
+  return loader
+    .list(folder)
+    .map((path) => path.slice(`${folder}/`.length, -".json".length));
+}
+
 /** Loads the string table of every language. The catalog starts in current. */
 export async function loadCatalog(
   loader: AssetLoader<unknown, unknown>,

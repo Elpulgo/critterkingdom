@@ -111,6 +111,26 @@ describe("asset loader", () => {
     );
   });
 
+  it("lists the files under a folder in path order, without requesting them", () => {
+    const asset = { url: "", bytes: 0 };
+    const loader = newLoader({
+      manifest: {
+        "data/quests/pie.json": asset,
+        "data/quests.json": asset,
+        "data/quests_old/hat.json": asset,
+        "data/quests/bridge.json": asset,
+        "old/data/quests/tree.json": asset,
+      },
+    });
+
+    expect(loader.list("data/quests")).toEqual([
+      "data/quests/bridge.json",
+      "data/quests/pie.json",
+    ]);
+    expect(loader.list("data/que")).toEqual([]);
+    expect(requests).toEqual([]);
+  });
+
   it("weighs the progress of a batch by the size of its assets", async () => {
     let finishImage = () => {};
     const imageMayFinish = new Promise<void>((resolve) => {
