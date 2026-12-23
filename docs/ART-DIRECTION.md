@@ -71,8 +71,8 @@ What the numbers say so far:
 - **The primitives fox counts towards the [bundle size](../v2/README.md#bundle-size)**,
   because it is code, and the sprite's drawings do not. But characters share most of that
   code: the fox adds 5 254 bytes, the bunny after it only 625, and
-  [all 12 playable critters](#the-bundle-with-more-critters) together 8 823. That leaves
-  67 779 bytes of the budget for the other characters.
+  [all 12 playable critters](#the-bundle-with-more-critters) together 8 820. That leaves
+  67 782 bytes of the budget for the other characters.
 
 ### How to measure on the tablet
 
@@ -137,7 +137,7 @@ The gzipped size of the game's JavaScript, measured in the same way:
 | None                        | 173 398 bytes |               |
 | The fox alone               | 178 652 bytes | 5 254 bytes   |
 | The fox and the bunny       | 179 277 bytes | 5 879 bytes   |
-| All 12 of the playable kind | 182 221 bytes | 8 823 bytes   |
+| All 12 of the playable kind | 182 218 bytes | 8 820 bytes   |
 
 For the fox and the bunny, keep the bunny in `playable.ts` too, and create both models in
 the last line. For all 12, leave `playable.ts` as it is and add these lines instead:

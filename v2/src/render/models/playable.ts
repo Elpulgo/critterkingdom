@@ -120,15 +120,15 @@ export const HEDGEHOG: CharacterDescription = {
     ),
     ...bothSides((side, x) => {
       const [, y, z] = HEDGEHOG_EAR;
-      const [outer, inner]: Triple[] = [
-        [x * 0.36, y, z],
-        [x * 0.36, y, z + 0.06],
-      ];
       return [
-        piece(`ear_${side}`, ball(1, [0.14, 0.14, 0.08], outer), "fur"),
         piece(
           `ear_${side}`,
-          ball(0, [0.08, 0.08, 0.05], inner),
+          ball(1, [0.14, 0.14, 0.08], [x * 0.36, y, z]),
+          "fur",
+        ),
+        piece(
+          `ear_${side}`,
+          ball(0, [0.08, 0.08, 0.05], [x * 0.36, y, z + 0.06]),
           PALETTE.blossomPink,
         ),
       ];
@@ -469,7 +469,7 @@ export const DOLL_EXPLORER = doll(
     piece("hair", ball(1, [0.34, 0.24, 0.34], [0, 1.36, -0.04]), PALETTE.cream),
     piece(
       "hair",
-      tube(0.365, 0.34, 0.08, 9).translate(0, 1.33, -0.04),
+      tube(0.385, 0.365, 0.08, 9).translate(0, 1.33, -0.04),
       PALETTE.barkBrown,
     ),
   ],
