@@ -11,6 +11,7 @@ import {
   IcosahedronGeometry,
   LatheGeometry,
   MathUtils,
+  SphereGeometry,
   TorusGeometry,
   Triangle,
   Uint16BufferAttribute,
@@ -68,19 +69,120 @@ export function ball(
     .translate(...middle);
 }
 
+/** How a shape is turned about the origin, about x first and z last. */
+export interface Placing {
+  /** In degrees about each axis. */
+  readonly turn?: Triple;
+  readonly scale?: Triple;
+}
+
+/** The shape stretched, then turned, and then moved from the origin to a point. */
+export function placed(
+  geometry: BufferGeometry,
+  at: Triple,
+  { turn = [0, 0, 0], scale = [1, 1, 1] }: Placing = {},
+): BufferGeometry {
+  const [x, y, z] = turn.map(MathUtils.degToRad);
+  return geometry
+    .scale(...scale)
+    .rotateX(x)
+    .rotateY(y)
+    .rotateZ(z)
+    .translate(...at);
+}
+
+/**
+ * An upright shape that is round about y, standing on the origin. Its outline
+ * goes from the bottom to the top, as shares of the radius and the height.
+ */
+function turned(
+  outline: readonly (readonly [across: number, up: number])[],
+  radius: number,
+  height: number,
+  sides = 7,
+): BufferGeometry {
+  const profile = outline.map(
+    ([across, up]) => new Vector2(across * radius, up * height),
+  );
+  return new LatheGeometry(profile, sides);
+}
+
 /** An upright cone with a round tip, standing on the origin. */
 export function cone(
   radius: number,
   height: number,
   depth: number,
 ): BufferGeometry {
-  const profile = [
+  const outline = [
     [1, 0],
     [0.85, 0.4],
     [0.5, 0.87],
     [0, 1],
-  ].map(([across, up]) => new Vector2(across * radius, up * height));
-  return new LatheGeometry(profile, 7).scale(1, 1, depth);
+  ] as const;
+  return turned(outline, radius, height).scale(1, 1, depth);
+}
+
+/** An upright drop with its tip at the top: a flame, or a leaf if it is flat. */
+export function drop(
+  radius: number,
+  height: number,
+  depth: number,
+): BufferGeometry {
+  const outline = [
+    [0, 0],
+    [0.85, 0.15],
+    [1, 0.38],
+    [0.5, 0.78],
+    [0, 1],
+  ] as const;
+  return turned(outline, radius, height).scale(1, 1, depth);
+}
+
+/**
+ * An upright tube, standing on the origin. It has no ends and cannot be seen
+ * from the inside, so hide them in other parts or on the ground.
+ */
+export function tube(
+  bottom: number,
+  top: number,
+  height: number,
+  sides?: number,
+): BufferGeometry {
+  const outline = [
+    [bottom, 0],
+    [top, 1],
+  ] as const;
+  return turned(outline, 1, height, sides);
+}
+
+/**
+ * A star that faces the viewer, with its middle at the origin and a point at the
+ * top. It is thickest in the middle. The inner radius is where two points meet: if
+ * it is almost the radius, the star is a disc with a wavy rim.
+ */
+export function star(
+  points: number,
+  radius: number,
+  inner: number,
+  depth: number,
+): BufferGeometry {
+  // Two flat cones, joined at a rim that goes in and out.
+  // They start at a quarter turn, so that a corner is exactly at the top.
+  const geometry = new SphereGeometry(1, points * 2, 2, Math.PI / 2).rotateX(
+    Math.PI / 2,
+  );
+  const position = geometry.getAttribute("position");
+  for (let vertex = 0; vertex < position.count; vertex++) {
+    const [x, y] = [position.getX(vertex), position.getY(vertex)];
+    if (Math.hypot(x, y) > 0.5) {
+      const corner = Math.round((Math.atan2(x, y) / Math.PI) * points);
+      const reach = corner % 2 === 0 ? radius : inner;
+      const angle = (corner / points) * Math.PI;
+      position.setX(vertex, Math.sin(angle) * reach);
+      position.setY(vertex, Math.cos(angle) * reach);
+    }
+  }
+  return geometry.scale(1, 1, depth / 2);
 }
 
 /**
@@ -108,14 +210,18 @@ export function ear(
   { at, color, inside, lean, scale = [1, 1, 1] }: EarOptions,
 ): Piece[] {
   const place = (geometry: BufferGeometry) =>
-    geometry
-      .scale(...scale)
-      .rotateZ(MathUtils.degToRad(lean))
-      .translate(...at);
+    placed(geometry, at, { turn: [0, 0, lean], scale });
   return [
     piece(bone, place(cone(0.2, 0.62, 0.55)), color),
     piece(bone, place(cone(0.13, 0.4, 0.4).translate(0, 0.13, 0.075)), inside),
   ];
+}
+
+/** The pieces of both sides, made for x = -1 and x = 1. */
+export function bothSides(
+  build: (side: "left" | "right", x: -1 | 1) => Piece[],
+): Piece[] {
+  return [...build("left", -1), ...build("right", 1)];
 }
 
 export interface TailOptions {
@@ -138,11 +244,7 @@ export function tail(
 ): Piece[] {
   // Built straight back along negative z, then turned up and aside.
   const place = (geometry: BufferGeometry) =>
-    geometry
-      .scale(...scale)
-      .rotateX(MathUtils.degToRad(up))
-      .rotateY(MathUtils.degToRad(-aside))
-      .translate(...at);
+    placed(geometry, at, { turn: [up, -aside, 0], scale });
   return [
     piece(bone, place(ball(2, [0.2, 0.2, 0.36], [0, 0, -0.34])), color),
     piece(bone, place(ball(1, [0.16, 0.16, 0.18], [0, 0, -0.6])), tip),
@@ -172,6 +274,19 @@ function happyEye([x, y, z]: Triple): BufferGeometry {
   return new TorusGeometry(0.075, 0.025, 3, 4, Math.PI)
     .rotateY(Math.sign(x) * MathUtils.degToRad(23))
     .translate(x, y - 0.035, z + 0.02);
+}
+
+/** A small smile around this point, for a face without a muzzle. */
+export function smile(at: Triple): Piece {
+  const arc = new TorusGeometry(0.07, 0.018, 3, 4, Math.PI);
+  return piece("head", placed(arc, at, { turn: [180, 0, 0] }), PALETTE.cocoa);
+}
+
+/** Rosy cheeks. The point is the middle of the one on the viewer's right. */
+export function cheeks([right, y, z]: Triple): Piece[] {
+  return [-right, right].map((x) =>
+    piece("head", ball(0, [0.07, 0.045, 0.04], [x, y, z]), PALETTE.blossomPink),
+  );
 }
 
 /** A foot around this point, cut off flat where it reaches below the ground. */

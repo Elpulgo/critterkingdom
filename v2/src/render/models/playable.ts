@@ -1,40 +1,39 @@
+/** The critters a player can be, with the proportions of their sprites. */
 import { PALETTE } from "../palette";
 import type { CharacterDescription } from "./characterModel";
 import {
+  critterBones,
+  muzzle,
+  pointedEars,
+  roundBody,
+  roundHead,
+} from "./critter";
+import {
   ball,
-  ear,
+  bothSides,
+  capsule,
   eyes,
-  foot,
-  groundShadow,
   piece,
+  placed,
   tail,
   type Triple,
 } from "./kit";
 
-const FOX_TAIL: Triple = [0.08, 0.28, -0.2];
-const FOX_EAR_LEFT: Triple = [-0.28, 1.12, -0.02];
-const FOX_EAR_RIGHT: Triple = [0.28, 1.12, -0.02];
+/** The middle of the right eye on a head of the usual size. */
+const EYES: Triple = [0.23, 1.06, 0.4];
 
-/** The fox, with the proportions of its sprite. */
+const FOX_TAIL: Triple = [0.08, 0.28, -0.2];
+const FOX_EAR: Triple = [0.28, 1.12, -0.02];
+
 export const FOX: CharacterDescription = {
   id: "fox",
   bones: {
-    ground: { pivot: [0, 0, 0] },
-    // It points away from the viewer, so it wags from side to side.
-    tail: { pivot: FOX_TAIL, turnAxis: [0, -1, 0] },
-    body: { pivot: [0, 0.06, 0] },
-    foot_left: { pivot: [-0.19, 0, 0.1] },
-    foot_right: { pivot: [0.19, 0, 0.1] },
-    head: { pivot: [0, 0.6, 0] },
-    ear_left: { pivot: FOX_EAR_LEFT, parent: "head" },
-    ear_right: { pivot: FOX_EAR_RIGHT, parent: "head" },
+    ...critterBones({ ear: FOX_EAR, eyes: EYES, tail: FOX_TAIL }),
     muzzle: { pivot: [0, 0.86, 0.4], parent: "head" },
     nose: { pivot: [0, 0.94, 0.62], parent: "head" },
-    eyes: { pivot: [0, 1.06, 0.4], parent: "head" },
-    eyes_happy: { pivot: [0, 1.06, 0.4], parent: "head" },
   },
   pieces: () => [
-    groundShadow("ground", 0.6, 0.5),
+    ...roundBody(PALETTE.cream, "furDetail"),
     ...tail("tail", {
       at: FOX_TAIL,
       color: "fur",
@@ -42,25 +41,38 @@ export const FOX: CharacterDescription = {
       up: 30,
       aside: 50,
     }),
-    piece("body", ball(2, [0.34, 0.32, 0.3], [0, 0.36, 0]), "fur"),
-    piece("body", ball(1, [0.2, 0.2, 0.1], [0, 0.35, 0.22]), PALETTE.cream),
-    foot("foot_left", [-0.19, 0.07, 0.12], "furDetail"),
-    foot("foot_right", [0.19, 0.07, 0.12], "furDetail"),
-    piece("head", ball(3, [0.53, 0.44, 0.46], [0, 1, 0]), "fur"),
-    ...ear("ear_left", {
-      at: FOX_EAR_LEFT,
-      color: "fur",
-      inside: PALETTE.blossomPink,
-      lean: 8,
+    roundHead(),
+    ...pointedEars(FOX_EAR, PALETTE.blossomPink, 8),
+    ...muzzle(PALETTE.cream, PALETTE.cocoa, ["muzzle", "nose"]),
+    ...eyes(EYES),
+  ],
+};
+
+const BUNNY_TAIL: Triple = [0, 0.3, -0.32];
+const BUNNY_EAR: Triple = [0.19, 1.3, -0.02];
+
+export const BUNNY: CharacterDescription = {
+  id: "bunny",
+  bones: critterBones({ ear: BUNNY_EAR, eyes: EYES, tail: BUNNY_TAIL }),
+  pieces: () => [
+    ...roundBody(PALETTE.white, PALETTE.white),
+    piece("tail", ball(1, [0.15, 0.15, 0.13], BUNNY_TAIL), PALETTE.white),
+    roundHead(),
+    ...bothSides((side, x) => {
+      const [, y, z] = BUNNY_EAR;
+      const upright = { turn: [0, 0, x * -10], scale: [1, 1, 0.6] } as const;
+      const at: Triple = [x * 0.24, y + 0.26, z];
+      const inside: Triple = [x * 0.24, y + 0.27, z + 0.045];
+      return [
+        piece(`ear_${side}`, placed(capsule(0.14, 0.46), at, upright), "fur"),
+        piece(
+          `ear_${side}`,
+          placed(capsule(0.08, 0.36), inside, upright),
+          PALETTE.blossomPink,
+        ),
+      ];
     }),
-    ...ear("ear_right", {
-      at: FOX_EAR_RIGHT,
-      color: "fur",
-      inside: PALETTE.blossomPink,
-      lean: -8,
-    }),
-    piece("muzzle", ball(1, [0.3, 0.17, 0.24], [0, 0.86, 0.36]), PALETTE.cream),
-    piece("nose", ball(0, [0.07, 0.05, 0.05], [0, 0.95, 0.58]), PALETTE.cocoa),
-    ...eyes([0.23, 1.06, 0.4]),
+    ...muzzle(PALETTE.white, PALETTE.blossomPink),
+    ...eyes(EYES),
   ],
 };
