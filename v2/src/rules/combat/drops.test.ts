@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parsePotDrops } from "./drops";
+import { seededRng } from "../random";
+import { parsePotDrops, rollDrops } from "./drops";
 
 const heart = { item: "heart", chance: 0.5 };
 
@@ -33,5 +34,40 @@ describe("parsePotDrops", () => {
       { item: "heart", chance: 0.5 },
       { item: "berry", chance: 1 },
     ]);
+  });
+});
+
+describe("rolling a drop table", () => {
+  it("rolls each entry on its own, in the order of the table", () => {
+    // Seed 3 draws 0.72 0.04 | 0.46 0.07 | 0.76 0.48 | 0.49 0.16 | 0.26 0.55,
+    // one for each entry: the heart drops below 0.5 and the berry below 0.2.
+    const rng = seededRng(3);
+    const table = [heart, { item: "berry", chance: 0.2 }];
+
+    const rolls = Array.from({ length: 5 }, () => rollDrops(table, rng));
+
+    expect(rolls).toEqual([
+      ["berry"],
+      ["heart", "berry"],
+      [],
+      ["heart", "berry"],
+      ["heart"],
+    ]);
+  });
+
+  it("always leaves a drop with a chance of 1", () => {
+    const rng = seededRng(7);
+    const table = [{ item: "heart", chance: 1 }];
+
+    const rolls = Array.from({ length: 1000 }, () => rollDrops(table, rng));
+
+    expect(rolls.filter((items) => items.join() !== "heart")).toEqual([]);
+  });
+
+  it("leaves nothing and draws nothing for an empty table", () => {
+    const rng = seededRng(1);
+
+    expect(rollDrops([], rng)).toEqual([]);
+    expect(rng()).toBe(seededRng(1)());
   });
 });
