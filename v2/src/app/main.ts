@@ -36,6 +36,7 @@ import { createOverlay } from "../ui/overlay";
 import { createScreens } from "../ui/screens";
 import { createSnackView } from "../ui/snackView";
 import { createStartScreen } from "../ui/startScreen";
+import { createStickerBookView } from "../ui/stickerBookView";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import "../ui/ui.css";
 import {
@@ -69,6 +70,7 @@ import { readMapOverride, readSettings, type Settings } from "./settings";
 import { loadSpecies } from "./speciesCatalog";
 import { loadStage, type Stage } from "./stage";
 import { createStartTimer } from "./startTimer";
+import { createStickerBook } from "./stickerBook";
 import { createTalker } from "./talk";
 import {
   loadCatalog,
@@ -376,6 +378,18 @@ function playGame({
     rng: Math.random,
     screens,
   });
+  const stickerBook = createStickerBook({
+    session,
+    species,
+    items: itemCatalog,
+    lang: settings.lang,
+    view: createStickerBookView({
+      url: loader.url,
+      t,
+      onFollow: (id) => stickerBook.follow(id),
+      onStay: () => stickerBook.stay(),
+    }),
+  });
   const backpack = createBackpack({
     session,
     catalog: itemCatalog,
@@ -387,6 +401,7 @@ function playGame({
       t,
       onTile: (id) => backpack.tap(id),
       onClose: () => backpack.close(),
+      stickers: stickerBook,
     }),
     // The fox comes first.
     onHat: (id) => visit.stage.models[0].setHat(id),
