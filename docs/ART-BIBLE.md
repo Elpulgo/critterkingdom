@@ -279,7 +279,7 @@ things from [Contrast](#contrast) do that:
 
 | Model | Triangles, at most | Built so far |
 |---|---|---|
-| Playable critter or villager | 1 500 | The fox: 1 492, with its ground shadow |
+| Playable critter or villager | 1 500 | All 12 playable critters: 1 324 to 1 500, with their ground shadow |
 | Small critter or enemy | 800 | None |
 | Boss | 2 500 | None |
 | Prop | 500 | The largest, `big_tree`: 348 |
@@ -287,8 +287,8 @@ things from [Contrast](#contrast) do that:
 These are starting values, because nobody has measured them on the tablet yet.
 Tighten them after that. Those of the characters are also in
 [`budgets.ts`](../v2/src/render/models/budgets.ts): change both together.
-`npm test` in `v2/` checks the fox against the first one. Nothing checks the other
-three yet.
+`npm test` in `v2/` checks the playable critters against the first one. Nothing checks
+the other three yet.
 
 A character is also **one mesh with one material**, so that it costs one draw call.
 It has one bone for each part that moves, and each corner of a face follows one bone.
@@ -302,8 +302,10 @@ It has one bone for each part that moves, and each corner of a face follows one 
 **From primitives in code, like the props.** This is settled;
 [ART-DIRECTION.md](ART-DIRECTION.md#the-decision) says when and why.
 
-Follow the fox in [`playable.ts`](../v2/src/render/models/playable.ts), the only one so
-far. Its parts come from [`kit.ts`](../v2/src/render/models/kit.ts), and
+Follow the critters in [`playable.ts`](../v2/src/render/models/playable.ts). Their parts
+come from [`kit.ts`](../v2/src/render/models/kit.ts), and the round body, the head and the
+bones that most of them share from [`critter.ts`](../v2/src/render/models/critter.ts).
+[`roster.ts`](../v2/src/render/models/roster.ts) lists every character that has a model.
 [`characterModel.ts`](../v2/src/render/models/characterModel.ts) does steps 2 and 3:
 
 1. Build each part from primitives in one palette colour, or in one of the coat's two
@@ -321,7 +323,7 @@ them shows.
 
 A playable critter's fur takes its colours from the **coat**. In the description, give such
 a piece the colour `"fur"`, which becomes the coat's fill, or `"furDetail"`, which becomes
-its darker outline colour, as on the fox's feet. The coats are in
+its darker outline colour, as on the fox's feet. A doll's coat is her outfit. The coats are in
 [`coats.ts`](../v2/src/rules/avatar/coats.ts). All other pieces have a colour from `PALETTE`
 and keep it in every coat: the belly, the face, the inside of the ears and the markings.
 

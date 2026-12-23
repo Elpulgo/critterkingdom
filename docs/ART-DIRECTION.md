@@ -58,7 +58,7 @@ the village. Empty cells have not been measured.
 | Style              | Frame time on the tablet, 1 fox | Frame time on the tablet, 30 foxes | [Download size](#download-size) | [Triangles](#triangles-draw-calls-and-texture-memory) | [Draw calls](#triangles-draw-calls-and-texture-memory) | [Texture memory](#triangles-draw-calls-and-texture-memory) | Hours to make |
 | ------------------ | ------------------------------- | ---------------------------------- | ------------------------------- | ----------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------- | ------------- |
 | Sprite             |                                 |                                    | 47 898 bytes                    | 22                                                    | 1                                                      | 1 048 576 bytes                                            |               |
-| Primitives in code |                                 |                                    | 5 394 bytes                     | 1 492                                                 | 1                                                      | 1 024 bytes                                                |               |
+| Primitives in code |                                 |                                    | 5 614 bytes                     | 1 492                                                 | 1                                                      | 1 024 bytes                                                |               |
 
 What the numbers say so far:
 
@@ -69,10 +69,10 @@ What the numbers say so far:
 - **The primitives fox has far more triangles.** Whether 30 of them are too many for the
   tablet is what the empty cells have to tell.
 - **The primitives fox counts towards the [bundle size](../v2/README.md#bundle-size)**,
-  because it is code, and the sprite's drawings do not. 30 times 5 034 bytes, its size
-  without the rig, is about 151 kB, and only about 77 kB of that budget is left. The real
-  growth will be smaller, because characters can share much of that code. Measure it again
-  with the second one.
+  because it is code, and the sprite's drawings do not. But characters share most of that
+  code: the fox adds 5 254 bytes, the bunny after it only 625, and
+  [all 12 playable critters](#the-bundle-with-more-critters) together 8 823. That leaves
+  67 779 bytes of the budget for the other characters.
 
 ### How to measure on the tablet
 
@@ -111,8 +111,9 @@ share is not counted.
   ```
 
 - **The primitives fox** is its rig, 360 bytes, and what it adds to the game's JavaScript,
-  5 034 bytes. For the second number, run `npm run build && npm run size`, add these lines
-  at the end of `src/app/main.ts`, and run it again. It went from 173 398 to 178 432 bytes. Take the lines out afterwards.
+  5 254 bytes. For the second number, run `npm run build && npm run size`, add these lines
+  at the end of `src/app/main.ts`, take the other critters out of `playable.ts`, and run it
+  again. It went from 173 398 to 178 652 bytes. Undo both changes afterwards.
 
   ```ts
   import { createCharacterModel } from "../render/models/characterModel";
@@ -121,7 +122,31 @@ share is not counted.
   ```
 
   This includes parts of three.js that the game did not use before, which the next model
-  would not add again.
+  does not add again.
+
+  The other critters have to go because the bundler keeps some of their code, even if
+  nothing uses them: a description that a function makes, such as `HORSE`, is a call that
+  it does not dare to leave out.
+
+#### The bundle with more critters
+
+The gzipped size of the game's JavaScript, measured in the same way:
+
+| Critters in the bundle      | Total         | Added by them |
+| --------------------------- | ------------- | ------------- |
+| None                        | 173 398 bytes |               |
+| The fox alone               | 178 652 bytes | 5 254 bytes   |
+| The fox and the bunny       | 179 277 bytes | 5 879 bytes   |
+| All 12 of the playable kind | 182 221 bytes | 8 823 bytes   |
+
+For the fox and the bunny, keep the bunny in `playable.ts` too, and create both models in
+the last line. For all 12, leave `playable.ts` as it is and add these lines instead:
+
+```ts
+import { createCharacterModel } from "../render/models/characterModel";
+import { ROSTER } from "../render/models/roster";
+console.log(ROSTER.playable.map((critter) => createCharacterModel(critter)));
+```
 
 #### Triangles, draw calls and texture memory
 
