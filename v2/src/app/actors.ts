@@ -32,9 +32,9 @@ export interface Actors {
   /**
    * The villager that paw would talk to now, right in front of the critter.
    * Without one, paw meets the wild critter in front or picks up the item there,
-   * whichever is nearer, or else swings the stick. A villager wins over a nearer
-   * item, but not over a wild critter that is nearer than both. The demo walk
-   * hears no paw, so it never has one.
+   * whichever is nearer, or else sleeps in the bed in reach, or else swings the
+   * stick. A villager wins over a nearer item, but not over a wild critter that is
+   * nearer than both. The demo walk hears no paw, so it never has one.
    */
   pawTarget(): TapTarget | undefined;
   /**
@@ -95,6 +95,11 @@ export interface ActorsOptions {
   readonly items?: ActorItems;
   /** Without it, neither paw nor a tap reaches a wild critter. */
   readonly wild?: ActorWild;
+  /**
+   * Called when paw reaches a bed, with nobody and nothing else in front of the
+   * critter. Without it, paw swings at a bed.
+   */
+  readonly onSleep?: () => void;
 }
 
 /**
@@ -107,6 +112,9 @@ const DEMO_LOOP: readonly Vec[] = [
   new Vec(-2, 1.5),
   new Vec(-2, -1.5),
 ];
+
+/** The kind of prop that the critter sleeps in. */
+const BED = "bed";
 
 const NOWHERE = new Vec(0, 0);
 
@@ -126,6 +134,7 @@ export function createActors(
     awaitRelease,
     items,
     wild,
+    onSleep,
   }: ActorsOptions = {},
 ): Actors {
   const walls = standingWalls(map);
@@ -256,10 +265,22 @@ export function createActors(
     return picked === undefined ? undefined : candidates[picked].spawn;
   }
 
+  const beds = map.props.filter(({ kind }) => kind === BED);
+  /**
+   * Whether paw reaches a bed. It aims at the point of the bed nearest to the
+   * critter's feet, so that a solid bed of any size is reached from every side.
+   */
+  function bedInReach(): boolean {
+    return (
+      inFront(beds.map(({ rect }) => rect.clamp(player.pos))) !== undefined
+    );
+  }
+
   const pointerWalk = new PointerWalk({ awaitRelease });
   /**
-   * Lets the critter walk, talk, meet a wild critter, pick up an item or swing as
-   * the player asks for, and returns the villager that it starts to talk to.
+   * Lets the critter walk, talk, meet a wild critter, pick up an item, sleep or
+   * swing as the player asks for, and returns the villager that it starts to talk
+   * to.
    */
   function obey(commands: Commands): TapTarget | undefined {
     const reached = pointerWalk.steer(player, commands, walls, mapArea);
@@ -291,6 +312,8 @@ export function createActors(
     const item = itemInFront();
     if (item) {
       pickUp(item);
+    } else if (onSleep && bedInReach()) {
+      onSleep();
     } else {
       // Along the way the critter faces.
       player.swing(NOWHERE);

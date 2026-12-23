@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
 import { Vec } from "../rules/geom/geom";
 import type { Commands } from "../rules/input/commands";
@@ -7,12 +8,17 @@ import type { Rng } from "../rules/random";
 import { createSession } from "../rules/session/session";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { type Actors, createActors } from "./actors";
+import { createDayNight } from "./dayNight";
 import { sessionItems } from "./sessionItems";
 
 const TICK = 1 / 60;
 
 /** An open field of 10 by 10 cells. The upper rows can be higher ground. */
-function field(objects: object[] = [], highRows = 0): GameMap {
+function field(
+  objects: object[] = [],
+  highRows = 0,
+  props: object[] = [],
+): GameMap {
   const size = { width: 10, height: 10 };
   return parseMap({
     orientation: "orthogonal",
@@ -41,6 +47,7 @@ function field(objects: object[] = [], highRows = 0): GameMap {
           i < highRows * 10 ? 2 : 1,
         ),
       },
+      { name: "props", type: "objectgroup", objects: props },
       { name: "objects", type: "objectgroup", objects },
     ],
   });
@@ -549,4 +556,99 @@ it("meets nobody when the tapped wild critter left the map before the fox arrive
 
   expect(met).toEqual([]);
   expect(actors.states(1)[0].walking).toBe(false);
+});
+
+const house = parseMap(
+  JSON.parse(
+    await readFile(
+      new URL("../../../assets/maps/house.tmj", import.meta.url),
+      "utf8",
+    ),
+  ),
+);
+
+it("turns day into night and night into day when paw reaches the bed of the house", () => {
+  const dayNight = createDayNight();
+  const actors = createActors(house, rng, { onSleep: dayNight.sleep });
+  // The bed covers (1, 2) to (2, 4). The fox walks to its side from the door.
+  run(actors, 1, { ...NO_COMMANDS, pointer: { point: new Vec(2.5, 3.5) } });
+  run(actors, 180);
+  run(actors, 5, LEFT);
+  expect(dayNight.now()).toBe("day");
+
+  run(actors, 1, PAW);
+  expect(dayNight.now()).toBe("night");
+  run(actors, 60);
+  expect(dayNight.now()).toBe("night");
+  run(actors, 1, PAW);
+  expect(dayNight.now()).toBe("day");
+
+  expect(actors.player.swinging()).toBe(false);
+});
+
+/** A bed of one cell wide and two long, with its top left corner there. */
+function bedAt(col: number, row: number) {
+  const size = { width: 128, height: 256 };
+  return { id: 9, type: "bed", x: col * 128, y: row * 128, ...size };
+}
+
+// The fox stands at (6, 3.5) and faces down.
+it.each([
+  {
+    name: "sleeps in the bed in front, with only its near end in reach",
+    bed: bedAt(5.5, 4.5),
+    acted: { slept: 1, talkedTo: [], berries: 0, met: [], swung: false },
+  },
+  {
+    name: "swings the stick with the bed out of reach",
+    bed: bedAt(5.5, 5.1),
+    acted: { slept: 0, talkedTo: [], berries: 0, met: [], swung: true },
+  },
+  {
+    name: "swings the stick with the bed behind the fox",
+    bed: bedAt(5.5, 1),
+    acted: { slept: 0, talkedTo: [], berries: 0, met: [], swung: true },
+  },
+  {
+    name: "talks to a villager in front, even with the bed nearer",
+    bed: bedAt(5.5, 4),
+    others: [owl],
+    acted: {
+      slept: 0,
+      talkedTo: ["mayor_owl"],
+      berries: 0,
+      met: [],
+      swung: false,
+    },
+  },
+  {
+    name: "picks up an item in front, even with the bed nearer",
+    bed: bedAt(5.5, 4),
+    others: [itemAt(6, 4.75)],
+    acted: { slept: 0, talkedTo: [], berries: 1, met: [], swung: false },
+  },
+  {
+    name: "meets a wild critter in front, even with the bed nearer",
+    bed: bedAt(5.5, 4),
+    critters: [{ id: 7, pos: new Vec(6, 4.75) }],
+    acted: { slept: 0, talkedTo: [], berries: 0, met: [7], swung: false },
+  },
+])("on paw $name", ({ bed, others = [], critters = [], acted }) => {
+  const { session, items } = newSession();
+  const { met, wild } = wildAt(...critters);
+  let slept = 0;
+  const map = field([spawnAt(6, 3.5), ...others], 0, [bed]);
+  const actors = createActors(map, rng, {
+    items,
+    wild,
+    onSleep() {
+      slept++;
+    },
+  });
+
+  const talkedTo = run(actors, 1, PAW);
+
+  const berries = session.itemCount("berry");
+  const swung = actors.player.swinging();
+  expect({ slept, talkedTo, berries, met, swung }).toEqual(acted);
 });

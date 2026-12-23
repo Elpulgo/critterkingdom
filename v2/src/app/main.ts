@@ -5,7 +5,7 @@ import { createFollowCamera, type FollowCamera } from "../render/followCamera";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
 import type { WildModelState } from "../render/world/wildModels";
-import type { Species, TimeOfDay } from "../rules/critter/species";
+import type { Species } from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
 import { type Atlas, createAtlas, type Here } from "../rules/guide/guide";
@@ -49,6 +49,7 @@ import {
   type CompanionState,
   createCompanion,
 } from "./companion";
+import { createDayNight } from "./dayNight";
 import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
@@ -83,8 +84,8 @@ const PETALS = { petals: 3, maxPetals: 3 };
 /** More files than the whole game has. */
 const MAX_COUNTED_DOWNLOADS = 2000;
 
-/** There is no night yet. */
-const timeOfDay = (): TimeOfDay => "day";
+/** The session, the talker and the wildlife of every map all go by this one. */
+const dayNight = createDayNight();
 
 const startTimer = createStartTimer();
 const canvas = document.createElement("canvas");
@@ -136,7 +137,7 @@ try {
     loadTalkContent(loader, villagersWithDialogue(loader), settings.lang),
   ]);
   const restore = (state: unknown) =>
-    restoreSession(quests, itemCatalog, state, timeOfDay);
+    restoreSession(quests, itemCatalog, state, dayNight.now);
   const saving = openSaving({
     store: openStore(() => window.localStorage),
     mapOverride: readMapOverride(window.location.search),
@@ -146,7 +147,7 @@ try {
   });
   const session = saving.start.session
     ? restore(saving.start.session)
-    : createSession(quests, itemCatalog, {}, timeOfDay);
+    : createSession(quests, itemCatalog, {}, dayNight.now);
   session.setSpecies(species.map(({ id }) => id));
   saving.useSession(() => session.snapshot());
   session.onSavePoint(() => saving.markDirty());
@@ -229,7 +230,9 @@ function playGame({
   ): Visit {
     const { map } = stage;
     const items = sessionItems(session, mapName);
-    const wildlife = createWildlife(map, species, Math.random, { timeOfDay });
+    const wildlife = createWildlife(map, species, Math.random, {
+      timeOfDay: dayNight.now,
+    });
     const befriender = createBefriender({
       session,
       wildlife,
@@ -251,6 +254,7 @@ function playGame({
           }
         },
       },
+      onSleep: dayNight.sleep,
     });
 
     const companion = createCompanion(session, actors.player.pos, {
@@ -330,7 +334,7 @@ function playGame({
   const talker = createTalker({
     dialogues,
     state: session,
-    timeOfDay,
+    timeOfDay: dayNight.now,
     onTalked: session.talkTo,
     t,
     screens,
