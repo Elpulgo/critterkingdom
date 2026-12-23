@@ -4,8 +4,11 @@ import { hurtBox } from "./boxes";
 import { Charge } from "./charge";
 import { MIN_TELEGRAPH_SECONDS } from "./enemies";
 import type { EnemyDef } from "./enemies";
+import { FlyWave } from "./flywave";
 import type { Clock } from "./health";
 import { Hop } from "./hop";
+import { Puff } from "./puff";
+import { Roll } from "./roll";
 
 /** The width and height of an enemy's sprite box, in world units. */
 export const ENEMY_SIZE = 1;
@@ -54,8 +57,8 @@ export interface Behaviour {
 
 /**
  * The state machine that def names, reading game time from clock. Throws,
- * naming the enemy, for a telegraph under MIN_TELEGRAPH_SECONDS, a charge
- * without a positive speed and a behaviour it does not know.
+ * naming the enemy, for a telegraph under MIN_TELEGRAPH_SECONDS, a behaviour it
+ * does not know and, except for hop_toward, a speed that is not positive.
  */
 export function newBehaviour(def: EnemyDef, clock: Clock): Behaviour {
   const { behaviour, telegraphSeconds } = def;
@@ -66,18 +69,30 @@ export function newBehaviour(def: EnemyDef, clock: Clock): Behaviour {
     );
   }
   const speed = def.speed / WORLD_PIXELS_PER_UNIT;
+  const requireSpeed = (what: string) => {
+    if (speed <= 0) {
+      throw new Error(
+        `${owner}: ${behaviour} needs a positive ${what}, got ${def.speed}`,
+      );
+    }
+  };
   switch (behaviour) {
     case "hop_toward":
       return new Hop(clock, telegraphSeconds, speed);
     case "charge":
-      if (speed <= 0) {
-        throw new Error(
-          `${owner}: charge needs a positive speed, got ${def.speed}`,
-        );
-      }
+      requireSpeed("speed");
       return new Charge(clock, telegraphSeconds, speed);
+    case "puff":
+      requireSpeed("spore speed");
+      return new Puff(clock, telegraphSeconds, speed);
+    case "roll":
+      requireSpeed("speed");
+      return new Roll(clock, telegraphSeconds, speed);
+    case "fly_wave":
+      requireSpeed("speed");
+      return new FlyWave(clock, telegraphSeconds, speed);
     default:
-      throw new Error(`${owner}: unknown behaviour "${behaviour}"`);
+      throw new Error(`${owner}: unknown behaviour "${String(behaviour)}"`);
   }
 }
 
