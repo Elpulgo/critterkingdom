@@ -1567,7 +1567,7 @@ list.
 
 ## Characters
 
-The game draws the fox and the villagers as 3D models, built in code from round
+The game draws the fox, the villagers and the enemies as 3D models, built in code from round
 primitives and moved as in v1. Each turns to the way it faces. The art bible tells
 [how they are built](../docs/ART-BIBLE.md#how-3d-characters-are-built), and
 [`docs/ART-DIRECTION.md`](../docs/ART-DIRECTION.md) why.
@@ -1584,14 +1584,15 @@ primitives and moved as in v1. Each turns to the way it faces. The art bible tel
 `main.ts` ties them together. On every [tick](#ticks-and-frames) it moves the actors.
 On every frame it passes each one's place, facing and whether it walks to its
 model's `update()`, which also advances the animations by the ticks since the last
-frame.
+frame. The fox's model also gets what the fox does, such as a swing, and the enemies have
+[a look of their own](#how-an-enemy-shows-what-it-does).
 
 ### How a character moves
 
 [`src/rules/entity/`](src/rules/entity) holds how the player, the villagers, the
 follower and the wild critters move, and picks what the player can interact with.
 `createActors(map, rng)` in [`src/app/actors.ts`](src/app/actors.ts) puts the player's
-fox and the villagers on a map, and on every tick makes the fox do what the
+fox, the villagers and the enemies on a map, and on every tick makes the fox do what the
 [controls](#controls) ask for. The follower and the wild critters are not in the game
 yet.
 
@@ -1639,12 +1640,28 @@ merges the pieces into one mesh and moves its bones. The art bible lists
 A playable critter gets them from its rig in `../assets/data/rigs/`, the same file that v1
 uses. Pass it as `rig`, or the critter holds still. Everybody else has no rig, and has the
 idle and the walk in its description. A character without the animation that `action` names
-goes on with its idle or walk. Whoever sets an `action` also counts its `seconds`. While
-the fox is hurt, it flashes white, and its hat too.
+goes on with its idle or walk. Whoever sets an `action` also counts its `seconds`; for the
+fox in the game that is `action()` of the actors. While the fox is hurt, it flashes white,
+and its hat too.
 
-The `face` in the state is `default`, `happy` or `closed`. The game itself plays only idle
-and walk, with the usual face, so far. The
+The `face` in the state is `default`, `happy` or `closed`. In the game only a defeated enemy
+has another face than the usual one, the happy one. The
 [characters test page](#the-characters-test-page) shows all of them.
+
+### How an enemy shows what it does
+
+An enemy has no `action`. Instead, `enemyLook` in
+[`combat/look.ts`](src/rules/combat/look.ts) says how it differs from its idle and walk:
+
+| When                 | What it looks like                                                                                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| It winds up          | The slime squashes, the mushroom swells, and the thistle beast, the pinecone and the bee shake from side to side, 12 times a second |
+| It attacks           | The slime stretches and is in the air                                                                                               |
+| It has just been hit | It is white for 0.1 second                                                                                                          |
+| It is defeated       | It looks happy while it runs off                                                                                                    |
+
+[`enemyModels.ts`](src/app/enemyModels.ts) makes one model for each enemy marker of the map
+and shows those whose enemy is there now.
 
 ### Coats
 
@@ -1704,8 +1721,8 @@ because characters share the kit: the 11 playable critters after the fox added 3
 ### Adding a character
 
 Every playable critter, villager, wild critter, enemy and boss in the game's data needs
-a 3D model, or `npm test` fails. The game also does not start on a map with a villager
-that has none, and stops when the player travels to one.
+a 3D model, or `npm test` fails. The game also does not start on a map with a villager or an
+enemy that has none, and stops when the player travels to one.
 [`docs/CONTENT.md`](../docs/CONTENT.md) lists what else each kind needs. For the model:
 
 1. [Describe it](../docs/ART-BIBLE.md#how-3d-characters-are-built) in the file of its kind
@@ -1741,7 +1758,8 @@ scene.add(model.object);
 
 Call `model.update(state)` on every frame, and `model.dispose()` when
 [leaving the map](#leaving-a-map). A character that `createActors` moves also needs its
-model in `loadStage` in `stage.ts`, in the same order.
+model in `loadStage` in `stage.ts`, in the same order; the enemies have theirs already, by
+their markers on the map.
 
 `CharacterState` in [`characterModel.ts`](src/render/models/characterModel.ts) says
 what goes into the state.
