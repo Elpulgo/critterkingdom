@@ -361,7 +361,8 @@ The world gets no commands during a conversation, but it
 - **Companions** (#139). Nobody follows the fox, and the player cannot choose a companion.
   Only a [save from v1](#saves-from-v1) can have one, so without such a save a line that
   asks for a companion never shows.
-- **Night**. It is always day, so a line for the night never shows. No issue covers this yet.
+- **Night**. It is always day, so a line for the night never shows. No issue covers
+  this yet.
 - **Reading aloud** (#143). There is no speaker button, and talking makes no sound.
 
 ### The code for talking
@@ -707,8 +708,8 @@ A save point is a moment in play after which the game saves by itself:
 - a quest starts, moves on or ends. Each item that a quest counts moves it on.
 - the fox cuts a bramble.
 
-Picking up an item that no quest counts is not a save point, and neither is solving a
-puzzle or opening a key door. The next save has them too.
+Picking up an item or solving a puzzle is not a save point when it moves no quest on, and
+opening a key door never is. The next save has them too.
 
 The session has more save points, for parts of the game that are not there yet: a new
 sticker, a new friend, another companion (#139), a new weapon (#137), an item given to the
@@ -977,9 +978,9 @@ These parts of v1 are left out for now:
 
 ### Light, fog and sky
 
-On a map that is not [dark](#dark-maps), the `biome` property picks the look from `LOOKS` in
-[`biomes.ts`](src/render/world/biomes.ts): the colour and strength of one sun and
-one hemisphere light, the fog and the sky. The sun always shines from the top left
+On a map that is not [dark](#dark-maps), the `biome` property picks the look from
+`LOOKS` in [`biomes.ts`](src/render/world/biomes.ts): the colour and strength of one sun
+and one hemisphere light, the fog and the sky. The sun always shines from the top left
 of the map. Only `village` and `woods` have an entry. Every other biome gets
 `DEFAULT_LOOK`, which is the village's look.
 
