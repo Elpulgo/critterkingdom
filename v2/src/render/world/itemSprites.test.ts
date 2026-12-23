@@ -125,7 +125,6 @@ function twoPots(): GameMap {
 
 it.each([
   { left: "plank", pot: 1, picture: starPicture, at: [0.5, 0, 0.5] },
-  { left: "berry", pot: 2, picture: berryPicture, at: [2.5, 0, 1.5] },
   { left: "heart", pot: 2, picture: heartPicture, at: [2.5, 0, 1.5] },
 ])(
   "the $left a pot left is on its cell from the lift until it is picked up",

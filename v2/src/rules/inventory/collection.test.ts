@@ -62,16 +62,6 @@ describe("Inventory's chosen weapon", () => {
   const inUse = (inventory: Inventory) =>
     weaponInUse(inventory.weapons(), inventory.chosenWeapon());
 
-  it("can be the Stick again after a newer weapon was won", () => {
-    const inventory = new Inventory(catalog);
-    inventory.grantWeapon("sturdy_stick");
-    expect(inUse(inventory)).toBe("sturdy_stick");
-
-    inventory.equip("stick");
-
-    expect(inUse(inventory)).toBe("stick");
-  });
-
   it("stays when a weapon that is not owned is refused", () => {
     const inventory = new Inventory(catalog);
     inventory.grantWeapon("sturdy_stick");

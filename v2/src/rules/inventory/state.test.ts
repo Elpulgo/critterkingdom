@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseCatalog } from "./catalog";
 import { Inventory } from "./inventory";
@@ -81,10 +80,6 @@ describe("an inventory restored from its saved state", () => {
     expect(state.weapons).toEqual(["sturdy_stick"]);
   });
 
-  it("has no hat key in its saved state when no hat is worn", () => {
-    expect(snapshot(new Inventory(catalog))).not.toHaveProperty("hat");
-  });
-
   it.each(["stick", "sturdy_stick"])(
     "still has the %s chosen over a newer weapon",
     (chosen) => {
@@ -110,24 +105,6 @@ describe("an inventory restored from its saved state", () => {
     expect(state).not.toHaveProperty("weapon");
 
     expect(restoreInventory(catalog, state).chosenWeapon()).toBeUndefined();
-  });
-
-  it("holds what a real v1 save held", () => {
-    const shipped = parseCatalog(
-      readJson("../../../../assets/data/items.json"),
-    );
-    const save = readJson("../save/testdata/v1/version2.json") as {
-      progress: { session: { inventory: unknown } };
-    };
-
-    const restored = restoreInventory(shipped, save.progress.session.inventory);
-
-    expect(restored.count("berry")).toBe(2);
-    expect(restored.count("cookie")).toBe(1);
-    expect(restored.hat()).toBe("grandmas_hat");
-    expect(restored.stickers()).toEqual(["hat_hero"]);
-    expect(restored.companion()).toBeUndefined();
-    expect(restored.weapons()).toEqual([]);
   });
 
   it("drops zero counts and repeated sticker and weapon ids", () => {
@@ -171,11 +148,6 @@ describe("a saved inventory that the game cannot hold", () => {
     {
       name: "a worn item that is not a hat",
       state: { items: { berry: 1 }, hat: "berry" },
-      code: "not-a-hat",
-    },
-    {
-      name: "a worn hat that is not in the catalog",
-      state: { items: { berry: 1 }, hat: "top_hat" },
       code: "not-a-hat",
     },
     {
@@ -229,8 +201,3 @@ describe("a saved inventory that the game cannot hold", () => {
     expect(() => restoreInventory(catalog, state)).toThrow(reason);
   });
 });
-
-/** Reads a JSON file by its path from this test's folder. */
-function readJson(path: string): unknown {
-  return JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
-}

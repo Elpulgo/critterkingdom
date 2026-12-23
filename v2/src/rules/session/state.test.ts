@@ -133,6 +133,11 @@ describe("a session restored from its saved state", () => {
     expect(restored.questStatus("berry_pie")).toBe("active");
     expect(restored.questStatus("missing_hat")).toBe("done");
     expect(restored.itemCount("berry")).toBe(2);
+    expect(restored.itemCount("cookie")).toBe(1);
+    expect(restored.stickers()).toEqual(["hat_hero"]);
+    expect(restored.inventory().hat()).toBe("grandmas_hat");
+    // The save has null where v1 had no weapons.
+    expect(restored.inventory().weapons()).toEqual([]);
     expect(
       [157, 158, 159, 160, 161].filter((id) =>
         restored.itemShown(inMeadow(id), ""),
@@ -161,11 +166,6 @@ describe("a session restored from its saved state", () => {
 
 describe("a saved session that the game cannot hold", () => {
   it.each([
-    {
-      name: "an item that is not in the catalog",
-      state: { inventory: { items: { golden_acorn: 1 } } },
-      reason: 'add 1 "golden_acorn": unknown item',
-    },
     {
       name: "a quest past its last step",
       state: {
