@@ -53,6 +53,7 @@ import { createInput } from "./input/input";
 import { loadItemCatalog } from "./itemCatalog";
 import { createPauseController } from "./pause";
 import { pickAt } from "./pick";
+import { registerServiceWorker } from "./registerServiceWorker";
 import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
@@ -151,6 +152,12 @@ try {
   );
   startScreen.setReady();
   startTimer.ready(performance.now());
+  // Only now, because the worker downloads the whole game, which would slow
+  // down the loading of the first map.
+  void registerServiceWorker(navigator, {
+    enabled: import.meta.env.PROD,
+    baseUrl: import.meta.env.BASE_URL,
+  });
 } catch (error) {
   screens.hide();
   showError(error);
