@@ -31,6 +31,7 @@ import { createHud } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
 import { createScreens } from "../ui/screens";
+import { createSnackView } from "../ui/snackView";
 import { createStartScreen } from "../ui/startScreen";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import "../ui/ui.css";
@@ -40,6 +41,7 @@ import {
   type ActorsOptions,
   createActors,
 } from "./actors";
+import { createBefriender } from "./befriend";
 import { createCelebrator } from "./celebrate";
 import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
@@ -205,6 +207,11 @@ function playGame({
     maxPixelRatio: settings.maxPixelRatio,
   });
   renderer.enableStaticShadows();
+  const snackView = createSnackView({
+    url: loader.url,
+    lang: settings.lang,
+    screens,
+  });
 
   /** Puts the critter and the villagers on the map with this name. */
   function visitMap(
@@ -214,12 +221,29 @@ function playGame({
   ): Visit {
     const { map } = stage;
     const items = sessionItems(session, mapName);
+    const wildlife = createWildlife(map, species, Math.random, { timeOfDay });
+    const befriender = createBefriender({
+      session,
+      wildlife,
+      items: itemCatalog,
+      view: snackView,
+    });
     const actors = createActors(map, Math.random, {
       ...arrival,
       demoWalk: settings.demoWalk,
       items,
+      wild: {
+        critters: () =>
+          wildlife.critters().map(({ id, wild }) => ({ id, pos: wild.pos })),
+        meet(id) {
+          // A walk goes on behind a celebration, but no snack choice opens over
+          // it.
+          if (!screens.isOpen()) {
+            befriender.meet(id);
+          }
+        },
+      },
     });
-    const wildlife = createWildlife(map, species, Math.random, { timeOfDay });
 
     const followCamera = createFollowCamera(map);
     followCamera.resize(window.innerWidth, window.innerHeight);
