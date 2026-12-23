@@ -581,15 +581,21 @@ it("talks on paw to a villager in front of the fox, even with an enemy nearer", 
 });
 
 it("does what paw and a short tap ask for while a hit holds everybody still, right after the hold", () => {
-  const { fight } = newFight();
+  const { fight, health } = newFight();
   const map = field([spawnAt(4, 6), enemyAt(4, 7)]);
-  const actors = createActors(map, NO_DROP, { fight });
+  const actors = createActors(map, HEART_DROP, { fight });
+  health.hit(1);
   // The swing hits on the tick it starts, and the hold is the next 3 ticks.
   run(actors, 1, PAW);
 
-  run(actors, 1, { ...NO_COMMANDS, pointer: { point: new Vec(1, 6) } });
-  run(actors, 90);
+  run(actors, 1, { ...PAW, pointer: { point: new Vec(1, 6) } });
+  run(actors, 2);
+  expect(health.petals()).toBe(2);
 
+  run(actors, 1);
+  // Paw picked up the heart in front of the fox.
+  expect(health.petals()).toBe(3);
+  run(actors, 90);
   expect(actors.player.pos.x).toBeCloseTo(1, 9);
 });
 
@@ -633,6 +639,9 @@ it("gives the player the berry that an enemy dropped beside a heart", () => {
 
   expect(session.itemCount("berry")).toBe(1);
   expect(actors.drops).toEqual([]);
+  // One sparkle of 6 particles, for the berry.
+  const sparkles = actors.particles.filter(({ kind }) => kind === "sparkle");
+  expect(sparkles).toHaveLength(6);
 });
 
 it.each([
@@ -661,15 +670,15 @@ it("lets the napping fox do nothing, and wakes it at the entrance with every pot
   const { actors, session, tap } = puzzleRoom(start, fight);
   tap(22.5, 4.5);
   expect(actors.leftByPot(15)).toBe("berry");
-  // It loses its last petal on top of the berry.
-  const berry = new Vec(22.5, 4.5);
-  actors.player.place(berry);
+  // It loses its last petal within reach of the berry, with room to walk on.
+  const asleep = new Vec(22.5, 4.8);
+  actors.player.place(asleep);
   health.hit(3);
 
   // It naps for 1.5 seconds, while the child tries everything.
   const pointer = { point: new Vec(20.5, 5.5) };
   run(actors, 90, { move: new Vec(1, 0), paw: true, backpack: false, pointer });
-  expect(actors.player.pos).toEqual(berry);
+  expect(actors.player.pos).toEqual(asleep);
   expect(actors.player.swinging()).toBe(false);
   expect(actors.leftByPot(15)).toBe("berry");
 
