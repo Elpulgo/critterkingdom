@@ -28,17 +28,23 @@ export interface Stack {
  */
 export class Inventory {
   private readonly catalog: Catalog;
-  /** How many are held, by item id; an item not held has no entry. */
-  private readonly counts = new Map<string, number>();
+  /** How many are held, by item id; no entry means none. */
+  private readonly counts: Map<string, number>;
   private readonly unlockedStickers = new Set<string>();
   private readonly ownedWeapons = new Set<string>();
   private chosenCompanion: string | undefined;
   /** The worn hat's item id; a worn hat is always held. */
   private wornHat: string | undefined;
 
-  /** An empty inventory for the items in the catalog. */
-  constructor(catalog: Catalog) {
+  /**
+   * An inventory for the items in the catalog that holds the given counts, by
+   * item id, or nothing. The counts are taken as they are: count and has know
+   * also an item that is not in the catalog, but nothing else does. For counts
+   * from a save, use restoreInventory, which checks them.
+   */
+  constructor(catalog: Catalog, counts: Readonly<Record<string, number>> = {}) {
     this.catalog = catalog;
+    this.counts = new Map(Object.entries(counts));
   }
 
   /**

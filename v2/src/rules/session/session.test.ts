@@ -12,6 +12,7 @@ const catalog = parseCatalog(
     id,
     name: { en: id, sv: id },
     icon: id,
+    hat: id === "grandmas_hat",
   })),
 );
 
@@ -127,6 +128,41 @@ describe("collect", () => {
     expect(session.itemCount("berry")).toBe(1);
     expect(session.itemCount("acorn")).toBe(0);
     expect(session.itemShown(key, "")).toBe(shown);
+  });
+});
+
+describe("collectDrop", () => {
+  it("counts a drop like a pickup, without a map item being picked", () => {
+    const { session, changes } = play(berryPie);
+    session.startQuest("berry_pie");
+
+    session.collectDrop("berry");
+    session.collectDrop("berry");
+
+    const quest = "berry_pie";
+    expect(changes).toEqual([
+      { quest, kind: "progressed", step: 0, count: 1, need: 5 },
+      { quest, kind: "progressed", step: 0, count: 2, need: 5 },
+    ]);
+    expect(session.itemCount("berry")).toBe(2);
+    // Every berry of the map is still there to pick up.
+    session.collect(inMeadow(3), "berry");
+    expect(session.itemCount("berry")).toBe(3);
+  });
+
+  it("refuses an item the catalog does not know and changes nothing", () => {
+    const { session, changes } = play({
+      id: "nut_cake",
+      steps: [{ type: "collect", item: "acorn", count: 2 }],
+    });
+    session.startQuest("nut_cake");
+
+    expect(() => session.collectDrop("acorn")).toThrow(
+      expect.objectContaining({ code: "unknown-item" }),
+    );
+
+    expect(changes).toEqual([]);
+    expect(session.itemCount("acorn")).toBe(0);
   });
 });
 
@@ -331,5 +367,85 @@ describe("enterArea", () => {
 
     session.enterArea("meadow");
     expect(session.questStep("missing_hat")).toBe(1);
+  });
+});
+
+describe("onSavePoint", () => {
+  /** A session, and the save points it told of since they were last asked for. */
+  function playCounting(...args: Parameters<typeof play>) {
+    const { session } = play(...args);
+    let told = 0;
+    session.onSavePoint(() => told++);
+    const savePoints = () => {
+      const since = told;
+      told = 0;
+      return since;
+    };
+    return { session, savePoints };
+  }
+
+  it("tells of a map pickup but not of a drop or a refused pickup", () => {
+    const { session, savePoints } = playCounting([]);
+
+    session.collect(inMeadow(3), "berry");
+    expect(savePoints()).toBe(1);
+
+    session.collectDrop("berry");
+    expect(() => session.collect(inMeadow(3), "berry")).toThrow();
+    expect(savePoints()).toBe(0);
+  });
+
+  it("tells of every quest that starts or moves, and not of a talk that moves none", () => {
+    const { session, savePoints } = playCounting([
+      { id: "walk", steps: [{ type: "goto", target: "meadow" }] },
+      { id: "visit", steps: [{ type: "goto", target: "meadow" }] },
+    ]);
+
+    session.startQuest("walk");
+    expect(savePoints()).toBe(1);
+    session.startQuest("visit");
+    expect(savePoints()).toBe(1);
+
+    session.talkTo("mayor_owl");
+    expect(savePoints()).toBe(0);
+
+    session.enterArea("meadow");
+    expect(savePoints()).toBe(2);
+  });
+
+  it("tells of a finished quest once its reward is held", () => {
+    const { session } = play(missingHat);
+    session.startQuest("missing_hat");
+    const cookies: number[] = [];
+    session.onSavePoint(() => cookies.push(session.itemCount("cookie")));
+
+    session.collect(inMeadow(9), "grandmas_hat");
+
+    // One for the quest and one for the pickup.
+    expect(cookies).toEqual([1, 1]);
+  });
+
+  it("tells of a hat put on or taken off, and not when nothing changes", () => {
+    const { session, savePoints } = playCounting([], {
+      items: { grandmas_hat: 1, berry: 1 },
+    });
+
+    session.wearHat("grandmas_hat");
+    expect(session.inventory().hat()).toBe("grandmas_hat");
+    expect(savePoints()).toBe(1);
+
+    session.wearHat("grandmas_hat");
+    expect(() => session.wearHat("berry")).toThrow(
+      expect.objectContaining({ code: "not-a-hat" }),
+    );
+    expect(session.inventory().hat()).toBe("grandmas_hat");
+    expect(savePoints()).toBe(0);
+
+    session.takeOffHat();
+    expect(session.inventory().hat()).toBeUndefined();
+    expect(savePoints()).toBe(1);
+
+    session.takeOffHat();
+    expect(savePoints()).toBe(0);
   });
 });

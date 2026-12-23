@@ -1,5 +1,6 @@
 import type { TimeOfDay } from "../critter/species";
 import type { Catalog } from "../inventory/catalog";
+import { Inventory } from "../inventory/inventory";
 import type { Quest, Reward } from "../quest/definition";
 import type { Change, Entry } from "../quest/log";
 import { restoreQuestLog } from "../quest/state";
@@ -14,8 +15,8 @@ export interface ItemKey {
 }
 
 /**
- * One playthrough: the quest log, the items the player holds, the map items
- * already picked up and the unlocked stickers.
+ * One playthrough: the quest log, what the player carries and the map items
+ * already picked up.
  */
 export interface Session extends TalkState {
   /**
@@ -29,6 +30,13 @@ export interface Session extends TalkState {
    * before and for an item that the catalog does not know.
    */
   collect(key: ItemKey, itemId: string): void;
+  /**
+   * Picks up an item that a pot left behind: it counts as collect says, but it
+   * is no map item, so nothing is remembered as picked up. Throws an
+   * InventoryError ("unknown-item"), and changes nothing, for an item that the
+   * catalog does not know.
+   */
+  collectDrop(itemId: string): void;
   /**
    * Whether the map item belongs in the world: it was not picked up, and the
    * quest it belongs to, "" for none, is active.
@@ -45,19 +53,41 @@ export interface Session extends TalkState {
   enterArea(id: string): void;
   /** Where every quest stands, in definition order. */
   questEntries(): Entry[];
+  /**
+   * What the player carries. Read it only: a change made on it directly is not
+   * counted by any quest and tells of no save point.
+   */
+  inventory(): Inventory;
   /** The ids of the unlocked stickers, in the order they were unlocked. */
   stickers(): string[];
+  /**
+   * Puts the held hat on, in place of any worn before. Throws an
+   * InventoryError, and changes nothing, for an item that is no hat
+   * ("not-a-hat") and for a hat the player holds none of ("not-enough").
+   */
+  wearHat(id: string): void;
+  /** Takes the worn hat off, if any; the player still holds it. */
+  takeOffHat(): void;
   /**
    * Has listener told about every move of a quest from now on, after the
    * listeners added before it. When it hears that a quest is completed, the
    * player already has the reward.
    */
   onChange(listener: (change: Change) => void): void;
+  /**
+   * Has listener called at every save point from now on, after the listeners
+   * added before it. There is one for each quest that starts, each change that
+   * onChange tells of, each map item picked up and each change of the worn hat,
+   * once it is in place. So a map item that moves a quest gives two, and a drop
+   * gives one only when it moves a quest.
+   */
+  onSavePoint(listener: () => void): void;
 }
 
 /**
  * A new playthrough over the quests and the item catalog, or one that starts
- * from initial. Throws when initial has a quest on a step it does not have.
+ * from initial. Throws when initial has a quest on a step it does not have; its
+ * item counts are taken as they are, also for items not in the catalog.
  * Without timeOfDay, a talk step that needs a time of day never counts a talk.
  */
 export function createSession(
@@ -67,25 +97,30 @@ export function createSession(
   timeOfDay?: () => TimeOfDay,
 ): Session {
   const log = restoreQuestLog(quests, { quests: initial.quests });
-  const items = new Map(Object.entries(initial.items ?? {}));
+  const inventory = new Inventory(catalog, initial.items);
+  if (initial.companion !== undefined) {
+    inventory.setCompanion(initial.companion);
+  }
   const picked = new Set<string>();
-  const stickers = new Set<string>();
-  const listeners: ((change: Change) => void)[] = [];
+  const changeListeners: ((change: Change) => void)[] = [];
+  const saveListeners: (() => void)[] = [];
 
-  const itemCount = (id: string) => items.get(id) ?? 0;
+  const itemCount = (id: string) => inventory.count(id);
 
-  function addItem(id: string): void {
-    items.set(id, itemCount(id) + 1);
+  function savePoint(): void {
+    for (const listener of saveListeners) {
+      listener();
+    }
   }
 
   function giveReward({ item, sticker }: Reward): void {
     // An unknown item is skipped, so that a mistake in a quest file does not
     // cost the player the sticker.
     if (catalog.item(item)) {
-      addItem(item);
+      inventory.add(item, 1);
     }
     if (sticker) {
-      stickers.add(sticker);
+      inventory.unlockSticker(sticker);
     }
   }
 
@@ -94,9 +129,10 @@ export function createSession(
       if (change.kind === "completed") {
         giveReward(change.reward);
       }
-      for (const listener of listeners) {
+      for (const listener of changeListeners) {
         listener(change);
       }
+      savePoint();
     }
   }
 
@@ -111,11 +147,10 @@ export function createSession(
       return;
     }
     const { item, count } = step;
-    const held = itemCount(item);
-    if (held < count) {
+    if (!inventory.has(item, count)) {
       return;
     }
-    items.set(item, held - count);
+    inventory.remove(item, count);
     report(log.handle({ kind: "item_delivered", id: item, to: npc, n: count }));
   }
 
@@ -125,8 +160,9 @@ export function createSession(
     canStart: (id) => log.canStart(id),
     startQuest(id) {
       report(log.startHolding(id, itemCount));
+      savePoint();
     },
-    companion: () => initial.companion,
+    companion: () => inventory.companion(),
     itemCount,
     collect(key, itemId) {
       const refuse = (reason: string) =>
@@ -139,8 +175,13 @@ export function createSession(
       if (!catalog.item(itemId)) {
         throw refuse("unknown item");
       }
-      addItem(itemId);
+      inventory.add(itemId, 1);
       picked.add(idOf(key));
+      report(log.handle({ kind: "item_collected", id: itemId }));
+      savePoint();
+    },
+    collectDrop(itemId) {
+      inventory.add(itemId, 1);
       report(log.handle({ kind: "item_collected", id: itemId }));
     },
     itemShown: (key, questId) =>
@@ -154,7 +195,7 @@ export function createSession(
         log.handle({
           kind: "talked_to",
           id: npc,
-          companion: initial.companion,
+          companion: inventory.companion(),
           time: timeOfDay?.(),
         }),
       );
@@ -163,9 +204,27 @@ export function createSession(
       report(log.handle({ kind: "entered_area", id }));
     },
     questEntries: () => log.entries(),
-    stickers: () => [...stickers],
+    inventory: () => inventory,
+    stickers: () => inventory.stickers(),
+    wearHat(id) {
+      if (inventory.hat() === id) {
+        return;
+      }
+      inventory.wear(id);
+      savePoint();
+    },
+    takeOffHat() {
+      if (inventory.hat() === undefined) {
+        return;
+      }
+      inventory.takeOffHat();
+      savePoint();
+    },
     onChange(listener) {
-      listeners.push(listener);
+      changeListeners.push(listener);
+    },
+    onSavePoint(listener) {
+      saveListeners.push(listener);
     },
   };
 }
