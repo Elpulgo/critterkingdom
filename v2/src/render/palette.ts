@@ -41,3 +41,21 @@ export const PALETTE = {
 
 /** One of the 32 colours; any other number is a type error. */
 export type PaletteColor = (typeof PALETTE)[keyof typeof PALETTE];
+
+/** The colour of each mushroom that a map may name. */
+const MUSHROOM_COLORS: Readonly<Partial<Record<string, PaletteColor>>> = {
+  red: PALETTE.poppyRed,
+  blue: PALETTE.pondBlue,
+  yellow: PALETTE.sunnyYellow,
+  green: PALETTE.meadowGreen,
+  purple: PALETTE.orchidPurple,
+};
+
+/** The colour that a mushroom's name for it, such as "red", stands for. */
+export function mushroomColor(name: string): PaletteColor {
+  const color = MUSHROOM_COLORS[name];
+  if (color === undefined) {
+    throw new Error(`no mushroom is "${name}"`);
+  }
+  return color;
+}
