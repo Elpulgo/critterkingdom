@@ -996,8 +996,11 @@ every request.
 
 Only files that match `ASSET_ALLOWLIST` in
 [`tools/assets/assetList.ts`](tools/assets/assetList.ts) are served and built. A
-new map, sprite or font (`fonts/<name>.ttf`) in a folder that is already listed
-needs no change. When v2 starts using another folder, add a pattern for it there.
+new map, picture or font (`fonts/<name>.ttf`) in a folder that is already listed
+needs no change. When v2 starts using another folder, add a pattern for it there. The
+drawings of the characters, in `sprites/critters/`, `sprites/npcs/` and
+`sprites/enemies/`, are left out on purpose: only v1 uses them, and v2 has
+[3D models](#characters) instead.
 
 A new file type also needs a content type in `CONTENT_TYPES` in
 [`tools/assets/vitePlugin.ts`](tools/assets/vitePlugin.ts), and a way to load it
@@ -1030,11 +1033,10 @@ celebration shows it. A face without a portrait shows the `neutral` one; without
 one too, the conversation does not open, or closes, the celebration is skipped, and the
 console logs the error.
 
-Maps, part sheets and rigs have no fallback, so a map does not load in production
-either when its own file or a villager's part sheet is missing or broken, and the
-game does not start without the fox's rig and part sheet. A map that fails while it
-is only being preloaded gives a warning in both modes, and is tried again when the
-player enters it.
+Maps and rigs have no fallback, so a map does not load in production either when its
+own file is missing or broken, and the game does not start without the fox's rig. A map
+that fails while it is only being preloaded gives a warning in both modes, and is tried
+again when the player enters it.
 
 The texts and what the villagers say have no fallback either: the game does not start
 when a string table, a dialogue, a quest that a dialogue names or `items.json` is
@@ -1048,9 +1050,9 @@ instead, and the console logs the error.
 ### The test page
 
 Run `npm run dev` and open `/loader-test.html` at the address it prints. The page
-loads the village, `items.json` and the frog's sprites behind a progress bar,
-then shows a summary, or the error if something fails to load. It is not part of
-the production build.
+loads the village with its music and `items.json` behind a progress bar, then shows a
+summary, or the error if something fails to load. It is not part of the production
+build.
 
 ### The memory test page
 
@@ -1063,11 +1065,10 @@ address it prints:
 npm run dev -- --host
 ```
 
-A map's scene has no textures from image files, so a group of planes stands in for
-one, each with a texture of the frog or of one of the village's villagers. The
-page tests `disposeObject3D`, not the `dispose()` of a map's scene or of a
-character's sprite. It draws the group once and leaves it, ten times over, and
-prints how many geometries and textures are left on the GPU after each round. It
+The page makes the 3D models of the village's villagers, draws them once and calls
+their `dispose()`, ten times over. It prints how many geometries and textures are left
+on the GPU after each round. The textures are small ones in which three.js keeps the
+places of a model's bones. The page does not test the `dispose()` of a map's scene. It
 ends in `PASS` when round 10 leaves as many as round 1 and leaving has freed
 textures, and otherwise in `FAIL`.
 
@@ -1286,14 +1287,14 @@ primitives and moved as in v1. Each turns to the way it faces. The art bible tel
 The game itself no longer uses the flat sprites that the rest of this chapter also
 describes.
 
-| Folder                                      | What it does                                                                |
-| ------------------------------------------- | --------------------------------------------------------------------------- |
-| [`src/rules/entity/`](src/rules/entity)     | Where a character is, which way it faces and which view of it shows         |
-| [`src/rules/anim/`](src/rules/anim)         | Where each part is at a moment, from the character's part sheet and rig     |
-| [`src/rules/avatar/`](src/rules/avatar)     | The coats, and recolouring a drawing                                        |
-| [`src/render/models/`](src/render/models)   | The 3D models, with every character by kind and id in `roster.ts`           |
-| [`src/render/sprites/`](src/render/sprites) | The texture and the mesh of a sprite, and what is attached to it            |
-| [`src/app/`](src/app)                       | `actors.ts` moves the characters on a map, `characterArt.ts` loads a sprite |
+| Folder                                      | What it does                                                            |
+| ------------------------------------------- | ----------------------------------------------------------------------- |
+| [`src/rules/entity/`](src/rules/entity)     | Where a character is, which way it faces and which view of it shows     |
+| [`src/rules/anim/`](src/rules/anim)         | Where each part is at a moment, from the character's part sheet and rig |
+| [`src/rules/avatar/`](src/rules/avatar)     | The coats, and recolouring a drawing                                    |
+| [`src/render/models/`](src/render/models)   | The 3D models, with every character by kind and id in `roster.ts`       |
+| [`src/render/sprites/`](src/render/sprites) | The texture and the mesh of a sprite, and what is attached to it        |
+| [`src/app/`](src/app)                       | `actors.ts` moves the characters on a map                               |
 
 `main.ts` ties them together. On every [tick](#ticks-and-frames) it moves the actors.
 On every frame it passes each one's place, facing and whether it walks to its
@@ -1403,9 +1404,8 @@ not a texture. The game does not attach anything yet; the
   fox's is 512 by 512, which is 1 MB. `npm test` fails when a part sheet needs a larger
   one: make its drawings smaller then.
 
-Two characters of the same kind do not share an atlas: each call of `loadCharacterArt`
-makes one, and the sprite's `dispose()` frees it. Images of hats, emotes and effects
-come on top, once each.
+Two sprites do not share an atlas, and a sprite's `dispose()` frees its own. Images of
+hats, emotes and effects come on top, once each.
 
 ### Adding a character
 
@@ -1446,23 +1446,8 @@ Call `model.update(state)` on every frame, and `model.dispose()` when
 [leaving the map](#leaving-a-map). A character that `createActors` moves also needs its
 model in `loadModels` in `main.ts`, in the same order.
 
-To show it as a sprite on a test page, load its art and make a sprite of it:
-
-```ts
-const art = await loadCharacterArt(
-  loader,
-  { rig: "bunny" }, // or { sprite: "enemies/sulky_slime" } without a rig
-  { species: "bunny", coatId: "grey" }, // leave out for the drawn colours
-);
-const sprite = createCharacterSprite(art.character, art.texture, art.atlas);
-scene.add(sprite.object);
-```
-
-A character without a rig holds still. Call `sprite.update(state, camera)` on every
-frame, after placing the camera; the sprite shows nothing before the first call.
 `CharacterState` in [`characterSprite.ts`](src/render/sprites/characterSprite.ts) says
-what goes into the state, for a model too. Call `sprite.dispose()` when it is no longer
-shown.
+what goes into the state.
 
 ## Folder layout
 
