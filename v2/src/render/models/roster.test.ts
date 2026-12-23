@@ -4,11 +4,12 @@ import { expect, it } from "vitest";
 import { PALETTE } from "../palette";
 import type { CharacterState } from "../sprites/characterSprite";
 import {
+  BOSS_TRIANGLE_BUDGET,
   PLAYABLE_CRITTER_TRIANGLE_BUDGET,
   SMALL_CHARACTER_TRIANGLE_BUDGET,
 } from "./budgets";
 import { type CharacterModel, createCharacterModel } from "./characterModel";
-import { ROSTER } from "./roster";
+import { type CharacterKind, describeCharacter } from "./roster";
 
 const rigs = new URL("../../../../assets/data/rigs/", import.meta.url);
 
@@ -23,15 +24,16 @@ const villagerIds = [
   "pip_mouse",
 ];
 
-/** Every critter that the data lets a player meet in the wild. */
-const wildIds = (
-  JSON.parse(
+/** The ids in a list of the game's data. */
+function idsIn(file: string): string[] {
+  const list = JSON.parse(
     readFileSync(
-      new URL("../../../../assets/critters.json", import.meta.url),
+      new URL(`../../../../assets/${file}`, import.meta.url),
       "utf8",
     ),
-  ) as { id: string }[]
-).map(({ id }) => id);
+  ) as { id: string }[];
+  return list.map(({ id }) => id);
+}
 
 const standing: CharacterState = {
   position: { x: 0, y: 0, z: 0 },
@@ -44,33 +46,16 @@ const standing: CharacterState = {
 
 /** A playable critter as the game has it, with its shipped rig. */
 function createPlayable(id: string, coatId?: string): CharacterModel {
-  const description = ROSTER.playable.find((critter) => critter.id === id);
-  if (description === undefined) {
-    throw new Error(`The roster has no playable critter "${id}".`);
-  }
   const rig: unknown = JSON.parse(
     readFileSync(new URL(`${id}.json`, rigs), "utf8"),
   );
   const coat = coatId === undefined ? undefined : { species: id, coatId };
-  return createCharacterModel(description, { rig, coat });
+  return createCharacterModel(describeCharacter("playable", id), { rig, coat });
 }
 
-/** A villager as the game has it: without a rig, but with motions of its own. */
-function createVillager(id: string): CharacterModel {
-  const description = ROSTER.villager.find((villager) => villager.id === id);
-  if (description === undefined) {
-    throw new Error(`The roster has no villager "${id}".`);
-  }
-  return createCharacterModel(description);
-}
-
-/** A wild critter as the game has it, which has no rig either. */
-function createWild(id: string): CharacterModel {
-  const description = ROSTER.wild.find((critter) => critter.id === id);
-  if (description === undefined) {
-    throw new Error(`The roster has no wild critter "${id}".`);
-  }
-  return createCharacterModel(description);
+/** Another character as the game has it: with motions of its own, not a rig. */
+function createUnrigged(kind: CharacterKind, id: string): CharacterModel {
+  return createCharacterModel(describeCharacter(kind, id));
 }
 
 /** How high the lowest point of a foot is above the ground, in world units. */
@@ -99,23 +84,23 @@ function colorsOf({ mesh }: CharacterModel): number[] {
 it.each([
   ...playableIds.map((id) => ({
     id,
-    create: createPlayable,
+    create: () => createPlayable(id),
     budget: PLAYABLE_CRITTER_TRIANGLE_BUDGET,
   })),
-  ...villagerIds.map((id) => ({
-    id,
-    create: createVillager,
-    budget: PLAYABLE_CRITTER_TRIANGLE_BUDGET,
-  })),
-  ...wildIds.map((id) => ({
-    id,
-    create: createWild,
-    budget: SMALL_CHARACTER_TRIANGLE_BUDGET,
-  })),
+  ...(
+    [
+      ["villager", villagerIds, PLAYABLE_CRITTER_TRIANGLE_BUDGET],
+      ["wild", idsIn("critters.json"), SMALL_CHARACTER_TRIANGLE_BUDGET],
+      ["enemy", idsIn("data/enemies.json"), SMALL_CHARACTER_TRIANGLE_BUDGET],
+      ["boss", idsIn("data/bosses.json"), BOSS_TRIANGLE_BUDGET],
+    ] as const
+  ).flatMap(([kind, ids, budget]) =>
+    ids.map((id) => ({ id, create: () => createUnrigged(kind, id), budget })),
+  ),
 ])(
   "draws $id in one call, in palette colours and within the triangle budget",
-  ({ id, create, budget }) => {
-    const model = create(id);
+  ({ create, budget }) => {
+    const model = create();
     const { mesh } = model;
 
     const meshes: Mesh[] = [];
@@ -193,7 +178,7 @@ it.each(playableIds)("gives %s other colours in a grey coat", (id) => {
 it.each(villagerIds)(
   "lifts the feet of a walking %s in turn, and keeps them down when it stands",
   (id) => {
-    const villager = createVillager(id);
+    const villager = createUnrigged("villager", id);
     const stepOn = (walking: boolean, dtSeconds: number) => {
       villager.update({ ...standing, walking, dtSeconds });
       return {
@@ -221,3 +206,13 @@ it.each(villagerIds)(
     }
   },
 );
+
+it("rejects a character that the roster does not have, by its id", () => {
+  expect(() => describeCharacter("enemy", "sleepy_slime")).toThrow(
+    /"sleepy_slime"/,
+  );
+  // A known character is no enemy just because it exists.
+  expect(() => describeCharacter("enemy", "bristlecone")).toThrow(
+    /"bristlecone"/,
+  );
+});
