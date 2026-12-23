@@ -9,6 +9,7 @@ import { parseCatalog } from "../rules/inventory/catalog";
 import { seededRng } from "../rules/random";
 import { createSession } from "../rules/session/session";
 import { parseMap } from "../rules/world/tilemap";
+import { createBounceView } from "./bounceView";
 import { createScreens } from "./screens";
 import { createSnackView } from "./snackView";
 
@@ -37,8 +38,15 @@ function meetFrog() {
   wildlife.update(1 / 60, new Vec(-100, -100));
   const layer = document.createElement("div");
   const screens = createScreens(layer);
-  const view = createSnackView({ url: (path) => path, lang: "sv", screens });
-  const befriender = createBefriender({ session, wildlife, items, view });
+  const options = { url: (path: string) => path, lang: "sv", screens } as const;
+  const befriender = createBefriender({
+    session,
+    wildlife,
+    items,
+    view: createSnackView(options),
+    bounceView: createBounceView(options),
+    rng: seededRng(1),
+  });
   befriender.meet(wildlife.critters()[0].id);
 
   return {

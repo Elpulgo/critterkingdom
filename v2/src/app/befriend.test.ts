@@ -6,11 +6,13 @@ import { buildManifest, collectAssets } from "../../tools/assets/assetList";
 import { createAssetLoader } from "../assets/loader";
 import type { TimeOfDay } from "../rules/critter/species";
 import { Vec } from "../rules/geom/geom";
+import type { BounceRound } from "../rules/minigame/bounceRound";
 import type { SnackRound } from "../rules/minigame/snackRound";
 import { seededRng } from "../rules/random";
 import { createSession } from "../rules/session/session";
 import { parseMap } from "../rules/world/tilemap";
 import {
+  type BefriendBounceView,
   type BefriendView,
   createBefriender,
   type SnackChoice,
@@ -25,6 +27,10 @@ const TICK = 1 / 60;
 /** At 60 ticks per second: 0.8 s of giggling, and 1.5 s until it closes. */
 const GIGGLE_TICKS = 48;
 const END_TICKS = 90;
+
+/** 2.8 s in which the flowers bounce, and 0.8 s that show the wrong flower. */
+const SHOWING_TICKS = 168;
+const OOPS_TICKS = 48;
 
 /** A player so far off that no critter notices them. */
 const FAR = new Vec(-100, -100);
@@ -54,7 +60,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Stands in for the screen: remembers what the player sees and taps. */
+/** Stands in for the snack screen: remembers what the player sees and taps. */
 class FakeView implements BefriendView {
   choice: SnackChoice | undefined;
   triesLeft: number | undefined;
@@ -80,6 +86,32 @@ class FakeView implements BefriendView {
   }
 }
 
+/** Stands in for the screen of Follow the Bounce, in the same way. */
+class FakeBounceView implements BefriendBounceView {
+  /** The species that the player plays with; undefined while it is closed. */
+  playsWith: string | undefined;
+  sequence: readonly number[] = [];
+  private tapped: number | undefined;
+
+  open({ species }: Pick<SnackChoice, "species">) {
+    this.playsWith = species.id;
+  }
+  show({ sequence }: BounceRound) {
+    this.sequence = sequence;
+  }
+  takePick() {
+    const pick = this.tapped;
+    this.tapped = undefined;
+    return pick;
+  }
+  close() {
+    this.playsWith = undefined;
+  }
+  tap(flower: number) {
+    this.tapped = flower;
+  }
+}
+
 /**
  * A new game on the meadow, where the only wild critters are of this species,
  * which likes what the shipped files say unless likes is given.
@@ -98,32 +130,48 @@ function meetOnTheMeadow(
   wildlife.update(TICK, FAR);
   const [critter, other] = wildlife.critters();
   const view = new FakeView();
+  const bounceView = new FakeBounceView();
   const befriender = createBefriender({
     session,
     wildlife,
     items: itemCatalog,
     view,
+    bounceView,
+    rng: seededRng(1),
   });
-  /** Runs ticks in the order of the game loop, without a key pressed. */
-  function wait(ticks: number) {
+  /** Runs a tick in the order of the game loop, with these keys pressed. */
+  function tick(pressed: { backpack?: boolean } = {}) {
     const nothing = { move: new Vec(0, 0), paw: false, backpack: false };
+    befriender.update(TICK, { ...nothing, ...pressed });
+    wildlife.update(TICK, FAR);
+  }
+  /** Runs ticks without a key pressed. */
+  function wait(ticks: number) {
     for (let i = 0; i < ticks; i++) {
-      befriender.update(TICK, nothing);
-      wildlife.update(TICK, FAR);
+      tick();
     }
   }
   return {
     session,
     wildlife,
     view,
+    bounceView,
     critter,
     other,
+    tick,
     meet: ({ id }: { id: number }) => befriender.meet(id),
     wait,
     /** Taps a snack, and runs the tick that offers it to the critter. */
     offer(snackId: string) {
       view.tap(snackId);
       wait(1);
+    },
+    /** Taps these flowers, with a tick for each. */
+    press(flowers: readonly number[]) {
+      for (const flower of flowers) {
+        bounceView.tap(flower);
+        wait(1);
+      }
     },
     /** The ids of the critters with a heart over them. */
     cheered: () =>
@@ -201,21 +249,72 @@ it("a critter giggles at two wrong snacks and leaves the map at the third, once 
   expect(cheered()).toEqual([]);
 });
 
-it("a critter of a befriended species is befriended again without a snack, which counts for a quest accepted since and gives no second sticker", () => {
-  const { session, view, critter, other, meet, wait, offer, cheered } =
-    meetOnTheMeadow("firefly", { timeOfDay: "night" });
-  meet(critter);
-  offer("berry");
-  wait(END_TICKS);
+/** A new game on the meadow at night, with the first firefly befriended. */
+function befriendFirefly() {
+  const game = meetOnTheMeadow("firefly", { timeOfDay: "night" });
+  game.meet(game.critter);
+  game.offer("berry");
+  game.wait(END_TICKS);
+  return game;
+}
+
+it("a critter of a befriended species is befriended again without a snack when Follow the Bounce is won, which counts for a quest accepted since and gives no second sticker", () => {
+  const { session, view, bounceView, other, ...game } = befriendFirefly();
   session.startQuest("scared_mouse");
   expect(session.questStep("scared_mouse")).toBe(0);
 
-  meet(other);
+  game.meet(other);
 
   expect(view.choice).toBeUndefined();
+  expect(bounceView.playsWith).toBe("firefly");
+  game.wait(SHOWING_TICKS);
+  const [first, second, third] = bounceView.sequence;
+  game.press([first, second]);
+  expect(session.questStep("scared_mouse")).toBe(0);
+  game.press([third]);
   expect(session.questStep("scared_mouse")).toBe(1);
   expect(session.stickers()).toEqual(["firefly"]);
-  expect(cheered()).toEqual([critter.id, other.id]);
+  expect(game.cheered()).toEqual([]);
+
+  game.wait(END_TICKS - 1);
+  expect(bounceView.playsWith).toBe("firefly");
+  game.wait(1);
+  expect(bounceView.playsWith).toBeUndefined();
+  expect(game.cheered()).toEqual([other.id]);
+  expect(session.questStep("scared_mouse")).toBe(1);
+  expect(session.stickers()).toEqual(["firefly"]);
+});
+
+it("a wrong flower befriends nothing, and Follow the Bounce can still be won", () => {
+  const { session, bounceView, other, ...game } = befriendFirefly();
+  session.startQuest("scared_mouse");
+  game.meet(other);
+  game.wait(SHOWING_TICKS);
+  const [first, second, third] = bounceView.sequence;
+
+  game.press([first, second, (third + 1) % 3]);
+  game.wait(OOPS_TICKS + SHOWING_TICKS);
+
+  expect(session.questStep("scared_mouse")).toBe(0);
+  expect(bounceView.playsWith).toBe("firefly");
+  game.press([first, second, third]);
+  expect(session.questStep("scared_mouse")).toBe(1);
+});
+
+it("the player can leave Follow the Bounce, which befriends nothing and leaves the critter on the map", () => {
+  const { session, wildlife, bounceView, other, ...game } = befriendFirefly();
+  session.startQuest("scared_mouse");
+  game.meet(other);
+  game.wait(SHOWING_TICKS);
+  game.press(bounceView.sequence.slice(0, 2));
+
+  game.tick({ backpack: true });
+
+  expect(bounceView.playsWith).toBeUndefined();
+  game.wait(1);
+  expect(session.questStep("scared_mouse")).toBe(0);
+  expect(wildlife.critters().map(({ id }) => id)).toContain(other.id);
+  expect(game.cheered()).not.toContain(other.id);
 });
 
 it("a second press on the liked snack does not befriend the critter twice", () => {

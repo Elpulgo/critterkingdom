@@ -15,6 +15,7 @@ import { type GameMap, parseMap } from "../rules/world/tilemap";
 import type { StickerBookView } from "../ui/stickerBookView";
 import { createActors } from "./actors";
 import {
+  type BefriendBounceView,
   type BefriendView,
   createBefriender,
   type SnackChoice,
@@ -120,6 +121,9 @@ async function startGame(store: MemoryStore, startMap: string) {
       wildlife,
       items: itemCatalog,
       view: snacks,
+      // Stays closed: no test here meets a species that is befriended already.
+      bounceView: {} as BefriendBounceView,
+      rng,
     });
     const actors = createActors(map, rng, {
       entrance,

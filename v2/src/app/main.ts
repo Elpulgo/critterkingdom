@@ -28,6 +28,7 @@ import {
 import { activeLights, lightSources, MAX_LIGHTS } from "../rules/world/lights";
 import { toFloorPlan, toWorld } from "../rules/world/space";
 import { createBackpackView } from "../ui/backpackView";
+import { createBounceView } from "../ui/bounceView";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createDialogueView } from "../ui/dialogueView";
 import { createFadeView } from "../ui/fadeView";
@@ -239,6 +240,11 @@ function playGame({
     lang: settings.lang,
     screens,
   });
+  const bounceView = createBounceView({
+    url: loader.url,
+    lang: settings.lang,
+    screens,
+  });
   /**
    * That of the map on which the player last met a wild critter. It is not part
    * of the visit, because the fox can step into a warp on the tick on which it
@@ -263,6 +269,8 @@ function playGame({
       wildlife,
       items: itemCatalog,
       view: snackView,
+      bounceView,
+      rng: Math.random,
     });
     const actors = createActors(map, Math.random, {
       ...arrival,
@@ -273,7 +281,7 @@ function playGame({
         critters: () =>
           wildlife.critters().map(({ id, wild }) => ({ id, pos: wild.pos })),
         meet(id) {
-          // A walk goes on behind a celebration, but no snack choice opens over
+          // A walk goes on behind a celebration, but no mini-game opens over
           // it.
           if (!screens.isOpen()) {
             befriender = befrienderHere;
@@ -435,8 +443,8 @@ function playGame({
       return pickAt(followCamera.camera, x, y, size, actors.tapTargets);
     },
     touchPad: settings.touchPad,
-    // Conversations, celebrations and Snack Time are played with the game's keys
-    // too, unlike other screens.
+    // Conversations, celebrations and the mini-games are played with the game's
+    // keys too, unlike other screens.
     worldHasInput: () =>
       !screens.isOpen() ||
       talker.speaker() !== undefined ||

@@ -2,8 +2,10 @@ import { snackChoices } from "../rules/critter/snackTime";
 import type { Species } from "../rules/critter/species";
 import type { Commands } from "../rules/input/commands";
 import type { Catalog as ItemCatalog, Item } from "../rules/inventory/catalog";
-import type { Sounds } from "../rules/minigame/input";
+import { BounceRound } from "../rules/minigame/bounceRound";
+import type { MiniGameInput, Sounds } from "../rules/minigame/input";
 import { SnackRound } from "../rules/minigame/snackRound";
+import type { Rng } from "../rules/random";
 import type { Session } from "../rules/session/session";
 import type { WildCritter, Wildlife } from "./wildlife";
 
@@ -14,19 +16,29 @@ export interface SnackChoice {
   readonly snacks: readonly Item[];
 }
 
-/** Shows a round of Snack Time and reports the taps on it, and nothing more. */
-export interface BefriendView {
-  /** Opens a new choice. How its round stands follows at once, with show. */
-  open(choice: SnackChoice): void;
+/** Shows a round of a mini-game and reports the taps on it, nothing more. */
+interface RoundView<Round> {
   /** Shows how the open round stands now. Called again on every tick. */
-  show(round: SnackRound): void;
+  show(round: Round): void;
   /**
-   * The snack tapped since the last call, or since the choice opened, counted
-   * from 0 at the left; undefined when there was no tap on a snack.
+   * The snack or flower tapped since the last call, or since the round opened,
+   * counted from 0 at the left; undefined when there was no tap on one.
    */
   takePick(): number | undefined;
-  /** Closes the choice. */
+  /** Closes the round. */
   close(): void;
+}
+
+/** Shows Snack Time. */
+export interface BefriendView extends RoundView<SnackRound> {
+  /** Opens a new choice. How its round stands follows at once, with show. */
+  open(choice: SnackChoice): void;
+}
+
+/** Shows Follow the Bounce. */
+export interface BefriendBounceView extends RoundView<BounceRound> {
+  /** Opens for a new round. How the round stands follows at once, with show. */
+  open(content: Pick<SnackChoice, "species">): void;
 }
 
 export interface BefrienderOptions {
@@ -36,7 +48,12 @@ export interface BefrienderOptions {
   readonly wildlife: Pick<Wildlife, "critters" | "cheer" | "remove">;
   /** Has the snacks to choose from. */
   readonly items: ItemCatalog;
+  /** Shows Snack Time, for a critter of a new species. */
   readonly view: BefriendView;
+  /** Shows Follow the Bounce, for one of a species befriended already. */
+  readonly bounceView: BefriendBounceView;
+  /** Draws the order in which the flowers of Follow the Bounce bounce. */
+  readonly rng: Rng;
   /** Plays the sound effects; without it befriending is silent. */
   readonly sounds?: Sounds;
 }
@@ -45,16 +62,17 @@ export interface BefrienderOptions {
 export interface Befriender {
   /**
    * The player meets the wild critter with this id. One of a new species is
-   * offered a snack, and one of a species that is befriended already is
-   * befriended again. An id that is not on the map is ignored.
+   * offered a snack, and one of a species that is befriended already plays
+   * Follow the Bounce. An id that is not on the map is ignored.
    */
   meet(id: number): void;
   /**
-   * Runs one tick of the open round of Snack Time, if any, with what the player
-   * asks for on this tick. The right snack befriends the critter at once; its
-   * heart, or its leaving the map, waits until the reaction was shown and the
-   * choice closes. Call it before meet in a tick, so that the paw press that
-   * meets a critter does not also offer it a snack.
+   * Runs one tick of the open round, if any, with what the player asks for on
+   * this tick. The right snack, or the last right flower, befriends the critter
+   * at once; its heart, or its leaving the map, waits until the reaction was
+   * shown and the round closes. The backpack command leaves Follow the Bounce,
+   * which changes nothing. Call it before meet in a tick, so that the paw press
+   * that meets a critter does not also offer it a snack.
    */
   update(
     dtSeconds: number,
@@ -70,10 +88,33 @@ export function createBefriender({
   wildlife,
   items,
   view,
+  bounceView,
+  rng,
   sounds,
 }: BefrienderOptions): Befriender {
-  /** The round that is open, and the critter it is played with. */
-  let open: { critterId: number; round: SnackRound } | undefined;
+  /** Runs one tick of the round that is open. */
+  let runOpenRound:
+    | ((dtSeconds: number, input: Omit<MiniGameInput, "pick">) => void)
+    | undefined;
+
+  /** Has update run the round until it is done, and then closes its view. */
+  function play<Round extends SnackRound | BounceRound>(
+    round: Round,
+    view: RoundView<Round>,
+    onClosed: () => void,
+  ) {
+    view.show(round);
+    runOpenRound = (dtSeconds, input) => {
+      round.update(dtSeconds, { ...input, pick: view.takePick() });
+      if (!round.done) {
+        view.show(round);
+        return;
+      }
+      runOpenRound = undefined;
+      view.close();
+      onClosed();
+    };
+  }
 
   function befriend(species: Species) {
     session.befriend(species.id, [], "");
@@ -91,17 +132,31 @@ export function createBefriender({
       },
     });
     view.open({ species, snacks });
-    view.show(round);
-    open = { critterId: id, round };
+    play(round, view, () => {
+      if (round.phase === "hearts") {
+        wildlife.cheer(id);
+      } else {
+        wildlife.remove(id);
+      }
+    });
   }
 
   /**
-   * Meets a critter whose species is befriended already. #141 plays Follow the
-   * Bounce here, and befriends the critter when that is won.
+   * Opens a round of Follow the Bounce, for a critter whose species is
+   * befriended already. Winning it befriends the critter again, and leaving it
+   * changes nothing.
    */
   function meetAgain({ id, species }: WildCritter) {
-    befriend(species);
-    wildlife.cheer(id);
+    const round = new BounceRound(rng, {
+      sounds,
+      onWin: () => befriend(species),
+    });
+    bounceView.open({ species });
+    play(round, bounceView, () => {
+      if (round.phase === "cheering") {
+        wildlife.cheer(id);
+      }
+    });
   }
 
   return {
@@ -123,24 +178,8 @@ export function createBefriender({
       }
     },
     update(dtSeconds, { move, paw, backpack }) {
-      if (!open) {
-        return;
-      }
-      const { critterId, round } = open;
-      const pick = view.takePick();
-      round.update(dtSeconds, { moveX: move.x, paw, menu: backpack, pick });
-      if (!round.done) {
-        view.show(round);
-        return;
-      }
-      open = undefined;
-      view.close();
-      if (round.phase === "hearts") {
-        wildlife.cheer(critterId);
-      } else {
-        wildlife.remove(critterId);
-      }
+      runOpenRound?.(dtSeconds, { moveX: move.x, paw, menu: backpack });
     },
-    isOpen: () => open !== undefined,
+    isOpen: () => runOpenRound !== undefined,
   };
 }
