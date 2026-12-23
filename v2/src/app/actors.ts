@@ -70,6 +70,11 @@ export interface ActorsOptions {
    * the player asks for.
    */
   readonly demoWalk?: boolean;
+  /**
+   * Ignores a pointer that is held since before the critter arrived on the map,
+   * until it is let go.
+   */
+  readonly awaitRelease?: boolean;
   /** Without it, the map's items are not there. */
   readonly items?: ActorItems;
 }
@@ -95,7 +100,12 @@ const NOWHERE = new Vec(0, 0);
 export function createActors(
   map: GameMap,
   rng: Rng,
-  { start: wantedStart, demoWalk = false, items }: ActorsOptions = {},
+  {
+    start: wantedStart,
+    demoWalk = false,
+    awaitRelease,
+    items,
+  }: ActorsOptions = {},
 ): Actors {
   const walls = standingWalls(map);
   const mapArea = walkableArea(map);
@@ -186,7 +196,7 @@ export function createActors(
     return picked === undefined ? undefined : candidates[picked].spawn;
   }
 
-  const pointerWalk = new PointerWalk();
+  const pointerWalk = new PointerWalk({ awaitRelease });
   /**
    * Lets the critter walk, talk, pick up an item or swing as the player asks
    * for, and returns the villager that it starts to talk to.
