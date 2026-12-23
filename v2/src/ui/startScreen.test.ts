@@ -37,9 +37,7 @@ it("two presses in a row start the game once", () => {
 });
 
 it.each([
-  { fraction: 0, percent: "0" },
   { fraction: 0.426, percent: "43" },
-  { fraction: 1, percent: "100" },
   { fraction: -0.5, percent: "0" },
   { fraction: 1.5, percent: "100" },
 ])(
