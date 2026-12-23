@@ -4,12 +4,13 @@ A rebuild of Critter Kingdom in 3D for the browser, written in TypeScript with
 [three.js](https://threejs.org/) and built with [Vite](https://vite.dev/). For
 now the game opens with one [start button](#the-start-button), and no title screen.
 After the press it shows a map as a lit [3D world](#the-3d-world), with
-[the fox and the map's villagers](#characters) in it and a [HUD](#the-ui-layer)
-over it. You [walk around](#controls) as the fox, [travel](#travel) to other maps and
-[talk](#talking) to the villagers, who wander about by themselves. Three
-[quests](#quests) can be played from beginning to end. You pick up items, lift
-[pots](#pots), and wear and use what is in your [backpack](#the-backpack). The game
-[saves](#saves) on the way, and continues from there when you open it again.
+[your critter and the map's villagers](#characters) in it and a [HUD](#the-ui-layer)
+over it. You [walk around](#controls) as the critter of your [save](#saves), or as the
+fox in a new game, [travel](#travel) to other maps and [talk](#talking) to the
+villagers, who wander about by themselves. Three [quests](#quests) can be played from
+beginning to end. You pick up items, lift [pots](#pots), and wear and use what is in
+your [backpack](#the-backpack). The game saves on the way, and continues from there when
+you open it again.
 Four pages for developers stand beside the game: the [test page](#the-test-page) shows
 the asset loader at work, the [memory test page](#the-memory-test-page) checks that
 leaving a map frees its GPU memory, the
@@ -738,7 +739,8 @@ it again. A save holds:
 
 - the map, and where the critter stands on it
 - the critter (name, species and coat) and the age preset. v2 has no screen to choose
-  them yet and always shows the fox, so it only keeps what the slot already had.
+  them yet, so it only keeps what the slot already had. You play as the saved species in
+  its saved coat, and as the fox when the slot has no critter or one without a model.
 - [the session](#what-a-save-holds): the quests, what the player holds, and what changed
   in the world.
 
@@ -1320,9 +1322,10 @@ too, the conversation does not open, or closes, the celebration is skipped, and 
 console logs the error.
 
 Maps and rigs have no fallback, so a map does not load in production either when its
-own file is missing or broken, and the game does not start without the fox's rig. A map
-that fails while it is only being preloaded gives a warning in both modes, and is tried
-again when the player [travels](#travel) to it. If it fails then too, the game stops.
+own file is missing or broken, and the game does not start without the rig of the
+critter that is played. A map that fails while it is only being preloaded gives a
+warning in both modes, and is tried again when the player [travels](#travel) to it. If
+it fails then too, the game stops.
 
 The texts and what the villagers say have no fallback either: the game does not start
 when a string table, any dialogue, any quest, `items.json` or `pots.json` is broken or
@@ -1726,7 +1729,8 @@ bone for each part that the rig names. Also add its id to `SPECIES` in
 Without the coat, the critter is orange like the fox, whatever its coat.
 
 The tests find the new rig and part sheet by themselves. In the game, the player's
-critter is always the fox in its first coat so far.
+critter is the one in [the save](#saves); `describePlayer` in `roster.ts` picks its model
+and its coat.
 
 To **show a character** in the game, make a model of it, with its rig if it has one:
 

@@ -4,7 +4,7 @@ import {
   type CharacterModel,
   createCharacterModel,
 } from "../render/models/characterModel";
-import { describeCharacter } from "../render/models/roster";
+import { describeCharacter, describePlayer } from "../render/models/roster";
 import {
   createItemSprites,
   type ItemSprites,
@@ -12,6 +12,7 @@ import {
 import { createMapScene } from "../render/world/mapScene";
 import type { Drop } from "../rules/combat/drops";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
+import type { Critter } from "../rules/save/save";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { villagersWithDialogue } from "./talkContent";
 
@@ -21,8 +22,8 @@ export interface Stage {
   /** The world of the map, with the models and the item sprites in it. */
   readonly scene: Scene;
   /**
-   * Everybody on the map, in the order that createActors has them: the fox, then
-   * the villagers in the order of the map.
+   * Everybody on the map, in the order that createActors has them: the
+   * player's critter, then the villagers in the order of the map.
    */
   readonly models: readonly CharacterModel[];
   readonly itemSprites: ItemSprites;
@@ -39,26 +40,29 @@ export interface Stage {
 }
 
 /**
- * Loads the map with this name and builds what it is drawn with, with pictures
- * for what the pots can leave. Rejects when a file cannot be loaded and, naming
- * the villager, when the map has one without a model. A villager without a
- * dialogue and a prop without a model only give a warning in the console.
+ * Loads the map with this name and builds what it is drawn with, with the
+ * player's critter and with pictures for what the pots can leave. Rejects when a
+ * file cannot be loaded and, naming the villager, when the map has one without a
+ * model. A villager without a dialogue and a prop without a model only give a
+ * warning in the console.
  */
 export async function loadStage(
   loader: AssetLoader<Texture, unknown>,
   mapName: string,
+  critter: Critter,
   itemCatalog: ItemCatalog,
   potDrops: readonly Drop[],
 ): Promise<Stage> {
   const map = parseMap((await loader.loadMap(mapName)).map);
   const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
+  const { description, coat } = describePlayer(critter);
   const [rig, itemSprites] = await Promise.all([
-    loader.loadJson("data/rigs/fox.json"),
+    loader.loadJson(`data/rigs/${description.id}.json`),
     createItemSprites(map, itemCatalog, loader.loadImage, potDrops),
   ]);
 
   const models = [
-    createCharacterModel(describeCharacter("playable", "fox"), { rig }),
+    createCharacterModel(description, { rig, coat }),
     ...villagers.map((villager) => createCharacterModel(villager)),
   ];
   const mapScene = createMapScene(map);

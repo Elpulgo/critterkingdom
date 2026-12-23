@@ -153,6 +153,7 @@ try {
   const stage = await loadStage(
     loader,
     saving.start.map,
+    saving.critter,
     itemCatalog,
     potDrops,
   );
@@ -175,7 +176,7 @@ interface Game {
   /** What the first map is drawn with; the game loads the next ones. */
   readonly stage: Stage;
   readonly session: Session;
-  /** Says where the critter starts, and gets every save from then on. */
+  /** Says who the critter is and where it starts, and gets every later save. */
   readonly saving: Saving;
   /** Those of the villagers on every map. */
   readonly dialogues: ReadonlyMap<string, Dialogue>;
@@ -235,7 +236,7 @@ function playGame({
       items,
       potDrops,
     });
-    // The fox comes first.
+    // The critter comes first.
     stage.models[0].setHat(session.hat());
 
     const followCamera = createFollowCamera(map);
@@ -278,7 +279,8 @@ function playGame({
   fitToWindow();
 
   const travel = createTravel<Stage>({
-    load: (mapName) => loadStage(loader, mapName, itemCatalog, potDrops),
+    load: (mapName) =>
+      loadStage(loader, mapName, saving.critter, itemCatalog, potDrops),
     enter(stage, mapName, spawn) {
       const left = visit;
       visit = visitMap(mapName, stage, { entrance: spawn, awaitRelease: true });
@@ -332,7 +334,7 @@ function playGame({
       onTile: (id) => backpack.tap(id),
       onClose: () => backpack.close(),
     }),
-    // The fox comes first.
+    // The critter comes first.
     onHat: (id) => visit.stage.models[0].setHat(id),
   });
   /** Whom the camera looks at: the villager who talks, otherwise the critter. */
@@ -433,7 +435,7 @@ function playGame({
     if (!target) {
       return undefined;
     }
-    // The fox comes before the villagers.
+    // The critter comes before the villagers.
     const model = stage.models[actors.tapTargets.indexOf(target) + 1];
     const { clientWidth, clientHeight } = canvas;
     const head = screenPoint(

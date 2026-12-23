@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { Color, Mesh, Vector3 } from "three";
 import { expect, it } from "vitest";
+import { coatOf } from "../../rules/avatar/coats";
 import { PALETTE } from "../palette";
 import {
   BOSS_TRIANGLE_BUDGET,
@@ -12,7 +13,12 @@ import {
   type CharacterState,
   createCharacterModel,
 } from "./characterModel";
-import { type CharacterKind, describeCharacter } from "./roster";
+import { FOX } from "./playable";
+import {
+  type CharacterKind,
+  describeCharacter,
+  describePlayer,
+} from "./roster";
 
 const rigs = new URL("../../../../assets/data/rigs/", import.meta.url);
 
@@ -218,4 +224,24 @@ it("rejects a character that the roster does not have, by its id", () => {
   expect(() => describeCharacter("enemy", "bristlecone")).toThrow(
     /"bristlecone"/,
   );
+});
+
+it("plays a saved critter as its species in its coat", () => {
+  const { description, coat } = describePlayer({
+    species: "bunny",
+    colour: "grey",
+  });
+
+  expect(description.id).toBe("bunny");
+  expect(coat).toEqual({ species: "bunny", coatId: "grey" });
+});
+
+it("plays a saved species without a model as the fox in its first coat", () => {
+  const { description, coat } = describePlayer({
+    species: "dragon",
+    colour: "pink",
+  });
+
+  expect(description).toBe(FOX);
+  expect(coatOf(coat.species, coat.coatId).id).toBe("orange");
 });
