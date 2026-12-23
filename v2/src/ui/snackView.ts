@@ -9,7 +9,7 @@ import type { AssetUrl } from "./theme";
 
 /**
  * Where the hearts rise from the right snack, one after another: how far from
- * the middle of its button, as a part of the button's width.
+ * the middle of its button, as a part of the button's width inside its border.
  */
 const HEART_OFFSETS = [0, -0.3, 0.3, -0.15, 0.15];
 
