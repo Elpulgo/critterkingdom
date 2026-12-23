@@ -1120,9 +1120,14 @@ testing.
 On such a map these things give light, as [`lights.ts`](src/rules/world/lights.ts) says:
 
 - **the critter**, always. It does not need the lantern for this. The light is cream and
-  reaches 3.5 tiles.
+  reaches 3.5 tiles over the ground.
 - **every lit mushroom**, in its own colour. It reaches 2.5 tiles. No dark map of the game
   has mushrooms yet.
+
+Each light hangs 3 units above the ground at its source and 1 unit towards the camera. So
+it is clear of the critter and its hat, and falls on the sides that the camera sees. A light
+inside the head or close to it would leave most of the critter black. Because it hangs
+towards the camera, it reaches 2 tiles farther on that side.
 
 At most `MAX_LIGHTS` of them, which is 4, are on at once: the critter's, and then the
 nearest to the critter. The others give no light, though a lit mushroom still looks lit.
@@ -1133,9 +1138,14 @@ the number of lights in a scene changes, which would make the game stutter. So n
 light to a scene or remove one during play. A map that is not dark has no point lights. On
 every frame `main.ts` calls `stage.setLights()`, so the light moves along with the critter.
 
-The strength of the dim light, `MAX_LIGHTS`, the two distances, and `LIGHT_INTENSITY` and
-`LIGHT_DECAY` in `lightPool.ts` are starting values, to be
-[tuned on the tablet](#still-to-check-by-hand).
+These are starting values, to be [tuned on the tablet](#still-to-check-by-hand):
+
+- the strength of the dim light, in `DARK_LOOK`
+- `MAX_LIGHTS` and the two distances, in `lights.ts`
+- where a light hangs, `LIGHT_HEIGHT` and `LIGHT_TOWARDS_CAMERA`, in `lightPool.ts`. Keep it
+  well above the tallest hat, which ends about 2 units above the ground.
+- how strong it is and how fast it fades, `LIGHT_INTENSITY` and `LIGHT_DECAY`, in
+  `lightPool.ts`. A light that hangs higher needs a higher `LIGHT_INTENSITY`.
 
 ### Shadows
 
@@ -1273,8 +1283,9 @@ memory test, characters test and art spike pages have no such button.
   down in [`docs/V2-SLICE.md`](../docs/V2-SLICE.md#the-numbers).
 - The dark of the Glow Cave looks right on the tablet: cosy and not scary, with walls,
   pots and doors that can still be told apart outside the light. The light around the fox
-  is soft at its edge, is not too bright on the fox itself, and moves along smoothly. If
-  not, tune the values that [Dark maps](#dark-maps) names.
+  is soft at its edge and moves along smoothly. The fox itself is well lit from every side,
+  also with a hat on: its face is not dark, and nothing on it is glaring. If not, tune the
+  values that [Dark maps](#dark-maps) names.
 - All the [puzzle pieces](#puzzle-pieces) work on the tablet with `?map=puzzle_test`, and
   are easy to recognise. Its rooms, from left to right: push the block onto the switch,
   both with paw and by holding a finger on the ground beyond it; light the mushrooms in

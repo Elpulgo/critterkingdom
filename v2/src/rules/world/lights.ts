@@ -20,7 +20,7 @@ const MUSHROOM_RADIUS = 2.5;
 export interface LightSource {
   /** Where it stands on the floor plan. */
   readonly pos: Vec;
-  /** How far its light reaches, in tiles. */
+  /** How far its light reaches over the ground, in tiles. */
   readonly radius: number;
   /**
    * The name of its colour: "lantern" for the light the critter carries, or the

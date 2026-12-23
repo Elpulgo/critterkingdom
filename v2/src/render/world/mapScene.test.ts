@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import {
+  Box3,
   Color,
   DirectionalLight,
   Fog,
@@ -259,15 +260,31 @@ describe("a dark map", () => {
     }
   });
 
-  it("is lit from above each source, as far and in the colour that the source has", () => {
+  it("is lit from above each source and a little towards the camera, over all of its radius and in its colour", () => {
     const { scene, setLights } = createMapScene(meadow("village", true));
 
     setLights(sources.slice(0, 2));
 
+    // Each reaches the ground at its radius behind the source, where the ground is
+    // farthest from the light: 4.5 or 3.5 units away over the floor and 3 below.
+    const distance = (units: number) => expect.closeTo(units, 3) as number;
     expect(shining(scene)).toEqual([
-      { x: 2.5, y: 1.5, z: 3, distance: 3.5, color: 0xead4aa },
-      { x: 4.5, y: 2.5, z: 3.5, distance: 2.5, color: 0xe43b44 },
+      { x: 2.5, y: 3, z: 4, distance: distance(5.408), color: 0xead4aa },
+      { x: 4.5, y: 4, z: 4.5, distance: distance(4.61), color: 0xe43b44 },
     ]);
+  });
+
+  it("has the critter's light well above the fox, also in the tallest hat", () => {
+    const { scene, setLights } = createMapScene(meadow("village", true));
+    const fox = createCharacterModel(describeCharacter("playable", "fox"));
+    fox.setHat("glow_hat");
+    const { max } = new Box3().setFromObject(fox.object, true);
+
+    setLights([{ pos: new Vec(2.5, 1.5), radius: 3.5, color: "lantern" }]);
+
+    const [{ y }] = shining(scene);
+    // Closer than this, it burns out the hat and leaves the face dark.
+    expect(y - max.y).toBeGreaterThan(0.5);
   });
 });
 

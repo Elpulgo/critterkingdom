@@ -5,15 +5,26 @@ import { toWorld } from "../../rules/world/space";
 import type { GameMap } from "../../rules/world/tilemap";
 import { mushroomColor, PALETTE, type PaletteColor } from "../palette";
 
-/** How far a light hangs above the ground at its source, in world units. */
-const LIGHT_HEIGHT = 1.5;
+/**
+ * How far a light hangs above the ground at its source, in world units. It must
+ * be well clear of the critter with its tallest hat, which is about 2 units: a
+ * light inside or right beside the head leaves most of it black and burns out the
+ * rest. This and the three values below are starting values for the check on the
+ * tablet.
+ */
+const LIGHT_HEIGHT = 3;
 
 /**
- * How strong a light is that is on. Together with the dim light of a dark map,
- * it brings the ground right below close to its own palette colour. This and
- * LIGHT_DECAY are starting values for the check on the tablet.
+ * How far a light hangs from its source towards the camera, in world units, so
+ * that it falls on the sides that the camera sees.
  */
-const LIGHT_INTENSITY = 6;
+const LIGHT_TOWARDS_CAMERA = 1;
+
+/**
+ * How strong a light is that is on. A stronger one makes the ground below
+ * brighter, but the top of the critter, which is nearer to the light, too bright.
+ */
+const LIGHT_INTENSITY = 10;
 
 /**
  * How fast a light fades on its way out to its radius. 2 is as in nature; 1
@@ -32,8 +43,9 @@ export interface LightPool {
    */
   readonly lights: readonly PointLight[];
   /**
-   * Hangs one light above each of the sources and turns the others off. The
-   * pool has no light for a source after the first MAX_LIGHTS.
+   * Hangs one light above each of the sources, a little towards the camera, and
+   * turns the others off. The pool has no light for a source after the first
+   * MAX_LIGHTS.
    */
   set(sources: readonly LightSource[]): void;
 }
@@ -56,13 +68,21 @@ export function createLightPool(map: Pick<GameMap, "heightAt">): LightPool {
         const { pos, radius, color } = source;
         const height = heightUnder(map, pos) + LIGHT_HEIGHT;
         const { x, y, z } = toWorld(pos, height);
-        light.position.set(x, y, z);
-        light.distance = radius;
+        light.position.set(x, y, z + LIGHT_TOWARDS_CAMERA);
+        light.distance = lightDistance(radius);
         light.color.set(lightColor(color));
         light.intensity = LIGHT_INTENSITY;
       });
     },
   };
+}
+
+/**
+ * How far a light must shine, measured from where it hangs, to reach the ground
+ * at the radius from its source on every side, also away from the camera.
+ */
+function lightDistance(radius: number): number {
+  return Math.hypot(radius + LIGHT_TOWARDS_CAMERA, LIGHT_HEIGHT);
 }
 
 /** The colour that a light source's name for it stands for. */
