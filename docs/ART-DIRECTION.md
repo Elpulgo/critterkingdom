@@ -143,11 +143,12 @@ console.log(ROSTER.playable.map((critter) => createCharacterModel(critter)));
 
 #### Triangles, draw calls and texture memory
 
-This script builds both foxes as the page did when it had both. It needs commit `0e81c96` or
-an older one, because v2 no longer has the code that loads a character's drawings. It prints the three numbers,
-and the memory that the shape of the primitives fox takes. The foxes face the viewer, as on
-the page. From behind, the sprite has 16 triangles, because its face does not show. The
-page shows triangles and draw calls too, and should give the same for the primitives fox.
+This script builds both foxes as the page did when it had both. It needs commit `0e81c96`
+or an older one, because v2 no longer has the code that loads a character's drawings. It
+prints the three numbers, and the memory that the shape of the primitives fox takes. The
+foxes face the viewer, as on the page. From behind, the sprite has 16 triangles, because
+its face does not show. The page shows triangles and draw calls too, and should give the
+same for the primitives fox.
 
 ```sh
 node --input-type=module <<'EOF'
