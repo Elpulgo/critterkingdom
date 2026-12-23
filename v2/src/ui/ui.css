@@ -187,17 +187,20 @@
 
 /*
  * What fills the screens layer. A tap anywhere on it counts, except on the start
- * screen, the title and the preset picker, where only the buttons do, and on the
- * panel of the backpack, the settings and the sticker picker.
+ * screen, the title, the preset picker and the snack choice, where only the
+ * buttons do, on the panel of the backpack, the settings and the sticker picker,
+ * and on the message that there is no WebGL, where nothing does.
  */
 .start,
+.no-webgl,
 .title,
 .preset,
 .dialogue,
 .celebration,
+.snacks,
 .backpack,
 .settings,
-.stickers {
+.sticker-picker {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
@@ -215,9 +218,11 @@
 .preset img,
 .dialogue img,
 .celebration img,
+.snacks img,
+.stickers img,
 .backpack img,
 .settings img,
-.stickers img {
+.sticker-picker img {
   /* A long press or a drag is on the screen, not on a picture to save. */
   pointer-events: none;
 }
@@ -319,13 +324,19 @@
   rotate: -45deg;
 }
 
-/* The start screen: one button in the middle. */
+/*
+ * The start screen: one button in the middle, and the progress bar under it.
+ * The rows over and under the button are equally high, so that the button stays
+ * where it is when the bar goes away.
+ */
 .start {
   display: grid;
-  place-items: center;
+  grid-template-rows: 1fr auto 1fr;
+  justify-items: center;
 }
 
 .start-button {
+  grid-row: 2;
   min-width: 240px;
   min-height: 96px;
   font-size: 36px;
@@ -338,6 +349,47 @@
   opacity: 0.5;
 }
 
+/* v1's loading bar, on a dark track because the page is white here. */
+.start-progress {
+  grid-row: 3;
+  width: min(60vw, 320px);
+  height: 16px;
+  margin-top: 16px;
+  border-radius: 8px;
+  background: var(--color-cocoa);
+  overflow: hidden;
+}
+
+/* startScreen.ts sets how wide it is. */
+.start-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-sunny-yellow);
+  transition: width 0.15s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-progress-fill {
+    transition: none;
+  }
+}
+
+/* The message in place of the game, in a browser without WebGL. */
+.no-webgl {
+  display: grid;
+  place-items: center;
+}
+
+.no-webgl-text {
+  width: 100%;
+  max-width: 520px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 /* The celebration of a finished quest, with the sizes of v1. */
 .celebration {
   display: grid;
@@ -346,9 +398,10 @@
 
 /* Dims the world, also beside the notch that the overlay keeps clear of. */
 .celebration::before,
+.snacks::before,
 .backpack::before,
 .settings::before,
-.stickers::before,
+.sticker-picker::before,
 .preset::before {
   content: "";
   position: fixed;
@@ -481,13 +534,226 @@
   }
 }
 
+/* The snack choice, with v1's sizes for the name and the dots of the tries. */
+.snacks {
+  display: grid;
+  place-items: center;
+}
+
+.snacks-panel {
+  /* Above the dimmed world. */
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.snacks-name {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.snacks-tries {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 5px 0 12px;
+}
+
+.snacks-try {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-leaf-green);
+}
+
+.snacks-try-used {
+  border: 2px solid var(--color-warm-taupe);
+  background: none;
+}
+
+.snacks-choices {
+  display: flex;
+  gap: 8px;
+}
+
+.snacks-choice {
+  /* As wide as each other, also on a narrow phone. */
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.snacks-choice span {
+  /* Lets the name reach over the button's border on a narrow phone. */
+  margin: 0 -10px;
+  overflow-wrap: normal;
+}
+
+.snacks-icon {
+  width: 48px;
+  height: 48px;
+}
+
+/*
+ * The Sticker Book. It fills what it is placed in, and its grid or its page
+ * scrolls under the line at the top when that is not high enough.
+ */
+.stickers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.stickers-progress {
+  flex: none;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 32px;
+  text-align: right;
+}
+
+.stickers-grid,
+.stickers-page {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.stickers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.stickers-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.stickers-tile:focus-visible,
+.stickers-back:focus-visible,
+.stickers-follow:focus-visible {
+  outline: 4px solid var(--color-deep-water-blue);
+  /* Inside the button, where the scrolling grid does not cut it off. */
+  outline-offset: -4px;
+}
+
+.stickers-picture {
+  width: 80px;
+  height: 80px;
+  /* Reaches over the button's border. */
+  margin: -8px;
+}
+
+/* A critter that is not befriended yet. */
+.stickers-silhouette {
+  filter: brightness(0);
+}
+
+/* The companion's heart, in the corner of its button. */
+.stickers-badge {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  width: 32px;
+  height: 32px;
+}
+
+.stickers-back {
+  flex: none;
+  align-self: flex-start;
+  display: grid;
+  place-content: center;
+}
+
+.stickers-back-arrow {
+  width: 32px;
+  height: 32px;
+  /* The drawing points to the right. */
+  scale: -1 1;
+}
+
+.stickers-page {
+  display: flex;
+  /* Puts the words under the sticker on a narrow phone. */
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 8px 16px;
+}
+
+.stickers-large {
+  flex: none;
+  width: 144px;
+  height: 144px;
+}
+
+.stickers-words {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.stickers-name {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 32px;
+}
+
+/* The habitat or the snack: an icon with its word. */
+.stickers-likes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.stickers-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.stickers-fact {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.27;
+}
+
+.stickers-fact:empty {
+  display: none;
+}
+
+.stickers-follow {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
 /*
  * The backpack, the settings, the sticker picker and the preset picker: a panel
  * that is never higher than the screen.
  */
 .backpack,
 .settings,
-.stickers,
+.sticker-picker,
 .preset {
   display: flex;
   justify-content: center;
@@ -496,7 +762,7 @@
 
 .backpack-panel,
 .settings-panel,
-.stickers-panel,
+.sticker-picker-panel,
 .preset-panel {
   /* Above the dimmed world. */
   position: relative;
@@ -508,9 +774,14 @@
   max-height: 100%;
 }
 
+/* As high on each page, so that the tabs stay where they are. */
+.backpack-tabbed {
+  height: min(100%, 560px);
+}
+
 .backpack-header,
 .settings-header,
-.stickers-header {
+.sticker-picker-header {
   flex: none;
   display: flex;
   justify-content: space-between;
@@ -520,15 +791,43 @@
 
 .backpack-title,
 .settings-title,
-.stickers-title {
+.sticker-picker-title {
   font-size: 32px;
   font-weight: 700;
   line-height: 1;
 }
 
+/* The tabs, if any, and the close button. */
+.backpack-buttons {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.backpack-tab {
+  display: grid;
+  place-content: center;
+}
+
+.backpack-tab-icon {
+  width: 40px;
+  height: 40px;
+  /* Reaches over the button's border. */
+  margin: -4px;
+}
+
+/* On a narrow phone "Klistermärken" does not fit beside the buttons. */
+@media (max-width: 559px) {
+  .backpack-tabbed .backpack-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 .backpack-close,
 .settings-close,
-.stickers-close {
+.sticker-picker-close {
   flex: none;
   display: grid;
   place-content: center;
@@ -579,27 +878,29 @@
 }
 
 /*
- * The worn hat and the weapon in use, the title's selected critter, the pixel
- * ratio cap and the language that the game runs with, and the sticker on the wall
- * slot.
+ * The tab of the page that is shown, the worn hat and the weapon in use, the
+ * title's selected critter, the pixel ratio cap and the language that the game
+ * runs with, and the sticker on the wall slot.
  */
+.backpack-tab[aria-current="true"],
 .backpack-tile[aria-pressed="true"],
 .title-choice[aria-pressed="true"],
 .settings-choice[aria-pressed="true"],
-.stickers-choice[aria-pressed="true"] {
+.sticker-picker-choice[aria-pressed="true"] {
   border-image-source: var(--img-button-pressed);
   border-radius: 14px;
   outline: 4px solid var(--color-cocoa);
   outline-offset: -4px;
 }
 
-/* Also on a marked tile, whose own outline would hide the browser's. */
+/* Also on a marked one, whose own outline would hide the browser's. */
+.backpack-tab:focus-visible,
 .backpack-tile:focus-visible,
 .title-choice:focus-visible,
 .settings-switch:focus-visible,
 .settings-choice:focus-visible,
-.stickers-choice:focus-visible,
-.stickers-take-down:focus-visible,
+.sticker-picker-choice:focus-visible,
+.sticker-picker-take-down:focus-visible,
 .preset-choice:focus-visible {
   outline: 4px solid var(--color-deep-water-blue);
   /* Inside the tile, where the scrolling list does not cut it off. */
@@ -702,7 +1003,7 @@
 
 /* On, or on the wall slot: a check in the corner, as in v1. */
 .settings-on-off[aria-pressed="true"]::after,
-.stickers-choice[aria-pressed="true"]::after {
+.sticker-picker-choice[aria-pressed="true"]::after {
   content: "";
   position: absolute;
   right: -8px;
@@ -765,7 +1066,7 @@
 }
 
 /* The stickers for a wall slot, as many in a row as fit. */
-.stickers-choices {
+.sticker-picker-choices {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 8px;
@@ -776,7 +1077,7 @@
   touch-action: pan-y;
 }
 
-.stickers-choice {
+.sticker-picker-choice {
   position: relative;
   display: grid;
   place-content: center;
@@ -784,24 +1085,24 @@
   min-height: 96px;
 }
 
-.stickers-picture {
+.sticker-picker-picture {
   width: 64px;
   height: 64px;
 }
 
 /* A sticker the player does not have yet: a dark shape that says which it is. */
-.stickers-choice:disabled .stickers-picture {
+.sticker-picker-choice:disabled .sticker-picker-picture {
   filter: brightness(0);
   opacity: 0.6;
 }
 
 /* Also under a finger, where the button would look pressed. */
-.stickers-choice:disabled {
+.sticker-picker-choice:disabled {
   border-image-source: var(--img-button);
 }
 
 /* In a row of its own, above the stickers. */
-.stickers-take-down {
+.sticker-picker-take-down {
   grid-column: 1 / -1;
   display: flex;
   justify-content: center;
@@ -811,7 +1112,7 @@
   font-weight: 600;
 }
 
-.stickers-take-down img {
+.sticker-picker-take-down img {
   width: 40px;
   height: 40px;
 }

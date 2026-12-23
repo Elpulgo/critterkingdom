@@ -6,6 +6,7 @@ import { expect, it } from "vitest";
 import { buildManifest, collectAssets } from "../../tools/assets/assetList";
 import { createAssetLoader } from "../assets/loader";
 import { parsePotDrops } from "../rules/combat/drops";
+import { parseEnemies } from "../rules/combat/enemies";
 import { Vec } from "../rules/geom/geom";
 import {
   MemoryStore,
@@ -17,6 +18,7 @@ import { Title, type TitleResult } from "../rules/title/title";
 import { parseMap } from "../rules/world/tilemap";
 import { createActors } from "./actors";
 import { loadItemCatalog } from "./itemCatalog";
+import { loadSpecies } from "./speciesList";
 import { loadQuests } from "./talkContent";
 import { createTitleTaps, openGame, previewOf } from "./titleFlow";
 
@@ -41,6 +43,8 @@ const content = {
   quests: await loadQuests(loader),
   itemCatalog: await loadItemCatalog(loader),
   potDrops: parsePotDrops(await loader.loadJson("data/pots.json")),
+  species: await loadSpecies(loader),
+  enemies: parseEnemies(await loader.loadJson("data/enemies.json")),
   log: () => {},
 };
 

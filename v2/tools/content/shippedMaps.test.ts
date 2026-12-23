@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PointLight } from "three";
 import { describe, expect, it } from "vitest";
+import { createMapScene } from "../../src/render/world/mapScene.ts";
 import { type GameMap, parseMap } from "../../src/rules/world/tilemap.ts";
 import { listFiles } from "../assets/assetList.ts";
 
@@ -111,5 +113,24 @@ describe("the shipped maps", () => {
     const { props } = parseShippedMaps().get("village")!;
 
     expect(props.map((prop) => prop.kind)).toContain("tree");
+  });
+
+  it.each([
+    { name: "glow_cave", lights: 4 },
+    { name: "shell_grotto", lights: 4 },
+    { name: "dark_test", lights: 4 },
+    { name: "village", lights: 0 },
+    { name: "meadow", lights: 0 },
+    { name: "tree_roots", lights: 0 },
+  ])("give $name $lights point lights", ({ name, lights }) => {
+    const { scene } = createMapScene(parseShippedMaps().get(name)!);
+
+    const pointLights: PointLight[] = [];
+    scene.traverse((object) => {
+      if (object instanceof PointLight) {
+        pointLights.push(object);
+      }
+    });
+    expect(pointLights).toHaveLength(lights);
   });
 });

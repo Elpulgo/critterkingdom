@@ -1,16 +1,15 @@
 import type { Texture } from "three";
 import { createBrowserLoader } from "../assets/browserLoader";
-import type { AssetLoader } from "../assets/loader";
+import type { AssetLoader, ProgressCallback } from "../assets/loader";
 import { createFollowCamera, type FollowCamera } from "../render/followCamera";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
 import type { TitleScene } from "../render/title/titleScene";
+import { supportsWebGL } from "../render/webglSupport";
+import type { WildModelState } from "../render/world/wildModels";
 import { type Drop, parsePotDrops } from "../rules/combat/drops";
-import {
-  parseSpecies,
-  type Species,
-  type TimeOfDay,
-} from "../rules/critter/species";
+import { type EnemyDef, parseEnemies } from "../rules/combat/enemies";
+import type { Species } from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
 import { type Atlas, createAtlas, type Here } from "../rules/guide/guide";
@@ -28,18 +27,22 @@ import {
   type TrackerRow,
   trackerRows,
 } from "../rules/ui/tracker";
-import { toWorld } from "../rules/world/space";
+import { activeLights, lightSources, MAX_LIGHTS } from "../rules/world/lights";
+import { toFloorPlan, toWorld } from "../rules/world/space";
 import { createBackpackView } from "../ui/backpackView";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createDialogueView } from "../ui/dialogueView";
 import { createFadeView } from "../ui/fadeView";
-import { createHud } from "../ui/hud";
+import { createHud, type HudState } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
+import { createPart } from "../ui/parts";
 import { createPresetPickerView } from "../ui/presetPickerView";
-import { createScreens } from "../ui/screens";
+import { createScreens, type GameScreen } from "../ui/screens";
 import { createSettingsView } from "../ui/settingsView";
-import { createStartScreen } from "../ui/startScreen";
+import { createSnackView } from "../ui/snackView";
+import { createLoadingScreen, createStartScreen } from "../ui/startScreen";
+import { createStickerBookView } from "../ui/stickerBookView";
 import { createStickerPickerView } from "../ui/stickerPickerView";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import { createTitleView } from "../ui/titleView";
@@ -51,7 +54,14 @@ import {
   createActors,
 } from "./actors";
 import { createBackpack } from "./backpack";
+import { createBefriender } from "./befriend";
 import { createCelebrator } from "./celebrate";
+import {
+  type Companion,
+  type CompanionState,
+  createCompanion,
+} from "./companion";
+import { createDayNight } from "./dayNight";
 import { createDecorator } from "./decorate";
 import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
@@ -61,12 +71,16 @@ import { guardCanvas } from "./input/gestures";
 import { createInput } from "./input/input";
 import { loadItemCatalog } from "./itemCatalog";
 import { createLiveSettings, type LiveSettings } from "./liveSettings";
+import { createLoadProgress } from "./loadProgress";
 import { createPauseController } from "./pause";
 import { pickAt } from "./pick";
 import { createAgePreset } from "./preset";
+import { registerServiceWorker } from "./registerServiceWorker";
 import { openStore } from "./save/localStorageStore";
 import type { Place } from "./save/saving";
+import { sessionFight } from "./sessionFight";
 import { sessionItems, sessionStickers } from "./sessionItems";
+import { sessionPieces } from "./sessionPieces";
 import {
   readMapOverride,
   readPreferenceOverrides,
@@ -75,9 +89,11 @@ import {
   withoutLang,
 } from "./settings";
 import { createSettingsScreen, type SettingsScreen } from "./settingsScreen";
+import { loadSpecies } from "./speciesList";
 import { loadStage, type Stage, stickerIds } from "./stage";
 import { startLanguage } from "./startLanguage";
 import { createStartTimer } from "./startTimer";
+import { createStickerBook } from "./stickerBook";
 import { createTalker } from "./talk";
 import {
   loadCatalog,
@@ -92,20 +108,18 @@ import {
   type OpenedGame,
 } from "./titleFlow";
 import { createTravel } from "./travel";
+import { createWildlife, type Wildlife } from "./wildlife";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
 /** A longer frame slows the game down instead of making it catch up. */
 const MAX_FRAME_SECONDS = 0.1;
 
-/** Nothing can hurt the critter yet, so it keeps the petals it starts with. */
-const PETALS = { petals: 3, maxPetals: 3 };
-
 /** More files than the whole game has. */
 const MAX_COUNTED_DOWNLOADS = 2000;
 
-/** There is no night yet. */
-const timeOfDay = (): TimeOfDay => "day";
+/** The session, the talker and the wildlife of every map all go by this one. */
+const dayNight = createDayNight();
 
 const startTimer = createStartTimer();
 const canvas = document.createElement("canvas");
@@ -127,18 +141,22 @@ try {
   const loader = await createBrowserLoader();
   applyTheme(overlay.root, loader.url);
   void loadUiFont(loader.url);
-  // Before everything else, because the title and the start button have texts.
+  // Before everything else, because every screen below has a text.
   use(await loadCatalog(loader, lang));
 
-  const liveSettings = createLiveSettings({
-    store,
-    overrides: readPreferenceOverrides(window.location.search),
-  });
-  const site: Site = { store, loader, settings, liveSettings, lang };
-  if (settings.title) {
-    await startWithTitle(site);
+  if (supportsWebGL()) {
+    const liveSettings = createLiveSettings({
+      store,
+      overrides: readPreferenceOverrides(window.location.search),
+    });
+    const site: Site = { store, loader, settings, liveSettings, lang };
+    if (settings.title) {
+      await startWithTitle(site);
+    } else {
+      await startWithButton(site);
+    }
   } else {
-    await startWithButton(site);
+    screens.show(createNoWebGLScreen());
   }
 } catch (error) {
   screens.hide();
@@ -167,15 +185,28 @@ interface GameContent {
   readonly dialogues: ReadonlyMap<string, Dialogue>;
   /** What the pots can leave, on every map. */
   readonly potDrops: readonly Drop[];
-  /** Every species of critter, whose stickers can hang on a wall. */
+  /** Every species of critter in the game. */
   readonly species: readonly Species[];
+  /** Every enemy that a map can have. */
+  readonly enemies: readonly EnemyDef[];
+}
+
+/** Says, in the player's language, that this browser cannot draw the game. */
+function createNoWebGLScreen(): GameScreen {
+  const text = createPart("no-webgl-text panel");
+  text.textContent = t("ui.error.no_webgl");
+  const element = createPart("no-webgl", text);
+  element.setAttribute("role", "alert");
+  return { element };
 }
 
 /** Shows the title over its scene, and plays the game that is chosen on it. */
 async function startWithTitle(site: Site) {
   const { store, loader, liveSettings } = site;
+  const loadingScreen = createLoadingScreen();
+  screens.show(loadingScreen);
   const [content, titleScene] = await Promise.all([
-    loadContent(site),
+    loadContent(site, loadingScreen.setProgress),
     loadTitleScene(loader),
   ]);
   const renderer = createGameRenderer(liveSettings);
@@ -197,13 +228,20 @@ async function startWithTitle(site: Site) {
       setPreview: titleScene.setPreview,
       onStart(result) {
         startTimer.pressed(performance.now());
-        screens.hide();
+        loadingScreen.setProgress(0);
+        screens.show(loadingScreen);
         // Its last picture stays on the canvas until the game draws.
         stopScene();
         titleScene.dispose();
-        openChosenGame(site, content, result)
-          .then((game) => playGame({ ...site, ...content, ...game, renderer }))
-          .catch(showError);
+        openChosenGame(site, content, loadingScreen.setProgress, result)
+          .then((game) => {
+            screens.hide();
+            playGame({ ...site, ...content, ...game, renderer });
+          })
+          .catch((error) => {
+            screens.hide();
+            showError(error);
+          });
       },
     }),
   });
@@ -270,8 +308,9 @@ async function startWithButton(site: Site) {
   });
   screens.show(startScreen);
 
-  const content = await loadContent(site);
-  const game = await openChosenGame(site, content);
+  const progress = createLoadProgress(startScreen.setProgress);
+  const content = await loadContent(site, progress.content);
+  const game = await openChosenGame(site, content, progress.firstMap);
   startScreen.setReady();
   startTimer.ready(performance.now());
 }
@@ -280,38 +319,72 @@ async function startWithButton(site: Site) {
  * Loads what the whole game needs, not only the first map, before a slot is
  * opened: whether its session can be played on depends on it.
  */
-async function loadContent({ loader, lang }: Site): Promise<GameContent> {
-  const [quests, itemCatalog, { dialogues }, potDrops, species] =
+async function loadContent(
+  { loader, lang }: Site,
+  onProgress: ProgressCallback,
+): Promise<GameContent> {
+  // As one batch, for the progress. The loads below get these files from the
+  // loader's cache.
+  await loader.loadAll(
+    [
+      ...loader.list("data/strings"),
+      ...loader.list("data/quests"),
+      ...loader.list("data/dialogue"),
+      "data/items.json",
+      "critters.json",
+      "data/pots.json",
+      "data/enemies.json",
+    ],
+    onProgress,
+  );
+
+  const [quests, itemCatalog, species, { dialogues }, potDrops, enemies] =
     await Promise.all([
       loadQuests(loader),
       loadItemCatalog(loader),
+      loadSpecies(loader),
       loadTalkContent(loader, villagersWithDialogue(loader), lang),
       loader.loadJson("data/pots.json").then(parsePotDrops),
-      loader.loadJson("critters.json").then(parseSpecies),
+      loader.loadJson("data/enemies.json").then(parseEnemies),
     ]);
-  return { quests, itemCatalog, dialogues, potDrops, species };
+  return { quests, itemCatalog, dialogues, potDrops, species, enemies };
 }
 
-/** Opens the game chosen on the title, or else the one played last. */
-function openChosenGame(
+/**
+ * Opens the game chosen on the title, or else the one played last, and then has
+ * the browser store the whole game for playing offline. Progress covers the map
+ * that the game starts on.
+ */
+async function openChosenGame(
   { store, loader }: Site,
-  { quests, itemCatalog, potDrops }: GameContent,
+  { quests, itemCatalog, potDrops, species, enemies }: GameContent,
+  onProgress: ProgressCallback,
   choice?: TitleResult,
 ): Promise<OpenedGame> {
-  return openGame(
+  const game = await openGame(
     {
       store,
       loader,
       quests,
       itemCatalog,
       potDrops,
-      timeOfDay,
+      species,
+      enemies,
+      onProgress,
+      timeOfDay: dayNight.now,
       mapOverride: readMapOverride(window.location.search),
       // Browsers leave it out on a page that is served without https.
       storageManager: navigator.storage,
     },
     choice,
   );
+  // Only now, because the worker downloads the whole game, which would slow
+  // down the loading of the first map.
+  void registerServiceWorker(navigator, {
+    enabled: import.meta.env.PROD,
+    baseUrl: import.meta.env.BASE_URL,
+  });
+  return game;
 }
 
 /** Sets up drawing to the page's canvas, for the title and every map. */
@@ -371,6 +444,8 @@ interface Visit {
   /** Which sticker is on the wall slot with this object id. */
   readonly stickerOn: (objectId: number) => string | undefined;
   readonly actors: Actors;
+  readonly wildlife: Wildlife;
+  readonly companion: Companion;
   /** Fits the window, and looks at the critter from the start. */
   readonly followCamera: FollowCamera;
   readonly atlas: Atlas;
@@ -389,14 +464,48 @@ function playGame({
   saving,
   dialogues,
   itemCatalog,
-  potDrops,
   species,
+  potDrops,
+  enemies,
   store,
   loader,
   settings,
   liveSettings,
   lang,
 }: Game) {
+  const snackView = createSnackView({ url: loader.url, lang, screens });
+
+  // One for all maps, so that the petals and the game time go on.
+  const fight = sessionFight(session, {
+    definitions: enemies,
+    get preset() {
+      return saving.preset;
+    },
+    // Nothing may hurt the critter while the player cannot steer it.
+    paused: () => screens.isOpen() || travel.underWay(),
+  });
+
+  const agePreset = createAgePreset({
+    option: settings.preset,
+    arrow: settings.guideArrow,
+    saving,
+    liveSettings,
+    screens,
+    picker: createPresetPickerView({
+      url: loader.url,
+      t,
+      onPick(preset) {
+        if (agePreset.isAsking()) {
+          agePreset.pick(preset);
+          startFirstVisitOver();
+        }
+      },
+    }),
+  });
+  // Before the first visit, whose enemies depend on it, and before the first
+  // tick, so that the world waits for the answer.
+  agePreset.start();
+
   /** Puts the critter and the villagers on the map with this name. */
   function visitMap(
     mapName: string,
@@ -404,13 +513,47 @@ function playGame({
     arrival: Pick<ActorsOptions, "start" | "entrance" | "awaitRelease">,
   ): Visit {
     const { map } = stage;
+    stage.setTimeOfDay(dayNight.now());
     const items = sessionItems(session, mapName);
+    const wildlife = createWildlife(map, species, Math.random, {
+      timeOfDay: dayNight.now,
+    });
+    const befriender = createBefriender({
+      session,
+      wildlife,
+      items: itemCatalog,
+      view: snackView,
+    });
     const actors = createActors(map, Math.random, {
       ...arrival,
       demoWalk: settings.demoWalk,
       items,
       potDrops,
       onWallSlot: (objectId) => decorator.open({ map: mapName, objectId }),
+      fight: fight.needs,
+      onWake: () => companion.place(actors.player.pos),
+      wild: {
+        critters: () =>
+          wildlife.critters().map(({ id, wild }) => ({ id, pos: wild.pos })),
+        meet(id) {
+          // A walk goes on behind a celebration, but no snack choice opens over
+          // it.
+          if (!screens.isOpen()) {
+            befriender.meet(id);
+          }
+        },
+      },
+      onSleep() {
+        dayNight.sleep();
+        stage.setTimeOfDay(dayNight.now());
+        renderer.renderShadowsNextFrame();
+      },
+      pieces: sessionPieces(session, mapName, itemCatalog, species),
+    });
+
+    const companion = createCompanion(session, actors.player.pos, {
+      map,
+      species,
     });
     // The critter comes first.
     stage.models[0].setHat(session.hat());
@@ -440,16 +583,32 @@ function playGame({
       items,
       stickerOn: sessionStickers(session, mapName),
       actors,
+      wildlife,
+      companion,
       followCamera,
       atlas,
       here,
     };
   }
 
+  function startFirstVisit(): Visit {
+    const { map, position } = saving.start;
+    return visitMap(map, firstStage, { start: position });
+  }
+
+  /**
+   * Has the enemies of the first map follow the age preset that was just picked.
+   * Nothing has happened there yet, because the world waited for the answer.
+   */
+  function startFirstVisitOver() {
+    // The new wild critters and companion count their ids from the start again.
+    firstStage.wildModels.update([], 0);
+    firstStage.companionModels.update([], 0);
+    visit = startFirstVisit();
+  }
+
   /** The map that the critter is on now. */
-  let visit = visitMap(saving.start.map, firstStage, {
-    start: saving.start.position,
-  });
+  let visit = startFirstVisit();
   renderer.renderShadowsNextFrame();
   const whereabouts = (): Place => ({
     map: visit.mapName,
@@ -465,7 +624,14 @@ function playGame({
 
   const travel = createTravel<Stage>({
     load: (mapName) =>
-      loadStage(loader, mapName, saving.critter, itemCatalog, potDrops),
+      loadStage(
+        loader,
+        mapName,
+        saving.critter,
+        itemCatalog,
+        potDrops,
+        enemies,
+      ),
     enter(stage, mapName, spawn) {
       const left = visit;
       visit = visitMap(mapName, stage, { entrance: spawn, awaitRelease: true });
@@ -487,7 +653,7 @@ function playGame({
   const talker = createTalker({
     dialogues,
     state: session,
-    timeOfDay,
+    timeOfDay: dayNight.now,
     onTalked: session.talkTo,
     t,
     screens,
@@ -507,6 +673,18 @@ function playGame({
     rng: Math.random,
     screens,
   });
+  const stickerBook = createStickerBook({
+    session,
+    species,
+    items: itemCatalog,
+    lang,
+    view: createStickerBookView({
+      url: loader.url,
+      t,
+      onFollow: (id) => stickerBook.follow(id),
+      onStay: () => stickerBook.stay(),
+    }),
+  });
   const backpack = createBackpack({
     session,
     catalog: itemCatalog,
@@ -518,6 +696,7 @@ function playGame({
       t,
       onTile: (id) => backpack.tap(id),
       onClose: () => backpack.close(),
+      stickers: stickerBook,
     }),
     // The critter comes first.
     onHat: (id) => visit.stage.models[0].setHat(id),
@@ -568,7 +747,7 @@ function playGame({
       talker.speaker() !== undefined ||
       celebrator.isOpen(),
   });
-  // The sound (#143) and the enemies (#137) are not there yet to be attached.
+  // Not the sound (#143) and the enemies, which do not follow the settings yet.
   liveSettings.attach(input);
   const hud = createHud({
     url: loader.url,
@@ -582,27 +761,25 @@ function playGame({
       }
     },
   });
-  hud.update(PETALS);
   overlay.hud.append(hud.element);
   // Also reports the size once at the start, before the first frame is shown.
   new ResizeObserver(([{ contentRect }]) => hud.resize(contentRect)).observe(
     overlay.root,
   );
 
-  const agePreset = createAgePreset({
-    option: settings.preset,
-    arrow: settings.guideArrow,
-    saving,
-    liveSettings,
-    screens,
-    picker: createPresetPickerView({
-      url: loader.url,
-      t,
-      onPick: (preset) => agePreset.pick(preset),
-    }),
-  });
-  // Before the first tick, so that the world waits for the answer.
-  agePreset.start();
+  let shownPetals: HudState | undefined;
+  /** Brings the petals up to date with the critter's. */
+  function showPetals() {
+    const now = fight.petals();
+    if (
+      now.petals !== shownPetals?.petals ||
+      now.maxPetals !== shownPetals.maxPetals
+    ) {
+      hud.update(now);
+      shownPetals = now;
+    }
+  }
+  showPetals();
 
   let shownQuests: readonly TrackerRow[] = [];
   /** Brings the quest tracker up to date with the session. */
@@ -634,7 +811,7 @@ function playGame({
         camera: followCamera.camera,
         canvas: { width: canvas.clientWidth, height: canvas.clientHeight },
         overlay: overlay.root.getBoundingClientRect(),
-        maxPetals: PETALS.maxPetals,
+        maxPetals: fight.petals().maxPetals,
         questCount: shownQuests.length,
       })
     );
@@ -681,24 +858,51 @@ function playGame({
   /** How far the animations must still advance in the next frame. */
   let undrawnSeconds = 0;
   function draw() {
-    const { stage, items, stickerOn, actors, followCamera } = visit;
+    const { stage, items, stickerOn, actors } = visit;
+    const { wildlife, companion, followCamera } = visit;
     // Placed first, because the bubble and the arrow show where the camera sees
     // them now.
     followCamera.apply(drawnAlpha);
-    actors.states(drawnAlpha).forEach((state, i) =>
+    const states = actors.states(drawnAlpha);
+    states.forEach((state, i) =>
       stage.models[i].update({
         ...state,
+        // The critter comes first, and only it has actions.
+        action: i === 0 ? actors.action() : undefined,
         face: "default",
         lift: 0,
         dtSeconds: undrawnSeconds,
       }),
     );
-    stage.itemSprites.update(items.shown, actors.leftByPot, undrawnSeconds);
+    stage.enemies.update(
+      actors.enemyStates(drawnAlpha),
+      fight.needs.clock.now(),
+      undrawnSeconds,
+    );
+    stage.pieceView.update(actors.board, actors.gateClosed, undrawnSeconds);
+    stage.itemSprites.update(
+      items.shown,
+      actors.leftByPot,
+      undrawnSeconds,
+      actors.drops,
+    );
     stage.wallStickers.update(stickerOn);
+    stage.effects.update(actors);
+    stage.wildModels.update(wildlife.states(drawnAlpha), undrawnSeconds);
+    const following = companion.state(drawnAlpha);
+    stage.companionModels.update(
+      following ? [companionModelState(following)] : [],
+      undrawnSeconds,
+    );
     undrawnSeconds = 0;
     if (stage.showPots(actors.potStands)) {
       renderer.renderShadowsNextFrame();
     }
+    showPetals();
+    // From where the critter is drawn, so that its light moves as smoothly.
+    const critter = toFloorPlan(states[0].position);
+    const sources = lightSources(stage.map, critter, actors.board);
+    stage.setLights(activeLights(sources, MAX_LIGHTS));
     showQuests();
     // Both are worked out before either is shown: a change to the page between
     // them would make the browser lay it out twice.
@@ -739,6 +943,8 @@ function playGame({
       // its first line.
       talker.update(TICK_SECONDS, asked);
       const talkTo = visit.actors.update(TICK_SECONDS, commands);
+      visit.wildlife.update(TICK_SECONDS, visit.actors.player.pos);
+      visit.companion.update(visit.actors.player.pos);
       // A walk to a villager can end behind these screens, but no conversation
       // opens over them.
       const covered =
@@ -762,6 +968,8 @@ function playGame({
       }
       // After everything that can complete a quest or close a screen.
       celebrator.update(TICK_SECONDS, asked);
+      // After everything that can give the player an item.
+      fight.update();
       // Last, so that it opens over neither a conversation nor a celebration.
       backpack.update(commands.backpack);
       undrawnSeconds += TICK_SECONDS;
@@ -818,6 +1026,21 @@ function playGame({
       visit.stage.dispose();
     }
   });
+}
+
+/** The companion's model is that of its species in the wild, on the ground. */
+function companionModelState({
+  walking,
+  ...companion
+}: CompanionState): WildModelState {
+  return {
+    ...companion,
+    rare: false,
+    hopHeight: 0,
+    // The model of a wild critter plays its walk while it hops.
+    hopping: walking,
+    cheered: false,
+  };
 }
 
 /** What the debug overlay shows of the player's input; every tick updates it. */

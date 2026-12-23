@@ -74,6 +74,7 @@
   "ui.settings.sharpness": "Sharpness",
   "ui.settings.lang.sv": "Svenska",
   "ui.settings.lang.en": "English",
+  "ui.error.no_webgl": "The game cannot be shown here. Try a newer browser or another tablet.",
   "npc.baker_badger.name": "Baker Badger",
   "npc.mayor_owl.name": "Mayor Owl",
   "npc.grandma_hedgehog.name": "Grandma Hedgehog",

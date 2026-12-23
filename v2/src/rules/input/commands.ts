@@ -17,6 +17,11 @@ export interface TapTarget {
    * that lies flat. Without it, a tap picks what stands upright at pos.
    */
   readonly area?: Rect;
+  /**
+   * Whether it is an enemy that has been defeated, so that the critter leaves it
+   * alone. It is read again on every tick too.
+   */
+  readonly defeated?: boolean;
 }
 
 /**

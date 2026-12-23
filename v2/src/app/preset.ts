@@ -40,7 +40,7 @@ export interface AgePresetOptions {
   readonly option?: string;
   /** Whether the URL turns the guide arrow on or off, if it does. */
   readonly arrow?: boolean;
-  readonly saving: Pick<Saving, "preset" | "usePreset">;
+  readonly saving: Pick<Saving, "savedPreset" | "usePreset">;
   readonly liveSettings: Pick<LiveSettings, "changeForRun">;
   readonly screens: Pick<Screens, "show" | "hide">;
   /** Asks who is playing; its buttons call pick. */
@@ -88,7 +88,7 @@ export function createAgePreset({
 
   return {
     start() {
-      const preset = choosePreset(option, saving.preset, log);
+      const preset = choosePreset(option, saving.savedPreset, log);
       if (preset) {
         apply(preset);
         return;

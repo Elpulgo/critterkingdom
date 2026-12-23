@@ -13,7 +13,7 @@ const PICTURES = [
   "checkmark",
 ];
 
-/** A colour of 0xrrggbb as CSS writes it. */
+/** A colour of 0xrrggbb as CSS and SVG write it: pondBlue is #0099db. */
 export function cssColor(color: number): string {
   return `#${color.toString(16).padStart(6, "0")}`;
 }

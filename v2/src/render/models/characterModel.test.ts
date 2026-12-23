@@ -212,6 +212,50 @@ it("flashes a hurt fox white in the first half of each 0.2 s", () => {
   expect(fox.mesh.material.emissive.getHex()).toBe(0);
 });
 
+it("whitens a character and its hat as far as asked, and back", () => {
+  const fox = createFox();
+  fox.setHat("leaf_crown");
+  const hat = fox.mesh.getObjectByName("leaf_crown") as CharacterModel["mesh"];
+  const glows = () =>
+    [fox.mesh, hat].map(({ material }) => material.emissive.toArray());
+
+  fox.update({ ...standing, whiteness: 0.5 });
+  expect(glows()).toEqual([
+    [0.5, 0.5, 0.5],
+    [0.5, 0.5, 0.5],
+  ]);
+
+  fox.update(standing);
+  expect(glows()).toEqual([
+    [0, 0, 0],
+    [0, 0, 0],
+  ]);
+});
+
+it("squashes a character about its feet, and lifts it as high as an unsquashed one", () => {
+  const fox = createFox();
+  /** The lowest and the highest point in the world, without the shadow. */
+  const heights = () => ({
+    sole: fox.mesh.localToWorld(new Vector3(0, soleHeight(fox, "foot_left"), 0))
+      .y,
+    ears: fox.overhead().y,
+  });
+  fox.update(standing);
+  const usual = heights();
+
+  const scale = { width: 1.2, height: 0.5 };
+  fox.update({ ...standing, scale });
+  expect(heights().sole).toBeCloseTo(0, 6);
+  // The point overhead is one world pixel, 1/16 of a unit, above the ears.
+  expect(heights().ears - 1 / 16).toBeCloseTo((usual.ears - 1 / 16) / 2, 6);
+
+  fox.update({ ...standing, scale, lift: 8 });
+  expect(heights().sole).toBeCloseTo(0.5, 6);
+
+  fox.update(standing);
+  expect(heights().ears).toBeCloseTo(usual.ears, 6);
+});
+
 it("keeps the body of a napping fox 30 % lower, with its feet on the ground", () => {
   const fox = createFox();
   const awake = extentOf(fox, "body");

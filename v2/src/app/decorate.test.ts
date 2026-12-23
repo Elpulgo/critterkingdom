@@ -59,6 +59,8 @@ async function openHouse(store: Store) {
     quests: [],
     itemCatalog,
     potDrops: [],
+    species,
+    enemies: [],
     log: () => {},
   });
   const page = { open: false };

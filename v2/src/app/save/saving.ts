@@ -38,12 +38,18 @@ export interface Saving {
    * The age preset that was in the slot: empty when none is picked yet, and
    * possibly one that the game does not know.
    */
-  readonly preset: string;
+  readonly savedPreset: string;
   /**
    * Makes every later write hold this preset, and records a save point. Until it
    * is called, the preset that was in the slot is written back unchanged.
    */
   usePreset(preset: Preset): void;
+  /**
+   * The age preset to play on: the one of usePreset, else the one in the slot, or
+   * "explorer" when none was picked yet or this game does not know the one that
+   * was. The slot keeps what is in it.
+   */
+  readonly preset: Preset;
   /**
    * Makes every later write hold what snapshot returns then. Until it is
    * called, the session that was in the slot is written back unchanged.
@@ -165,10 +171,13 @@ export function openSaving({
       ...(progress?.session && { session: progress.session }),
     },
     critter,
-    preset,
+    savedPreset: preset,
     usePreset(picked) {
       playedPreset = picked;
       autosaver.markDirty();
+    },
+    get preset() {
+      return playedPreset === "little-explorer" ? playedPreset : "explorer";
     },
     useSession(snapshot) {
       snapshotSession = snapshot;

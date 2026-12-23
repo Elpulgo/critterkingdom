@@ -129,8 +129,8 @@ export function cellAt(grid: Grid, p: Vec): Cell {
   };
 }
 
-/** The cell that holds the middle of the feet box. */
-function standingCell(grid: Grid, feet: Vec): Cell {
+/** The cell that holds the middle of the feet box of a character at feet. */
+export function standingCell(grid: Grid, feet: Vec): Cell {
   return cellAt(grid, new Vec(feet.x, feet.y + BOX.min.y / 2));
 }
 

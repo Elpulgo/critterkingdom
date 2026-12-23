@@ -180,6 +180,12 @@ function lintSpecies(content: Content, species: Species, report: Report): void {
       );
     }
   }
+  // A habitat without a text in any language is most likely misspelled, which
+  // the loop above reports already.
+  const isNamed = LANGS.some((lang) => hasText(content, lang, habitatKey));
+  if (isNamed && !content.spawnHabitats.has(species.habitat)) {
+    report(`${where}: no map has a spawn zone of habitat "${species.habitat}"`);
+  }
 }
 
 function lintEnemy(content: Content, enemy: EnemyDef, report: Report): void {

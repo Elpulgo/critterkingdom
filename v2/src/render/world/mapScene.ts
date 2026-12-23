@@ -12,12 +12,15 @@ import {
   Scene,
   Vector3,
 } from "three";
+import type { TimeOfDay } from "../../rules/critter/species";
 import { Vec } from "../../rules/geom/geom";
+import type { LightSource } from "../../rules/world/lights";
 import { toWorld } from "../../rules/world/space";
 import type { GameMap } from "../../rules/world/tilemap";
 import { disposeObject3D } from "../dispose";
 import { PALETTE, type PaletteColor } from "../palette";
-import { biomeLook } from "./biomes";
+import { type MapLook, mapLook, nightLook } from "./biomes";
+import { createLightPool } from "./lightPool";
 import { buildPropMeshes, showPlacements } from "./propModels";
 import { placePots, placeProps } from "./propPlacement";
 import { buildTerrain, type GroundMaterial, type TerrainMesh } from "./terrain";
@@ -46,9 +49,18 @@ export interface MapScene {
   /** What the props that have no model are called, each name once. */
   readonly unknown: readonly string[];
   /**
-   * Shows exactly the pots for whose object id stands is true. A pot that was
-   * hidden never stands again. Returns whether a pot went away, in which case the
-   * shadows must be drawn again.
+   * Shows the map by day or by night, from the next frame on. The house and
+   * dark maps always look the same, because no sky shines in there.
+   */
+  setTimeOfDay(time: TimeOfDay): void;
+  /**
+   * Lets exactly these light sources shine on a dark map, at most MAX_LIGHTS of
+   * them. Does nothing on a map that is not dark.
+   */
+  setLights(sources: readonly LightSource[]): void;
+  /**
+   * Shows exactly the pots for whose object id stands is true. Returns whether a
+   * pot went away or came back, in which case the shadows must be drawn again.
    */
   showPots(stands: (objectId: number) => boolean): boolean;
   /** Frees what the scene holds on the GPU. Call it when leaving the map. */
@@ -56,49 +68,81 @@ export interface MapScene {
 }
 
 /**
- * Builds the 3D world of a map, in the light and the air of its biome, with every
- * pot standing.
+ * Builds the 3D world of a map, in the light and the air of its biome by day, with
+ * every pot standing. A dark map has no sun and no shadows, but lights that
+ * setLights turns on.
  */
 export function createMapScene(map: GameMap): MapScene {
-  const look = biomeLook(map.biome);
+  const dayLook = mapLook(map);
   const { placements, unknown } = placeProps(map);
   const props = buildPropMeshes(placements);
   const pots = placePots(map);
   // One mesh, or none on a map without pots.
   const potMeshes = buildPropMeshes(pots);
+  let shownPots = pots;
+  const instanced = [...props, ...potMeshes];
 
   const scene = new Scene();
-  scene.background = new Color(look.sky);
-  scene.fog = new Fog(look.fog.color, look.fog.near, look.fog.far);
   for (const [material, mesh] of buildTerrain(map)) {
     scene.add(buildGroundMesh(material, mesh));
   }
-  [...props, ...potMeshes].forEach((mesh) => scene.add(mesh));
+  instanced.forEach((mesh) => scene.add(mesh));
 
-  const sun = new DirectionalLight(look.sun.color, look.sun.intensity);
-  shineOn(sun, map, scene);
-  const { skyColor, groundColor, intensity } = look.hemisphere;
-  // The target is in the scene too, because three.js reads its place there.
-  scene.add(
-    sun,
-    sun.target,
-    new HemisphereLight(skyColor, groundColor, intensity),
-  );
+  const hemisphere = new HemisphereLight();
+  scene.add(hemisphere);
+  const sun = dayLook.sun && new DirectionalLight();
+  if (sun) {
+    shineOn(sun, map, scene);
+    // The target is in the scene too, because three.js reads its place there.
+    scene.add(sun, sun.target);
+  } else {
+    instanced.forEach((mesh) => (mesh.castShadow = false));
+  }
+  const pool = map.dark ? createLightPool(map) : undefined;
+  if (pool) {
+    scene.add(...pool.lights);
+  }
+
+  function show(look: MapLook) {
+    scene.background = new Color(look.sky);
+    scene.fog = new Fog(look.fog.color, look.fog.near, look.fog.far);
+    if (sun && look.sun) {
+      sun.color.set(look.sun.color);
+      sun.intensity = look.sun.intensity;
+    }
+    hemisphere.color.set(look.hemisphere.skyColor);
+    hemisphere.groundColor.set(look.hemisphere.groundColor);
+    hemisphere.intensity = look.hemisphere.intensity;
+  }
+  const underTheSky = map.biome !== "house" && !map.dark;
+  show(dayLook);
 
   return {
     scene,
     unknown,
+    setTimeOfDay(time) {
+      show(time === "night" && underTheSky ? nightLook(dayLook) : dayLook);
+    },
+    setLights(sources) {
+      pool?.set(sources);
+    },
     showPots(stands) {
       const standing = pots.filter(({ objectId }) => stands(objectId));
-      const gone = potMeshes.filter(({ count }) => count > standing.length);
-      gone.forEach((mesh) => showPlacements(mesh, standing));
-      return gone.length > 0;
+      if (
+        standing.length === shownPots.length &&
+        standing.every((pot, i) => pot === shownPots[i])
+      ) {
+        return false;
+      }
+      potMeshes.forEach((mesh) => showPlacements(mesh, standing));
+      shownPots = standing;
+      return true;
     },
     dispose() {
       disposeObject3D(scene);
       // The places of the instances are the mesh's own, not its geometry's.
-      [...props, ...potMeshes].forEach((mesh) => mesh.dispose());
-      sun.shadow.dispose();
+      instanced.forEach((mesh) => mesh.dispose());
+      sun?.shadow.dispose();
     },
   };
 }

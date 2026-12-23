@@ -74,6 +74,7 @@
   "ui.settings.sharpness": "Skärpa",
   "ui.settings.lang.sv": "Svenska",
   "ui.settings.lang.en": "English",
+  "ui.error.no_webgl": "Spelet kan inte visas här. Prova en nyare webbläsare eller en annan surfplatta.",
   "npc.baker_badger.name": "Bagare Grävling",
   "npc.mayor_owl.name": "Borgmästare Uggla",
   "npc.grandma_hedgehog.name": "Mormor Igelkott",

@@ -1,8 +1,9 @@
 import type { Texture } from "three";
-import type { AssetLoader } from "../assets/loader";
+import type { AssetLoader, ProgressCallback } from "../assets/loader";
 import { createTitleScene, type TitleScene } from "../render/title/titleScene";
 import type { Drop } from "../rules/combat/drops";
-import type { TimeOfDay } from "../rules/critter/species";
+import type { EnemyDef } from "../rules/combat/enemies";
+import type { Species, TimeOfDay } from "../rules/critter/species";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
 import type { Quest } from "../rules/quest/definition";
 import {
@@ -108,6 +109,12 @@ export interface OpenGameOptions extends Pick<
   readonly itemCatalog: ItemCatalog;
   /** What the pots can leave, on every map. */
   readonly potDrops: readonly Drop[];
+  /** Every species of critter in the game. */
+  readonly species: readonly Species[];
+  /** Every enemy that a map can have. */
+  readonly enemies: readonly EnemyDef[];
+  /** Hears how much of the map and its music has loaded, from 0 to 1. */
+  readonly onProgress?: ProgressCallback;
   readonly timeOfDay?: () => TimeOfDay;
 }
 
@@ -132,6 +139,9 @@ export async function openGame(
     quests,
     itemCatalog,
     potDrops,
+    species,
+    enemies,
+    onProgress,
     timeOfDay,
     log = console.warn,
     ...savingOptions
@@ -152,6 +162,7 @@ export async function openGame(
   const session = saving.start.session
     ? restore(saving.start.session)
     : createSession(quests, itemCatalog, {}, timeOfDay);
+  session.setSpecies(species.map(({ id }) => id));
   saving.useSession(() => session.snapshot());
   session.onSavePoint(() => saving.markDirty());
 
@@ -161,6 +172,8 @@ export async function openGame(
     saving.critter,
     itemCatalog,
     potDrops,
+    enemies,
+    onProgress,
   );
   return { saving, session, stage };
 }

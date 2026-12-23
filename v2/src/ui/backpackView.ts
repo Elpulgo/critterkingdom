@@ -23,10 +23,21 @@ export interface BackpackViewOptions {
    * the panel. The view does not take itself off the screen.
    */
   onClose: () => void;
+  /**
+   * The Sticker Book, which gets a tab beside the one of the items. Without it
+   * there are no tabs.
+   */
+  stickers?: {
+    readonly element: HTMLElement;
+    /** Called when the player turns to the book, which is to show its start. */
+    open(): void;
+  };
 }
 
 /** The screen that shows what the critter carries. */
 export interface BackpackView extends GameScreen {
+  /** Turns to the items; call it when the backpack opens. */
+  turnToItems(): void;
   /** Shows these tiles in place of the ones before; call it on every change. */
   show(tiles: readonly BackpackTile[]): void;
 }
@@ -39,15 +50,17 @@ interface TilePart {
 
 /**
  * Makes the backpack screen: a panel with a title, a close button and a tile for
- * each thing. Hats and weapons are buttons, other items are only shown. Its
- * element fills the screens layer, so that a tap outside the panel counts. It
- * has no tiles before the first show.
+ * each thing. Hats and weapons are buttons, other items are only shown. With the
+ * Sticker Book, a tab for each of the two switches between the tiles and the book.
+ * Its element fills the screens layer, so that a tap outside the panel counts. It
+ * starts on the items, and has no tiles before the first show.
  */
 export function createBackpackView({
   url,
   t,
   onTile,
   onClose,
+  stickers,
 }: BackpackViewOptions): BackpackView {
   const close = createButton(
     t("ui.backpack.close"),
@@ -56,14 +69,12 @@ export function createBackpackView({
   );
   close.append(createSpan("dialogue-icon dialogue-cross"));
 
+  const title = createSpan("backpack-title", t("ui.backpack.title"));
+  const buttons = createPart("backpack-buttons", close);
   const list = createPart("backpack-tiles");
   const panel = createPart(
     "backpack-panel panel",
-    createPart(
-      "backpack-header",
-      createSpan("backpack-title", t("ui.backpack.title")),
-      close,
-    ),
+    createPart("backpack-header", title, buttons),
     list,
   );
   const element = createPart("backpack", panel);
@@ -74,6 +85,54 @@ export function createBackpackView({
     }
   });
   closeOnEscape(element, onClose);
+
+  /** The page under the header. */
+  let page = list;
+  const tabs: { button: HTMLButtonElement; content: HTMLElement }[] = [];
+
+  /** Adds a tab with this picture that turns to a page with this title. */
+  function addTab(
+    icon: string,
+    titleKey: string,
+    content: HTMLElement,
+    onPress: () => void,
+  ) {
+    const button = createButton(t(titleKey), "backpack-tab button", () => {
+      onPress();
+      turnTo(content, titleKey);
+    });
+    const picture = createPicture("backpack-tab-icon");
+    picture.src = iconUrl(url, icon);
+    button.append(picture);
+    close.before(button);
+    tabs.push({ button, content });
+  }
+
+  function turnTo(content: HTMLElement, titleKey: string) {
+    if (content !== page) {
+      const hadFocus = page.contains(document.activeElement);
+      page.replaceWith(content);
+      page = content;
+      if (hadFocus) {
+        // Without the focus in here, Esc would no longer reach the screen.
+        element.focus();
+      }
+    }
+    title.textContent = t(titleKey);
+    for (const tab of tabs) {
+      tab.button.setAttribute("aria-current", String(tab.content === page));
+    }
+  }
+
+  const turnToItems = () => turnTo(list, "ui.backpack.title");
+  if (stickers) {
+    panel.classList.add("backpack-tabbed");
+    addTab("backpack", "ui.backpack.title", list, () => {});
+    addTab("sticker", "ui.backpack.stickers", stickers.element, () =>
+      stickers.open(),
+    );
+    turnToItems();
+  }
 
   let shownIds: string[] | undefined;
   let parts: TilePart[] = [];
@@ -131,6 +190,7 @@ export function createBackpackView({
 
   return {
     element,
+    turnToItems,
     show(tiles) {
       // The same tiles stay, so that the one just pressed keeps the focus.
       if (

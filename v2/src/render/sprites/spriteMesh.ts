@@ -19,6 +19,13 @@ import { createSpriteVertices, type SpriteVertices } from "./spriteGeometry";
  */
 const DEPTH_PULL = 0.025;
 
+/**
+ * The same for the effects of a fight. They count as nearer than whatever is a
+ * little over a world unit in front of them, so that no body hides what happens
+ * in its middle or just behind it.
+ */
+export const EFFECT_DEPTH_PULL = 0.1;
+
 /** Quads of one texture that are rewritten for each frame. */
 export interface SpriteMesh {
   readonly mesh: Mesh<BufferGeometry, MeshLambertMaterial>;
@@ -32,7 +39,8 @@ export interface SpriteMesh {
 
 /**
  * Creates a mesh with room for a number of quads, of which none are drawn yet.
- * A mesh created without a texture needs one before it is first drawn.
+ * A mesh created without a texture needs one before it is first drawn. depthPull
+ * is how much nearer the camera than they are the pictures count as.
  *
  * The pictures of one character must stand at its feet, without a place or a turn
  * of their own: three.js then finds them as far from the camera as the character
@@ -42,6 +50,7 @@ export interface SpriteMesh {
 export function createSpriteMesh(
   quads: number,
   texture: Texture | null = null,
+  depthPull = DEPTH_PULL,
 ): SpriteMesh {
   const vertices = createSpriteVertices(quads);
   const written = [
@@ -66,7 +75,7 @@ export function createSpriteMesh(
   // leaves out what lies outside the screen.
   const bounds = new Sphere(new Vector3(), 0);
   geometry.boundingSphere = bounds;
-  const material = createMaterial(texture);
+  const material = createMaterial(texture, depthPull);
 
   return {
     mesh: new Mesh(geometry, material),
@@ -108,7 +117,10 @@ function quadIndices(quads: number): number[] {
  * Lit and fogged like the ground. It is tested against the depth of the props
  * but writes none itself, so its soft edges blend with whatever is behind.
  */
-function createMaterial(texture: Texture | null): MeshLambertMaterial {
+function createMaterial(
+  texture: Texture | null,
+  depthPull: number,
+): MeshLambertMaterial {
   const material = new MeshLambertMaterial({
     map: texture,
     side: FrontSide,
@@ -117,18 +129,20 @@ function createMaterial(texture: Texture | null): MeshLambertMaterial {
     depthWrite: false,
     fog: true,
   });
-  // three.js shares one program between all materials with this same function.
-  material.onBeforeCompile = pullNearer;
+  material.onBeforeCompile = (shader) => pullNearer(shader, depthPull);
+  // three.js shares one program between all materials with the same key. By
+  // default that is the text of the function, which leaves out the depth pull.
+  material.customProgramCacheKey = () => `pulled nearer by ${depthPull}`;
   return material;
 }
 
-function pullNearer(shader: { vertexShader: string }): void {
+function pullNearer(shader: { vertexShader: string }, depthPull: number): void {
   shader.vertexShader = insertAfter(
     shader.vertexShader,
     "#include <project_vertex>",
     // Moving a point straight toward the camera leaves its place on the screen.
     `gl_Position = projectionMatrix *
-      vec4( mvPosition.xyz * ${1 - DEPTH_PULL}, 1.0 );`,
+      vec4( mvPosition.xyz * ${1 - depthPull}, 1.0 );`,
   );
 }
 

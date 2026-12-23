@@ -48,23 +48,23 @@ export function createStickerPickerView({
   onClose,
 }: StickerPickerViewOptions): StickerPickerView {
   const close = createClickButton(
-    "stickers-close",
+    "sticker-picker-close",
     onClose,
     createSpan("dialogue-icon dialogue-cross"),
   );
   close.setAttribute("aria-label", t("ui.wall.close"));
 
-  const list = createPart("stickers-choices");
+  const list = createPart("sticker-picker-choices");
   const panel = createPart(
-    "stickers-panel panel",
+    "sticker-picker-panel panel",
     createPart(
-      "stickers-header",
-      createSpan("stickers-title", t("ui.wall.title")),
+      "sticker-picker-header",
+      createSpan("sticker-picker-title", t("ui.wall.title")),
       close,
     ),
     list,
   );
-  const element = createPart("stickers", panel);
+  const element = createPart("sticker-picker", panel);
 
   // Not when the finger goes down: its click would press what is under the
   // screen, such as a button of the HUD.
@@ -79,10 +79,10 @@ export function createStickerPickerView({
     { id, name, unlocked }: StickerChoice,
     isCurrent: boolean,
   ): HTMLButtonElement {
-    const picture = createPicture("stickers-picture");
+    const picture = createPicture("sticker-picker-picture");
     picture.src = url(`sprites/stickers/${id}.png`);
     const button = createClickButton(
-      "stickers-choice",
+      "sticker-picker-choice",
       () => onPick(id),
       picture,
     );
@@ -96,7 +96,7 @@ export function createStickerPickerView({
     const picture = createPicture("");
     picture.src = iconUrl(url, "sticker");
     return createClickButton(
-      "stickers-take-down",
+      "sticker-picker-take-down",
       () => onPick(""),
       picture,
       createSpan("dialogue-icon dialogue-cross"),
