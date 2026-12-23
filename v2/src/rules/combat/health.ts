@@ -7,15 +7,20 @@ export const MAX_PETALS = 5;
 /** How long a critter cannot be hurt again after a hit, in seconds. */
 export const INVULNERABLE_SECONDS = 1;
 
+/** The game time in seconds since the adventure began. */
+export type Clock = () => number;
+
 /**
- * Absorbs the rounding of clock times, so that the invulnerability ends on
- * time: two times that are sixty ticks of 1/60 s apart can differ by a hair
+ * Absorbs the rounding of clock times, so that everything timed ends on its
+ * tick: two times that are sixty ticks of 1/60 s apart can differ by a hair
  * under 1.
  */
 const CLOCK_SLACK = 1e-9;
 
-/** The game time in seconds since the adventure began. */
-export type Clock = () => number;
+/** Whether the clock time now has come to time, both in seconds. */
+export function reached(now: number, time: number): boolean {
+  return now >= time - CLOCK_SLACK;
+}
 
 /**
  * The critter's petals, the second after a hit in which nothing can hurt it,
@@ -47,7 +52,7 @@ export class Health {
   invulnerable(): boolean {
     return (
       this.lastHit !== undefined &&
-      this.clock() - this.lastHit < INVULNERABLE_SECONDS - CLOCK_SLACK
+      !reached(this.clock(), this.lastHit + INVULNERABLE_SECONDS)
     );
   }
 
