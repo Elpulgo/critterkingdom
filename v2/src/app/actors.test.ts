@@ -802,6 +802,10 @@ it.each([
 
   expect(actors.board.potStanding(POT)).toBe(false);
   expect(actors.tapTargets).toEqual([]);
+  // Nothing is left in front of the fox to act on.
+  expect(actors.player.swinging()).toBe(false);
+  run(actors, 1, PAW);
+  expect(actors.player.swinging()).toBe(true);
 });
 
 it("talks on paw to a villager in front of the fox, even with a block nearer", () => {
