@@ -10,16 +10,23 @@ import {
   type ItemSprites,
 } from "../render/world/itemSprites";
 import { createMapScene } from "../render/world/mapScene";
+import {
+  createWallStickers,
+  type WallStickers,
+} from "../render/world/wallStickers";
 import type { Drop } from "../rules/combat/drops";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
 import type { Critter } from "../rules/save/save";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { villagersWithDialogue } from "./talkContent";
 
+/** Where the drawings of the stickers are, each as <id>.png. */
+const STICKER_FOLDER = "sprites/stickers";
+
 /** One map with everything that is drawn on it. */
 export interface Stage {
   readonly map: GameMap;
-  /** The world of the map, with the models and the item sprites in it. */
+  /** The world of the map, with the models, the items and the stickers in it. */
   readonly scene: Scene;
   /**
    * Everybody on the map, in the order that createActors has them: the
@@ -27,6 +34,7 @@ export interface Stage {
    */
   readonly models: readonly CharacterModel[];
   readonly itemSprites: ItemSprites;
+  readonly wallStickers: WallStickers;
   /**
    * Shows exactly the pots for whose object id stands is true. Returns whether a
    * pot went away, in which case the shadows must be drawn again.
@@ -41,10 +49,10 @@ export interface Stage {
 
 /**
  * Loads the map with this name and builds what it is drawn with, with the
- * player's critter and with pictures for what the pots can leave. Rejects when a
- * file cannot be loaded and, naming the villager, when the map has one without a
- * model. A villager without a dialogue and a prop without a model only give a
- * warning in the console.
+ * player's critter and with pictures for what the pots can leave and for what can
+ * hang on its wall slots. Rejects when a file cannot be loaded and, naming the
+ * villager, when the map has one without a model. A villager without a dialogue
+ * and a prop without a model only give a warning in the console.
  */
 export async function loadStage(
   loader: AssetLoader<Texture, unknown>,
@@ -56,9 +64,10 @@ export async function loadStage(
   const map = parseMap((await loader.loadMap(mapName)).map);
   const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
   const { description, coat } = describePlayer(critter);
-  const [rig, itemSprites] = await Promise.all([
+  const [rig, itemSprites, wallStickers] = await Promise.all([
     loader.loadJson(`data/rigs/${description.id}.json`),
     createItemSprites(map, itemCatalog, loader.loadImage, potDrops),
+    createWallStickers(map, stickerIds(loader), loader.loadImage),
   ]);
 
   const models = [
@@ -68,7 +77,7 @@ export async function loadStage(
   const mapScene = createMapScene(map);
   const { scene, unknown } = mapScene;
   models.forEach(({ object }) => scene.add(object));
-  scene.add(itemSprites.object);
+  scene.add(itemSprites.object, wallStickers.object);
 
   warnAboutSilentVillagers(loader, map);
   if (unknown.length > 0) {
@@ -80,13 +89,22 @@ export async function loadStage(
     scene,
     models,
     itemSprites,
+    wallStickers,
     showPots: (stands) => mapScene.showPots(stands),
     dispose() {
       models.forEach((model) => model.dispose());
       itemSprites.dispose();
+      wallStickers.dispose();
       mapScene.dispose();
     },
   };
+}
+
+/** The ids of every sticker that has a drawing. */
+function stickerIds(loader: AssetLoader<unknown, unknown>): string[] {
+  return loader
+    .list(STICKER_FOLDER)
+    .map((path) => path.slice(STICKER_FOLDER.length + 1, -".png".length));
 }
 
 /** Warns once for each villager on the map who has no dialogue file. */

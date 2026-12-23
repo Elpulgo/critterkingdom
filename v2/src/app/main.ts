@@ -60,7 +60,7 @@ import { pickAt } from "./pick";
 import { createAgePreset } from "./preset";
 import { openStore } from "./save/localStorageStore";
 import type { Place } from "./save/saving";
-import { sessionItems } from "./sessionItems";
+import { sessionItems, sessionStickers } from "./sessionItems";
 import {
   readMapOverride,
   readPreferenceOverrides,
@@ -358,6 +358,8 @@ interface Visit {
   readonly mapName: string;
   readonly stage: Stage;
   readonly items: ActorItems;
+  /** Which sticker is on the wall slot with this object id. */
+  readonly stickerOn: (objectId: number) => string | undefined;
   readonly actors: Actors;
   /** Fits the window, and looks at the critter from the start. */
   readonly followCamera: FollowCamera;
@@ -420,7 +422,16 @@ function playGame({
         )?.pos,
       itemShown: (_map, spawn) => items.shown(spawn),
     };
-    return { mapName, stage, items, actors, followCamera, atlas, here };
+    return {
+      mapName,
+      stage,
+      items,
+      stickerOn: sessionStickers(session, mapName),
+      actors,
+      followCamera,
+      atlas,
+      here,
+    };
   }
 
   /** The map that the critter is on now. */
@@ -644,7 +655,7 @@ function playGame({
   /** How far the animations must still advance in the next frame. */
   let undrawnSeconds = 0;
   function draw() {
-    const { stage, items, actors, followCamera } = visit;
+    const { stage, items, stickerOn, actors, followCamera } = visit;
     // Placed first, because the bubble and the arrow show where the camera sees
     // them now.
     followCamera.apply(drawnAlpha);
@@ -657,6 +668,7 @@ function playGame({
       }),
     );
     stage.itemSprites.update(items.shown, actors.leftByPot, undrawnSeconds);
+    stage.wallStickers.update(stickerOn);
     undrawnSeconds = 0;
     if (stage.showPots(actors.potStands)) {
       renderer.renderShadowsNextFrame();

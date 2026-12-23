@@ -36,3 +36,14 @@ export function sessionItems(session: Session, map: string): ActorItems {
     },
   };
 }
+
+/**
+ * Which sticker the session has on a wall slot of the map with this name, by the
+ * object id of the slot; undefined for an empty one.
+ */
+export function sessionStickers(
+  session: Session,
+  map: string,
+): (objectId: number) => string | undefined {
+  return (objectId) => session.decoration({ map, objectId });
+}
