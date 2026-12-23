@@ -210,9 +210,10 @@ Every device works at any time. When several are used in the same tick:
 
 With the joystick on, in the [preferences](#preferences) or with `?pad` in the URL, a
 finger that lands on the left half of the screen steers instead of tapping. A
-joystick shows where it landed, and the critter walks once the finger has slid 16 CSS pixels from there. A second finger on the left half
-does nothing, and the right half still takes taps. What a finger does is decided
-where it lands and stays so until it lifts.
+joystick shows where it landed, and the critter walks once the finger has slid 16
+CSS pixels from there. A second finger on the left half does nothing, and the right
+half still takes taps. What a finger does is decided where it lands and stays so until
+it lifts.
 
 ### Where the code is
 
