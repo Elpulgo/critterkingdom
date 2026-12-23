@@ -21,6 +21,7 @@ export interface Session extends TalkState {
   /**
    * Starts the quest as TalkState says. If its first step counts held items, it
    * starts with those the player holds, and the listeners hear of that move.
+   * The start is a save point, before the one of that move.
    */
   startQuest(id: string): void;
   /**
@@ -29,6 +30,24 @@ export interface Session extends TalkState {
    * before and for an item that the catalog does not know.
    */
   collect(key: ItemKey, itemId: string): void;
+  /**
+   * Picks up an item that an enemy or a pot left on the ground. It counts as a
+   * map item does, but no map item is remembered as picked. Throws, and changes
+   * nothing, for an item that the catalog does not know.
+   */
+  collectDrop(itemId: string): void;
+  /**
+   * Hands the player one of an item that comes from no map, such as a boss's
+   * reward. An active collect step for it counts it, and then it is a save
+   * point. Throws, and changes nothing, for an item that the catalog does not
+   * know.
+   */
+  give(itemId: string): void;
+  /**
+   * Takes one of the item from the player. Returns false, and changes nothing,
+   * when the player holds none. It is no save point.
+   */
+  spend(itemId: string): boolean;
   /**
    * Whether the map item belongs in the world: it was not picked up, and the
    * quest it belongs to, "" for none, is active.
@@ -43,16 +62,38 @@ export interface Session extends TalkState {
   talkTo(npc: string): void;
   /** The player enters the area with this id. */
   enterArea(id: string): void;
+  /**
+   * The player calms one grumpy of this kind. Only a defeat step that is the
+   * current one counts it; nothing else remembers it.
+   */
+  defeatEnemy(enemyId: string): void;
+  /**
+   * The player clears the room of grumpies. Only a clear step that is the
+   * current one counts it; nothing else remembers it.
+   */
+  clearRoom(roomId: string): void;
   /** Where every quest stands, in definition order. */
   questEntries(): Entry[];
   /** The ids of the unlocked stickers, in the order they were unlocked. */
   stickers(): string[];
+  /**
+   * Unlocks the sticker. Returns whether it is new; only then it is a save
+   * point.
+   */
+  unlockSticker(id: string): boolean;
   /**
    * Has listener told about every move of a quest from now on, after the
    * listeners added before it. When it hears that a quest is completed, the
    * player already has the reward.
    */
   onChange(listener: (change: Change) => void): void;
+  /**
+   * Has listener called at every save point from now on, after the listeners
+   * added before it. The save points are every move of a quest, after the
+   * onChange listeners heard of it, and what the methods above name as one.
+   * What happened is in place by then, so a save taken in listener holds it.
+   */
+  onSavePoint(listener: () => void): void;
 }
 
 /**
@@ -71,11 +112,31 @@ export function createSession(
   const picked = new Set<string>();
   const stickers = new Set<string>();
   const listeners: ((change: Change) => void)[] = [];
+  const saveListeners: (() => void)[] = [];
 
   const itemCount = (id: string) => items.get(id) ?? 0;
 
   function addItem(id: string): void {
     items.set(id, itemCount(id) + 1);
+  }
+
+  /** Throws for an item the catalog does not know; what names it in the error. */
+  function requireKnown(itemId: string, what: string): void {
+    if (!catalog.item(itemId)) {
+      throw new Error(`${what}: unknown item`);
+    }
+  }
+
+  /** The player gets one of the item, and the active collect steps count it. */
+  function pickUp(itemId: string): void {
+    addItem(itemId);
+    report(log.handle({ kind: "item_collected", id: itemId }));
+  }
+
+  function savePoint(): void {
+    for (const listener of saveListeners) {
+      listener();
+    }
   }
 
   function giveReward({ item, sticker }: Reward): void {
@@ -97,6 +158,7 @@ export function createSession(
       for (const listener of listeners) {
         listener(change);
       }
+      savePoint();
     }
   }
 
@@ -124,24 +186,37 @@ export function createSession(
     questStep: (id) => log.progress(id)?.step,
     canStart: (id) => log.canStart(id),
     startQuest(id) {
-      report(log.startHolding(id, itemCount));
+      const changes = log.startHolding(id, itemCount);
+      savePoint();
+      report(changes);
     },
     companion: () => initial.companion,
     itemCount,
     collect(key, itemId) {
-      const refuse = (reason: string) =>
-        new Error(
-          `item "${itemId}" from map "${key.map}" object ${key.objectId}: ${reason}`,
-        );
+      const what = `item "${itemId}" from map "${key.map}" object ${key.objectId}`;
       if (picked.has(idOf(key))) {
-        throw refuse("already picked up");
+        throw new Error(`${what}: already picked up`);
       }
-      if (!catalog.item(itemId)) {
-        throw refuse("unknown item");
-      }
-      addItem(itemId);
+      requireKnown(itemId, what);
       picked.add(idOf(key));
-      report(log.handle({ kind: "item_collected", id: itemId }));
+      pickUp(itemId);
+    },
+    collectDrop(itemId) {
+      requireKnown(itemId, `dropped item "${itemId}"`);
+      pickUp(itemId);
+    },
+    give(itemId) {
+      requireKnown(itemId, `given item "${itemId}"`);
+      pickUp(itemId);
+      savePoint();
+    },
+    spend(itemId) {
+      const held = itemCount(itemId);
+      if (held < 1) {
+        return false;
+      }
+      items.set(itemId, held - 1);
+      return true;
     },
     itemShown: (key, questId) =>
       !picked.has(idOf(key)) &&
@@ -162,10 +237,27 @@ export function createSession(
     enterArea(id) {
       report(log.handle({ kind: "entered_area", id }));
     },
+    defeatEnemy(enemyId) {
+      report(log.handle({ kind: "enemy_defeated", id: enemyId }));
+    },
+    clearRoom(roomId) {
+      report(log.handle({ kind: "room_cleared", id: roomId }));
+    },
     questEntries: () => log.entries(),
     stickers: () => [...stickers],
+    unlockSticker(id) {
+      if (stickers.has(id)) {
+        return false;
+      }
+      stickers.add(id);
+      savePoint();
+      return true;
+    },
     onChange(listener) {
       listeners.push(listener);
+    },
+    onSavePoint(listener) {
+      saveListeners.push(listener);
     },
   };
 }

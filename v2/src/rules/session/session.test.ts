@@ -54,6 +54,14 @@ const fireflyLight = {
   ],
 };
 
+const slimeHunt = {
+  id: "slime_hunt",
+  steps: [
+    { type: "defeat", enemy: "sulky_slime", count: 3 },
+    { type: "talk", npc: "baker_badger" },
+  ],
+};
+
 /** A session over the quests, and the changes its listener has heard. */
 function play(
   quests: object | object[],
@@ -331,5 +339,196 @@ describe("enterArea", () => {
 
     session.enterArea("meadow");
     expect(session.questStep("missing_hat")).toBe(1);
+  });
+});
+
+describe("save points", () => {
+  it("come after every quest start, quest change, given item and new sticker", () => {
+    const hatHunt = {
+      ...missingHat,
+      steps: [{ type: "goto", target: "meadow" }, ...missingHat.steps],
+    };
+    const meadowWalk = {
+      id: "meadow_walk",
+      steps: [{ type: "goto", target: "meadow" }],
+    };
+    const { session, changes } = play([hatHunt, meadowWalk, sleepyTree]);
+    // What a save taken at each save point would hold, and how many changes
+    // the onChange listeners had heard by then.
+    const saves: object[] = [];
+    session.onSavePoint(() =>
+      saves.push({
+        heard: changes.length,
+        quests: session
+          .questEntries()
+          .map(({ status, step, count }) => `${status} ${step}:${count}`),
+        seeds: session.itemCount("glow_seed"),
+        stickers: session.stickers(),
+      }),
+    );
+    const savesOf = (action: () => void) => {
+      saves.length = 0;
+      changes.length = 0;
+      action();
+      return [...saves];
+    };
+
+    const idle = "not_started 0:0";
+    let now = { seeds: 0, stickers: [] as string[] };
+    expect(savesOf(() => session.startQuest("missing_hat"))).toEqual([
+      { ...now, heard: 0, quests: ["active 0:0", idle, idle] },
+    ]);
+    expect(savesOf(() => session.startQuest("meadow_walk"))).toEqual([
+      { ...now, heard: 0, quests: ["active 0:0", "active 0:0", idle] },
+    ]);
+
+    // One arrival moves two quests.
+    let quests = ["active 1:0", "done 0:1", idle];
+    expect(savesOf(() => session.enterArea("meadow"))).toEqual([
+      { ...now, heard: 1, quests },
+      { ...now, heard: 2, quests },
+    ]);
+
+    // No quest is waiting for the seed.
+    now = { ...now, seeds: 1 };
+    expect(savesOf(() => session.give("glow_seed"))).toEqual([
+      { ...now, heard: 0, quests },
+    ]);
+
+    // The start is one save point, and counting the held seed another.
+    quests = ["active 1:0", "done 0:1", "active 0:1"];
+    expect(savesOf(() => session.startQuest("sleepy_tree"))).toEqual([
+      { ...now, heard: 0, quests },
+      { ...now, heard: 1, quests },
+    ]);
+
+    // The reward's sticker is in place, and is no save point of its own.
+    quests = ["done 1:1", "done 0:1", "active 0:1"];
+    now = { ...now, stickers: ["hat_hero"] };
+    expect(savesOf(() => session.collect(inMeadow(9), "grandmas_hat"))).toEqual(
+      [{ ...now, heard: 1, quests }],
+    );
+
+    now = { ...now, stickers: ["hat_hero", "frog"] };
+    expect(
+      savesOf(() => expect(session.unlockSticker("frog")).toBe(true)),
+    ).toEqual([{ ...now, heard: 0, quests }]);
+  });
+
+  it("do not come when nothing worth saving happened", () => {
+    const { session } = play(missingHat);
+    session.startQuest("missing_hat");
+    session.unlockSticker("frog");
+    let saves = 0;
+    session.onSavePoint(() => saves++);
+
+    expect(session.unlockSticker("frog")).toBe(false);
+    expect(() => session.startQuest("missing_hat")).toThrow("already active");
+    session.collect(inMeadow(4), "berry");
+    session.talkTo("baker_badger");
+
+    expect(saves).toBe(0);
+    expect(session.stickers()).toEqual(["frog"]);
+  });
+});
+
+describe("collectDrop and give", () => {
+  it.each(["collectDrop", "give"] as const)(
+    "%s counts towards the active collect step, and the player holds the item",
+    (method) => {
+      const { session, changes } = play(berryPie);
+      session.startQuest("berry_pie");
+
+      session[method]("berry");
+
+      expect(changes).toEqual([
+        { quest: "berry_pie", kind: "progressed", step: 0, count: 1, need: 5 },
+      ]);
+      expect(session.itemCount("berry")).toBe(1);
+    },
+  );
+
+  it.each(["collectDrop", "give"] as const)(
+    "%s refuses an item the catalog does not know and changes nothing",
+    (method) => {
+      // Waits for the unknown item, so counting it would show.
+      const { session, changes } = play({
+        id: "acorn_pie",
+        steps: [{ type: "collect", item: "acorn", count: 5 }],
+      });
+      session.startQuest("acorn_pie");
+      let saves = 0;
+      session.onSavePoint(() => saves++);
+
+      expect(() => session[method]("acorn")).toThrow('"acorn": unknown item');
+
+      expect(changes).toEqual([]);
+      expect(saves).toBe(0);
+      expect(session.itemCount("acorn")).toBe(0);
+    },
+  );
+});
+
+describe("spend", () => {
+  it("takes one held item, and nothing when the player holds none", () => {
+    const { session } = play([], { items: { cookie: 2 } });
+    let saves = 0;
+    session.onSavePoint(() => saves++);
+
+    expect(session.spend("cookie")).toBe(true);
+    expect(session.itemCount("cookie")).toBe(1);
+
+    expect(session.spend("berry")).toBe(false);
+    expect(session.spend("pinecone")).toBe(false);
+    expect(session.itemCount("berry")).toBe(0);
+    expect(session.itemCount("pinecone")).toBe(0);
+    expect(session.itemCount("cookie")).toBe(1);
+    expect(saves).toBe(0);
+  });
+});
+
+describe("defeatEnemy", () => {
+  it("counts only the named enemy, and only while the quest is active", () => {
+    const { session, changes } = play(slimeHunt);
+
+    session.defeatEnemy("sulky_slime");
+    session.startQuest("slime_hunt");
+    session.defeatEnemy("grumpy_mushroom");
+    expect(changes).toEqual([]);
+
+    session.defeatEnemy("sulky_slime");
+    session.defeatEnemy("sulky_slime");
+    session.defeatEnemy("sulky_slime");
+    const quest = "slime_hunt";
+    expect(changes).toEqual([
+      { quest, kind: "progressed", step: 0, count: 1, need: 3 },
+      { quest, kind: "progressed", step: 0, count: 2, need: 3 },
+      { quest, kind: "step_advanced", step: 1, count: 0, need: 1 },
+    ]);
+
+    session.talkTo("baker_badger");
+    expect(session.questStatus("slime_hunt")).toBe("done");
+    changes.length = 0;
+    session.defeatEnemy("sulky_slime");
+    expect(changes).toEqual([]);
+  });
+});
+
+describe("clearRoom", () => {
+  it("moves a quest on when the room it names is cleared, not another", () => {
+    const { session, changes } = play({
+      id: "cellar_sweep",
+      steps: [
+        { type: "clear", room: "cellar" },
+        { type: "talk", npc: "baker_badger" },
+      ],
+    });
+    session.startQuest("cellar_sweep");
+
+    session.clearRoom("attic");
+    expect(changes).toEqual([]);
+
+    session.clearRoom("cellar");
+    expect(session.questStep("cellar_sweep")).toBe(1);
   });
 });
