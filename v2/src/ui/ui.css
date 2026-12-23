@@ -187,11 +187,12 @@
 
 /*
  * What fills the screens layer. A tap anywhere on it counts, except on the start
- * screen and the title, where only the buttons do, and on the panel of the
- * backpack and the settings.
+ * screen, the title and the preset picker, where only the buttons do, and on the
+ * panel of the backpack and the settings.
  */
 .start,
 .title,
+.preset,
 .dialogue,
 .celebration,
 .backpack,
@@ -210,6 +211,7 @@
 }
 
 .title img,
+.preset img,
 .dialogue img,
 .celebration img,
 .backpack img,
@@ -343,7 +345,8 @@
 /* Dims the world, also beside the notch that the overlay keeps clear of. */
 .celebration::before,
 .backpack::before,
-.settings::before {
+.settings::before,
+.preset::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -475,16 +478,21 @@
   }
 }
 
-/* The backpack and the settings: a panel that is never higher than the screen. */
+/*
+ * The backpack, the settings and the preset picker: a panel that is never higher
+ * than the screen.
+ */
 .backpack,
-.settings {
+.settings,
+.preset {
   display: flex;
   justify-content: center;
   align-items: center;
 }
 
 .backpack-panel,
-.settings-panel {
+.settings-panel,
+.preset-panel {
   /* Above the dimmed world. */
   position: relative;
   display: flex;
@@ -579,7 +587,8 @@
 .backpack-tile:focus-visible,
 .title-choice:focus-visible,
 .settings-switch:focus-visible,
-.settings-choice:focus-visible {
+.settings-choice:focus-visible,
+.preset-choice:focus-visible {
   outline: 4px solid var(--color-deep-water-blue);
   /* Inside the tile, where the scrolling list does not cut it off. */
   outline-offset: -4px;
@@ -740,6 +749,58 @@
 .settings-choices {
   display: flex;
   gap: 8px;
+}
+
+/* Who is playing: two big buttons side by side, with the sizes of v1. */
+.preset-panel {
+  max-width: 520px;
+}
+
+.preset-title {
+  flex: none;
+  font-size: clamp(24px, 6vw, 32px);
+  font-weight: 700;
+  line-height: 48px;
+  text-align: center;
+}
+
+.preset-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  /* Scrolls under the question on a lower screen. */
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.preset-choice {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 160px;
+}
+
+.preset-stars {
+  display: flex;
+  justify-content: center;
+}
+
+.preset-star {
+  width: clamp(48px, 16vw, 80px);
+  height: clamp(48px, 16vw, 80px);
+}
+
+.preset-name {
+  /* Reaches over the border, so that "upptäckare" fits on a narrow phone. */
+  margin: 0 -10px;
+  font-size: clamp(18px, 5vw, 28px);
+  font-weight: 700;
+  line-height: 1.15;
 }
 
 /*

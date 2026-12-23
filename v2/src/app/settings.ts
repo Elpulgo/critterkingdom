@@ -16,6 +16,11 @@ export interface Settings {
    * when the URL does not say.
    */
   guideArrow?: boolean;
+  /**
+   * The age preset to play on, which can be one the game does not have; absent
+   * when the URL gives none.
+   */
+  preset?: string;
   /** The language to start in; absent when the URL names none the game has. */
   lang?: Lang;
   /** False when the game should start without the title screen. */
@@ -30,6 +35,7 @@ const HIGHEST_MAX_PIXEL_RATIO = 3;
  * ratio at 2, `?debug` turns the debug overlay on (`?debug=0` does not), and
  * `?pad` turns the joystick on in the same way. `?arrow` turns the guide arrow
  * on and `?arrow=0` turns it off. `?demo=walk` makes the critter walk a loop.
+ * `?preset=explorer` and `?preset=little-explorer` choose the age preset.
  * `?lang=sv` and `?lang=en` choose the language. `?title=0` skips the title.
  */
 export function readSettings(search: string): Settings {
@@ -43,6 +49,7 @@ export function readSettings(search: string): Settings {
     demoWalk: params.get("demo") === "walk",
     touchPad,
     guideArrow: params.has("arrow") ? isOn(params, "arrow") : undefined,
+    preset: params.get("preset") || undefined,
     lang: isLang(lang) ? lang : undefined,
     title: params.get("title") !== "0",
   };

@@ -32,6 +32,7 @@ import { createFadeView } from "../ui/fadeView";
 import { createHud } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
+import { createPresetPickerView } from "../ui/presetPickerView";
 import { createScreens } from "../ui/screens";
 import { createSettingsView } from "../ui/settingsView";
 import { createStartScreen } from "../ui/startScreen";
@@ -56,6 +57,7 @@ import { loadItemCatalog } from "./itemCatalog";
 import { createLiveSettings, type LiveSettings } from "./liveSettings";
 import { createPauseController } from "./pause";
 import { pickAt } from "./pick";
+import { createAgePreset } from "./preset";
 import { openStore } from "./save/localStorageStore";
 import type { Place } from "./save/saving";
 import { sessionItems } from "./sessionItems";
@@ -550,6 +552,21 @@ function playGame({
     overlay.root,
   );
 
+  const agePreset = createAgePreset({
+    option: settings.preset,
+    arrow: settings.guideArrow,
+    saving,
+    liveSettings,
+    screens,
+    picker: createPresetPickerView({
+      url: loader.url,
+      t,
+      onPick: (preset) => agePreset.pick(preset),
+    }),
+  });
+  // Before the first tick, so that the world waits for the answer.
+  agePreset.start();
+
   let shownQuests: readonly TrackerRow[] = [];
   /** Brings the quest tracker up to date with the session. */
   function showQuests() {
@@ -567,7 +584,7 @@ function playGame({
    * screen is open. Call it after placing the camera.
    */
   function arrowToGoal(): Arrow | undefined {
-    if (settings.guideArrow === false || screens.isOpen()) {
+    if (!agePreset.showsArrow() || screens.isOpen()) {
       return undefined;
     }
     const { stage, actors, followCamera, atlas, here } = visit;
@@ -667,6 +684,9 @@ function playGame({
       }
       // Read on every tick, so that no press waits for a screen to close.
       const asked = input.read();
+      if (agePreset.isAsking()) {
+        return;
+      }
       // Before the talker and the celebrator: the press that closes a screen is
       // not for the world too.
       const commands = worldCommands(
