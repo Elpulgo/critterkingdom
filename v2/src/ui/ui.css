@@ -187,11 +187,12 @@
 
 /*
  * What fills the screens layer. A tap anywhere on it counts, except on the start
- * screen, where only its button does.
+ * screen and the snack choice, where only the buttons do.
  */
 .start,
 .dialogue,
-.celebration {
+.celebration,
+.snacks {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
@@ -206,7 +207,8 @@
 }
 
 .dialogue img,
-.celebration img {
+.celebration img,
+.snacks img {
   /* A long press or a drag is on the screen, not on a picture to save. */
   pointer-events: none;
 }
@@ -333,7 +335,8 @@
 }
 
 /* Dims the world, also beside the notch that the overlay keeps clear of. */
-.celebration::before {
+.celebration::before,
+.snacks::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -463,4 +466,71 @@
   to {
     rotate: 1turn;
   }
+}
+
+/* The snack choice, with v1's sizes for the name and the dots of the tries. */
+.snacks {
+  display: grid;
+  place-items: center;
+}
+
+.snacks-panel {
+  /* Above the dimmed world. */
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.snacks-name {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.snacks-tries {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 5px 0 12px;
+}
+
+.snacks-try {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-leaf-green);
+}
+
+.snacks-try-used {
+  border: 2px solid var(--color-warm-taupe);
+  background: none;
+}
+
+.snacks-choices {
+  display: flex;
+  gap: 8px;
+}
+
+.snacks-choice {
+  /* As wide as each other, also on a narrow phone. */
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.snacks-choice span {
+  /* Lets the name reach over the button's border on a narrow phone. */
+  margin: 0 -10px;
+  overflow-wrap: normal;
+}
+
+.snacks-icon {
+  width: 48px;
+  height: 48px;
 }
