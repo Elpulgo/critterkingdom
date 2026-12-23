@@ -4,6 +4,14 @@ export const START_PETALS = 3;
 /** The most petals a critter can ever grow to hold. */
 export const MAX_PETALS = 5;
 
+/** The item that gives a critter that holds it room for one more petal. */
+export const BIG_PETAL = "big_petal";
+
+/** The petal maximum of a critter that holds this many Big Petals. */
+export function petalMaximum(bigPetals: number): number {
+  return Math.min(MAX_PETALS, START_PETALS + bigPetals);
+}
+
 /** How long a critter cannot be hurt again after a hit, in seconds. */
 export const INVULNERABLE_SECONDS = 1;
 

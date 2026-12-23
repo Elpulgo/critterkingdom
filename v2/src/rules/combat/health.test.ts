@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { TICKS_PER_SECOND } from "../tick";
-import { Health } from "./health";
+import { Health, petalMaximum } from "./health";
 
 /** The game time in seconds that the health reads; each test moves it on. */
 let now: number;
@@ -38,6 +38,17 @@ describe("petals", () => {
     health.heal(10);
     expect(health.petals()).toBe(5);
   });
+
+  it.each([
+    { bigPetals: 0, maximum: 3 },
+    { bigPetals: 1, maximum: 4 },
+    { bigPetals: 3, maximum: 5 },
+  ])(
+    "are at most $maximum for a critter that holds $bigPetals Big Petals",
+    ({ bigPetals, maximum }) => {
+      expect(petalMaximum(bigPetals)).toBe(maximum);
+    },
+  );
 });
 
 describe("invulnerability", () => {
