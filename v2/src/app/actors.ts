@@ -1,18 +1,16 @@
-import { feetBox } from "../rules/entity/body";
 import type { Facing } from "../rules/entity/facing";
 import { PICKUP_REACH, pickInteractable } from "../rules/entity/interact";
 import { Npc } from "../rules/entity/npc";
 import { Player } from "../rules/entity/player";
-import { type Rect, Vec } from "../rules/geom/geom";
+import { Vec } from "../rules/geom/geom";
 import type { Commands, TapTarget } from "../rules/input/commands";
 import type { Rng } from "../rules/random";
-import { cellRange, type Grid } from "../rules/world/collision";
 import type { ItemSpawn } from "../rules/world/markers";
 import { PointerWalk } from "../rules/world/pointerWalk";
 import { standNear } from "../rules/world/route";
-import { toWorld, type WorldPoint } from "../rules/world/space";
+import { onGround, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
-import { standingWalls, walkableArea } from "../rules/world/walls";
+import { canStand, standingWalls, walkableArea } from "../rules/world/walls";
 
 /** How one of the actors is drawn in a frame. */
 export interface ActorState {
@@ -267,36 +265,11 @@ export function createActors(
         const step = pos.sub(previous[i]);
         const drawn = previous[i].add(step.scale(alpha));
         return {
-          position: toWorld(drawn, heightUnder(map, drawn)),
+          position: onGround(map, drawn),
           facing,
           walking: !step.isZero(),
         };
       });
     },
   };
-}
-
-/** Whether the critter's feet box at pos is inside the area and in no wall. */
-function canStand(pos: Vec, walls: Grid, area: Rect): boolean {
-  if (!area.contains(pos)) {
-    return false;
-  }
-  const { minCol, minRow, maxCol, maxRow } = cellRange(feetBox(pos));
-  for (let row = minRow; row <= maxRow; row++) {
-    for (let col = minCol; col <= maxCol; col++) {
-      if (walls.solid(col, row)) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
-/**
- * How high the ground is under feet at pos. Feet on the line between two rows
- * stand on the upper one, because the feet box lies above them: a critter that
- * walks down against a ledge is not on top of it yet.
- */
-function heightUnder(map: GameMap, pos: Vec): number {
-  return map.heightAt(Math.floor(pos.x), Math.ceil(pos.y) - 1);
 }
