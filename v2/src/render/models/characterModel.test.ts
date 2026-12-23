@@ -47,6 +47,24 @@ function extentOf({ mesh }: CharacterModel, boneName: string) {
   return { bottom, top, size: top - bottom };
 }
 
+/** The middle of the vertices of a bone in the world. */
+function boneCenter(
+  { object, mesh }: CharacterModel,
+  boneName: string,
+): Vector3 {
+  object.updateMatrixWorld(true);
+  const bone = mesh.skeleton.bones.findIndex(({ name }) => name === boneName);
+  const { skinIndex } = mesh.geometry.attributes;
+  const box = new Box3();
+  for (let vertex = 0; vertex < skinIndex.count; vertex++) {
+    if (skinIndex.getX(vertex) === bone) {
+      const point = mesh.getVertexPosition(vertex, new Vector3());
+      box.expandByPoint(point.applyMatrix4(mesh.matrixWorld));
+    }
+  }
+  return box.getCenter(new Vector3());
+}
+
 /** How high the lowest point of a foot is above the ground, in world units. */
 function soleHeight(model: CharacterModel, foot: string): number {
   return extentOf(model, foot).bottom;
@@ -281,6 +299,24 @@ it("points overhead just above the ears, also of a fox in the air", () => {
   expect(fox.overhead().y).toBeCloseTo(y + 0.5, 6);
   // The shadow stays on the ground, just high enough not to flicker.
   expect(extentOf(fox, "ground").top).toBeCloseTo(0.01, 6);
+});
+
+it("turns its face down the map for down, and to the right for right", () => {
+  const fox = createFox();
+  /** Which way the nose is from the feet, seen from above. */
+  const noseWay = (facing: CharacterState["facing"]) => {
+    fox.update({ ...standing, position: { x: 3, y: 0, z: 2 }, facing });
+    const { x, z } = boneCenter(fox, "nose").sub(new Vector3(3, 0, 2));
+    return { x, z };
+  };
+
+  const down = noseWay("down");
+  expect(down.z).toBeGreaterThan(0.2);
+  expect(down.x).toBeCloseTo(0, 6);
+
+  const right = noseWay("right");
+  expect(right.x).toBeGreaterThan(0.2);
+  expect(right.z).toBeCloseTo(0, 6);
 });
 
 /** The names of the meshes under an object, which for a hat is its id. */

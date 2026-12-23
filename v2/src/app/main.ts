@@ -2,14 +2,14 @@ import type { Texture } from "three";
 import { createBrowserLoader } from "../assets/browserLoader";
 import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera } from "../render/followCamera";
+import {
+  type CharacterModel,
+  createCharacterModel,
+} from "../render/models/characterModel";
+import { describeCharacter } from "../render/models/roster";
 import { pointerRay } from "../render/pointerRay";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
-import {
-  type CharacterSprite,
-  createCharacterSprite,
-} from "../render/sprites/characterSprite";
-import { uprightStretch } from "../render/sprites/spriteGeometry";
 import {
   createItemSprites,
   type ItemSprites,
@@ -43,7 +43,6 @@ import { applyTheme, loadUiFont } from "../ui/theme";
 import "../ui/ui.css";
 import { createActors } from "./actors";
 import { createCelebrator } from "./celebrate";
-import { type CharacterSource, loadCharacterArt } from "./characterArt";
 import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
@@ -94,7 +93,7 @@ try {
       try {
         showMap(
           map,
-          sprites,
+          models,
           itemSprites,
           talkContent,
           itemCatalog,
@@ -116,8 +115,8 @@ try {
     storageManager: navigator.storage,
   });
   const map = await loadMap(loader, saving.start.map);
-  const [sprites, talkContent, itemCatalog] = await Promise.all([
-    loadSprites(loader, map),
+  const [models, talkContent, itemCatalog] = await Promise.all([
+    loadModels(loader, map),
     loadTalkContent(
       loader,
       map.npcs.map(({ id }) => id),
@@ -146,23 +145,20 @@ async function loadMap(
 }
 
 /**
- * Makes the sprites of everybody on the map, in the order that createActors has
- * them: the fox, then the villagers.
+ * Makes the models of everybody on the map, in the order that createActors has
+ * them: the fox, then the villagers. Rejects, naming the villager, when the map
+ * has one without a model.
  */
-function loadSprites(
+async function loadModels(
   loader: AssetLoader<Texture, unknown>,
   map: GameMap,
-): Promise<CharacterSprite[]> {
-  const sources: CharacterSource[] = [
-    { rig: "fox" },
-    ...map.npcs.map(({ id }) => ({ sprite: `npcs/${id}` })),
+): Promise<CharacterModel[]> {
+  const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
+  const rig = await loader.loadJson("data/rigs/fox.json");
+  return [
+    createCharacterModel(describeCharacter("playable", "fox"), { rig }),
+    ...villagers.map((villager) => createCharacterModel(villager)),
   ];
-  return Promise.all(
-    sources.map(async (source) => {
-      const art = await loadCharacterArt(loader, source);
-      return createCharacterSprite(art.character, art.texture, art.atlas);
-    }),
-  );
 }
 
 function showError(error: unknown) {
@@ -180,7 +176,7 @@ function showError(error: unknown) {
  */
 function showMap(
   map: GameMap,
-  sprites: readonly CharacterSprite[],
+  models: readonly CharacterModel[],
   itemSprites: ItemSprites,
   { dialogues, quests, warnings }: TalkContent,
   itemCatalog: ItemCatalog,
@@ -204,7 +200,7 @@ function showMap(
   });
   const mapScene = createMapScene(map);
   const { scene, unknown } = mapScene;
-  sprites.forEach(({ object }) => scene.add(object));
+  models.forEach(({ object }) => scene.add(object));
   scene.add(itemSprites.object);
   if (unknown.length > 0) {
     console.warn(`Props without a model are not shown: ${unknown.join(", ")}`);
@@ -272,11 +268,7 @@ function showMap(
         clientHeight,
       );
       const point = groundPoint(ray);
-      // Characters are drawn this much taller, so their tap boxes are too.
-      const stretch = uprightStretch(followCamera.camera.rotation.x);
-      return (
-        point && { point, target: pickTarget(ray, actors.tapTargets, stretch) }
-      );
+      return point && { point, target: pickTarget(ray, actors.tapTargets) };
     },
     touchPad: settings.touchPad,
     // Conversations and celebrations are played with the game's keys too, unlike
@@ -373,11 +365,11 @@ function showMap(
       return undefined;
     }
     // The fox comes before the villagers.
-    const sprite = sprites[actors.tapTargets.indexOf(target) + 1];
+    const model = models[actors.tapTargets.indexOf(target) + 1];
     const { clientWidth, clientHeight } = canvas;
     const head = screenPoint(
       followCamera.camera,
-      sprite.overhead(),
+      model.overhead(),
       clientWidth,
       clientHeight,
     );
@@ -390,18 +382,16 @@ function showMap(
   /** How far the animations must still advance in the next frame. */
   let undrawnSeconds = 0;
   function draw() {
-    // Placed first, because the sprites turn to where the camera is now.
+    // Placed first, because the bubble and the arrow show where the camera sees
+    // them now.
     followCamera.apply(drawnAlpha);
     actors.states(drawnAlpha).forEach((state, i) =>
-      sprites[i].update(
-        {
-          ...state,
-          face: "default",
-          lift: 0,
-          dtSeconds: undrawnSeconds,
-        },
-        followCamera.camera,
-      ),
+      models[i].update({
+        ...state,
+        face: "default",
+        lift: 0,
+        dtSeconds: undrawnSeconds,
+      }),
     );
     undrawnSeconds = 0;
     itemSprites.update(items.shown);
@@ -483,7 +473,7 @@ function showMap(
     // The browser can show a persisted page again, just as it was.
     if (!persisted) {
       gameLoop.stop();
-      sprites.forEach((sprite) => sprite.dispose());
+      models.forEach((model) => model.dispose());
       itemSprites.dispose();
       mapScene.dispose();
     }
