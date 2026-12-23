@@ -61,7 +61,8 @@ export interface CharacterDescription {
    * The bones by the names of the sprite's parts, and `ground` for the shadow.
    * Left is the viewer's left when the character faces down, as in the sprite.
    * There must be one for every part that the character's rig names. The `head`
-   * looks up a little, and the face shows either `eyes` or `eyes_happy`.
+   * looks up a little. The face shows either `eyes` or `eyes_happy`, either
+   * `mouth` or `mouth_happy`, and `brows` only while it is the usual one.
    */
   readonly bones: Readonly<Record<string, BoneDescription>>;
   /** For a character that has no rig. A rig takes the place of these. */
@@ -174,7 +175,7 @@ export function createCharacterModel(
     const poses = animator.pose(VIEW);
     for (const each of poses) {
       const isRoot = description.bones[each.name].parent === undefined;
-      const shown = showFace(each, face, bones.has("eyes_happy"));
+      const shown = showFace(each, face, bones);
       // What hangs on another bone rises with it.
       poseBone(bones.get(each.name)!, shown, isRoot ? lift : 0);
     }
@@ -313,18 +314,33 @@ function boneOf(
 }
 
 /**
- * The pose with the eyes of the face: the ones it does not show shrink to
- * nothing. A character without happy eyes keeps its open ones.
+ * The pose with only the parts of the face that it shows: the others shrink to
+ * nothing. A character without happy eyes or a happy mouth keeps its usual ones.
  */
-function showFace(pose: PartPose, face: Face, hasHappyEyes: boolean): PartPose {
-  const showsHappyEyes = face === "happy" && hasHappyEyes;
-  if (pose.name === (showsHappyEyes ? "eyes" : "eyes_happy")) {
+function showFace(pose: PartPose, face: Face, bones: Bones): PartPose {
+  if (!isShown(pose.name, face, bones)) {
     return { ...pose, scaleX: 0, scaleY: 0 };
   }
   // Eyes that a blink or a nap has shut already do not get any flatter.
   return pose.name === "eyes" && face === "closed"
     ? { ...pose, scaleY: Math.min(pose.scaleY, BLINK_CLOSED_SCALE_Y) }
     : pose;
+}
+
+function isShown(name: string, face: Face, bones: Bones): boolean {
+  switch (name) {
+    case "eyes":
+    case "mouth":
+      return face !== "happy" || !bones.has(`${name}_happy`);
+    case "eyes_happy":
+    case "mouth_happy":
+      return face === "happy";
+    // Only a grumpy character has them, and it furrows them on its usual face.
+    case "brows":
+      return face === "default";
+    default:
+      return true;
+  }
 }
 
 /** Moves a bone from its place at rest, and lifts it by some world pixels. */

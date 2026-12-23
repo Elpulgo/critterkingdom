@@ -5,6 +5,7 @@ import { PALETTE } from "../palette";
 import type { CharacterState } from "../sprites/characterSprite";
 import { PLAYABLE_CRITTER_TRIANGLE_BUDGET } from "./budgets";
 import { type CharacterModel, createCharacterModel } from "./characterModel";
+import { SULKY_SLIME } from "./enemies";
 import { ball, piece } from "./kit";
 import { FOX } from "./playable";
 
@@ -228,6 +229,20 @@ it("shows the happy eyes on a happy face only, and flat eyes on a closed one", (
   const usual = sizesOf("default");
   expect(usual.eyes).toBeCloseTo(openSize, 6);
   expect(usual.happyEyes).toBeCloseTo(0, 6);
+});
+
+it("takes the furrowed brows and the pout off an enemy that is happy", () => {
+  const slime = createCharacterModel(SULKY_SLIME);
+  const shownOn = (face: CharacterState["face"]) => {
+    slime.update({ ...standing, face });
+    return ["brows", "mouth", "mouth_happy"].filter(
+      (part) => extentOf(slime, part).size > 0.01,
+    );
+  };
+
+  expect(shownOn("default")).toEqual(["brows", "mouth"]);
+  expect(shownOn("happy")).toEqual(["mouth_happy"]);
+  expect(shownOn("closed")).toEqual(["mouth"]);
 });
 
 it("rejects a rig that names a part the character has no bone for", () => {

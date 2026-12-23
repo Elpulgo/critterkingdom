@@ -50,6 +50,9 @@ const SHADOW_HEIGHT = 0.01;
 /** How far a small eye turns to its side, where a small head curves away. */
 const SMALL_EYE_TURN = MathUtils.degToRad(18);
 
+/** Of the arc of a mouth of the usual size, in world units. */
+const MOUTH_RADIUS = 0.07;
+
 /** Smaller triangles have no area but for rounding, in square world units. */
 const MIN_AREA = 1e-9;
 
@@ -352,12 +355,54 @@ export function smile(
   size = 1,
   color: PaletteColor = PALETTE.cocoa,
 ): Piece {
-  const arc = new TorusGeometry(0.07, 0.018, 3, 4, Math.PI);
-  return piece(
-    "head",
-    placed(arc, at, { turn: [180, 0, 0], scale: [size, size, size] }),
-    color,
+  const arc = mouthArc(size).rotateX(Math.PI);
+  return piece("head", arc.translate(...at), color);
+}
+
+/**
+ * The mouth of a grumpy face: a pout on the bone `mouth`, and on `mouth_happy` the
+ * smile that takes its place on a happy face. The point is the middle of the pout.
+ */
+export function grumpyMouth(
+  [x, y, z]: Triple,
+  size: number,
+  color: PaletteColor,
+): Piece[] {
+  const half = (MOUTH_RADIUS * size) / 2;
+  return [
+    piece("mouth", mouthArc(size).translate(x, y - half, z), color),
+    { ...smile([x, y + half, z], size, color), bone: "mouth_happy" },
+  ];
+}
+
+/** An arc that is open below. */
+function mouthArc(size: number): BufferGeometry {
+  return new TorusGeometry(MOUTH_RADIUS, 0.018, 3, 4, Math.PI).scale(
+    size,
+    size,
+    size,
   );
+}
+
+/**
+ * The furrowed brows of a grumpy face, on the bone `brows`. The point is the
+ * middle of the one on the viewer's right. Their inner ends are the lower ones.
+ */
+export function brows(
+  [right, y, z]: Triple,
+  size: number,
+  color: PaletteColor,
+): Piece[] {
+  const radii: Triple = [0.14 * size, 0.035 * size, 0.04 * size];
+  return bothSides((_, x) => [
+    piece(
+      "brows",
+      placed(ball(0, radii, [0, 0, 0]), [x * right, y, z], {
+        turn: [0, x * 20, x * 18],
+      }),
+      color,
+    ),
+  ]);
 }
 
 /** Rosy cheeks. The point is the middle of the one on the viewer's right. */
