@@ -41,11 +41,11 @@ Run `npm run dev` in `v2/` and open these at the address it prints:
 Add `&count=30` after a `?style=` to show 30 foxes, as many as the characters we need.
 
 - **The sprite** is the fox of v1: drawings of its parts, moved in code. Unlike
-  the 3D fox, it can also change its coat and wear a hat.
+  the 3D fox, it can also wear a hat.
 - **The primitives fox** is `FOX` in [`playable.ts`](../v2/src/render/models/playable.ts):
   balls and cones in flat palette colours, with one bone per part. It has the sprite's
   proportions, and it moves by the same rig, `assets/data/rigs/fox.json`: idle, blink,
-  walk, swing, hurt and nap. It has the same faces too. The page shows only the walk.
+  walk, swing, hurt and nap. It has the same faces and coats too. The page shows only the walk, in the first coat.
 - **The Blender fox** was never made, and will not be. Its slot on the page shows only a
   text.
 
@@ -57,7 +57,7 @@ the village. Empty cells have not been measured.
 | Style              | Frame time on the tablet, 1 fox | Frame time on the tablet, 30 foxes | [Download size](#download-size) | [Triangles](#triangles-draw-calls-and-texture-memory) | [Draw calls](#triangles-draw-calls-and-texture-memory) | [Texture memory](#triangles-draw-calls-and-texture-memory) | Hours to make |
 | ------------------ | ------------------------------- | ---------------------------------- | ------------------------------- | ----------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------- | ------------- |
 | Sprite             |                                 |                                    | 47 898 bytes                    | 22                                                    | 1                                                      | 1 048 576 bytes                                            |               |
-| Primitives in code |                                 |                                    | 5 278 bytes                     | 1 492                                                 | 1                                                      | 1 024 bytes                                                |               |
+| Primitives in code |                                 |                                    | 5 394 bytes                     | 1 492                                                 | 1                                                      | 1 024 bytes                                                |               |
 
 What the numbers say so far:
 
@@ -68,8 +68,8 @@ What the numbers say so far:
 - **The primitives fox has far more triangles.** Whether 30 of them are too many for the
   tablet is what the empty cells have to tell.
 - **The primitives fox counts towards the [bundle size](../v2/README.md#bundle-size)**,
-  because it is code, and the sprite's drawings do not. 30 times 4 918 bytes, its size
-  without the rig, is about 148 kB, and only about 77 kB of that budget is left. The real
+  because it is code, and the sprite's drawings do not. 30 times 5 034 bytes, its size
+  without the rig, is about 151 kB, and only about 77 kB of that budget is left. The real
   growth will be smaller, because characters can share much of that code. Measure it again
   with the second one.
 
@@ -110,8 +110,8 @@ share is not counted.
   ```
 
 - **The primitives fox** is its rig, 360 bytes, and what it adds to the game's JavaScript,
-  4 918 bytes. For the second number, run `npm run build && npm run size`, add these lines
-  at the end of `src/app/main.ts`, and run it again. It went from 173 398 to 178 316 bytes. Take the lines out afterwards.
+  5 034 bytes. For the second number, run `npm run build && npm run size`, add these lines
+  at the end of `src/app/main.ts`, and run it again. It went from 173 398 to 178 432 bytes. Take the lines out afterwards.
 
   ```ts
   import { createCharacterModel } from "../render/models/characterModel";

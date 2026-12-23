@@ -306,7 +306,8 @@ Follow the fox in [`playable.ts`](../v2/src/render/models/playable.ts), the only
 far. Its parts come from [`kit.ts`](../v2/src/render/models/kit.ts), and
 [`characterModel.ts`](../v2/src/render/models/characterModel.ts) does steps 2 and 3:
 
-1. Build each part from primitives in one palette colour. Use the part names of the
+1. Build each part from primitives in one palette colour, or in one of the coat's two
+   (see below). Use the part names of the
    2D drawing (`body`, `head`, `ear_left`, `tail` and so on), and one bone for each
    part that moves.
 2. Merge the parts and the ground shadow into one `SkinnedMesh`, with a
@@ -317,7 +318,13 @@ far. Its parts come from [`kit.ts`](../v2/src/render/models/kit.ts), and
    the head and an ear turns only the head, because the ear hangs on it.
 
 A face shows or hides pieces: `eyes` and `eyes_happy` are two bones, and only one of
-them shows. How a 3D character changes its coat has not been worked out yet.
+them shows.
+
+A playable critter's fur takes its colours from the **coat**. In the description, give such
+a piece the colour `"fur"`, which becomes the coat's fill, or `"furDetail"`, which becomes
+its darker outline colour, as on the fox's feet. The coats are in
+[`coats.ts`](../v2/src/rules/avatar/coats.ts). All other pieces have a colour from `PALETTE`
+and keep it in every coat: the belly, the face, the inside of the ears and the markings.
 
 ### How 3D props are built
 
