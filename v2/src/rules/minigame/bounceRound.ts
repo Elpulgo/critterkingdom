@@ -97,6 +97,11 @@ export class BounceRound {
     return this.rules.sequence;
   }
 
+  /** How many flowers have been pressed right in a row; all of them once won. */
+  get progress(): number {
+    return this.rules.progress;
+  }
+
   /**
    * The flower that bounces while the sequence is shown; undefined in the
    * pauses and in the other phases.
