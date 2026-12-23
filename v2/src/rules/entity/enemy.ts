@@ -7,6 +7,7 @@ import { reached } from "../combat/health";
 import type { Clock } from "../combat/health";
 import { type Rect, Vec } from "../geom/geom";
 import { feetBox, type Walls } from "./body";
+import { type Facing, facingAlong, toward } from "./facing";
 
 /** How fast a defeated enemy runs from the critter, in world units per second. */
 export const RUN_OFF_SPEED = 3.75;
@@ -30,6 +31,11 @@ const BLOCK_SLACK = 1e-6 / WORLD_PIXELS_PER_UNIT;
 export class Enemy {
   /** Where the enemy's feet touch the ground, in world units. */
   pos: Vec;
+  /**
+   * Which way the enemy faces: it turns to the critter when its wind-up begins,
+   * and otherwise the way it goes. A new one faces down.
+   */
+  facing: Facing = "down";
   /** The solid scenery that stops the enemy; without it nothing does. */
   walls?: Walls;
   readonly def: EnemyDef;
@@ -147,10 +153,22 @@ export class Enemy {
    */
   update(target: Vec, area: Rect): void {
     if (this.goneAt !== undefined) {
-      this.move(this.runOff(target, this.goneAt), area);
+      const run = this.runOff(target, this.goneAt);
+      this.facing = toward(this.facing, run);
+      this.move(run, area);
       return;
     }
+    const before = this.phase();
     this.action = this.behaviour.step(this.pos, target);
+    const way = target.sub(this.pos);
+    if (
+      this.phase() === "telegraph" &&
+      before !== "telegraph" &&
+      !way.isZero()
+    ) {
+      this.facing = facingAlong(way);
+    }
+    this.facing = toward(this.facing, this.action.move);
     const wanted = this.action.move.len();
     const made = this.move(this.action.move, area).len();
     if (this.behaviour.blocked && made < wanted - BLOCK_SLACK) {

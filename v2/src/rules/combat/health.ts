@@ -61,6 +61,11 @@ export class Health {
     );
   }
 
+  /** Seconds since the last hit that took petals; undefined before the first. */
+  sinceHit(): number | undefined {
+    return this.lastHit === undefined ? undefined : this.clock() - this.lastHit;
+  }
+
   /** Whether the critter has lost all its petals and naps until wake. */
   napping(): boolean {
     return this.petalsLeft === 0;
