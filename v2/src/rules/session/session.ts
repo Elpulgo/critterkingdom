@@ -5,7 +5,7 @@ import type { Change, Entry } from "../quest/log";
 import { restoreQuestLog } from "../quest/state";
 import type { InitialTalkState, TalkState } from "./talkState";
 
-/** One item object of one map. */
+/** One object of one map: an item, a key door, a bramble or a wall slot. */
 export interface ItemKey {
   /** The map's name. */
   readonly map: string;
