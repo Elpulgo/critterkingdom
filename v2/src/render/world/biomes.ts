@@ -22,9 +22,9 @@ export interface BiomeLook {
 }
 
 /**
- * The look of every biome without an entry of its own. In every look the sun
- * and the hemisphere light together bring flat ground close to its own palette
- * colour: with three.js's Lambert material that takes about π of light.
+ * The look of every biome without an entry of its own. In every look by day, the
+ * sun and the hemisphere light together bring flat ground close to its own
+ * palette colour: with three.js's Lambert material that takes about π of light.
  */
 export const DEFAULT_LOOK: BiomeLook = {
   sun: { color: PALETTE.white, intensity: 2 },
@@ -61,7 +61,8 @@ export function biomeLook(biome: string): BiomeLook {
 
 /**
  * The same place at night: weaker, bluer light in front of a dark sky. Flat
- * ground keeps about a third of its light, so that a child still sees the way.
+ * ground keeps a third to a half of its light, so that a child still sees the
+ * way.
  */
 export function nightLook({ sun, hemisphere, fog }: BiomeLook): BiomeLook {
   return {
