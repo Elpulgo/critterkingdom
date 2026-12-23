@@ -5,14 +5,16 @@ in 3D for the browser: the village in 3D, one critter to play as a sprite, walki
 collision, a conversation and one quest. Its look and its frame rate on a real tablet
 decide whether the rest of the game is ported.
 
-**Nothing in this document has been measured yet.** The slice is built, but it has not
-been deployed, measured or played by children. The tables below are empty for the
-person who does that. Delete this paragraph once they are filled in.
+**The decision is "go", and it was made before anything here was measured.** The slice
+is built, but it has not been deployed, measured on the tablet or played by children.
+The tables below are still empty for the person who does that. Delete this paragraph
+once they are filled in.
 
 ## What is left to do
 
 A human has to do all of this. Issue #132 stays open until every box is ticked, also
-after the code of the slice is merged.
+after the code of the slice is merged. The measurements still matter after the "go": they
+show whether v2 keeps to its budgets as the rest of the game is ported.
 
 - [ ] Deploy v2 beside v1, as
       [Preview build](../v2/README.md#preview-build) describes
@@ -20,8 +22,8 @@ after the code of the slice is merged.
 - [ ] [Measure](#how-to-measure) v2 and v1 on it, and fill in [the numbers](#the-numbers)
 - [ ] [Playtest](#playtest) with children of 5 to 9 years
 - [ ] [Compare v2 with v1](#side-by-side-with-v1), side by side on the same tablet
-- [ ] Write down [the decision](#the-decision)
-- [ ] After a "go": freeze v1 for new features
+- [x] Write down [the decision](#the-decision)
+- [x] After a "go": freeze v1 for new features
 
 ## The two links
 
@@ -241,15 +243,15 @@ The start times, the download size and the memory are compared with v1. None of 
 "no-go" by itself, but whatever is clearly worse than in v1 has to be explained here. After
 this first measurement, also set a limit for the time to first frame.
 
-**Decision: go / no-go / change course** (not decided yet)
+**Decision: go.**
 
-| What                                      | Fill in |
-| ----------------------------------------- | ------- |
-| Date, and who decided                     |         |
-| Why, with the numbers that decided it     |         |
-| What is clearly worse than in v1, and why |         |
-| Limit for the time to first frame         |         |
-| What to change, if the course changes     |         |
+| What                                      | Fill in                                                                                                        |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Date, and who decided                     | 23 December 2026, Oscar Larsson                                                                                |
+| Why, with the numbers that decided it     | Decided on the look of the slice, before [the numbers](#the-numbers) were measured                             |
+| What is clearly worse than in v1, and why | Not known until the numbers are in                                                                             |
+| Limit for the time to first frame         | Not set until the start times are measured                                                                     |
+| What to change, if the course changes     | One change of course from the slice: the characters become 3D models, see [ART-DIRECTION.md](ART-DIRECTION.md) |
 
-**After a "go", v1 is frozen for new features.** From then on it only gets bug fixes, so
-that the two games do not drift apart.
+**v1 is frozen for new features from 23 December 2026.** From then on it only gets bug
+fixes, so that the two games do not drift apart. New features go into v2.

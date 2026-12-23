@@ -15,6 +15,11 @@ horses, three dolls and four little monsters. The critter, built from parts
 animated in code, starts in a small village, walks into a house and out to
 the meadow, talks to the villagers and swings its stick at grumpy enemies.
 
+**This Go version is frozen for new features since 23 December 2026.** It only
+gets bug fixes, and new features go into [v2](v2/README.md), the rebuild in 3D
+for the browser. [docs/V2-SLICE.md](docs/V2-SLICE.md#the-decision) has the
+decision.
+
 ## Getting started
 
 You need Go 1.25 or later and nothing else: no C compiler and no Node.
