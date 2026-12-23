@@ -7,12 +7,15 @@ import { createSession } from "./session";
 import type { ItemKey } from "./session";
 import type { InitialTalkState } from "./talkState";
 
+const hats = ["glow_hat", "leaf_crown"];
+
 const catalog = parseCatalog(
-  ["berry", "cookie", "grandmas_hat", "glow_seed", "key", "plank"].map(
+  ["berry", "cookie", "grandmas_hat", "glow_seed", "key", "plank", ...hats].map(
     (id) => ({
       id,
       name: { en: id, sv: id },
       icon: id,
+      hat: hats.includes(id),
     }),
   ),
 );
@@ -63,6 +66,17 @@ const slimeHunt = {
     { type: "talk", npc: "baker_badger" },
   ],
 };
+
+const frogFriend = {
+  id: "frog_friend",
+  steps: [
+    { type: "befriend", critter: "frog" },
+    { type: "talk", npc: "grandma_hedgehog" },
+  ],
+};
+
+/** The critter species of the shipped critters.json. */
+const shippedSpecies = ["firefly", "frog", "snail", "bird", "squirrel"];
 
 /** A session over the quests, and the changes its listener has heard. */
 function play(
@@ -665,5 +679,256 @@ describe("decorate", () => {
 
     expect(session.decoration(left)).toBeUndefined();
     expect(session.decoration(right)).toBe("frog");
+  });
+});
+
+describe("befriend", () => {
+  it("unlocks the sticker and gives its rewards the first time only", () => {
+    const { session } = play([]);
+    const saves: object[] = [];
+    session.onSavePoint(() =>
+      saves.push({
+        stickers: session.stickers(),
+        cookies: session.itemCount("cookie"),
+        weapons: session.weapons(),
+      }),
+    );
+    const befriend = () =>
+      session.befriend("grumbling_grub", ["cookie"], "sturdy_stick");
+
+    expect(befriend()).toBe(true);
+    expect(befriend()).toBe(false);
+
+    expect(saves).toEqual([
+      {
+        stickers: ["grumbling_grub"],
+        cookies: 1,
+        weapons: ["sturdy_stick"],
+      },
+    ]);
+    expect(session.stickers()).toEqual(["grumbling_grub"]);
+    expect(session.itemCount("cookie")).toBe(1);
+
+    // A critter without rewards gives its sticker alone.
+    expect(session.befriend("frog", [], "")).toBe(true);
+    expect(session.stickers()).toEqual(["grumbling_grub", "frog"]);
+    expect(session.weapons()).toEqual(["sturdy_stick"]);
+  });
+
+  it("moves a befriend step on, also for a species befriended before", () => {
+    const { session, changes } = play(frogFriend);
+    session.befriend("frog", [], "");
+    session.startQuest("frog_friend");
+    expect(changes).toEqual([]);
+
+    session.befriend("snail", [], "");
+    expect(changes).toEqual([]);
+
+    session.befriend("frog", [], "");
+
+    expect(changes).toEqual([
+      {
+        quest: "frog_friend",
+        kind: "step_advanced",
+        step: 1,
+        count: 0,
+        need: 1,
+      },
+    ]);
+  });
+
+  it("has every reward in place at each save point, and a collect step counts them", () => {
+    const { session } = play(sleepyTree);
+    session.startQuest("sleepy_tree");
+    const saves: object[] = [];
+    session.onSavePoint(() =>
+      saves.push({
+        counted: session.questEntries()[0].count,
+        stickers: session.stickers(),
+        seeds: session.itemCount("glow_seed"),
+        cookies: session.itemCount("cookie"),
+        weapons: session.weapons(),
+      }),
+    );
+
+    // The unknown acorn is skipped, and costs the player nothing else.
+    session.befriend(
+      "grumbling_grub",
+      ["acorn", "glow_seed", "cookie"],
+      "sturdy_stick",
+    );
+
+    const rewarded = {
+      counted: 1,
+      stickers: ["grumbling_grub"],
+      seeds: 1,
+      cookies: 1,
+      weapons: ["sturdy_stick"],
+    };
+    // One for the collect step's progress, one for the befriending.
+    expect(saves).toEqual([rewarded, rewarded]);
+    expect(session.itemCount("acorn")).toBe(0);
+  });
+});
+
+describe("the companion", () => {
+  it.each([
+    {
+      name: "a species not befriended yet",
+      species: shippedSpecies,
+      choose: "snail",
+      reason: 'companion "snail": not befriended',
+    },
+    {
+      name: "a befriended boss, which is no species",
+      species: shippedSpecies,
+      choose: "grumbling_grub",
+      reason: 'companion "grumbling_grub": not a critter species',
+    },
+    {
+      name: "a befriended critter while no species are set",
+      species: [],
+      choose: "bird",
+      reason: 'companion "bird": not a critter species',
+    },
+  ])("cannot be $name", ({ species, choose, reason }) => {
+    const { session } = play([], { companion: "frog" });
+    session.setSpecies(species);
+    session.unlockSticker("bird");
+    session.unlockSticker("grumbling_grub");
+
+    expect(() => session.setCompanion(choose)).toThrow(reason);
+
+    expect(session.companion()).toBe("frog");
+  });
+
+  it("is saved when it changes, not when the same one is chosen again", () => {
+    const { session } = play([]);
+    session.setSpecies(shippedSpecies);
+    session.befriend("frog", [], "");
+    session.befriend("snail", [], "");
+    // Who followed the player at each save point.
+    const saves: (string | undefined)[] = [];
+    session.onSavePoint(() => saves.push(session.companion()));
+
+    session.clearCompanion();
+    expect(saves).toEqual([]);
+
+    session.setCompanion("frog");
+    session.setCompanion("frog");
+    expect(saves).toEqual(["frog"]);
+
+    session.setCompanion("snail");
+    expect(() => session.setCompanion("squirrel")).toThrow("not befriended");
+    expect(saves).toEqual(["frog", "snail"]);
+
+    session.clearCompanion();
+    session.clearCompanion();
+    expect(saves).toEqual(["frog", "snail", undefined]);
+    expect(session.companion()).toBeUndefined();
+  });
+
+  it.each<{
+    name: string;
+    time: TimeOfDay;
+    sentHome: boolean;
+    status: string;
+  }>([
+    { name: "along at night", time: "night", sentHome: false, status: "done" },
+    { name: "along by day", time: "day", sentHome: false, status: "active" },
+    {
+      name: "sent home at night",
+      time: "night",
+      sentHome: true,
+      status: "active",
+    },
+  ])(
+    "decides a talk that needs the firefly at night: $name, the quest is $status",
+    ({ time, sentHome, status }) => {
+      const { session } = play(fireflyLight, {}, () => time);
+      session.setSpecies(shippedSpecies);
+      session.befriend("firefly", [], "");
+      session.setCompanion("firefly");
+      if (sentHome) {
+        session.clearCompanion();
+      }
+      session.startQuest("firefly_light");
+
+      session.talkTo("pip_mouse");
+
+      expect(session.questStatus("firefly_light")).toBe(status);
+    },
+  );
+});
+
+describe("grantWeapon", () => {
+  it("is one save point for a new weapon and none for an owned one", () => {
+    const { session } = play([]);
+    const saves: string[][] = [];
+    session.onSavePoint(() => saves.push(session.weapons()));
+
+    session.grantWeapon("sturdy_stick");
+    session.grantWeapon("sturdy_stick");
+
+    expect(saves).toEqual([["sturdy_stick"]]);
+    expect(session.weapons()).toEqual(["sturdy_stick"]);
+  });
+});
+
+describe("the worn hat", () => {
+  it("is saved only when it changes, and must be a hat the player holds", () => {
+    const { session } = play([], { items: { berry: 1, glow_hat: 1 } });
+    // What the critter wore at each save point.
+    const saves: (string | undefined)[] = [];
+    session.onSavePoint(() => saves.push(session.hat()));
+
+    session.takeOffHat();
+    expect(saves).toEqual([]);
+
+    session.wearHat("glow_hat");
+    session.wearHat("glow_hat");
+    expect(saves).toEqual(["glow_hat"]);
+
+    expect(() => session.wearHat("berry")).toThrow('hat "berry": not a hat');
+    expect(() => session.wearHat("leaf_crown")).toThrow(
+      'hat "leaf_crown": not held',
+    );
+    expect(session.hat()).toBe("glow_hat");
+    expect(saves).toEqual(["glow_hat"]);
+
+    session.collectDrop("leaf_crown");
+    session.wearHat("leaf_crown");
+    expect(saves).toEqual(["glow_hat", "leaf_crown"]);
+
+    session.takeOffHat();
+    session.takeOffHat();
+    expect(saves).toEqual(["glow_hat", "leaf_crown", undefined]);
+    expect(session.hat()).toBeUndefined();
+    expect(session.itemCount("leaf_crown")).toBe(1);
+  });
+
+  it("comes off when the last one of it is spent or handed over", () => {
+    const npc = "grandma_hedgehog";
+    const { session } = play(
+      {
+        id: "crown_gift",
+        steps: [{ type: "deliver", item: "leaf_crown", count: 1, npc }],
+      },
+      { items: { berry: 1, leaf_crown: 2, glow_hat: 1 } },
+    );
+    session.startQuest("crown_gift");
+    session.wearHat("leaf_crown");
+
+    // The last berry is not the hat, and one crown is left.
+    session.spend("berry");
+    session.spend("leaf_crown");
+    expect(session.hat()).toBe("leaf_crown");
+
+    session.talkTo(npc);
+    expect(session.hat()).toBeUndefined();
+
+    session.wearHat("glow_hat");
+    session.spend("glow_hat");
+    expect(session.hat()).toBeUndefined();
   });
 });

@@ -36,6 +36,7 @@ export interface InitialTalkState {
       | { readonly status: "done" }
     >
   >;
+  /** The species that follows the player until another is chosen. */
   readonly companion?: string;
   /** How many the player holds of each item, by item id. */
   readonly items?: Readonly<Record<string, number>>;

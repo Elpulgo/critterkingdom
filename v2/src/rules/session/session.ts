@@ -25,9 +25,10 @@ export interface PuzzleKey {
 const KEY_ITEM = "key";
 
 /**
- * One playthrough: the quest log, the items the player holds, the unlocked
- * stickers, and what changed in the world: the map items picked up, the puzzles
- * solved, the key doors opened, the brambles cut and the stickers on the walls.
+ * One playthrough: the quest log, the items and weapons the player holds, the
+ * hat worn, the unlocked stickers, the companion, and what changed in the world:
+ * the map items picked up, the puzzles solved, the key doors opened, the
+ * brambles cut and the stickers on the walls.
  */
 export interface Session extends TalkState {
   /**
@@ -57,7 +58,8 @@ export interface Session extends TalkState {
   give(itemId: string): void;
   /**
    * Takes one of the item from the player. Returns false, and changes nothing,
-   * when the player holds none. It is no save point.
+   * when the player holds none. Taking the last of the worn hat also takes it
+   * off, here and when a talk hands it over. It is no save point.
    */
   spend(itemId: string): boolean;
   /**
@@ -124,6 +126,47 @@ export interface Session extends TalkState {
    */
   unlockSticker(id: string): boolean;
   /**
+   * The player befriends the critter with this sticker: a species, whose id is
+   * the sticker's, or a boss. The first time, the sticker is unlocked together
+   * with its rewards: one of each item, which an active collect step counts,
+   * and the weapon, "" for none. All of it is in place before any quest moves,
+   * and then it is one save point. An item that the catalog does not know is
+   * skipped. Every time, also the first, a befriend step for it that is the
+   * current one counts it. Returns whether the sticker is new.
+   */
+  befriend(sticker: string, items: readonly string[], weapon: string): boolean;
+  /**
+   * Sets which ids are critter species, in place of those set before. Until it
+   * is called there are none, so that no companion can be chosen.
+   */
+  setSpecies(ids: readonly string[]): void;
+  /**
+   * Has the species follow the player, in place of the one that did. Throws,
+   * and changes nothing, for an id that is no species, such as a boss's
+   * sticker, and for a species whose sticker is not unlocked. It is a save
+   * point only when the companion changes.
+   */
+  setCompanion(species: string): void;
+  /** Sends the companion home. It is a save point only if there was one. */
+  clearCompanion(): void;
+  /** The ids of the weapons the player has, in the order they were given. */
+  weapons(): string[];
+  /** Gives the player the weapon. It is a save point only when it is new. */
+  grantWeapon(id: string): void;
+  /**
+   * Puts the hat on the critter, in place of the one it wears. Throws, and
+   * changes nothing, for an item that is no hat and for a hat the player does
+   * not hold. It is a save point only when the worn hat changes.
+   */
+  wearHat(itemId: string): void;
+  /**
+   * Takes the worn hat off; the player still holds it. It is a save point only
+   * if a hat was worn.
+   */
+  takeOffHat(): void;
+  /** The item id of the worn hat; undefined for none. */
+  hat(): string | undefined;
+  /**
    * Has listener told about every move of a quest from now on, after the
    * listeners added before it. When it hears that a quest is completed, the
    * player already has the reward.
@@ -157,6 +200,10 @@ export function createSession(
   const cut = new Set<string>();
   const decor = new Map<string, string>();
   const stickers = new Set<string>();
+  const weapons = new Set<string>();
+  let species: ReadonlySet<string> = new Set();
+  let companion = initial.companion;
+  let hat: string | undefined;
   const listeners: ((change: Change) => void)[] = [];
   const saveListeners: (() => void)[] = [];
 
@@ -166,13 +213,19 @@ export function createSession(
     items.set(id, itemCount(id) + 1);
   }
 
-  /** Takes one of the item from the player, if there is one to take. */
-  function spend(id: string): boolean {
-    const held = itemCount(id);
-    if (held < 1) {
+  /**
+   * Takes count of the item from the player, if there are that many to take. A
+   * worn hat comes off with the last one, so that it is always a held one.
+   */
+  function takeItems(id: string, count: number): boolean {
+    const left = itemCount(id) - count;
+    if (left < 0) {
       return false;
     }
-    items.set(id, held - 1);
+    items.set(id, left);
+    if (left === 0 && hat === id) {
+      hat = undefined;
+    }
     return true;
   }
 
@@ -186,6 +239,10 @@ export function createSession(
   /** The player gets one of the item, and the active collect steps count it. */
   function pickUp(itemId: string): void {
     addItem(itemId);
+    countCollected(itemId);
+  }
+
+  function countCollected(itemId: string): void {
     report(log.handle({ kind: "item_collected", id: itemId }));
   }
 
@@ -229,12 +286,11 @@ export function createSession(
       return;
     }
     const { item, count } = step;
-    const held = itemCount(item);
-    if (held < count) {
-      return;
+    if (takeItems(item, count)) {
+      report(
+        log.handle({ kind: "item_delivered", id: item, to: npc, n: count }),
+      );
     }
-    items.set(item, held - count);
-    report(log.handle({ kind: "item_delivered", id: item, to: npc, n: count }));
   }
 
   return {
@@ -246,7 +302,7 @@ export function createSession(
       savePoint();
       report(changes);
     },
-    companion: () => initial.companion,
+    companion: () => companion,
     itemCount,
     collect(key, itemId) {
       const what = `item "${itemId}" from map "${key.map}" object ${key.objectId}`;
@@ -266,7 +322,7 @@ export function createSession(
       pickUp(itemId);
       savePoint();
     },
-    spend,
+    spend: (itemId) => takeItems(itemId, 1),
     itemShown: (key, questId) =>
       !picked.has(idOf(key)) &&
       (questId === "" || log.status(questId) === "active"),
@@ -278,7 +334,7 @@ export function createSession(
         log.handle({
           kind: "talked_to",
           id: npc,
-          companion: initial.companion,
+          companion,
           time: timeOfDay?.(),
         }),
       );
@@ -304,7 +360,7 @@ export function createSession(
       if (opened.has(idOf(key))) {
         return true;
       }
-      if (!spend(KEY_ITEM)) {
+      if (!takeItems(KEY_ITEM, 1)) {
         return false;
       }
       opened.add(idOf(key));
@@ -347,6 +403,73 @@ export function createSession(
       savePoint();
       return true;
     },
+    befriend(sticker, rewards, weapon) {
+      const isNew = !stickers.has(sticker);
+      if (isNew) {
+        stickers.add(sticker);
+        const known = rewards.filter((id) => catalog.item(id));
+        known.forEach(addItem);
+        if (weapon) {
+          weapons.add(weapon);
+        }
+        known.forEach(countCollected);
+        savePoint();
+      }
+      report(log.handle({ kind: "befriended", id: sticker }));
+      return isNew;
+    },
+    setSpecies(ids) {
+      species = new Set(ids);
+    },
+    setCompanion(id) {
+      if (!species.has(id)) {
+        throw new Error(`companion "${id}": not a critter species`);
+      }
+      if (!stickers.has(id)) {
+        throw new Error(`companion "${id}": not befriended`);
+      }
+      if (companion === id) {
+        return;
+      }
+      companion = id;
+      savePoint();
+    },
+    clearCompanion() {
+      if (companion === undefined) {
+        return;
+      }
+      companion = undefined;
+      savePoint();
+    },
+    weapons: () => [...weapons],
+    grantWeapon(id) {
+      if (weapons.has(id)) {
+        return;
+      }
+      weapons.add(id);
+      savePoint();
+    },
+    wearHat(itemId) {
+      if (hat === itemId) {
+        return;
+      }
+      if (!catalog.isHat(itemId)) {
+        throw new Error(`hat "${itemId}": not a hat`);
+      }
+      if (itemCount(itemId) < 1) {
+        throw new Error(`hat "${itemId}": not held`);
+      }
+      hat = itemId;
+      savePoint();
+    },
+    takeOffHat() {
+      if (hat === undefined) {
+        return;
+      }
+      hat = undefined;
+      savePoint();
+    },
+    hat: () => hat,
     onChange(listener) {
       listeners.push(listener);
     },
