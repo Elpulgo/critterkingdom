@@ -111,7 +111,7 @@ it.each([
   },
 );
 
-it("shows every pot on its cell until it is lifted", () => {
+it("shows every pot on its cell until it is lifted, and again once it stands again", () => {
   // Pots 15, 16 and 17 stand on the cells (22, 4), (25, 6) and (27, 8).
   const { scene, showPots } = createMapScene(readShippedMap("puzzle_test"));
   const shown = () =>
@@ -135,6 +135,14 @@ it("shows every pot on its cell until it is lifted", () => {
 
   expect(shown()).toEqual([
     [22.5, 0, 4.5],
+    [27.5, 0, 8.5],
+  ]);
+
+  expect(showPots(() => true)).toBe(true);
+
+  expect(shown()).toEqual([
+    [22.5, 0, 4.5],
+    [25.5, 0, 6.5],
     [27.5, 0, 8.5],
   ]);
 });

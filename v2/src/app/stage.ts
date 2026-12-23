@@ -28,7 +28,7 @@ export interface Stage {
   readonly itemSprites: ItemSprites;
   /**
    * Shows exactly the pots for whose object id stands is true. Returns whether a
-   * pot went away, in which case the shadows must be drawn again.
+   * pot went away or came back, in which case the shadows must be drawn again.
    */
   showPots(stands: (objectId: number) => boolean): boolean;
   /**

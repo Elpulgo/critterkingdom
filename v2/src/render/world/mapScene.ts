@@ -46,9 +46,8 @@ export interface MapScene {
   /** What the props that have no model are called, each name once. */
   readonly unknown: readonly string[];
   /**
-   * Shows exactly the pots for whose object id stands is true. A pot that was
-   * hidden never stands again. Returns whether a pot went away, in which case the
-   * shadows must be drawn again.
+   * Shows exactly the pots for whose object id stands is true. Returns whether a
+   * pot went away or came back, in which case the shadows must be drawn again.
    */
   showPots(stands: (objectId: number) => boolean): boolean;
   /** Frees what the scene holds on the GPU. Call it when leaving the map. */
@@ -66,6 +65,7 @@ export function createMapScene(map: GameMap): MapScene {
   const pots = placePots(map);
   // One mesh, or none on a map without pots.
   const potMeshes = buildPropMeshes(pots);
+  let shownPots = pots;
 
   const scene = new Scene();
   scene.background = new Color(look.sky);
@@ -90,9 +90,15 @@ export function createMapScene(map: GameMap): MapScene {
     unknown,
     showPots(stands) {
       const standing = pots.filter(({ objectId }) => stands(objectId));
-      const gone = potMeshes.filter(({ count }) => count > standing.length);
-      gone.forEach((mesh) => showPlacements(mesh, standing));
-      return gone.length > 0;
+      if (
+        standing.length === shownPots.length &&
+        standing.every((pot, i) => pot === shownPots[i])
+      ) {
+        return false;
+      }
+      potMeshes.forEach((mesh) => showPlacements(mesh, standing));
+      shownPots = standing;
+      return true;
     },
     dispose() {
       disposeObject3D(scene);
