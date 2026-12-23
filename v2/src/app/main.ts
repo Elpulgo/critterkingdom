@@ -51,6 +51,7 @@ import { guideArrow, guideTarget } from "./guideArrow";
 import { guardCanvas } from "./input/gestures";
 import { createInput } from "./input/input";
 import { loadItemCatalog } from "./itemCatalog";
+import { createLoadProgress } from "./loadProgress";
 import { createPauseController } from "./pause";
 import { pickAt } from "./pick";
 import { registerServiceWorker } from "./registerServiceWorker";
@@ -121,6 +122,20 @@ try {
   });
   screens.show(startScreen);
 
+  const progress = createLoadProgress(startScreen.setProgress);
+  // As one batch, for the progress. The loads below get these files from the
+  // loader's cache.
+  await loader.loadAll(
+    [
+      ...loader.list("data/strings"),
+      ...loader.list("data/quests"),
+      ...loader.list("data/dialogue"),
+      "data/items.json",
+      "data/pots.json",
+    ],
+    progress.content,
+  );
+
   // Of the whole game, not only of the first map, and before the slot is
   // opened: whether its session can be played on depends on them.
   const [quests, itemCatalog, { dialogues }, potDrops] = await Promise.all([
@@ -149,6 +164,7 @@ try {
     saving.start.map,
     itemCatalog,
     potDrops,
+    progress.firstMap,
   );
   startScreen.setReady();
   startTimer.ready(performance.now());
