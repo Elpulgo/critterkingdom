@@ -302,8 +302,8 @@ function itemAt(
 
 /**
  * A new session that knows berries, planks, boots to wade in, snippers to cut
- * with, keys and lanterns, and the quest "pie" for a berry and a plank, in that order. It
- * keeps the items and the puzzle pieces of the field.
+ * with, keys and lanterns, and the quest "pie" for a berry and a plank, in that
+ * order. It keeps the items and the puzzle pieces of the field.
  */
 function newSession() {
   const item = (id: string) => ({ id, name: { en: id, sv: id }, icon: id });

@@ -62,7 +62,8 @@ the URL and also when there is a [save](#saves).
 - **Before the press** the game loads the texts, the quests, what the villagers say, the
   items and the critter species. Then it reads the save, and loads and builds the map with
   its characters. The button shows once its own text is there. It is pale and cannot be
-  pressed until the rest is there too. The world is not drawn, no rules run and the game is not saved.
+  pressed until the rest is there too. The world is not drawn, no rules run and the game
+  is not saved.
 - **The press** takes the button away. Only then does the game draw the world and start
   the [ticks](#ticks-and-frames).
 - **If loading fails**, an [error message](#missing-or-broken-assets) takes the button's
@@ -235,10 +236,10 @@ README says how to make one.
    the arrival does nothing until it is let go, so it does not walk the fox straight back.
    Keys, a gamepad and [the joystick](#the-joystick) steer at once.
 
-**When the spawn is blocked**, because a closed door, gate, bramble or shallow water leaves no
-room for the fox's feet there, the fox stands next to it instead: on the nearest free
-place from which it can walk to the map's default spawn, so never shut in behind what is
-closed. This happens now on the way out of the bramble thicket, the pebble beach and the
+**When the spawn is blocked**, because a closed door, gate, bramble or shallow water
+leaves no room for the fox's feet there, the fox stands next to it instead: on the nearest
+free place from which it can walk to the map's default spawn, so never shut in behind what
+is closed. This happens now on the way out of the bramble thicket, the pebble beach and the
 tree roots. Without such a place the fox stands on the default spawn.
 
 **When the next map cannot be entered**, because it does not load, has no spawn with that
@@ -1196,14 +1197,14 @@ again when the player [travels](#travel) to it. If it fails then too, the game s
 
 The texts and what the villagers say have no fallback either: the game does not start
 when a string table, any dialogue, any quest, `items.json` or `critters.json` is broken or
-cannot be loaded, or when a dialogue names a quest without a file. Only a villager without any
-dialogue file is let through, and has nothing to say.
+cannot be loaded, or when a dialogue names a quest without a file. Only a villager without
+any dialogue file is let through, and has nothing to say.
 
 When the game cannot show the map it opens on or its characters, or cannot load the
-items, the critter species, the quests or what the villagers say, in either mode, the page shows the error's
-message instead, and the console logs the error. When it cannot show a map that the player
-travels to, the message shows on top of the covered picture, and the game does not go on
-until the page is reloaded.
+items, the critter species, the quests or what the villagers say, in either mode, the page
+shows the error's message instead, and the console logs the error. When it cannot show a
+map that the player travels to, the message shows on top of the covered picture, and the
+game does not go on until the page is reloaded.
 
 ### The test page
 
