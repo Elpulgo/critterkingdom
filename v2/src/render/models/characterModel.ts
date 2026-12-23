@@ -2,14 +2,30 @@ import {
   Bone,
   type BufferGeometry,
   MathUtils,
+  Matrix4,
   MeshLambertMaterial,
+  Quaternion,
   Skeleton,
   SkinnedMesh,
   Sphere,
   Vector3,
 } from "three";
-import { WORLD_PIXELS_PER_UNIT } from "../../rules/anim/pose";
+import { Animator } from "../../rules/anim/animator";
+import {
+  type Animation,
+  type Character,
+  type Motion,
+  parseCharacter,
+  staticCharacter,
+} from "../../rules/anim/character";
+import type { Face } from "../../rules/anim/face";
+import { Layout } from "../../rules/anim/layout";
+import { BLINK_CLOSED_SCALE_Y } from "../../rules/anim/motion";
+import { type PartPose, WORLD_PIXELS_PER_UNIT } from "../../rules/anim/pose";
 import { dir } from "../../rules/entity/facing";
+import { Rect, Vec } from "../../rules/geom/geom";
+import type { WorldPoint } from "../../rules/world/space";
+import { PALETTE } from "../palette";
 import type { CharacterState } from "../sprites/characterSprite";
 import { mergePieces, type Piece, type Triple } from "./kit";
 
@@ -22,6 +38,11 @@ export interface BoneDescription {
   readonly pivot: Triple;
   /** The bone it moves with. */
   readonly parent?: string;
+  /**
+   * The axis that the motions turn it about, 1 long; forward if left out. A
+   * positive turn is clockwise when the axis points at the viewer.
+   */
+  readonly turnAxis?: Triple;
 }
 
 /** What a character is built from. */
@@ -30,8 +51,8 @@ export interface CharacterDescription {
   /**
    * The bones by the names of the sprite's parts, and `ground` for the shadow.
    * Left is the viewer's left when the character faces down, as in the sprite.
-   * The ones that `createCharacterModel` moves are `body`, `head`, `tail`,
-   * `foot_left`, `foot_right`, `ear_left` and `ear_right`, where they exist.
+   * There must be one for every part that the character's rig names. The `head`
+   * looks up a little, and the face shows either `eyes` or `eyes_happy`.
    */
   readonly bones: Readonly<Record<string, BoneDescription>>;
   /**
@@ -41,17 +62,21 @@ export interface CharacterDescription {
   pieces(): Piece[];
 }
 
-/** What a model does at one moment: the part of a sprite's state it can show. */
-export type CharacterModelState = Pick<
-  CharacterState,
-  "position" | "facing" | "walking" | "dtSeconds"
->;
+export interface CharacterModelOptions {
+  /**
+   * The parsed data/rigs/<id>.json that the character moves by. Without it the
+   * character holds still.
+   */
+  readonly rig?: unknown;
+}
 
 export interface CharacterModel {
   /** What to add to the scene: character and ground shadow in one draw call. */
   readonly mesh: SkinnedMesh<BufferGeometry, MeshLambertMaterial>;
   /** Places and poses the character for the next frame. */
-  update(state: CharacterModelState): void;
+  update(state: CharacterState): void;
+  /** The point just above the top of the character, as the last update posed it. */
+  overhead(): WorldPoint;
   /** Frees what the character holds on the GPU. */
   dispose(): void;
 }
@@ -65,17 +90,24 @@ const HEAD_TILT = MathUtils.degToRad(8);
  */
 const BOUNDS_RADIUS = 4;
 
-/** The motions of assets/data/rigs/fox.json: world pixels, degrees, seconds. */
-const BREATHE = { size: 0.06, period: 2.4 };
-const BOB = { size: 1, period: 0.3 };
-const PATTER = { size: 1, period: 0.3, rightPhase: 0.5 };
-const EAR_WIGGLE = { size: 5, period: 0.6 };
-const TAIL_WIGGLE = { size: 12, period: 0.6, phase: 0.25 };
+/** Between the character and what is shown over its head, in world pixels. */
+const OVERHEAD_GAP = 1;
 
-/** A bone, and how high above its parent it is at rest. */
+/** The bone of the shadow. It stays on the ground, so no animation moves it. */
+const GROUND = "ground";
+
+/** Forward, so that a part leans to the character's sides. */
+const DEFAULT_TURN_AXIS: Triple = [0, 0, 1];
+
+/** A model turns to face any way, so its layout has only this view. */
+const VIEW = "down";
+
+/** A bone, and how it is placed on its parent at rest. */
 interface PosableBone {
   readonly bone: Bone;
-  readonly restY: number;
+  readonly restPosition: Vector3;
+  readonly restTurn: Quaternion;
+  readonly turnAxis: Vector3;
 }
 
 type Bones = ReadonlyMap<string, PosableBone>;
@@ -83,11 +115,13 @@ type Bones = ReadonlyMap<string, PosableBone>;
 /**
  * Creates a character from its description. It stands on y = 0, and its front is
  * towards positive z, which is down the map. It costs one draw call. Throws when
- * the description names a bone that it does not define.
+ * the description or the rig names a bone that the description does not define.
  */
 export function createCharacterModel(
   description: CharacterDescription,
+  { rig }: CharacterModelOptions = {},
 ): CharacterModel {
+  const animator = new Animator(readCharacter(description, rig));
   const bones = createBones(description);
   const names = [...bones.keys()];
   const geometry = mergePieces(description.pieces(), (name) => {
@@ -112,21 +146,36 @@ export function createCharacterModel(
   mesh.updateMatrixWorld(true);
   const skeleton = new Skeleton(allBones);
   mesh.bind(skeleton);
-  bones.get("head")?.bone.rotateX(-HEAD_TILT);
 
-  let walked = false;
-  /** Since the character last started or stopped walking. */
-  let seconds = 0;
+  /** Poses the bones as the animator has them now. */
+  function pose(face: Face, lift: number) {
+    const poses = animator.pose(VIEW);
+    for (const each of poses) {
+      const isRoot = description.bones[each.name].parent === undefined;
+      const shown = showFace(each, face, bones.has("eyes_happy"));
+      // What hangs on another bone rises with it.
+      poseBone(bones.get(each.name)!, shown, isRoot ? lift : 0);
+    }
+    const flashes = poses.some(({ flash }) => flash > 0);
+    material.emissive.set(flashes ? PALETTE.white : "black");
+  }
+  pose("default", 0);
 
   return {
     mesh,
-    update({ position, facing, walking, dtSeconds }) {
+    update({ position, facing, walking, action, face, lift, dtSeconds }) {
       const ahead = dir(facing);
       mesh.position.set(position.x, position.y, position.z);
       mesh.rotation.y = Math.atan2(ahead.x, ahead.y);
-      seconds = walking === walked ? seconds + dtSeconds : dtSeconds;
-      walked = walking;
-      poseBones(bones, walking, seconds);
+
+      animator.update(dtSeconds, walking);
+      animator.setAction(action?.name, action?.seconds ?? 0);
+      pose(face, lift);
+    },
+    overhead() {
+      const { x, z } = mesh.position;
+      const gap = OVERHEAD_GAP / WORLD_PIXELS_PER_UNIT;
+      return { x, y: highestPoint(mesh) + gap, z };
     },
     dispose() {
       geometry.dispose();
@@ -136,10 +185,64 @@ export function createCharacterModel(
   };
 }
 
+/** The character that the animator poses, with a part for each bone. */
+function readCharacter(
+  { id, bones }: CharacterDescription,
+  rig: unknown,
+): Character {
+  const parts = Object.entries(bones)
+    .filter(([name]) => name !== GROUND)
+    .map(([name, { pivot }]) => ({
+      name,
+      // Only a drawing has an image and a box.
+      image: "",
+      box: new Rect(new Vec(0, 0), new Vec(0, 0)),
+      pivot: new Vec(pivot[0], -pivot[1]).scale(WORLD_PIXELS_PER_UNIT),
+    }));
+  const layout = new Layout(1, new Map([[VIEW, { name: VIEW, parts }]]));
+  if (rig === undefined) {
+    return staticCharacter(id, layout);
+  }
+
+  const character = parseCharacter(layout, rig);
+  const names = parts.map(({ name }) => name);
+  const read = (animation: Animation) =>
+    animation.map((motion) => withoutCarried(motion, names, bones));
+  return {
+    ...character,
+    idle: read(character.idle),
+    walk: read(character.walk),
+    swing: read(character.swing),
+    hurt: read(character.hurt),
+    nap: read(character.nap),
+  };
+}
+
+/**
+ * The motion without the bones that it moves already by moving a bone they hang
+ * on. A rig names them all, because the parts of a drawing do not hang together.
+ */
+function withoutCarried(
+  motion: Motion,
+  allNames: readonly string[],
+  bones: CharacterDescription["bones"],
+): Motion {
+  // No parts means all of them.
+  const moved = motion.parts.length > 0 ? motion.parts : allNames;
+  const isCarried = (name: string): boolean => {
+    const { parent } = bones[name];
+    return (
+      parent !== undefined && (moved.includes(parent) || isCarried(parent))
+    );
+  };
+  return { ...motion, parts: moved.filter((name) => !isCarried(name)) };
+}
+
 /** The bones at rest, each below its parent. */
 function createBones(description: CharacterDescription): Bones {
   const bones = new Map<string, PosableBone>();
-  for (const [name, { pivot, parent }] of Object.entries(description.bones)) {
+  for (const [name, each] of Object.entries(description.bones)) {
+    const { pivot, parent, turnAxis = DEFAULT_TURN_AXIS } = each;
     const bone = new Bone();
     bone.name = name;
     bone.position.set(...pivot);
@@ -147,7 +250,13 @@ function createBones(description: CharacterDescription): Bones {
       const from = boneOf(description, parent).pivot;
       bone.position.sub(new Vector3(...from));
     }
-    bones.set(name, { bone, restY: bone.position.y });
+    const tilt = name === "head" ? -HEAD_TILT : 0;
+    bones.set(name, {
+      bone,
+      restPosition: bone.position.clone(),
+      restTurn: new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), tilt),
+      turnAxis: new Vector3(...turnAxis),
+    });
   }
   for (const [name, { bone }] of bones) {
     const { parent } = description.bones[name];
@@ -169,43 +278,51 @@ function boneOf(
 }
 
 /**
- * Poses every bone that moves and that the character has, some seconds into
- * standing or walking.
+ * The pose with the eyes of the face: the ones it does not show shrink to
+ * nothing. A character without happy eyes keeps its open ones.
  */
-function poseBones(bones: Bones, walking: boolean, seconds: number): void {
-  const wave = (period: number, phase = 0) =>
-    Math.sin(2 * Math.PI * (seconds / period + phase));
-  const whenWalking = (amount: number) => (walking ? amount : 0);
-
-  const breath = walking ? 0 : BREATHE.size * wave(BREATHE.period);
-  bones.get("body")?.bone.scale.set(1 - breath, 1 + breath, 1 - breath);
-
-  // Everything on the head rises with it.
-  const bob = BOB.size * Math.sin((Math.PI * seconds) / BOB.period) ** 2;
-  for (const name of ["body", "head", "tail"]) {
-    lift(bones.get(name), whenWalking(bob));
+function showFace(pose: PartPose, face: Face, hasHappyEyes: boolean): PartPose {
+  const showsHappyEyes = face === "happy" && hasHappyEyes;
+  if (pose.name === (showsHappyEyes ? "eyes" : "eyes_happy")) {
+    return { ...pose, scaleX: 0, scaleY: 0 };
   }
-  const left = Math.max(0, wave(PATTER.period));
-  const right = Math.max(0, wave(PATTER.period, PATTER.rightPhase));
-  lift(bones.get("foot_left"), whenWalking(PATTER.size * left));
-  lift(bones.get("foot_right"), whenWalking(PATTER.size * right));
-
-  const earTurn = EAR_WIGGLE.size * wave(EAR_WIGGLE.period);
-  const tailTurn =
-    TAIL_WIGGLE.size * wave(TAIL_WIGGLE.period, TAIL_WIGGLE.phase);
-  // A sprite's positive turn is clockwise to the viewer, three.js's is not.
-  const earAngle = -MathUtils.degToRad(whenWalking(earTurn));
-  bones.get("ear_left")?.bone.rotation.set(0, 0, earAngle);
-  bones.get("ear_right")?.bone.rotation.set(0, 0, earAngle);
-  // The tail points away from the viewer, so it wags from side to side.
-  const tailAngle = MathUtils.degToRad(whenWalking(tailTurn));
-  bones.get("tail")?.bone.rotation.set(0, tailAngle, 0);
+  // Eyes that a blink or a nap has shut already do not get any flatter.
+  return pose.name === "eyes" && face === "closed"
+    ? { ...pose, scaleY: Math.min(pose.scaleY, BLINK_CLOSED_SCALE_Y) }
+    : pose;
 }
 
-/** Puts a bone some world pixels above its place at rest. */
-function lift(posable: PosableBone | undefined, worldPixels: number): void {
-  if (posable) {
-    posable.bone.position.y =
-      posable.restY + worldPixels / WORLD_PIXELS_PER_UNIT;
+/** Moves a bone from its place at rest, and lifts it by some world pixels. */
+function poseBone(
+  { bone, restPosition, restTurn, turnAxis }: PosableBone,
+  { offset, turn, scaleX, scaleY }: PartPose,
+  lift: number,
+): void {
+  // The y of a pose grows downwards.
+  bone.position
+    .set(offset.x, lift - offset.y, 0)
+    .divideScalar(WORLD_PIXELS_PER_UNIT)
+    .add(restPosition);
+  // A pose turns clockwise, three.js counterclockwise.
+  bone.quaternion.setFromAxisAngle(turnAxis, -turn).multiply(restTurn);
+  bone.scale.set(scaleX, scaleY, scaleX);
+}
+
+/** How high the highest vertex is in the world, as the bones are posed now. */
+function highestPoint(mesh: SkinnedMesh): number {
+  mesh.updateWorldMatrix(true, true);
+  const { bones, boneInverses } = mesh.skeleton;
+  const toPosed = bones.map(({ matrixWorld }, i) =>
+    new Matrix4().multiplyMatrices(matrixWorld, boneInverses[i]),
+  );
+  const { position, skinIndex } = mesh.geometry.attributes;
+  const point = new Vector3();
+  let highest = -Infinity;
+  for (let vertex = 0; vertex < position.count; vertex++) {
+    point
+      .fromBufferAttribute(position, vertex)
+      .applyMatrix4(toPosed[skinIndex.getX(vertex)]);
+    highest = Math.max(highest, point.y);
   }
+  return highest;
 }

@@ -11,6 +11,8 @@ import {
   IcosahedronGeometry,
   LatheGeometry,
   MathUtils,
+  TorusGeometry,
+  Triangle,
   Uint16BufferAttribute,
   Vector2,
 } from "three";
@@ -33,6 +35,9 @@ const SHADOW_ALPHA = 0.235;
 
 /** Keeps the shadow from flickering through the ground, in world units. */
 const SHADOW_HEIGHT = 0.01;
+
+/** Smaller triangles have no area but for rounding, in square world units. */
+const MIN_AREA = 1e-9;
 
 export function piece(
   bone: string,
@@ -135,18 +140,28 @@ export function tail(
 }
 
 /**
- * Two ink eyes, each with a white dot near its top-left. The point is the middle
- * of the eye on the viewer's right; the other one mirrors it.
+ * The eyes of every face, on the bones `eyes` and `eyes_happy`: two open ink
+ * eyes, each with a white dot near its top-left, and two ink arcs for a happy
+ * face. The point is the middle of the eye on the viewer's right; the other one
+ * mirrors it. Give both bones a pivot at the height of the eyes.
  */
-export function eyes(bone: string, [right, y, z]: Triple): Piece[] {
+export function eyes([right, y, z]: Triple): Piece[] {
   return [-right, right].flatMap((x) => [
-    piece(bone, ball(1, [0.085, 0.11, 0.05], [x, y, z]), PALETTE.ink),
+    piece("eyes", ball(1, [0.085, 0.11, 0.05], [x, y, z]), PALETTE.ink),
     piece(
-      bone,
+      "eyes",
       ball(0, [0.035, 0.035, 0.02], [x - 0.03, y + 0.05, z + 0.045]),
       PALETTE.white,
     ),
+    piece("eyes_happy", happyEye([x, y, z]), PALETTE.ink),
   ]);
+}
+
+/** An arc that is open below, turned a little aside as the face is there. */
+function happyEye([x, y, z]: Triple): BufferGeometry {
+  return new TorusGeometry(0.075, 0.025, 3, 4, Math.PI)
+    .rotateY(Math.sign(x) * MathUtils.degToRad(23))
+    .translate(x, y - 0.035, z + 0.02);
 }
 
 /** A foot around this point, cut off flat where it reaches below the ground. */
@@ -180,8 +195,8 @@ export function groundShadow(
 
 /**
  * All pieces as one geometry, with the colour and the bone of each vertex. What
- * reaches below the ground is cut off flat. `boneIndex` gives a bone's place in
- * the skeleton.
+ * reaches below the ground is cut off flat, and triangles that nobody can see
+ * are left out. `boneIndex` gives a bone's place in the skeleton.
  */
 export function mergePieces(
   pieces: readonly Piece[],
@@ -194,7 +209,25 @@ export function mergePieces(
   for (let vertex = 0; vertex < position.count; vertex++) {
     position.setY(vertex, Math.max(0, position.getY(vertex)));
   }
-  return merged;
+  return merged.setIndex(visibleCorners(position));
+}
+
+/**
+ * The vertices of the triangles that can be seen, three for each. The others lie
+ * flat on the ground, where only their underside shows, or have no area, as at
+ * the tip of a cone.
+ */
+function visibleCorners(position: BufferGeometry["attributes"][string]) {
+  const triangle = new Triangle();
+  const { a, b, c } = triangle;
+  const corners: number[] = [];
+  for (let first = 0; first < position.count; first += 3) {
+    triangle.setFromAttributeAndIndices(position, first, first + 1, first + 2);
+    if (Math.max(a.y, b.y, c.y) > 0 && triangle.getArea() > MIN_AREA) {
+      corners.push(first, first + 1, first + 2);
+    }
+  }
+  return corners;
 }
 
 function paintAndBind({ geometry, color, alphas }: Piece, boneIndex: number) {

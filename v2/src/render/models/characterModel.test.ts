@@ -1,39 +1,66 @@
+import { readFileSync } from "node:fs";
 import { Color, Mesh, Vector3 } from "three";
 import { expect, it } from "vitest";
 import { PALETTE } from "../palette";
+import type { CharacterState } from "../sprites/characterSprite";
 import { PLAYABLE_CRITTER_TRIANGLE_BUDGET } from "./budgets";
-import {
-  type CharacterModel,
-  type CharacterModelState,
-  createCharacterModel,
-} from "./characterModel";
+import { type CharacterModel, createCharacterModel } from "./characterModel";
 import { ball, piece } from "./kit";
 import { FOX } from "./playable";
 
-const standing: CharacterModelState = {
+const foxRig: unknown = JSON.parse(
+  readFileSync(
+    new URL("../../../../assets/data/rigs/fox.json", import.meta.url),
+    "utf8",
+  ),
+);
+
+const standing: CharacterState = {
   position: { x: 0, y: 0, z: 0 },
   facing: "down",
   walking: false,
+  face: "default",
+  lift: 0,
   dtSeconds: 0,
 };
 
-/** How high the lowest point of a foot is above the ground, in world units. */
-function soleHeight({ mesh }: CharacterModel, foot: string): number {
+/** The fox as the game has it, with the motions of its shipped rig. */
+function createFox(): CharacterModel {
+  return createCharacterModel(FOX, { rig: foxRig });
+}
+
+/** The heights that the vertices of a bone lie between, in world units. */
+function extentOf({ mesh }: CharacterModel, boneName: string) {
   mesh.updateMatrixWorld(true);
-  const bone = mesh.skeleton.bones.findIndex(({ name }) => name === foot);
+  const bone = mesh.skeleton.bones.findIndex(({ name }) => name === boneName);
   const { skinIndex } = mesh.geometry.attributes;
   const point = new Vector3();
-  let lowest = Infinity;
+  let [bottom, top] = [Infinity, -Infinity];
   for (let vertex = 0; vertex < skinIndex.count; vertex++) {
     if (skinIndex.getX(vertex) === bone) {
-      lowest = Math.min(lowest, mesh.getVertexPosition(vertex, point).y);
+      const { y } = mesh.getVertexPosition(vertex, point);
+      bottom = Math.min(bottom, y);
+      top = Math.max(top, y);
     }
   }
-  return lowest;
+  return { bottom, top, size: top - bottom };
+}
+
+/** How high the lowest point of a foot is above the ground, in world units. */
+function soleHeight(model: CharacterModel, foot: string): number {
+  return extentOf(model, foot).bottom;
+}
+
+/** How far a bone leans to the viewer's right, in degrees. */
+function leanOf({ mesh }: CharacterModel, boneName: string): number {
+  mesh.updateMatrixWorld(true);
+  const bone = mesh.skeleton.bones.find(({ name }) => name === boneName)!;
+  const up = new Vector3(0, 1, 0).transformDirection(bone.matrixWorld);
+  return (Math.atan2(up.x, up.y) * 180) / Math.PI;
 }
 
 it("paints the fox in palette colours only", () => {
-  const { color } = createCharacterModel(FOX).mesh.geometry.attributes;
+  const { color } = createFox().mesh.geometry.attributes;
   const used = new Set<number>();
   for (let vertex = 0; vertex < color.count; vertex++) {
     used.add(new Color().fromBufferAttribute(color, vertex).getHex());
@@ -44,7 +71,7 @@ it("paints the fox in palette colours only", () => {
 });
 
 it("draws the fox and its shadow in one call, within the triangle budget", () => {
-  const { mesh } = createCharacterModel(FOX);
+  const { mesh } = createFox();
 
   const meshes: Mesh[] = [];
   mesh.traverse((object) => {
@@ -62,7 +89,7 @@ it("draws the fox and its shadow in one call, within the triangle budget", () =>
 });
 
 it("keeps both feet of a standing fox on the ground, also after a walk", () => {
-  const fox = createCharacterModel(FOX);
+  const fox = createFox();
   fox.update({ ...standing, walking: true, dtSeconds: 0.075 });
 
   // Every tenth of a second of one whole breath.
@@ -74,7 +101,9 @@ it("keeps both feet of a standing fox on the ground, also after a walk", () => {
 });
 
 it("lifts the feet of a walking fox in turn, never both at once", () => {
-  const fox = createCharacterModel(FOX);
+  const fox = createFox();
+  // One whole step, after which the walk has fully taken over from standing.
+  fox.update({ ...standing, walking: true, dtSeconds: 0.3 });
   const heights = Array.from({ length: 8 }, () => {
     // An eighth of the 0.3 seconds that a step with both feet takes.
     fox.update({ ...standing, walking: true, dtSeconds: 0.3 / 8 });
@@ -93,7 +122,7 @@ it("lifts the feet of a walking fox in turn, never both at once", () => {
 });
 
 it("frees the geometry and the material of a fox that is left behind", () => {
-  const { mesh, dispose } = createCharacterModel(FOX);
+  const { mesh, dispose } = createFox();
   const freed: string[] = [];
   mesh.geometry.addEventListener("dispose", () => freed.push("geometry"));
   mesh.material.addEventListener("dispose", () => freed.push("material"));
@@ -113,4 +142,128 @@ it("rejects a description whose piece names a bone it does not define", () => {
   };
 
   expect(() => createCharacterModel(winged)).toThrow('"wing_left"');
+});
+
+it("shuts the fox's eyes for the last 0.15 s of each 4 s of standing", () => {
+  const fox = createFox();
+  const openSize = extentOf(fox, "eyes").size;
+  let now = 0;
+  const eyesAt = (seconds: number) => {
+    fox.update({ ...standing, dtSeconds: seconds - now });
+    now = seconds;
+    const share = extentOf(fox, "eyes").size / openSize;
+    // Shut eyes are a tenth as high, but the head's tilt shows their depth too.
+    return share < 0.25 ? "shut" : share > 0.999 ? "open" : share;
+  };
+
+  expect([1, 3.84].map(eyesAt)).toEqual(["open", "open"]);
+  expect([3.86, 3.99].map(eyesAt)).toEqual(["shut", "shut"]);
+  expect([4.01, 7.84].map(eyesAt)).toEqual(["open", "open"]);
+  expect([7.86, 7.99].map(eyesAt)).toEqual(["shut", "shut"]);
+});
+
+it("leans body and head 10 degrees halfway a swing, and back by its end", () => {
+  const fox = createFox();
+  const swing = (seconds: number) =>
+    fox.update({ ...standing, action: { name: "swing", seconds } });
+
+  swing(0.125);
+  expect(leanOf(fox, "body")).toBeCloseTo(10, 6);
+  expect(leanOf(fox, "head")).toBeCloseTo(10, 6);
+
+  swing(0.25);
+  expect(leanOf(fox, "body")).toBeCloseTo(0, 6);
+  expect(leanOf(fox, "head")).toBeCloseTo(0, 6);
+});
+
+it("flashes a hurt fox white in the first half of each 0.2 s", () => {
+  const fox = createFox();
+  const glowAt = (seconds: number) => {
+    fox.update({ ...standing, action: { name: "hurt", seconds } });
+    return fox.mesh.material.emissive.getHex();
+  };
+
+  expect([0.01, 0.09, 0.21].map(glowAt)).toEqual(Array(3).fill(PALETTE.white));
+  expect([0.11, 0.19, 0.31].map(glowAt)).toEqual([0, 0, 0]);
+  glowAt(0.01);
+  fox.update(standing);
+  expect(fox.mesh.material.emissive.getHex()).toBe(0);
+});
+
+it("keeps the body of a napping fox 30 % lower, with its feet on the ground", () => {
+  const fox = createFox();
+  const awake = extentOf(fox, "body");
+
+  for (const seconds of [0, 3]) {
+    fox.update({ ...standing, action: { name: "nap", seconds } });
+
+    const asleep = extentOf(fox, "body");
+    expect(asleep.size / awake.size).toBeCloseTo(0.7, 6);
+    expect(asleep.top).toBeLessThan(awake.top);
+    expect(soleHeight(fox, "foot_left")).toBeCloseTo(0, 6);
+    expect(soleHeight(fox, "foot_right")).toBeCloseTo(0, 6);
+  }
+});
+
+it("shows the happy eyes on a happy face only, and flat eyes on a closed one", () => {
+  const fox = createFox();
+  const openSize = extentOf(fox, "eyes").size;
+  const sizesOf = (face: CharacterState["face"]) => {
+    fox.update({ ...standing, face });
+    return {
+      eyes: extentOf(fox, "eyes").size,
+      happyEyes: extentOf(fox, "eyes_happy").size,
+    };
+  };
+
+  const happy = sizesOf("happy");
+  expect(happy.eyes).toBeCloseTo(0, 6);
+  expect(happy.happyEyes).toBeGreaterThan(0.05);
+
+  const closed = sizesOf("closed");
+  expect(closed.eyes).toBeGreaterThan(0);
+  expect(closed.eyes / openSize).toBeLessThan(0.25);
+  expect(closed.happyEyes).toBeCloseTo(0, 6);
+
+  const usual = sizesOf("default");
+  expect(usual.eyes).toBeCloseTo(openSize, 6);
+  expect(usual.happyEyes).toBeCloseTo(0, 6);
+});
+
+it("rejects a rig that names a part the character has no bone for", () => {
+  const wiggle = { motion: "wiggle", parts: ["wing_left"], size: 4, period: 1 };
+  const rig = { animations: { idle: [wiggle], walk: [] } };
+
+  expect(() => createCharacterModel(FOX, { rig })).toThrow('"wing_left"');
+});
+
+it("lifts what hangs on the head once, though the rig names it as well", () => {
+  const fox = createFox();
+  const parts = ["head", "muzzle", "nose", "eyes_happy"];
+  const happy = { ...standing, face: "happy" } as const;
+  fox.update(happy);
+  const resting = parts.map((part) => extentOf(fox, part).top);
+
+  // Halfway its 0.3 s the walk is at its highest: 1 world pixel, 1/16 of a unit.
+  fox.update({ ...happy, walking: true, dtSeconds: 0.15 });
+
+  parts.forEach((part, i) => {
+    expect(extentOf(fox, part).top - resting[i]).toBeCloseTo(1 / 16, 6);
+  });
+});
+
+it("points overhead just above the ears, also of a fox in the air", () => {
+  const fox = createFox();
+  const position = { x: 3, y: 0.5, z: 2 };
+  fox.update({ ...standing, position });
+  const { x, y, z } = fox.overhead();
+
+  expect({ x, z }).toEqual({ x: 3, z: 2 });
+  // One world pixel, 1/16 of a unit, above the tips.
+  expect(y).toBeCloseTo(0.5 + extentOf(fox, "ear_left").top + 1 / 16, 6);
+
+  fox.update({ ...standing, position, lift: 8 });
+  expect(fox.overhead().y).toBeCloseTo(y + 0.5, 6);
+  // The shadow stays on the ground, just high enough not to flicker.
+  expect(extentOf(fox, "ground").top).toBeCloseTo(0.01, 6);
 });

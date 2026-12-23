@@ -4,13 +4,13 @@ import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { dir } from "../../rules/entity/facing";
 import { disposeObject3D } from "../dispose";
 import type { Renderer } from "../renderer";
-import type { CharacterModelState } from "./characterModel";
+import type { CharacterState } from "../sprites/characterSprite";
 
 export interface GltfFox {
   /** What to add to the scene. */
   readonly object: Group;
   /** Places the fox for the next frame and plays its animation on. */
-  update(state: CharacterModelState): void;
+  update(state: CharacterState): void;
   /** Frees what the fox holds on the GPU. */
   dispose(): void;
 }

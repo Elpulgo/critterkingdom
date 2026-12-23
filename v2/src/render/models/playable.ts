@@ -20,7 +20,8 @@ export const FOX: CharacterDescription = {
   id: "fox",
   bones: {
     ground: { pivot: [0, 0, 0] },
-    tail: { pivot: FOX_TAIL },
+    // It points away from the viewer, so it wags from side to side.
+    tail: { pivot: FOX_TAIL, turnAxis: [0, -1, 0] },
     body: { pivot: [0, 0.06, 0] },
     foot_left: { pivot: [-0.19, 0, 0.1] },
     foot_right: { pivot: [0.19, 0, 0.1] },
@@ -30,6 +31,7 @@ export const FOX: CharacterDescription = {
     muzzle: { pivot: [0, 0.86, 0.4], parent: "head" },
     nose: { pivot: [0, 0.94, 0.62], parent: "head" },
     eyes: { pivot: [0, 1.06, 0.4], parent: "head" },
+    eyes_happy: { pivot: [0, 1.06, 0.4], parent: "head" },
   },
   pieces: () => [
     groundShadow("ground", 0.6, 0.5),
@@ -59,6 +61,6 @@ export const FOX: CharacterDescription = {
     }),
     piece("muzzle", ball(1, [0.3, 0.17, 0.24], [0, 0.86, 0.36]), PALETTE.cream),
     piece("nose", ball(0, [0.07, 0.05, 0.05], [0, 0.95, 0.58]), PALETTE.cocoa),
-    ...eyes("eyes", [0.23, 1.06, 0.4]),
+    ...eyes([0.23, 1.06, 0.4]),
   ],
 };

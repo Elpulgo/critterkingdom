@@ -2,15 +2,15 @@ import type { Camera, Object3D, PerspectiveCamera, Texture } from "three";
 import { createBrowserLoader, fetchManifest } from "../assets/browserLoader";
 import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera } from "../render/followCamera";
-import {
-  type CharacterModelState,
-  createCharacterModel,
-} from "../render/models/characterModel";
+import { createCharacterModel } from "../render/models/characterModel";
 import { loadGltfFoxes } from "../render/models/gltfFox";
 import { FOX } from "../render/models/playable";
 import { pointerRay } from "../render/pointerRay";
 import { createRenderer, type Renderer } from "../render/renderer";
-import { createCharacterSprite } from "../render/sprites/characterSprite";
+import {
+  type CharacterState,
+  createCharacterSprite,
+} from "../render/sprites/characterSprite";
 import { createMapScene } from "../render/world/mapScene";
 import { Rect, Vec } from "../rules/geom/geom";
 import { TICKS_PER_SECOND } from "../rules/tick";
@@ -57,7 +57,7 @@ const SLOT_NAMES: Readonly<Record<ArtStyle, string>> = {
 interface Fox {
   readonly object: Object3D;
   /** Places and poses the fox for the next frame, as the camera sees it. */
-  update(state: CharacterModelState, camera: Camera): void;
+  update(state: CharacterState, camera: Camera): void;
 }
 
 /** The foxes of one style, and the text below them. */
@@ -101,7 +101,7 @@ async function loadSlot(
   // on a map would have.
   const foxes = await Promise.all(
     Array.from({ length: count }, () =>
-      style === "sprite" ? loadSpriteFox(loader) : createPrimitivesFox(),
+      style === "sprite" ? loadSpriteFox(loader) : loadPrimitivesFox(loader),
     ),
   );
   return { name: SLOT_NAMES[style], foxes };
@@ -138,15 +138,14 @@ async function loadSpriteFox(
 ): Promise<Fox> {
   const art = await loadCharacterArt(loader, { rig: "fox" });
   const sprite = createCharacterSprite(art.character, art.texture, art.atlas);
-  return {
-    object: sprite.object,
-    update: (state, camera) =>
-      sprite.update({ ...state, face: "default", lift: 0 }, camera),
-  };
+  return { object: sprite.object, update: sprite.update };
 }
 
-function createPrimitivesFox(): Fox {
-  const { mesh, update } = createCharacterModel(FOX);
+async function loadPrimitivesFox(
+  loader: AssetLoader<Texture, unknown>,
+): Promise<Fox> {
+  const rig = await loader.loadJson("data/rigs/fox.json");
+  const { mesh, update } = createCharacterModel(FOX, { rig });
   return { object: mesh, update };
 }
 
@@ -226,6 +225,8 @@ function showVillage(
               position: toWorld(places[slot][i]),
               facing: "down",
               walking: true,
+              face: "default",
+              lift: 0,
               dtSeconds: undrawnSeconds,
             },
             camera,
