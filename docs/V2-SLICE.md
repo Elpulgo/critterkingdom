@@ -38,6 +38,8 @@ Add these to the address of the deployed v2, which ends in `/v2/`:
   overlay with the numbers. Leave it out for the playtest.
 - **Do not use the plain address.** Without `?map=` the game opens the saved map, so
   what you get depends on what was played before, in v1 too.
+- **The game remembers what was played**, with these links too: the quests, and what is in
+  the backpack. [Clear it](#playtest) before the next child plays.
 - The texts are in Swedish. Add `&lang=en` for English.
 
 Each link starts with one button, "Spela!" or "Play!", which can be pressed once
@@ -47,8 +49,8 @@ everything is loaded.
 villagers do offer quests, and a player can accept them, but they stop at the first step
 until the player can travel between maps (#135). Some also wait for
 [other parts of v2][unfinished].
-Changing from one link to the other is no way around it: it loads a new page, and v2
-forgets its quests then.
+Changing from one link to the other keeps the quests, but does not make up for travel: only
+Berry Pie can be finished that way, and nothing in the game tells a child to do so.
 
 [bridge]: ../v2/README.md#playing-fix-the-bridge
 [unfinished]: ../v2/README.md#quests-that-cannot-be-finished-yet
@@ -196,6 +198,11 @@ the meadow. Watch, and do not explain.
 **A child who gets stuck on a quest from the village has not failed to understand it.**
 Those quests [cannot be finished yet](#the-two-links). Say so, and open the meadow.
 
+**Start each child from nothing.** The game saves the quests, so after one child has
+finished Fix the Bridge it is done for the next one too. Close both games and delete the
+site's data between two children, as for [the start and the download](#start-and-download).
+That deletes the saves of v1 on the tablet as well.
+
 Write down ages, not names.
 
 | Age | Date | Has played v1 before? |
@@ -222,7 +229,8 @@ Anything else they said or did:
 ## Side by side with v1
 
 Open both games on the same tablet, in the village, and look at one after the other. v2 has
-no sound (#143), title screen or backpack (#136) yet, so leave those out of the comparison.
+no sound (#143) or title screen yet, and its backpack shows only items, hats and weapons,
+without v1's pages for quests and stickers. Leave those out of the comparison.
 
 | What                                               | v1  | v2  | Which is better, and why |
 | -------------------------------------------------- | --- | --- | ------------------------ |
