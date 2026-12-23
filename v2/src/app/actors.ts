@@ -3,18 +3,17 @@ import { aim } from "../rules/combat/aim";
 import type { Phase } from "../rules/combat/behaviour";
 import { type Drop, HEART } from "../rules/combat/drops";
 import type { Cloud, Particle } from "../rules/combat/effects";
-import { feetBox, heightUnder } from "../rules/entity/body";
 import type { Enemy } from "../rules/entity/enemy";
 import { dir, type Facing } from "../rules/entity/facing";
 import { PICKUP_REACH, pickInteractable } from "../rules/entity/interact";
 import { Npc } from "../rules/entity/npc";
 import { Player, SWING_TIME } from "../rules/entity/player";
-import { type Rect, Vec } from "../rules/geom/geom";
+import { Vec } from "../rules/geom/geom";
 import type { Commands, TapTarget } from "../rules/input/commands";
 import type { Ability } from "../rules/inventory/catalog";
 import type { Rng } from "../rules/random";
 import { type Board, type BoardStart, createBoard } from "../rules/world/board";
-import { type Cell, cellRange, type Grid } from "../rules/world/collision";
+import type { Cell } from "../rules/world/collision";
 import { createGates } from "../rules/world/gates";
 import { centreOf } from "../rules/world/markerObject";
 import type { ItemSpawn } from "../rules/world/markers";
@@ -25,9 +24,9 @@ import { PushHold } from "../rules/world/pushHold";
 import type { PuzzlePiece } from "../rules/world/puzzle";
 import type { Gate } from "../rules/world/rooms";
 import { standingCell, standNear } from "../rules/world/route";
-import { toWorld, type WorldPoint } from "../rules/world/space";
+import { onGround, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
-import { walkableArea } from "../rules/world/walls";
+import { canStand, walkableArea } from "../rules/world/walls";
 import {
   createFight,
   type Fight,
@@ -82,9 +81,10 @@ export interface Actors {
   gateClosed(objectId: number): boolean;
   /**
    * What a tap can pick: the villagers in the order of the map, wherever they
-   * have wandered to, then the enemies that are not defeated, then the pots that
-   * still stand, and after them the items that lie there now. What a lifted pot or
-   * a defeated enemy left is one of those items, a heart too.
+   * have wandered to, then the wild critters, then the enemies that are not
+   * defeated, then the pots that still stand, and after them the items that lie
+   * there now. What a lifted pot or a defeated enemy left is one of those items, a
+   * heart too.
    */
   readonly tapTargets: readonly TapTarget[];
   /**
@@ -99,9 +99,12 @@ export interface Actors {
   leftByPot(objectId: number): string | undefined;
   /**
    * The villager that paw would talk to now, right in front of the critter.
-   * Without one, paw picks up the item in front, or else acts on the puzzle piece
-   * in front, or else swings the weapon in use, at an enemy just ahead if there is
-   * one. The demo walk and a napping critter hear no paw, so they never have one.
+   * Without one, paw meets the wild critter in front or picks up the item there,
+   * whichever is nearer, or else acts on the puzzle piece in front, or else sleeps
+   * in the bed in reach, or else swings the weapon in use, at an enemy just ahead
+   * if there is one. A villager wins over a nearer item, but not over a wild
+   * critter that is nearer than both. The demo walk and a napping critter hear no
+   * paw, so they never have one.
    */
   pawTarget(): TapTarget | undefined;
   /**
@@ -169,6 +172,14 @@ export interface ActorItems {
    * item, or "heart" for a pot's heart on a map without a fight.
    */
   pickDrop(itemId: string): void;
+}
+
+/** The wild critters on the map, and who hears that the player reached one. */
+export interface ActorWild {
+  /** Those on the map now, with their feet at pos. It is asked again and again. */
+  critters(): readonly { readonly id: number; readonly pos: Vec }[];
+  /** Called when the critter starts to befriend one, by paw or after a tap. */
+  meet(id: number): void;
 }
 
 /**
@@ -250,6 +261,18 @@ export interface ActorsOptions {
   /** Without it, the map has no enemies, and a swing hits nothing. */
   readonly fight?: ActorsFight;
   /**
+   * Called when the critter wakes from its nap, on the spot where it wakes, with
+   * the pots and the puzzles back as they were.
+   */
+  readonly onWake?: () => void;
+  /** Without it, neither paw nor a tap reaches a wild critter. */
+  readonly wild?: ActorWild;
+  /**
+   * Called when paw reaches a bed, with nobody and nothing else in front of the
+   * critter. Without it, paw swings at a bed.
+   */
+  readonly onSleep?: () => void;
+  /**
    * Without it, every puzzle piece starts as the map has it, nobody hears of a
    * solved puzzle, every gate is closed, and the critter never wades, opens a key
    * door or cuts a bramble.
@@ -277,6 +300,9 @@ const DEMO_LOOP: readonly Vec[] = [
   new Vec(-2, -1.5),
 ];
 
+/** The kind of prop that the critter sleeps in. */
+const BED = "bed";
+
 const NOWHERE = new Vec(0, 0);
 
 /** How many petals a heart gives back. */
@@ -301,6 +327,9 @@ export function createActors(
     items,
     potDrops = [],
     fight: fightNeeds,
+    onWake,
+    wild,
+    onSleep,
     pieces,
   }: ActorsOptions = {},
 ): Actors {
@@ -465,6 +494,31 @@ export function createActors(
     }
   }
 
+  const wildCritters = () => wild?.critters() ?? [];
+
+  /** What a tap on the wild critter picks. It follows the critter around. */
+  function wildTarget({ id, pos }: { id: number; pos: Vec }): TapTarget {
+    let lastSeen = pos;
+    return {
+      id: String(id),
+      kind: "critter",
+      get pos() {
+        const critter = wildCritters().find((other) => other.id === id);
+        // One that left the map is walked to where it was.
+        lastSeen = critter?.pos ?? lastSeen;
+        return lastSeen;
+      },
+    };
+  }
+
+  /** Meets the tapped wild critter, unless it left the map in the meantime. */
+  function meetTapped(target: TapTarget) {
+    const critter = wildCritters().find(({ id }) => String(id) === target.id);
+    if (critter) {
+      wild?.meet(critter.id);
+    }
+  }
+
   let pointerWalk = new PointerWalk({ awaitRelease });
   const pushHold = new PushHold();
 
@@ -536,6 +590,7 @@ export function createActors(
     pointerWalk = new PointerWalk({ awaitRelease: true });
     board.startOver();
     leftByPot.clear();
+    onWake?.();
   }
 
   let corner = 0;
@@ -550,8 +605,11 @@ export function createActors(
     }
   }
 
-  /** The one of the candidates that is right in front of the critter, if any. */
-  function inFront<T extends { readonly target: TapTarget }>(
+  /**
+   * The one of the candidates that is right in front of the critter, if any; the
+   * first on a tie.
+   */
+  function inFront<T extends { readonly target: { readonly pos: Vec } }>(
     candidates: readonly T[],
   ): T | undefined {
     const picked = pickInteractable(
@@ -562,10 +620,35 @@ export function createActors(
     return picked === undefined ? undefined : candidates[picked];
   }
 
+  const villagersToTalkTo = villagerTargets.map((target) => ({ target }));
+
+  /** The id of the wild critter that paw would meet: one nearer than all else. */
+  function wildInFront(): number | undefined {
+    const critters = wildCritters().map((critter) => ({ target: critter }));
+    const picked = inFront<{ target: { pos: Vec } }>([
+      ...villagersToTalkTo,
+      ...shownItems(),
+      ...critters,
+    ]);
+    return critters.find((critter) => critter === picked)?.target.id;
+  }
+
   function pawTarget(): TapTarget | undefined {
-    return demoWalk || napping()
+    return demoWalk || napping() || wildInFront() !== undefined
       ? undefined
-      : inFront(villagerTargets.map((target) => ({ target })))?.target;
+      : inFront(villagersToTalkTo)?.target;
+  }
+
+  const beds = map.props.filter(({ kind }) => kind === BED);
+  /**
+   * Whether paw reaches a bed. It aims at the point of the bed nearest to the
+   * critter's feet, so that a solid bed of any size is reached from every side.
+   */
+  function bedInReach(): boolean {
+    const points = beds.map(({ rect }) => ({
+      target: { pos: rect.clamp(player.pos) },
+    }));
+    return inFront(points) !== undefined;
   }
 
   /** Swings the weapon in use at the enemy just ahead, or straight ahead. */
@@ -619,8 +702,9 @@ export function createActors(
   }
 
   /**
-   * Lets the critter walk, talk, pick up an item, act on a puzzle piece or swing
-   * as the player asks for, and returns the villager that it starts to talk to.
+   * Lets the critter walk, talk, meet a wild critter, pick up an item, act on a
+   * puzzle piece, sleep or swing as the player asks for, and returns the villager
+   * that it starts to talk to.
    */
   function obey(commands: Commands): TapTarget | undefined {
     const reached = pointerWalk.steer(player, commands, walls, mapArea);
@@ -630,6 +714,13 @@ export function createActors(
       return arriveAt(reached);
     }
     if (!commands.paw) {
+      return undefined;
+    }
+    const wildId = wildInFront();
+    if (wildId !== undefined) {
+      // It would walk on while the two get to know each other.
+      pointerWalk.giveUp(player);
+      wild?.meet(wildId);
       return undefined;
     }
     const villager = pawTarget();
@@ -647,6 +738,8 @@ export function createActors(
     const piece = pieceInFront(map.puzzles, board, player.pos, player.facing);
     if (piece) {
       pawAt(piece);
+    } else if (onSleep && bedInReach()) {
+      onSleep();
     } else {
       swing();
     }
@@ -654,13 +747,17 @@ export function createActors(
   }
 
   /**
-   * Picks up the tapped item or lifts the tapped pot that the critter has walked
-   * to, or returns the villager. It may be gone by now: paw on the way there can
-   * have lifted the pot.
+   * Meets the tapped wild critter, picks up the tapped item or lifts the tapped
+   * pot that the critter has walked to, or returns the villager. It may be gone by
+   * now: paw on the way there can have lifted the pot.
    */
   function arriveAt(reached: TapTarget): TapTarget | undefined {
     if (reached.kind === "villager") {
       return reached;
+    }
+    if (reached.kind === "critter") {
+      meetTapped(reached);
+      return undefined;
     }
     const isReached = ({ target }: { target: TapTarget }) => target === reached;
     const item = lyingItems().find(isReached);
@@ -691,7 +788,7 @@ export function createActors(
   /** How to draw feet at pos that were at before a tick ago. */
   function drawnAt(before: Vec, pos: Vec, alpha: number): WorldPoint {
     const drawn = before.add(pos.sub(before).scale(alpha));
-    return toWorld(drawn, heightUnder(map, drawn));
+    return onGround(map, drawn);
   }
 
   return {
@@ -701,6 +798,7 @@ export function createActors(
     get tapTargets() {
       return [
         ...villagerTargets,
+        ...wildCritters().map(wildTarget),
         ...undefeated().map(enemyTarget),
         ...[...standingPots(), ...shownItems()].map(({ target }) => target),
       ];
@@ -841,20 +939,4 @@ function remembered(
       .map(({ objectId }) => objectId),
     wading: holds("wade"),
   };
-}
-
-/** Whether the critter's feet box at pos is inside the area and in no wall. */
-function canStand(pos: Vec, walls: Grid, area: Rect): boolean {
-  if (!area.contains(pos)) {
-    return false;
-  }
-  const { minCol, minRow, maxCol, maxRow } = cellRange(feetBox(pos));
-  for (let row = minRow; row <= maxRow; row++) {
-    for (let col = minCol; col <= maxCol; col++) {
-      if (walls.solid(col, row)) {
-        return false;
-      }
-    }
-  }
-  return true;
 }

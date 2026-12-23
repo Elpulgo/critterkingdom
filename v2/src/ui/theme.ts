@@ -1,5 +1,5 @@
 import type { AssetLoader } from "../assets/loader";
-import { PALETTE } from "../render/palette";
+import { PALETTE, type PaletteColor } from "../render/palette";
 
 /** Tells where the browser can fetch an asset. */
 export type AssetUrl = AssetLoader<unknown, unknown>["url"];
@@ -7,12 +7,17 @@ export type AssetUrl = AssetLoader<unknown, unknown>["url"];
 /** The pictures ui.css draws with: sprites/ui/<name>.png as --img-<name>. */
 const PICTURES = ["panel", "button", "button_pressed", "paw_button"];
 
+/** The colour as CSS and SVG write it: pondBlue is #0099db. */
+export function cssColor(color: PaletteColor): string {
+  return `#${color.toString(16).padStart(6, "0")}`;
+}
+
 /** The palette as CSS variables: pondBlue is --color-pond-blue. */
 export function paletteCssVariables(): Record<string, string> {
   return Object.fromEntries(
     Object.entries(PALETTE).map(([swatch, color]) => [
       `--color-${swatch.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
-      `#${color.toString(16).padStart(6, "0")}`,
+      cssColor(color),
     ]),
   );
 }

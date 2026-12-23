@@ -257,6 +257,15 @@ describe("lint of a critter, enemy or pot naming something that does not exist",
     expect(lint(content)).toEqual(want);
   });
 
+  it("reports every species that can never be found, because no map has a spawn zone of its habitat", () => {
+    content.spawnHabitats.delete("cave");
+
+    expect(lint(content)).toEqual([
+      'critters.json: species bat: no map has a spawn zone of habitat "cave"',
+      'critters.json: species mole: no map has a spawn zone of habitat "cave"',
+    ]);
+  });
+
   it.each<{
     name: string;
     broken: (enemy: EnemyDef) => EnemyDef;

@@ -12,13 +12,14 @@ import {
   Scene,
   Vector3,
 } from "three";
+import type { TimeOfDay } from "../../rules/critter/species";
 import { Vec } from "../../rules/geom/geom";
 import type { LightSource } from "../../rules/world/lights";
 import { toWorld } from "../../rules/world/space";
 import type { GameMap } from "../../rules/world/tilemap";
 import { disposeObject3D } from "../dispose";
 import { PALETTE, type PaletteColor } from "../palette";
-import { mapLook } from "./biomes";
+import { type MapLook, mapLook, nightLook } from "./biomes";
 import { createLightPool } from "./lightPool";
 import { buildPropMeshes, showPlacements } from "./propModels";
 import { placePots, placeProps } from "./propPlacement";
@@ -48,6 +49,11 @@ export interface MapScene {
   /** What the props that have no model are called, each name once. */
   readonly unknown: readonly string[];
   /**
+   * Shows the map by day or by night, from the next frame on. The house and
+   * dark maps always look the same, because no sky shines in there.
+   */
+  setTimeOfDay(time: TimeOfDay): void;
+  /**
    * Lets exactly these light sources shine on a dark map, at most MAX_LIGHTS of
    * them. Does nothing on a map that is not dark.
    */
@@ -62,12 +68,12 @@ export interface MapScene {
 }
 
 /**
- * Builds the 3D world of a map, in the light and the air of its biome, with every
- * pot standing. A dark map has no sun and no shadows, but lights that setLights
- * turns on.
+ * Builds the 3D world of a map, in the light and the air of its biome by day, with
+ * every pot standing. A dark map has no sun and no shadows, but lights that
+ * setLights turns on.
  */
 export function createMapScene(map: GameMap): MapScene {
-  const look = mapLook(map);
+  const dayLook = mapLook(map);
   const { placements, unknown } = placeProps(map);
   const props = buildPropMeshes(placements);
   const pots = placePots(map);
@@ -77,17 +83,14 @@ export function createMapScene(map: GameMap): MapScene {
   const instanced = [...props, ...potMeshes];
 
   const scene = new Scene();
-  scene.background = new Color(look.sky);
-  scene.fog = new Fog(look.fog.color, look.fog.near, look.fog.far);
   for (const [material, mesh] of buildTerrain(map)) {
     scene.add(buildGroundMesh(material, mesh));
   }
   instanced.forEach((mesh) => scene.add(mesh));
 
-  const { skyColor, groundColor, intensity } = look.hemisphere;
-  scene.add(new HemisphereLight(skyColor, groundColor, intensity));
-  const sun =
-    look.sun && new DirectionalLight(look.sun.color, look.sun.intensity);
+  const hemisphere = new HemisphereLight();
+  scene.add(hemisphere);
+  const sun = dayLook.sun && new DirectionalLight();
   if (sun) {
     shineOn(sun, map, scene);
     // The target is in the scene too, because three.js reads its place there.
@@ -100,9 +103,26 @@ export function createMapScene(map: GameMap): MapScene {
     scene.add(...pool.lights);
   }
 
+  function show(look: MapLook) {
+    scene.background = new Color(look.sky);
+    scene.fog = new Fog(look.fog.color, look.fog.near, look.fog.far);
+    if (sun && look.sun) {
+      sun.color.set(look.sun.color);
+      sun.intensity = look.sun.intensity;
+    }
+    hemisphere.color.set(look.hemisphere.skyColor);
+    hemisphere.groundColor.set(look.hemisphere.groundColor);
+    hemisphere.intensity = look.hemisphere.intensity;
+  }
+  const underTheSky = map.biome !== "house" && !map.dark;
+  show(dayLook);
+
   return {
     scene,
     unknown,
+    setTimeOfDay(time) {
+      show(time === "night" && underTheSky ? nightLook(dayLook) : dayLook);
+    },
     setLights(sources) {
       pool?.set(sources);
     },

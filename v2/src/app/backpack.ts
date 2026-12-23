@@ -24,10 +24,11 @@ export interface BackpackOptions {
 /** The player's backpack, which opens over the game. */
 export interface Backpack {
   /**
-   * Opens the backpack when it is asked for and no screen is open. While it is
-   * open, it brings the tiles up to date: the critter can still pick something up
-   * at the end of a walk. Call it last in a tick, so that it does not open over a
-   * conversation or a celebration that opens in the same tick.
+   * Opens the backpack, on its items, when it is asked for and no screen is
+   * open. While it is open, it brings the tiles up to date: the critter can still
+   * pick something up at the end of a walk. Call it last in a tick, so that it
+   * does not open over a conversation or a celebration that opens in the same
+   * tick.
    */
   update(asked: boolean): void;
   /**
@@ -77,6 +78,7 @@ export function createBackpack({
         showTiles();
       } else if (asked && !screens.isOpen()) {
         showTiles();
+        view.turnToItems();
         screens.show(view);
         open = true;
       }

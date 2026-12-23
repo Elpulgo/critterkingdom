@@ -4,9 +4,10 @@ import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera, type FollowCamera } from "../render/followCamera";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
+import type { WildModelState } from "../render/world/wildModels";
 import { type Drop, parsePotDrops } from "../rules/combat/drops";
 import { type EnemyDef, parseEnemies } from "../rules/combat/enemies";
-import type { Species, TimeOfDay } from "../rules/critter/species";
+import type { Species } from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
 import { type Atlas, createAtlas, type Here } from "../rules/guide/guide";
@@ -35,7 +36,9 @@ import { createHud, type HudState } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
 import { createScreens } from "../ui/screens";
+import { createSnackView } from "../ui/snackView";
 import { createStartScreen } from "../ui/startScreen";
+import { createStickerBookView } from "../ui/stickerBookView";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import "../ui/ui.css";
 import {
@@ -45,7 +48,14 @@ import {
   createActors,
 } from "./actors";
 import { createBackpack } from "./backpack";
+import { createBefriender } from "./befriend";
 import { createCelebrator } from "./celebrate";
+import {
+  type Companion,
+  type CompanionState,
+  createCompanion,
+} from "./companion";
+import { createDayNight } from "./dayNight";
 import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
@@ -64,6 +74,7 @@ import { readMapOverride, readSettings, type Settings } from "./settings";
 import { loadSpecies } from "./speciesList";
 import { loadStage, type Stage } from "./stage";
 import { createStartTimer } from "./startTimer";
+import { createStickerBook } from "./stickerBook";
 import { createTalker } from "./talk";
 import {
   loadCatalog,
@@ -72,14 +83,15 @@ import {
   villagersWithDialogue,
 } from "./talkContent";
 import { createTravel } from "./travel";
+import { createWildlife, type Wildlife } from "./wildlife";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
 /** More files than the whole game has. */
 const MAX_COUNTED_DOWNLOADS = 2000;
 
-/** There is no night yet. */
-const timeOfDay = (): TimeOfDay => "day";
+/** The session, the talker and the wildlife of every map all go by this one. */
+const dayNight = createDayNight();
 
 const startTimer = createStartTimer();
 const canvas = document.createElement("canvas");
@@ -136,7 +148,7 @@ try {
       loader.loadJson("data/enemies.json").then(parseEnemies),
     ]);
   const restore = (state: unknown) =>
-    restoreSession(quests, itemCatalog, state, timeOfDay);
+    restoreSession(quests, itemCatalog, state, dayNight.now);
   const saving = openSaving({
     store: openStore(() => window.localStorage),
     mapOverride: readMapOverride(window.location.search),
@@ -146,7 +158,8 @@ try {
   });
   const session = saving.start.session
     ? restore(saving.start.session)
-    : createSession(quests, itemCatalog, {}, timeOfDay);
+    : createSession(quests, itemCatalog, {}, dayNight.now);
+  session.setSpecies(species.map(({ id }) => id));
   saving.useSession(() => session.snapshot());
   session.onSavePoint(() => saving.markDirty());
 
@@ -184,6 +197,7 @@ interface Game {
   /** Those of the villagers on every map. */
   readonly dialogues: ReadonlyMap<string, Dialogue>;
   readonly itemCatalog: ItemCatalog;
+  /** Every species of critter in the game. */
   readonly species: readonly Species[];
   /** What the pots can leave, on every map. */
   readonly potDrops: readonly Drop[];
@@ -199,6 +213,8 @@ interface Visit {
   readonly stage: Stage;
   readonly items: ActorItems;
   readonly actors: Actors;
+  readonly wildlife: Wildlife;
+  readonly companion: Companion;
   /** Fits the window, and looks at the critter from the start. */
   readonly followCamera: FollowCamera;
   readonly atlas: Atlas;
@@ -226,6 +242,11 @@ function playGame({
     maxPixelRatio: settings.maxPixelRatio,
   });
   renderer.enableStaticShadows();
+  const snackView = createSnackView({
+    url: loader.url,
+    lang: settings.lang,
+    screens,
+  });
 
   // One for all maps, so that the petals and the game time go on.
   const fight = sessionFight(session, {
@@ -242,14 +263,46 @@ function playGame({
     arrival: Pick<ActorsOptions, "start" | "entrance" | "awaitRelease">,
   ): Visit {
     const { map } = stage;
+    stage.setTimeOfDay(dayNight.now());
     const items = sessionItems(session, mapName);
+    const wildlife = createWildlife(map, species, Math.random, {
+      timeOfDay: dayNight.now,
+    });
+    const befriender = createBefriender({
+      session,
+      wildlife,
+      items: itemCatalog,
+      view: snackView,
+    });
     const actors = createActors(map, Math.random, {
       ...arrival,
       demoWalk: settings.demoWalk,
       items,
       potDrops,
       fight: fight.needs,
+      onWake: () => companion.place(actors.player.pos),
+      wild: {
+        critters: () =>
+          wildlife.critters().map(({ id, wild }) => ({ id, pos: wild.pos })),
+        meet(id) {
+          // A walk goes on behind a celebration, but no snack choice opens over
+          // it.
+          if (!screens.isOpen()) {
+            befriender.meet(id);
+          }
+        },
+      },
+      onSleep() {
+        dayNight.sleep();
+        stage.setTimeOfDay(dayNight.now());
+        renderer.renderShadowsNextFrame();
+      },
       pieces: sessionPieces(session, mapName, itemCatalog, species),
+    });
+
+    const companion = createCompanion(session, actors.player.pos, {
+      map,
+      species,
     });
     // The fox comes first.
     stage.models[0].setHat(session.hat());
@@ -273,7 +326,17 @@ function playGame({
         )?.pos,
       itemShown: (_map, spawn) => items.shown(spawn),
     };
-    return { mapName, stage, items, actors, followCamera, atlas, here };
+    return {
+      mapName,
+      stage,
+      items,
+      actors,
+      wildlife,
+      companion,
+      followCamera,
+      atlas,
+      here,
+    };
   }
 
   /** The map that the critter is on now. */
@@ -317,7 +380,7 @@ function playGame({
   const talker = createTalker({
     dialogues,
     state: session,
-    timeOfDay,
+    timeOfDay: dayNight.now,
     onTalked: session.talkTo,
     t,
     screens,
@@ -337,6 +400,18 @@ function playGame({
     rng: Math.random,
     screens,
   });
+  const stickerBook = createStickerBook({
+    session,
+    species,
+    items: itemCatalog,
+    lang: settings.lang,
+    view: createStickerBookView({
+      url: loader.url,
+      t,
+      onFollow: (id) => stickerBook.follow(id),
+      onStay: () => stickerBook.stay(),
+    }),
+  });
   const backpack = createBackpack({
     session,
     catalog: itemCatalog,
@@ -348,6 +423,7 @@ function playGame({
       t,
       onTile: (id) => backpack.tap(id),
       onClose: () => backpack.close(),
+      stickers: stickerBook,
     }),
     // The fox comes first.
     onHat: (id) => visit.stage.models[0].setHat(id),
@@ -481,7 +557,7 @@ function playGame({
   /** How far the animations must still advance in the next frame. */
   let undrawnSeconds = 0;
   function draw() {
-    const { stage, items, actors, followCamera } = visit;
+    const { stage, items, actors, wildlife, companion, followCamera } = visit;
     // Placed first, because the bubble and the arrow show where the camera sees
     // them now.
     followCamera.apply(drawnAlpha);
@@ -509,6 +585,12 @@ function playGame({
       actors.drops,
     );
     stage.effects.update(actors);
+    stage.wildModels.update(wildlife.states(drawnAlpha), undrawnSeconds);
+    const following = companion.state(drawnAlpha);
+    stage.companionModels.update(
+      following ? [companionModelState(following)] : [],
+      undrawnSeconds,
+    );
     undrawnSeconds = 0;
     if (stage.showPots(actors.potStands)) {
       renderer.renderShadowsNextFrame();
@@ -556,6 +638,8 @@ function playGame({
       // its first line.
       talker.update(TICK_SECONDS, asked);
       const talkTo = visit.actors.update(TICK_SECONDS, commands);
+      visit.wildlife.update(TICK_SECONDS, visit.actors.player.pos);
+      visit.companion.update(visit.actors.player.pos);
       // A walk goes on behind a celebration and the backpack, but no conversation
       // opens over them.
       if (talkTo !== undefined && !celebrator.isOpen() && !backpack.isOpen()) {
@@ -632,6 +716,21 @@ function playGame({
       visit.stage.dispose();
     }
   });
+}
+
+/** The companion's model is that of its species in the wild, on the ground. */
+function companionModelState({
+  walking,
+  ...companion
+}: CompanionState): WildModelState {
+  return {
+    ...companion,
+    rare: false,
+    hopHeight: 0,
+    // The model of a wild critter plays its walk while it hops.
+    hopping: walking,
+    cheered: false,
+  };
 }
 
 /** What the debug overlay shows of the player's input; every tick updates it. */

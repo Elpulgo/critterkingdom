@@ -12,6 +12,7 @@ import {
 } from "../render/world/itemSprites";
 import { createMapScene, type MapScene } from "../render/world/mapScene";
 import { createPieceView, type PieceView } from "../render/world/pieceView";
+import { createWildModels, type WildModels } from "../render/world/wildModels";
 import type { Drop } from "../rules/combat/drops";
 import type { EnemyDef } from "../rules/combat/enemies";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
@@ -37,8 +38,17 @@ export interface Stage {
   readonly itemSprites: ItemSprites;
   /** The effects of the fight, of which none show until the first update. */
   readonly effects: EffectLayer;
+  /** Shows no wild critters until it is told of them. */
+  readonly wildModels: WildModels;
+  /**
+   * Shows the companion, which is a wild critter too. Apart from wildModels,
+   * because the two count their ids on their own.
+   */
+  readonly companionModels: WildModels;
   /** The gates and the puzzle pieces of the map, but not its pots. */
   readonly pieceView: PieceView;
+  /** Shows the map by day or by night, as MapScene has it; it starts by day. */
+  readonly setTimeOfDay: MapScene["setTimeOfDay"];
   /** Turns the lights of a dark map on and off, as MapScene has it. */
   readonly setLights: MapScene["setLights"];
   /** Shows exactly the pots that stand, as MapScene has it. */
@@ -67,7 +77,7 @@ export async function loadStage(
 ): Promise<Stage> {
   const map = parseMap((await loader.loadMap(mapName)).map);
   const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
-  const [rig, itemSprites, effects] = await Promise.all([
+  const [rig, itemSprites, effects, sparkle, heart] = await Promise.all([
     loader.loadJson("data/rigs/fox.json"),
     createItemSprites(
       map,
@@ -77,6 +87,8 @@ export async function loadStage(
       definitions,
     ),
     createEffectLayer(loader.loadImage, map),
+    loader.loadImage("sprites/effects/hit_spark.png"),
+    loader.loadImage("sprites/emotes/heart.png"),
   ]);
 
   const models = [
@@ -86,7 +98,7 @@ export async function loadStage(
   const enemies = createEnemyModels(map);
   const pieceView = createPieceView(map);
   const mapScene = createMapScene(map);
-  const { scene, unknown, setLights, showPots } = mapScene;
+  const { scene, unknown, setTimeOfDay, setLights, showPots } = mapScene;
   models.forEach(({ object }) => scene.add(object));
   scene.add(
     enemies.object,
@@ -94,6 +106,8 @@ export async function loadStage(
     effects.object,
     pieceView.object,
   );
+  const wildModels = createWildModels(scene, { sparkle, heart });
+  const companionModels = createWildModels(scene, { sparkle, heart });
 
   warnAboutSilentVillagers(loader, map);
   if (unknown.length > 0) {
@@ -107,7 +121,10 @@ export async function loadStage(
     enemies,
     itemSprites,
     effects,
+    wildModels,
+    companionModels,
     pieceView,
+    setTimeOfDay,
     setLights,
     showPots,
     dispose() {
@@ -115,6 +132,8 @@ export async function loadStage(
       enemies.dispose();
       itemSprites.dispose();
       effects.dispose();
+      wildModels.dispose();
+      companionModels.dispose();
       pieceView.dispose();
       mapScene.dispose();
     },

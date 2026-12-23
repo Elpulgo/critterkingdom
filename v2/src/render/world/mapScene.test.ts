@@ -206,6 +206,62 @@ describe("the light of a map", () => {
   });
 });
 
+/** How bright a map is, and in which colours. */
+function readLook(scene: Scene) {
+  const [sun] = all(scene, DirectionalLight);
+  const [ambient] = all(scene, HemisphereLight);
+  const { fog, background: sky } = scene;
+  if (!(fog instanceof Fog) || !(sky instanceof Color)) {
+    throw new Error("the scene has no fog or no sky");
+  }
+  return {
+    sun: sun && { color: sun.color.clone(), intensity: sun.intensity },
+    ambient: {
+      skyColor: ambient.color.clone(),
+      groundColor: ambient.groundColor.clone(),
+      intensity: ambient.intensity,
+    },
+    fog: { color: fog.color.clone(), near: fog.near, far: fog.far },
+    sky: sky.clone(),
+  };
+}
+
+function lightness(color: Color): number {
+  return color.getHSL({ h: 0, s: 0, l: 0 }).l;
+}
+
+it.each(["village", "woods"])(
+  "is darker in the %s at night, and looks as before when day comes",
+  (biome) => {
+    const { scene, setTimeOfDay } = createMapScene(meadow(biome));
+    const day = readLook(scene);
+
+    setTimeOfDay("night");
+
+    const night = readLook(scene);
+    expect(night.sun.intensity).toBeLessThan(day.sun.intensity);
+    expect(night.ambient.intensity).toBeLessThan(day.ambient.intensity);
+    expect(lightness(night.sky)).toBeLessThan(lightness(day.sky));
+    expect(lightness(night.fog.color)).toBeLessThan(lightness(day.fog.color));
+
+    setTimeOfDay("day");
+
+    expect(readLook(scene)).toEqual(day);
+  },
+);
+
+it.each([
+  { place: "house", name: "house" },
+  { place: "dark cave", name: "glow_cave" },
+])("looks the same in the $place by day and by night", ({ name }) => {
+  const { scene, setTimeOfDay } = createMapScene(readShippedMap(name));
+  const day = readLook(scene);
+
+  setTimeOfDay("night");
+
+  expect(readLook(scene)).toEqual(day);
+});
+
 describe("a dark map", () => {
   /** Lit things on the map, one more than there are lights for. */
   const sources: LightSource[] = [
