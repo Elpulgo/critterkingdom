@@ -2,7 +2,7 @@ import { SaveError, decode } from "./save";
 import type { Critter, SaveGame } from "./save";
 import type { Store } from "./store";
 
-/** Added to a slot's key to name where its unreadable save is kept. */
+/** Added to a slot's key to name where its unusable save is kept. */
 const BROKEN_SUFFIX = "-broken";
 
 const NO_CRITTER: Critter = { name: "", species: "", colour: "" };
@@ -22,14 +22,25 @@ export interface Playthrough extends Omit<SaveGame, "version"> {
 }
 
 /**
- * Reads what the game starts from out of the slot's key. Never throws.
- *
- * A corrupt save is first copied unchanged to the key with "-broken" added;
- * then a new game may use the slot. When that copy fails, when the save is
- * from a newer game or when the store cannot load it, a new game starts that
- * must not be saved.
+ * Throws when the game data cannot hold the session of a save, as read from
+ * its JSON.
  */
-export function loadPlaythrough(store: Store, key: string): Playthrough {
+export type CheckSession = (state: unknown) => void;
+
+/**
+ * Reads what the game starts from out of the slot's key. Never throws. Without
+ * checkSession every session is accepted.
+ *
+ * A save that is corrupt, or whose session checkSession refuses, is first
+ * copied unchanged to the key with "-broken" added; then a new game may use the
+ * slot. When that copy fails, when the save is from a newer game or when the
+ * store cannot load it, a new game starts that must not be saved.
+ */
+export function loadPlaythrough(
+  store: Store,
+  key: string,
+  checkSession?: CheckSession,
+): Playthrough {
   let text: string;
   try {
     text = store.load(key);
@@ -42,6 +53,9 @@ export function loadPlaythrough(store: Store, key: string): Playthrough {
 
   try {
     const { critter, preset, progress } = decode(text);
+    if (progress?.session) {
+      checkSession?.(progress.session);
+    }
     return { critter, preset, ...(progress && { progress }), autosave: true };
   } catch (error) {
     if (hasCode(error, "newer-version")) {
@@ -54,7 +68,7 @@ export function loadPlaythrough(store: Store, key: string): Playthrough {
   }
 }
 
-/** Copies the unreadable text of a slot aside and starts a new game. */
+/** Copies the unusable text of a slot aside and starts a new game. */
 function keepBroken(
   store: Store,
   key: string,
