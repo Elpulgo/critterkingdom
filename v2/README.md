@@ -1474,11 +1474,12 @@ for the same seed. Do not call `Math.random` in the rules themselves, because a 
 cannot repeat its numbers.
 
 **Walls.** `standingWalls(map)` in [`world/walls.ts`](src/rules/world/walls.ts)
-gives the walls of a map as play starts. Set it as the `walls` of the player, the
-villagers and the wild critters; without it they walk through everything. The
-player's `update()` also takes the area its feet may not leave, which is
-`walkableArea(map)`. The follower needs neither, because it only walks where the
-player has walked.
+gives the walls of a map as play starts. In play they come from the map's board instead,
+`createBoard(map, start).walls` in [`world/board.ts`](src/rules/world/board.ts), because
+puzzle pieces move and open. Set them as the `walls` of the player, the villagers and the
+wild critters; without them they walk through everything. The player's `update()` also
+takes the area its feet may not leave, which is `walkableArea(map)`. The follower needs
+neither, because it only walks where the player has walked.
 
 ### How a character is built
 

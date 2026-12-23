@@ -14,6 +14,7 @@ import { type Actors, createActors } from "./actors";
 import { loadItemCatalog } from "./itemCatalog";
 import { openSaving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
+import { sessionPieces } from "./sessionPieces";
 import { loadQuests } from "./talkContent";
 import { createTravel } from "./travel";
 
@@ -65,6 +66,7 @@ async function startGame(store: MemoryStore) {
       entrance,
       awaitRelease: entrance !== undefined,
       items: sessionItems(session, mapName),
+      pieces: sessionPieces(session, mapName, itemCatalog),
     }),
   });
   const { map: startMap } = saving.start;

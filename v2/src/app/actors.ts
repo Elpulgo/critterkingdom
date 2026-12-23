@@ -5,14 +5,16 @@ import { Npc } from "../rules/entity/npc";
 import { Player } from "../rules/entity/player";
 import { type Rect, Vec } from "../rules/geom/geom";
 import type { Commands, TapTarget } from "../rules/input/commands";
+import type { Ability } from "../rules/inventory/catalog";
 import type { Rng } from "../rules/random";
-import { cellRange, type Grid } from "../rules/world/collision";
+import { type Board, type BoardStart, createBoard } from "../rules/world/board";
+import { type Cell, cellRange, type Grid } from "../rules/world/collision";
 import type { ItemSpawn } from "../rules/world/markers";
 import { PointerWalk } from "../rules/world/pointerWalk";
-import { standNear } from "../rules/world/route";
+import { standingCell, standNear } from "../rules/world/route";
 import { toWorld, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
-import { standingWalls, walkableArea } from "../rules/world/walls";
+import { walkableArea } from "../rules/world/walls";
 
 /** How one of the actors is drawn in a frame. */
 export interface ActorState {
@@ -26,6 +28,8 @@ export interface ActorState {
 /** The critter that the child plays and the villagers of one map. */
 export interface Actors {
   readonly player: Player;
+  /** The map's puzzle pieces as they are now, and the walls that they make. */
+  readonly board: Board;
   /**
    * What a tap can pick: the villagers in the order of the map, wherever they
    * have wandered to, and after them the items that are shown now.
@@ -38,10 +42,12 @@ export interface Actors {
    */
   pawTarget(): TapTarget | undefined;
   /**
-   * Runs one tick, in which the critter does what the player asks for and picks
-   * up every shown item that it then stands on, in the order of the map. Returns
-   * the id of the villager that it starts to talk to on this tick, by paw or by
-   * arriving at the villager that was tapped.
+   * Runs one tick, in which the critter does what the player asks for, presses
+   * the step tile of a cell that it enters, and picks up every shown item that it
+   * then stands on, in the order of the map. Shallow water opens at the end of the
+   * tick in which the critter can wade for the first time. Returns the id of the
+   * villager that it starts to talk to on this tick, by paw or by arriving at the
+   * villager that was tapped.
    */
   update(dtSeconds: number, commands: Commands): string | undefined;
   /**
@@ -57,6 +63,27 @@ export interface ActorItems {
   shown(spawn: ItemSpawn): boolean;
   /** Takes a shown item that the critter picks up. From then on it is not shown. */
   pick(spawn: ItemSpawn): void;
+}
+
+/**
+ * What the game remembers of the map's puzzle pieces, and who hears of what
+ * changes on them. Doors and brambles go by their object id in the map file.
+ */
+export interface ActorPieces {
+  /** Whether the puzzle was solved on an earlier visit. */
+  puzzleSolved(puzzle: string): boolean;
+  /** Takes a puzzle that is solved now, also by the way the map itself is. */
+  onSolved(puzzle: string): void;
+  /** Whether the key door was opened on an earlier visit. */
+  doorOpened(objectId: number): boolean;
+  /** Opens the key door for a key, and returns whether it is open now. */
+  unlockDoor(objectId: number): boolean;
+  /** Whether the bramble was cut on an earlier visit. */
+  brambleCut(objectId: number): boolean;
+  /** Takes a bramble that the critter cuts. */
+  onBrambleCut(objectId: number): void;
+  /** Whether the critter holds an item with the ability now. */
+  holds(ability: Ability): boolean;
 }
 
 export interface ActorsOptions {
@@ -85,6 +112,11 @@ export interface ActorsOptions {
   readonly awaitRelease?: boolean;
   /** Without it, the map's items are not there. */
   readonly items?: ActorItems;
+  /**
+   * Without it, every puzzle piece starts as the map has it, nobody hears of a
+   * solved puzzle and the critter never wades.
+   */
+  readonly pieces?: ActorPieces;
 }
 
 /**
@@ -104,7 +136,8 @@ const NOWHERE = new Vec(0, 0);
  * Puts the critter on the entrance or the start position, or else on the map's
  * default spawn, or in the middle of a map without one, and every villager on its
  * own place.
- * The map's walls stop them all, and rng makes the villagers' choices.
+ * The map's walls and puzzle pieces stop them all, and rng makes the villagers'
+ * choices.
  */
 export function createActors(
   map: GameMap,
@@ -115,9 +148,11 @@ export function createActors(
     demoWalk = false,
     awaitRelease,
     items,
+    pieces,
   }: ActorsOptions = {},
 ): Actors {
-  const walls = standingWalls(map);
+  const board = createBoard(map, pieces && remembered(map, pieces));
+  const { walls } = board;
   const mapArea = walkableArea(map);
   const defaultStart =
     map.defaultSpawn() ?? new Vec(map.cols / 2, map.rows / 2);
@@ -168,6 +203,22 @@ export function createActors(
       if (spawn.pos.sub(player.pos).len() <= PICKUP_REACH) {
         pickUp(spawn);
       }
+    }
+  }
+
+  function reportSolved() {
+    for (const puzzle of board.takeSolved()) {
+      pieces?.onSolved(puzzle);
+    }
+  }
+  // What the map itself has solved.
+  reportSolved();
+
+  /** Presses the step tile under the critter, unless it was on that cell before. */
+  function stepFrom(before: Cell) {
+    const cell = standingCell(walls, player.pos);
+    if (cell.col !== before.col || cell.row !== before.row) {
+      board.step(cell);
     }
   }
 
@@ -243,12 +294,14 @@ export function createActors(
 
   return {
     player,
+    board,
     get tapTargets() {
       return [...villagerTargets, ...shownItems().map(({ target }) => target)];
     },
     pawTarget,
     update(dtSeconds, commands) {
       previous = everybody.map(({ pos }) => pos);
+      const cell = standingCell(walls, player.pos);
       let move = NOWHERE;
       let talkTo: TapTarget | undefined;
       if (demoWalk) {
@@ -258,8 +311,13 @@ export function createActors(
         move = commands.move;
       }
       player.update(dtSeconds, move, mapArea);
+      stepFrom(cell);
+      reportSolved();
       villagers.forEach((villager) => villager.update(dtSeconds, player.pos));
       pickUpUnderfoot();
+      if (!board.wading() && pieces?.holds("wade")) {
+        board.wade();
+      }
       return talkTo?.id;
     },
     states(alpha) {
@@ -273,6 +331,27 @@ export function createActors(
         };
       });
     },
+  };
+}
+
+/** How the map's board starts with what the game remembers of its pieces. */
+function remembered(
+  { puzzles }: GameMap,
+  { puzzleSolved, doorOpened, brambleCut, holds }: ActorPieces,
+): BoardStart {
+  return {
+    solved: [...new Set(puzzles.map(({ puzzle }) => puzzle))].filter(
+      (puzzle) => puzzle !== "" && puzzleSolved(puzzle),
+    ),
+    openDoors: puzzles
+      .filter(({ key, objectId }) => key && doorOpened(objectId))
+      .map(({ objectId }) => objectId),
+    cutBrambles: puzzles
+      .filter(
+        ({ kind, objectId }) => kind === "bramble" && brambleCut(objectId),
+      )
+      .map(({ objectId }) => objectId),
+    wading: holds("wade"),
   };
 }
 

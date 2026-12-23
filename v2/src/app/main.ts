@@ -53,6 +53,7 @@ import { pickAt } from "./pick";
 import { openStore } from "./save/localStorageStore";
 import { openSaving, type Place, type Saving } from "./save/saving";
 import { sessionItems } from "./sessionItems";
+import { sessionPieces } from "./sessionPieces";
 import { readMapOverride, readSettings, type Settings } from "./settings";
 import { loadStage, type Stage } from "./stage";
 import { createStartTimer } from "./startTimer";
@@ -210,6 +211,7 @@ function playGame({
       ...arrival,
       demoWalk: settings.demoWalk,
       items,
+      pieces: sessionPieces(session, mapName, itemCatalog),
     });
 
     const followCamera = createFollowCamera(map);

@@ -8,6 +8,7 @@ import { createSession } from "../rules/session/session";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { type Actors, createActors } from "./actors";
 import { sessionItems } from "./sessionItems";
+import { sessionPieces } from "./sessionPieces";
 
 const TICK = 1 / 60;
 
@@ -300,17 +301,27 @@ function itemAt(
 }
 
 /**
- * A new session that knows berries and planks, and the quest "pie" for one of
- * each, in that order. It keeps the items of the field.
+ * A new session that knows berries, planks and boots to wade in, and the quest
+ * "pie" for a berry and a plank, in that order. It keeps the items and the
+ * puzzle pieces of the field.
  */
 function newSession() {
   const item = (id: string) => ({ id, name: { en: id, sv: id }, icon: id });
   const collect = (id: string) => ({ type: "collect", item: id, count: 1 });
+  const catalog = parseCatalog([
+    item("berry"),
+    item("plank"),
+    { ...item("boots"), ability: "wade" },
+  ]);
   const session = createSession(
     [parseQuest({ id: "pie", steps: [collect("berry"), collect("plank")] })],
-    parseCatalog([item("berry"), item("plank")]),
+    catalog,
   );
-  return { session, items: sessionItems(session, "field") };
+  return {
+    session,
+    items: sessionItems(session, "field"),
+    pieces: sessionPieces(session, "field", catalog),
+  };
 }
 
 const RIGHT: Commands = { ...NO_COMMANDS, move: new Vec(1, 0) };
@@ -414,4 +425,102 @@ it("walks the fox to a tapped item and picks it up on arrival", () => {
     facing: "right",
     walking: false,
   });
+});
+
+/** A puzzle piece on the cells from (col, row), one unless size says more. */
+function pieceAt(
+  id: number,
+  type: string,
+  [col, row]: [number, number],
+  properties: Record<string, unknown> = {},
+  { cols = 1, rows = 1 } = {},
+) {
+  return {
+    id,
+    type,
+    x: col * 128,
+    y: row * 128,
+    width: cols * 128,
+    height: rows * 128,
+    properties: Object.entries(properties).map(([name, value]) => ({
+      name,
+      value,
+    })),
+  };
+}
+
+it("opens the door and tells the session when the fox has walked over the step tiles in order, however long it stays on one", () => {
+  const { session, pieces } = newSession();
+  const solved = () => session.puzzleSolved({ map: "field", id: "steps" });
+  const map = field([
+    spawnAt(1.5, 5.5),
+    pieceAt(11, "step_tile", [3, 5], { puzzle: "steps", order: 1 }),
+    pieceAt(12, "step_tile", [5, 5], { puzzle: "steps", order: 2 }),
+    pieceAt(13, "step_tile", [7, 5], { puzzle: "steps", order: 3 }),
+    // Across the whole field, right behind the last tile.
+    pieceAt(14, "door", [8, 0], { puzzle: "steps" }, { rows: 10 }),
+  ]);
+  const { player, board, ...actors } = createActors(map, rng, { pieces });
+  const walkRightTo = (x: number) => {
+    while (player.pos.x < x) {
+      const { x: before } = player.pos;
+      actors.update(TICK, RIGHT);
+      expect(player.pos.x).toBeGreaterThan(before);
+    }
+  };
+
+  walkRightTo(5.1);
+  // A second press of the middle tile would put all of them out.
+  for (let ticks = 0; ticks < 30; ticks++) {
+    actors.update(TICK, NO_COMMANDS);
+  }
+  walkRightTo(5.8);
+  expect([11, 12, 13].map(board.pressed)).toEqual([true, true, false]);
+  walkRightTo(6.9);
+  expect(solved()).toBe(false);
+  expect(board.doorOpen(14)).toBe(false);
+
+  // On the very tick that it gets there.
+  walkRightTo(7);
+  expect(solved()).toBe(true);
+  walkRightTo(9);
+});
+
+it("tells the session on arrival of a puzzle that the map itself has solved", () => {
+  const { session, pieces } = newSession();
+  const map = field([
+    pieceAt(11, "push_block", [2, 2], { puzzle: "blocks" }),
+    pieceAt(12, "flower_switch", [2, 2], { puzzle: "blocks" }),
+  ]);
+
+  createActors(map, rng, { pieces });
+
+  expect(session.puzzleSolved({ map: "field", id: "blocks" })).toBe(true);
+});
+
+it("stops the fox at shallow water until it holds an item to wade with", () => {
+  const { session, items, pieces } = newSession();
+  const map = field([
+    spawnAt(3.5, 5.5),
+    itemAt(2, 5.5, { item: "boots" }),
+    // Across the whole field.
+    pieceAt(5, "shallow_water", [5, 0], {}, { rows: 10 }),
+  ]);
+  const actors = createActors(map, rng, { items, pieces });
+
+  run(actors, 60, RIGHT);
+  // Flush against the water, with half the feet box, 0.375, in front of it.
+  expect(actors.player.pos.x).toBeCloseTo(4.625, 9);
+
+  for (let ticks = 0; ticks < 60 && session.itemCount("boots") < 1; ticks++) {
+    run(actors, 1, LEFT);
+  }
+  // On the very tick that it picks them up.
+  expect(actors.board.wading()).toBe(true);
+  run(actors, 60, RIGHT);
+  expect(actors.player.pos.x).toBeGreaterThan(6);
+
+  // With the boots it can also start in the water, as in a saved game.
+  const start = new Vec(5.5, 5.5);
+  expect(createActors(map, rng, { start, pieces }).player.pos).toEqual(start);
 });
