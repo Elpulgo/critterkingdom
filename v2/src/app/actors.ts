@@ -1,4 +1,4 @@
-import { feetBox } from "../rules/entity/body";
+import { feetBox, heightUnder } from "../rules/entity/body";
 import type { Facing } from "../rules/entity/facing";
 import { PICKUP_REACH, pickInteractable } from "../rules/entity/interact";
 import { Npc } from "../rules/entity/npc";
@@ -458,13 +458,4 @@ function canStand(pos: Vec, walls: Grid, area: Rect): boolean {
     }
   }
   return true;
-}
-
-/**
- * How high the ground is under feet at pos. Feet on the line between two rows
- * stand on the upper one, because the feet box lies above them: a critter that
- * walks down against a ledge is not on top of it yet.
- */
-function heightUnder(map: GameMap, pos: Vec): number {
-  return map.heightAt(Math.floor(pos.x), Math.ceil(pos.y) - 1);
 }
