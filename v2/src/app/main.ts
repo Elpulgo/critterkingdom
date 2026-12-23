@@ -4,6 +4,7 @@ import type { AssetLoader } from "../assets/loader";
 import { createFollowCamera, type FollowCamera } from "../render/followCamera";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
+import type { TitleScene } from "../render/title/titleScene";
 import { type Drop, parsePotDrops } from "../rules/combat/drops";
 import type { TimeOfDay } from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
@@ -12,13 +13,11 @@ import { type Atlas, createAtlas, type Here } from "../rules/guide/guide";
 import { type Lang, t, use } from "../rules/i18n/i18n";
 import { worldCommands } from "../rules/input/commands";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
+import type { Quest } from "../rules/quest/definition";
 import { readSettings as readDeviceSettings } from "../rules/save/settings";
-import {
-  createSession,
-  restoreSession,
-  type Session,
-} from "../rules/session/session";
+import type { Store } from "../rules/save/store";
 import { TICKS_PER_SECOND } from "../rules/tick";
+import { Title, type TitleResult } from "../rules/title/title";
 import type { Arrow } from "../rules/ui/arrow";
 import {
   sameTrackerRows,
@@ -36,6 +35,7 @@ import { createOverlay } from "../ui/overlay";
 import { createScreens } from "../ui/screens";
 import { createStartScreen } from "../ui/startScreen";
 import { applyTheme, loadUiFont } from "../ui/theme";
+import { createTitleView } from "../ui/titleView";
 import "../ui/ui.css";
 import {
   type ActorItems,
@@ -55,7 +55,7 @@ import { loadItemCatalog } from "./itemCatalog";
 import { createPauseController } from "./pause";
 import { pickAt } from "./pick";
 import { openStore } from "./save/localStorageStore";
-import { openSaving, type Place, type Saving } from "./save/saving";
+import type { Place } from "./save/saving";
 import { sessionItems } from "./sessionItems";
 import { readMapOverride, readSettings, type Settings } from "./settings";
 import { loadStage, type Stage } from "./stage";
@@ -68,9 +68,18 @@ import {
   loadTalkContent,
   villagersWithDialogue,
 } from "./talkContent";
+import {
+  createTitleTaps,
+  loadTitleScene,
+  openGame,
+  type OpenedGame,
+} from "./titleFlow";
 import { createTravel } from "./travel";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
+
+/** A longer frame slows the game down instead of making it catch up. */
+const MAX_FRAME_SECONDS = 0.1;
 
 /** Nothing can hurt the critter yet, so it keeps the petals it starts with. */
 const PETALS = { petals: 3, maxPetals: 3 };
@@ -94,14 +103,85 @@ try {
     performance.setResourceTimingBufferSize(MAX_COUNTED_DOWNLOADS);
   }
   const store = openStore(() => window.localStorage);
-  // An error is left to openSaving, which reads the same settings and logs it.
+  // An error is left to the title or openSaving: each reads the same settings,
+  // and the error is logged then.
   const { settings: deviceSettings } = readDeviceSettings(store);
   const lang = startLanguage(settings.lang, deviceSettings.lang);
   const loader = await createBrowserLoader();
   applyTheme(overlay.root, loader.url);
   void loadUiFont(loader.url);
-  // Before everything else, because the start button has a text.
+  // Before everything else, because the title and the start button have texts.
   use(await loadCatalog(loader, lang));
+
+  const site: Site = { store, loader, settings, lang };
+  if (settings.title) {
+    await startWithTitle(site);
+  } else {
+    await startWithButton(site);
+  }
+} catch (error) {
+  screens.hide();
+  showError(error);
+}
+
+/** What the page has before a game is chosen. */
+interface Site {
+  readonly store: Store;
+  readonly loader: AssetLoader<Texture, unknown>;
+  readonly settings: Settings;
+  /** The language of what the session and the item catalog name. */
+  readonly lang: Lang;
+}
+
+/** What is loaded once, for every map and whichever slot is played. */
+interface GameContent {
+  readonly quests: readonly Quest[];
+  readonly itemCatalog: ItemCatalog;
+  /** Those of the villagers on every map. */
+  readonly dialogues: ReadonlyMap<string, Dialogue>;
+  /** What the pots can leave, on every map. */
+  readonly potDrops: readonly Drop[];
+}
+
+/** Shows the title over its scene, and plays the game that is chosen on it. */
+async function startWithTitle(site: Site) {
+  const { store, loader, settings } = site;
+  const [content, titleScene] = await Promise.all([
+    loadContent(site),
+    loadTitleScene(loader),
+  ]);
+  const renderer = createGameRenderer(settings);
+  const stopScene = playTitleScene(renderer, titleScene);
+
+  const title = new Title(store);
+  if (title.settingsError !== undefined) {
+    console.warn(`device settings: ${title.settingsError}; using the defaults`);
+  }
+  const view = createTitleView({
+    url: loader.url,
+    t,
+    ...createTitleTaps(title, {
+      show: (title) => view.show(title),
+      setPreview: titleScene.setPreview,
+      onStart(result) {
+        startTimer.pressed(performance.now());
+        screens.hide();
+        // Its last picture stays on the canvas until the game draws.
+        stopScene();
+        titleScene.dispose();
+        openChosenGame(site, content, result)
+          .then((game) => playGame({ ...site, ...content, ...game, renderer }))
+          .catch(showError);
+      },
+    }),
+  });
+  view.show(title);
+  screens.show(view);
+  startTimer.ready(performance.now());
+}
+
+/** Shows the start button, and plays the slot that was played last. */
+async function startWithButton(site: Site) {
   const startScreen = createStartScreen({
     label: t("ui.title.continue"),
     // Uses what is loaded below: the button cannot be pressed before setReady.
@@ -109,17 +189,8 @@ try {
       startTimer.pressed(performance.now());
       screens.hide();
       try {
-        playGame({
-          stage,
-          session,
-          saving,
-          dialogues,
-          itemCatalog,
-          potDrops,
-          loader,
-          settings,
-          lang,
-        });
+        const renderer = createGameRenderer(site.settings);
+        playGame({ ...site, ...content, ...game, renderer });
       } catch (error) {
         showError(error);
       }
@@ -127,41 +198,80 @@ try {
   });
   screens.show(startScreen);
 
-  // Of the whole game, not only of the first map, and before the slot is
-  // opened: whether its session can be played on depends on them.
+  const content = await loadContent(site);
+  const game = await openChosenGame(site, content);
+  startScreen.setReady();
+  startTimer.ready(performance.now());
+}
+
+/**
+ * Loads what the whole game needs, not only the first map, before a slot is
+ * opened: whether its session can be played on depends on it.
+ */
+async function loadContent({ loader, lang }: Site): Promise<GameContent> {
   const [quests, itemCatalog, { dialogues }, potDrops] = await Promise.all([
     loadQuests(loader),
     loadItemCatalog(loader),
     loadTalkContent(loader, villagersWithDialogue(loader), lang),
     loader.loadJson("data/pots.json").then(parsePotDrops),
   ]);
-  const restore = (state: unknown) =>
-    restoreSession(quests, itemCatalog, state, timeOfDay);
-  const saving = openSaving({
-    store,
-    mapOverride: readMapOverride(window.location.search),
-    // Browsers leave it out on a page that is served without https.
-    storageManager: navigator.storage,
-    checkSession: restore,
-  });
-  const session = saving.start.session
-    ? restore(saving.start.session)
-    : createSession(quests, itemCatalog, {}, timeOfDay);
-  saving.useSession(() => session.snapshot());
-  session.onSavePoint(() => saving.markDirty());
+  return { quests, itemCatalog, dialogues, potDrops };
+}
 
-  const stage = await loadStage(
-    loader,
-    saving.start.map,
-    saving.critter,
-    itemCatalog,
-    potDrops,
+/** Opens the game chosen on the title, or else the one played last. */
+function openChosenGame(
+  { store, loader }: Site,
+  { quests, itemCatalog, potDrops }: GameContent,
+  choice?: TitleResult,
+): Promise<OpenedGame> {
+  return openGame(
+    {
+      store,
+      loader,
+      quests,
+      itemCatalog,
+      potDrops,
+      timeOfDay,
+      mapOverride: readMapOverride(window.location.search),
+      // Browsers leave it out on a page that is served without https.
+      storageManager: navigator.storage,
+    },
+    choice,
   );
-  startScreen.setReady();
-  startTimer.ready(performance.now());
-} catch (error) {
-  screens.hide();
-  showError(error);
+}
+
+/** Sets up drawing to the page's canvas, for the title and every map. */
+function createGameRenderer({ maxPixelRatio }: Settings): Renderer {
+  const renderer = createRenderer(canvas, { maxPixelRatio });
+  renderer.enableStaticShadows();
+  return renderer;
+}
+
+/** Draws the title's scene on every frame, until the result is called. */
+function playTitleScene(renderer: Renderer, titleScene: TitleScene) {
+  function fitToWindow() {
+    const { innerWidth, innerHeight, devicePixelRatio } = window;
+    renderer.resize(innerWidth, innerHeight, devicePixelRatio);
+    titleScene.resize(innerWidth, innerHeight);
+  }
+  fitToWindow();
+  window.addEventListener("resize", fitToWindow);
+  renderer.renderShadowsNextFrame();
+
+  const loop = createGameLoop({
+    stepSeconds: TICK_SECONDS,
+    maxFrameSeconds: MAX_FRAME_SECONDS,
+    update: () => titleScene.update(TICK_SECONDS),
+    render: () => renderer.render(titleScene.scene, titleScene.camera),
+    requestFrame: requestAnimationFrame,
+    cancelFrame: cancelAnimationFrame,
+  });
+  loop.start();
+
+  return () => {
+    loop.stop();
+    window.removeEventListener("resize", fitToWindow);
+  };
 }
 
 function showError(error: unknown) {
@@ -172,21 +282,9 @@ function showError(error: unknown) {
   document.body.append(message);
 }
 
-interface Game {
-  /** What the first map is drawn with; the game loads the next ones. */
-  readonly stage: Stage;
-  readonly session: Session;
-  /** Says who the critter is and where it starts, and gets every later save. */
-  readonly saving: Saving;
-  /** Those of the villagers on every map. */
-  readonly dialogues: ReadonlyMap<string, Dialogue>;
-  readonly itemCatalog: ItemCatalog;
-  /** What the pots can leave, on every map. */
-  readonly potDrops: readonly Drop[];
-  readonly loader: AssetLoader<Texture, unknown>;
-  readonly settings: Settings;
-  /** The language of what the session and the item catalog name. */
-  readonly lang: Lang;
+/** What is played; the game loads the stages of the next maps itself. */
+interface Game extends Site, GameContent, OpenedGame {
+  readonly renderer: Renderer;
 }
 
 /** The stay on one map, with everything that is made anew for each map. */
@@ -207,6 +305,7 @@ interface Visit {
  * takes the critter to other maps.
  */
 function playGame({
+  renderer,
   stage: firstStage,
   session,
   saving,
@@ -217,11 +316,6 @@ function playGame({
   settings,
   lang,
 }: Game) {
-  const renderer = createRenderer(canvas, {
-    maxPixelRatio: settings.maxPixelRatio,
-  });
-  renderer.enableStaticShadows();
-
   /** Puts the critter and the villagers on the map with this name. */
   function visitMap(
     mapName: string,
@@ -485,8 +579,7 @@ function playGame({
 
   const gameLoop = createGameLoop({
     stepSeconds: TICK_SECONDS,
-    // A longer frame slows the game down instead of making it catch up.
-    maxFrameSeconds: 0.1,
+    maxFrameSeconds: MAX_FRAME_SECONDS,
     update() {
       if (failed) {
         // The frame in which the game stopped can have more ticks to run.

@@ -118,15 +118,15 @@ With `?debug` the overlay shows from the press on the [start button](#the-start-
 on. It lies on top of the petals of the [HUD](#the-hud), and its text changes at most
 twice a second.
 
-| Line                      | What it shows                                                                                                                           |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `FPS`, `Frame time`       | The frame rate and the frame time, as averages over the last half second                                                                |
-| `Start`                   | `ready`: from opening the page until the start button could be pressed. `first frame`: from the press until the first frame was drawn   |
-| `Download`                | The size of the page and all files it has requested so far, compressed as they were sent, and how many they are. Cached files count too |
-| `JS heap`                 | The memory that JavaScript uses, or `n/a` in a browser that does not tell it, such as Safari                                            |
-| `Draw calls`, `Triangles` | Those of the last frame                                                                                                                 |
-| `Textures`, `Geometries`  | How many are on the GPU                                                                                                                 |
-| `Input`                   | What the player asks for                                                                                                                |
+| Line                      | What it shows                                                                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `FPS`, `Frame time`       | The frame rate and the frame time, as averages over the last half second                                                                         |
+| `Start`                   | `ready`: from opening the page until the title or the start button could be used. `first frame`: from the choice until the first frame was drawn |
+| `Download`                | The size of the page and all files it has requested so far, compressed as they were sent, and how many they are. Cached files count too          |
+| `JS heap`                 | The memory that JavaScript uses, or `n/a` in a browser that does not tell it, such as Safari                                                     |
+| `Draw calls`, `Triangles` | Those of the last frame                                                                                                                          |
+| `Textures`, `Geometries`  | How many are on the GPU                                                                                                                          |
+| `Input`                   | What the player asks for                                                                                                                         |
 
 `Download` grows for a while after the start and after [travelling](#travel), because the
 maps next to the open one load in the background.
@@ -1055,12 +1055,13 @@ position instead, without `snap()`, so the camera eases there and back.
 
 ### The title's scene
 
-[`src/render/title/titleScene.ts`](src/render/title/titleScene.ts) builds the picture for
-behind a title screen: the village without villagers, and on its default spawn one critter
+[`src/render/title/titleScene.ts`](src/render/title/titleScene.ts) builds the picture
+behind the title: the village without villagers, and on its default spawn one critter
 in the species and coat that `setPreview()` is given. The camera of
 [`titleCamera.ts`](src/render/title/titleCamera.ts) drifts round a closed path in
 `DRIFT_PERIOD_SECONDS` and keeps looking at the critter. It looks less steeply down than the
-game's camera, so the sky shows over the village. Nothing in the game uses the scene yet.
+game's camera, so the sky shows over the village. `main.ts` draws the scene while the title
+is up, and frees it when a game is chosen.
 
 ### The title's view
 
@@ -1068,8 +1069,13 @@ game's camera, so the sky shows over the village. Nothing in the game uses the s
 [screen](#screens): Continue and the save slots, and the steps to a new critter. `show()`
 draws the screen that the [`Title`](src/rules/title/title.ts) is on. A tap is only reported,
 so the caller passes it on to the `Title` and calls `show()` again. The steps to a new
-critter leave the middle free for the critter of the [scene](#the-titles-scene). Nothing in
-the game uses the view yet.
+critter leave the middle free for the critter of the [scene](#the-titles-scene).
+
+[`src/app/titleFlow.ts`](src/app/titleFlow.ts) ties the two to the game. `createTitleTaps()`
+passes each tap on to the `Title`, and then shows its screen and the selected critter.
+Once a game is chosen, `openGame()` opens saving on its slot, brings the session back and
+loads the map, and `main.ts` plays it. `?title=0` skips the title: the game then waits
+behind the [start button](#the-start-button) and opens the slot that was played last.
 
 ## Performance budget
 
@@ -1775,7 +1781,7 @@ what goes into the state.
 | `src/rules/`          | The rules of the game, as plain TypeScript that can be tested without a page        |
 | `src/render/`         | Drawing with three.js: scenes, cameras, lights and models                           |
 | `src/render/world/`   | The [3D world](#the-3d-world) of a map                                              |
-| `src/render/title/`   | The 3D [scene](#the-titles-scene) for behind a title screen                         |
+| `src/render/title/`   | The 3D [scene](#the-titles-scene) behind the title                                  |
 | `src/render/sprites/` | The flat pictures of items, emotes and effects                                      |
 | `src/render/models/`  | The 3D models of the [characters](#characters)                                      |
 | `src/ui/`             | [UI layer](#the-ui-layer): HUD, screens, joystick, debug overlay, and `fadeView.ts` |
