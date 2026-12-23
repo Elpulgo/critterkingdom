@@ -478,10 +478,17 @@ function playGame({
     actors.states(drawnAlpha).forEach((state, i) =>
       stage.models[i].update({
         ...state,
+        // The fox comes first, and only it has actions.
+        action: i === 0 ? actors.action() : undefined,
         face: "default",
         lift: 0,
         dtSeconds: undrawnSeconds,
       }),
+    );
+    stage.enemies.update(
+      actors.enemyStates(drawnAlpha),
+      fight.needs.clock.now(),
+      undrawnSeconds,
     );
     stage.itemSprites.update(items.shown, actors.leftByPot, undrawnSeconds);
     undrawnSeconds = 0;

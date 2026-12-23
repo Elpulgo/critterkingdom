@@ -13,6 +13,7 @@ import { createMapScene } from "../render/world/mapScene";
 import type { Drop } from "../rules/combat/drops";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
+import { createEnemyModels, type EnemyModels } from "./enemyModels";
 import { villagersWithDialogue } from "./talkContent";
 
 /** One map with everything that is drawn on it. */
@@ -22,9 +23,11 @@ export interface Stage {
   readonly scene: Scene;
   /**
    * Everybody on the map, in the order that createActors has them: the fox, then
-   * the villagers in the order of the map.
+   * the villagers in the order of the map. The enemies are apart.
    */
   readonly models: readonly CharacterModel[];
+  /** The enemies, all hidden until the first update. */
+  readonly enemies: EnemyModels;
   readonly itemSprites: ItemSprites;
   /**
    * Shows exactly the pots for whose object id stands is true. Returns whether a
@@ -41,8 +44,9 @@ export interface Stage {
 /**
  * Loads the map with this name and builds what it is drawn with, with pictures
  * for what the pots can leave. Rejects when a file cannot be loaded and, naming
- * the villager, when the map has one without a model. A villager without a
- * dialogue and a prop without a model only give a warning in the console.
+ * the character, when the map has a villager or an enemy without a model. A
+ * villager without a dialogue and a prop without a model only give a warning in
+ * the console.
  */
 export async function loadStage(
   loader: AssetLoader<Texture, unknown>,
@@ -61,10 +65,11 @@ export async function loadStage(
     createCharacterModel(describeCharacter("playable", "fox"), { rig }),
     ...villagers.map((villager) => createCharacterModel(villager)),
   ];
+  const enemies = createEnemyModels(map);
   const mapScene = createMapScene(map);
   const { scene, unknown } = mapScene;
   models.forEach(({ object }) => scene.add(object));
-  scene.add(itemSprites.object);
+  scene.add(enemies.object, itemSprites.object);
 
   warnAboutSilentVillagers(loader, map);
   if (unknown.length > 0) {
@@ -75,10 +80,12 @@ export async function loadStage(
     map,
     scene,
     models,
+    enemies,
     itemSprites,
     showPots: (stands) => mapScene.showPots(stands),
     dispose() {
       models.forEach((model) => model.dispose());
+      enemies.dispose();
       itemSprites.dispose();
       mapScene.dispose();
     },

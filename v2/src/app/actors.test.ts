@@ -730,6 +730,7 @@ it("tells how to draw each enemy, by its marker, until it has run off and again 
     enemyId: "sulky_slime",
     position: { x: 4, y: 0, z: 7 },
     facing: "up",
+    walking: false,
     phase: "telegraph",
     defeated: false,
     flash: 0,
@@ -740,7 +741,7 @@ it("tells how to draw each enemy, by its marker, until it has run off and again 
 
   // The 3 ticks of the hold, and half a second of the run-off at 3.75 a second.
   run(actors, 3 + 30);
-  expect(drawn(12)).toMatchObject({ facing: "down", flash: 0 });
+  expect(drawn(12)).toMatchObject({ facing: "down", walking: true, flash: 0 });
   expect(drawn(12)?.position.z).toBeCloseTo(8.875, 9);
   run(actors, 30);
   expect(drawn(12)).toBeUndefined();

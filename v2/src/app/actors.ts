@@ -39,13 +39,10 @@ export interface ActorState {
 }
 
 /** How one enemy is drawn in a frame. */
-export interface EnemyState {
+export interface EnemyState extends ActorState {
   /** The object id of its marker on the map, which it stands at after a nap. */
   readonly objectId: number;
   readonly enemyId: string;
-  /** Where its feet are, on top of the ground there. */
-  readonly position: WorldPoint;
-  readonly facing: Facing;
   readonly phase: Phase;
   /** Whether it is defeated and runs off. */
   readonly defeated: boolean;
@@ -605,20 +602,20 @@ export function createActors(
       if (!fight) {
         return [];
       }
-      return fight.enemies.map((enemy) => ({
-        objectId: fight.markerOf(enemy),
-        enemyId: enemy.def.id,
+      return fight.enemies.map((enemy) => {
         // One that has just come back was nowhere a tick ago.
-        position: drawnAt(
-          enemiesBefore.get(enemy) ?? enemy.pos,
-          enemy.pos,
-          alpha,
-        ),
-        facing: enemy.facing,
-        phase: enemy.phase(),
-        defeated: enemy.defeated(),
-        flash: enemy.flash(),
-      }));
+        const before = enemiesBefore.get(enemy) ?? enemy.pos;
+        return {
+          objectId: fight.markerOf(enemy),
+          enemyId: enemy.def.id,
+          position: drawnAt(before, enemy.pos, alpha),
+          facing: enemy.facing,
+          walking: !enemy.pos.sub(before).isZero(),
+          phase: enemy.phase(),
+          defeated: enemy.defeated(),
+          flash: enemy.flash(),
+        };
+      });
     },
     action() {
       const health = fightNeeds?.health;
