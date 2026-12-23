@@ -24,6 +24,10 @@ const frogs = parseSpecies(shipped("critters.json")).filter(
   ({ id }) => id === "frog",
 );
 
+/** At 60 ticks per second: 0.8 s of giggling, and 1.5 s until it closes. */
+const GIGGLE_TICKS = 48;
+const END_TICKS = 90;
+
 /** Meets a frog, which likes cookies, in a game in Swedish. */
 function meetFrog() {
   const session = createSession([], items);
@@ -34,14 +38,20 @@ function meetFrog() {
   const layer = document.createElement("div");
   const screens = createScreens(layer);
   const view = createSnackView({ url: (path) => path, lang: "sv", screens });
-  createBefriender({ session, wildlife, items, view }).meet(
-    wildlife.critters()[0].id,
-  );
+  const befriender = createBefriender({ session, wildlife, items, view });
+  befriender.meet(wildlife.critters()[0].id);
 
   return {
     session,
     screens,
     layer,
+    /** Runs this many ticks of the game, without a key pressed. */
+    wait(ticks: number) {
+      const nothing = { move: new Vec(0, 0), paw: false, backpack: false };
+      for (let i = 0; i < ticks; i++) {
+        befriender.update(1 / 60, nothing);
+      }
+    },
     snack(name: string): HTMLButtonElement {
       const button = [...layer.querySelectorAll("button")].find(
         ({ textContent }) => textContent === name,
@@ -56,36 +66,57 @@ function meetFrog() {
   };
 }
 
-/** What a browser sends for a tap, or only for its end. */
+/** What a browser sends for the start or the end of a tap. */
 function pointer(type: "pointerdown" | "click", part: HTMLElement) {
   const detail = type === "click" ? 1 : 0;
   part.dispatchEvent(new PointerEvent(type, { bubbles: true, detail }));
 }
 
+function tap(part: HTMLElement) {
+  pointer("pointerdown", part);
+  pointer("click", part);
+}
+
 it("a wrong snack costs one of the three tries, and the liked one befriends the critter and closes the choice", () => {
-  const { session, screens, layer, snack, triesLeft } = meetFrog();
+  const { session, screens, layer, snack, triesLeft, wait } = meetFrog();
   expect(layer.textContent).toBe("GrodaBärKakaNöt");
   expect(triesLeft()).toBe("3/3");
 
-  const nut = snack("Nöt");
-  pointer("pointerdown", nut);
-  pointer("click", nut);
+  tap(snack("Nöt"));
+  wait(1);
 
   expect(screens.isOpen()).toBe(true);
   expect(triesLeft()).toBe("2/3");
   expect(session.stickers()).toEqual([]);
 
+  wait(GIGGLE_TICKS);
   // As a keyboard or a screen reader presses it.
   snack("Kaka").click();
+  wait(1 + END_TICKS);
 
   expect(screens.isOpen()).toBe(false);
   expect(session.stickers()).toEqual(["frog"]);
 });
 
+it("a tap on a snack while the critter giggles costs no try, not even once it has stopped", () => {
+  const { session, snack, triesLeft, wait } = meetFrog();
+  tap(snack("Nöt"));
+  wait(1);
+
+  tap(snack("Bär"));
+  wait(GIGGLE_TICKS + 1);
+
+  expect(triesLeft()).toBe("2/3");
+  tap(snack("Kaka"));
+  wait(1);
+  expect(session.stickers()).toEqual(["frog"]);
+});
+
 it("the tap that met the critter gives it no snack when it ends on one", () => {
-  const { screens, snack, triesLeft } = meetFrog();
+  const { screens, snack, triesLeft, wait } = meetFrog();
 
   pointer("click", snack("Nöt"));
+  wait(1);
 
   expect(screens.isOpen()).toBe(true);
   expect(triesLeft()).toBe("3/3");

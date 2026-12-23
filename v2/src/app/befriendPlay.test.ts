@@ -6,6 +6,7 @@ import { buildManifest, collectAssets } from "../../tools/assets/assetList";
 import { createAssetLoader } from "../assets/loader";
 import { Vec } from "../rules/geom/geom";
 import { type Commands, worldCommands } from "../rules/input/commands";
+import type { SnackRound } from "../rules/minigame/snackRound";
 import { seededRng } from "../rules/random";
 import { MemoryStore } from "../rules/save/store";
 import { createSession, restoreSession } from "../rules/session/session";
@@ -52,16 +53,28 @@ const itemCatalog = await loadItemCatalog(loader);
 const species = await loadSpecies(loader);
 const restore = (state: unknown) => restoreSession(quests, itemCatalog, state);
 
-/** Stands in for the snack screen: remembers what the player can choose from. */
+/** Stands in for the snack screen: remembers what the player sees and taps. */
 class FakeSnackView implements BefriendView {
   choice: SnackChoice | undefined;
+  triesLeft: number | undefined;
+  private tapped: number | undefined;
 
   open(choice: SnackChoice) {
     this.choice = choice;
   }
-  giggle() {}
+  show({ triesLeft }: SnackRound) {
+    this.triesLeft = triesLeft;
+  }
+  takePick() {
+    const pick = this.tapped;
+    this.tapped = undefined;
+    return pick;
+  }
   close() {
     this.choice = undefined;
+  }
+  tap(snackId: string) {
+    this.tapped = this.choice?.snacks.findIndex(({ id }) => id === snackId);
   }
 }
 
@@ -123,7 +136,7 @@ async function startGame(store: MemoryStore, startMap: string) {
       map,
       species,
     });
-    return { mapName, map, wildlife, actors, companion };
+    return { mapName, map, wildlife, befriender, actors, companion };
   }
   let visit = visitMap(startMap, (await loadStage(startMap)).map);
 
@@ -150,15 +163,15 @@ async function startGame(store: MemoryStore, startMap: string) {
 
   /** Runs one tick in the order of the game loop. */
   function tick(asked: Partial<Commands> = {}) {
-    const { map, actors, wildlife, companion } = visit;
-    const commands = { move: new Vec(0, 0), paw: false, backpack: false };
-    actors.update(
-      TICK,
-      worldCommands(
-        { ...commands, ...asked },
-        snacks.choice !== undefined || travel.underWay(),
-      ),
+    const { map, actors, wildlife, befriender, companion } = visit;
+    const nothing = { move: new Vec(0, 0), paw: false, backpack: false };
+    const commands = { ...nothing, ...asked };
+    const forWorld = worldCommands(
+      commands,
+      befriender.isOpen() || travel.underWay(),
     );
+    befriender.update(TICK, commands);
+    actors.update(TICK, forWorld);
     wildlife.update(TICK, actors.player.pos);
     companion.update(actors.player.pos);
     travel.update(TICK, map, actors.player.pos);
@@ -193,6 +206,22 @@ async function startGame(store: MemoryStore, startMap: string) {
       }
       tick(); // Lets go.
       expect(visit.mapName).toBe(mapName);
+    },
+    /** Leads the fox to a critter with a finger, and presses paw close to it. */
+    meetWithPaw(speciesId: string) {
+      tick(); // Brings the critters.
+      const critter = visit.wildlife
+        .critters()
+        .find((each) => each.species.id === speciesId);
+      if (!critter) {
+        throw new Error(`There is no ${speciesId} on ${visit.mapName}`);
+      }
+      const { wild } = critter;
+      const isNear = () => visit.actors.player.pos.sub(wild.pos).len() < 1.2;
+      for (let ticks = 0; ticks < 15 / TICK && !isNear(); ticks++) {
+        tick({ pointer: { point: wild.pos } });
+      }
+      tick({ paw: true });
     },
     /** Taps a critter of this species, and walks until the fox has met it. */
     meet(speciesId: string) {
@@ -229,7 +258,11 @@ it("after a sleep in the bed the fox finds a firefly at the pond, befriends it w
   await game.walkToMap("village", new Vec(5.5, 9.5));
   game.meet("firefly");
   expect(game.snacks.choice?.species.id).toBe("firefly");
-  game.snacks.choice?.offer("berry");
+  game.snacks.tap("berry");
+  // The tap's own tick, and the 1.5 s that the choice stays open.
+  for (let ticks = 0; ticks < 91; ticks++) {
+    game.tick();
+  }
   expect(game.snacks.choice).toBeUndefined();
 
   const view = new FakeBookView();
@@ -258,4 +291,23 @@ it("after a sleep in the bed the fox finds a firefly at the pond, befriends it w
   const saved = restore(start.session);
   expect(saved.stickers()).toEqual(["firefly"]);
   expect(saved.companion()).toBe("firefly");
+});
+
+it("the paw press that meets a critter offers it no snack, and the next one offers the snack in the middle", async () => {
+  const game = await startGame(new MemoryStore(), "meadow");
+  game.meetWithPaw("frog");
+  expect(game.snacks.choice?.snacks.map(({ id }) => id)).toEqual([
+    "berry",
+    "cookie",
+    "nut",
+  ]);
+
+  game.tick();
+  game.tick();
+  expect(game.snacks.triesLeft).toBe(3);
+  expect(game.session.stickers()).toEqual([]);
+
+  // A frog likes cookies.
+  game.tick({ paw: true });
+  expect(game.session.stickers()).toEqual(["frog"]);
 });

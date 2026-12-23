@@ -47,7 +47,7 @@ import {
   createActors,
 } from "./actors";
 import { createBackpack } from "./backpack";
-import { createBefriender } from "./befriend";
+import { type Befriender, createBefriender } from "./befriend";
 import { createCelebrator } from "./celebrate";
 import {
   type Companion,
@@ -239,6 +239,12 @@ function playGame({
     lang: settings.lang,
     screens,
   });
+  /**
+   * That of the map on which the player last met a wild critter. It is not part
+   * of the visit, because the fox can step into a warp on the tick on which it
+   * meets a critter: the round then goes on over the next map.
+   */
+  let befriender: Befriender | undefined;
 
   /** Puts the critter and the villagers on the map with this name. */
   function visitMap(
@@ -252,7 +258,7 @@ function playGame({
     const wildlife = createWildlife(map, species, Math.random, {
       timeOfDay: dayNight.now,
     });
-    const befriender = createBefriender({
+    const befrienderHere = createBefriender({
       session,
       wildlife,
       items: itemCatalog,
@@ -270,6 +276,7 @@ function playGame({
           // A walk goes on behind a celebration, but no snack choice opens over
           // it.
           if (!screens.isOpen()) {
+            befriender = befrienderHere;
             befriender.meet(id);
           }
         },
@@ -428,12 +435,13 @@ function playGame({
       return pickAt(followCamera.camera, x, y, size, actors.tapTargets);
     },
     touchPad: settings.touchPad,
-    // Conversations and celebrations are played with the game's keys too, unlike
-    // other screens.
+    // Conversations, celebrations and Snack Time are played with the game's keys
+    // too, unlike other screens.
     worldHasInput: () =>
       !screens.isOpen() ||
       talker.speaker() !== undefined ||
-      celebrator.isOpen(),
+      celebrator.isOpen() ||
+      befriender?.isOpen() === true,
   });
   const hud = createHud({
     url: loader.url,
@@ -578,8 +586,8 @@ function playGame({
       }
       // Read on every tick, so that no press waits for a screen to close.
       const asked = input.read();
-      // Before the talker and the celebrator: the press that closes a screen is
-      // not for the world too.
+      // Before the talker, the befriender and the celebrator: the press that
+      // closes a screen is not for the world too.
       const commands = worldCommands(
         asked,
         screens.isOpen() || travel.underWay(),
@@ -591,6 +599,8 @@ function playGame({
       // Before the actors: the press that starts a conversation does not skip
       // its first line.
       talker.update(TICK_SECONDS, asked);
+      // Before the actors too: the press that meets a critter offers no snack.
+      befriender?.update(TICK_SECONDS, asked);
       const talkTo = visit.actors.update(TICK_SECONDS, commands);
       visit.wildlife.update(TICK_SECONDS, visit.actors.player.pos);
       visit.companion.update(visit.actors.player.pos);

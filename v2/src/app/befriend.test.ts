@@ -6,6 +6,7 @@ import { buildManifest, collectAssets } from "../../tools/assets/assetList";
 import { createAssetLoader } from "../assets/loader";
 import type { TimeOfDay } from "../rules/critter/species";
 import { Vec } from "../rules/geom/geom";
+import type { SnackRound } from "../rules/minigame/snackRound";
 import { seededRng } from "../rules/random";
 import { createSession } from "../rules/session/session";
 import { parseMap } from "../rules/world/tilemap";
@@ -20,6 +21,10 @@ import { loadQuests } from "./talkContent";
 import { createWildlife } from "./wildlife";
 
 const TICK = 1 / 60;
+
+/** At 60 ticks per second: 0.8 s of giggling, and 1.5 s until it closes. */
+const GIGGLE_TICKS = 48;
+const END_TICKS = 90;
 
 /** A player so far off that no critter notices them. */
 const FAR = new Vec(-100, -100);
@@ -49,21 +54,29 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Stands in for the screen: remembers what the player sees and can press. */
+/** Stands in for the screen: remembers what the player sees and taps. */
 class FakeView implements BefriendView {
   choice: SnackChoice | undefined;
   triesLeft: number | undefined;
+  private tapped: number | undefined;
 
   open(choice: SnackChoice) {
     this.choice = choice;
-    this.triesLeft = choice.triesLeft;
   }
-  giggle(triesLeft: number) {
+  show({ triesLeft }: SnackRound) {
     this.triesLeft = triesLeft;
+  }
+  takePick() {
+    const pick = this.tapped;
+    this.tapped = undefined;
+    return pick;
   }
   close() {
     this.choice = undefined;
     this.triesLeft = undefined;
+  }
+  tap(snackId: string) {
+    this.tapped = this.choice?.snacks.findIndex(({ id }) => id === snackId);
   }
 }
 
@@ -91,6 +104,14 @@ function meetOnTheMeadow(
     items: itemCatalog,
     view,
   });
+  /** Runs ticks in the order of the game loop, without a key pressed. */
+  function wait(ticks: number) {
+    const nothing = { move: new Vec(0, 0), paw: false, backpack: false };
+    for (let i = 0; i < ticks; i++) {
+      befriender.update(TICK, nothing);
+      wildlife.update(TICK, FAR);
+    }
+  }
   return {
     session,
     wildlife,
@@ -98,6 +119,12 @@ function meetOnTheMeadow(
     critter,
     other,
     meet: ({ id }: { id: number }) => befriender.meet(id),
+    wait,
+    /** Taps a snack, and runs the tick that offers it to the critter. */
+    offer(snackId: string) {
+      view.tap(snackId);
+      wait(1);
+    },
     /** The ids of the critters with a heart over them. */
     cheered: () =>
       wildlife
@@ -107,11 +134,9 @@ function meetOnTheMeadow(
   };
 }
 
-it("the snack that a new critter likes befriends it: its sticker is unlocked, the quest for it moves on and a heart shows for a second", () => {
-  const { session, wildlife, view, critter, meet, cheered } = meetOnTheMeadow(
-    "firefly",
-    { timeOfDay: "night" },
-  );
+it("the snack that a new critter likes befriends it: its sticker is unlocked and the quest for it moves on at once, and a heart shows for a second when the choice has closed", () => {
+  const { session, wildlife, view, critter, meet, wait, offer, cheered } =
+    meetOnTheMeadow("firefly", { timeOfDay: "night" });
   session.startQuest("scared_mouse");
 
   meet(critter);
@@ -122,8 +147,15 @@ it("the snack that a new critter likes befriends it: its sticker is unlocked, th
     "nut",
   ]);
   expect(session.stickers()).toEqual([]);
-  view.choice?.offer("berry");
+  offer("berry");
 
+  expect(session.stickers()).toEqual(["firefly"]);
+  expect(session.questStep("scared_mouse")).toBe(1);
+  wait(END_TICKS - 1);
+  expect(view.choice?.species.id).toBe("firefly");
+  expect(cheered()).toEqual([]);
+
+  wait(1);
   expect(view.choice).toBeUndefined();
   expect(session.stickers()).toEqual(["firefly"]);
   expect(session.questStep("scared_mouse")).toBe(1);
@@ -134,35 +166,47 @@ it("the snack that a new critter likes befriends it: its sticker is unlocked, th
   expect(cheered()).toEqual([]);
 });
 
-it("a critter giggles at two wrong snacks and leaves the map at the third, and nothing is unlocked", () => {
-  const { session, wildlife, view, critter, other, meet, cheered } =
-    meetOnTheMeadow("frog", { timeOfDay: "day" });
+it("a critter giggles at two wrong snacks and leaves the map at the third, once the choice has closed, and nothing is unlocked", () => {
+  const {
+    session,
+    wildlife,
+    view,
+    critter,
+    other,
+    meet,
+    wait,
+    offer,
+    cheered,
+  } = meetOnTheMeadow("frog", { timeOfDay: "day" });
+  const onTheMap = () => wildlife.critters().map(({ id }) => id);
   meet(critter);
-  const offer = (snack: string) => view.choice?.offer(snack);
 
   expect(view.triesLeft).toBe(3);
   offer("berry");
   expect(view.triesLeft).toBe(2);
+  wait(GIGGLE_TICKS);
   offer("nut");
   expect(view.triesLeft).toBe(1);
+  wait(GIGGLE_TICKS);
   offer("berry");
-  expect(view.choice).toBeUndefined();
-  wildlife.update(TICK, FAR);
+  wait(END_TICKS - 1);
+  expect(view.triesLeft).toBe(0);
+  expect(onTheMap()).toContain(critter.id);
 
-  const ids = wildlife.critters().map(({ id }) => id);
-  expect(ids).not.toContain(critter.id);
-  expect(ids).toContain(other.id);
+  wait(1);
+  expect(view.choice).toBeUndefined();
+  expect(onTheMap()).not.toContain(critter.id);
+  expect(onTheMap()).toContain(other.id);
   expect(session.stickers()).toEqual([]);
   expect(cheered()).toEqual([]);
 });
 
 it("a critter of a befriended species is befriended again without a snack, which counts for a quest accepted since and gives no second sticker", () => {
-  const { session, view, critter, other, meet, cheered } = meetOnTheMeadow(
-    "firefly",
-    { timeOfDay: "night" },
-  );
+  const { session, view, critter, other, meet, wait, offer, cheered } =
+    meetOnTheMeadow("firefly", { timeOfDay: "night" });
   meet(critter);
-  view.choice?.offer("berry");
+  offer("berry");
+  wait(END_TICKS);
   session.startQuest("scared_mouse");
   expect(session.questStep("scared_mouse")).toBe(0);
 
@@ -175,15 +219,15 @@ it("a critter of a befriended species is befriended again without a snack, which
 });
 
 it("a second press on the liked snack does not befriend the critter twice", () => {
-  const { session, view, critter, meet } = meetOnTheMeadow("firefly", {
+  const { session, critter, meet, wait, offer } = meetOnTheMeadow("firefly", {
     timeOfDay: "night",
   });
   meet(critter);
-  const pressed = view.choice;
-  pressed?.offer("berry");
+  offer("berry");
   session.startQuest("scared_mouse");
 
-  pressed?.offer("berry");
+  offer("berry");
+  wait(END_TICKS);
 
   expect(session.questStep("scared_mouse")).toBe(0);
 });
