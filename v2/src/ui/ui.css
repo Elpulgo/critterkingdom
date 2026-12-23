@@ -208,7 +208,8 @@
 
 .dialogue img,
 .celebration img,
-.snacks img {
+.snacks img,
+.stickers img {
   /* A long press or a drag is on the screen, not on a picture to save. */
   pointer-events: none;
 }
@@ -533,4 +534,150 @@
 .snacks-icon {
   width: 48px;
   height: 48px;
+}
+
+/*
+ * The Sticker Book. It fills what it is placed in, and its grid or its page
+ * scrolls under the line at the top when that is not high enough.
+ */
+.stickers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.stickers-progress {
+  flex: none;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 32px;
+  text-align: right;
+}
+
+.stickers-grid,
+.stickers-page {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.stickers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.stickers-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.stickers-tile:focus-visible,
+.stickers-back:focus-visible,
+.stickers-follow:focus-visible {
+  outline: 4px solid var(--color-deep-water-blue);
+  /* Inside the button, where the scrolling grid does not cut it off. */
+  outline-offset: -4px;
+}
+
+.stickers-picture {
+  width: 80px;
+  height: 80px;
+  /* Reaches over the button's border. */
+  margin: -8px;
+}
+
+/* A critter that is not befriended yet. */
+.stickers-silhouette {
+  filter: brightness(0);
+}
+
+/* The companion's heart, in the corner of its button. */
+.stickers-badge {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  width: 32px;
+  height: 32px;
+}
+
+.stickers-back {
+  flex: none;
+  align-self: flex-start;
+  display: grid;
+  place-content: center;
+}
+
+.stickers-back-arrow {
+  width: 32px;
+  height: 32px;
+  /* The drawing points to the right. */
+  scale: -1 1;
+}
+
+.stickers-page {
+  display: flex;
+  /* Puts the words under the sticker on a narrow phone. */
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 8px 16px;
+}
+
+.stickers-large {
+  flex: none;
+  width: 144px;
+  height: 144px;
+}
+
+.stickers-words {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.stickers-name {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 32px;
+}
+
+/* The habitat or the snack: an icon with its word. */
+.stickers-likes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.stickers-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.stickers-fact {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.27;
+}
+
+.stickers-fact:empty {
+  display: none;
+}
+
+.stickers-follow {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font-size: 24px;
+  font-weight: 700;
 }
