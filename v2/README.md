@@ -693,8 +693,9 @@ has no model either, as for a `quest_prop`, its `sprite_before` decides:
 | `flower`                             | `flower`   |
 
 A prop without a model is not shown, and neither is one whose `model` is not in
-this table. The game names them in one console warning. A `quest_prop` keeps
-showing its `sprite_before`, also when its quest is done, until #140.
+`PROP_MODELS`: the models of this table and `pot`. The game names them in one console
+warning. A `quest_prop` keeps showing its `sprite_before`, also when its quest is done,
+until #140.
 
 A prop stands in the middle of its rectangle, on top of the cell there. Each model
 has a size of its own, which the prop's `scale` multiplies. Only the house is
