@@ -13,6 +13,7 @@ import {
   createPicture,
   createSpan,
   iconUrl,
+  ignoreStrayClicks,
 } from "./parts";
 import type { GameScreen } from "./screens";
 import { type AssetUrl, cssColor } from "./theme";
@@ -83,6 +84,8 @@ export function createTitleView({
   onSettings,
 }: TitleViewOptions): TitleView {
   const element = createPart("title");
+  // It opens when the game has loaded, and a finger can be down then.
+  ignoreStrayClicks(element);
   let shownScreen: TitleState["screen"] | undefined;
   let choices: readonly Choice[] = [];
 

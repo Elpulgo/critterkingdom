@@ -5,6 +5,7 @@ import {
   createPicture,
   createSpan,
   iconUrl,
+  ignoreStrayClicks,
 } from "./parts";
 import type { GameScreen } from "./screens";
 import type { AssetUrl } from "./theme";
@@ -57,14 +58,15 @@ export function createPresetPickerView({
     );
   });
 
-  return {
-    element: createPart(
-      "preset",
-      createPart(
-        "preset-panel panel",
-        createPart("preset-title", createSpan("", t("ui.preset.title"))),
-        createPart("preset-choices", ...buttons),
-      ),
+  const element = createPart(
+    "preset",
+    createPart(
+      "preset-panel panel",
+      createPart("preset-title", createSpan("", t("ui.preset.title"))),
+      createPart("preset-choices", ...buttons),
     ),
-  };
+  );
+  // It opens when the map has loaded, and a finger can be down then.
+  ignoreStrayClicks(element);
+  return { element };
 }

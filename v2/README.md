@@ -1245,6 +1245,13 @@ the picker of the [age preset](#the-age-preset), the [sticker picker](#the-stick
 and the message for a browser [without WebGL](#the-title). The [Sticker
 Book](#the-sticker-book) is no screen of its own, but a page of the backpack.
 
+A screen can open while a finger is down: after paw or a tap on the map, or by itself when
+something has loaded. The click that ends that tap would press what has come up under the
+finger. The title, the picker of the age preset and the sticker picker call
+`ignoreStrayClicks` in [`parts.ts`](src/ui/parts.ts), so that a tap counts only when it
+begins and ends on the same part of the screen. The box in which a villager talks and Snack
+Time have a check of their own.
+
 #### While a screen is open
 
 This is about the screens of a running game. While the title or the start button shows, no
@@ -2106,8 +2113,9 @@ and art spike pages have neither.
 - [The sticker picker](#the-sticker-picker) looks right on a phone and on the tablet, in
   portrait and landscape: a finger scrolls the stickers without choosing one, and the
   locked ones are dark but easy to recognise. Open it at the wall of `?map=house`, with
-  paw and with a tap on a slot; the three slots side by side are easy to tell apart. To
-  have some to hang, [befriend](#befriending) a few critters first.
+  paw and with a tap on a slot; the three slots side by side are easy to tell apart. The
+  tap that opens it, also a long one, neither closes it nor hangs a sticker. To have some
+  to hang, [befriend](#befriending) a few critters first.
 - The dialogue box looks right on a phone and on the tablet, in portrait and landscape,
   also with two choices.
 - On the tablet, nothing scrolls, zooms or opens a long-press menu on the canvas:

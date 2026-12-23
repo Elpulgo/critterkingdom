@@ -6,6 +6,7 @@ import {
   createPicture,
   createSpan,
   iconUrl,
+  ignoreStrayClicks,
 } from "./parts";
 import type { GameScreen } from "./screens";
 import type { AssetUrl } from "./theme";
@@ -65,6 +66,8 @@ export function createStickerPickerView({
     list,
   );
   const element = createPart("sticker-picker", panel);
+  // Paw and a tap on a wall slot open the picker while the finger is still down.
+  const forgetLastTap = ignoreStrayClicks(element);
 
   // Not when the finger goes down: its click would press what is under the
   // screen, such as a button of the HUD.
@@ -107,6 +110,7 @@ export function createStickerPickerView({
   return {
     element,
     show(choices, current) {
+      forgetLastTap();
       list.replaceChildren(
         ...(current === undefined ? [] : [createTakeDown()]),
         ...choices.map((choice) => createChoice(choice, choice.id === current)),

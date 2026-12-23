@@ -126,3 +126,18 @@ it("a saved critter without a name is offered as Pip, not as an empty button", (
 
   expect(nameOf(slots()[0])).toBe("Pip");
 });
+
+it("a tap that began while the game was loading picks no slot when it ends on one", () => {
+  const { pickedSlots, slots } = openTitle(new MemoryStore());
+  const click = () =>
+    slots()[0].dispatchEvent(
+      new PointerEvent("click", { bubbles: true, detail: 1 }),
+    );
+
+  click();
+  expect(pickedSlots).toEqual([]);
+
+  slots()[0].dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  click();
+  expect(pickedSlots).toEqual([1]);
+});

@@ -15,6 +15,15 @@ const strings: Record<string, string> = {
   "ui.wall.close": "Stäng",
 };
 
+function pointerDown(part: HTMLElement) {
+  part.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+}
+
+/** The click that ends a tap, on what is under the finger then. */
+function clickByPointer(part: HTMLElement) {
+  part.dispatchEvent(new PointerEvent("click", { bubbles: true, detail: 1 }));
+}
+
 /** The picker on the page, for a slot that holds current, and what it reports. */
 function openPicker(current?: string) {
   const picked: string[] = [];
@@ -89,4 +98,36 @@ it("closing the picker with the close button, outside the panel or with Esc choo
   );
   expect(closed).toHaveLength(3);
   expect(picked).toEqual([]);
+});
+
+it.each([
+  { part: "a sticker", name: "Groda" },
+  { part: "taking down", name: "Ta ner" },
+  { part: "the close button", name: "Stäng" },
+  { part: "the screen outside the panel", name: undefined },
+])(
+  "the tap that opens the picker does nothing when it ends on $part, but the next one counts",
+  ({ name }) => {
+    const { view, picked, closed, find } = openPicker("snail");
+    const partUnderFinger = () => (name && find(name)) || view.element;
+    // The last time it was open, a tap on this part closed it.
+    pointerDown(partUnderFinger());
+    view.show(choices, "snail");
+
+    clickByPointer(partUnderFinger());
+    expect([...picked, ...closed]).toEqual([]);
+
+    pointerDown(partUnderFinger());
+    clickByPointer(partUnderFinger());
+    expect([...picked, ...closed]).toHaveLength(1);
+  },
+);
+
+it("a press in the panel that ends outside it does not close the picker", () => {
+  const { view, closed, find } = openPicker();
+
+  pointerDown(find("Groda") as HTMLElement);
+  clickByPointer(view.element);
+
+  expect(closed).toEqual([]);
 });
