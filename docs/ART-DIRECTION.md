@@ -42,9 +42,9 @@ Add `&count=30` after a `?style=` to show 30 foxes, as many as the characters we
 
 - **The sprite** is the fox of v1: drawings of its parts, moved in code. It can do more
   than the 3D spikes: it also has swing, hurt, nap, faces and coats.
-- **The primitives fox** is [`foxModel.ts`](../v2/src/render/models/foxModel.ts): balls and
-  cones in flat palette colours, with one bone per part. It has the sprite's proportions
-  and its sizes and speeds for idle and walk. The page shows only the walk.
+- **The primitives fox** is `FOX` in [`playable.ts`](../v2/src/render/models/playable.ts):
+  balls and cones in flat palette colours, with one bone per part. It has the sprite's
+  proportions and its sizes and speeds for idle and walk. The page shows only the walk.
 - **The Blender fox** was never made, and will not be. Its slot on the page shows only a
   text.
 
@@ -56,7 +56,7 @@ the village. Empty cells have not been measured.
 | Style              | Frame time on the tablet, 1 fox | Frame time on the tablet, 30 foxes | [Download size](#download-size) | [Triangles](#triangles-draw-calls-and-texture-memory) | [Draw calls](#triangles-draw-calls-and-texture-memory) | [Texture memory](#triangles-draw-calls-and-texture-memory) | Hours to make |
 | ------------------ | ------------------------------- | ---------------------------------- | ------------------------------- | ----------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------- | ------------- |
 | Sprite             |                                 |                                    | 47 898 bytes                    | 22                                                    | 1                                                      | 1 048 576 bytes                                            |               |
-| Primitives in code |                                 |                                    | 3 722 bytes                     | 1 484                                                 | 1                                                      | 1 024 bytes                                                |               |
+| Primitives in code |                                 |                                    | 3 966 bytes                     | 1 484                                                 | 1                                                      | 1 024 bytes                                                |               |
 
 What the numbers say so far:
 
@@ -67,8 +67,8 @@ What the numbers say so far:
 - **The primitives fox has far more triangles.** Whether 30 of them are too many for the
   tablet is what the empty cells have to tell.
 - **The primitives fox counts towards the [bundle size](../v2/README.md#bundle-size)**,
-  because it is code, and the sprite's drawings do not. 30 times 3 722 bytes is about
-  112 kB, and only about 77 kB of that budget is left. The real growth will be smaller,
+  because it is code, and the sprite's drawings do not. 30 times 3 966 bytes is about
+  119 kB, and only about 77 kB of that budget is left. The real growth will be smaller,
   because characters can share much of that code. Measure it again with the second one.
 
 ### How to measure on the tablet
@@ -109,11 +109,12 @@ share is not counted.
 
 - **The primitives fox** is what it adds to the game's JavaScript. Run
   `npm run build && npm run size`, add these lines at the end of `src/app/main.ts`, and run
-  it again. It went from 173 398 to 177 120 bytes. Take the lines out afterwards.
+  it again. It went from 173 398 to 177 364 bytes. Take the lines out afterwards.
 
   ```ts
-  import { createFoxModel } from "../render/models/foxModel";
-  console.log(createFoxModel);
+  import { createCharacterModel } from "../render/models/characterModel";
+  import { FOX } from "../render/models/playable";
+  console.log(createCharacterModel(FOX));
   ```
 
   This includes parts of three.js that the game did not use before, which the next model
@@ -133,7 +134,10 @@ import { DataTexture, PerspectiveCamera } from "three";
 import { runnerImport } from "vite";
 
 const load = async (path) => (await runnerImport(path)).module;
-const { createFoxModel } = await load("./src/render/models/foxModel.ts");
+const { createCharacterModel } = await load(
+  "./src/render/models/characterModel.ts",
+);
+const { FOX } = await load("./src/render/models/playable.ts");
 const { loadCharacterArt } = await load("./src/app/characterArt.ts");
 const { createCharacterSprite } = await load(
   "./src/render/sprites/characterSprite.ts",
@@ -161,7 +165,7 @@ const art = await loadCharacterArt(
   { rig: "fox" },
 );
 const sprite = createCharacterSprite(art.character, art.texture, art.atlas);
-const { mesh } = createFoxModel();
+const { mesh } = createCharacterModel(FOX);
 const state = { position: { x: 0, y: 0, z: 0 }, facing: "down", walking: true };
 sprite.update(
   { ...state, face: "default", lift: 0, dtSeconds: 0 },

@@ -285,10 +285,10 @@ things from [Contrast](#contrast) do that:
 | Prop | 500 | The largest, `big_tree`: 348 |
 
 These are starting values, because nobody has measured them on the tablet yet.
-Tighten them after that. The first one is `PLAYABLE_CRITTER_TRIANGLE_BUDGET` in
-[`foxModel.ts`](../v2/src/render/models/foxModel.ts), and `npm test` in `v2/`
-checks the fox against it: change both together. Nothing checks the other three
-yet.
+Tighten them after that. Those of the characters are also in
+[`budgets.ts`](../v2/src/render/models/budgets.ts): change both together.
+`npm test` in `v2/` checks the fox against the first one. Nothing checks the other
+three yet.
 
 A character is also **one mesh with one material**, so that it costs one draw call.
 It has one bone for each part that moves, and each corner of a face follows one bone.
@@ -302,7 +302,9 @@ It has one bone for each part that moves, and each corner of a face follows one 
 **From primitives in code, like the props.** This is settled;
 [ART-DIRECTION.md](ART-DIRECTION.md#the-decision) says when and why.
 
-Follow [`foxModel.ts`](../v2/src/render/models/foxModel.ts), the only one so far:
+Follow the fox in [`playable.ts`](../v2/src/render/models/playable.ts), the only one so
+far. Its parts come from [`kit.ts`](../v2/src/render/models/kit.ts), and
+[`characterModel.ts`](../v2/src/render/models/characterModel.ts) does steps 2 and 3:
 
 1. Build each part from primitives in one palette colour. Use the part names of the
    2D drawing (`body`, `head`, `ear_left`, `tail` and so on), and one bone for each

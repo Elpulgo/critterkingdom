@@ -1106,11 +1106,11 @@ example. Run `npm run dev` and open `/art-spike.html` at the address it prints; 
 walk on the spot in the village, in its light, seen from the angle and distance of the
 [game's camera](#camera). From left to right:
 
-| Style        | What it shows                                                                                                           |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `sprite`     | The flat [sprite](#how-a-sprite-is-built) with its outline and shadow, as in the game                                   |
-| `primitives` | A 3D model built from round primitives in code, by [`foxModel.ts`](src/render/models/foxModel.ts); not used in the game |
-| `gltf`       | A 3D model [made in Blender](#the-blender-model); while there is none, only a text that says it is not made yet         |
+| Style        | What it shows                                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `sprite`     | The flat [sprite](#how-a-sprite-is-built) with its outline and shadow, as in the game                                    |
+| `primitives` | A 3D model built from round primitives in code: `FOX` in [`playable.ts`](src/render/models/playable.ts); not in the game |
+| `gltf`       | A 3D model [made in Blender](#the-blender-model); while there is none, only a text that says it is not made yet          |
 
 | Setting         | What it does                                                                                                  |
 | --------------- | ------------------------------------------------------------------------------------------------------------- |
