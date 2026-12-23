@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, expect, it, vi } from "vitest";
 import { Vec } from "../rules/geom/geom";
 import type { Commands } from "../rules/input/commands";
 import { parseCatalog } from "../rules/inventory/catalog";
@@ -11,6 +12,10 @@ import { sessionItems } from "./sessionItems";
 import { sessionPieces } from "./sessionPieces";
 
 const TICK = 1 / 60;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 /** An open field of 10 by 10 cells. The upper rows can be higher ground. */
 function field(objects: object[] = [], highRows = 0): GameMap {
@@ -52,7 +57,7 @@ function spawnAt(col: number, row: number) {
   return { id: 1, name: "start", type, x: col * 128, y: row * 128 };
 }
 
-/** Only villagers draw from it. */
+/** Villagers draw from it, and pots without holds. */
 const rng: Rng = () => 0.5;
 
 const NO_COMMANDS: Commands = {
@@ -747,67 +752,30 @@ it("cuts a bramble on paw only with the snippers held, and the session remembers
   expect(cut()).toBe(true);
 });
 
-const POT = 15;
-
 it.each([
-  { how: "the fox walks onto its cell", ticks: 12, commands: RIGHT },
-  { how: "the fox gives paw again", ticks: 1, commands: PAW },
+  { pot: "that holds a key", holds: { holds: "key" }, left: "key", count: 1 },
+  { pot: "without holds", holds: {}, left: "berry", count: 2 },
 ])(
-  "leaves the key of a lifted pot on its cell until $how, and gives it only once",
-  ({ ticks, commands }) => {
-    const { session, items, pieces } = newSession();
-    const map = field([
-      BESIDE_BLOCK,
-      pieceAt(POT, "pot", [4, 5], { holds: "key" }),
-    ]);
-    const visit = () => createActors(map, rng, { items, pieces });
-    const lift = (actors: Actors) => {
+  "gives $count $left for a pot $pot that is lifted on two visits",
+  ({ holds, left, count }) => {
+    const { session, items } = newSession();
+    const map = field([BESIDE_BLOCK, pieceAt(15, "pot", [4, 5], holds)]);
+
+    for (let visit = 0; visit < 2; visit++) {
+      const actors = createActors(map, rng, {
+        items,
+        potDrops: [{ item: "berry", chance: 1 }],
+      });
       run(actors, 1, RIGHT);
-      expect(actors.board.potStanding(POT)).toBe(true);
-      expect(actors.tapTargets).toEqual([]);
       run(actors, 1, PAW);
-      expect(actors.board.potStanding(POT)).toBe(false);
-      expect(actors.player.swinging()).toBe(false);
-    };
+      expect(actors.potStands(15)).toBe(false);
+      run(actors, 60, RIGHT);
+      expect(actors.player.pos.x).toBeGreaterThan(5);
+    }
 
-    const first = visit();
-    lift(first);
-    expect(first.tapTargets).toMatchObject([
-      { id: "key", kind: "item", pos: { x: 4.5, y: 5.5 } },
-    ]);
-    expect(session.itemCount("key")).toBe(0);
-    run(first, ticks, commands);
-    expect(session.itemCount("key")).toBe(1);
-    expect(first.tapTargets).toEqual([]);
-
-    // The pot stands again, but the key is gone.
-    const second = visit();
-    lift(second);
-    expect(second.tapTargets).toEqual([]);
-    run(second, 60, RIGHT);
-    expect(second.player.pos.x).toBeGreaterThan(5);
-    expect(session.itemCount("key")).toBe(1);
+    expect(session.itemCount(left)).toBe(count);
   },
 );
-
-it.each([
-  { what: "a heart", holds: { holds: "heart" } },
-  { what: "nothing", holds: {} },
-])("leaves nothing on the cell of a pot that holds $what", ({ holds }) => {
-  const { items, pieces } = newSession();
-  const map = field([BESIDE_BLOCK, pieceAt(POT, "pot", [4, 5], holds)]);
-  const actors = createActors(map, rng, { items, pieces });
-
-  run(actors, 1, RIGHT);
-  run(actors, 1, PAW);
-
-  expect(actors.board.potStanding(POT)).toBe(false);
-  expect(actors.tapTargets).toEqual([]);
-  // Nothing is left in front of the fox to act on.
-  expect(actors.player.swinging()).toBe(false);
-  run(actors, 1, PAW);
-  expect(actors.player.swinging()).toBe(true);
-});
 
 it("talks on paw to a villager in front of the fox, even with a block nearer", () => {
   const map = field([spawnAt(6, 3.5), owl, pieceAt(11, "push_block", [6, 4])]);
@@ -918,4 +886,86 @@ it("closes a gate behind the fox, and not on it, when the lantern is gone", () =
   run(actors, 30, LEFT);
   // Flush against the gate, with half the feet box, 0.375, in front of it.
   expect(actors.player.pos.x).toBeCloseTo(7.375, 9);
+});
+
+/** Reads one of the game's own files, such as "data/items.json". */
+function shipped(name: string): unknown {
+  const assets = new URL("../../../assets/", import.meta.url);
+  return JSON.parse(readFileSync(new URL(name, assets), "utf8"));
+}
+
+/**
+ * The shipped puzzle map with a new session, and the fox at start. It has a pot
+ * without holds on cell (22, 4), one with a key on (25, 6) and one with a heart
+ * on (27, 8). A pot without holds always leaves a berry here.
+ */
+function puzzleRoom(start: Vec) {
+  const catalog = parseCatalog(shipped("data/items.json"));
+  const session = createSession([], catalog);
+  const actors = createActors(parseMap(shipped("maps/puzzle_test.tmj")), rng, {
+    start,
+    items: sessionItems(session, "puzzle_test"),
+    potDrops: [{ item: "berry", chance: 1 }],
+  });
+  const targetAt = (x: number, y: number) =>
+    actors.tapTargets.find(({ pos }) => pos.x === x && pos.y === y);
+  /** Taps what is there, and gives the fox time to walk to it. */
+  function tap(x: number, y: number) {
+    const target = targetAt(x, y);
+    const pointer = { point: new Vec(x, y), target };
+    run(actors, 1, { ...NO_COMMANDS, pointer });
+    run(actors, 120);
+  }
+  return {
+    actors,
+    session,
+    targetAt,
+    tap,
+    held: () => session.inventory().items(),
+  };
+}
+
+it.each([
+  { pot: "that holds a key", at: [25.5, 6.5], left: "key" },
+  { pot: "without holds", at: [22.5, 4.5], left: "berry" },
+])(
+  "lifts a pot $pot on paw and leaves the $left on its cell, for the fox to walk over",
+  ({ at: [x, y], left }) => {
+    const { actors, session, targetAt, held } = puzzleRoom(
+      new Vec(x + 1, y + 0.3),
+    );
+    // The pot stops the fox, which then faces it.
+    run(actors, 30, LEFT);
+    expect(actors.player.pos.x).toBeCloseTo(x + 0.875, 9);
+    expect(targetAt(x, y)?.kind).toBe("pot");
+
+    run(actors, 1, PAW);
+
+    expect(targetAt(x, y)).toMatchObject({ id: left, kind: "item" });
+    expect(actors.player.swinging()).toBe(false);
+    expect(held()).toEqual([]);
+
+    run(actors, 30, LEFT);
+    run(actors, 30, RIGHT);
+
+    expect(session.itemCount(left)).toBe(1);
+    expect(held()).toHaveLength(1);
+    expect(targetAt(x, y)).toBeUndefined();
+  },
+);
+
+it("walks the fox to a tapped pot and lifts it, and a heart it left is picked up as no item", () => {
+  // Stands in for the browser's console, where an item that is a mistake lands.
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { actors, targetAt, tap, held } = puzzleRoom(new Vec(24.5, 8.5));
+
+  tap(27.5, 8.5);
+  expect(targetAt(27.5, 8.5)).toMatchObject({ id: "heart", kind: "item" });
+  // It stopped within reach, and has not walked over the heart.
+  expect(actors.player.pos.x).toBeLessThan(26.5);
+
+  tap(27.5, 8.5);
+  expect(targetAt(27.5, 8.5)).toBeUndefined();
+  expect(held()).toEqual([]);
+  expect(logged).not.toHaveBeenCalled();
 });

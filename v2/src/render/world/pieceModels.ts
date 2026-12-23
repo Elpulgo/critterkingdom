@@ -22,8 +22,11 @@ import {
   trunk,
 } from "./modelParts";
 
-/** What has a model here: every kind of puzzle piece, and both closed gates. */
-export type PieceModel = PieceKind | `${GateNeeds}_gate`;
+/** The kinds of puzzle piece with a model here. MapScene draws the pots. */
+export type DrawnPiece = Exclude<PieceKind, "pot">;
+
+/** What has a model here: those puzzle pieces, and both closed gates. */
+export type PieceModel = DrawnPiece | `${GateNeeds}_gate`;
 
 /** What the model of a piece depends on; each kind uses only what it needs. */
 export interface PieceModelOptions {
@@ -90,12 +93,6 @@ const MODEL_PARTS: Readonly<
     part(box(0.9, 0.04, 0.9), PALETTE.coolGrey),
     part(box(0.76, 0.07, 0.76), PALETTE.paleSlate),
     ...dots(order),
-  ],
-  pot: () => [
-    part(ball(0.34).scale(1, 0.85, 1).translate(0, 0.27, 0), PALETTE.warmOchre),
-    part(trunk(0.17, 0.2, 0.62), PALETTE.warmOchre),
-    part(trunk(0.23, 0.2, 0.08).translate(0, 0.58, 0), PALETTE.rustRed),
-    part(lying(0.17, 7).translate(0, 0.665, 0), PALETTE.barkBrown),
   ],
   door: ({ width = 1, depth = 1, key = false }) => door(width, depth, key),
   bramble: () => [

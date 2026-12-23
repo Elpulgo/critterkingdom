@@ -14,11 +14,8 @@ const catalog = parseCatalog([
   { id: "plank", name: { en: "Plank", sv: "Planka" }, icon: "plank" },
 ]);
 
-/**
- * A berry on flat ground, and right of it a plank on a ledge of height 0.5. The
- * other objects are there too.
- */
-function berryAndPlank(others: object[] = []): GameMap {
+/** A berry on flat ground, and right of it a plank on a ledge of height 0.5. */
+function berryAndPlank(): GameMap {
   const item = (id: number, x: number, itemId: string) => ({
     id,
     type: "item",
@@ -47,12 +44,7 @@ function berryAndPlank(others: object[] = []): GameMap {
       {
         name: "objects",
         type: "objectgroup",
-        objects: [
-          item(1, 64, "berry"),
-          item(2, 320, "plank"),
-          ledge,
-          ...others,
-        ],
+        objects: [item(1, 64, "berry"), item(2, 320, "plank"), ledge],
       },
     ],
   });
@@ -80,6 +72,7 @@ function shownIn(object: Object3D) {
 }
 
 const berryPicture = "sprites/ui/icons/berry_64.png";
+const heartPicture = "sprites/ui/icons/heart_64.png";
 const starPicture = "sprites/ui/icons/star_64.png";
 
 it("an item is on the ground at its place only while it is shown", async () => {
@@ -102,19 +95,60 @@ it("an item without a pickup image is drawn as a star", async () => {
   expect(Object.keys(shownIn(items.object))).toEqual([starPicture]);
 });
 
-it("the item that a pot hides is on the middle of the pot's cell while it is shown", async () => {
-  const pot = {
-    id: 4,
+/** Pot 1 on cell (0, 0), which holds a plank, and pot 2 on cell (2, 1). */
+function twoPots(): GameMap {
+  const pot = (id: number, col: number, row: number, holds: string) => ({
+    id,
     type: "pot",
-    x: 160,
-    y: 32,
-    point: true,
-    properties: [{ name: "holds", value: "berry" }],
-  };
-  const map = berryAndPlank([pot]);
-  const items = await createItemSprites(map, catalog, loadImage);
+    x: col * 128,
+    y: row * 128,
+    width: 128,
+    height: 128,
+    properties: [{ name: "holds", value: holds }],
+  });
+  return parseMap({
+    orientation: "orthogonal",
+    width: 3,
+    height: 2,
+    tilewidth: 128,
+    tileheight: 128,
+    tilesets: [],
+    layers: [
+      {
+        name: "objects",
+        type: "objectgroup",
+        objects: [pot(1, 0, 0, "plank"), pot(2, 2, 1, "")],
+      },
+    ],
+  });
+}
 
-  items.update(({ objectId }) => objectId === 4);
+it.each([
+  { left: "plank", pot: 1, picture: starPicture, at: [0.5, 0, 0.5] },
+  { left: "heart", pot: 2, picture: heartPicture, at: [2.5, 0, 1.5] },
+])(
+  "the $left a pot left is on its cell from the lift until it is picked up",
+  async ({ left, pot, picture, at }) => {
+    const items = await createItemSprites(twoPots(), catalog, loadImage, [
+      { item: "heart", chance: 0.5 },
+      { item: "berry", chance: 0.2 },
+    ]);
+    const lying = new Map<number, string>();
+    const update = () =>
+      items.update(
+        () => false,
+        (objectId) => lying.get(objectId),
+      );
 
-  expect(shownIn(items.object)).toEqual({ [berryPicture]: [1.5, 0, 0.5] });
-});
+    update();
+    expect(shownIn(items.object)).toEqual({});
+
+    lying.set(pot, left);
+    update();
+    expect(shownIn(items.object)).toEqual({ [picture]: at });
+
+    lying.delete(pot);
+    update();
+    expect(shownIn(items.object)).toEqual({});
+  },
+);

@@ -6,6 +6,7 @@ import {
   HemisphereLight,
   InstancedMesh,
   Light,
+  Matrix4,
   Mesh,
   type Object3D,
   PointLight,
@@ -134,6 +135,34 @@ it.each([
     expect(all(scene, Mesh).length).toBeLessThanOrEqual(DRAW_CALL_BUDGET);
   },
 );
+
+it("shows every pot on its cell until it is lifted", () => {
+  // Pots 15, 16 and 17 stand on the cells (22, 4), (25, 6) and (27, 8).
+  const { scene, showPots } = createMapScene(readShippedMap("puzzle_test"));
+  const shown = () =>
+    all<InstancedMesh>(scene, InstancedMesh)
+      .filter(({ name }) => name === "pot")
+      .flatMap((mesh) =>
+        Array.from({ length: mesh.count }, (_, index) => {
+          const matrix = new Matrix4();
+          mesh.getMatrixAt(index, matrix);
+          return new Vector3().setFromMatrixPosition(matrix).toArray();
+        }),
+      );
+  expect(shown()).toEqual([
+    [22.5, 0, 4.5],
+    [25.5, 0, 6.5],
+    [27.5, 0, 8.5],
+  ]);
+  expect(showPots(() => true)).toBe(false);
+
+  expect(showPots((objectId) => objectId !== 16)).toBe(true);
+
+  expect(shown()).toEqual([
+    [22.5, 0, 4.5],
+    [27.5, 0, 8.5],
+  ]);
+});
 
 describe("the light of a map", () => {
   it("is one sun from the top left that casts shadows on the ground, and one hemisphere light", () => {

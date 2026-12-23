@@ -15,7 +15,11 @@ import { toWorld } from "../../rules/world/space";
 import type { GameMap } from "../../rules/world/tilemap";
 import { disposeObject3D } from "../dispose";
 import { mushroomColor, PALETTE, type PaletteColor } from "../palette";
-import { buildPieceMesh, paintingColours } from "./pieceModels";
+import {
+  buildPieceMesh,
+  type DrawnPiece,
+  paintingColours,
+} from "./pieceModels";
 
 /** How long a pushed block takes to slide to its new cell, in seconds. */
 const SLIDE_SECONDS = 0.15;
@@ -37,7 +41,10 @@ type PieceMesh = ReturnType<typeof buildPieceMesh>;
 /** Brings one mesh up to date with the board. */
 type Refresh = (board: Board, dtSeconds: number) => void;
 
-/** The puzzle pieces and the gates of one map, as they are drawn. */
+/**
+ * The gates and the puzzle pieces of one map, as they are drawn, except its pots:
+ * those belong to MapScene.
+ */
 export interface PieceView {
   /** What to add to the scene: one mesh for each piece and for each gate. */
   readonly object: Object3D;
@@ -63,8 +70,11 @@ export interface PieceView {
 export function createPieceView(map: GameMap): PieceView {
   const object = new Group();
 
-  const pieces = map.puzzles.map((piece) => {
+  const pieces = map.puzzles.flatMap((piece) => {
     const { kind, min, max, puzzle, order, colour, key } = piece;
+    if (kind === "pot") {
+      return [];
+    }
     const mesh = buildPieceMesh(kind, {
       width: max.col - min.col + 1,
       depth: max.row - min.row + 1,
@@ -75,7 +85,7 @@ export function createPieceView(map: GameMap): PieceView {
     });
     mesh.position.copy(middleOf(map, cellsRect(min, max)));
     object.add(mesh);
-    return refresher(map, piece, mesh);
+    return refresher(map, kind, piece, mesh);
   });
 
   const gates = map.gates.map(({ objectId, rect, needs }) => {
@@ -105,7 +115,8 @@ export function createPieceView(map: GameMap): PieceView {
 /** What a piece of this kind has to do to look as the board has it. */
 function refresher(
   map: GameMap,
-  { kind, objectId, min, colour }: PuzzlePiece,
+  kind: DrawnPiece,
+  { objectId, min, colour }: PuzzlePiece,
   mesh: PieceMesh,
 ): Refresh {
   switch (kind) {
@@ -114,10 +125,6 @@ function refresher(
     case "door":
       return (board) => {
         mesh.visible = !board.doorOpen(objectId);
-      };
-    case "pot":
-      return (board) => {
-        mesh.visible = board.potStanding(objectId);
       };
     case "bramble":
       return (board) => {

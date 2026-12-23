@@ -80,10 +80,9 @@ it("a block of a puzzle solved before is on its switch from the first frame", ()
   expect(shownIn(view).push_block).toEqual([3.5, 0, 0.5]);
 });
 
-it("an opened door, a lifted pot and a cut bramble are no longer drawn", () => {
+it("an opened door and a cut bramble are no longer drawn", () => {
   const map = mapOf({
     0: ["door", { key: true }],
-    2: ["pot"],
     4: ["bramble"],
   });
   const board = createBoard(map);
@@ -91,15 +90,10 @@ it("an opened door, a lifted pot and a cut bramble are no longer drawn", () => {
   view.update(board, allOpen, 0);
   expect(shownIn(view)).toEqual({
     door: [0.5, 0, 0.5],
-    pot: [2.5, 0, 0.5],
     bramble: [4.5, 0, 0.5],
   });
 
   board.unlock(1);
-  view.update(board, allOpen, 0);
-  expect(Object.keys(shownIn(view))).toEqual(["pot", "bramble"]);
-
-  board.lift(3);
   view.update(board, allOpen, 0);
   expect(Object.keys(shownIn(view))).toEqual(["bramble"]);
 

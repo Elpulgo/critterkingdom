@@ -11,6 +11,7 @@ import {
 } from "../render/world/itemSprites";
 import { createMapScene, type MapScene } from "../render/world/mapScene";
 import { createPieceView, type PieceView } from "../render/world/pieceView";
+import type { Drop } from "../rules/combat/drops";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { villagersWithDialogue } from "./talkContent";
@@ -29,10 +30,12 @@ export interface Stage {
    */
   readonly models: readonly CharacterModel[];
   readonly itemSprites: ItemSprites;
-  /** The puzzle pieces and the gates of the map. */
+  /** The gates and the puzzle pieces of the map, but not its pots. */
   readonly pieceView: PieceView;
   /** Turns the lights of a dark map on and off, as MapScene has it. */
   readonly setLights: MapScene["setLights"];
+  /** Shows the pots that still stand, as MapScene has it. */
+  readonly showPots: MapScene["showPots"];
   /**
    * Frees what all of it holds on the GPU. Call it when leaving the map, after
    * the last time it is drawn.
@@ -41,21 +44,22 @@ export interface Stage {
 }
 
 /**
- * Loads the map with this name and builds what it is drawn with. Rejects when a
- * file cannot be loaded and, naming the villager, when the map has one without a
- * model. A villager without a dialogue and a prop without a model only give a
- * warning in the console.
+ * Loads the map with this name and builds what it is drawn with, with pictures
+ * for what the pots can leave. Rejects when a file cannot be loaded and, naming
+ * the villager, when the map has one without a model. A villager without a
+ * dialogue and a prop without a model only give a warning in the console.
  */
 export async function loadStage(
   loader: AssetLoader<Texture, unknown>,
   mapName: string,
   itemCatalog: ItemCatalog,
+  potDrops: readonly Drop[],
 ): Promise<Stage> {
   const map = parseMap((await loader.loadMap(mapName)).map);
   const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
   const [rig, itemSprites] = await Promise.all([
     loader.loadJson("data/rigs/fox.json"),
-    createItemSprites(map, itemCatalog, loader.loadImage),
+    createItemSprites(map, itemCatalog, loader.loadImage, potDrops),
   ]);
 
   const models = [
@@ -64,7 +68,7 @@ export async function loadStage(
   ];
   const pieceView = createPieceView(map);
   const mapScene = createMapScene(map);
-  const { scene, unknown, setLights } = mapScene;
+  const { scene, unknown, setLights, showPots } = mapScene;
   models.forEach(({ object }) => scene.add(object));
   scene.add(itemSprites.object, pieceView.object);
 
@@ -80,6 +84,7 @@ export async function loadStage(
     itemSprites,
     pieceView,
     setLights,
+    showPots,
     dispose() {
       models.forEach((model) => model.dispose());
       itemSprites.dispose();

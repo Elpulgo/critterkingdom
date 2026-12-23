@@ -28,6 +28,8 @@ export type SessionState = {
     readonly companion: string;
     /** In the order they were given; null for none. */
     readonly weapons: readonly string[] | null;
+    /** The weapon the player chose; left out for none. v1 has no such field. */
+    readonly weapon?: string;
     /** The item id of the worn hat; left out for none. */
     readonly hat?: string;
   };
@@ -58,6 +60,8 @@ export interface SessionContents {
   /** Undefined for none. */
   readonly companion: string | undefined;
   readonly weapons: Iterable<string>;
+  /** The chosen weapon; undefined for none. */
+  readonly weapon: string | undefined;
   /** The item id of the worn hat; undefined for none. */
   readonly hat: string | undefined;
   readonly picked: Iterable<ItemKey>;
@@ -72,7 +76,7 @@ export function toSessionState(
   quests: QuestLogState,
   contents: SessionContents,
 ): SessionState {
-  const { companion = "", hat } = contents;
+  const { companion = "", weapon, hat } = contents;
   const solved = [...contents.solved]
     .map(({ map, id }) => ({ map, id }))
     .sort((a, b) => compare(a.map, b.map) || compare(a.id, b.id));
@@ -90,6 +94,7 @@ export function toSessionState(
       stickers: listOrNull(contents.stickers),
       companion,
       weapons: listOrNull(contents.weapons),
+      ...(weapon && { weapon }),
       ...(hat && { hat }),
     },
     picked: savedObjects(contents.picked),
@@ -104,7 +109,8 @@ export function toSessionState(
  * Reads a SessionState from a save, all but its quests. Anything absent or null
  * reads as empty, and a list may name the same thing twice. Throws for an item
  * that the catalog does not know, a negative item count and a field of the
- * wrong JSON type. Whether the hat can be worn is left to the session.
+ * wrong JSON type. Whether the hat can be worn and the weapon chosen is left to
+ * the session.
  */
 export function readSessionContents(
   state: unknown,
@@ -117,6 +123,7 @@ export function readSessionContents(
     stickers: inventory.texts("stickers"),
     companion: inventory.text("companion") || undefined,
     weapons: inventory.texts("weapons"),
+    weapon: inventory.text("weapon") || undefined,
     hat: inventory.text("hat") || undefined,
     picked: fields.objects("picked").map(readItemKey),
     solved: fields

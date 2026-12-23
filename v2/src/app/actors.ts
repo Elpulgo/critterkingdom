@@ -1,3 +1,4 @@
+import { type Drop, HEART } from "../rules/combat/drops";
 import { feetBox, heightUnder } from "../rules/entity/body";
 import type { Facing } from "../rules/entity/facing";
 import { PICKUP_REACH, pickInteractable } from "../rules/entity/interact";
@@ -13,7 +14,7 @@ import { createGates } from "../rules/world/gates";
 import type { ItemSpawn } from "../rules/world/markers";
 import { pieceInFront } from "../rules/world/pieceInFront";
 import { PointerWalk } from "../rules/world/pointerWalk";
-import { potItems } from "../rules/world/potItems";
+import { potCentre } from "../rules/world/pots";
 import { PushHold } from "../rules/world/pushHold";
 import type { PuzzlePiece } from "../rules/world/puzzle";
 import type { Gate } from "../rules/world/rooms";
@@ -40,14 +41,17 @@ export interface Actors {
   gateClosed(objectId: number): boolean;
   /**
    * What a tap can pick: the villagers in the order of the map, wherever they
-   * have wandered to, and after them the items that are shown now.
+   * have wandered to, then the pots that still stand, and after them the items
+   * that lie there now. What a lifted pot left is one of those items, a heart too.
    */
   readonly tapTargets: readonly TapTarget[];
+  /** Whether the pot with this object id has not been lifted. */
+  potStands(objectId: number): boolean;
   /**
-   * Whether the item lies on the map now, ready to be picked up. One that a pot
-   * hides does not until the pot is lifted.
+   * What the lifted pot with this object id left, "heart" or the id of an item,
+   * for as long as it lies on the pot's cell; otherwise undefined.
    */
-  itemShown(spawn: ItemSpawn): boolean;
+  leftByPot(objectId: number): string | undefined;
   /**
    * The villager that paw would talk to now, right in front of the critter.
    * Without one, paw picks up the item in front, or else acts on the puzzle piece
@@ -60,8 +64,9 @@ export interface Actors {
    * critter. Then the critter does what the player asks for, pushes a block that
    * it has leaned on for PUSH_HOLD seconds, presses the step tile of a cell that
    * it enters, and picks up every shown item that it then stands on, in the order
-   * of the map. Shallow water opens at the end of the tick in which the critter
-   * can wade for the first time. Returns the id of the villager that it starts to
+   * of the map, and then what lifted pots left there. Shallow water opens at the
+   * end of the tick in which the critter can wade for the first time. Returns the
+   * id of the villager that it starts to
    * talk to on this tick, by paw or by arriving at the villager that was tapped.
    */
   update(dtSeconds: number, commands: Commands): string | undefined;
@@ -76,11 +81,17 @@ export interface Actors {
 export interface ActorItems {
   /**
    * Whether the item lies on the map now. It is asked again on every tick, and
-   * for the item of a pot, which has the pot's object id, once that is lifted.
+   * for the item that a pot holds, which has the pot's object id, once that is
+   * lifted.
    */
   shown(spawn: ItemSpawn): boolean;
   /** Takes a shown item that the critter picks up. From then on it is not shown. */
   pick(spawn: ItemSpawn): void;
+  /**
+   * Takes a heart that a lifted pot left behind, or the id of an item that the pot
+   * rolled.
+   */
+  pickDrop(itemId: string): void;
 }
 
 /**
@@ -130,14 +141,25 @@ export interface ActorsOptions {
    * until it is let go.
    */
   readonly awaitRelease?: boolean;
-  /** Without it, the map's items and those in its pots are not there. */
+  /** Without it, the map's items are not there, and pots leave nothing. */
   readonly items?: ActorItems;
+  /** What a pot without holds may leave, from pots.json; without it, nothing. */
+  readonly potDrops?: readonly Drop[];
   /**
    * Without it, every puzzle piece starts as the map has it, nobody hears of a
    * solved puzzle, every gate is closed, and the critter never wades, opens a key
    * door or cuts a bramble.
    */
   readonly pieces?: ActorPieces;
+}
+
+/** An item of the map, or what a lifted pot left behind. */
+interface LyingItem {
+  readonly target: TapTarget;
+  /** Whether it lies there now. */
+  shown(): boolean;
+  /** Takes it off the map. Call it only while it is shown. */
+  take(): void;
 }
 
 /**
@@ -157,8 +179,8 @@ const NOWHERE = new Vec(0, 0);
  * Puts the critter on the entrance or the start position, or else on the map's
  * default spawn, or in the middle of a map without one, and every villager on its
  * own place.
- * The map's walls, puzzle pieces and closed gates stop them all, and rng makes the
- * villagers' choices.
+ * The map's walls, puzzle pieces and closed gates stop them all, every pot stands,
+ * and rng makes the villagers' choices and rolls what the pots leave.
  */
 export function createActors(
   map: GameMap,
@@ -169,10 +191,14 @@ export function createActors(
     demoWalk = false,
     awaitRelease,
     items,
+    potDrops = [],
     pieces,
   }: ActorsOptions = {},
 ): Actors {
-  const board = createBoard(map, pieces && remembered(map, pieces));
+  const board = createBoard(map, pieces && remembered(map, pieces), {
+    drops: potDrops,
+    rng,
+  });
   const { walls } = board;
   const gates = createGates(map.gates, walls);
   // Before the critter is there, so that it is never placed in a closed one.
@@ -203,33 +229,75 @@ export function createActors(
     },
   }));
 
-  /**
-   * Every item of the map and then of its pots, shown or not, with what a tap on
-   * it picks.
-   */
-  const mapItems = [...map.items, ...potItems(map.puzzles)].map((spawn) => {
+  /** Every pot of the map, lifted or not, with what a tap on it picks. */
+  const pots = map.puzzles.filter(({ kind }) => kind === "pot");
+  const mapPots = pots.map((pot) => {
     const target: TapTarget = {
-      id: spawn.itemId,
-      kind: "item",
-      pos: spawn.pos,
+      id: String(pot.objectId),
+      kind: "pot",
+      pos: potCentre(pot),
     };
-    return { spawn, target };
+    return { pot, target };
   });
-  const itemShown = (spawn: ItemSpawn) =>
-    !board.potStanding(spawn.objectId) && (items?.shown(spawn) ?? false);
-  const shownItems = () => mapItems.filter(({ spawn }) => itemShown(spawn));
+  const standingPots = () =>
+    mapPots.filter(({ pot }) => board.potStanding(pot.objectId));
+
+  /** Every item of the map, shown or not, and then whatever pots have left. */
+  const lyingItems = map.items.map((spawn): LyingItem => ({
+    target: { id: spawn.itemId, kind: "item", pos: spawn.pos },
+    shown: () => items?.shown(spawn) ?? false,
+    take: () => items?.pick(spawn),
+  }));
+  const shownItems = () => lyingItems.filter((item) => item.shown());
+
+  /** What lies where a pot stood, by the pot's object id. */
+  const leftByPot = new Map<number, string>();
+  /**
+   * Lifts the pot, unless it was lifted before, and lays what it left there. The
+   * item that a pot holds is an item of the map, which is given only once; a heart
+   * and what the pot rolled come back with the pot.
+   */
+  function lift({ objectId, holds, min }: PuzzlePiece) {
+    const left = board.lift(objectId);
+    if (left === undefined) {
+      return;
+    }
+    replanWalk();
+    if (!left || !items) {
+      return;
+    }
+    const pos = potCentre({ min });
+    const spawn: ItemSpawn = { objectId, itemId: left, quest: "", pos };
+    const once = holds !== "" && holds !== HEART;
+    if (once && !items.shown(spawn)) {
+      return;
+    }
+    leftByPot.set(objectId, left);
+    lyingItems.push({
+      target: { id: left, kind: "item", pos },
+      shown: () => leftByPot.has(objectId),
+      take() {
+        leftByPot.delete(objectId);
+        if (once) {
+          items.pick(spawn);
+        } else {
+          items.pickDrop(left);
+        }
+      },
+    });
+  }
 
   /** Picks up the item, unless it is no longer shown. */
-  function pickUp(spawn: ItemSpawn) {
-    if (itemShown(spawn)) {
-      items?.pick(spawn);
+  function pickUp(item: LyingItem) {
+    if (item.shown()) {
+      item.take();
     }
   }
 
   function pickUpUnderfoot() {
-    for (const { spawn } of mapItems) {
-      if (spawn.pos.sub(player.pos).len() <= PICKUP_REACH) {
-        pickUp(spawn);
+    for (const item of lyingItems) {
+      if (item.target.pos.sub(player.pos).len() <= PICKUP_REACH) {
+        pickUp(item);
       }
     }
   }
@@ -291,34 +359,30 @@ export function createActors(
     }
   }
 
-  function pawTarget(): TapTarget | undefined {
-    if (demoWalk) {
-      return undefined;
-    }
+  /** The one of the candidates that is right in front of the critter, if any. */
+  function inFront<T extends { readonly target: TapTarget }>(
+    candidates: readonly T[],
+  ): T | undefined {
     const picked = pickInteractable(
       player.pos,
       player.facing,
-      villagers.map(({ pos }) => pos),
+      candidates.map(({ target }) => target.pos),
     );
-    return picked === undefined ? undefined : villagerTargets[picked];
+    return picked === undefined ? undefined : candidates[picked];
   }
 
-  /** The shown item that paw would pick up when no villager is in front. */
-  function itemInFront(): ItemSpawn | undefined {
-    const candidates = shownItems();
-    const picked = pickInteractable(
-      player.pos,
-      player.facing,
-      candidates.map(({ spawn }) => spawn.pos),
-    );
-    return picked === undefined ? undefined : candidates[picked].spawn;
+  function pawTarget(): TapTarget | undefined {
+    return demoWalk
+      ? undefined
+      : inFront(villagerTargets.map((target) => ({ target })))?.target;
   }
 
   /**
    * Pushes the block, lights the mushroom, lifts the pot, opens the key door or
    * cuts the bramble, if the piece can react and the critter has what that takes.
    */
-  function pawAt({ kind, objectId }: PuzzlePiece) {
+  function pawAt(piece: PuzzlePiece) {
+    const { kind, objectId } = piece;
     const cell = board.blockCell(objectId);
     if (cell) {
       if (board.push(cell, player.facing)) {
@@ -327,8 +391,7 @@ export function createActors(
     } else if (kind === "mushroom") {
       board.light(objectId);
     } else if (kind === "pot") {
-      board.lift(objectId);
-      replanWalk();
+      lift(piece);
     } else if (kind === "door") {
       if (pieces?.unlockDoor(objectId) && board.unlock(objectId)) {
         replanWalk();
@@ -345,13 +408,11 @@ export function createActors(
    */
   function obey(commands: Commands): TapTarget | undefined {
     const reached = pointerWalk.steer(player, commands, walls, mapArea);
-    const reachedItem = mapItems.find(({ target }) => target === reached);
-    if (reachedItem) {
-      pickUp(reachedItem.spawn);
-      return undefined;
+    if (reached) {
+      return arriveAt(reached);
     }
-    if (reached || !commands.paw) {
-      return reached;
+    if (!commands.paw) {
+      return undefined;
     }
     const villager = pawTarget();
     if (villager) {
@@ -359,7 +420,7 @@ export function createActors(
       player.walkAlong([]);
       return villager;
     }
-    const item = itemInFront();
+    const item = inFront(shownItems());
     if (item) {
       pickUp(item);
       return undefined;
@@ -374,14 +435,39 @@ export function createActors(
     return undefined;
   }
 
+  /**
+   * Picks up the tapped item or lifts the tapped pot that the critter has walked
+   * to, or returns the villager. It may be gone by now: paw on the way there can
+   * have lifted the pot.
+   */
+  function arriveAt(reached: TapTarget): TapTarget | undefined {
+    if (reached.kind === "villager") {
+      return reached;
+    }
+    const isReached = ({ target }: { target: TapTarget }) => target === reached;
+    const item = lyingItems.find(isReached);
+    if (item) {
+      pickUp(item);
+    }
+    const pot = mapPots.find(isReached);
+    if (pot) {
+      lift(pot.pot);
+    }
+    return undefined;
+  }
+
   return {
     player,
     board,
     gateClosed: gates.closed,
     get tapTargets() {
-      return [...villagerTargets, ...shownItems().map(({ target }) => target)];
+      return [
+        ...villagerTargets,
+        ...[...standingPots(), ...shownItems()].map(({ target }) => target),
+      ];
     },
-    itemShown,
+    potStands: board.potStanding,
+    leftByPot: (objectId) => leftByPot.get(objectId),
     pawTarget,
     update(dtSeconds, commands) {
       previous = everybody.map(({ pos }) => pos);

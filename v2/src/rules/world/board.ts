@@ -1,9 +1,10 @@
 import { dir, type Facing } from "../entity/facing";
 import { Sequence } from "../puzzle/sequence";
-import { type Cell, cellsRect, type Grid } from "./collision";
+import type { Cell, Grid } from "./collision";
+import { createPots, type PotsOptions } from "./pots";
 import type { PuzzlePiece } from "./puzzle";
 import type { GameMap } from "./tilemap";
-import { standingWalls } from "./walls";
+import { blockPiece, standingWalls } from "./walls";
 
 /** What the playthrough remembers about a map when its board is built. */
 export interface BoardStart {
@@ -52,8 +53,9 @@ export interface Board {
    */
   step(cell: Cell): boolean;
   /**
-   * Lifts the standing pot off its cell and returns what it hid: "heart", the
-   * id of an item, or "" for nothing. Undefined when no such pot stands.
+   * Lifts the standing pot off its cell and returns what it leaves there:
+   * "heart", the id of an item, or "" for nothing. Undefined when no such pot
+   * stands.
    */
   lift(objectId: number): string | undefined;
   /**
@@ -105,13 +107,16 @@ interface Block {
 
 /**
  * The board of a map as play starts: every piece where the map has it, except
- * for what start remembers.
+ * for what start remembers. A pot without holds rolls the drops with rng; without
+ * them it leaves nothing.
  */
 export function createBoard(
   map: Pick<GameMap, "collision" | "puzzles">,
   start: BoardStart = {},
+  { drops, rng }: Omit<PotsOptions, "walls"> = { drops: [], rng: () => 1 },
 ): Board {
   const walls = standingWalls(map);
+  const pots = createPots(map.puzzles, { walls, drops, rng });
   const blocks: Block[] = map.puzzles
     .filter(({ kind }) => kind === "push_block")
     .map((piece) => ({ piece, cell: piece.min }));
@@ -125,7 +130,6 @@ export function createBoard(
 
   const solved = new Set<string>();
   const openDoors = new Set<number>();
-  const liftedPots = new Set<number>();
   const cutBrambles = new Set<number>();
   let wading = false;
   let newlySolved: string[] = [];
@@ -139,12 +143,8 @@ export function createBoard(
     );
   }
 
-  function setBlocked(first: Cell, last: Cell, on: boolean): void {
-    walls.setBlocked(cellsRect(first, last), on);
-  }
-
-  function free({ min, max }: PuzzlePiece): void {
-    setBlocked(min, max, false);
+  function free(piece: PuzzlePiece): void {
+    blockPiece(walls, piece, false);
   }
 
   function blockOn(cell: Cell): Block | undefined {
@@ -152,8 +152,8 @@ export function createBoard(
   }
 
   function moveBlock(block: Block, to: Cell): void {
-    setBlocked(block.cell, block.cell, false);
-    setBlocked(to, to, true);
+    blockPiece(walls, { min: block.cell, max: block.cell }, false);
+    blockPiece(walls, { min: to, max: to }, true);
     block.cell = to;
   }
 
@@ -288,15 +288,7 @@ export function createBoard(
       tiles.forEach(press);
       return tiles.length > 0;
     },
-    lift(objectId) {
-      const pot = find("pot", objectId);
-      if (!pot || liftedPots.has(objectId)) {
-        return undefined;
-      }
-      liftedPots.add(objectId);
-      free(pot);
-      return pot.holds;
-    },
+    lift: pots.lift,
     unlock(objectId) {
       const door = find("door", objectId);
       if (!door?.key) {
@@ -320,7 +312,7 @@ export function createBoard(
     solved: (puzzle) => solved.has(puzzle),
     doorOpen: (objectId) => openDoors.has(objectId),
     potStanding: (objectId) =>
-      find("pot", objectId) !== undefined && !liftedPots.has(objectId),
+      pots.standing().some((pot) => pot.objectId === objectId),
     brambleStanding: (objectId) =>
       find("bramble", objectId) !== undefined && !cutBrambles.has(objectId),
     wading: () => wading,

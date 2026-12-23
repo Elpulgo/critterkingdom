@@ -1,7 +1,7 @@
 import { feetBox } from "../entity/body";
 import { Rect, Vec } from "../geom/geom";
 import { cellsRect, type Grid } from "./collision";
-import { isSolidPiece } from "./puzzle";
+import { isSolidPiece, type PuzzlePiece } from "./puzzle";
 import type { GameMap } from "./tilemap";
 
 /**
@@ -26,10 +26,19 @@ export function standingWalls(
   map: Pick<GameMap, "collision" | "puzzles">,
 ): Grid {
   const walls = map.collision.clone();
-  for (const { kind, min, max } of map.puzzles) {
-    if (isSolidPiece(kind)) {
-      walls.setBlocked(cellsRect(min, max), true);
+  for (const piece of map.puzzles) {
+    if (isSolidPiece(piece.kind)) {
+      blockPiece(walls, piece, true);
     }
   }
   return walls;
+}
+
+/** Blocks or unblocks every cell of a puzzle piece in the walls. */
+export function blockPiece(
+  walls: Grid,
+  { min, max }: Pick<PuzzlePiece, "min" | "max">,
+  on: boolean,
+): void {
+  walls.setBlocked(cellsRect(min, max), on);
 }

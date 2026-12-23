@@ -932,3 +932,20 @@ describe("the worn hat", () => {
     expect(session.hat()).toBeUndefined();
   });
 });
+
+describe("equip", () => {
+  it("is saved only when the choice changes, and must be an owned weapon", () => {
+    const { session } = play([]);
+    const saves: (string | undefined)[] = [];
+    session.onSavePoint(() => saves.push(session.inventory().chosenWeapon()));
+
+    session.equip("stick");
+    session.equip("stick");
+    expect(() => session.equip("sparkle_wand")).toThrow(
+      expect.objectContaining({ code: "not-owned" }),
+    );
+
+    expect(saves).toEqual(["stick"]);
+    expect(session.inventory().chosenWeapon()).toBe("stick");
+  });
+});

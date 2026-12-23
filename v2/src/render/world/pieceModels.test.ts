@@ -18,7 +18,6 @@ it.each<[PieceModel, PieceModelOptions]>([
   ["mushroom", { colour: "red" }],
   ["painting", { colours: EVERY_COLOUR }],
   ["step_tile", { order: 9 }],
-  ["pot", {}],
   ["door", { width: 12, depth: 12 }],
   ["door", { width: 12, depth: 12, key: true }],
   ["bramble", {}],

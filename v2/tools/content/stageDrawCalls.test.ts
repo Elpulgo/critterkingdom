@@ -7,6 +7,7 @@ import { loadItemCatalog } from "../../src/app/itemCatalog.ts";
 import { loadStage } from "../../src/app/stage.ts";
 import { createAssetLoader } from "../../src/assets/loader.ts";
 import { DRAW_CALL_BUDGET } from "../../src/render/world/mapScene.ts";
+import { parsePotDrops } from "../../src/rules/combat/drops.ts";
 import { buildManifest, collectAssets } from "../assets/assetList.ts";
 
 const repoFolder = join(fileURLToPath(import.meta.url), "../../../..");
@@ -25,6 +26,7 @@ const loader = createAssetLoader<Texture, unknown>({
   strict: true,
 });
 
+/** The names of the meshes of the pieces. One mesh draws all the pots of a map. */
 const PIECES = new Set([
   "push_block",
   "flower_switch",
@@ -37,7 +39,7 @@ const PIECES = new Set([
 
 it.each([
   { name: "glow_cave", pieces: 4 },
-  { name: "puzzle_test", pieces: 17 },
+  { name: "puzzle_test", pieces: 15 },
   { name: "tree_roots", pieces: 5 },
   { name: "shell_grotto", pieces: 4 },
 ])(
@@ -47,6 +49,7 @@ it.each([
       loader,
       name,
       await loadItemCatalog(loader),
+      parsePotDrops(await loader.loadJson("data/pots.json")),
     );
 
     const meshes: Mesh[] = [];

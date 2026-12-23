@@ -59,6 +59,11 @@ export class Catalog {
     return this.entries.get(id)?.ability;
   }
 
+  /** Every item with the ability, in catalog order. */
+  withAbility(ability: Ability): Item[] {
+    return this.items().filter((item) => this.ability(item.id) === ability);
+  }
+
   /**
    * The pickup image of every item that has one, by item id: an image under
    * sprites/ui/ without ".png", such as "icons/berry_64", which the item is

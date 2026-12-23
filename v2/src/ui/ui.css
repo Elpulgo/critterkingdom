@@ -187,11 +187,12 @@
 
 /*
  * What fills the screens layer. A tap anywhere on it counts, except on the start
- * screen, where only its button does.
+ * screen, where only its button does, and on the backpack's panel.
  */
 .start,
 .dialogue,
-.celebration {
+.celebration,
+.backpack {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
@@ -206,7 +207,8 @@
 }
 
 .dialogue img,
-.celebration img {
+.celebration img,
+.backpack img {
   /* A long press or a drag is on the screen, not on a picture to save. */
   pointer-events: none;
 }
@@ -333,7 +335,8 @@
 }
 
 /* Dims the world, also beside the notch that the overlay keeps clear of. */
-.celebration::before {
+.celebration::before,
+.backpack::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -463,4 +466,139 @@
   to {
     rotate: 1turn;
   }
+}
+
+/* The backpack: a panel that is never higher than the screen. */
+.backpack {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.backpack-panel {
+  /* Above the dimmed world. */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 640px;
+  max-height: 100%;
+}
+
+.backpack-header {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.backpack-title {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.backpack-close {
+  flex: none;
+  display: grid;
+  place-content: center;
+  min-width: 64px;
+  min-height: 64px;
+}
+
+.backpack-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 8px;
+  /* Scrolls under the header when there are more tiles than fit. */
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.backpack-empty {
+  /* A row of its own, above the weapons. */
+  grid-column: 1 / -1;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  text-align: center;
+}
+
+.backpack-item,
+.backpack-tile {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 96px;
+  min-height: 96px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Flat on the panel, because it is nothing to press. */
+.backpack-item {
+  /* As wide as the border of a tile that is a button. */
+  padding: 16px;
+}
+
+/* The worn hat and the weapon in use. */
+.backpack-tile[aria-pressed="true"] {
+  border-image-source: var(--img-button-pressed);
+  border-radius: 14px;
+  outline: 4px solid var(--color-cocoa);
+  outline-offset: -4px;
+}
+
+/* Also on a marked tile, whose own outline would hide the browser's. */
+.backpack-tile:focus-visible {
+  outline: 4px solid var(--color-deep-water-blue);
+  /* Inside the tile, where the scrolling list does not cut it off. */
+  outline-offset: -4px;
+}
+
+.backpack-picture {
+  width: 64px;
+  height: 64px;
+}
+
+.backpack-name {
+  align-self: stretch;
+  /*
+   * Reaches over the border, up to the edge of its drawing: then the longest
+   * word of the names, "Plaskstövlar", fits on the narrowest tile.
+   */
+  margin: 0 -10px;
+}
+
+/* In the corner of the tile, on a white disc. */
+.backpack-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  box-sizing: border-box;
+  min-width: 36px;
+  padding: 4px 8px;
+  border: 2px solid var(--color-warm-taupe);
+  border-radius: 18px;
+  background: var(--color-white);
+}
+
+.backpack-count:empty {
+  display: none;
+}
+
+.backpack-mark {
+  /* Keeps its line while it is empty, so that a tap moves no other tile. */
+  min-height: 20px;
+  font-size: 16px;
+  line-height: 20px;
 }
