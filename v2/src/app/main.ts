@@ -6,7 +6,11 @@ import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
 import type { TitleScene } from "../render/title/titleScene";
 import { type Drop, parsePotDrops } from "../rules/combat/drops";
-import type { TimeOfDay } from "../rules/critter/species";
+import {
+  parseSpecies,
+  type Species,
+  type TimeOfDay,
+} from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
 import { type Atlas, createAtlas, type Here } from "../rules/guide/guide";
@@ -36,6 +40,7 @@ import { createPresetPickerView } from "../ui/presetPickerView";
 import { createScreens } from "../ui/screens";
 import { createSettingsView } from "../ui/settingsView";
 import { createStartScreen } from "../ui/startScreen";
+import { createStickerPickerView } from "../ui/stickerPickerView";
 import { applyTheme, loadUiFont } from "../ui/theme";
 import { createTitleView } from "../ui/titleView";
 import "../ui/ui.css";
@@ -47,6 +52,7 @@ import {
 } from "./actors";
 import { createBackpack } from "./backpack";
 import { createCelebrator } from "./celebrate";
+import { createDecorator } from "./decorate";
 import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
@@ -69,7 +75,7 @@ import {
   withoutLang,
 } from "./settings";
 import { createSettingsScreen, type SettingsScreen } from "./settingsScreen";
-import { loadStage, type Stage } from "./stage";
+import { loadStage, type Stage, stickerIds } from "./stage";
 import { startLanguage } from "./startLanguage";
 import { createStartTimer } from "./startTimer";
 import { createTalker } from "./talk";
@@ -161,6 +167,8 @@ interface GameContent {
   readonly dialogues: ReadonlyMap<string, Dialogue>;
   /** What the pots can leave, on every map. */
   readonly potDrops: readonly Drop[];
+  /** Every species of critter, whose stickers can hang on a wall. */
+  readonly species: readonly Species[];
 }
 
 /** Shows the title over its scene, and plays the game that is chosen on it. */
@@ -273,13 +281,15 @@ async function startWithButton(site: Site) {
  * opened: whether its session can be played on depends on it.
  */
 async function loadContent({ loader, lang }: Site): Promise<GameContent> {
-  const [quests, itemCatalog, { dialogues }, potDrops] = await Promise.all([
-    loadQuests(loader),
-    loadItemCatalog(loader),
-    loadTalkContent(loader, villagersWithDialogue(loader), lang),
-    loader.loadJson("data/pots.json").then(parsePotDrops),
-  ]);
-  return { quests, itemCatalog, dialogues, potDrops };
+  const [quests, itemCatalog, { dialogues }, potDrops, species] =
+    await Promise.all([
+      loadQuests(loader),
+      loadItemCatalog(loader),
+      loadTalkContent(loader, villagersWithDialogue(loader), lang),
+      loader.loadJson("data/pots.json").then(parsePotDrops),
+      loader.loadJson("critters.json").then(parseSpecies),
+    ]);
+  return { quests, itemCatalog, dialogues, potDrops, species };
 }
 
 /** Opens the game chosen on the title, or else the one played last. */
@@ -380,6 +390,7 @@ function playGame({
   dialogues,
   itemCatalog,
   potDrops,
+  species,
   store,
   loader,
   settings,
@@ -399,6 +410,7 @@ function playGame({
       demoWalk: settings.demoWalk,
       items,
       potDrops,
+      onWallSlot: (objectId) => decorator.open({ map: mapName, objectId }),
     });
     // The critter comes first.
     stage.models[0].setHat(session.hat());
@@ -509,6 +521,20 @@ function playGame({
     }),
     // The critter comes first.
     onHat: (id) => visit.stage.models[0].setHat(id),
+  });
+  const decorator = createDecorator({
+    session,
+    species,
+    stickerIds: stickerIds(loader),
+    lang,
+    t,
+    screens,
+    view: createStickerPickerView({
+      url: loader.url,
+      t,
+      onPick: (id) => decorator.pick(id),
+      onClose: () => decorator.close(),
+    }),
   });
   const settingsScreen = openableSettings(
     { store, loader, liveSettings, lang },
@@ -713,10 +739,13 @@ function playGame({
       // its first line.
       talker.update(TICK_SECONDS, asked);
       const talkTo = visit.actors.update(TICK_SECONDS, commands);
-      // A walk goes on behind a celebration, the backpack and the settings, but no
-      // conversation opens over them.
+      // A walk to a villager can end behind these screens, but no conversation
+      // opens over them.
       const covered =
-        celebrator.isOpen() || backpack.isOpen() || settingsScreen.isOpen();
+        celebrator.isOpen() ||
+        backpack.isOpen() ||
+        settingsScreen.isOpen() ||
+        decorator.isOpen();
       if (talkTo !== undefined && !covered) {
         talker.talkTo(talkTo);
       }

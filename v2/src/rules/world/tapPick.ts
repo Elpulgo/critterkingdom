@@ -32,7 +32,8 @@ export function groundPoint({ origin, direction }: Ray): Vec | undefined {
 }
 
 /**
- * The target whose tap box the ray hits, or undefined when it hits none. Of
+ * The target whose tap box the ray hits, or whose area it meets the ground in, or
+ * undefined when it hits none. Of
  * several, the one nearest the viewer wins; of equally near ones, the last in
  * the list.
  *
@@ -45,12 +46,14 @@ export function pickTarget(
   targets: readonly TapTarget[],
   stretch = 1,
 ): TapTarget | undefined {
+  const ground = groundPoint(ray);
   let picked: TapTarget | undefined;
   for (const target of targets) {
-    if (
-      hitsTapBox(ray, target.pos, stretch) &&
-      (!picked || target.pos.y >= picked.pos.y)
-    ) {
+    const { pos, area } = target;
+    const hit = area
+      ? ground !== undefined && area.contains(ground)
+      : hitsTapBox(ray, pos, stretch);
+    if (hit && (!picked || target.pos.y >= picked.pos.y)) {
       picked = target;
     }
   }

@@ -101,7 +101,7 @@ export async function loadStage(
 }
 
 /** The ids of every sticker that has a drawing. */
-function stickerIds(loader: AssetLoader<unknown, unknown>): string[] {
+export function stickerIds(loader: AssetLoader<unknown, unknown>): string[] {
   return loader
     .list(STICKER_FOLDER)
     .map((path) => path.slice(STICKER_FOLDER.length + 1, -".png".length));

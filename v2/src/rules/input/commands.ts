@@ -1,15 +1,22 @@
-import { Vec } from "../geom/geom";
+import { type Rect, Vec } from "../geom/geom";
 
 /** Something on the map that a tap can pick, so that the critter walks to it. */
 export interface TapTarget {
   readonly id: string;
-  readonly kind: "villager" | "critter" | "item" | "pot" | "enemy";
+  readonly kind:
+    "villager" | "critter" | "item" | "pot" | "enemy" | "wall_slot";
   /**
-   * Where its feet touch the ground, in world units. It is read again on every
+   * Where its feet touch the ground, in world units, or for something in a wall the
+   * point to walk up to. It is read again on every
    * tick, so a critter on its way to a target that moves follows it when this is
    * the target's position of the moment.
    */
   readonly pos: Vec;
+  /**
+   * The part of the floor plan that a tap must be on to pick it, for something
+   * that lies flat. Without it, a tap picks what stands upright at pos.
+   */
+  readonly area?: Rect;
 }
 
 /**

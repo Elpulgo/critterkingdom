@@ -33,6 +33,7 @@ export interface Actors {
    * What a tap can pick: the villagers in the order of the map, wherever they
    * have wandered to, then the pots that still stand, and after them the items
    * that lie there now. What a lifted pot left is one of those items, a heart too.
+   * Last come the wall slots, when there is an onWallSlot.
    */
   readonly tapTargets: readonly TapTarget[];
   /** Whether the pot with this object id has not been lifted. */
@@ -45,7 +46,7 @@ export interface Actors {
   /**
    * The villager that paw would talk to now, right in front of the critter.
    * Without one, paw picks up the item in front, or else lifts the pot in front,
-   * or else swings the stick. The demo walk hears no paw, so it never has one.
+   * or else reports the wall slot in front, or else swings the stick. The demo walk hears no paw, so it never has one.
    */
   pawTarget(): TapTarget | undefined;
   /**
@@ -100,6 +101,11 @@ export interface ActorsOptions {
   readonly items?: ActorItems;
   /** What a pot without holds may leave, from pots.json; without it, nothing. */
   readonly potDrops?: readonly Drop[];
+  /**
+   * Hears the object id of the wall slot that the critter paws, or arrives at
+   * after a tap on it. Without it, the wall slots are nothing to paw or tap.
+   */
+  readonly onWallSlot?: (objectId: number) => void;
 }
 
 /** An item of the map, or what a lifted pot left behind. */
@@ -141,6 +147,7 @@ export function createActors(
     awaitRelease,
     items,
     potDrops = [],
+    onWallSlot,
   }: ActorsOptions = {},
 ): Actors {
   const walls = standingWalls(map);
@@ -227,6 +234,22 @@ export function createActors(
     }
   }
 
+  const wallSlots = (onWallSlot ? map.wallSlots : []).map(
+    ({ objectId, rect }) => {
+      const target: TapTarget = {
+        id: String(objectId),
+        kind: "wall_slot",
+        // The nearest point of the slot, as in v1: its middle is out of reach for
+        // a critter that stands a little to the side.
+        get pos() {
+          return rect.clamp(player.pos);
+        },
+        area: rect,
+      };
+      return { objectId, target };
+    },
+  );
+
   const everybody = [player, ...villagers];
   /** Where everybody was a tick ago, in the same order. */
   let previous = everybody.map(({ pos }) => pos);
@@ -263,8 +286,8 @@ export function createActors(
 
   const pointerWalk = new PointerWalk({ awaitRelease });
   /**
-   * Lets the critter walk, talk, pick up an item, lift a pot or swing as the
-   * player asks for, and returns the villager that it starts to talk to.
+   * Lets the critter walk, talk, pick up an item, lift a pot, use a wall slot or
+   * swing as the player asks for, and returns the villager that it starts to talk to.
    */
   function obey(commands: Commands): TapTarget | undefined {
     const reached = pointerWalk.steer(player, commands, walls, mapArea);
@@ -288,6 +311,13 @@ export function createActors(
     const pot = inFront(standingPots());
     if (pot) {
       lift(pot);
+      return undefined;
+    }
+    const slot = inFront(wallSlots);
+    if (slot) {
+      // It would walk on behind what the slot opens.
+      player.walkAlong([]);
+      onWallSlot?.(slot.objectId);
     } else {
       // Along the way the critter faces.
       player.swing(NOWHERE);
@@ -296,9 +326,9 @@ export function createActors(
   }
 
   /**
-   * Picks up the tapped item or lifts the tapped pot that the critter has walked
-   * to, or returns the villager. It may be gone by now: paw on the way there can
-   * have lifted the pot.
+   * Picks up the tapped item, lifts the tapped pot or reports the tapped wall slot
+   * that the critter has walked to, or returns the villager. A pot may be gone by
+   * now: paw on the way there can have lifted it.
    */
   function arriveAt(reached: TapTarget): TapTarget | undefined {
     if (reached.kind === "villager") {
@@ -313,6 +343,10 @@ export function createActors(
     if (pot) {
       lift(pot);
     }
+    const slot = wallSlots.find(isReached);
+    if (slot) {
+      onWallSlot?.(slot.objectId);
+    }
     return undefined;
   }
 
@@ -321,7 +355,9 @@ export function createActors(
     get tapTargets() {
       return [
         ...villagerTargets,
-        ...[...standingPots(), ...shownItems()].map(({ target }) => target),
+        ...[...standingPots(), ...shownItems(), ...wallSlots].map(
+          ({ target }) => target,
+        ),
       ];
     },
     potStands: (objectId) =>
