@@ -638,7 +638,9 @@ different ports. To try a v1 save there:
 [`GameMap`](#maps) into a three.js scene: the ground, the props, the light, the fog
 and the sky. All of it is in flat colours, without textures. Every colour comes
 from `PALETTE` in [`src/render/palette.ts`](src/render/palette.ts), the Endesga 32
-palette of the [art bible](../docs/ART-BIBLE.md).
+palette of the [art bible](../docs/ART-BIBLE.md). Its section
+[3D art for v2](../docs/ART-BIBLE.md#3d-art-for-v2) has the rules for making models:
+colours, shading, shapes and budgets.
 
 Characters and items are not part of it: they are flat sprites that `main.ts` adds to
 the scene. See [Characters](#characters) and [Items](#items-on-the-map).
@@ -705,7 +707,8 @@ Some props are drawn with tiles in the map:
 
 The `above` layer is not drawn, because the tree models have their own tops.
 
-To add a model:
+To add a model, first read the [rules for 3D art](../docs/ART-BIBLE.md#3d-art-for-v2).
+A prop has at most 500 triangles. Then:
 
 1. Add its name to `PROP_MODELS` in `propPlacement.ts`.
 2. Build it from parts in `MODEL_PARTS` in `propModels.ts`, each part in one colour
