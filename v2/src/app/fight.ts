@@ -2,21 +2,36 @@ import { overlap } from "../rules/combat/boxes";
 import { rollDrops } from "../rules/combat/drops";
 import { Effects } from "../rules/combat/effects";
 import { type EnemyDef, forPreset, type Preset } from "../rules/combat/enemies";
-import type { Health } from "../rules/combat/health";
-import { weaponDamage } from "../rules/combat/weapons";
+import { type Health, reached } from "../rules/combat/health";
+import type { Regrowth } from "../rules/combat/regrowth";
+import { SparkleShot } from "../rules/combat/sparkle";
+import { shootsSparkle, weaponDamage } from "../rules/combat/weapons";
 import { Enemy } from "../rules/entity/enemy";
 import type { Player } from "../rules/entity/player";
-import type { Rect, Vec } from "../rules/geom/geom";
+import { Rect, Vec } from "../rules/geom/geom";
 import type { Rng } from "../rules/random";
 import type { GameClock } from "../rules/tick";
+import type { Grid } from "../rules/world/collision";
 import type { GameMap } from "../rules/world/tilemap";
 import { walkableArea } from "../rules/world/walls";
 
-/** How long everybody holds still when a swing lands, in seconds. */
+/** How long everybody holds still when a hit lands on an enemy, in seconds. */
 const HOLD_SECONDS = 0.05;
 
 /** Absorbs the rounding of summed ticks, so that a hold ends on its tick. */
 const HOLD_SLACK = 1e-9;
+
+/**
+ * How near an undefeated enemy's feet are to the critter's in a fight, in world
+ * units.
+ */
+const FIGHT_RANGE = 6;
+
+/** How long a fight goes on after the critter lost a petal, in seconds. */
+const FIGHT_COOLDOWN_SECONDS = 5;
+
+/** How long the critter naps before it wakes, in seconds. */
+const NAP_SECONDS = 1.5;
 
 /** Something that a defeated enemy left on the ground. */
 export interface GroundDrop {
@@ -27,10 +42,15 @@ export interface GroundDrop {
 }
 
 export interface FightOptions {
-  /** The critter. The walls that stop it also stop the enemies. */
   readonly player: Player;
+  /** The walls as they are now. They stop the enemies and the sparkles. */
+  readonly walls: Grid;
   /** The critter's petals. It must read the time of clock. */
   readonly health: Health;
+  /** Gives the petals of health back while the critter is not in a fight. */
+  readonly regrowth: Regrowth;
+  /** Where the critter's feet were when it entered the map. */
+  readonly entrance: Vec;
   /** Every enemy that the map may have, from enemies.json. */
   readonly definitions: readonly EnemyDef[];
   /** The age preset, which gives the enemies their stats. */
@@ -43,6 +63,12 @@ export interface FightOptions {
   readonly weapon: () => string;
   /** Hears the id of each enemy once, when it is defeated. */
   readonly onDefeat: (enemyId: string) => void;
+  /**
+   * The critter wakes from its nap with all its petals and should be placed on
+   * wakePoint: the middle of the checkpoint that its feet touched last on this
+   * map, or the entrance when they have touched none.
+   */
+  readonly onWake: (wakePoint: Vec) => void;
 }
 
 /** The enemies of one map against the critter. */
@@ -52,21 +78,34 @@ export interface Fight {
   /** What defeated enemies left, in the order it fell. */
   readonly drops: readonly GroundDrop[];
   readonly effects: Effects;
+  /** The sparkles in flight, in the order they were shot. */
+  readonly shots: readonly SparkleShot[];
   /**
-   * Whether the next update holds everybody still, because a swing has just
-   * landed. Do not update the critter for that tick either.
+   * Whether the next update holds everybody still, because a swing or a sparkle
+   * has just hit an enemy. Do not update the critter for that tick either.
    */
   readonly holding: boolean;
   /**
    * Makes the critter swing the weapon in use along dir; a zero dir swings the
-   * way it faces. Does nothing and returns false while a swing is under way. A
-   * swing that is started on the player itself hits nothing.
+   * way it faces. A weapon that shoots sends a sparkle that way, and the swing
+   * itself then hits nothing. Does nothing and returns false while a swing is
+   * under way or the critter naps. A swing that is started on the player itself
+   * hits nothing.
    */
   startSwing(dir: Vec): boolean;
   /**
+   * Whether the critter is in a fight, which keeps its petals from regrowing: an
+   * undefeated enemy is near, or it lost a petal a moment ago.
+   */
+  fighting(): boolean;
+  /**
    * Runs one tick. Call it after the critter's own update: the enemies step
-   * towards where it stands now, the swing hits, and then what hurts takes
-   * petals.
+   * towards where it stands now, the swing hits, what hurts takes petals, and
+   * then the sparkles fly on.
+   *
+   * When the last petal is gone, the critter naps: nothing can hurt it, and the
+   * sparkles and its swing are over. When it wakes, every enemy stands at its
+   * marker again, the effects are gone, and what lies on the ground still does.
    */
   update(dtSeconds: number): void;
 }
@@ -78,6 +117,12 @@ interface Swing {
   readonly hit: Set<Enemy>;
 }
 
+/** A sparkle in flight. */
+interface Flight {
+  readonly shot: SparkleShot;
+  readonly damage: number;
+}
+
 /**
  * Puts an enemy at each of the map's enemy markers, with the stats of the
  * preset and without the explorer-only ones on Little Explorer. Throws, naming
@@ -87,16 +132,21 @@ export function createFight(
   map: GameMap,
   {
     player,
+    walls,
     health,
+    regrowth,
+    entrance,
     definitions,
     preset,
     clock,
     rng,
     weapon,
     onDefeat,
+    onWake,
   }: FightOptions,
 ): Fight {
   const area = walkableArea(map);
+  const mapBounds = new Rect(new Vec(0, 0), new Vec(map.cols, map.rows));
   const effects = new Effects();
   const drops: GroundDrop[] = [];
   let enemies = spawnEnemies();
@@ -104,6 +154,10 @@ export function createFight(
   let swing: Swing | undefined;
   /** The seconds left of the hold. */
   let holdFor = 0;
+  let flights: Flight[] = [];
+  let wakePoint = entrance;
+  /** When the nap began; undefined while the critter is awake. */
+  let napSince: number | undefined;
 
   function spawnEnemies(): Enemy[] {
     const spawned: Enemy[] = [];
@@ -118,7 +172,7 @@ export function createFight(
         continue;
       }
       const enemy = new Enemy(forPreset(def, preset), pos, clock.now, onDefeat);
-      enemy.walls = player.walls;
+      enemy.walls = walls;
       spawned.push(enemy);
     }
     return spawned;
@@ -129,13 +183,22 @@ export function createFight(
   /** Lets the swing hit the enemy, unless it cannot or has done so before. */
   function strike({ damage, hit }: Swing, enemy: Enemy) {
     if (
-      hit.has(enemy) ||
-      !overlap(enemy.hurtBox(), player.swingBox()) ||
-      !enemy.hit(damage)
+      !hit.has(enemy) &&
+      overlap(enemy.hurtBox(), player.swingBox()) &&
+      land(enemy, damage)
     ) {
-      return;
+      hit.add(enemy);
     }
-    hit.add(enemy);
+  }
+
+  /**
+   * Hits the enemy for damage, with all that a landed hit and a defeat bring.
+   * Returns false when the enemy cannot be hit now.
+   */
+  function land(enemy: Enemy, damage: number): boolean {
+    if (!enemy.hit(damage)) {
+      return false;
+    }
     holdFor = HOLD_SECONDS;
     effects.add("pop", middle(enemy.hurtBox()));
     if (enemy.defeated()) {
@@ -144,6 +207,28 @@ export function createFight(
         drops.push({ itemId, pos: enemy.pos });
       }
     }
+    return true;
+  }
+
+  /**
+   * Moves every sparkle on. The first undefeated enemy that one touches stops
+   * it, also when that enemy cannot be hit now.
+   */
+  function flySparkles(dtSeconds: number) {
+    for (const { shot, damage } of flights) {
+      let landed = false;
+      shot.fly(dtSeconds, walls, mapBounds, (box) => {
+        const touched = enemies.find(
+          (enemy) => !enemy.defeated() && overlap(enemy.hurtBox(), box),
+        );
+        landed = touched !== undefined && land(touched, damage);
+        return touched !== undefined;
+      });
+      if (shot.done && !landed) {
+        effects.add("pop", middle(shot.box()));
+      }
+    }
+    flights = flights.filter(({ shot }) => !shot.done);
   }
 
   /** Lets everything about the enemy that hurts take petals. */
@@ -156,22 +241,67 @@ export function createFight(
     }
   }
 
+  /** Makes the checkpoint under the critter's feet, if any, its wake point. */
+  function touchCheckpoint() {
+    const touched = map.checkpoints.find((rect) => rect.contains(player.pos));
+    if (touched) {
+      wakePoint = middle(touched);
+    }
+  }
+
+  /** Goes on with the nap, and wakes the critter when it is over. */
+  function nap() {
+    napSince ??= clock.now();
+    swing = undefined;
+    flights = [];
+    if (!reached(clock.now(), napSince + NAP_SECONDS)) {
+      return;
+    }
+    napSince = undefined;
+    enemies = spawnEnemies();
+    effects.reset();
+    health.wake();
+    onWake(wakePoint);
+  }
+
+  function fighting(): boolean {
+    return (
+      health.hurtWithin(FIGHT_COOLDOWN_SECONDS) ||
+      enemies.some(
+        (enemy) =>
+          !enemy.defeated() && enemy.pos.sub(player.pos).len() <= FIGHT_RANGE,
+      )
+    );
+  }
+
   return {
     get enemies() {
       return enemies;
     },
     drops,
     effects,
+    get shots() {
+      return flights.map(({ shot }) => shot);
+    },
     get holding() {
       return isHolding();
     },
     startSwing(dir) {
-      if (!player.swing(dir)) {
+      if (health.napping() || !player.swing(dir)) {
         return false;
       }
-      swing = { damage: weaponDamage(weapon()), hit: new Set() };
+      const weaponId = weapon();
+      const damage = weaponDamage(weaponId);
+      if (shootsSparkle(weaponId)) {
+        const shot = new SparkleShot(player.swingOrigin(), player.swingDir());
+        flights.push({ shot, damage });
+        swing = undefined;
+      } else {
+        swing = { damage, hit: new Set() };
+      }
       return true;
     },
+    fighting,
     update(dtSeconds) {
       effects.update(dtSeconds);
       if (isHolding()) {
@@ -191,6 +321,13 @@ export function createFight(
       if (!player.swinging()) {
         swing = undefined;
       }
+      touchCheckpoint();
+      if (health.napping()) {
+        nap();
+      } else {
+        flySparkles(dtSeconds);
+      }
+      regrowth.update(dtSeconds, fighting());
     },
   };
 }
