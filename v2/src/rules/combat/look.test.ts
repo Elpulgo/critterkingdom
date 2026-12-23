@@ -58,7 +58,7 @@ it.each(["thistle_beast", "rolling_pinecone", "buzzy_bee"])(
 );
 
 it.each(enemyIds)(
-  "a defeated %s looks happy whatever its phase, and is white when just hit",
+  "%s looks happy once defeated, whatever its phase, and white when just hit",
   (id) => {
     for (const phase of PHASES) {
       expect(enemyLook(id, phase, true, 0, 0)).toMatchObject({
