@@ -1,5 +1,6 @@
-import { hurtBox, swingBox } from "../combat/boxes";
+import { hurtBox, overlap, swingBox } from "../combat/boxes";
 import { Rect, Vec } from "../geom/geom";
+import { centreOf } from "../world/markerObject";
 import { feetBox, type Walls } from "./body";
 import { dir as unitAlong, type Facing, facingAlong, toward } from "./facing";
 
@@ -159,6 +160,17 @@ export class Player {
   /** What the stick reaches in the current or last swing. */
   swingBox(): Rect {
     return swingBox(this.swingOrigin(), this.swingAlong, STICK_LENGTH);
+  }
+
+  /** The way from where a swing starts to the middle of box. */
+  aimAt(box: Rect): Vec {
+    return centreOf(box).sub(this.swingOrigin());
+  }
+
+  /** Whether a swing straight at the middle of box would hit it from here. */
+  reaches(box: Rect): boolean {
+    const swing = swingBox(this.swingOrigin(), this.aimAt(box), STICK_LENGTH);
+    return overlap(swing, box);
   }
 
   /**

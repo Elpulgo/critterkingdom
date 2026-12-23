@@ -65,9 +65,9 @@ export interface Actors {
   readonly player: Player;
   /**
    * What a tap can pick: the villagers in the order of the map, wherever they
-   * have wandered to, then the pots that still stand, and after them the items
-   * that lie there now. What a lifted pot or a defeated enemy left is one of those
-   * items, a heart too.
+   * have wandered to, then the enemies that are not defeated, then the pots that
+   * still stand, and after them the items that lie there now. What a lifted pot or
+   * a defeated enemy left is one of those items, a heart too.
    */
   readonly tapTargets: readonly TapTarget[];
   /**
@@ -93,6 +93,10 @@ export interface Actors {
    * what lifted pots and defeated enemies left there. Returns the id of the villager
    * that it starts to talk to on this tick, by paw or by arriving at the villager
    * that was tapped.
+   *
+   * The critter walks up to a tapped enemy and swings straight at it, one swing
+   * after the other, until it is defeated. A direction, another tap, a wall on the
+   * way, a conversation and a nap end that.
    *
    * While a hit holds the fight, everybody stands still, and what the player asks
    * for is done afterwards. While the critter naps, it does nothing. It wakes on
@@ -316,6 +320,25 @@ export function createActors(
     return item;
   }
 
+  /** What a tap on each enemy picks, so that it stays the same target. */
+  const enemyTargets = new WeakMap<Enemy, TapTarget>();
+  function enemyTarget(enemy: Enemy): TapTarget {
+    const target = enemyTargets.get(enemy) ?? {
+      id: enemy.def.id,
+      kind: "enemy",
+      get pos() {
+        return enemy.pos;
+      },
+      get defeated() {
+        return enemy.defeated();
+      },
+    };
+    enemyTargets.set(enemy, target);
+    return target;
+  }
+  const undefeated = () =>
+    fight?.enemies.filter((enemy) => !enemy.defeated()) ?? [];
+
   /** Every item of the map, shown or not, and then what pots and enemies left. */
   function lyingItems(): LyingItem[] {
     return [
@@ -421,10 +444,16 @@ export function createActors(
       player.swing(NOWHERE);
       return;
     }
-    const middles = fight.enemies
-      .filter((enemy) => !enemy.defeated())
-      .map((enemy) => centreOf(enemy.hurtBox()));
+    const middles = undefeated().map((enemy) => centreOf(enemy.hurtBox()));
     fight.startSwing(aim(player.swingOrigin(), dir(player.facing), middles));
+  }
+
+  /** Swings straight at the enemy that was tapped, unless a swing is under way. */
+  function swingAt(target: TapTarget) {
+    const enemy = undefeated().find((other) => enemyTarget(other) === target);
+    if (enemy) {
+      fight?.startSwing(player.aimAt(enemy.hurtBox()));
+    }
   }
 
   let pointerWalk = new PointerWalk({ awaitRelease });
@@ -434,7 +463,9 @@ export function createActors(
    */
   function obey(commands: Commands): TapTarget | undefined {
     const reached = pointerWalk.steer(player, commands, walls, mapArea);
-    if (reached) {
+    if (reached?.kind === "enemy") {
+      swingAt(reached);
+    } else if (reached) {
       return arriveAt(reached);
     }
     if (!commands.paw) {
@@ -442,8 +473,9 @@ export function createActors(
     }
     const villager = pawTarget();
     if (villager) {
-      // It would walk on during the conversation, away from the villager.
-      player.walkAlong([]);
+      // It would walk on during the conversation, away from the villager, or go
+      // on swinging at an enemy.
+      pointerWalk.giveUp(player);
       return villager;
     }
     const item = inFront(shownItems());
@@ -506,6 +538,7 @@ export function createActors(
     get tapTargets() {
       return [
         ...villagerTargets,
+        ...undefeated().map(enemyTarget),
         ...[...standingPots(), ...shownItems()].map(({ target }) => target),
       ];
     },

@@ -1,3 +1,5 @@
+import { enemyBox } from "../combat/behaviour";
+import { hurtBox } from "../combat/boxes";
 import { toward } from "../entity/facing";
 import { INTERACT_REACH } from "../entity/interact";
 import type { Player } from "../entity/player";
@@ -29,6 +31,8 @@ export class PointerWalk {
   private ignoresPoint: boolean;
   /** What the critter walks to because it was tapped. */
   private target?: TapTarget;
+  /** Whether the tick before sent the critter on its way to the target. */
+  private onTheWay = false;
   /**
    * The cell that the route to the pointer was planned for, and whether that
    * route ends on the pointer; undefined when the last walk was to a target.
@@ -45,13 +49,16 @@ export class PointerWalk {
    * Turns the commands of one tick into where the player walks. Call it on every
    * tick, before the player's update.
    *
-   * A direction ends every walk. A press on a villager, critter, item or pot walks
-   * straight to it, also after the pointer lets go. Any other press walks around
-   * the solid cells of grid to the point, clamped to area, and follows the
-   * pointer while it is held.
+   * A direction ends every walk. A press on a target walks straight to it, also
+   * after the pointer lets go, until a wall stops the critter. Any other press
+   * walks around the solid cells of grid to the point, clamped to area, and
+   * follows the pointer while it is held.
    *
    * Returns the tapped target on the one tick that finds the critter within
-   * INTERACT_REACH of it. The critter then stands still and faces it.
+   * INTERACT_REACH of it. The critter then stands still and faces it. A tapped
+   * enemy is chased instead: it is returned on every tick on which a swing
+   * straight at it would hit, while the critter stands still, and is walked to
+   * again when it gets away, until it is defeated.
    */
   steer(
     player: Player,
@@ -63,7 +70,8 @@ export class PointerWalk {
     const pressed = pointer !== undefined && !this.wasHeld;
     this.wasHeld = pointer !== undefined;
     if (pressed) {
-      this.target = walkTarget(pointer.target);
+      this.target = pointer.target;
+      this.onTheWay = false;
       this.ignoresPoint = this.target !== undefined;
     }
 
@@ -74,8 +82,11 @@ export class PointerWalk {
       player.walkAlong([]);
       return undefined;
     }
+    if (this.target?.defeated) {
+      this.giveUp(player);
+    }
     if (this.target) {
-      return this.walkToTarget(player, this.target, pressed);
+      return this.walkToTarget(player, this.target);
     }
     if (pointer && !this.ignoresPoint) {
       this.walkToPoint(player, area.clamp(pointer.point), grid);
@@ -83,25 +94,38 @@ export class PointerWalk {
     return undefined;
   }
 
-  /** Walks on to the tapped target, and returns it once it is in reach. */
+  /** Stops the critter where it is and forgets what was tapped. */
+  giveUp(player: Player): void {
+    this.target = undefined;
+    player.walkAlong([]);
+  }
+
+  /** Walks on to the tapped target, and returns it while it is in reach. */
   private walkToTarget(
     player: Player,
     target: TapTarget,
-    pressed: boolean,
   ): TapTarget | undefined {
-    const way = target.pos.sub(player.pos);
-    if (way.len() <= INTERACT_REACH) {
-      this.target = undefined;
-      player.walkAlong([]);
-      player.facing = toward(player.facing, way);
-      return target;
+    if (target.kind === "enemy") {
+      if (player.reaches(hurtBox(enemyBox(target.pos)))) {
+        this.onTheWay = false;
+        player.walkAlong([]);
+        return target;
+      }
+    } else {
+      const way = target.pos.sub(player.pos);
+      if (way.len() <= INTERACT_REACH) {
+        this.giveUp(player);
+        player.facing = toward(player.facing, way);
+        return target;
+      }
     }
-    if (!pressed && !player.target()) {
+    if (this.onTheWay && !player.target()) {
       // A wall ended the walk that an earlier tick began.
       this.target = undefined;
       return undefined;
     }
     player.walkTo(target.pos);
+    this.onTheWay = true;
     this.planned = undefined;
     return undefined;
   }
@@ -128,12 +152,4 @@ export class PointerWalk {
     player.walkAlong(route);
     this.planned = { cell, toTap };
   }
-}
-
-/**
- * The target that a press walks to, if any. A press on an enemy walks to the
- * point under the pointer, like a press on the ground.
- */
-function walkTarget(target?: TapTarget): TapTarget | undefined {
-  return target?.kind === "enemy" ? undefined : target;
 }

@@ -43,3 +43,27 @@ it("picks the tallest villager with a tap on the very top of it", () => {
 
   expect(pickAt(camera, top.x, top.y, canvas, [baker])?.target).toBe(baker);
 });
+
+it("picks a villager with a tap on it, also where an enemy stands in front of it", () => {
+  const baker: TapTarget = {
+    id: "baker_badger",
+    kind: "villager",
+    pos: new Vec(20, 15),
+  };
+  const slime: TapTarget = {
+    id: "sulky_slime",
+    kind: "enemy",
+    pos: new Vec(20, 15.25),
+  };
+  const canvas = { width: 1024, height: 768 };
+  const { camera, ...follow } = createFollowCamera({ cols: 40, rows: 30 });
+  follow.resize(canvas.width, canvas.height);
+  follow.setTarget(toWorld(baker.pos));
+  follow.snap();
+  follow.apply(0);
+  const body = { ...toWorld(baker.pos), y: 0.75 };
+  const { x, y } = screenPoint(camera, body, canvas.width, canvas.height)!;
+
+  expect(pickAt(camera, x, y, canvas, [slime])?.target).toBe(slime);
+  expect(pickAt(camera, x, y, canvas, [baker, slime])?.target).toBe(baker);
+});

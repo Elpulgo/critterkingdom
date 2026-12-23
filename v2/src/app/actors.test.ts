@@ -814,3 +814,106 @@ it("tells where a mushroom's spores are, and takes no other attack for one", () 
     [4.3125, 8.5],
   ]);
 });
+
+/** Taps the first enemy of the map, for one tick. */
+function tapEnemy(actors: Actors) {
+  const target = actors.tapTargets.find(({ kind }) => kind === "enemy")!;
+  const pointer = { point: target.pos, target };
+  run(actors, 1, { ...NO_COMMANDS, pointer });
+}
+
+/** Lets some ticks pass without input. Returns how many swings start in them. */
+function swingsIn(actors: Actors, ticks: number): number {
+  let swings = 0;
+  for (let i = 0; i < ticks; i++) {
+    const before = actors.player.swinging();
+    run(actors, 1);
+    swings += Number(actors.player.swinging() && !before);
+  }
+  return swings;
+}
+
+it("walks the fox up to a tapped thistle beast and swings straight at it until it is defeated", () => {
+  const { fight, defeats } = newFight();
+  const beast = enemyAt(6, 5, "thistle_beast");
+  const map = field([beast, spawnAt(1, 3), { ...owl, y: 9 * 128 }]);
+  const actors = createActors(map, NO_DROP, { fight });
+  expect(actors.tapTargets).toMatchObject([
+    { id: "mayor_owl", kind: "villager" },
+    { id: "thistle_beast", kind: "enemy", pos: { x: 6, y: 5 } },
+  ]);
+
+  tapEnemy(actors);
+  // A swing along (5, 2) / sqrt(29) reaches it from 1.501 units away, which is
+  // 52 ticks of 0.075 units into the way of 5.385.
+  expect(swingsIn(actors, 51)).toBe(0);
+  expect(swingsIn(actors, 1)).toBe(1);
+  expect(actors.player.pos.x).toBeCloseTo(1 + (3.9 * 5) / Math.sqrt(29), 9);
+  expect(actors.player.swingDir().x).toBeCloseTo(0.928477, 6);
+  expect(actors.player.swingDir().y).toBeCloseTo(0.371391, 6);
+  const stoodAt = actors.player.pos;
+
+  // It takes two hits, and nothing is left to swing at after the second.
+  expect(swingsIn(actors, 120)).toBe(1);
+
+  expect(defeats).toEqual(["thistle_beast"]);
+  expect(actors.player.pos).toEqual(stoodAt);
+  expect(actors.tapTargets).toMatchObject([{ id: "mayor_owl" }]);
+});
+
+it("follows a tapped pinecone that rolls away, and swings at it until it is defeated while dizzy", () => {
+  const { fight, defeats } = newFight();
+  const map = field([spawnAt(1, 5), enemyAt(6, 5, "rolling_pinecone")]);
+  const actors = createActors(map, NO_DROP, { fight });
+
+  tapEnemy(actors);
+  run(actors, 600);
+
+  expect(defeats).toEqual(["rolling_pinecone"]);
+});
+
+it("stops swinging at a tapped enemy for good once the player steers", () => {
+  const { fight, defeats } = newFight();
+  const map = field([spawnAt(4, 5), enemyAt(5.2, 5, "thistle_beast")]);
+  const actors = createActors(map, NO_DROP, { fight });
+  tapEnemy(actors);
+  expect(actors.player.swinging()).toBe(true);
+  // The hold of the hit, in which nobody hears the player.
+  run(actors, 3);
+
+  // The fox stands still during its swing, so the beast stays in reach.
+  run(actors, 1, LEFT);
+
+  expect(swingsIn(actors, 60)).toBe(0);
+  expect(defeats).toEqual([]);
+});
+
+it("does not go on after a tapped enemy when the fox wakes from a nap", () => {
+  const { fight, health } = newFight();
+  const map = field([spawnAt(1, 5), enemyAt(8, 5, "thistle_beast")]);
+  const actors = createActors(map, NO_DROP, { fight });
+  tapEnemy(actors);
+  run(actors, 20);
+  health.hit(3);
+
+  // It naps for 1.5 seconds.
+  run(actors, 91);
+  expect(health.petals()).toBe(3);
+
+  expect(swingsIn(actors, 60)).toBe(0);
+  expect(actors.player.pos).toEqual(new Vec(1, 5));
+});
+
+it("leaves a tapped enemy alone once paw starts a conversation beside it", () => {
+  const { fight, defeats } = newFight();
+  const beast = enemyAt(5.6, 5, "thistle_beast");
+  const map = field([spawnAt(4.5, 5), owl, beast]);
+  const actors = createActors(map, NO_DROP, { fight });
+  tapEnemy(actors);
+  run(actors, 3);
+
+  expect(run(actors, 1, PAW)).toEqual(["mayor_owl"]);
+
+  expect(swingsIn(actors, 60)).toBe(0);
+  expect(defeats).toEqual([]);
+});
