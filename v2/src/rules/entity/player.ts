@@ -1,4 +1,5 @@
-import { type Rect, Vec } from "../geom/geom";
+import { hurtBox, swingBox } from "../combat/boxes";
+import { Rect, Vec } from "../geom/geom";
 import { feetBox, type Walls } from "./body";
 import { dir as unitAlong, type Facing, facingAlong, toward } from "./facing";
 
@@ -17,11 +18,14 @@ const LEAST_PROGRESS = 0.1;
  */
 export const SWING_TIME = 0.25;
 
+/** How far the stick reaches from where a swing starts, in world units. */
+export const STICK_LENGTH = 0.875;
+
 /**
- * How far above the feet a swing starts, in world units: the middle of the
- * critter's body.
+ * The width and height of the critter's body that its hurt-box is cut from, in
+ * world units, with the middle of its bottom edge at the feet.
  */
-const SWING_ORIGIN_HEIGHT = 0.5;
+const BODY_SIZE = 1;
 
 /**
  * Absorbs the rounding of summed frame times, so that a swing ends on time:
@@ -52,6 +56,17 @@ export class Player {
   /** The box the critter collides with, its bottom centre at pos. */
   box(): Rect {
     return feetBox(this.pos);
+  }
+
+  /** The part of the critter that a hazard must touch to hurt it. */
+  hurtBox(): Rect {
+    const { x, y } = this.pos;
+    return hurtBox(
+      new Rect(
+        new Vec(x - BODY_SIZE / 2, y - BODY_SIZE),
+        new Vec(x + BODY_SIZE / 2, y),
+      ),
+    );
   }
 
   /** Makes the critter walk in a straight line to target and stop there. */
@@ -138,7 +153,12 @@ export class Player {
 
   /** Where a swing starts: the middle of the critter's body. */
   swingOrigin(): Vec {
-    return new Vec(this.pos.x, this.pos.y - SWING_ORIGIN_HEIGHT);
+    return new Vec(this.pos.x, this.pos.y - BODY_SIZE / 2);
+  }
+
+  /** What the stick reaches in the current or last swing. */
+  swingBox(): Rect {
+    return swingBox(this.swingOrigin(), this.swingAlong, STICK_LENGTH);
   }
 
   /**
