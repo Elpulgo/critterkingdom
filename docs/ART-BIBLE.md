@@ -279,7 +279,7 @@ things from [Contrast](#contrast) do that:
 
 | Model | Triangles, at most | Built so far |
 |---|---|---|
-| Playable critter or villager | 1 500 | All 12 playable critters: 1 324 to 1 500, with their ground shadow |
+| Playable critter or villager | 1 500 | All 12 playable critters: 1 324 to 1 500. All 5 villagers: 1 450 to 1 491. Both with their ground shadow |
 | Small critter or enemy | 800 | None |
 | Boss | 2 500 | None |
 | Prop | 500 | The largest, `big_tree`: 348 |
@@ -287,8 +287,8 @@ things from [Contrast](#contrast) do that:
 These are starting values, because nobody has measured them on the tablet yet.
 Tighten them after that. Those of the characters are also in
 [`budgets.ts`](../v2/src/render/models/budgets.ts): change both together.
-`npm test` in `v2/` checks the playable critters against the first one. Nothing checks
-the other three yet.
+`npm test` in `v2/` checks the playable critters and the villagers against the first one.
+Nothing checks the other three yet.
 
 A character is also **one mesh with one material**, so that it costs one draw call.
 It has one bone for each part that moves, and each corner of a face follows one bone.
@@ -302,8 +302,8 @@ It has one bone for each part that moves, and each corner of a face follows one 
 **From primitives in code, like the props.** This is settled;
 [ART-DIRECTION.md](ART-DIRECTION.md#the-decision) says when and why.
 
-Follow the critters in [`playable.ts`](../v2/src/render/models/playable.ts). Their parts
-come from [`kit.ts`](../v2/src/render/models/kit.ts), and the round body, the head and the
+Follow the critters in [`playable.ts`](../v2/src/render/models/playable.ts), or the villagers
+in [`villagers.ts`](../v2/src/render/models/villagers.ts). Their parts come from [`kit.ts`](../v2/src/render/models/kit.ts), and the round body, the head and the
 bones that most of them share from [`critter.ts`](../v2/src/render/models/critter.ts).
 [`roster.ts`](../v2/src/render/models/roster.ts) lists every character that has a model.
 [`characterModel.ts`](../v2/src/render/models/characterModel.ts) does steps 2 and 3:
@@ -317,6 +317,8 @@ bones that most of them share from [`critter.ts`](../v2/src/render/models/critte
    moves its sprite. That gives idle, walk, swing, hurt and nap, and a blink in idle.
    The description needs a bone for each part that the rig names. A motion that names
    the head and an ear turns only the head, because the ear hangs on it.
+   A character without a rig, such as a villager, has its idle and its walk under
+   `motions` in its description instead.
 
 A face shows or hides pieces: `eyes` and `eyes_happy` are two bones, and only one of
 them shows.
