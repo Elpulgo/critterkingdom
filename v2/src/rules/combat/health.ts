@@ -50,9 +50,14 @@ export class Health {
 
   /** Whether the last hit is less than INVULNERABLE_SECONDS ago. */
   invulnerable(): boolean {
+    return this.hurtWithin(INVULNERABLE_SECONDS);
+  }
+
+  /** Whether the last hit that took petals is less than seconds ago. */
+  hurtWithin(seconds: number): boolean {
     return (
       this.lastHit !== undefined &&
-      !reached(this.clock(), this.lastHit + INVULNERABLE_SECONDS)
+      !reached(this.clock(), this.lastHit + seconds)
     );
   }
 
