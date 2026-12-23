@@ -232,21 +232,22 @@ This is what works now of the controls in [`docs/PLAN.md`](../docs/PLAN.md), §3
   browser may offer no gamepads at all on a page without https, such as
   `npm run dev -- --host` opened on the tablet.
 
-**Paw** [talks](#talking) to a villager in front of the critter. With no villager
-there it picks up the item in front, with no item either it lifts the pot in front, and
-with no pot either it swings the stick the way the critter faces. No swing is drawn yet:
-the critter only stands still for a quarter of a second. **Backpack** opens the
+**Paw** [talks](#talking) to a villager in front of the critter. With no villager there it
+picks up the item in front, with no item either it lifts the pot in front, with no pot
+either it opens the [sticker picker](#the-sticker-picker) for the wall slot in front, and
+with no wall slot either it swings the stick the way the critter faces. No swing is drawn
+yet: the critter only stands still for a quarter of a second. **Backpack** opens the
 [backpack](#the-backpack). With [`?debug`](#settings-in-the-url) the debug overlay counts
 the presses of both.
 
 Tapping a villager walks the fox straight up to it, and the two start to talk when the fox
-gets there. A tapped item is picked up and a tapped pot is lifted in the same way; the fox
-also picks up every item it walks over, and whatever a [pot](#pots) left behind. The items
-of a [quest](#quests) are only there while the quest is active. If a wall stops the fox on
-the way, nothing happens. Critters can be tapped in the rules too, but the game has none
-of them on the map yet: `tapTargets` in [`src/app/actors.ts`](src/app/actors.ts) holds
-only the villagers, the pots and the items. A tapped enemy counts as the ground under the
-tap until #137.
+gets there. A tapped item is picked up, a tapped pot is lifted and a tapped wall slot
+opens the sticker picker in the same way; the fox also picks up every item it walks over,
+and whatever a [pot](#pots) left behind. The items of a [quest](#quests) are only there
+while the quest is active. If a wall stops the fox on the way, nothing happens. Critters
+can be tapped in the rules too, but the game has none of them on the map yet: `tapTargets`
+in [`src/app/actors.ts`](src/app/actors.ts) holds only the villagers, the pots, the items
+and the wall slots. A tapped enemy counts as the ground under the tap until #137.
 
 ### Which device wins
 
@@ -644,7 +645,7 @@ the bosses who give the weapons with #138. Until then only a
 - **What the items do in the world**: the lantern's light comes with #140, for example.
 - **v1's pages for quests, stickers and hats.** The [tracker](#the-quest-tracker) shows
   the quests, and the hats are among the tiles. The stickers only show where they hang
-  [on a wall](#stickers-on-the-walls).
+  [on a wall](#stickers-on-the-walls) and in the [sticker picker](#the-sticker-picker).
 
 ### The code for the backpack
 
@@ -669,19 +670,20 @@ layer for screens, such as the box in which a villager [talks](#talking). Under 
 the flat colour that covers the picture during [travel](#travel). A touch beside the HUD's
 buttons goes through to the canvas.
 
-| Where                                                      | What it does                                                                              |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [`src/ui/overlay.ts`](src/ui/overlay.ts)                   | Makes the overlay with its two layers                                                     |
-| [`src/ui/theme.ts`](src/ui/theme.ts)                       | Sets the CSS variables for the colours and pictures, and loads the font                   |
-| [`src/ui/ui.css`](src/ui/ui.css)                           | The stylesheet of the whole overlay                                                       |
-| [`src/ui/hud.ts`](src/ui/hud.ts)                           | Makes the HUD                                                                             |
-| [`src/rules/ui/hudLayout.ts`](src/rules/ui/hudLayout.ts)   | Works out where each part of the HUD goes                                                 |
-| [`src/ui/screens.ts`](src/ui/screens.ts)                   | Shows and hides screens                                                                   |
-| [`src/ui/fadeView.ts`](src/ui/fadeView.ts)                 | Makes the cover for the fade between maps                                                 |
-| [`src/ui/titleView.ts`](src/ui/titleView.ts)               | Makes the [title](#the-titles-view)                                                       |
-| [`src/ui/settingsView.ts`](src/ui/settingsView.ts)         | Makes the [settings screen](#the-settings-screen)                                         |
-| [`src/ui/presetPickerView.ts`](src/ui/presetPickerView.ts) | Makes the picker of the [age preset](#the-age-preset)                                     |
-| [`src/ui/parts.ts`](src/ui/parts.ts)                       | Makes buttons, and finds the pictures of icons and portraits, for the HUD and the screens |
+| Where                                                        | What it does                                                                              |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| [`src/ui/overlay.ts`](src/ui/overlay.ts)                     | Makes the overlay with its two layers                                                     |
+| [`src/ui/theme.ts`](src/ui/theme.ts)                         | Sets the CSS variables for the colours and pictures, and loads the font                   |
+| [`src/ui/ui.css`](src/ui/ui.css)                             | The stylesheet of the whole overlay                                                       |
+| [`src/ui/hud.ts`](src/ui/hud.ts)                             | Makes the HUD                                                                             |
+| [`src/rules/ui/hudLayout.ts`](src/rules/ui/hudLayout.ts)     | Works out where each part of the HUD goes                                                 |
+| [`src/ui/screens.ts`](src/ui/screens.ts)                     | Shows and hides screens                                                                   |
+| [`src/ui/fadeView.ts`](src/ui/fadeView.ts)                   | Makes the cover for the fade between maps                                                 |
+| [`src/ui/titleView.ts`](src/ui/titleView.ts)                 | Makes the [title](#the-titles-view)                                                       |
+| [`src/ui/settingsView.ts`](src/ui/settingsView.ts)           | Makes the [settings screen](#the-settings-screen)                                         |
+| [`src/ui/presetPickerView.ts`](src/ui/presetPickerView.ts)   | Makes the picker of the [age preset](#the-age-preset)                                     |
+| [`src/ui/stickerPickerView.ts`](src/ui/stickerPickerView.ts) | Makes the [sticker picker](#the-sticker-picker)                                           |
+| [`src/ui/parts.ts`](src/ui/parts.ts)                         | Makes buttons, and finds the pictures of icons and portraits, for the HUD and the screens |
 
 `main.ts` connects them. The joystick and the debug overlay are not in the
 overlay; they are elements of their own on the page.
@@ -738,8 +740,8 @@ screens.hide();
 `show` moves the focus to the element, and `hide` gives it back to what had it before. The
 screens so far are the [start button](#the-start-button), the box in which a villager
 [talks](#talking), the [celebration](#the-celebration) of a finished quest, the
-[backpack](#the-backpack), the [settings](#the-settings-screen) and the picker of the
-[age preset](#the-age-preset).
+[backpack](#the-backpack), the [settings](#the-settings-screen), the picker of the
+[age preset](#the-age-preset) and the [sticker picker](#the-sticker-picker).
 
 #### While a screen is open
 
@@ -753,12 +755,12 @@ yet.
 - **The screens layer takes every touch** over the overlay, so none reaches the
   HUD or the canvas.
 - **The browser keeps the keys**, so Tab, Space and Enter work in the screen. The game
-  does not close a screen on Esc; a screen has to listen for that itself, as the backpack
-  and the settings do with `closeOnEscape`. A walking key first pressed while the screen is
-  open has to be pressed again after it closes. A [conversation](#talking) and a
-  celebration are the exceptions: the game keeps its keys there, because paw goes on in
-  both and the arrows pick an answer.
-  `worldHasInput` in `main.ts` decides this.
+  does not close a screen on Esc; a screen has to listen for that itself, as the backpack,
+  the settings and the sticker picker do with `closeOnEscape`. A walking key first pressed
+  while the screen is open has to be pressed again after it closes. A
+  [conversation](#talking) and a celebration are the exceptions: the game keeps its keys
+  there, because paw goes on in both and the arrows pick an answer. `worldHasInput` in
+  `main.ts` decides this.
 - **The world does not pause.** A walk to a spot that was tapped before the screen
   opened goes on. The picker of the [age preset](#the-age-preset) is the exception: until
   the player picks, the game loop reads the input and does nothing else.
@@ -862,12 +864,13 @@ A save point is a moment in play after which the game saves by itself:
 - a quest starts, moves on or ends. Each item that a quest counts moves it on.
 - the player puts on or takes off a hat, or chooses a weapon, in the
   [backpack](#the-backpack)
+- the player hangs another sticker on a wall slot, or takes one down
 
 Picking up an item that no quest counts is not a save point. The next save has it too.
 
 The session has more save points, for parts of the game that are not there yet: a new
 sticker, a new friend, another companion (#139), a new weapon (#137), an item given to the
-player (#138), a bramble that is cut (#140), and another wall sticker (#142).
+player (#138), and a bramble that is cut (#140).
 
 In the code, `session.onSavePoint()` calls `saving.markDirty()`, and so does an arrival.
 `saving.flush()` runs at the end of every [tick](#ticks-and-frames) and writes the game if
@@ -878,15 +881,15 @@ point, either have the session reach it or call `markDirty()`.
 
 The session is saved in the same JSON shape as in v1, under `progress.session`:
 
-| Key         | What it holds                                                                                         | Used by v2 so far                       |
-| ----------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `quests`    | Every quest that was started, with its step and count                                                 | Yes                                     |
-| `inventory` | The items and stickers the player has, the weapons and the one chosen, the companion and the worn hat | The items, the weapons and the worn hat |
-| `picked`    | The items picked up from the maps, which do not come back                                             | Yes                                     |
-| `solved`    | The puzzles that are solved                                                                           | No (#140)                               |
-| `opened`    | The key doors that are open                                                                           | No (#140)                               |
-| `cut`       | The brambles that are cut                                                                             | No (#140)                               |
-| `decor`     | The stickers on the walls                                                                             | Yes                                     |
+| Key         | What it holds                                                                                         | Used by v2 so far                                     |
+| ----------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `quests`    | Every quest that was started, with its step and count                                                 | Yes                                                   |
+| `inventory` | The items and stickers the player has, the weapons and the one chosen, the companion and the worn hat | The items, the stickers, the weapons and the worn hat |
+| `picked`    | The items picked up from the maps, which do not come back                                             | Yes                                                   |
+| `solved`    | The puzzles that are solved                                                                           | No (#140)                                             |
+| `opened`    | The key doors that are open                                                                           | No (#140)                                             |
+| `cut`       | The brambles that are cut                                                                             | No (#140)                                             |
+| `decor`     | The stickers on the walls                                                                             | Yes                                                   |
 
 v2 adds one key that v1 does not have: `inventory.weapon`, the weapon the player chose,
 which is left out while none is chosen. What v2 does not use yet it still reads and writes
@@ -1100,6 +1103,27 @@ On every frame `main.ts` asks the session anew, so a changed sticker shows at on
 that, a map with wall slots loads the pictures of all stickers before it is shown; other
 maps load none.
 
+#### The sticker picker
+
+Paw in front of a wall slot, or a tap on it, opens the picker, a [screen](#screens) with
+all the stickers in `../assets/sprites/stickers`: first those of the species, in the order
+of `../assets/critters.json`, then the others by id. A sticker the player does not have
+yet is a dark shape that cannot be pressed. The one on the slot has a check.
+
+A press on a sticker hangs it on the slot in place of the one there, and closes the
+picker. While the slot holds a sticker, a button above them all takes it down. The close
+button, Esc and a tap outside the panel close the picker and change nothing.
+
+The stickers have names for a screen reader: that of the species, or for another one the
+text `sticker.<id>` in the string tables. A locked one is called "?".
+
+| Where                                                            | What it does                                              |
+| ---------------------------------------------------------------- | --------------------------------------------------------- |
+| [`src/app/actors.ts`](src/app/actors.ts)                         | Tells which wall slot the critter paws or walks to        |
+| [`src/rules/ui/stickerPicker.ts`](src/rules/ui/stickerPicker.ts) | Lists the stickers in their order, and which are unlocked |
+| [`src/ui/stickerPickerView.ts`](src/ui/stickerPickerView.ts)     | Draws the picker in HTML, and takes the taps and Esc      |
+| [`src/app/decorate.ts`](src/app/decorate.ts)                     | Opens and closes it, and has the session hang the sticker |
+
 ### Light, fog and sky
 
 The map's `biome` property picks its look from `LOOKS` in
@@ -1300,6 +1324,11 @@ memory test, characters test and art spike pages have no such button.
   in portrait and landscape, also in Swedish with its longer names. The village stands
   still behind it, and a tap beside the buttons and Esc do nothing. Start in an empty slot
   to see it.
+- [The sticker picker](#the-sticker-picker) looks right on a phone and on the tablet, in
+  portrait and landscape: a finger scrolls the stickers without choosing one, and the
+  locked ones are dark but easy to recognise. Open it at the wall of `?map=house`, with
+  paw and with a tap on a slot; the three slots side by side are easy to tell apart. The
+  game has no way to a sticker yet but a [save from v1](#saves-from-v1).
 - The dialogue box looks right on a phone and on the tablet, in portrait and landscape,
   also with two choices.
 - On the tablet, nothing scrolls, zooms or opens a long-press menu on the canvas:
@@ -1459,10 +1488,10 @@ critter that is played. A map that fails while it is only being preloaded gives 
 warning in both modes, and is tried again when the player [travels](#travel) to it. If
 it fails then too, the game stops.
 
-The texts and what the villagers say have no fallback either: the game does not start
-when a string table, any dialogue, any quest, `items.json` or `pots.json` is broken or
-cannot be loaded, or when a dialogue names a quest without a file. Only a villager without
-any dialogue file is let through, and has nothing to say.
+The texts and what the villagers say have no fallback either: the game does not start when
+a string table, any dialogue, any quest, `items.json`, `pots.json` or `critters.json` is
+broken or cannot be loaded, or when a dialogue names a quest without a file. Only a
+villager without any dialogue file is let through, and has nothing to say.
 
 When the game cannot show the map it opens on or its characters, or cannot load the
 items, the quests or what the villagers say, in either mode, the page shows the error's

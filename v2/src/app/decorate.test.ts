@@ -131,7 +131,8 @@ it("a sticker put on the house wall with paw is on the same slot after a save an
 
 it("a tap on one of three slots side by side walks the critter to the wall and opens the picker for that slot", async () => {
   const { session, stage, decorator, actors, run } = await openHouse(
-    storeInHouse(new Vec(5.5, 7.5)),
+    // Straight below the slot, all three are about as near.
+    storeInHouse(new Vec(3.5, 6.5)),
   );
   const { camera, ...follow } = createFollowCamera(stage.map);
   follow.resize(CANVAS.width, CANVAS.height);
