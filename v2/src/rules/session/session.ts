@@ -87,7 +87,8 @@ export interface Session extends TalkState {
 /**
  * A new playthrough over the quests and the item catalog, or one that starts
  * from initial. Throws when initial has a quest on a step it does not have; its
- * item counts are taken as they are, also for items not in the catalog.
+ * item counts are not checked, and one for an item that is not in the catalog
+ * can be asked for but not handed over.
  * Without timeOfDay, a talk step that needs a time of day never counts a talk.
  */
 export function createSession(

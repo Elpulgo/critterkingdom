@@ -38,9 +38,9 @@ export class Inventory {
 
   /**
    * An inventory for the items in the catalog that holds the given counts, by
-   * item id, or nothing. The counts are taken as they are: count and has know
-   * also an item that is not in the catalog, but nothing else does. For counts
-   * from a save, use restoreInventory, which checks them.
+   * item id, or nothing. The counts are not checked: an item that is not in the
+   * catalog can be counted, but not listed, added to or removed. For counts from
+   * a save, use restoreInventory, which checks them.
    */
   constructor(catalog: Catalog, counts: Readonly<Record<string, number>> = {}) {
     this.catalog = catalog;
