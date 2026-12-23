@@ -2,7 +2,7 @@ import type { Ability, Catalog, Item } from "./catalog";
 
 /** Why the inventory refused a change. */
 export type InventoryErrorCode =
-  "unknown-item" | "invalid-count" | "not-enough";
+  "unknown-item" | "invalid-count" | "not-enough" | "not-a-hat";
 
 /** Says why the inventory refused a change; callers go by the code. */
 export class InventoryError extends Error {
@@ -21,11 +21,20 @@ export interface Stack {
   readonly count: number;
 }
 
-/** What the player carries. */
+/**
+ * What the player carries. Stickers, companion and weapons are ids that are
+ * not checked against the item catalog: they come from critter, quest and
+ * combat data.
+ */
 export class Inventory {
   private readonly catalog: Catalog;
   /** How many are held, by item id; an item not held has no entry. */
   private readonly counts = new Map<string, number>();
+  private readonly unlockedStickers = new Set<string>();
+  private readonly ownedWeapons = new Set<string>();
+  private chosenCompanion: string | undefined;
+  /** The worn hat's item id; a worn hat is always held. */
+  private wornHat: string | undefined;
 
   /** An empty inventory for the items in the catalog. */
   constructor(catalog: Catalog) {
@@ -45,7 +54,8 @@ export class Inventory {
   /**
    * Takes count of the item out of the inventory, for example to deliver it to
    * a quest. Throws an InventoryError, and changes nothing, where add does and
-   * when the player holds fewer than count ("not-enough").
+   * when the player holds fewer than count ("not-enough"). Taking the last of
+   * the worn hat also takes it off.
    */
   remove(id: string, count: number): void {
     this.check("remove", id, count);
@@ -58,6 +68,9 @@ export class Inventory {
     }
     if (count === held) {
       this.counts.delete(id);
+      if (this.wornHat === id) {
+        this.wornHat = undefined;
+      }
     } else {
       this.counts.set(id, held - count);
     }
@@ -91,6 +104,83 @@ export class Inventory {
   /** The held key items, in catalog order. */
   keyItems(): Stack[] {
     return this.items().filter(({ item }) => item.key);
+  }
+
+  /**
+   * Adds the sticker to the sticker book. Returns whether it is new, so that
+   * the caller can celebrate it once.
+   */
+  unlockSticker(id: string): boolean {
+    if (this.hasSticker(id)) {
+      return false;
+    }
+    this.unlockedStickers.add(id);
+    return true;
+  }
+
+  hasSticker(id: string): boolean {
+    return this.unlockedStickers.has(id);
+  }
+
+  /** The ids of the unlocked stickers, in the order they were unlocked. */
+  stickers(): string[] {
+    return [...this.unlockedStickers];
+  }
+
+  /**
+   * Makes the critter the companion, in place of any earlier one. Whether the
+   * critter is a friend is for the caller to decide.
+   */
+  setCompanion(id: string): void {
+    this.chosenCompanion = id;
+  }
+
+  clearCompanion(): void {
+    this.chosenCompanion = undefined;
+  }
+
+  /** The companion's id; undefined without one. */
+  companion(): string | undefined {
+    return this.chosenCompanion;
+  }
+
+  /** Gives the player the weapon; one already owned changes nothing. */
+  grantWeapon(id: string): void {
+    this.ownedWeapons.add(id);
+  }
+
+  hasWeapon(id: string): boolean {
+    return this.ownedWeapons.has(id);
+  }
+
+  /** The ids of the owned weapons, in the order they were first granted. */
+  weapons(): string[] {
+    return [...this.ownedWeapons];
+  }
+
+  /**
+   * Puts the hat on, in place of any worn before. Throws an InventoryError,
+   * and changes nothing, for an item that is not a hat of the catalog
+   * ("not-a-hat") and for a hat the player holds none of ("not-enough").
+   */
+  wear(id: string): void {
+    if (!this.catalog.isHat(id)) {
+      throw new InventoryError("not-a-hat", `wear "${id}": not a hat`);
+    }
+    if (!this.has(id, 1)) {
+      throw new InventoryError("not-enough", `wear "${id}": none held`);
+    }
+    this.wornHat = id;
+  }
+
+  /** Takes the worn hat off; the player still holds it. */
+  takeOffHat(): void {
+    this.wornHat = undefined;
+  }
+
+  /** The worn hat's item id; undefined when none is worn. */
+  hat(): string | undefined {
+    return this.wornHat;
   }
 
   private check(action: "add" | "remove", id: string, count: number): void {
