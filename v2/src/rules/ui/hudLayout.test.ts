@@ -19,6 +19,7 @@ describe("hudLayout", () => {
         petals: new Rect(new Vec(12, 12), new Vec(116, 44)),
         paw: new Rect(new Vec(900, 644), new Vec(996, 740)),
         backpack: new Rect(new Vec(948, 12), new Vec(1012, 76)),
+        settings: new Rect(new Vec(948, 84), new Vec(1012, 148)),
         tracker: new Rect(new Vec(12, 52), new Vec(252, 116)),
       },
     },
@@ -31,6 +32,7 @@ describe("hudLayout", () => {
         petals: new Rect(new Vec(12, 12), new Vec(188, 44)),
         paw: new Rect(new Vec(196, 444), new Vec(292, 540)),
         backpack: new Rect(new Vec(244, 12), new Vec(308, 76)),
+        settings: new Rect(new Vec(244, 84), new Vec(308, 148)),
         tracker: new Rect(new Vec(12, 52), new Vec(236, 116)),
       },
     },
@@ -46,18 +48,24 @@ describe("hudLayout", () => {
   ])(
     "gives big enough buttons on the screen, with nothing overlapping, on $name",
     ({ width, height }) => {
-      const { petals, paw, backpack, tracker } = hudLayout(
+      const { petals, paw, backpack, settings, tracker } = hudLayout(
         { width, height },
         5,
       );
 
-      for (const button of [paw, backpack]) {
+      for (const button of [paw, backpack, settings]) {
         expect(button.max.x - button.min.x).toBeGreaterThanOrEqual(64);
         expect(button.max.y - button.min.y).toBeGreaterThanOrEqual(64);
       }
 
       const screen = new Rect(new Vec(0, 0), new Vec(width, height));
-      const parts = Object.entries({ petals, paw, backpack, tracker });
+      const parts = Object.entries({
+        petals,
+        paw,
+        backpack,
+        settings,
+        tracker,
+      });
       const outside = parts.filter(
         ([, part]) => !screen.contains(part.min) || !screen.contains(part.max),
       );

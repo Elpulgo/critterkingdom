@@ -49,6 +49,7 @@ it.each([
     const { scene } = await loadStage(
       loader,
       name,
+      { name: "Pip", species: "fox", colour: "orange" },
       await loadItemCatalog(loader),
       parsePotDrops(await loader.loadJson("data/pots.json")),
       parseEnemies(await loader.loadJson("data/enemies.json")),

@@ -292,7 +292,8 @@ together. `npm test` in `v2/` checks every character, hat, puzzle piece and clos
 against its budget. Nothing checks the props yet.
 
 The budgets are starting values. A human has checked on the tablet that the game holds
-60 FPS with the fox and the villagers as 3D models. The game now also shows
+60 FPS with the fox and the villagers as 3D models. The game now also shows the
+[other 11 playable critters](../v2/README.md#the-title),
 [enemies](../v2/README.md#fights),
 [wild critters](../v2/README.md#wild-critters-and-the-sticker-book) and
 [the companion](../v2/README.md#the-companion). No check on the tablet with them is

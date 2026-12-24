@@ -1,9 +1,10 @@
 import type { Texture } from "three";
 import { createBrowserLoader } from "../assets/browserLoader";
-import type { AssetLoader } from "../assets/loader";
+import type { AssetLoader, ProgressCallback } from "../assets/loader";
 import { createFollowCamera, type FollowCamera } from "../render/followCamera";
 import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
+import type { TitleScene } from "../render/title/titleScene";
 import { supportsWebGL } from "../render/webglSupport";
 import type { WildModelState } from "../render/world/wildModels";
 import { type Drop, parsePotDrops } from "../rules/combat/drops";
@@ -12,15 +13,14 @@ import type { Species } from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
 import { type Atlas, createAtlas, type Here } from "../rules/guide/guide";
-import { t, use } from "../rules/i18n/i18n";
+import { type Lang, t, use } from "../rules/i18n/i18n";
 import { worldCommands } from "../rules/input/commands";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
-import {
-  createSession,
-  restoreSession,
-  type Session,
-} from "../rules/session/session";
+import type { Quest } from "../rules/quest/definition";
+import { readSettings as readDeviceSettings } from "../rules/save/settings";
+import type { Store } from "../rules/save/store";
 import { TICKS_PER_SECOND } from "../rules/tick";
+import { Title, type TitleResult } from "../rules/title/title";
 import type { Arrow } from "../rules/ui/arrow";
 import {
   sameTrackerRows,
@@ -30,6 +30,7 @@ import {
 import { activeLights, lightSources, MAX_LIGHTS } from "../rules/world/lights";
 import { toFloorPlan, toWorld } from "../rules/world/space";
 import { createBackpackView } from "../ui/backpackView";
+import { createBounceView } from "../ui/bounceView";
 import { createDebugOverlay, type DebugStats } from "../ui/debugOverlay";
 import { createDialogueView } from "../ui/dialogueView";
 import { createFadeView } from "../ui/fadeView";
@@ -37,11 +38,15 @@ import { createHud, type HudState } from "../ui/hud";
 import { createJoystick } from "../ui/joystick";
 import { createOverlay } from "../ui/overlay";
 import { createPart } from "../ui/parts";
+import { createPresetPickerView } from "../ui/presetPickerView";
 import { createScreens, type GameScreen } from "../ui/screens";
+import { createSettingsView } from "../ui/settingsView";
 import { createSnackView } from "../ui/snackView";
-import { createStartScreen } from "../ui/startScreen";
+import { createLoadingScreen, createStartScreen } from "../ui/startScreen";
 import { createStickerBookView } from "../ui/stickerBookView";
+import { createStickerPickerView } from "../ui/stickerPickerView";
 import { applyTheme, loadUiFont } from "../ui/theme";
+import { createTitleView } from "../ui/titleView";
 import "../ui/ui.css";
 import {
   type ActorItems,
@@ -50,7 +55,7 @@ import {
   createActors,
 } from "./actors";
 import { createBackpack } from "./backpack";
-import { createBefriender } from "./befriend";
+import { type Befriender, createBefriender } from "./befriend";
 import { createCelebrator } from "./celebrate";
 import {
   type Companion,
@@ -58,6 +63,7 @@ import {
   createCompanion,
 } from "./companion";
 import { createDayNight } from "./dayNight";
+import { createDecorator } from "./decorate";
 import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
@@ -65,18 +71,28 @@ import { guideArrow, guideTarget } from "./guideArrow";
 import { guardCanvas } from "./input/gestures";
 import { createInput } from "./input/input";
 import { loadItemCatalog } from "./itemCatalog";
+import { createLiveSettings, type LiveSettings } from "./liveSettings";
 import { createLoadProgress } from "./loadProgress";
 import { createPauseController } from "./pause";
 import { pickAt } from "./pick";
+import { createAgePreset } from "./preset";
 import { registerServiceWorker } from "./registerServiceWorker";
 import { openStore } from "./save/localStorageStore";
-import { openSaving, type Place, type Saving } from "./save/saving";
+import type { Place } from "./save/saving";
 import { sessionFight } from "./sessionFight";
-import { sessionItems } from "./sessionItems";
+import { sessionItems, sessionStickers } from "./sessionItems";
 import { sessionPieces } from "./sessionPieces";
-import { readMapOverride, readSettings, type Settings } from "./settings";
+import {
+  readMapOverride,
+  readPreferenceOverrides,
+  readSettings,
+  type Settings,
+  withoutLang,
+} from "./settings";
+import { createSettingsScreen, type SettingsScreen } from "./settingsScreen";
 import { loadSpecies } from "./speciesList";
-import { loadStage, type Stage } from "./stage";
+import { loadStage, type Stage, stickerIds } from "./stage";
+import { startLanguage } from "./startLanguage";
 import { createStartTimer } from "./startTimer";
 import { createStickerBook } from "./stickerBook";
 import { createTalker } from "./talk";
@@ -86,10 +102,19 @@ import {
   loadTalkContent,
   villagersWithDialogue,
 } from "./talkContent";
+import {
+  createTitleTaps,
+  loadTitleScene,
+  openGame,
+  type OpenedGame,
+} from "./titleFlow";
 import { createTravel } from "./travel";
 import { createWildlife, type Wildlife } from "./wildlife";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
+
+/** A longer frame slows the game down instead of making it catch up. */
+const MAX_FRAME_SECONDS = 0.1;
 
 /** More files than the whole game has. */
 const MAX_COUNTED_DOWNLOADS = 2000;
@@ -109,19 +134,62 @@ try {
     // Browsers list only the first 250 files, and the game comes close to that.
     performance.setResourceTimingBufferSize(MAX_COUNTED_DOWNLOADS);
   }
+  const store = openStore(() => window.localStorage);
+  // An error is left to the title or openSaving: each reads the same settings,
+  // and the error is logged then.
+  const { settings: deviceSettings } = readDeviceSettings(store);
+  const lang = startLanguage(settings.lang, deviceSettings.lang);
   const loader = await createBrowserLoader();
   applyTheme(overlay.root, loader.url);
   void loadUiFont(loader.url);
   // Before everything else, because every screen below has a text.
-  use(await loadCatalog(loader, settings.lang));
+  use(await loadCatalog(loader, lang));
+
   if (supportsWebGL()) {
-    await loadGame(loader, settings);
+    const liveSettings = createLiveSettings({
+      store,
+      overrides: readPreferenceOverrides(window.location.search),
+    });
+    const site: Site = { store, loader, settings, liveSettings, lang };
+    if (settings.title) {
+      await startWithTitle(site);
+    } else {
+      await startWithButton(site);
+    }
   } else {
     screens.show(createNoWebGLScreen());
   }
 } catch (error) {
   screens.hide();
   showError(error);
+}
+
+/** What the page has before a game is chosen. */
+interface Site {
+  readonly store: Store;
+  readonly loader: AssetLoader<Texture, unknown>;
+  readonly settings: Settings;
+  /**
+   * The joystick and the pixel ratio cap to play with, among others. Those in
+   * settings are only what the URL says.
+   */
+  readonly liveSettings: LiveSettings;
+  /** The language of what the session and the item catalog name. */
+  readonly lang: Lang;
+}
+
+/** What is loaded once, for every map and whichever slot is played. */
+interface GameContent {
+  readonly quests: readonly Quest[];
+  readonly itemCatalog: ItemCatalog;
+  /** Those of the villagers on every map. */
+  readonly dialogues: ReadonlyMap<string, Dialogue>;
+  /** What the pots can leave, on every map. */
+  readonly potDrops: readonly Drop[];
+  /** Every species of critter in the game. */
+  readonly species: readonly Species[];
+  /** Every enemy that a map can have. */
+  readonly enemies: readonly EnemyDef[];
 }
 
 /** Says, in the player's language, that this browser cannot draw the game. */
@@ -133,14 +201,98 @@ function createNoWebGLScreen(): GameScreen {
   return { element };
 }
 
-/**
- * Shows the start screen, and loads everything that the game needs before the
- * player can start it there.
- */
-async function loadGame(
-  loader: AssetLoader<Texture, unknown>,
-  settings: Settings,
-) {
+/** Shows the title over its scene, and plays the game that is chosen on it. */
+async function startWithTitle(site: Site) {
+  const { store, loader, liveSettings } = site;
+  const loadingScreen = createLoadingScreen();
+  screens.show(loadingScreen);
+  const [content, titleScene] = await Promise.all([
+    loadContent(site, loadingScreen.setProgress),
+    loadTitleScene(loader),
+  ]);
+  const renderer = createGameRenderer(liveSettings);
+  const stopScene = playTitleScene(renderer, titleScene);
+
+  const title = new Title(store);
+  if (title.settingsError !== undefined) {
+    console.warn(`device settings: ${title.settingsError}; using the defaults`);
+  }
+  const settingsScreen = openableSettings(site, {
+    leave: () => screens.show(view),
+  });
+  const view = createTitleView({
+    url: loader.url,
+    t,
+    onSettings: settingsScreen.open,
+    ...createTitleTaps(title, {
+      show: (title) => view.show(title),
+      setPreview: titleScene.setPreview,
+      onStart(result) {
+        startTimer.pressed(performance.now());
+        loadingScreen.setProgress(0);
+        screens.show(loadingScreen);
+        // Its last picture stays on the canvas until the game draws.
+        stopScene();
+        titleScene.dispose();
+        openChosenGame(site, content, loadingScreen.setProgress, result)
+          .then((game) => {
+            screens.hide();
+            playGame({ ...site, ...content, ...game, renderer });
+          })
+          .catch((error) => {
+            screens.hide();
+            showError(error);
+          });
+      },
+    }),
+  });
+  view.show(title);
+  screens.show(view);
+  startTimer.ready(performance.now());
+}
+
+/** The settings screen of this page, for a gear to open. */
+function openableSettings(
+  {
+    store,
+    loader,
+    liveSettings,
+    lang,
+  }: Pick<Site, "store" | "loader" | "liveSettings" | "lang">,
+  game: { leave: () => void; saveGame?: () => void },
+): SettingsScreen {
+  const settingsScreen = createSettingsScreen({
+    store,
+    liveSettings,
+    lang,
+    screens,
+    view: createSettingsView({
+      url: loader.url,
+      t,
+      lang,
+      onChange: (next) => settingsScreen.change(next),
+      onLang: (chosen) => settingsScreen.chooseLang(chosen),
+      onClose: () => settingsScreen.close(),
+    }),
+    reload: reloadPage,
+    ...game,
+  });
+  return settingsScreen;
+}
+
+/** Starts the page again, in the language of the device settings. */
+function reloadPage() {
+  const { href } = window.location;
+  const next = withoutLang(href);
+  if (next === href) {
+    window.location.reload();
+  } else {
+    window.location.replace(next);
+  }
+}
+
+/** Shows the start button, and plays the slot that was played last. */
+async function startWithButton(site: Site) {
   const startScreen = createStartScreen({
     label: t("ui.title.continue"),
     // Uses what is loaded below: the button cannot be pressed before setReady.
@@ -148,18 +300,8 @@ async function loadGame(
       startTimer.pressed(performance.now());
       screens.hide();
       try {
-        playGame({
-          stage,
-          session,
-          saving,
-          dialogues,
-          itemCatalog,
-          species,
-          potDrops,
-          enemies,
-          loader,
-          settings,
-        });
+        const renderer = createGameRenderer(site.liveSettings);
+        playGame({ ...site, ...content, ...game, renderer });
       } catch (error) {
         showError(error);
       }
@@ -168,6 +310,20 @@ async function loadGame(
   screens.show(startScreen);
 
   const progress = createLoadProgress(startScreen.setProgress);
+  const content = await loadContent(site, progress.content);
+  const game = await openChosenGame(site, content, progress.firstMap);
+  startScreen.setReady();
+  startTimer.ready(performance.now());
+}
+
+/**
+ * Loads what the whole game needs, not only the first map, before a slot is
+ * opened: whether its session can be played on depends on it.
+ */
+async function loadContent(
+  { loader, lang }: Site,
+  onProgress: ProgressCallback,
+): Promise<GameContent> {
   // As one batch, for the progress. The loads below get these files from the
   // loader's cache.
   await loader.loadAll(
@@ -180,52 +336,92 @@ async function loadGame(
       "data/pots.json",
       "data/enemies.json",
     ],
-    progress.content,
+    onProgress,
   );
 
-  // Of the whole game, not only of the first map, and before the slot is
-  // opened: whether its session can be played on depends on them.
   const [quests, itemCatalog, species, { dialogues }, potDrops, enemies] =
     await Promise.all([
       loadQuests(loader),
       loadItemCatalog(loader),
       loadSpecies(loader),
-      loadTalkContent(loader, villagersWithDialogue(loader), settings.lang),
+      loadTalkContent(loader, villagersWithDialogue(loader), lang),
       loader.loadJson("data/pots.json").then(parsePotDrops),
       loader.loadJson("data/enemies.json").then(parseEnemies),
     ]);
-  const restore = (state: unknown) =>
-    restoreSession(quests, itemCatalog, state, dayNight.now);
-  const saving = openSaving({
-    store: openStore(() => window.localStorage),
-    mapOverride: readMapOverride(window.location.search),
-    // Browsers leave it out on a page that is served without https.
-    storageManager: navigator.storage,
-    checkSession: restore,
-  });
-  const session = saving.start.session
-    ? restore(saving.start.session)
-    : createSession(quests, itemCatalog, {}, dayNight.now);
-  session.setSpecies(species.map(({ id }) => id));
-  saving.useSession(() => session.snapshot());
-  session.onSavePoint(() => saving.markDirty());
+  return { quests, itemCatalog, dialogues, potDrops, species, enemies };
+}
 
-  const stage = await loadStage(
-    loader,
-    saving.start.map,
-    itemCatalog,
-    potDrops,
-    enemies,
-    progress.firstMap,
+/**
+ * Opens the game chosen on the title, or else the one played last, and then has
+ * the browser store the whole game for playing offline. Progress covers the map
+ * that the game starts on.
+ */
+async function openChosenGame(
+  { store, loader }: Site,
+  { quests, itemCatalog, potDrops, species, enemies }: GameContent,
+  onProgress: ProgressCallback,
+  choice?: TitleResult,
+): Promise<OpenedGame> {
+  const game = await openGame(
+    {
+      store,
+      loader,
+      quests,
+      itemCatalog,
+      potDrops,
+      species,
+      enemies,
+      onProgress,
+      timeOfDay: dayNight.now,
+      mapOverride: readMapOverride(window.location.search),
+      // Browsers leave it out on a page that is served without https.
+      storageManager: navigator.storage,
+    },
+    choice,
   );
-  startScreen.setReady();
-  startTimer.ready(performance.now());
   // Only now, because the worker downloads the whole game, which would slow
   // down the loading of the first map.
   void registerServiceWorker(navigator, {
     enabled: import.meta.env.PROD,
     baseUrl: import.meta.env.BASE_URL,
   });
+  return game;
+}
+
+/** Sets up drawing to the page's canvas, for the title and every map. */
+function createGameRenderer(liveSettings: LiveSettings): Renderer {
+  const { maxPixelRatio } = liveSettings.current();
+  const renderer = createRenderer(canvas, { maxPixelRatio });
+  liveSettings.attach(renderer);
+  renderer.enableStaticShadows();
+  return renderer;
+}
+
+/** Draws the title's scene on every frame, until the result is called. */
+function playTitleScene(renderer: Renderer, titleScene: TitleScene) {
+  function fitToWindow() {
+    const { innerWidth, innerHeight, devicePixelRatio } = window;
+    renderer.resize(innerWidth, innerHeight, devicePixelRatio);
+    titleScene.resize(innerWidth, innerHeight);
+  }
+  fitToWindow();
+  window.addEventListener("resize", fitToWindow);
+  renderer.renderShadowsNextFrame();
+
+  const loop = createGameLoop({
+    stepSeconds: TICK_SECONDS,
+    maxFrameSeconds: MAX_FRAME_SECONDS,
+    update: () => titleScene.update(TICK_SECONDS),
+    render: () => renderer.render(titleScene.scene, titleScene.camera),
+    requestFrame: requestAnimationFrame,
+    cancelFrame: cancelAnimationFrame,
+  });
+  loop.start();
+
+  return () => {
+    loop.stop();
+    window.removeEventListener("resize", fitToWindow);
+  };
 }
 
 function showError(error: unknown) {
@@ -236,26 +432,9 @@ function showError(error: unknown) {
   document.body.append(message);
 }
 
-interface Game {
-  /** What the first map is drawn with; the game loads the next ones. */
-  readonly stage: Stage;
-  readonly session: Session;
-  /**
-   * Says where the critter starts and on which age preset, and gets every save
-   * from then on.
-   */
-  readonly saving: Saving;
-  /** Those of the villagers on every map. */
-  readonly dialogues: ReadonlyMap<string, Dialogue>;
-  readonly itemCatalog: ItemCatalog;
-  /** Every species of critter in the game. */
-  readonly species: readonly Species[];
-  /** What the pots can leave, on every map. */
-  readonly potDrops: readonly Drop[];
-  /** Every enemy that a map can have. */
-  readonly enemies: readonly EnemyDef[];
-  readonly loader: AssetLoader<Texture, unknown>;
-  readonly settings: Settings;
+/** What is played; the game loads the stages of the next maps itself. */
+interface Game extends Site, GameContent, OpenedGame {
+  readonly renderer: Renderer;
 }
 
 /** The stay on one map, with everything that is made anew for each map. */
@@ -263,6 +442,8 @@ interface Visit {
   readonly mapName: string;
   readonly stage: Stage;
   readonly items: ActorItems;
+  /** Which sticker is on the wall slot with this object id. */
+  readonly stickerOn: (objectId: number) => string | undefined;
   readonly actors: Actors;
   readonly wildlife: Wildlife;
   readonly companion: Companion;
@@ -278,6 +459,7 @@ interface Visit {
  * takes the critter to other maps.
  */
 function playGame({
+  renderer,
   stage: firstStage,
   session,
   saving,
@@ -286,26 +468,51 @@ function playGame({
   species,
   potDrops,
   enemies,
+  store,
   loader,
   settings,
+  liveSettings,
+  lang,
 }: Game) {
-  const renderer = createRenderer(canvas, {
-    maxPixelRatio: settings.maxPixelRatio,
-  });
-  renderer.enableStaticShadows();
-  const snackView = createSnackView({
-    url: loader.url,
-    lang: settings.lang,
-    screens,
-  });
+  const snackView = createSnackView({ url: loader.url, lang, screens });
+  const bounceView = createBounceView({ url: loader.url, lang, screens });
+  /**
+   * That of the map on which the player last met a wild critter. It is not part
+   * of the visit, because the critter can step into a warp on the tick on which
+   * it meets a wild one: the round then goes on over the next map.
+   */
+  let befriender: Befriender | undefined;
 
   // One for all maps, so that the petals and the game time go on.
   const fight = sessionFight(session, {
     definitions: enemies,
-    preset: saving.preset,
+    get preset() {
+      return saving.preset;
+    },
     // Nothing may hurt the critter while the player cannot steer it.
     paused: () => screens.isOpen() || travel.underWay(),
   });
+
+  const agePreset = createAgePreset({
+    option: settings.preset,
+    arrow: settings.guideArrow,
+    saving,
+    liveSettings,
+    screens,
+    picker: createPresetPickerView({
+      url: loader.url,
+      t,
+      onPick(preset) {
+        if (agePreset.isAsking()) {
+          agePreset.pick(preset);
+          startFirstVisitOver();
+        }
+      },
+    }),
+  });
+  // Before the first visit, whose enemies depend on it, and before the first
+  // tick, so that the world waits for the answer.
+  agePreset.start();
 
   /** Puts the critter and the villagers on the map with this name. */
   function visitMap(
@@ -319,26 +526,30 @@ function playGame({
     const wildlife = createWildlife(map, species, Math.random, {
       timeOfDay: dayNight.now,
     });
-    const befriender = createBefriender({
+    const befrienderHere = createBefriender({
       session,
       wildlife,
       items: itemCatalog,
       view: snackView,
+      bounceView,
+      rng: Math.random,
     });
     const actors = createActors(map, Math.random, {
       ...arrival,
       demoWalk: settings.demoWalk,
       items,
       potDrops,
+      onWallSlot: (objectId) => decorator.open({ map: mapName, objectId }),
       fight: fight.needs,
       onWake: () => companion.place(actors.player.pos),
       wild: {
         critters: () =>
           wildlife.critters().map(({ id, wild }) => ({ id, pos: wild.pos })),
         meet(id) {
-          // A walk goes on behind a celebration, but no snack choice opens over
+          // A walk goes on behind a celebration, but no mini-game opens over
           // it.
           if (!screens.isOpen()) {
+            befriender = befrienderHere;
             befriender.meet(id);
           }
         },
@@ -355,7 +566,7 @@ function playGame({
       map,
       species,
     });
-    // The fox comes first.
+    // The critter comes first.
     stage.models[0].setHat(session.hat());
 
     const followCamera = createFollowCamera(map);
@@ -381,6 +592,7 @@ function playGame({
       mapName,
       stage,
       items,
+      stickerOn: sessionStickers(session, mapName),
       actors,
       wildlife,
       companion,
@@ -390,10 +602,24 @@ function playGame({
     };
   }
 
+  function startFirstVisit(): Visit {
+    const { map, position } = saving.start;
+    return visitMap(map, firstStage, { start: position });
+  }
+
+  /**
+   * Has the enemies of the first map follow the age preset that was just picked.
+   * Nothing has happened there yet, because the world waited for the answer.
+   */
+  function startFirstVisitOver() {
+    // The new wild critters and companion count their ids from the start again.
+    firstStage.wildModels.update([], 0);
+    firstStage.companionModels.update([], 0);
+    visit = startFirstVisit();
+  }
+
   /** The map that the critter is on now. */
-  let visit = visitMap(saving.start.map, firstStage, {
-    start: saving.start.position,
-  });
+  let visit = startFirstVisit();
   renderer.renderShadowsNextFrame();
   const whereabouts = (): Place => ({
     map: visit.mapName,
@@ -409,7 +635,14 @@ function playGame({
 
   const travel = createTravel<Stage>({
     load: (mapName) =>
-      loadStage(loader, mapName, itemCatalog, potDrops, enemies),
+      loadStage(
+        loader,
+        mapName,
+        saving.critter,
+        itemCatalog,
+        potDrops,
+        enemies,
+      ),
     enter(stage, mapName, spawn) {
       const left = visit;
       visit = visitMap(mapName, stage, { entrance: spawn, awaitRelease: true });
@@ -445,7 +678,7 @@ function playGame({
   const celebrator = createCelebrator({
     session,
     items: itemCatalog,
-    lang: settings.lang,
+    lang,
     t,
     url: loader.url,
     rng: Math.random,
@@ -455,7 +688,7 @@ function playGame({
     session,
     species,
     items: itemCatalog,
-    lang: settings.lang,
+    lang,
     view: createStickerBookView({
       url: loader.url,
       t,
@@ -466,7 +699,7 @@ function playGame({
   const backpack = createBackpack({
     session,
     catalog: itemCatalog,
-    lang: settings.lang,
+    lang,
     t,
     screens,
     view: createBackpackView({
@@ -476,9 +709,30 @@ function playGame({
       onClose: () => backpack.close(),
       stickers: stickerBook,
     }),
-    // The fox comes first.
+    // The critter comes first.
     onHat: (id) => visit.stage.models[0].setHat(id),
   });
+  const decorator = createDecorator({
+    session,
+    species,
+    stickerIds: stickerIds(loader),
+    lang,
+    t,
+    screens,
+    view: createStickerPickerView({
+      url: loader.url,
+      t,
+      onPick: (id) => decorator.pick(id),
+      onClose: () => decorator.close(),
+    }),
+  });
+  const settingsScreen = openableSettings(
+    { store, loader, liveSettings, lang },
+    {
+      leave: screens.hide,
+      saveGame: () => saving.saveNow(whereabouts()),
+    },
+  );
   /** Whom the camera looks at: the villager who talks, otherwise the critter. */
   function cameraSubject() {
     const { actors } = visit;
@@ -497,18 +751,27 @@ function playGame({
       const size = { width: canvas.clientWidth, height: canvas.clientHeight };
       return pickAt(followCamera.camera, x, y, size, actors.tapTargets);
     },
-    touchPad: settings.touchPad,
-    // Conversations and celebrations are played with the game's keys too, unlike
-    // other screens.
+    // Conversations, celebrations and the mini-games are played with the game's
+    // keys too, unlike other screens.
     worldHasInput: () =>
       !screens.isOpen() ||
       talker.speaker() !== undefined ||
-      celebrator.isOpen(),
+      celebrator.isOpen() ||
+      befriender?.isOpen() === true,
   });
+  // Not the sound (#143) and the enemies, which do not follow the settings yet.
+  liveSettings.attach(input);
   const hud = createHud({
     url: loader.url,
+    t,
     onPaw: () => input.press("paw"),
     onBackpack: () => input.press("backpack"),
+    onSettings() {
+      // The Tab key reaches the gear behind an open screen too.
+      if (!screens.isOpen()) {
+        settingsScreen.open();
+      }
+    },
   });
   overlay.hud.append(hud.element);
   // Also reports the size once at the start, before the first frame is shown.
@@ -547,7 +810,7 @@ function playGame({
    * screen is open. Call it after placing the camera.
    */
   function arrowToGoal(): Arrow | undefined {
-    if (!settings.guideArrow || screens.isOpen()) {
+    if (!agePreset.showsArrow() || screens.isOpen()) {
       return undefined;
     }
     const { stage, actors, followCamera, atlas, here } = visit;
@@ -566,10 +829,9 @@ function playGame({
     );
   }
 
-  const joystick = settings.touchPad ? createJoystick() : undefined;
-  if (joystick) {
-    document.body.append(joystick.element);
-  }
+  // Always on the page: it is hidden unless a finger steers with it.
+  const joystick = createJoystick();
+  document.body.append(joystick.element);
   const inputStats: InputStats = {
     move: new Vec(0, 0),
     pawPresses: 0,
@@ -590,7 +852,7 @@ function playGame({
     if (!target) {
       return undefined;
     }
-    // The fox comes before the villagers.
+    // The critter comes before the villagers.
     const model = stage.models[actors.tapTargets.indexOf(target) + 1];
     const { clientWidth, clientHeight } = canvas;
     const head = screenPoint(
@@ -608,7 +870,8 @@ function playGame({
   /** How far the animations must still advance in the next frame. */
   let undrawnSeconds = 0;
   function draw() {
-    const { stage, items, actors, wildlife, companion, followCamera } = visit;
+    const { stage, items, stickerOn, actors } = visit;
+    const { wildlife, companion, followCamera } = visit;
     // Placed first, because the bubble and the arrow show where the camera sees
     // them now.
     followCamera.apply(drawnAlpha);
@@ -616,7 +879,7 @@ function playGame({
     states.forEach((state, i) =>
       stage.models[i].update({
         ...state,
-        // The fox comes first, and only it has actions.
+        // The critter comes first, and only it has actions.
         action: i === 0 ? actors.action() : undefined,
         face: "default",
         lift: 0,
@@ -635,6 +898,7 @@ function playGame({
       undrawnSeconds,
       actors.drops,
     );
+    stage.wallStickers.update(stickerOn);
     stage.effects.update(actors);
     stage.wildModels.update(wildlife.states(drawnAlpha), undrawnSeconds);
     const following = companion.state(drawnAlpha);
@@ -661,13 +925,12 @@ function playGame({
     fade.show(travel.opacity());
     renderer.render(stage.scene, followCamera.camera);
     startTimer.firstFrame(performance.now());
-    joystick?.update(input.pad());
+    joystick.update(input.pad());
   }
 
   const gameLoop = createGameLoop({
     stepSeconds: TICK_SECONDS,
-    // A longer frame slows the game down instead of making it catch up.
-    maxFrameSeconds: 0.1,
+    maxFrameSeconds: MAX_FRAME_SECONDS,
     update() {
       if (failed) {
         // The frame in which the game stopped can have more ticks to run.
@@ -675,8 +938,11 @@ function playGame({
       }
       // Read on every tick, so that no press waits for a screen to close.
       const asked = input.read();
-      // Before the talker and the celebrator: the press that closes a screen is
-      // not for the world too.
+      if (agePreset.isAsking()) {
+        return;
+      }
+      // Before the talker, the befriender and the celebrator: the press that
+      // closes a screen is not for the world too.
       const commands = worldCommands(
         asked,
         screens.isOpen() || travel.underWay(),
@@ -688,12 +954,19 @@ function playGame({
       // Before the actors: the press that starts a conversation does not skip
       // its first line.
       talker.update(TICK_SECONDS, asked);
+      // Before the actors too: the press that meets a critter offers no snack.
+      befriender?.update(TICK_SECONDS, asked);
       const talkTo = visit.actors.update(TICK_SECONDS, commands);
       visit.wildlife.update(TICK_SECONDS, visit.actors.player.pos);
       visit.companion.update(visit.actors.player.pos);
-      // A walk goes on behind a celebration and the backpack, but no conversation
+      // A walk to a villager can end behind these screens, but no conversation
       // opens over them.
-      if (talkTo !== undefined && !celebrator.isOpen() && !backpack.isOpen()) {
+      const covered =
+        celebrator.isOpen() ||
+        backpack.isOpen() ||
+        settingsScreen.isOpen() ||
+        decorator.isOpen();
+      if (talkTo !== undefined && !covered) {
         talker.talkTo(talkTo);
       }
       try {

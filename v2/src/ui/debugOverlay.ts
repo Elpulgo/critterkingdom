@@ -6,9 +6,9 @@ const REWRITE_INTERVAL_MS = 500;
 export interface DebugStats {
   framesPerSecond: number;
   frameMs: number;
-  /** From opening the page until the start button could be pressed. */
+  /** From opening the page until the title or the start button could be used. */
   readyMs: number | undefined;
-  /** From the press on the start button until the first frame was drawn. */
+  /** From the choice that started the game until its first frame was drawn. */
   firstFrameMs: number | undefined;
   /** What the page has downloaded so far. */
   downloadBytes: number;

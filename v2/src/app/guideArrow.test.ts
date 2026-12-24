@@ -165,25 +165,28 @@ describe("the arrow on the screen", () => {
       canvas: { width: 320, height: 568 },
       tracker: new Rect(new Vec(12, 52), new Vec(236, 260)),
       backpack: new Rect(new Vec(244, 12), new Vec(308, 76)),
+      settings: new Rect(new Vec(244, 84), new Vec(308, 148)),
       paw: new Rect(new Vec(196, 444), new Vec(292, 540)),
     },
     {
       canvas: { width: 568, height: 320 },
       tracker: new Rect(new Vec(12, 52), new Vec(252, 260)),
       backpack: new Rect(new Vec(492, 12), new Vec(556, 76)),
+      settings: new Rect(new Vec(492, 84), new Vec(556, 148)),
       paw: new Rect(new Vec(444, 196), new Vec(540, 292)),
     },
     {
       canvas: { width: 1024, height: 768 },
       tracker: new Rect(new Vec(12, 52), new Vec(252, 260)),
       backpack: new Rect(new Vec(948, 12), new Vec(1012, 76)),
+      settings: new Rect(new Vec(948, 84), new Vec(1012, 148)),
       paw: new Rect(new Vec(900, 644), new Vec(996, 740)),
     },
   ])(
     "is never under the HUD with three quests on a screen of $canvas.width by $canvas.height",
-    ({ canvas, tracker, backpack, paw }) => {
+    ({ canvas, tracker, backpack, settings, paw }) => {
       const petals = new Rect(new Vec(12, 12), new Vec(116, 44));
-      const hud = { petals, tracker, backpack, paw };
+      const hud = { petals, tracker, backpack, settings, paw };
       const critter = new Vec(20, 16);
 
       const covered: string[] = [];

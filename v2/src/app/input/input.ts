@@ -24,8 +24,11 @@ export interface InputOptions {
    * corner: undefined where there is no ground.
    */
   pick: (x: number, y: number) => Commands["pointer"];
-  /** Whether a finger on the left half of the canvas steers with a joystick. */
-  touchPad: boolean;
+  /**
+   * Whether the joystick is on from the start, as setTouchPad turns it on; off
+   * when this is left out.
+   */
+  touchPad?: boolean;
   /**
    * Whether keys are for the world, which they are when this is left out. While
    * it returns false, as when a screen is open, the browser keeps the keys that
@@ -51,6 +54,11 @@ export interface Input {
   read(): Commands;
   /** Presses paw or backpack for the next read, for a button on the screen. */
   press(command: "paw" | "backpack"): void;
+  /**
+   * Turns the joystick on or off. While it is on, a finger that lands on the left
+   * half of the canvas steers with it.
+   */
+  setTouchPad(on: boolean): void;
   /** Where to draw the joystick, in CSS pixels, while a finger steers with it. */
   pad(): PadPicture | undefined;
   /** Stops listening to the page. */
@@ -66,7 +74,7 @@ export function createInput({
   page,
   getGamepads,
   pick,
-  touchPad,
+  touchPad = false,
   worldHasInput = () => true,
 }: InputOptions): Input {
   const keyboard = new KeyboardState();
@@ -166,6 +174,7 @@ export function createInput({
     press(command) {
       pressed[command] = true;
     },
+    setTouchPad: (on) => pointers.setPad(on),
     pad: () => pointers.pad(),
     dispose: () => listening.abort(),
   };

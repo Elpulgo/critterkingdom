@@ -8,10 +8,12 @@ import { parseEnemies } from "../rules/combat/enemies";
 import { Vec } from "../rules/geom/geom";
 import type { Commands } from "../rules/input/commands";
 import type { Rng } from "../rules/random";
+import { MemoryStore } from "../rules/save/store";
 import { createSession } from "../rules/session/session";
 import { parseMap } from "../rules/world/tilemap";
 import { createActors } from "./actors";
 import { loadItemCatalog } from "./itemCatalog";
+import { openSaving } from "./save/saving";
 import { sessionFight } from "./sessionFight";
 import { sessionItems } from "./sessionItems";
 import { loadQuests } from "./talkContent";
@@ -115,4 +117,26 @@ it("a Big Petal makes room for a new, empty petal on the tick it is picked up, a
 
   const { fight: later } = await play("testroom", new Vec(8, 9.5), session);
   expect(later.petals()).toEqual({ petals: 4, maxPetals: 4 });
+});
+
+it("a map entered after the player picks Little Explorer leaves out the enemies for explorers only, although the game began before the pick", async () => {
+  const map = parseMap((await loader.loadMap("testroom")).map);
+  const saving = openSaving({ store: new MemoryStore() });
+  const fight = sessionFight(newSession(), {
+    definitions,
+    get preset() {
+      return saving.preset;
+    },
+    paused: () => false,
+  });
+  const beasts = () =>
+    createActors(map, () => 0.9, {
+      start: new Vec(8, 9.5),
+      fight: fight.needs,
+    }).tapTargets.filter(({ id }) => id === "thistle_beast").length;
+  expect(beasts()).toBe(1);
+
+  saving.usePreset("little-explorer");
+
+  expect(beasts()).toBe(0);
 });

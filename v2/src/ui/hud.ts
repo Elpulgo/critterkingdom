@@ -3,7 +3,7 @@ import { type Arrow, ARROW_RADIUS } from "../rules/ui/arrow";
 import { bubbleBox } from "../rules/ui/bubbleLayout";
 import { hudLayout, type OverlaySize } from "../rules/ui/hudLayout";
 import { type TrackerRow, trackerRowBoxes } from "../rules/ui/tracker";
-import { createButton, iconUrl } from "./parts";
+import { createButton, createClickButton, iconUrl } from "./parts";
 import type { AssetUrl } from "./theme";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -16,10 +16,14 @@ const ARROW_SHAPE = "M22 0 0 20 0 9 -22 9 -22 -9 0 -9 0 -20Z";
 export interface HudOptions {
   /** Tells where the browser can fetch the pictures. */
   url: AssetUrl;
+  /** Looks up a text by its string-table key, in the player's language. */
+  t: (key: string) => string;
   /** Called when the player presses the paw button. */
   onPaw: () => void;
   /** Called when the player presses the backpack button. */
   onBackpack: () => void;
+  /** Called when the player presses the gear. */
+  onSettings: () => void;
 }
 
 /** What the HUD shows of the player. */
@@ -56,12 +60,18 @@ export interface Hud {
 
 /**
  * Makes what is always on the screen while the player walks around: the petals,
- * the paw button, the backpack button and the quest tracker. The speech bubble
- * over a villager and the guide arrow are under them. It shows no petals before
- * the first update, no quests before the first showQuests, and has no places for
- * the parts before the first resize.
+ * the paw button, the backpack button, the gear and the quest tracker. The speech
+ * bubble over a villager and the guide arrow are under them. It shows no petals
+ * before the first update, no quests before the first showQuests, and has no
+ * places for the parts before the first resize.
  */
-export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
+export function createHud({
+  url,
+  t,
+  onPaw,
+  onBackpack,
+  onSettings,
+}: HudOptions): Hud {
   const petalRow = document.createElement("div");
   petalRow.className = "hud-petals";
   // One picture to a screen reader, named after the count.
@@ -70,6 +80,13 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
   const paw = createButton("Paw", "hud-button hud-paw", onPaw);
   const backpack = createButton("Backpack", "hud-button button", onBackpack);
   backpack.append(createPicture(url("sprites/ui/icons/backpack_64.png")));
+  // Unlike the other two it opens its screen at once, so it waits for the click.
+  const settings = createClickButton(
+    "hud-button",
+    onSettings,
+    createPicture(url("sprites/ui/icons/gear_64.png")),
+  );
+  settings.setAttribute("aria-label", t("ui.settings.title"));
 
   const tracker = document.createElement("div");
   tracker.className = "hud-tracker";
@@ -84,7 +101,7 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
 
   const element = document.createElement("div");
   // The bubble and the arrow first, so that they never cover a button.
-  element.append(bubble, arrow, petalRow, tracker, backpack, paw);
+  element.append(bubble, arrow, petalRow, tracker, backpack, settings, paw);
 
   let maxPetals = 0;
   let questRows: HTMLElement[] = [];
@@ -98,6 +115,7 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
     place(petalRow, layout.petals);
     place(paw, layout.paw);
     place(backpack, layout.backpack);
+    place(settings, layout.settings);
     place(tracker, layout.tracker);
     // The rows are in the tracker's element, so their places start at its corner.
     const { min, max } = layout.tracker;
