@@ -674,11 +674,8 @@ function playGame({
       fight.needs.clock.now(),
       undrawnSeconds,
     );
-    stage.bosses.update(
-      actors.bossStates(drawnAlpha),
-      fight.needs.clock.now(),
-      undrawnSeconds,
-    );
+    const bosses = actors.bossStates(drawnAlpha);
+    stage.bosses.update(bosses, fight.needs.clock.now(), undrawnSeconds);
     stage.pieceView.update(actors.board, actors.gateClosed, undrawnSeconds);
     stage.itemSprites.update(
       items.shown,
@@ -698,9 +695,18 @@ function playGame({
       renderer.renderShadowsNextFrame();
     }
     showHealth();
-    // From where the critter is drawn, so that its light moves as smoothly.
+    // From where the critter and the bosses are drawn, so that their lights move
+    // as smoothly.
     const critter = toFloorPlan(states[0].position);
-    const sources = lightSources(stage.map, critter, actors.board);
+    const sources = lightSources(
+      stage.map,
+      critter,
+      actors.board,
+      bosses.map(({ position, friend }) => ({
+        pos: toFloorPlan(position),
+        friend,
+      })),
+    );
     stage.setLights(activeLights(sources, MAX_LIGHTS));
     showQuests();
     // Both are worked out before either is shown: a change to the page between

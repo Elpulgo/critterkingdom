@@ -16,6 +16,12 @@ const LANTERN_RADIUS = 3.5;
 /** How far the light of a lit mushroom reaches, in tiles. */
 const MUSHROOM_RADIUS = 2.5;
 
+/** How far the light over a boss reaches, in tiles. */
+const BOSS_RADIUS = 5;
+
+/** The name of the colour of the light over a boss. */
+export const BOSS_LIGHT = "boss";
+
 /** Something on a dark map that gives light. */
 export interface LightSource {
   /** Where it stands on the floor plan. */
@@ -23,21 +29,31 @@ export interface LightSource {
   /** How far its light reaches over the ground, in tiles. */
   readonly radius: number;
   /**
-   * The name of its colour: "lantern" for the light the critter carries, or the
-   * colour of a mushroom, such as "red".
+   * The name of its colour: "lantern" for the light the critter carries,
+   * BOSS_LIGHT for the one over a boss, or the colour of a mushroom, such as "red".
    */
   readonly color: string;
 }
 
+/** A boss as far as its light goes. */
+export interface LitBoss {
+  /** Where its feet are on the floor plan. */
+  readonly pos: Vec;
+  /** Whether it has been fed. A friend needs no arena, so it gives no light. */
+  readonly friend: boolean;
+}
+
 /**
  * Everything that gives light on the map: on a dark map the critter, which
- * stands at playerPos, and then every lit mushroom in layer order. A map that is
- * not dark has no light sources.
+ * stands at playerPos, then every boss that fights or is hungry, in the order
+ * given, and then every lit mushroom in layer order. A map that is not dark has
+ * no light sources.
  */
 export function lightSources(
   map: Pick<GameMap, "dark" | "puzzles">,
   playerPos: Vec,
   board: Pick<Board, "lit">,
+  bosses: readonly LitBoss[] = [],
 ): LightSource[] {
   if (!map.dark) {
     return [];
@@ -47,6 +63,9 @@ export function lightSources(
   );
   return [
     { pos: playerPos, radius: LANTERN_RADIUS, color: "lantern" },
+    ...bosses
+      .filter(({ friend }) => !friend)
+      .map(({ pos }) => ({ pos, radius: BOSS_RADIUS, color: BOSS_LIGHT })),
     ...mushrooms.map(({ min, max, colour }) => ({
       pos: centreOf(cellsRect(min, max)),
       radius: MUSHROOM_RADIUS,
@@ -56,9 +75,10 @@ export function lightSources(
 }
 
 /**
- * The sources that are on, at most max of them: the first one always, and then
- * the others from the nearest to it outwards. Of two that are equally near, the
- * earlier one goes first.
+ * The sources that are on, at most max of them: the first one always, then those
+ * over a boss, and then the others. The bosses and the others each go from the
+ * nearest to the first one outwards. Of two that are equally near, the earlier one
+ * goes first.
  */
 export function activeLights(
   sources: readonly LightSource[],
@@ -69,7 +89,10 @@ export function activeLights(
     return [];
   }
   const distance = ({ pos }: LightSource) => pos.sub(first.pos).len();
+  const afterBosses = ({ color }: LightSource) => Number(color !== BOSS_LIGHT);
   // The sort is stable, so equally near sources keep their order.
-  others.sort((a, b) => distance(a) - distance(b));
+  others.sort(
+    (a, b) => afterBosses(a) - afterBosses(b) || distance(a) - distance(b),
+  );
   return [first, ...others].slice(0, max);
 }

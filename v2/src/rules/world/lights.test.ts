@@ -77,6 +77,46 @@ describe("the light sources of a map", () => {
   });
 });
 
+describe("the light over a boss", () => {
+  const five: Mushroom[] = [
+    { cell: [4, 3], colour: "yellow", order: 1 },
+    { cell: [5, 1], colour: "green", order: 2 },
+    { cell: [3, 1], colour: "red", order: 3 },
+    { cell: [4, 0], colour: "blue", order: 4 },
+    { cell: [5, 2], colour: "purple", order: 5 },
+  ];
+  const farBoss = { pos: new Vec(9.5, 4.5), friend: false };
+
+  it("comes right after the critter's, and stays on though more mushrooms than there are lights are nearer", () => {
+    const map = cave(true, five);
+    const board = createBoard(map, { solved: ["shrooms"] });
+
+    const sources = lightSources(map, critter, board, [farBoss]);
+
+    expect(sources).toHaveLength(7);
+    const boss = { pos: farBoss.pos, radius: 5, color: "boss" };
+    expect(sources.slice(0, 2)).toEqual([lantern, boss]);
+    const on = activeLights(sources, MAX_LIGHTS);
+    expect(on).toHaveLength(4);
+    expect(on.slice(0, 2)).toEqual([lantern, boss]);
+  });
+
+  it("goes out once the boss is a friend", () => {
+    const map = cave(true, []);
+    const friend = { ...farBoss, friend: true };
+
+    expect(lightSources(map, critter, createBoard(map), [friend])).toEqual([
+      lantern,
+    ]);
+  });
+
+  it("is not there on a map that is not dark", () => {
+    const map = cave(false, []);
+
+    expect(lightSources(map, critter, createBoard(map), [farBoss])).toEqual([]);
+  });
+});
+
 describe("the lights that are on", () => {
   it("are the critter's and the nearest ones up to the cap, the earlier of two as near", () => {
     const map = cave(true, [
