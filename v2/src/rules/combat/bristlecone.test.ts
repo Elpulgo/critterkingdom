@@ -131,12 +131,11 @@ describe("the Bristlecone's phase script", () => {
 describe("the end of the Bristlecone's roll", () => {
   it("sheds three pinecones away from the wall it bumps, and makes it dizzy", () => {
     bristlecone.step(self, critter);
+    // The critter steps aside after the wind-up began; the line stays.
     now = 1;
-    expect(bristlecone.step(self, critter)).toEqual(
-      still("roll", [body(6.25)]),
-    );
+    expect(bristlecone.step(self, below)).toEqual(still("roll", [body(6.25)]));
     now = 1.3;
-    expect(bristlecone.step(self, critter)).toEqual({
+    expect(bristlecone.step(self, below)).toEqual({
       stage: "roll",
       move: near(1.5, 0),
       hazards: [body(6.25)],
