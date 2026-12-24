@@ -304,8 +304,9 @@ the game, such as `maps/castle.tmj is not in the asset manifest`. A map that doe
 not load, or that has a villager or an enemy without a 3D model, shows its error in
 the same way. `?map=` takes only the characters a-z, 0-9 and `_`; with any other, v2
 ignores it and opens the saved map or the village, so name the file with those only.
-The game saves as you play, so without `?map=` it opens on the previewed map the next
-time too.
+Opening a map this way does not save the game, but it can save while you play there, for
+example when a quest moves on. Then it opens on that map the next time, also without
+`?map=`.
 [Settings in the URL](../v2/README.md#settings-in-the-url) lists the other settings.
 
 ## A playable character
