@@ -152,6 +152,34 @@ describe("the follow camera", () => {
     expect(drawnAt(follow.camera, 0, 0).x).toBeCloseTo(-1, 10);
   });
 
+  it.each([
+    { name: "level with it", target: { x: 23, z: 15 } },
+    { name: "up and to the side", target: { x: 17.9, z: 12.9 } },
+  ])(
+    "keeps the critter in the picture of an upright phone while it looks $name",
+    ({ target }) => {
+      const follow = createFollowCamera({ cols: 40, rows: 30 });
+      follow.resize(390, 844);
+      follow.setTarget(target, { x: 20, z: 15 });
+      follow.snap();
+      follow.apply(0);
+
+      // Half a unit to each side of its middle, the critter is still in sight.
+      for (const x of [19.5, 20.5]) {
+        expect(Math.abs(drawnAt(follow.camera, x, 15).x)).toBeLessThan(1);
+      }
+    },
+  );
+
+  it("looks right at its target on a tablet that shows the critter as well", () => {
+    const follow = villageCamera();
+    follow.setTarget({ x: 23, z: 15 }, { x: 20, z: 15 });
+    follow.snap();
+    follow.apply(0);
+
+    expect(drawnAt(follow.camera, 23, 15).x).toBeCloseTo(0, 10);
+  });
+
   it("still finds its target after the page had no size for a while", () => {
     const follow = villageCamera();
     follow.setTarget({ x: 25, z: 12 });
