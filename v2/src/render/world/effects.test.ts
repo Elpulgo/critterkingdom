@@ -1,5 +1,6 @@
 import {
   type BufferGeometry,
+  Color,
   Mesh,
   type MeshLambertMaterial,
   type Object3D,
@@ -8,7 +9,9 @@ import {
 } from "three";
 import { expect, it } from "vitest";
 import { Effects } from "../../rules/combat/effects";
-import { Vec } from "../../rules/geom/geom";
+import { BOSS_KINDS, spawnBoss } from "../../rules/entity/boss";
+import { Rect, Vec } from "../../rules/geom/geom";
+import { centreOf } from "../../rules/world/markerObject";
 import { createEffectLayer, type EffectFrame } from "./effects";
 
 /** Stands in for the asset loader: a texture with the path as its name. */
@@ -22,6 +25,7 @@ const NOTHING: EffectFrame = {
   particles: [],
   clouds: [],
   spores: [],
+  bossHazards: [],
   shots: [],
 };
 
@@ -54,6 +58,15 @@ function counts(object: Object3D): Record<string, number> {
       image,
       geometry.drawRange.count / 6,
     ]),
+  );
+}
+
+/** The tint of each shown picture of the image. */
+function tints(object: Object3D, image: string): string[] {
+  const { geometry } = shownIn(object).get(image)!;
+  const { color } = geometry.attributes;
+  return Array.from({ length: geometry.drawRange.count / 6 }, (_, i) =>
+    new Color().fromBufferAttribute(color, i * 4).getHexString(),
   );
 }
 
@@ -117,6 +130,7 @@ it("shows one picture for each particle, cloud, spore and sparkle in flight, and
     particles: effects.particles(),
     clouds: effects.clouds(),
     spores: [new Vec(1, 1), new Vec(2, 1), new Vec(3, 1), new Vec(4, 1)],
+    bossHazards: [],
     shots: [new Vec(5, 1), new Vec(6, 1)],
   });
 
@@ -187,4 +201,69 @@ it("leaves out the bursts that there is no room for, but no sparkle in flight", 
   });
   const wide = pictures(object, SPARK).filter(({ width }) => width === 1);
   expect(wide).toHaveLength(2);
+});
+
+it.each([
+  { boss: "grumbling_grub", from: "spit", to: "sulk" },
+  { boss: "bristlecone", from: "shed", to: "dizzy" },
+  { boss: "cranky_crab", from: "bubble_spit", to: "tired" },
+  { boss: "queen_grumblebee", from: "spit", to: "rest" },
+])(
+  "shows exactly what the $boss has in the air, up to three at once, as large as it hurts, and none after its $from",
+  async ({ boss: bossId, from, to }) => {
+    const { object, update } = await createEffectLayer(loadImage);
+    let ticks = 0;
+    const clock = () => ticks / 60;
+    const start = new Vec(20, 15);
+    const boss = spawnBoss(bossId, "fighting", start, clock, "explorer")!;
+    let most = 0;
+
+    while (boss.stage() !== to) {
+      // No round of a boss lasts this long.
+      expect(ticks++).toBeLessThan(20 * 60);
+      boss.update(new Vec(24, 15), new Rect(new Vec(0, 0), new Vec(40, 30)));
+      const middles = boss.thrown().map(centreOf);
+      const bossHazards = middles.map((middle) => ({ bossId, middle }));
+      update({ ...NOTHING, bossHazards });
+
+      if (middles.length === 0) {
+        expect(counts(object)).toEqual({});
+        continue;
+      }
+      expect(boss.stage()).toBe(from);
+      most = Math.max(most, middles.length);
+      expect(counts(object)).toEqual({ [CLOUD]: middles.length });
+      pictures(object, CLOUD).forEach(({ middle, width }, i) => {
+        // Half a unit up, over feet that are as far down on the floor plan.
+        expect(middle[0]).toBeCloseTo(middles[i].x, 5);
+        expect(middle[1]).toBeCloseTo(0.5, 5);
+        expect(middle[2]).toBeCloseTo(middles[i].y + 0.5, 5);
+        expect(width).toBeCloseTo(0.875, 5);
+      });
+    }
+
+    expect(most).toBe(3);
+    expect(counts(object)).toEqual({});
+  },
+);
+
+it("shows what each boss throws in a colour of its own, with room for three of every boss", async () => {
+  const { object, update } = await createEffectLayer(loadImage);
+  const bossIds = [...BOSS_KINDS.keys()];
+
+  update({
+    ...NOTHING,
+    bossHazards: bossIds.flatMap((bossId, row) =>
+      [1, 2, 3].map((x) => ({ bossId, middle: new Vec(x, row) })),
+    ),
+  });
+
+  const shown = tints(object, CLOUD);
+  expect(shown).toHaveLength(12);
+  const colours = bossIds.map((_, i) => [
+    ...new Set(shown.slice(i * 3, i * 3 + 3)),
+  ]);
+  expect(colours.map(({ length }) => length)).toEqual([1, 1, 1, 1]);
+  // White is the colour of a poof.
+  expect(new Set(["ffffff", ...colours.flat()]).size).toBe(5);
 });

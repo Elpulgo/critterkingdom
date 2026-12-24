@@ -12,6 +12,7 @@ import {
   type Object3D,
   PointLight,
   type Scene,
+  Texture,
   Vector3,
   WebGLRenderTarget,
 } from "three";
@@ -22,6 +23,7 @@ import { type GameMap, parseMap } from "../../rules/world/tilemap";
 import { createCharacterModel } from "../models/characterModel";
 import { describeCharacter } from "../models/roster";
 import { DEFAULT_LOOK } from "./biomes";
+import { createEffectLayer } from "./effects";
 import { createMapScene, DRAW_CALL_BUDGET } from "./mapScene";
 
 /**
@@ -133,6 +135,41 @@ it.each([
       scene.add(createCharacterModel(description).object),
     );
 
+    expect(all(scene, Mesh).length).toBeLessThanOrEqual(DRAW_CALL_BUDGET);
+  },
+);
+
+it.each([
+  { name: "glow_cave" },
+  { name: "bramble_thicket" },
+  { name: "shell_grotto" },
+  { name: "tree_roots" },
+])(
+  "draws the $name with the fox, its boss and three things that it threw within the draw call budget",
+  async ({ name }) => {
+    const map = readShippedMap(name);
+    const { scene } = createMapScene(map);
+    const [{ bossId, pos }, ...others] = map.bosses;
+    expect(others).toEqual([]);
+    const effects = await createEffectLayer(async () => new Texture(), map);
+    scene.add(
+      createCharacterModel(describeCharacter("playable", "fox")).object,
+      createCharacterModel(describeCharacter("boss", bossId)).object,
+      effects.object,
+    );
+
+    effects.update({
+      particles: [],
+      clouds: [],
+      spores: [],
+      bossHazards: [1, 2, 3].map((x) => ({
+        bossId,
+        middle: pos.add(new Vec(x, 0)),
+      })),
+      shots: [],
+    });
+
+    // Hidden meshes count too, as if every other effect showed as well.
     expect(all(scene, Mesh).length).toBeLessThanOrEqual(DRAW_CALL_BUDGET);
   },
 );
