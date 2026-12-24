@@ -223,7 +223,7 @@ it("a tap on the worn hat takes it off, and it stays off after a save and load",
 it("a tap on the Stick puts it in use instead of the Sturdy Stick, also after a save and load", () => {
   const store = new MemoryStore();
   const game = openGame(store);
-  // Nothing in the game gives a weapon yet (#138).
+  // As the Grumbling Grub does when it is befriended.
   game.session.inventory().grantWeapon("sturdy_stick");
   game.tick({ askBackpack: true });
   expect(game.marked()).toEqual(["weapon.sturdy_stick"]);
