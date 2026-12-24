@@ -370,7 +370,7 @@ there, because of thick hair or a pointed head, give the description of the char
 `assets/sprites/`. An emote floats above the character and its hat. An effect that belongs
 to a character, such as the sparkle of a rare critter, lies on the ground at its feet.
 [The effects of a fight](../v2/README.md#the-effects-of-a-fight), such as the arc of a
-swing, are half a unit above the ground instead, at the middle of a body.
+swing, are half a unit above the ground instead, as high as the middle of a body.
 
 ### How 3D props are built
 
