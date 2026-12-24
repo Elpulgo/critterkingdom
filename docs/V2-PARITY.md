@@ -21,8 +21,8 @@ character, quest or item of the game has no row under its own heading.
 
 ## Maps
 
-Every map has its ground, props, walls, exits and markers in v2. What is missing is how
-some of them look.
+Every map can be opened and walked in v2. A row that names a task misses some of its look,
+or the rooms that lock.
 
 | Map | v1 | v2 now | How it is checked | Checked on the tablet |
 |---|---|---|---|---|
@@ -30,10 +30,10 @@ some of them look.
 | `house` | A bed, a table, a shelf, a rug and four places for stickers on the wall | missing: task 2, task 3, task 5, task 7 (the furniture is invisible, but the bed works) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `meadow` | The Beaver Woodcutter, five enemies, a pond, and the closed ways to the glow cave and the woods | missing: task 7 (it looks like the village) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts`, `tools/content/meadowGates.test.ts` |  |
 | `woods` | The snippers, two thistle beasts, a bramble, shallow water and wild critters | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `bramble_thicket` | Four rooms, a block puzzle, a checkpoint and the way to the Bristlecone | missing: task 7, task 8, task 9 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `bramble_thicket` | Four rooms, a block puzzle, a checkpoint and the Bristlecone | missing: task 7, task 8, task 9 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `pebble_beach` | A sign, wild critters of the beach and the way to the shell grotto | missing: task 2, task 5, task 7 (the sand is drawn as grass, and the sign and the rocks are invisible) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `shell_grotto` | Dark. Four rooms, a step tile puzzle, a checkpoint and the way to the Cranky Crab | missing: task 3, task 7, task 8, task 9 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `tree_roots` | Four rooms, a block puzzle, a key door, a checkpoint and the way to Queen Grumblebee | missing: task 3, task 7 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `shell_grotto` | Dark. Four rooms, a step tile puzzle, a checkpoint and the Cranky Crab | missing: task 3, task 7, task 8, task 9 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `tree_roots` | Four rooms, a block puzzle, a key door, a checkpoint and Queen Grumblebee | missing: task 3, task 7 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `glow_cave` | Dark. Five rooms, a block, a heart in a pot, a checkpoint and the Grumbling Grub | missing: task 3, task 7, task 8, task 9 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `grubroom` | A room with only the Grumbling Grub, for trying the fight | missing: task 3, task 7 | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
 | `bristleconeroom` | A room with only the Bristlecone, for trying the fight | missing: task 3, task 7 | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
@@ -81,7 +81,7 @@ some of them look.
 | `big_petal` | Makes room for one petal more. From the Cranky Crab and Queen Grumblebee | works | `src/app/fightPlay.test.ts` |  |
 | `snippers` | Cut brambles, and are not used up. They lie in the woods | works | `src/app/actors.test.ts` |  |
 | `splash_boots` | Open shallow water. From the Bristlecone | works | `src/app/actors.test.ts`, `src/app/fightPlay.test.ts` |  |
-| `lantern` | Opens the glow cave, but nothing in the game gives it | works, and nothing gives it here either | `tools/content/meadowGates.test.ts` |  |
+| `lantern` | Opens the glow cave, but nothing in the game gives it | works. Nothing gives it here either | `tools/content/meadowGates.test.ts` |  |
 
 ## Weapons
 
@@ -229,7 +229,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 
 | What | v1 | v2 now | How it is checked | Checked on the tablet |
 |---|---|---|---|---|
-| Items | What the critter carries, with a count | works | `src/app/backpack.test.ts`, `src/ui/backpackView.test.ts` |  |
+| Items | No page shows them, only the hats | works. v2 shows everything that the critter carries, with a count | `src/app/backpack.test.ts`, `src/ui/backpackView.test.ts` |  |
 | The quest page | A row for each quest that was started, also a finished one, with a check on each step done | differs (accepted). There is no quest page. The tracker on the screen shows the next step of each quest under way, and finished quests are not listed anywhere | `src/rules/ui/tracker.test.ts` |  |
 | The hats page | A page of its own for choosing a hat | differs (accepted). The hats are among the other things in the backpack, and a tap puts one on or takes it off | `src/app/backpack.test.ts` |  |
 | The Sticker Book | A page with every wild critter, where a companion is chosen | works | `src/ui/stickerBookView.test.ts`, `src/app/stickerBook.test.ts` |  |
@@ -265,7 +265,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | The helper arrow | On for Little Explorer and off for Explorer. `?arrow=` wins over both | works | `src/app/preset.test.ts`, `src/app/guideArrow.test.ts` |  |
 | The arrow to another map | Points at the way out when the goal is on another map | missing: task 14 (the arrow is hidden then) | by hand |  |
 | Tap to walk | Little Explorer always starts with tapping, not the touch pad | works | `src/app/preset.test.ts`, `src/rules/preset/preset.test.ts` |  |
-| Hints | More for Little Explorer, but nothing reads this yet | works, and nothing reads it here either | `src/rules/preset/preset.test.ts` |  |
+| Hints | More for Little Explorer, but nothing reads this yet | works. Nothing reads it here either | `src/rules/preset/preset.test.ts` |  |
 
 ## Saving
 
@@ -298,7 +298,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | A wrong flower | The same order is shown again, as often as it takes | works | `src/rules/minigame/bounceRound.test.ts` |  |
 | Leaving Follow the Bounce | Esc, Tab, Start or Y leaves, and nothing changes | works | `src/rules/minigame/bounceRound.test.ts`, `src/app/befriend.test.ts` |  |
 | Winning again | Gives hearts only, and counts for a quest | works | `src/app/befriend.test.ts` |  |
-| The world waits | Everything stands still behind a mini-game | missing: no task. Only the fight waits. Villagers and wild critters walk on | by hand |  |
+| The world waits | Everything stands still behind a mini-game, and behind the backpack too | missing: no task. Only the fight waits. Villagers and wild critters walk on | by hand |  |
 | The companion follows | One befriended critter walks behind the player's | works | `src/app/companion.test.ts`, `src/rules/entity/follower.test.ts` |  |
 | The companion in a fight | Nips the nearest enemy and cheers a win | missing: task 12 | by hand |  |
 | The companion in the dark | A firefly lights up a dark map | missing: task 13 (it does open the way into the glow cave) | by hand |  |
