@@ -1,11 +1,14 @@
 # Critter Kingdom: Project Plan
 
-Status: draft v0.4, 2026-11-27. Changes since v0.3: the art is smooth instead
-of pixel art, after comparing the two with the same placeholder art. Sections
-0, 4, 5, 6, 7 and 8 follow from that, and section 9 says why. v0.3 marked M0
-as implemented and made sections 4.2 to 4.5, 6.6 and Appendix B describe the
-code as built; the tablet playtest and the first deploy are still open. v0.2
-added real-time fights (section 2.7) and milestone M5.
+Status: draft v0.5, 2026-12-24. Changes since v0.4: the move to
+[v2](../v2/README.md), a 3D rebuild for the browser, is recorded in sections 0,
+4.1 and 9. Sections 1 to 8 and the appendices are still the plan of v1. v0.4,
+of 2026-11-27, made the art smooth instead of pixel art, after comparing the
+two with the same placeholder art. Sections 0, 4, 5, 6, 7 and 8 follow from
+that, and section 9 says why. v0.3 marked M0 as implemented and made sections
+4.2 to 4.5, 6.6 and Appendix B describe the code as built; the tablet playtest
+and the first deploy are still open. v0.2 added real-time fights (section 2.7)
+and milestone M5.
 
 How to use it: each milestone in section 5 is meant to become its own spec and
 branch. Tick the boxes as work lands. When a decision changes, update the
@@ -18,9 +21,14 @@ play a small critter (a fox, bunny, hedgehog, horse, pony, doll or little
 monster) in a kingdom of talking animals.
 You explore a storybook world, chat with villagers, take on small quests,
 befriend wild critters and collect them in a sticker book, bonk grumpy critters
-with your stick, and solve gentle puzzles in tiny dungeons. It is written in Go
-with Ebitengine, compiled to WebAssembly and played in the browser on a tablet
-or laptop. No accounts, no ads, no purchases, no chat with strangers.
+with your stick, and solve gentle puzzles in tiny dungeons. The first version,
+v1, is the one this plan describes. It is written in Go with Ebitengine,
+compiled to WebAssembly and played in the browser on a tablet or laptop. No
+accounts, no ads, no purchases, no chat with strangers.
+
+[v2](../v2/README.md) is the 3D rebuild of the game, in TypeScript with
+three.js and for the browser only. It grows beside v1 in `v2/`, and
+[section 9](#9-decision-log) says why.
 
 ## 1. Vision
 
@@ -433,6 +441,9 @@ near. Touch targets are at least 64 CSS pixels (about 1 cm on a tablet).
 ## 4. Technical plan
 
 ### 4.1 Engine choice: Ebitengine compiled to WebAssembly
+
+This choice holds for v1 only. v2 is built with TypeScript and three.js, and
+the [decision log in section 9](#9-decision-log) says why.
 
 Ebitengine is the mature 2D game library for Go. One codebase gives you a
 browser build (WASM) plus Windows, macOS and Linux, and later Android and iOS
@@ -1243,6 +1254,9 @@ a legitimate shortcut.
 | 2026-11-30 | A quest's first step may be a collect step with `"count_held": true`: on accept it counts the items already held, capped at its count, and moves on when that fills it. Only "The Sleepy Tree" uses it, for Glow Seeds | Count only pickups made while the step is current, as every other collect step does; hand out the Grub's seed only once the quest is active | The Grub gives its Glow Seed once, guarded by its sticker, and a child may beat the cave before talking to Mayor Owl. Without counting held seeds, that seed could never count and the main quest could never be finished. The inventory is read once, at the accept, and an `ItemCollected` only counts while the quest is active, so no seed counts twice. Other collect steps keep counting only new pickups, so berries picked earlier do not finish Berry Pie on the spot |
 | 2026-11-29 | Cut brambles stay cut; shallow water opens while the boots are carried | Brambles grow back on every visit; water that closes again when the boots are not carried | What opens the way stays open, as with key doors, and the save keeps the cut brambles. The Splash Boots are a key item that is never used up, so the water needs no saved state: it opens whenever the boots are carried, also on the tick they are picked up, and never closes on a critter standing in it |
 | 2026-12-04 | The browser bundle fetches its art, audio, maps, data and fonts as `assets.pack`, an uncompressed zip mounted at start under the `packassets` build tag; PNGs are reduced to 256 colours and music is encoded at `-q:a 0` | Keep everything embedded; fetch each file on its own; lower the export density to 4 px per world pixel | Media inside the module was held twice in memory and made `main.wasm` 3.7 MB bigger; one fetched file keeps loading to one request and needs no async loading in the game loop. The colour and music cuts take about 2.2 MB off the gzipped download without changing size, shape, transparency or sample rate, where a lower density would soften the art on an iPad (section 4.4) |
+| 2026-12-22 | v2: a 3D rebuild in TypeScript with three.js, for the browser only, in [`v2/`](../v2/README.md) beside v1 | Staying on Go and Ebitengine | Section 4.1's reasons no longer apply. It chose Ebitengine as a 2D game library, and v2 is a 3D game. It also chose one language and one codebase for web and desktop, and v2 is for the browser only: an app to install on tablets (a PWA), with no native desktop or `ebitenmobile` builds. How v2 differs: TypeScript compiled to plain JavaScript, with no Go and no WASM; plain files with a hash in their names instead of v1's single `assets.pack`; and a UI in HTML and CSS. The approach is a 2.5D world first, with v2 growing next to v1, which stays playable until v2 can replace it (#120) |
+| 2026-12-23 | "Go" after the v2 slice: the rest of the game is ported to v2, and v1 is frozen for new features and only gets bug fixes | "No-go"; a change of course | Decided on the look of the slice, before its numbers were measured. The freeze keeps the two games from drifting apart. See [V2-SLICE.md](V2-SLICE.md#the-decision) |
+| 2026-12-23 | v2's characters are 3D models, built from primitives in code | Flat sprites; models made in Blender | 3D was confirmed on 2026-12-22 (#133), and building the models in code was chosen after comparing the fox on the tablet. They get the same look as the props and are built with the same tools, with no Blender, no export and no texture to convert. See [ART-DIRECTION.md](ART-DIRECTION.md#the-decision) |
 
 ## Appendix A: data format sketches
 

@@ -19,12 +19,14 @@ is made in Blender, which was the alternative. The other reasons:
 - It needs no Blender, no export and no texture to convert.
 - The fox made this way moves like the sprite did.
 
-**A human has checked the game with these models on the tablet, and it holds 60 FPS.**
+**A human has checked the game on the tablet with the fox and the villagers as such models,
+and it holds 60 FPS.** No check with the characters that came in later is recorded yet.
 
 All 41 characters now exist as such models, and v2 draws no character as a sprite. The
-game shows [the 12 playable critters and the villagers](../v2/README.md#characters) so
-far; the others come in with the parts of the game that need them. The art bible tells
-[how they are built](ART-BIBLE.md#how-3d-characters-are-built).
+[game shows](../v2/README.md#characters) the 12 playable critters, the villagers, the
+enemies and the wild critters, of which one can follow the player's critter as its
+companion. The bosses come in with the part of the game that needs them. The art bible
+tells [how they are built](ART-BIBLE.md#how-3d-characters-are-built).
 
 ## The two foxes
 
@@ -183,5 +185,6 @@ its face does not show.
 
 ## What is left to do
 
-Nothing. The way is chosen, and the game with its models has been checked on the tablet.
-The hours that each style took were not written down, and the choice was made without them.
+Nothing for the choice itself. The way is chosen, and the game has been checked on the
+tablet with the fox and the villagers as models. The hours that each style took were not
+written down, and the choice was made without them.
