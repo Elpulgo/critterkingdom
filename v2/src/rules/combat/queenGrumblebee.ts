@@ -1,4 +1,6 @@
-import { Rect, Vec } from "../geom/geom";
+import { Vec } from "../geom/geom";
+import { bossBox, still } from "./bossScript";
+import type { BossAction, BossScript } from "./bossScript";
 import { hurtBox } from "./boxes";
 import type { Preset } from "./enemies";
 import { reached } from "./health";
@@ -79,22 +81,13 @@ const REST_SECONDS = 3;
 export type QueenStage =
   "idle" | "fly_wind_up" | "fly" | "spit_wind_up" | "spit" | "rest";
 
-/** What the Queen does during one step. */
-export interface QueenAction {
-  readonly stage: QueenStage;
-  /** How far the Queen wants to move in this step; only a pass moves her. */
-  readonly move: Vec;
-  /** The boxes that hurt the critter in this step. */
-  readonly hazards: readonly Rect[];
-}
-
 /**
  * The Queen Grumblebee's phase script, with v1's stages and times.
  *
  * Unlike the Crab's scuttle, a pass may go in any direction. So her room must
  * have no doorway within NOTICE_RANGE of where she starts, as with the Grub.
  */
-export class QueenScript {
+export class QueenScript implements BossScript {
   private readonly clock: Clock;
   private readonly flySpeed: number;
   private readonly blobs: SpitKind;
@@ -131,7 +124,7 @@ export class QueenScript {
    * while she flies. The step in which a pass ends is still a pass. Each blob is
    * aimed at the critter in the step that launches it.
    */
-  step(self: Vec, target: Vec): QueenAction {
+  step(self: Vec, target: Vec): BossAction<QueenStage> {
     const now = this.clock();
     for (;;) {
       switch (this.stage) {
@@ -186,7 +179,7 @@ export class QueenScript {
    * pass stops there and the wind-up of the spit starts now; when that step
    * ended the pass already, the wind-up keeps its start.
    */
-  blocked(): QueenAction {
+  blocked(): BossAction<QueenStage> {
     if (this.stage === "fly") {
       this.enter("spit_wind_up", this.clock());
     }
@@ -208,7 +201,7 @@ export class QueenScript {
     }
   }
 
-  private fly(self: Vec, now: number): QueenAction {
+  private fly(self: Vec, now: number): BossAction<QueenStage> {
     const end = this.start + FLY_MAX_SECONDS;
     const ended = reached(now, end);
     const total = this.flown(ended ? FLY_MAX_SECONDS : now - this.start);
@@ -217,7 +210,11 @@ export class QueenScript {
     if (ended) {
       this.enter("spit_wind_up", end);
     }
-    return { stage: "fly", move, hazards: [hurtBox(queenBox(self))] };
+    return {
+      stage: "fly",
+      move,
+      hazards: [hurtBox(bossBox(self, QUEEN_SIZE))],
+    };
   }
 
   /** How far a pass has come from where it began after seconds of flight. */
@@ -229,7 +226,7 @@ export class QueenScript {
     return dir.scale(this.flySpeed * seconds).add(side.scale(sway));
   }
 
-  private spit(self: Vec, target: Vec, now: number): QueenAction {
+  private spit(self: Vec, target: Vec, now: number): BossAction<QueenStage> {
     const middle = self.sub(new Vec(0, QUEEN_SIZE / 2));
     while (this.launched.length < BLOBS) {
       const launch = this.start + this.launched.length * BLOB_EVERY_SECONDS;
@@ -256,17 +253,4 @@ export class QueenScript {
       this.launched = [];
     }
   }
-}
-
-/** The action of a Queen that stays in place and hurts nothing. */
-function still(stage: QueenStage): QueenAction {
-  return { stage, move: new Vec(0, 0), hazards: [] };
-}
-
-/** The sprite box of a Queen at pos: the middle of its bottom edge is pos. */
-function queenBox(pos: Vec): Rect {
-  return new Rect(
-    new Vec(pos.x - QUEEN_SIZE / 2, pos.y - QUEEN_SIZE),
-    new Vec(pos.x + QUEEN_SIZE / 2, pos.y),
-  );
 }

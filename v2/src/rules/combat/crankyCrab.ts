@@ -1,4 +1,6 @@
-import { Rect, Vec } from "../geom/geom";
+import { Vec } from "../geom/geom";
+import { bossBox, still } from "./bossScript";
+import type { BossAction, BossScript } from "./bossScript";
 import { hurtBox } from "./boxes";
 import type { Preset } from "./enemies";
 import { reached } from "./health";
@@ -79,25 +81,13 @@ export type CrabStage =
   | "bubble_spit"
   | "tired";
 
-/** What the Crab does during one step. */
-export interface CrabAction {
-  readonly stage: CrabStage;
-  /**
-   * How far the Crab wants to move in this step. Only a scuttle moves it, and
-   * only along x.
-   */
-  readonly move: Vec;
-  /** The boxes that hurt the critter in this step. */
-  readonly hazards: readonly Rect[];
-}
-
 /**
  * The Cranky Crab's phase script, with v1's stages and times.
  *
  * Unlike the Grub's roll, a scuttle never changes y. So a Crab that stands off
  * the row of every doorway cannot leave its room, however far a scuttle goes.
  */
-export class CrabScript {
+export class CrabScript implements BossScript {
   private readonly clock: Clock;
   private readonly scuttleSpeed: number;
   private readonly bubbles: SpitKind;
@@ -134,13 +124,13 @@ export class CrabScript {
    * scuttle ends is still a scuttle. Each bubble is aimed at the critter in the
    * step that launches it.
    */
-  step(self: Vec, target: Vec): CrabAction {
+  step(self: Vec, target: Vec): BossAction<CrabStage> {
     const now = this.clock();
     for (;;) {
       switch (this.stage) {
         case "idle":
           if (target.sub(self).len() > NOTICE_RANGE) {
-            return rest("idle");
+            return still("idle");
           }
           this.enter("scuttle_wind_up", now);
           break;
@@ -148,7 +138,7 @@ export class CrabScript {
           this.dir ??= scuttleDir(self, target);
           const end = this.start + SCUTTLE_WIND_UP_SECONDS;
           if (!reached(now, end)) {
-            return rest("scuttle_wind_up");
+            return still("scuttle_wind_up");
           }
           this.enter("scuttle", end);
           break;
@@ -158,7 +148,7 @@ export class CrabScript {
         case "bubble_wind_up": {
           const end = this.start + BUBBLE_WIND_UP_SECONDS;
           if (!reached(now, end)) {
-            return rest("bubble_wind_up");
+            return still("bubble_wind_up");
           }
           this.enter("bubble_spit", end);
           break;
@@ -174,7 +164,7 @@ export class CrabScript {
         case "tired": {
           const end = this.start + TIRED_SECONDS;
           if (!reached(now, end)) {
-            return rest("tired");
+            return still("tired");
           }
           this.enter("scuttle_wind_up", end);
           break;
@@ -189,11 +179,11 @@ export class CrabScript {
    * scuttle stops there and the wind-up of the spit starts now; when that step
    * ended the scuttle already, the wind-up keeps its start.
    */
-  blocked(): CrabAction {
+  blocked(): BossAction<CrabStage> {
     if (this.stage === "scuttle") {
       this.enter("bubble_wind_up", this.clock());
     }
-    return rest(this.stage);
+    return still(this.stage);
   }
 
   /** Whether the Crab can be hit now: only while it is tired. */
@@ -211,7 +201,7 @@ export class CrabScript {
     }
   }
 
-  private scuttle(self: Vec, now: number): CrabAction {
+  private scuttle(self: Vec, now: number): BossAction<CrabStage> {
     const end = this.start + SCUTTLE_MAX_SECONDS;
     const ended = reached(now, end);
     const total =
@@ -221,10 +211,14 @@ export class CrabScript {
     if (ended) {
       this.enter("bubble_wind_up", end);
     }
-    return { stage: "scuttle", move, hazards: [hurtBox(crabBox(self))] };
+    return {
+      stage: "scuttle",
+      move,
+      hazards: [hurtBox(bossBox(self, CRAB_SIZE))],
+    };
   }
 
-  private spit(self: Vec, target: Vec, now: number): CrabAction {
+  private spit(self: Vec, target: Vec, now: number): BossAction<CrabStage> {
     const middle = self.sub(new Vec(0, CRAB_SIZE / 2));
     while (this.launched.length < BUBBLES) {
       const launch = this.start + this.launched.length * BUBBLE_EVERY_SECONDS;
@@ -234,7 +228,7 @@ export class CrabScript {
       this.launched.push(launchSpit(launch, middle, target));
     }
     return {
-      ...rest("bubble_spit"),
+      ...still("bubble_spit"),
       hazards: spitHazards(this.launched, now, this.bubbles),
     };
   }
@@ -259,17 +253,4 @@ export class CrabScript {
  */
 function scuttleDir(self: Vec, target: Vec): Vec {
   return new Vec(target.x < self.x ? -1 : 1, 0);
-}
-
-/** The action of a Crab that stands still and hurts nothing. */
-function rest(stage: CrabStage): CrabAction {
-  return { stage, move: new Vec(0, 0), hazards: [] };
-}
-
-/** The sprite box of a Crab at pos: the middle of its bottom edge is pos. */
-function crabBox(pos: Vec): Rect {
-  return new Rect(
-    new Vec(pos.x - CRAB_SIZE / 2, pos.y - CRAB_SIZE),
-    new Vec(pos.x + CRAB_SIZE / 2, pos.y),
-  );
 }

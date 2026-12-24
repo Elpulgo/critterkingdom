@@ -1,4 +1,6 @@
-import { Rect, Vec } from "../geom/geom";
+import { Vec } from "../geom/geom";
+import { bossBox, still } from "./bossScript";
+import type { BossAction, BossScript } from "./bossScript";
 import { hurtBox } from "./boxes";
 import type { Preset } from "./enemies";
 import { reached } from "./health";
@@ -79,17 +81,8 @@ const SULK_SECONDS = 3;
 export type GrubStage =
   "idle" | "roll_wind_up" | "roll" | "spit_wind_up" | "spit" | "sulk";
 
-/** What the Grub does during one step. */
-export interface GrubAction {
-  readonly stage: GrubStage;
-  /** How far the Grub wants to move in this step; only a roll moves it. */
-  readonly move: Vec;
-  /** The boxes that hurt the critter in this step. */
-  readonly hazards: readonly Rect[];
-}
-
 /** The Grumbling Grub's phase script, with v1's stages and times. */
-export class GrubScript {
+export class GrubScript implements BossScript {
   private readonly clock: Clock;
   private readonly rollSpeed: number;
   private readonly blobs: SpitKind;
@@ -126,13 +119,13 @@ export class GrubScript {
    * is still a roll. Each blob is aimed at the critter in the step that
    * launches it.
    */
-  step(self: Vec, target: Vec): GrubAction {
+  step(self: Vec, target: Vec): BossAction<GrubStage> {
     const now = this.clock();
     for (;;) {
       switch (this.stage) {
         case "idle":
           if (target.sub(self).len() > NOTICE_RANGE) {
-            return rest("idle");
+            return still("idle");
           }
           this.enter("roll_wind_up", now);
           break;
@@ -140,7 +133,7 @@ export class GrubScript {
           this.dir ??= target.sub(self).normalized();
           const end = this.start + ROLL_WIND_UP_SECONDS;
           if (!reached(now, end)) {
-            return rest("roll_wind_up");
+            return still("roll_wind_up");
           }
           this.enter("roll", end);
           break;
@@ -150,7 +143,7 @@ export class GrubScript {
         case "spit_wind_up": {
           const end = this.start + SPIT_WIND_UP_SECONDS;
           if (!reached(now, end)) {
-            return rest("spit_wind_up");
+            return still("spit_wind_up");
           }
           this.enter("spit", end);
           break;
@@ -166,7 +159,7 @@ export class GrubScript {
         case "sulk": {
           const end = this.start + SULK_SECONDS;
           if (!reached(now, end)) {
-            return rest("sulk");
+            return still("sulk");
           }
           this.enter("roll_wind_up", end);
           break;
@@ -181,11 +174,11 @@ export class GrubScript {
    * roll stops there and the wind-up of the spit starts now; when that step
    * ended the roll already, the wind-up keeps its start.
    */
-  blocked(): GrubAction {
+  blocked(): BossAction<GrubStage> {
     if (this.stage === "roll") {
       this.enter("spit_wind_up", this.clock());
     }
-    return rest(this.stage);
+    return still(this.stage);
   }
 
   /** Whether the Grub can be hit now: only while it sulks. */
@@ -203,7 +196,7 @@ export class GrubScript {
     }
   }
 
-  private roll(self: Vec, now: number): GrubAction {
+  private roll(self: Vec, now: number): BossAction<GrubStage> {
     const end = this.start + ROLL_MAX_SECONDS;
     const ended = reached(now, end);
     const total =
@@ -213,10 +206,14 @@ export class GrubScript {
     if (ended) {
       this.enter("spit_wind_up", end);
     }
-    return { stage: "roll", move, hazards: [hurtBox(grubBox(self))] };
+    return {
+      stage: "roll",
+      move,
+      hazards: [hurtBox(bossBox(self, GRUB_SIZE))],
+    };
   }
 
-  private spit(self: Vec, target: Vec, now: number): GrubAction {
+  private spit(self: Vec, target: Vec, now: number): BossAction<GrubStage> {
     const mouth = self.sub(new Vec(0, GRUB_SIZE / 2));
     while (this.launched.length < BLOBS) {
       const launch = this.start + this.launched.length * BLOB_EVERY_SECONDS;
@@ -226,7 +223,7 @@ export class GrubScript {
       this.launched.push(launchSpit(launch, mouth, target));
     }
     return {
-      ...rest("spit"),
+      ...still("spit"),
       hazards: spitHazards(this.launched, now, this.blobs),
     };
   }
@@ -243,17 +240,4 @@ export class GrubScript {
       this.launched = [];
     }
   }
-}
-
-/** The action of a Grub that stands still and hurts nothing. */
-function rest(stage: GrubStage): GrubAction {
-  return { stage, move: new Vec(0, 0), hazards: [] };
-}
-
-/** The sprite box of a Grub at pos: the middle of its bottom edge is pos. */
-function grubBox(pos: Vec): Rect {
-  return new Rect(
-    new Vec(pos.x - GRUB_SIZE / 2, pos.y - GRUB_SIZE),
-    new Vec(pos.x + GRUB_SIZE / 2, pos.y),
-  );
 }

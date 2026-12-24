@@ -1,4 +1,6 @@
-import { Rect, Vec } from "../geom/geom";
+import { Vec } from "../geom/geom";
+import { bossBox, still } from "./bossScript";
+import type { BossAction, BossScript } from "./bossScript";
 import { hurtBox } from "./boxes";
 import type { Preset } from "./enemies";
 import { reached } from "./health";
@@ -70,17 +72,8 @@ const DIZZY_SECONDS = 3;
 export type BristleconeStage =
   "idle" | "roll_wind_up" | "roll" | "shed" | "dizzy";
 
-/** What the Bristlecone does during one step. */
-export interface BristleconeAction {
-  readonly stage: BristleconeStage;
-  /** How far the Bristlecone wants to move in this step; only a roll moves it. */
-  readonly move: Vec;
-  /** The boxes that hurt the critter in this step. */
-  readonly hazards: readonly Rect[];
-}
-
 /** The Bristlecone's phase script, with v1's stages and times. */
-export class BristleconeScript {
+export class BristleconeScript implements BossScript {
   private readonly clock: Clock;
   private readonly rollSpeed: number;
   private readonly pinecones: SpitKind;
@@ -117,13 +110,13 @@ export class BristleconeScript {
    * is still a roll. A shed throws all its pinecones at once, from where the
    * Bristlecone stands in the first step of the shed.
    */
-  step(self: Vec, target: Vec): BristleconeAction {
+  step(self: Vec, target: Vec): BossAction<BristleconeStage> {
     const now = this.clock();
     for (;;) {
       switch (this.stage) {
         case "idle":
           if (target.sub(self).len() > NOTICE_RANGE) {
-            return rest("idle");
+            return still("idle");
           }
           this.enter("roll_wind_up", now);
           break;
@@ -131,7 +124,7 @@ export class BristleconeScript {
           this.dir ??= target.sub(self).normalized();
           const end = this.start + ROLL_WIND_UP_SECONDS;
           if (!reached(now, end)) {
-            return rest("roll_wind_up");
+            return still("roll_wind_up");
           }
           this.enter("roll", end);
           break;
@@ -149,7 +142,7 @@ export class BristleconeScript {
         case "dizzy": {
           const end = this.start + DIZZY_SECONDS;
           if (!reached(now, end)) {
-            return rest("dizzy");
+            return still("dizzy");
           }
           this.enter("roll_wind_up", end);
           break;
@@ -165,11 +158,11 @@ export class BristleconeScript {
    * roll already, the shed keeps its start. The pinecones come with the next
    * step.
    */
-  blocked(): BristleconeAction {
+  blocked(): BossAction<BristleconeStage> {
     if (this.stage === "roll") {
       this.enter("shed", this.clock());
     }
-    return rest(this.stage);
+    return still(this.stage);
   }
 
   /** Whether the Bristlecone can be hit now: only while it is dizzy. */
@@ -187,7 +180,7 @@ export class BristleconeScript {
     }
   }
 
-  private roll(self: Vec, now: number): BristleconeAction {
+  private roll(self: Vec, now: number): BossAction<BristleconeStage> {
     const end = this.start + ROLL_MAX_SECONDS;
     const ended = reached(now, end);
     const total =
@@ -197,13 +190,17 @@ export class BristleconeScript {
     if (ended) {
       this.enter("shed", end);
     }
-    return { stage: "roll", move, hazards: [hurtBox(bristleconeBox(self))] };
+    return {
+      stage: "roll",
+      move,
+      hazards: [hurtBox(bossBox(self, BRISTLECONE_SIZE))],
+    };
   }
 
-  private shed(self: Vec, now: number): BristleconeAction {
+  private shed(self: Vec, now: number): BossAction<BristleconeStage> {
     this.thrown ??= shedPinecones(this.start, self, this.dir ?? new Vec(0, 0));
     return {
-      ...rest("shed"),
+      ...still("shed"),
       hazards: spitHazards(this.thrown, now, this.pinecones),
     };
   }
@@ -238,17 +235,4 @@ function shedPinecones(
     const angle = back + PINECONE_SPREAD * (i / (PINECONES - 1) - 0.5);
     return { launch, from, dir: new Vec(Math.cos(angle), Math.sin(angle)) };
   });
-}
-
-/** The action of a Bristlecone that stands still and hurts nothing. */
-function rest(stage: BristleconeStage): BristleconeAction {
-  return { stage, move: new Vec(0, 0), hazards: [] };
-}
-
-/** The sprite box of a Bristlecone at pos: the middle of its bottom edge is pos. */
-function bristleconeBox(pos: Vec): Rect {
-  return new Rect(
-    new Vec(pos.x - BRISTLECONE_SIZE / 2, pos.y - BRISTLECONE_SIZE),
-    new Vec(pos.x + BRISTLECONE_SIZE / 2, pos.y),
-  );
 }
