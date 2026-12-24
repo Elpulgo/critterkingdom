@@ -24,7 +24,7 @@ import { loadStage } from "./stage";
 
 const repoFolder = join(fileURLToPath(import.meta.url), "../../../..");
 
-/** Loads the real assets, whose files are read by read. */
+/** A loader of the real assets, which gets the content of each file from read. */
 const createLoader = (read: (file: string) => Promise<BodyInit>) =>
   createAssetLoader<Texture, unknown>({
     manifest: buildManifest(collectAssets(join(repoFolder, "assets")), {
