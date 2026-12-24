@@ -190,8 +190,10 @@ entry with `en` and `sv`. No art is needed.
 
 1. Make the map in [Tiled](https://www.mapeditor.org/) with the tilesets in
    `assets-src/tiles/` and save it as JSON to `assets/maps/<name>.tmj`. Every
-   `maps/*.tmj` is a map; nothing else lists it. Section 6.4 of [PLAN.md](PLAN.md) lists the
-   layers (`ground`, `decor`, `props`, `above`, `collision`, `objects`).
+   `maps/*.tmj` is a map, and both games find it by themselves, but a test of v2
+   needs [its name in a list](#the-v2-lists-a-new-map-touches). Section 6.4 of
+   [PLAN.md](PLAN.md) lists the layers (`ground`, `decor`, `props`, `above`,
+   `collision`, `objects`).
 2. Map properties, all optional: `music` (a loop in `assets/audio/music/`
    without `.ogg`, such as `meadow`), `biome` and `dark` (bool).
 3. Objects in the `objects` layer: at least one `player_spawn`, `warp`s with
@@ -209,6 +211,102 @@ existing map and spawn and can be walked to, that spawns, villagers,
 enemies, items and pots stand on open ground, that every wall slot hangs
 above open ground that can be walked to, and that the music is a shipped
 loop.
+
+### What v2 shows of a map
+
+v1 and v2 read the same map file. v1 draws its tiles and prop images; v2 builds
+a 3D world from the types of the tiles and props:
+
+| Layer | What v2 makes of it |
+|---|---|
+| `ground` | Flat ground in one colour for each cell: light tan for the tile types `path`, `roof`, `wall` and `door`, blue for types that start with `water_`, and green for every other type, also `sand` and `floor`. A cell without a tile is a hole. `roof`, `wall` and `door` tiles that touch become one house if a `roof` is among them |
+| `decor` | A model for each `tree`, `tuft` and `flower` tile. Other tiles are left out without a warning |
+| `props` | A model for each prop, chosen by its `model` property, else by its kind (the type of its tile or object), else by its `sprite_before`. A prop without a model is left out, and the browser's console names it |
+| `above` | Nothing: the tree models have their own tops |
+| `collision` | Not drawn; it blocks the way as in v1 |
+| `objects` | The villagers, enemies, items, puzzle pieces and gates, and the wild critters of the `spawn_zone`s. Bosses, room doors, wall slots and the sunflower of a `checkpoint` are not shown yet |
+
+[Props](../v2/README.md#props) in v2's README lists which kinds have a model.
+The `bed`, `rug`, `shelf`, `table` and `sign` have none yet, so the house looks
+empty in v2. Giving a prop a model is code (see
+[What still needs code](#what-still-needs-code)).
+
+### Map properties for 3D
+
+These custom properties change only how v2 shows a map. All are optional, and v1
+ignores them:
+
+| Property | Type | Default | Set it on | Meaning |
+|---|---|---|---|---|
+| `height` | number | 0 | A tile of a tileset, or a `height_area` object | How far the ground is raised, in tiles: 1 is as high as a tile is wide |
+| `rotation` | number | 0 | An object in the `props` layer | The turn in degrees, clockwise seen from above |
+| `scale` | number above 0 | 1 | An object in the `props` layer | How many times its usual size the prop is |
+| `model` | string | empty: the prop's kind decides | An object in the `props` layer | The model to show: `tree`, `big_tree`, `bush`, `rock`, `fence`, `house`, `tuft`, `flower` or `pot` |
+
+- Add each one in Tiled under Custom Properties, with exactly this name. v2 does
+  not read Tiled's own Rotation field, so turning a prop with the mouse does
+  nothing there.
+- `height` on a tile raises every cell of the map that has the tile, in any tile
+  layer. The maps have their tilesets embedded, so it counts only for the map
+  whose copy of the tile has it.
+- A `height_area` is a rectangle of that type in the `objects` layer, with a
+  `height`. It raises every cell it overlaps, also one it covers only partly.
+  Where several heights meet on a cell, the largest counts.
+- A height does not block the way: the critter walks straight up a cliff. Make
+  the cells that should stop it solid in the `collision` layer.
+- The models of `decor` tiles cannot be turned or scaled. Use a prop for that.
+- A value of the wrong type, a `scale` of 0 or less, and a `height_area` without
+  a size or a `height` stop the map from loading in v2, and `npm test` fails. A
+  `model` that does not exist only leaves the prop out, with a warning in the
+  console.
+
+[Maps](../v2/README.md#maps) in v2's README describes the same properties from the
+side of the code. Change both tables together.
+
+### The v2 lists a new map touches
+
+- **The list of names** in the test "all parse" in
+  `v2/tools/content/shippedMaps.test.ts`. Add the map's name, in alphabetical
+  order; until then v2's `npm test` fails.
+- **The test "turn, scale and raise nothing, and leave the model of every prop to
+  its kind"** in the same file. It expects that no map sets a property of the table
+  above, so it must change with the first map that sets one.
+- **The biome looks**, `LOOKS` in `v2/src/render/world/biomes.ts`: the light, the
+  fog and the sky of each `biome`. Only `village` and `woods` have an entry; any
+  other biome looks like the village, so a new entry is optional. A map with `dark`
+  set gets the dark look, whatever its biome. Every map looks different at night,
+  except dark maps and those with the biome `house`.
+
+A new map also changes the map it is reached from. A new `player_spawn` or a new
+solid cell in the village fails tests until you refresh `v2_village.json`, as
+[Maps](../v2/README.md#maps) in v2's README says. A new prop, or a new `tree`,
+`tuft` or `flower` tile, in the village or the woods changes the counts in
+`v2/src/render/world/propPlacement.test.ts` and
+`v2/src/render/world/mapScene.test.ts`.
+
+### Previewing a map in v2
+
+1. Start v2 from the `v2/` folder, after one `npm install`:
+
+   ```sh
+   npm run dev
+   ```
+
+2. Open the address it prints with `?map=<name>` at the end, for example
+   `/?map=woods`, and press the start button. The fox starts on the map's first
+   `player_spawn`.
+3. After saving the map in Tiled, reload the page yourself.
+4. Look in the browser's console for props without a model. With
+   `?map=<name>&debug` the page also shows the frame rate and the draw calls.
+
+When there is no map with that name, the page shows an error message instead of
+the game, such as `maps/castle.tmj is not in the asset manifest`. A map that does
+not load, or that has a villager or an enemy without a 3D model, shows its error in
+the same way. `?map=` takes only the characters a-z, 0-9 and `_`; with any other, v2
+ignores it and opens the saved map or the village, so name the file with those only.
+The game saves as you play, so it opens on the
+previewed map the next time too, until you open another one with `?map=`.
+[Settings in the URL](../v2/README.md#settings-in-the-url) lists the other settings.
 
 ## A playable character
 
