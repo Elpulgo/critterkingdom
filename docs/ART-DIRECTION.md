@@ -22,8 +22,8 @@ is made in Blender, which was the alternative. The other reasons:
 **A human has checked the game with these models on the tablet, and it holds 60 FPS.**
 
 All 41 characters now exist as such models, and v2 draws no character as a sprite. The
-game shows [the fox and the villagers](../v2/README.md#characters) so far; the others come
-in with the parts of the game that need them. The art bible tells
+game shows [all of them](../v2/README.md#characters) but eleven: of the twelve playable
+critters it only shows the fox, until the player can choose another one. The art bible tells
 [how they are built](ART-BIBLE.md#how-3d-characters-are-built).
 
 ## The two foxes
