@@ -125,6 +125,12 @@ export interface CharacterState {
    * left out, to 1 for all white. An action can make them whiter.
    */
   readonly whiteness?: number;
+  /**
+   * Turns the character, but not its shadow, clockwise as seen from its front: by
+   * turn radians, about the point this many world units above its feet. Upright if
+   * left out.
+   */
+  readonly spin?: { readonly turn: number; readonly height: number };
   /** How far the animations advance; 0 for a frame without a new tick. */
   readonly dtSeconds: number;
 }
@@ -187,6 +193,8 @@ const GROUND = "ground";
 
 /** Forward, so that a part leans to the character's sides. */
 const DEFAULT_TURN_AXIS: Triple = [0, 0, 1];
+
+const FORWARD = new Vector3(...DEFAULT_TURN_AXIS);
 
 /** A model turns to face any way, so its layout has only this view. */
 const VIEW = "down";
@@ -255,14 +263,27 @@ export function createCharacterModel(
     hat = undefined;
   }
 
-  /** Poses the bones as the animator has them now, and whitens the colours. */
-  function pose(face: Face, lift: number, whiteness: number) {
+  /**
+   * Poses the bones as the animator has them now, turned by spin, and whitens the
+   * colours.
+   */
+  function pose(
+    face: Face,
+    lift: number,
+    whiteness: number,
+    spin?: CharacterState["spin"],
+  ) {
     const poses = animator.pose(VIEW);
     for (const each of poses) {
       const isRoot = description.bones[each.name].parent === undefined;
       const shown = showFace(each, face, bones);
       // What hangs on another bone rises with it.
-      poseBone(bones.get(each.name)!, shown, isRoot ? lift : 0);
+      const posable = bones.get(each.name)!;
+      poseBone(posable, shown, isRoot ? lift : 0);
+      if (spin && isRoot) {
+        const centre = spin.height + lift / WORLD_PIXELS_PER_UNIT;
+        spinBone(posable.bone, spin.turn, centre);
+      }
     }
     const white = Math.max(whiteness, ...poses.map(({ flash }) => flash));
     for (const each of [material, hat?.material]) {
@@ -284,7 +305,7 @@ export function createCharacterModel(
     update(state) {
       const { position, facing, walking, action, face, lift, dtSeconds } =
         state;
-      const { scale = USUAL_SIZE, whiteness = 0 } = state;
+      const { scale = USUAL_SIZE, whiteness = 0, spin } = state;
       const ahead = dir(facing);
       object.position.set(position.x, position.y, position.z);
       mesh.rotation.y = Math.atan2(ahead.x, ahead.y);
@@ -292,8 +313,13 @@ export function createCharacterModel(
 
       animator.update(dtSeconds, walking);
       animator.setAction(action?.name, action?.seconds ?? 0);
-      // The mesh scales the lift too.
-      pose(face, lift / scale.height, whiteness);
+      // The mesh scales the lift and the height of the spin too.
+      pose(
+        face,
+        lift / scale.height,
+        whiteness,
+        spin && { ...spin, height: spin.height / scale.height },
+      );
       placeEmote();
     },
     overhead() {
@@ -482,6 +508,14 @@ function poseBone(
   // A pose turns clockwise, three.js counterclockwise.
   bone.quaternion.setFromAxisAngle(turnAxis, -turn).multiply(restTurn);
   bone.scale.set(scaleX, scaleY, scaleX);
+}
+
+/** Turns a posed bone clockwise about the forward axis at this height. */
+function spinBone(bone: Bone, turn: number, height: number): void {
+  const centre = new Vector3(0, height, 0);
+  const spun = new Quaternion().setFromAxisAngle(FORWARD, -turn);
+  bone.position.sub(centre).applyQuaternion(spun).add(centre);
+  bone.quaternion.premultiply(spun);
 }
 
 /**
