@@ -28,6 +28,13 @@ export interface HudState {
   readonly petals: number;
   /** The petals of an unhurt player. */
   readonly maxPetals: number;
+  /** The stars of the boss that fights the player; left out without one. */
+  readonly boss?: {
+    /** The stars that it has left. */
+    readonly left: number;
+    /** The stars of a boss that was not hit yet. */
+    readonly total: number;
+  };
 }
 
 export interface Hud {
@@ -56,16 +63,16 @@ export interface Hud {
 
 /**
  * Makes what is always on the screen while the player walks around: the petals,
- * the paw button, the backpack button and the quest tracker. The speech bubble
- * over a villager and the guide arrow are under them. It shows no petals before
- * the first update, no quests before the first showQuests, and has no places for
- * the parts before the first resize.
+ * the paw button, the backpack button and the quest tracker, and the stars of a
+ * boss while it fights. The speech bubble over a villager and the guide arrow are
+ * under them. It shows no petals and no stars before the first update, no quests
+ * before the first showQuests, and has no places for the parts before the first
+ * resize.
  */
 export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
-  const petalRow = document.createElement("div");
-  petalRow.className = "hud-petals";
-  // One picture to a screen reader, named after the count.
-  petalRow.setAttribute("role", "img");
+  const petalRow = createCountRow("hud-petals");
+  const starRow = createCountRow("hud-boss-stars");
+  starRow.hidden = true;
 
   const paw = createButton("Paw", "hud-button hud-paw", onPaw);
   const backpack = createButton("Backpack", "hud-button button", onBackpack);
@@ -84,9 +91,10 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
 
   const element = document.createElement("div");
   // The bubble and the arrow first, so that they never cover a button.
-  element.append(bubble, arrow, petalRow, tracker, backpack, paw);
+  element.append(bubble, arrow, petalRow, starRow, tracker, backpack, paw);
 
   let maxPetals = 0;
+  let bossStars = 0;
   let questRows: HTMLElement[] = [];
   let size: OverlaySize | undefined;
 
@@ -94,11 +102,14 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
     if (!size) {
       return;
     }
-    const layout = hudLayout(size, maxPetals);
+    const layout = hudLayout(size, maxPetals, bossStars);
     place(petalRow, layout.petals);
     place(paw, layout.paw);
     place(backpack, layout.backpack);
     place(tracker, layout.tracker);
+    if (layout.bossStars) {
+      place(starRow, layout.bossStars);
+    }
     // The rows are in the tracker's element, so their places start at its corner.
     const { min, max } = layout.tracker;
     const slot = new Rect(new Vec(0, 0), max.sub(min));
@@ -107,22 +118,34 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
     );
   }
 
+  /** Shows a full picture for each one left, and an empty one for the others. */
+  function showCount(
+    row: HTMLElement,
+    name: string,
+    picture: "petal" | "star",
+    left: number,
+    total: number,
+  ) {
+    row.setAttribute("aria-label", `${name}: ${left} of ${total}`);
+    row.replaceChildren(
+      ...Array.from({ length: total }, (_, i) =>
+        createPicture(
+          url(`sprites/ui/${picture}_${i < left ? "full" : "empty"}.png`),
+        ),
+      ),
+    );
+  }
+
   return {
     element,
     update(state) {
-      petalRow.setAttribute(
-        "aria-label",
-        `Petals: ${state.petals} of ${state.maxPetals}`,
-      );
-      petalRow.replaceChildren(
-        ...Array.from({ length: state.maxPetals }, (_, i) =>
-          createPicture(
-            url(`sprites/ui/petal_${i < state.petals ? "full" : "empty"}.png`),
-          ),
-        ),
-      );
+      showCount(petalRow, "Petals", "petal", state.petals, state.maxPetals);
       maxPetals = state.maxPetals;
-      // The row is as wide as the most petals it can show.
+      const { left, total } = state.boss ?? { left: 0, total: 0 };
+      showCount(starRow, "Boss stars", "star", left, total);
+      starRow.hidden = !state.boss;
+      bossStars = total;
+      // A row is as wide as the most petals or stars it can show.
       layOut();
     },
     showQuests(rows) {
@@ -151,6 +174,14 @@ export function createHud({ url, onPaw, onBackpack }: HudOptions): Hud {
       layOut();
     },
   };
+}
+
+/** Makes a row that is one picture to a screen reader, named after its count. */
+function createCountRow(className: string): HTMLElement {
+  const row = document.createElement("div");
+  row.className = className;
+  row.setAttribute("role", "img");
+  return row;
 }
 
 function createQuestRow(

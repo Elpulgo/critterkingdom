@@ -77,6 +77,7 @@
 .hud-bubble,
 .hud-arrow,
 .hud-petals,
+.hud-boss-stars,
 .hud-tracker,
 .hud-quest,
 .hud-button {
@@ -120,15 +121,21 @@
   }
 }
 
-.hud-petals {
+.hud-petals,
+.hud-boss-stars {
   display: flex;
-  /* The row is as wide as the petals and the gaps between them. */
+  /* The row is as wide as its pictures and the gaps between them. */
   justify-content: space-between;
 }
 
-.hud-petals img {
+.hud-petals img,
+.hud-boss-stars img {
   height: 100%;
   aspect-ratio: 1;
+}
+
+.hud-boss-stars[hidden] {
+  display: none;
 }
 
 /* One quest in the tracker, with v1's sizes for the icon and the text. */

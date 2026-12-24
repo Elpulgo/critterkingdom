@@ -547,19 +547,24 @@ function playGame({
     overlay.root,
   );
 
-  let shownPetals: HudState | undefined;
-  /** Brings the petals up to date with the critter's. */
-  function showPetals() {
-    const now = fight.petals();
+  let shownHealth: HudState | undefined;
+  /**
+   * Brings the petals up to date with the critter's, and the row of stars with
+   * the boss that fights it on this map.
+   */
+  function showHealth() {
+    const now = { ...fight.petals(), boss: visit.actors.bossStars() };
     if (
-      now.petals !== shownPetals?.petals ||
-      now.maxPetals !== shownPetals.maxPetals
+      now.petals !== shownHealth?.petals ||
+      now.maxPetals !== shownHealth.maxPetals ||
+      now.boss?.left !== shownHealth.boss?.left ||
+      now.boss?.total !== shownHealth.boss?.total
     ) {
       hud.update(now);
-      shownPetals = now;
+      shownHealth = now;
     }
   }
-  showPetals();
+  showHealth();
 
   let shownQuests: readonly TrackerRow[] = [];
   /** Brings the quest tracker up to date with the session. */
@@ -593,6 +598,7 @@ function playGame({
         overlay: overlay.root.getBoundingClientRect(),
         maxPetals: fight.petals().maxPetals,
         questCount: shownQuests.length,
+        bossStars: actors.bossStars()?.total,
       })
     );
   }
@@ -682,7 +688,7 @@ function playGame({
     if (stage.showPots(actors.potStands)) {
       renderer.renderShadowsNextFrame();
     }
-    showPetals();
+    showHealth();
     // From where the critter is drawn, so that its light moves as smoothly.
     const critter = toFloorPlan(states[0].position);
     const sources = lightSources(stage.map, critter, actors.board);
