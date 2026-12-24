@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Rect, Vec } from "../geom/geom";
 import { Grid } from "../world/collision";
-import { type Boss, type BossState, spawnBoss } from "./boss";
+import { type Boss, BOSS_KINDS, type BossState, spawnBoss } from "./boss";
 
 /** Open ground without walls. */
 const FIELD = new Rect(new Vec(0, 0), new Vec(40, 30));
@@ -142,6 +142,7 @@ describe("the stars of a boss", () => {
       }
       runTo(boss, vulnerable.at);
       expect(boss.stage()).toBe(vulnerable.stage);
+      expect(BOSS_KINDS.get(id)?.vulnerableStage).toBe(vulnerable.stage);
       expect(boss.hit(1)).toBe(true);
     },
   );
