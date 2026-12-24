@@ -1,4 +1,3 @@
-import { WORLD_PIXELS_PER_UNIT } from "../anim/pose";
 import { enemyBox, newBehaviour, rest } from "../combat/behaviour";
 import type { Action, Behaviour, Phase } from "../combat/behaviour";
 import { hurtBox } from "../combat/boxes";
@@ -6,7 +5,7 @@ import type { EnemyDef } from "../combat/enemies";
 import { reached } from "../combat/health";
 import type { Clock } from "../combat/health";
 import { type Rect, Vec } from "../geom/geom";
-import { feetBox, type Walls } from "./body";
+import { cutShort, feetBox, type Walls } from "./body";
 import { type Facing, facingAlong, toward } from "./facing";
 
 /** How fast a defeated enemy runs from the critter, in world units per second. */
@@ -17,12 +16,6 @@ export const RUN_OFF_SECONDS = 1;
 
 /** How long an enemy is white after a hit that takes hit points. */
 export const HIT_FLASH_SECONDS = 0.1;
-
-/**
- * How much shorter than wanted a move may come out from rounding alone, in
- * world units, before it counts as blocked.
- */
-const BLOCK_SLACK = 1e-6 / WORLD_PIXELS_PER_UNIT;
 
 /**
  * An enemy on the map: where it stands, its hit points, what its behaviour does
@@ -169,9 +162,9 @@ export class Enemy {
       this.facing = facingAlong(way);
     }
     this.facing = toward(this.facing, this.action.move);
-    const wanted = this.action.move.len();
-    const made = this.move(this.action.move, area).len();
-    if (this.behaviour.blocked && made < wanted - BLOCK_SLACK) {
+    const wanted = this.action.move;
+    const made = this.move(wanted, area);
+    if (this.behaviour.blocked && cutShort(wanted, made)) {
       this.action = this.behaviour.blocked();
     }
   }
