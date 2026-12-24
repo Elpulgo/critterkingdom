@@ -15,8 +15,8 @@ holds two versions of the game:
 The two share no code, but both read the maps, data, art and sound in
 `assets/`. How to add an item, a quest, a villager, a map, a critter, a
 playable character, an enemy or a boss reward, mostly without touching code,
-is in [docs/CONTENT.md](docs/CONTENT.md). The plan, the roadmap and the
-reasons behind them are in [docs/PLAN.md](docs/PLAN.md).
+is in [docs/CONTENT.md](docs/CONTENT.md). The plan and the roadmap of v1, and
+the decisions behind both versions, are in [docs/PLAN.md](docs/PLAN.md).
 
 Status of v1: an early playable prototype. The game opens on a title screen
 where a child continues with their critter or picks one of three slots and
