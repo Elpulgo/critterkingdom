@@ -183,8 +183,8 @@ export interface ActorWild {
 }
 
 /**
- * What the enemies of a map need. The petals, their regrowth and the game time
- * go on from map to map.
+ * What the enemies and the bosses of a map need. The petals, their regrowth and
+ * the game time go on from map to map.
  */
 export type ActorsFight = Pick<
   FightOptions,
@@ -195,11 +195,13 @@ export type ActorsFight = Pick<
   | "clock"
   | "weapon"
   | "onDefeat"
+  | "friends"
+  | "onBossBefriended"
 > & {
   /**
    * Whether the fight stands still now, asked on every tick. The enemies, the
-   * sparkles and a nap then wait, nothing can hurt the critter, and it does not
-   * swing at a tapped enemy. The critter and the villagers can still walk.
+   * bosses, the sparkles and a nap then wait, nothing can hurt the critter, and it
+   * does not swing at a tapped enemy. The critter and the villagers can still walk.
    */
   readonly paused: () => boolean;
 };
@@ -258,7 +260,7 @@ export interface ActorsOptions {
   readonly items?: ActorItems;
   /** What a pot without holds may leave, from pots.json; without it, nothing. */
   readonly potDrops?: readonly Drop[];
-  /** Without it, the map has no enemies, and a swing hits nothing. */
+  /** Without it, the map has no enemies or bosses, and a swing hits nothing. */
   readonly fight?: ActorsFight;
   /**
    * Called when the critter wakes from its nap, on the spot where it wakes, with
@@ -311,10 +313,10 @@ const HEART_PETALS = 1;
 /**
  * Puts the critter on the entrance or the start position, or else on the map's
  * default spawn, or in the middle of a map without one, and every villager on its
- * own place. With fight, an enemy stands at each of the map's enemy markers.
- * The map's walls, puzzle pieces and closed gates stop them all, every pot stands,
- * and rng makes the villagers' choices and rolls what the pots and the enemies
- * leave. Throws, as createFight does, for a marker whose enemy has no definition.
+ * own place. With fight, an enemy or a boss stands at each of the map's markers for
+ * one. The map's walls, puzzle pieces and closed gates stop them all, every pot
+ * stands, and rng makes the villagers' choices and rolls what the pots and the
+ * enemies leave. Throws, as createFight does, for a marker of an unknown enemy or boss.
  */
 export function createActors(
   map: GameMap,

@@ -2,17 +2,21 @@ import { overlap } from "../rules/combat/boxes";
 import { rollDrops } from "../rules/combat/drops";
 import { Effects } from "../rules/combat/effects";
 import { type EnemyDef, forPreset, type Preset } from "../rules/combat/enemies";
+import { GRUB_DAMAGE } from "../rules/combat/grub";
 import { type Health, reached } from "../rules/combat/health";
 import type { Regrowth } from "../rules/combat/regrowth";
 import { SparkleShot } from "../rules/combat/sparkle";
 import { shootsSparkle, weaponDamage } from "../rules/combat/weapons";
+import { type Boss, spawnBoss } from "../rules/entity/boss";
 import { Enemy } from "../rules/entity/enemy";
+import { INTERACT_REACH } from "../rules/entity/interact";
 import type { Player } from "../rules/entity/player";
 import { Rect, Vec } from "../rules/geom/geom";
 import type { Rng } from "../rules/random";
 import type { GameClock } from "../rules/tick";
 import type { Grid } from "../rules/world/collision";
 import { centreOf } from "../rules/world/markerObject";
+import type { BossMarker } from "../rules/world/markers";
 import type { GameMap } from "../rules/world/tilemap";
 import { walkableArea } from "../rules/world/walls";
 
@@ -34,6 +38,9 @@ const FIGHT_COOLDOWN_SECONDS = 5;
 /** How long the critter naps before it wakes, in seconds. */
 const NAP_SECONDS = 1.5;
 
+/** How many petals each touch of a boss or of what it throws takes, as in v1. */
+const BOSS_DAMAGE = GRUB_DAMAGE;
+
 /** Something that a defeated enemy left on the ground. */
 export interface GroundDrop {
   /** "heart" or the id of an item. */
@@ -44,7 +51,7 @@ export interface GroundDrop {
 
 export interface FightOptions {
   readonly player: Player;
-  /** The walls as they are now. They stop the enemies and the sparkles. */
+  /** The walls as they are now. They stop the enemies, bosses and sparkles. */
   readonly walls: Grid;
   /** The critter's petals. It must read the time of clock. */
   readonly health: Health;
@@ -54,7 +61,7 @@ export interface FightOptions {
   readonly entrance: Vec;
   /** Every enemy that the map may have, from enemies.json. */
   readonly definitions: readonly EnemyDef[];
-  /** The age preset, which gives the enemies their stats. */
+  /** The age preset, which gives the enemies and the bosses their stats. */
   readonly preset: Preset;
   /** The game time. The fight moves it on, and stops it while it holds. */
   readonly clock: GameClock;
@@ -65,6 +72,14 @@ export interface FightOptions {
   /** Hears the id of each enemy once, when it is defeated. */
   readonly onDefeat: (enemyId: string) => void;
   /**
+   * The ids of the bosses that are friends already. The fight adds each boss that
+   * it befriends, so pass the same set to every map to keep friends friends.
+   * Without it, every boss fights when the critter enters the map.
+   */
+  readonly friends?: Set<string>;
+  /** Hears the id of each boss once, when it is fed and becomes a friend. */
+  readonly onBossBefriended?: (bossId: string) => void;
+  /**
    * The critter wakes from its nap with all its petals and should be placed on
    * wakePoint: the middle of the checkpoint that its feet touched last on this
    * map, or the entrance when they have touched none.
@@ -72,12 +87,29 @@ export interface FightOptions {
   readonly onWake: (wakePoint: Vec) => void;
 }
 
-/** The enemies of one map against the critter. */
+/** The row of stars of a boss. */
+export interface BossStars {
+  readonly left: number;
+  readonly total: number;
+}
+
+/** The enemies and the bosses of one map against the critter. */
 export interface Fight {
   /** In the order of the map; a defeated one stays until it has run off. */
   readonly enemies: readonly Enemy[];
   /** The object id of the map's marker that an enemy of the fight stands for. */
   markerOf(enemy: Enemy): number;
+  /** In the order of the map; hungry ones and friends stay. */
+  readonly bosses: readonly Boss[];
+  /** The map's marker that a boss of the fight stands for. */
+  bossMarkerOf(boss: Boss): BossMarker;
+  /** The stars of the first boss still fighting; undefined when none is. */
+  bossStars(): BossStars | undefined;
+  /**
+   * Makes the nearest hungry boss whose feet are within INTERACT_REACH of the
+   * critter's a friend. Does nothing and returns false when there is none.
+   */
+  feed(): boolean;
   /** What defeated enemies left and nobody has taken, in the order it fell. */
   readonly drops: readonly GroundDrop[];
   /** Takes the drop off the ground. */
@@ -99,18 +131,20 @@ export interface Fight {
    */
   startSwing(dir: Vec): boolean;
   /**
-   * Whether the critter is in a fight, which keeps its petals from regrowing: an
-   * undefeated enemy is near, or it lost a petal a moment ago.
+   * Whether the critter is in a fight, which keeps its petals from regrowing: a
+   * boss fights, however far away, an undefeated enemy is near, or it lost a petal
+   * a moment ago.
    */
   fighting(): boolean;
   /**
-   * Runs one tick. Call it after the critter's own update: the enemies step
-   * towards where it stands now, the swing hits, what hurts takes petals, and
-   * then the sparkles fly on.
+   * Runs one tick. Call it after the critter's own update: the enemies and the
+   * bosses step towards where it stands now, the swing hits, what hurts takes
+   * petals, and then the sparkles fly on.
    *
    * When the last petal is gone, the critter naps: nothing can hurt it, and the
-   * sparkles and its swing are over. When it wakes, every enemy stands at its
-   * marker again, the effects are gone, and what lies on the ground still does.
+   * sparkles and its swing are over. When it wakes, every enemy and every boss
+   * stands at its marker again, a boss with all its stars unless it is a friend,
+   * the effects are gone, and what lies on the ground still does.
    */
   update(dtSeconds: number): void;
 }
@@ -130,8 +164,9 @@ interface Flight {
 
 /**
  * Puts an enemy at each of the map's enemy markers, with the stats of the
- * preset and without the explorer-only ones on Little Explorer. Throws, naming
- * the map object and the enemy, for a marker whose enemy has no definition.
+ * preset and without the explorer-only ones on Little Explorer, and a boss at
+ * each of its boss markers. Throws, naming the map object and the enemy or boss,
+ * for a marker whose enemy has no definition or whose boss does not exist.
  */
 export function createFight(
   map: GameMap,
@@ -147,6 +182,8 @@ export function createFight(
     rng,
     weapon,
     onDefeat,
+    friends = new Set(),
+    onBossBefriended,
     onWake,
   }: FightOptions,
 ): Fight {
@@ -156,6 +193,8 @@ export function createFight(
   let drops: GroundDrop[] = [];
   const markers = new WeakMap<Enemy, number>();
   let enemies = spawnEnemies();
+  const bossMarkers = new WeakMap<Boss, BossMarker>();
+  let bosses = spawnBosses();
   /** Undefined when no swing can hit. */
   let swing: Swing | undefined;
   /** The seconds left of the hold. */
@@ -183,6 +222,28 @@ export function createFight(
       spawned.push(enemy);
     }
     return spawned;
+  }
+
+  function spawnBosses(): Boss[] {
+    return map.bosses.map((marker) => {
+      const { objectId, bossId, pos } = marker;
+      const state = friends.has(bossId) ? "friend" : "fighting";
+      const boss = spawnBoss(bossId, state, pos, clock.now, preset);
+      if (!boss) {
+        throw new Error(`map object ${objectId}: no boss "${bossId}"`);
+      }
+      boss.walls = walls;
+      bossMarkers.set(boss, marker);
+      return boss;
+    });
+  }
+
+  function bossMarkerOf(boss: Boss): BossMarker {
+    const marker = bossMarkers.get(boss);
+    if (!marker) {
+      throw new Error("the boss is not of this fight");
+    }
+    return marker;
   }
 
   const isHolding = () => holdFor > HOLD_SLACK;
@@ -219,7 +280,8 @@ export function createFight(
 
   /**
    * Moves every sparkle on. The first undefeated enemy that one touches stops
-   * it, also when that enemy cannot be hit now.
+   * it, or else the first fighting boss, also when that one cannot be hit now. As
+   * in v1, a hit on a boss leaves no pop and holds nobody still.
    */
   function flySparkles(dtSeconds: number) {
     for (const { shot, damage } of flights) {
@@ -228,8 +290,15 @@ export function createFight(
         const touched = enemies.find(
           (enemy) => !enemy.defeated() && overlap(enemy.hurtBox(), box),
         );
-        landed = touched !== undefined && land(touched, damage);
-        return touched !== undefined;
+        if (touched) {
+          landed = land(touched, damage);
+          return true;
+        }
+        const boss = bosses.find(
+          (other) => isFighting(other) && overlap(other.hurtBox(), box),
+        );
+        landed = boss?.hit(damage) ?? false;
+        return boss !== undefined;
       });
       if (shot.done && !landed) {
         effects.add("pop", centreOf(shot.box()));
@@ -238,11 +307,11 @@ export function createFight(
     flights = flights.filter(({ shot }) => !shot.done);
   }
 
-  /** Lets everything about the enemy that hurts take petals. */
-  function hurtCritter(enemy: Enemy) {
+  /** Lets each hazard that touches the critter take damage petals. */
+  function hurtCritter(hazards: readonly Rect[], damage: number) {
     const body = player.hurtBox();
-    for (const hazard of enemy.hazards()) {
-      if (overlap(hazard, body) && health.hit(enemy.def.damage)) {
+    for (const hazard of hazards) {
+      if (overlap(hazard, body) && health.hit(damage)) {
         effects.add("pop", centreOf(body));
       }
     }
@@ -266,13 +335,29 @@ export function createFight(
     }
     napSince = undefined;
     enemies = spawnEnemies();
+    bosses = spawnBosses();
     effects.reset();
     health.wake();
     onWake(wakePoint);
   }
 
+  /** The hungry boss that the critter reaches, the nearest one first. */
+  function hungryInReach(): Boss | undefined {
+    let picked: Boss | undefined;
+    let nearest = Infinity;
+    for (const boss of bosses) {
+      const distance = boss.pos.sub(player.pos).len();
+      if (boss.hungry() && distance <= INTERACT_REACH && distance < nearest) {
+        picked = boss;
+        nearest = distance;
+      }
+    }
+    return picked;
+  }
+
   function fighting(): boolean {
     return (
+      bosses.some(isFighting) ||
       health.hurtWithin(FIGHT_COOLDOWN_SECONDS) ||
       enemies.some(
         (enemy) =>
@@ -291,6 +376,27 @@ export function createFight(
         throw new Error(`"${enemy.def.id}" is no enemy of this fight`);
       }
       return objectId;
+    },
+    get bosses() {
+      return bosses;
+    },
+    bossMarkerOf,
+    bossStars() {
+      const boss = bosses.find(isFighting);
+      return boss && { left: boss.stars(), total: boss.kind.stars };
+    },
+    feed() {
+      const boss = hungryInReach();
+      if (!boss?.feed()) {
+        return false;
+      }
+      const { bossId } = bossMarkerOf(boss);
+      friends.add(bossId);
+      const middle = centreOf(boss.hurtBox());
+      effects.add("hearts", middle);
+      effects.add("sparkle", middle);
+      onBossBefriended?.(bossId);
+      return true;
     },
     get drops() {
       return drops;
@@ -333,7 +439,16 @@ export function createFight(
         if (swing) {
           strike(swing, enemy);
         }
-        hurtCritter(enemy);
+        hurtCritter(enemy.hazards(), enemy.def.damage);
+      }
+      for (const boss of bosses) {
+        boss.update(player.pos, area);
+        // A landed hit ends the only stage in which a boss can be hit, so a swing
+        // takes no second star.
+        if (swing && overlap(boss.hurtBox(), player.swingBox())) {
+          boss.hit(swing.damage);
+        }
+        hurtCritter(boss.hazards(), BOSS_DAMAGE);
       }
       enemies = enemies.filter((enemy) => !enemy.gone());
       // Only now, so that a swing still hits on the tick on which it ends.
@@ -349,4 +464,9 @@ export function createFight(
       regrowth.update(dtSeconds, fighting());
     },
   };
+}
+
+/** Whether the boss still has stars, so it is neither hungry nor a friend. */
+function isFighting(boss: Boss): boolean {
+  return !boss.hungry() && !boss.friend();
 }

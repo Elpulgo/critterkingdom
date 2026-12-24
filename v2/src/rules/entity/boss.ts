@@ -124,12 +124,13 @@ export function spawnBoss(
  * the ending in which it gets hungry and is fed into a friend.
  */
 export class Boss {
+  /** What sets it apart from the other bosses. */
+  readonly kind: BossKind;
   /** Where the boss's feet touch the ground, in world units. */
   pos: Vec;
   /** The solid scenery that stops the boss; without it nothing does. */
   walls?: Walls;
 
-  private readonly kind: BossKind;
   private state: BossState;
   private starsLeft: number;
   /** Only a fighting boss has one. */

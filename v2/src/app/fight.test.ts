@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { type EnemyDef, parseEnemies } from "../rules/combat/enemies";
 import { Health } from "../rules/combat/health";
 import { Regrowth } from "../rules/combat/regrowth";
+import type { Boss } from "../rules/entity/boss";
 import { Player } from "../rules/entity/player";
 import { Vec } from "../rules/geom/geom";
 import { seededRng } from "../rules/random";
@@ -27,6 +28,8 @@ function shipped(name: string): unknown {
  */
 const testroom = parseMap(shipped("maps/testroom.tmj"));
 const glowCave = parseMap(shipped("maps/glow_cave.tmj"));
+/** A room of 16 by 12 cells with a wall around it and the Grub at (8, 3). */
+const grubroom = parseMap(shipped("maps/grubroom.tmj"));
 const definitions = parseEnemies(shipped("data/enemies.json"));
 
 /**
@@ -37,7 +40,10 @@ function startFight(
   x: number,
   y: number,
   options: Partial<
-    Pick<FightOptions, "definitions" | "preset" | "weapon" | "clock" | "health">
+    Pick<
+      FightOptions,
+      "definitions" | "preset" | "weapon" | "clock" | "health" | "friends"
+    >
   > = {},
   map = testroom,
 ) {
@@ -48,6 +54,7 @@ function startFight(
   const clock = options.clock ?? new GameClock();
   const health = options.health ?? new Health(clock.now);
   const defeats: string[] = [];
+  const befriended: string[] = [];
   const wakes: Vec[] = [];
   const fight = createFight(map, {
     player,
@@ -62,6 +69,7 @@ function startFight(
     rng: seededRng(7),
     weapon: () => "stick",
     onDefeat: (enemyId) => defeats.push(enemyId),
+    onBossBefriended: (bossId) => befriended.push(bossId),
     onWake: (wakePoint) => {
       wakes.push(wakePoint);
       player.place(wakePoint);
@@ -93,13 +101,34 @@ function startFight(
     return found;
   }
 
+  /** Runs until ready, for a minute at most, and keeps the critter's petals full. */
+  function runUntil(ready: () => boolean) {
+    for (let tick = 0; !ready(); tick++) {
+      if (tick === 60 * 60) {
+        throw new Error("waited for a minute");
+      }
+      health.heal(health.max());
+      run(1);
+    }
+  }
+
+  /** Takes every star of the boss, each as soon as it can be hit. */
+  function beat(boss: Boss) {
+    while (!boss.hungry()) {
+      runUntil(() => boss.hit(1));
+    }
+  }
+
   return {
     fight,
     player,
     health,
     clock,
     defeats,
+    befriended,
     wakes,
+    runUntil,
+    beat,
     run,
     swingDown,
     enemy,
@@ -640,4 +669,300 @@ describe("a critter without petals", () => {
       { x: 34, y: 17 },
     ]);
   });
+});
+
+describe("the boss of a map", () => {
+  const NOTICED = { x: 8, y: 8 };
+  const FAR = { x: 8, y: 10.5 };
+
+  /** The Grub's room, with the critter at (x, y). */
+  function enterGrubroom(
+    { x, y }: { x: number; y: number },
+    options: Parameters<typeof startFight>[2] = {},
+  ) {
+    const started = startFight(x, y, options, grubroom);
+    return { ...started, grub: started.fight.bosses[0] };
+  }
+
+  /** The Grub's room with these bosses, object 2 on, all at (8, 3). */
+  function grubroomWith(...bossIds: string[]) {
+    const file = shipped("maps/grubroom.tmj") as {
+      layers: { objects?: { type: string }[] }[];
+    };
+    for (const layer of file.layers) {
+      layer.objects = layer.objects?.flatMap((object) =>
+        object.type === "boss"
+          ? bossIds.map((bossId, i) => ({
+              ...object,
+              id: 2 + i,
+              properties: [{ name: "boss", type: "string", value: bossId }],
+            }))
+          : [object],
+      );
+    }
+    return parseMap(file);
+  }
+
+  it.each([
+    { preset: "explorer" as const, y: 5.5 },
+    { preset: "little-explorer" as const, y: 4.5625 },
+  ])("rolls at the speed of the preset: $preset", ({ preset, y }) => {
+    const { grub, run } = enterGrubroom(NOTICED, { preset });
+
+    // Noticed on tick 1, it rolls from tick 61 on, for half a second here.
+    run(61 + 30);
+
+    expect(grub.pos).toEqual({ x: 8, y: expect.closeTo(y, 9) });
+  });
+
+  it("is stopped by the walls of the map", () => {
+    const { grub, run } = enterGrubroom(FAR);
+    grub.pos = new Vec(8, 9);
+
+    // It would roll 2 units in 24 ticks, but the wall begins at y = 11.
+    run(61 + 30);
+
+    expect(grub.pos).toEqual({ x: 8, y: expect.closeTo(11, 6) });
+    expect(grub.stage()).toBe("spit_wind_up");
+  });
+
+  it("cannot be built when a marker names a boss that does not exist", () => {
+    const map = grubroomWith("grumpy_badger");
+
+    expect(() => startFight(8, 10.5, {}, map)).toThrow(
+      'map object 2: no boss "grumpy_badger"',
+    );
+  });
+
+  it("loses a star to one stick swing in each of five sulks, and none to a swing outside them", () => {
+    const { fight, player, grub, run, runUntil } = enterGrubroom(NOTICED);
+    expect(fight.bossStars()).toEqual({ left: 5, total: 5 });
+
+    /** Swings at the Grub from the side on which the room has more space. */
+    function swingAtGrub() {
+      const above = grub.pos.y > 6;
+      player.place(grub.pos.add(new Vec(0, above ? -1.5 : 0.95)));
+      fight.startSwing(above ? DOWN : UP);
+      run(15);
+    }
+
+    for (const left of [4, 3, 2, 1]) {
+      runUntil(() => grub.stage() === "sulk");
+      swingAtGrub();
+      expect(fight.bossStars()).toEqual({ left, total: 5 });
+      expect(grub.stage()).toBe("roll_wind_up");
+      swingAtGrub();
+      expect(fight.bossStars()).toEqual({ left, total: 5 });
+    }
+    runUntil(() => grub.stage() === "sulk");
+    swingAtGrub();
+
+    expect(grub.hungry()).toBe(true);
+    expect(fight.bossStars()).toBeUndefined();
+  });
+
+  it("loses no star to a swing that does not reach it", () => {
+    const { fight, player, grub, run, runUntil } = enterGrubroom(NOTICED);
+    runUntil(() => grub.stage() === "sulk");
+    grub.pos = new Vec(8, 3);
+
+    // The swing up ends at y = 2.875, and the hurt-box of the Grub at y = 2.6.
+    player.place(new Vec(8, 4.5));
+    fight.startSwing(UP);
+    run(15);
+
+    expect(grub.stars()).toBe(5);
+  });
+
+  // The sparkle starts at (8, 6.9) and touches the Grub on tick 43.
+  it.each([
+    { stage: "sulk", stars: 4, pops: 0 },
+    { stage: "spit_wind_up", stars: 5, pops: 1 },
+  ])(
+    "stops a sparkle, which takes a star only in the sulk: $stage",
+    ({ stage, stars, pops }) => {
+      const { fight, player, grub, run, runUntil } = enterGrubroom(NOTICED, {
+        weapon: () => "sparkle_wand",
+      });
+      runUntil(() => grub.stage() === stage);
+      grub.pos = new Vec(8, 3);
+      player.place(new Vec(8, 7.4));
+
+      fight.startSwing(UP);
+      run(42);
+      expect(fight.shots).toHaveLength(1);
+      expect(grub.stars()).toBe(5);
+      run(1);
+
+      expect(fight.shots).toEqual([]);
+      expect(grub.stars()).toBe(stars);
+      expect(fight.effects.particles()).toHaveLength(6 * pops);
+      expect(fight.holding).toBe(false);
+    },
+  );
+
+  it.each(["hungry", "friend"])(
+    "lets a sparkle fly past when it is %s",
+    (state) => {
+      const { fight, player, grub, run, beat } = enterGrubroom(NOTICED, {
+        weapon: () => "sparkle_wand",
+        friends: new Set(state === "friend" ? ["grumbling_grub"] : []),
+      });
+      if (state === "hungry") {
+        beat(grub);
+      }
+      grub.pos = new Vec(8, 3);
+      player.place(new Vec(8, 7.4));
+
+      fight.startSwing(UP);
+      run(60);
+
+      expect(fight.shots).toHaveLength(1);
+    },
+  );
+
+  it("takes one petal with a blob that touches the critter", () => {
+    const { player, health, grub, run, runUntil } = enterGrubroom(NOTICED);
+    runUntil(() => grub.stage() === "spit_wind_up");
+    grub.pos = new Vec(8, 3);
+    player.place(new Vec(8, 7));
+    runUntil(() => grub.stage() === "spit");
+    expect(health.petals()).toBe(3);
+
+    for (let tick = 1; tick <= 120 && health.petals() === 3; tick++) {
+      run(1);
+    }
+
+    expect(health.petals()).toBe(2);
+    expect(grub.stage()).toBe("spit");
+  });
+
+  it("has all its stars again at its marker after the critter's nap", () => {
+    const { fight, health, grub, run, runUntil } = enterGrubroom(NOTICED);
+    runUntil(() => grub.hit(1));
+    expect(fight.bossStars()).toEqual({ left: 4, total: 5 });
+    grub.pos = new Vec(5, 6);
+
+    runUntil(() => !health.invulnerable());
+    health.hit(3);
+    run(91);
+
+    const [fresh] = fight.bosses;
+    expect(fight.bossStars()).toEqual({ left: 5, total: 5 });
+    expect(fresh.pos).toEqual({ x: 8, y: 3 });
+    expect(fight.bossMarkerOf(fresh)).toMatchObject({
+      objectId: 2,
+      bossId: "grumbling_grub",
+    });
+  });
+
+  it("stays a friend after a nap and on the next visit to its map", () => {
+    const friends = new Set<string>();
+    const { fight, player, health, grub, run, runUntil, beat } = enterGrubroom(
+      NOTICED,
+      { friends },
+    );
+    beat(grub);
+    player.place(grub.pos);
+    fight.feed();
+
+    runUntil(() => !health.invulnerable());
+    health.hit(3);
+    run(91);
+
+    expect(fight.bosses.map((boss) => boss.friend())).toEqual([true]);
+    expect(fight.bosses[0].pos).toEqual({ x: 8, y: 3 });
+    const nextVisit = enterGrubroom(NOTICED, { friends });
+    expect(nextVisit.grub.friend()).toBe(true);
+    expect(nextVisit.fight.bossStars()).toBeUndefined();
+  });
+
+  // The Grub is 7.5 units away: too far to notice the critter, or to be near.
+  it.each([
+    { name: "fights", friends: [], petals: 2 },
+    { name: "is a friend", friends: ["grumbling_grub"], petals: 3 },
+  ])(
+    "keeps a lost petal from regrowing however far away it is, unless it is a friend: $petals petals after 30 s when it $name",
+    ({ friends, petals }) => {
+      const { health, run } = enterGrubroom(FAR, { friends: new Set(friends) });
+      health.hit(1);
+
+      run(30 * 60);
+
+      expect(health.petals()).toBe(petals);
+    },
+  );
+
+  it("is befriended once when it is hungry and in reach", () => {
+    const friends = new Set<string>();
+    const { fight, player, health, grub, befriended, runUntil, beat } =
+      enterGrubroom(NOTICED, { friends });
+    beat(grub);
+    runUntil(() => !health.hurtWithin(5));
+    expect(fight.fighting()).toBe(false);
+    grub.pos = new Vec(8, 3);
+    player.place(new Vec(8, 4.5));
+
+    expect(fight.feed()).toBe(true);
+    expect(fight.feed()).toBe(false);
+
+    expect(grub.friend()).toBe(true);
+    expect(befriended).toEqual(["grumbling_grub"]);
+    expect([...friends]).toEqual(["grumbling_grub"]);
+    // Three hearts side by side, and six sparkles, in the middle of the Grub.
+    const at = (kind: string, x: number) => ({
+      kind,
+      pos: { x: expect.closeTo(x, 9), y: expect.closeTo(2, 9) },
+      alpha: 1,
+    });
+    expect(fight.effects.particles()).toEqual([
+      ...[7.625, 8, 8.375].map((x) => at("heart", x)),
+      ...Array.from({ length: 6 }, () => at("sparkle", 8)),
+    ]);
+  });
+
+  it.each([
+    { name: "it still fights", beaten: false, distance: 1 },
+    { name: "it is hungry but out of reach", beaten: true, distance: 1.6 },
+  ])("is not fed while $name", ({ beaten, distance }) => {
+    const friends = new Set<string>();
+    const { fight, player, health, grub, befriended, runUntil, beat } =
+      enterGrubroom(FAR, { friends });
+    if (beaten) {
+      player.place(new Vec(8, 8));
+      beat(grub);
+      runUntil(() => !health.hurtWithin(5));
+    }
+    player.place(grub.pos.add(new Vec(0, distance)));
+
+    expect(fight.feed()).toBe(false);
+
+    expect(grub.friend()).toBe(false);
+    expect(grub.hungry()).toBe(beaten);
+    expect(befriended).toEqual([]);
+    expect(friends.size).toBe(0);
+    expect(fight.effects.particles()).toEqual([]);
+  });
+
+  it.each([
+    { first: "bristlecone", second: "grumbling_grub" },
+    { first: "grumbling_grub", second: "bristlecone" },
+  ])(
+    "is fed before another hungry boss that stands farther away, whichever the map names first: $first",
+    ({ first, second }) => {
+      const map = grubroomWith(first, second);
+      const { fight, player, befriended, beat } = startFight(8, 8, {}, map);
+      fight.bosses.forEach(beat);
+      player.place(new Vec(8, 6));
+      for (const boss of fight.bosses) {
+        const near = fight.bossMarkerOf(boss).bossId === "grumbling_grub";
+        boss.pos = new Vec(8, near ? 7.2 : 4.6);
+      }
+
+      fight.feed();
+      expect(befriended).toEqual(["grumbling_grub"]);
+      fight.feed();
+      expect(befriended).toEqual(["grumbling_grub", "bristlecone"]);
+    },
+  );
 });
