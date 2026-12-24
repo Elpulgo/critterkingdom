@@ -136,7 +136,7 @@ it("a Big Petal makes room for a new, empty petal on the tick it is picked up, a
 describe("a befriended boss", () => {
   /**
    * The fox on a visit to a boss's test room, where the boss stands at (8, 3). It
-   * goes without createActors, which does not show its bosses.
+   * goes without createActors, which gives nobody a boss to take the stars of.
    */
   async function enter(room: string, fight: SessionFight) {
     const map = parseMap((await loader.loadMap(room)).map);

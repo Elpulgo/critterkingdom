@@ -467,6 +467,6 @@ export function createFight(
 }
 
 /** Whether the boss still has stars, so it is neither hungry nor a friend. */
-function isFighting(boss: Boss): boolean {
+export function isFighting(boss: Boss): boolean {
   return !boss.hungry() && !boss.friend();
 }

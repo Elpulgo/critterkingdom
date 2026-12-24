@@ -44,6 +44,11 @@ export interface BossKind {
   /** The one stage of its script in which it can be hit. */
   readonly vulnerableStage: string;
   /**
+   * The one stage of its script in which it throws something. In every other stage
+   * its hazards are its own body.
+   */
+  readonly throwStage: string;
+  /**
    * Whether a wall or the map's edge ended its move, by the move it wanted and
    * the one it made.
    */
@@ -61,6 +66,7 @@ export const BOSS_KINDS: ReadonlyMap<string, BossKind> = new Map([
       feetHeight: 0.75,
       stars: GRUB_STARS,
       vulnerableStage: "sulk",
+      throwStage: "spit",
       blocked: cutShort,
       newScript: (clock, preset) => new GrubScript(clock, preset),
     },
@@ -73,6 +79,7 @@ export const BOSS_KINDS: ReadonlyMap<string, BossKind> = new Map([
       feetHeight: 1.125,
       stars: BRISTLECONE_STARS,
       vulnerableStage: "dizzy",
+      throwStage: "shed",
       blocked: rollBlocked,
       newScript: (clock, preset) => new BristleconeScript(clock, preset),
     },
@@ -85,6 +92,7 @@ export const BOSS_KINDS: ReadonlyMap<string, BossKind> = new Map([
       feetHeight: 1.25,
       stars: CRAB_STARS,
       vulnerableStage: "tired",
+      throwStage: "bubble_spit",
       blocked: cutShort,
       newScript: (clock, preset) => new CrabScript(clock, preset),
     },
@@ -97,6 +105,7 @@ export const BOSS_KINDS: ReadonlyMap<string, BossKind> = new Map([
       feetHeight: 1.25,
       stars: QUEEN_STARS,
       vulnerableStage: "rest",
+      throwStage: "spit",
       blocked: cutShort,
       newScript: (clock, preset) => new QueenScript(clock, preset),
     },
@@ -176,6 +185,11 @@ export class Boss {
   /** The boxes that hurt the critter now; a hungry boss or a friend has none. */
   hazards(): readonly Rect[] {
     return this.action.hazards;
+  }
+
+  /** Those of the hazards that the boss has thrown, without its own body. */
+  thrown(): readonly Rect[] {
+    return this.stage() === this.kind.throwStage ? this.hazards() : [];
   }
 
   /** The box of the boss's sprite, its bottom centre at pos. */
