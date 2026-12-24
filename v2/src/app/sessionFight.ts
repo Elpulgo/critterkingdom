@@ -1,3 +1,4 @@
+import type { BossReward } from "../rules/combat/bosses";
 import type { EnemyDef, Preset } from "../rules/combat/enemies";
 import { BIG_PETAL, Health, petalMaximum } from "../rules/combat/health";
 import { Regrowth } from "../rules/combat/regrowth";
@@ -7,9 +8,14 @@ import { GameClock } from "../rules/tick";
 import type { HudState } from "../ui/hud";
 import type { ActorsFight } from "./actors";
 
+/** The id of the snack that a boss is fed with. */
+const BOSS_SNACK = "berry";
+
 export interface SessionFightOptions {
   /** Every enemy of the game, from enemies.json. */
   readonly definitions: readonly EnemyDef[];
+  /** What each boss gives, by boss id, from bosses.json; the others give nothing. */
+  readonly bossRewards: ReadonlyMap<string, BossReward>;
   /** The age preset that the game is played on. */
   readonly preset: Preset;
   /** Whether the fight stands still now, as behind an open screen. */
@@ -18,7 +24,10 @@ export interface SessionFightOptions {
 
 /** What the fights on all maps of one game share. */
 export interface SessionFight {
-  /** What createActors needs on every map: the same petals and game time. */
+  /**
+   * What createActors needs on every map: the same petals, game time and bosses
+   * that are friends.
+   */
   readonly needs: ActorsFight;
   /**
    * Makes room for a new, empty petal for each Big Petal that the player got.
@@ -33,10 +42,15 @@ export interface SessionFight {
  * The fight of a session: a defeat counts for its quests, the critter swings the
  * weapon in use, and has 3 petals and one more for each Big Petal held, up to 5.
  * It starts with all of them.
+ *
+ * Feeding a boss takes a berry if the player holds one, and works without one
+ * too. It unlocks the boss's sticker, and gives its rewards when that is new. The
+ * boss then stays a friend on every map until the game is closed: it is not saved,
+ * so after that it fights again, but gives nothing more.
  */
 export function sessionFight(
   session: Session,
-  { definitions, preset, paused }: SessionFightOptions,
+  { definitions, bossRewards, preset, paused }: SessionFightOptions,
 ): SessionFight {
   const clock = new GameClock();
   const health = new Health(clock.now);
@@ -60,6 +74,13 @@ export function sessionFight(
       weapon: () =>
         weaponInUse(session.weapons(), session.inventory().chosenWeapon()),
       onDefeat: (enemyId) => session.defeatEnemy(enemyId),
+      friends: new Set(),
+      onBossBefriended(bossId) {
+        // First the berry, because befriending is the save point.
+        session.spend(BOSS_SNACK);
+        const { items = [], weapon = "" } = bossRewards.get(bossId) ?? {};
+        session.befriend(bossId, items, weapon);
+      },
       paused,
     },
     update: growPetals,

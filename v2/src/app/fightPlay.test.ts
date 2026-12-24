@@ -1,18 +1,26 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildManifest, collectAssets } from "../../tools/assets/assetList";
 import { createAssetLoader } from "../assets/loader";
+import { parseBossRewards } from "../rules/combat/bosses";
 import { parseEnemies } from "../rules/combat/enemies";
+import { Player } from "../rules/entity/player";
 import { Vec } from "../rules/geom/geom";
 import type { Commands } from "../rules/input/commands";
 import type { Rng } from "../rules/random";
-import { createSession } from "../rules/session/session";
+import {
+  createSession,
+  restoreSession,
+  type Session,
+} from "../rules/session/session";
 import { parseMap } from "../rules/world/tilemap";
+import { standingWalls } from "../rules/world/walls";
 import { createActors } from "./actors";
+import { createFight } from "./fight";
 import { loadItemCatalog } from "./itemCatalog";
-import { sessionFight } from "./sessionFight";
+import { type SessionFight, sessionFight } from "./sessionFight";
 import { sessionItems } from "./sessionItems";
 import { loadQuests } from "./talkContent";
 
@@ -39,17 +47,25 @@ const itemCatalog = await loadItemCatalog(loader);
 const definitions = await loader
   .loadJson("data/enemies.json")
   .then(parseEnemies);
+const bossRewards = await loader
+  .loadJson("data/bosses.json")
+  .then(parseBossRewards);
 
 const newSession = () => createSession(quests, itemCatalog);
 
-/** The fox at a spot of a shipped map, with the fight as main.ts wires it. */
-async function play(mapName: string, start: Vec, session = newSession()) {
-  const map = parseMap((await loader.loadMap(mapName)).map);
-  const fight = sessionFight(session, {
+/** The fight of a session, wired as main.ts does it. */
+const fightOf = (session: Session, rewards = bossRewards) =>
+  sessionFight(session, {
     definitions,
+    bossRewards: rewards,
     preset: "explorer",
     paused: () => false,
   });
+
+/** The fox at a spot of a shipped map. */
+async function play(mapName: string, start: Vec, session = newSession()) {
+  const map = parseMap((await loader.loadMap(mapName)).map);
+  const fight = fightOf(session);
   // A roll that no drop of a slime hits.
   const rng: Rng = () => 0.9;
   const actors = createActors(map, rng, {
@@ -115,4 +131,165 @@ it("a Big Petal makes room for a new, empty petal on the tick it is picked up, a
 
   const { fight: later } = await play("testroom", new Vec(8, 9.5), session);
   expect(later.petals()).toEqual({ petals: 4, maxPetals: 4 });
+});
+
+describe("a befriended boss", () => {
+  /**
+   * The fox on a visit to a boss's test room, where the boss stands at (8, 3). It
+   * goes without createActors, which does not show its bosses.
+   */
+  async function enter(room: string, fight: SessionFight) {
+    const map = parseMap((await loader.loadMap(room)).map);
+    const start = new Vec(8, 8);
+    const player = new Player(start);
+    const { health, ...needs } = fight.needs;
+    const { bosses, feed, update } = createFight(map, {
+      ...needs,
+      health,
+      player,
+      walls: standingWalls(map),
+      entrance: start,
+      rng: () => 0.9,
+      onWake: (wakePoint) => player.place(wakePoint),
+    });
+    const [boss] = bosses;
+
+    /** Takes every star as soon as it can be hit, and feeds the hungry boss. */
+    function beatAndFeed() {
+      for (let ticks = 0; !boss.hungry(); ticks++) {
+        if (ticks === 120 / TICK) {
+          throw new Error("the boss still fights after two minutes");
+        }
+        health.heal(health.max());
+        update(TICK);
+        boss.hit(1);
+      }
+      player.place(boss.pos);
+      expect(feed()).toBe(true);
+    }
+    return { boss, beatAndFeed };
+  }
+
+  /** What the player has, with one text per item, such as "berry 2". */
+  const belongings = (session: Session) => ({
+    items: session
+      .inventory()
+      .items()
+      .map(({ item, count }) => `${item.id} ${count}`)
+      .sort(),
+    weapons: session.weapons(),
+    stickers: session.stickers(),
+  });
+
+  it.each([
+    {
+      boss: "grumbling_grub",
+      room: "grubroom",
+      items: ["glow_hat 1", "glow_seed 1"],
+      weapons: ["sturdy_stick"],
+      inUse: "sturdy_stick",
+    },
+    {
+      boss: "bristlecone",
+      room: "bristleconeroom",
+      items: ["glow_seed 1", "splash_boots 1"],
+      weapons: [],
+      inUse: "stick",
+    },
+    {
+      boss: "cranky_crab",
+      room: "crabroom",
+      items: ["big_petal 1", "glow_seed 1"],
+      weapons: ["sparkle_wand"],
+      inUse: "sparkle_wand",
+    },
+    {
+      boss: "queen_grumblebee",
+      room: "queenroom",
+      items: ["big_petal 1", "glow_seed 1"],
+      weapons: [],
+      inUse: "stick",
+    },
+  ])(
+    "gives its sticker and the rewards of v1, and a new weapon is in use at once: $boss",
+    async ({ boss, room, items, weapons, inUse }) => {
+      const session = newSession();
+      const fight = fightOf(session);
+      const { beatAndFeed } = await enter(room, fight);
+
+      beatAndFeed();
+
+      expect(belongings(session)).toEqual({ items, weapons, stickers: [boss] });
+      expect(fight.needs.weapon()).toBe(inUse);
+    },
+  );
+
+  it("gives its sticker alone when bosses.json has no rewards for it", async () => {
+    const session = newSession();
+    const { beatAndFeed } = await enter(
+      "grubroom",
+      fightOf(session, new Map()),
+    );
+
+    beatAndFeed();
+
+    expect(belongings(session)).toEqual({
+      items: [],
+      weapons: [],
+      stickers: ["grumbling_grub"],
+    });
+  });
+
+  it.each([
+    { held: 2, left: 1 },
+    { held: 0, left: 0 },
+  ])(
+    "eats one berry, and does without when the player holds none: $held held",
+    async ({ held, left }) => {
+      const session = newSession();
+      for (let i = 0; i < held; i++) {
+        session.give("berry");
+      }
+      const berriesSaved: number[] = [];
+      session.onSavePoint(() => berriesSaved.push(session.itemCount("berry")));
+      const { boss, beatAndFeed } = await enter("grubroom", fightOf(session));
+
+      beatAndFeed();
+
+      expect(boss.friend()).toBe(true);
+      expect(session.stickers()).toEqual(["grumbling_grub"]);
+      expect(session.itemCount("berry")).toBe(left);
+      // The one save has the rewards and no longer the eaten berry.
+      expect(berriesSaved).toEqual([left]);
+    },
+  );
+
+  it("is still a friend on the next visit, and after a reload fights again but gives nothing more", async () => {
+    const session = newSession();
+    const fight = fightOf(session);
+    const { beatAndFeed } = await enter("crabroom", fight);
+    beatAndFeed();
+    const given = belongings(session);
+    expect((await enter("crabroom", fight)).boss.friend()).toBe(true);
+
+    const reloaded = restoreSession(quests, itemCatalog, session.snapshot());
+    const again = await enter("crabroom", fightOf(reloaded));
+    expect(again.boss.stars()).toBe(5);
+    again.beatAndFeed();
+
+    expect(again.boss.friend()).toBe(true);
+    expect(belongings(reloaded)).toEqual(given);
+  });
+
+  it("makes room for a fourth, empty petal when it gives a Big Petal", async () => {
+    const fight = fightOf(newSession());
+    const { beatAndFeed } = await enter("crabroom", fight);
+    beatAndFeed();
+    fight.needs.health.heal(3);
+    expect(fight.petals()).toEqual({ petals: 3, maxPetals: 3 });
+
+    fight.update();
+
+    expect(fight.petals()).toEqual({ petals: 3, maxPetals: 4 });
+  });
 });

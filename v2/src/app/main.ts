@@ -6,6 +6,7 @@ import { createRenderer, type Renderer } from "../render/renderer";
 import { screenPoint } from "../render/screenPoint";
 import { supportsWebGL } from "../render/webglSupport";
 import type { WildModelState } from "../render/world/wildModels";
+import { type BossReward, parseBossRewards } from "../rules/combat/bosses";
 import { type Drop, parsePotDrops } from "../rules/combat/drops";
 import { type EnemyDef, parseEnemies } from "../rules/combat/enemies";
 import type { Species } from "../rules/critter/species";
@@ -158,6 +159,7 @@ async function loadGame(
           species,
           potDrops,
           enemies,
+          bossRewards,
           loader,
           settings,
         });
@@ -180,21 +182,30 @@ async function loadGame(
       "critters.json",
       "data/pots.json",
       "data/enemies.json",
+      "data/bosses.json",
     ],
     progress.content,
   );
 
   // Of the whole game, not only of the first map, and before the slot is
   // opened: whether its session can be played on depends on them.
-  const [quests, itemCatalog, species, { dialogues }, potDrops, enemies] =
-    await Promise.all([
-      loadQuests(loader),
-      loadItemCatalog(loader),
-      loadSpecies(loader),
-      loadTalkContent(loader, villagersWithDialogue(loader), settings.lang),
-      loader.loadJson("data/pots.json").then(parsePotDrops),
-      loader.loadJson("data/enemies.json").then(parseEnemies),
-    ]);
+  const [
+    quests,
+    itemCatalog,
+    species,
+    { dialogues },
+    potDrops,
+    enemies,
+    bossRewards,
+  ] = await Promise.all([
+    loadQuests(loader),
+    loadItemCatalog(loader),
+    loadSpecies(loader),
+    loadTalkContent(loader, villagersWithDialogue(loader), settings.lang),
+    loader.loadJson("data/pots.json").then(parsePotDrops),
+    loader.loadJson("data/enemies.json").then(parseEnemies),
+    loader.loadJson("data/bosses.json").then(parseBossRewards),
+  ]);
   const restore = (state: unknown) =>
     restoreSession(quests, itemCatalog, state, dayNight.now);
   const saving = openSaving({
@@ -255,6 +266,8 @@ interface Game {
   readonly potDrops: readonly Drop[];
   /** Every enemy that a map can have. */
   readonly enemies: readonly EnemyDef[];
+  /** What each boss gives when it is befriended, by boss id. */
+  readonly bossRewards: ReadonlyMap<string, BossReward>;
   readonly loader: AssetLoader<Texture, unknown>;
   readonly settings: Settings;
 }
@@ -287,6 +300,7 @@ function playGame({
   species,
   potDrops,
   enemies,
+  bossRewards,
   loader,
   settings,
 }: Game) {
@@ -314,6 +328,7 @@ function playGame({
   // One for all maps, so that the petals and the game time go on.
   const fight = sessionFight(session, {
     definitions: enemies,
+    bossRewards,
     preset: saving.preset,
     // Nothing may hurt the critter while the player cannot steer it.
     paused: () => screens.isOpen() || travel.underWay(),
