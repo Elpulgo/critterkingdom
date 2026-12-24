@@ -3,6 +3,7 @@ import { aim } from "../rules/combat/aim";
 import type { Phase } from "../rules/combat/behaviour";
 import { type Drop, HEART } from "../rules/combat/drops";
 import type { Cloud, Particle } from "../rules/combat/effects";
+import type { Boss } from "../rules/entity/boss";
 import type { Enemy } from "../rules/entity/enemy";
 import { dir, type Facing } from "../rules/entity/facing";
 import { PICKUP_REACH, pickInteractable } from "../rules/entity/interact";
@@ -28,10 +29,12 @@ import { onGround, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
 import { canStand, walkableArea } from "../rules/world/walls";
 import {
+  type BossStars,
   createFight,
   type Fight,
   type FightOptions,
   type GroundDrop,
+  isFighting,
 } from "./fight";
 
 /** How one of the actors is drawn in a frame. */
@@ -55,6 +58,29 @@ export interface EnemyState extends ActorState {
   readonly flash: number;
 }
 
+/** How one boss is drawn in a frame. */
+export interface DrawnBoss {
+  /** The object id of its marker on the map, which it stands at after a nap. */
+  readonly objectId: number;
+  readonly bossId: string;
+  /** Where its feet are, on top of the ground there. */
+  readonly position: WorldPoint;
+  /** The stage of its phase script; a hungry boss and a friend are "idle". */
+  readonly stage: string;
+  /** Whether it has lost its last star and waits for a berry. */
+  readonly hungry: boolean;
+  /** Whether it has been fed. */
+  readonly friend: boolean;
+}
+
+/** Something that a boss has thrown and that is still in the air. */
+export interface BossHazard {
+  /** The boss that threw it. */
+  readonly bossId: string;
+  /** The middle of it, on the floor plan. */
+  readonly middle: Vec;
+}
+
 /** The swing of the critter that is under way. */
 export interface SwingState {
   /** Where it starts: the middle of the critter's body, on the floor plan. */
@@ -72,7 +98,7 @@ export interface CritterAction {
   readonly seconds: number;
 }
 
-/** The critter that the child plays, the villagers and the enemies of one map. */
+/** The critter that the child plays, and the villagers, enemies and bosses of one map. */
 export interface Actors {
   readonly player: Player;
   /** The map's puzzle pieces as they are now, and the walls that they make. */
@@ -100,11 +126,13 @@ export interface Actors {
   /**
    * The villager that paw would talk to now, right in front of the critter.
    * Without one, paw meets the wild critter in front or picks up the item there,
-   * whichever is nearer, or else acts on the puzzle piece in front, or else
+   * whichever is nearer, or else feeds the nearest hungry boss in reach, whichever
+   * way the critter faces, or else acts on the puzzle piece in front, or else
    * reports the wall slot in front, or else sleeps in the bed in reach, or else
-   * swings the weapon in use, at an enemy just ahead if there is one. A villager wins over a nearer item, but not over a wild
-   * critter that is nearer than both. The demo walk and a napping critter hear no
-   * paw, so they never have one.
+   * swings the weapon in use, at an enemy or a fighting boss just ahead if there is
+   * one. A villager wins over a nearer item, but not over a wild critter that is
+   * nearer than both. The demo walk and a napping critter hear no paw, so they
+   * never have one.
    */
   pawTarget(): TapTarget | undefined;
   /**
@@ -116,6 +144,10 @@ export interface Actors {
    * water opens at the end of the tick in which the critter can wade for the first
    * time. Returns the id of the villager that it starts to talk to on this tick, by
    * paw or by arriving at the villager that was tapped.
+   *
+   * Paw does one thing only, in the order that pawTarget tells: it feeds a hungry
+   * boss in reach only with no villager, wild critter or item in front, and then
+   * does not swing.
    *
    * The critter walks up to a tapped enemy and swings straight at it, one swing
    * after the other, until it is defeated. A direction, another tap, a wall on the
@@ -139,6 +171,13 @@ export interface Actors {
    */
   enemyStates(alpha: number): EnemyState[];
   /**
+   * How to draw every boss, alpha of the way between the last two ticks, in the
+   * order of the map. Hungry ones and friends are among them.
+   */
+  bossStates(alpha: number): DrawnBoss[];
+  /** The stars of the first boss still fighting; undefined when none is. */
+  bossStars(): BossStars | undefined;
+  /**
    * What the critter does now: it naps, or else swings, or else is hurt for the
    * second in which nothing can hurt it again. Undefined when it does none of them.
    */
@@ -151,6 +190,8 @@ export interface Actors {
   readonly shots: readonly Vec[];
   /** The middle of every spore in the air, on the floor plan. */
   readonly spores: readonly Vec[];
+  /** What bosses threw that is still in the air, without their own bodies. */
+  readonly bossHazards: readonly BossHazard[];
   /** The particles of every effect under way, the oldest effect first. */
   readonly particles: readonly Particle[];
   /** The cloud of every poof under way, the oldest first. */
@@ -183,8 +224,8 @@ export interface ActorWild {
 }
 
 /**
- * What the enemies of a map need. The petals, their regrowth and the game time
- * go on from map to map.
+ * What the enemies and the bosses of a map need. The petals, their regrowth and
+ * the game time go on from map to map.
  */
 export type ActorsFight = Pick<
   FightOptions,
@@ -195,11 +236,13 @@ export type ActorsFight = Pick<
   | "clock"
   | "weapon"
   | "onDefeat"
+  | "friends"
+  | "onBossBefriended"
 > & {
   /**
    * Whether the fight stands still now, asked on every tick. The enemies, the
-   * sparkles and a nap then wait, nothing can hurt the critter, and it does not
-   * swing at a tapped enemy. The critter and the villagers can still walk.
+   * bosses, the sparkles and a nap then wait, nothing can hurt the critter, and it
+   * does not swing at a tapped enemy. The critter and the villagers can still walk.
    */
   readonly paused: () => boolean;
 };
@@ -263,7 +306,7 @@ export interface ActorsOptions {
    * after a tap on it. Without it, the wall slots are nothing to paw or tap.
    */
   readonly onWallSlot?: (objectId: number) => void;
-  /** Without it, the map has no enemies, and a swing hits nothing. */
+  /** Without it, the map has no enemies or bosses, and a swing hits nothing. */
   readonly fight?: ActorsFight;
   /**
    * Called when the critter wakes from its nap, on the spot where it wakes, with
@@ -274,7 +317,7 @@ export interface ActorsOptions {
   readonly wild?: ActorWild;
   /**
    * Called when paw reaches a bed, with nobody and nothing else in front of the
-   * critter. Without it, paw swings at a bed.
+   * critter and no hungry boss in reach. Without it, paw swings at a bed.
    */
   readonly onSleep?: () => void;
   /**
@@ -316,10 +359,10 @@ const HEART_PETALS = 1;
 /**
  * Puts the critter on the entrance or the start position, or else on the map's
  * default spawn, or in the middle of a map without one, and every villager on its
- * own place. With fight, an enemy stands at each of the map's enemy markers.
- * The map's walls, puzzle pieces and closed gates stop them all, every pot stands,
- * and rng makes the villagers' choices and rolls what the pots and the enemies
- * leave. Throws, as createFight does, for a marker whose enemy has no definition.
+ * own place. With fight, an enemy or a boss stands at each of the map's markers for
+ * one. The map's walls, puzzle pieces and closed gates stop them all, every pot
+ * stands, and rng makes the villagers' choices and rolls what the pots and the
+ * enemies leave. Throws, as createFight does, for a marker of an unknown enemy or boss.
  */
 export function createActors(
   map: GameMap,
@@ -598,6 +641,8 @@ export function createActors(
     });
   /** Where each enemy was a tick ago. */
   let enemiesBefore = new Map<Enemy, Vec>();
+  /** Where each boss was a tick ago. */
+  let bossesBefore = new Map<Boss, Vec>();
   const napping = () => fightNeeds?.health.napping() ?? false;
 
   /**
@@ -673,14 +718,19 @@ export function createActors(
     return inFront(points) !== undefined;
   }
 
-  /** Swings the weapon in use at the enemy just ahead, or straight ahead. */
+  /**
+   * Swings the weapon in use at the undefeated enemy or fighting boss just ahead,
+   * or straight ahead.
+   */
   function swing() {
     if (!fight) {
       // Along the way the critter faces.
       player.swing(NOWHERE);
       return;
     }
-    const middles = undefeated().map((enemy) => centreOf(enemy.hurtBox()));
+    const middles = [...undefeated(), ...fight.bosses.filter(isFighting)].map(
+      (target) => centreOf(target.hurtBox()),
+    );
     fight.startSwing(aim(player.swingOrigin(), dir(player.facing), middles));
   }
 
@@ -724,9 +774,9 @@ export function createActors(
   }
 
   /**
-   * Lets the critter walk, talk, meet a wild critter, pick up an item, act on a
-   * puzzle piece, use a wall slot, sleep or swing as the player asks for, and
-   * returns the villager that it starts to talk to.
+   * Lets the critter walk, talk, meet a wild critter, pick up an item, feed a
+   * boss, act on a puzzle piece, use a wall slot, sleep or swing as the player asks
+   * for, and returns the villager that it starts to talk to.
    */
   function obey(commands: Commands): TapTarget | undefined {
     const reached = pointerWalk.steer(player, commands, walls, mapArea);
@@ -755,6 +805,9 @@ export function createActors(
     const item = inFront(shownItems());
     if (item) {
       pickUp(item);
+      return undefined;
+    }
+    if (fight?.feed()) {
       return undefined;
     }
     const piece = pieceInFront(map.puzzles, board, player.pos, player.facing);
@@ -846,6 +899,7 @@ export function createActors(
       enemiesBefore = new Map(
         fight?.enemies.map((enemy) => [enemy, enemy.pos]),
       );
+      bossesBefore = new Map(fight?.bosses.map((boss) => [boss, boss.pos]));
       if (fight?.holding) {
         asked = withAsked(commands);
         fight.update(dtSeconds);
@@ -913,6 +967,25 @@ export function createActors(
         };
       });
     },
+    bossStates(alpha) {
+      if (!fight) {
+        return [];
+      }
+      return fight.bosses.map((boss) => {
+        const { objectId, bossId } = fight.bossMarkerOf(boss);
+        // One that has just come back was nowhere a tick ago.
+        const before = bossesBefore.get(boss) ?? boss.pos;
+        return {
+          objectId,
+          bossId,
+          position: drawnAt(before, boss.pos, alpha),
+          stage: boss.stage(),
+          hungry: boss.hungry(),
+          friend: boss.friend(),
+        };
+      });
+    },
+    bossStars: () => fight?.bossStars(),
     action() {
       const health = fightNeeds?.health;
       const sinceHit = health?.sinceHit() ?? 0;
@@ -945,6 +1018,15 @@ export function createActors(
       return (fight?.enemies ?? [])
         .filter(({ def }) => def.behaviour === "puff")
         .flatMap((enemy) => enemy.hazards().map(centreOf));
+    },
+    get bossHazards() {
+      if (!fight) {
+        return [];
+      }
+      return fight.bosses.flatMap((boss) => {
+        const { bossId } = fight.bossMarkerOf(boss);
+        return boss.thrown().map((box) => ({ bossId, middle: centreOf(box) }));
+      });
     },
     get particles() {
       return fight?.effects.particles() ?? [];

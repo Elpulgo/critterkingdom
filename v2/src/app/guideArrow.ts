@@ -40,6 +40,8 @@ export interface ArrowView {
   readonly maxPetals: number;
   /** The rows that the quest tracker shows. */
   readonly questCount: number;
+  /** The stars in the row of the boss that fights; left out without one. */
+  readonly bossStars?: number;
 }
 
 /**
@@ -58,20 +60,19 @@ export function guideTarget(
 
 /**
  * The arrow that leads to a target on the floor plan, in CSS pixels of the
- * overlay. It keeps clear of the quest tracker, the petals and the buttons.
+ * overlay. It keeps clear of the quest tracker, the petals, the buttons
+ * and the stars of a boss.
  */
 export function guideArrow(target: Vec, view: ArrowView): Arrow {
-  const { overlay, maxPetals, questCount } = view;
+  const { overlay, maxPetals, questCount, bossStars } = view;
   const screen = new Rect(
     new Vec(0, 0),
     new Vec(overlay.width, overlay.height),
   );
   const shown = shownAt(target, view) ?? shownFarAway(target, view);
 
-  const { petals, tracker, backpack, settings, paw } = hudLayout(
-    overlay,
-    maxPetals,
-  );
+  const layout = hudLayout(overlay, maxPetals, bossStars);
+  const { petals, tracker, backpack, settings, paw } = layout;
   const hud = [
     petals,
     ...trackerRowBoxes(tracker, questCount),
@@ -86,8 +87,19 @@ export function guideArrow(target: Vec, view: ArrowView): Arrow {
     ARROW_MARGIN,
     ARROW_RADIUS,
     // On a phone there is no way through between the tracker and the buttons.
-    joinNear(hud, ARROW_RADIUS),
+    [...joinNear(hud, ARROW_RADIUS), ...starStrip(layout.bossStars, overlay)],
   );
+}
+
+/**
+ * What the arrow keeps clear of for the row of stars: all of the overlay's width,
+ * so that the arrow goes under the row. Beside it, it could go back and forth
+ * between the stars and the tracker.
+ */
+function starStrip(stars: Rect | undefined, overlay: OverlaySize): Rect[] {
+  return stars
+    ? [new Rect(new Vec(0, stars.min.y), new Vec(overlay.width, stars.max.y))]
+    : [];
 }
 
 /**

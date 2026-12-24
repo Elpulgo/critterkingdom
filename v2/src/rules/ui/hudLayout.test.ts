@@ -80,6 +80,25 @@ describe("hudLayout", () => {
       expect(overlapping).toEqual([]);
     },
   );
+
+  it.each([
+    // The petals leave no room beside them, so the stars are under them.
+    { width: 320, height: 568, left: 84, top: 52 },
+    { width: 568, height: 320, left: 208, top: 12 },
+    { width: 1024, height: 768, left: 436, top: 12 },
+  ])(
+    "centres a boss's stars at the top, clear of the rest, on $width by $height",
+    ({ width, height, left, top }) => {
+      const { bossStars, ...others } = hudLayout({ width, height }, 5, 5);
+
+      const stars = new Rect(new Vec(left, top), new Vec(left + 152, top + 28));
+      expect(bossStars).toEqual(stars);
+      const covered = Object.entries(others).filter(([, part]) =>
+        overlap(stars, part),
+      );
+      expect(covered).toEqual([]);
+    },
+  );
 });
 
 function overlap(a: Rect, b: Rect): boolean {

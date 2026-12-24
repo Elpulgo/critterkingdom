@@ -1,4 +1,5 @@
 import type { Face } from "../anim/face";
+import { BOSS_KINDS } from "../entity/boss";
 import type { WorldPoint } from "../world/space";
 import type { Phase } from "./behaviour";
 
@@ -15,11 +16,35 @@ export interface EnemyLook {
 
 type Pose = Pick<EnemyLook, "offset" | "scale">;
 
-/** How many times a second an enemy that winds up shakes from side to side. */
+/** How a boss looks at one moment, on top of its idle. */
+export interface BossLook extends Omit<EnemyLook, "whiteness"> {
+  /** Turns it about a point above its feet; left out while it stays upright. */
+  readonly spin?: Spin;
+  /** Whether the pictures that say "hit me now" show above it. */
+  readonly marked: boolean;
+}
+
+export interface Spin {
+  /** How far it is turned, in radians, clockwise as seen from its front. */
+  readonly turn: number;
+  /** How high above its feet the point is, in world units. */
+  readonly height: number;
+}
+
+/**
+ * How many times a second an enemy or a boss that winds up shakes from side to
+ * side.
+ */
 const SHAKES_PER_SECOND = 12;
 
-/** How far it shakes to each side, in world units. */
+/** How far an enemy shakes to each side, in world units. */
 const SHAKE_WIDTH = 0.0625;
+
+/** The same for a boss. */
+const BOSS_SHAKE_WIDTH = 0.09375;
+
+/** How far a rolling boss turns in a second, in radians. */
+const ROLL_TURN_RATE = 8;
 
 const AT_REST: Pose = {
   offset: { x: 0, y: 0, z: 0 },
@@ -65,14 +90,68 @@ function poseOf(enemyId: string, phase: Phase, seconds: number): Pose {
     case "thistle_beast":
     case "rolling_pinecone":
     case "buzzy_bee":
-      return phase === "telegraph" ? shaking(seconds) : AT_REST;
+      return phase === "telegraph" ? shaking(seconds, SHAKE_WIDTH) : AT_REST;
     default:
       return AT_REST;
   }
 }
 
 /** To the sides of the screen, where the shake shows whichever way it faces. */
-function shaking(seconds: number): Pose {
-  const x = SHAKE_WIDTH * Math.sin(2 * Math.PI * SHAKES_PER_SECOND * seconds);
+function shaking(seconds: number, width: number): Pose {
+  const x = width * Math.sin(2 * Math.PI * SHAKES_PER_SECOND * seconds);
   return { ...AT_REST, offset: { x, y: 0, z: 0 } };
+}
+
+/**
+ * How the boss with this id shows the stage of its script at a time in seconds.
+ * It shakes before it rolls, scuttles or flies, and swells before it spits. In
+ * the one stage in which it can be hit it is squashed, still and marked. A hungry
+ * boss and a friend only smile, whatever the stage.
+ */
+export function bossLook(
+  bossId: string,
+  stage: string,
+  hungry: boolean,
+  friend: boolean,
+  seconds: number,
+): BossLook {
+  if (hungry || friend) {
+    return { ...AT_REST, face: "happy", marked: false };
+  }
+  const kind = BOSS_KINDS.get(bossId);
+  if (stage === kind?.vulnerableStage) {
+    return {
+      ...AT_REST,
+      scale: { width: 1.05, height: 0.7 },
+      face: "closed",
+      marked: true,
+    };
+  }
+  const look = { face: "default", marked: false } as const;
+  switch (stage) {
+    case "roll_wind_up":
+    case "scuttle_wind_up":
+    case "fly_wind_up":
+      return { ...look, ...shaking(seconds, BOSS_SHAKE_WIDTH) };
+    case "spit_wind_up":
+    case "bubble_wind_up":
+      // v1 swells only the cheeks, which are no part of their own in 3D.
+      return { ...look, ...AT_REST, scale: { width: 1.1, height: 1.1 } };
+    case "roll":
+      return {
+        ...look,
+        ...AT_REST,
+        scale: { width: 0.8, height: 0.85 },
+        spin: {
+          turn: ROLL_TURN_RATE * seconds,
+          height: (kind?.size ?? 0) / 2,
+        },
+      };
+    case "scuttle":
+      return { ...look, ...AT_REST, scale: { width: 0.8, height: 0.85 } };
+    case "fly":
+      return { ...look, ...AT_REST, scale: { width: 0.95, height: 1.05 } };
+    default:
+      return { ...look, ...AT_REST };
+  }
 }

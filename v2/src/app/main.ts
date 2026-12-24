@@ -7,6 +7,7 @@ import { screenPoint } from "../render/screenPoint";
 import type { TitleScene } from "../render/title/titleScene";
 import { supportsWebGL } from "../render/webglSupport";
 import type { WildModelState } from "../render/world/wildModels";
+import { type BossReward, parseBossRewards } from "../rules/combat/bosses";
 import { type Drop, parsePotDrops } from "../rules/combat/drops";
 import { type EnemyDef, parseEnemies } from "../rules/combat/enemies";
 import type { Species } from "../rules/critter/species";
@@ -27,6 +28,7 @@ import {
   type TrackerRow,
   trackerRows,
 } from "../rules/ui/tracker";
+import { arenaFocus, fightingBoss } from "../rules/world/arena";
 import { activeLights, lightSources, MAX_LIGHTS } from "../rules/world/lights";
 import { toFloorPlan, toWorld } from "../rules/world/space";
 import { createBackpackView } from "../ui/backpackView";
@@ -190,6 +192,8 @@ interface GameContent {
   readonly species: readonly Species[];
   /** Every enemy that a map can have. */
   readonly enemies: readonly EnemyDef[];
+  /** What each boss gives when it is befriended, by boss id. */
+  readonly bossRewards: ReadonlyMap<string, BossReward>;
 }
 
 /** Says, in the player's language, that this browser cannot draw the game. */
@@ -335,20 +339,37 @@ async function loadContent(
       "critters.json",
       "data/pots.json",
       "data/enemies.json",
+      "data/bosses.json",
     ],
     onProgress,
   );
 
-  const [quests, itemCatalog, species, { dialogues }, potDrops, enemies] =
-    await Promise.all([
-      loadQuests(loader),
-      loadItemCatalog(loader),
-      loadSpecies(loader),
-      loadTalkContent(loader, villagersWithDialogue(loader), lang),
-      loader.loadJson("data/pots.json").then(parsePotDrops),
-      loader.loadJson("data/enemies.json").then(parseEnemies),
-    ]);
-  return { quests, itemCatalog, dialogues, potDrops, species, enemies };
+  const [
+    quests,
+    itemCatalog,
+    species,
+    { dialogues },
+    potDrops,
+    enemies,
+    bossRewards,
+  ] = await Promise.all([
+    loadQuests(loader),
+    loadItemCatalog(loader),
+    loadSpecies(loader),
+    loadTalkContent(loader, villagersWithDialogue(loader), lang),
+    loader.loadJson("data/pots.json").then(parsePotDrops),
+    loader.loadJson("data/enemies.json").then(parseEnemies),
+    loader.loadJson("data/bosses.json").then(parseBossRewards),
+  ]);
+  return {
+    quests,
+    itemCatalog,
+    dialogues,
+    potDrops,
+    species,
+    enemies,
+    bossRewards,
+  };
 }
 
 /**
@@ -468,6 +489,7 @@ function playGame({
   species,
   potDrops,
   enemies,
+  bossRewards,
   store,
   loader,
   settings,
@@ -486,6 +508,7 @@ function playGame({
   // One for all maps, so that the petals and the game time go on.
   const fight = sessionFight(session, {
     definitions: enemies,
+    bossRewards,
     get preset() {
       return saving.preset;
     },
@@ -571,7 +594,7 @@ function playGame({
 
     const followCamera = createFollowCamera(map);
     followCamera.resize(window.innerWidth, window.innerHeight);
-    followCamera.setTarget(toWorld(actors.player.pos));
+    followCritter(followCamera, actors);
     followCamera.snap();
 
     // Only this map, so the arrow does not lead to other maps yet.
@@ -733,11 +756,19 @@ function playGame({
       saveGame: () => saving.saveNow(whereabouts()),
     },
   );
-  /** Whom the camera looks at: the villager who talks, otherwise the critter. */
-  function cameraSubject() {
-    const { actors } = visit;
+  /**
+   * Turns the camera to the villager who talks, or otherwise to the critter and
+   * the boss that fights it.
+   */
+  function aimCamera() {
+    const { actors, followCamera } = visit;
     const speaker = talker.speaker();
-    return actors.tapTargets.find(({ id }) => id === speaker) ?? actors.player;
+    const villager = actors.tapTargets.find(({ id }) => id === speaker);
+    if (villager) {
+      followCamera.setTarget(toWorld(villager.pos));
+    } else {
+      followCritter(followCamera, actors);
+    }
   }
 
   guardCanvas(canvas);
@@ -779,19 +810,24 @@ function playGame({
     overlay.root,
   );
 
-  let shownPetals: HudState | undefined;
-  /** Brings the petals up to date with the critter's. */
-  function showPetals() {
-    const now = fight.petals();
+  let shownHealth: HudState | undefined;
+  /**
+   * Brings the petals up to date with the critter's, and the row of stars with
+   * the boss that fights it on this map.
+   */
+  function showHealth() {
+    const now = { ...fight.petals(), boss: visit.actors.bossStars() };
     if (
-      now.petals !== shownPetals?.petals ||
-      now.maxPetals !== shownPetals.maxPetals
+      now.petals !== shownHealth?.petals ||
+      now.maxPetals !== shownHealth.maxPetals ||
+      now.boss?.left !== shownHealth.boss?.left ||
+      now.boss?.total !== shownHealth.boss?.total
     ) {
       hud.update(now);
-      shownPetals = now;
+      shownHealth = now;
     }
   }
-  showPetals();
+  showHealth();
 
   let shownQuests: readonly TrackerRow[] = [];
   /** Brings the quest tracker up to date with the session. */
@@ -825,6 +861,7 @@ function playGame({
         overlay: overlay.root.getBoundingClientRect(),
         maxPetals: fight.petals().maxPetals,
         questCount: shownQuests.length,
+        bossStars: actors.bossStars()?.total,
       })
     );
   }
@@ -891,6 +928,8 @@ function playGame({
       fight.needs.clock.now(),
       undrawnSeconds,
     );
+    const bosses = actors.bossStates(drawnAlpha);
+    stage.bosses.update(bosses, fight.needs.clock.now(), undrawnSeconds);
     stage.pieceView.update(actors.board, actors.gateClosed, undrawnSeconds);
     stage.itemSprites.update(
       items.shown,
@@ -910,10 +949,19 @@ function playGame({
     if (stage.showPots(actors.potStands)) {
       renderer.renderShadowsNextFrame();
     }
-    showPetals();
-    // From where the critter is drawn, so that its light moves as smoothly.
+    showHealth();
+    // From where the critter and the bosses are drawn, so that their lights move
+    // as smoothly.
     const critter = toFloorPlan(states[0].position);
-    const sources = lightSources(stage.map, critter, actors.board);
+    const sources = lightSources(
+      stage.map,
+      critter,
+      actors.board,
+      bosses.map(({ position, friend }) => ({
+        pos: toFloorPlan(position),
+        friend,
+      })),
+    );
     stage.setLights(activeLights(sources, MAX_LIGHTS));
     showQuests();
     // Both are worked out before either is shown: a change to the page between
@@ -987,7 +1035,7 @@ function playGame({
       // Last, so that it opens over neither a conversation nor a celebration.
       backpack.update(commands.backpack);
       undrawnSeconds += TICK_SECONDS;
-      visit.followCamera.setTarget(toWorld(cameraSubject().pos));
+      aimCamera();
       visit.followCamera.update(TICK_SECONDS);
       saving.flush(whereabouts());
     },
@@ -1040,6 +1088,18 @@ function playGame({
       visit.stage.dispose();
     }
   });
+}
+
+/**
+ * Makes the camera follow the critter, and look towards the first boss that still
+ * fights when that is near.
+ */
+function followCritter(followCamera: FollowCamera, actors: Actors) {
+  const { pos } = actors.player;
+  // Where the bosses stand on the last tick, as pos is the critter's.
+  const boss = fightingBoss(actors.bossStates(1));
+  const focus = arenaFocus(pos, boss && toFloorPlan(boss.position));
+  followCamera.setTarget(toWorld(focus), toWorld(pos));
 }
 
 /** The companion's model is that of its species in the wild, on the ground. */

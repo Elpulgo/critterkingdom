@@ -25,8 +25,8 @@ two horses, three dolls and four little monsters. The critter, built from
 parts animated in code, starts in a small village, walks into a house and out
 to the meadow, talks to the villagers and swings its stick at grumpy enemies.
 
-Status of v2: playable, but not finished. It has a title screen and the same
-twelve playable characters, but no bosses and no sound yet.
+Status of v2: playable, but not finished. It has a title screen, the same
+twelve playable characters and the four bosses, but no sound yet.
 [v2/README.md](v2/README.md) says what it has so far.
 
 ## Getting started

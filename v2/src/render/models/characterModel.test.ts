@@ -478,6 +478,30 @@ it("keeps an effect on the ground at the feet of a fox that is lifted", () => {
   expect(meshShowing(fox, texture)).toBeUndefined();
 });
 
+it("turns a spinning fox over about its middle and leaves its shadow on the ground", () => {
+  const fox = createFox();
+  // The mesh is squashed, and the point it turns about must not be.
+  const squashed = { ...standing, scale: { width: 1, height: 0.5 } };
+  fox.update(squashed);
+  const [head, ear, shadow] = ["head", "ear_left", "ground"].map((bone) =>
+    boneCenter(fox, bone),
+  );
+
+  fox.update({ ...squashed, spin: { turn: Math.PI, height: 0.25 } });
+  // As far below the point as they were above it, the ear still on the head.
+  expect(boneCenter(fox, "head").y).toBeCloseTo(0.5 - head.y, 6);
+  expect(boneCenter(fox, "ear_left").y).toBeCloseTo(0.5 - ear.y, 6);
+  expect(boneCenter(fox, "ground")).toEqual(shadow);
+
+  // A quarter turn clockwise takes the head to the viewer's right.
+  fox.update({ ...squashed, spin: { turn: Math.PI / 2, height: 0.25 } });
+  expect(boneCenter(fox, "head").x).toBeGreaterThan(0.2);
+  expect(leanOf(fox, "head")).toBeCloseTo(90, 6);
+
+  fox.update(squashed);
+  expect(boneCenter(fox, "head")).toEqual(head);
+});
+
 it("frees its hat, emote and effect when left behind, but no shared texture", () => {
   const fox = createFox();
   const textures = [new Texture(), new Texture()];

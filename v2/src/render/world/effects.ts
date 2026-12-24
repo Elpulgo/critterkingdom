@@ -1,5 +1,6 @@
 import {
   BufferAttribute,
+  Color,
   Group,
   MathUtils,
   type Object3D,
@@ -13,7 +14,9 @@ import { toWorld } from "../../rules/world/space";
 import type { GameMap } from "../../rules/world/tilemap";
 import { disposeObject3D } from "../dispose";
 import { CAMERA_PITCH_DEGREES } from "../followCamera";
+import { PALETTE, type PaletteColor } from "../palette";
 import {
+  type Drawing,
   uprightStretch,
   WHOLE_IMAGE,
   writeGroundQuad,
@@ -40,6 +43,48 @@ const PARTICLE_SIZES: Readonly<Record<Particle["kind"], number>> = {
 };
 /** As large as the box that a spore hurts with. */
 const SPORE_SIZE = 10;
+/** As large as the box that everything a boss throws hurts with. */
+const THROWN_SIZE = 14;
+
+/** How what a boss throws looks. */
+interface ThrownLook {
+  /** Multiplies the colours of the picture, which is white with a grey rim. */
+  readonly tint: PaletteColor;
+  readonly alpha: number;
+}
+
+/**
+ * What each boss throws, by its id, in about the colours that v1 draws it in.
+ * None has an image of its own: they are all the cloud of a poof.
+ */
+const THROWN_LOOKS: Readonly<Partial<Record<string, ThrownLook>>> = {
+  // A glow-blob.
+  grumbling_grub: { tint: PALETTE.sunnyYellow, alpha: 0.9 },
+  // A pinecone.
+  bristlecone: { tint: PALETTE.barkBrown, alpha: 1 },
+  // A bubble.
+  cranky_crab: { tint: PALETTE.skyCyan, alpha: 0.7 },
+  // A honey-blob.
+  queen_grumblebee: { tint: PALETTE.marigold, alpha: 0.9 },
+};
+/** For any other boss, so that nothing that hurts is ever unseen. */
+const PLAIN_THROWN: ThrownLook = { tint: PALETTE.white, alpha: 1 };
+
+/**
+ * The cloud without the clear edge of its image, so that what shows of a thrown
+ * thing is as large as the box that hurts.
+ */
+const THROWN_CLOUD: Drawing = {
+  image: new Rect(new Vec(17, 17), new Vec(175, 175)),
+  sheet: { width: 192, height: 192 },
+};
+
+/**
+ * How much nearer the camera than it is a thrown thing counts as: more than the
+ * other effects, because it starts in the middle of a boss, up to 3 units large,
+ * which must not hide it.
+ */
+const THROWN_DEPTH_PULL = 0.2;
 
 /** How far along the swing the middle of its arc is, in world units. */
 const SWOOSH_REACH = 0.5;
@@ -49,9 +94,17 @@ const SWOOSH_ALPHA = 0.7;
 
 /**
  * How many of each picture can show at once. That is enough for four poofs, with
- * the sparks of ten hits, and for the spores of four mushrooms.
+ * the sparks of ten hits, for the spores of four mushrooms, and for what four
+ * bosses throw, who have three things each in the air at most.
  */
-const POOL = { sparks: 64, clouds: 4, flowers: 16, hearts: 24, spores: 16 };
+const POOL = {
+  sparks: 64,
+  clouds: 4,
+  flowers: 16,
+  hearts: 24,
+  spores: 16,
+  thrown: 12,
+};
 
 const STRETCH = uprightStretch(MathUtils.degToRad(CAMERA_PITCH_DEGREES));
 
@@ -68,6 +121,12 @@ export interface EffectFrame {
   readonly clouds: readonly Cloud[];
   /** The middle of every spore. */
   readonly spores: readonly Vec[];
+  /** What bosses threw that is still in the air. */
+  readonly bossHazards: readonly {
+    /** The boss that threw it. */
+    readonly bossId: string;
+    readonly middle: Vec;
+  }[];
   /** The middle of every sparkle in flight. */
   readonly shots: readonly Vec[];
 }
@@ -92,12 +151,17 @@ interface Shown {
   /** How wide and high it is, in world pixels. */
   readonly size: number;
   readonly alpha: number;
+  /** The part of the image to show; all of it when left out. */
+  readonly drawing?: Drawing;
+  /** Multiplies the colours of the image; left out, they stay as they are. */
+  readonly tint?: PaletteColor;
 }
 
 /**
  * Creates the effect layer of a map, with its images from loadImage by their path
  * in the assets; rejects when it does. Without a ground, the map is flat. However
- * many effects show, each of the images costs at most one draw call.
+ * many effects show, each of the images costs at most one draw call, and what
+ * bosses throw one more.
  *
  * The pictures are made for the game's camera, which never turns.
  */
@@ -126,6 +190,7 @@ export async function createEffectLayer(
   // In the order in which they are drawn, the later ones over the earlier.
   const clouds = createPool(cloud, POOL.clouds, middleAt);
   const spores = createPool(spore, POOL.spores, middleAt);
+  const thrown = createPool(cloud, POOL.thrown, middleAt, THROWN_DEPTH_PULL);
   const flowers = createPool(flower, POOL.flowers, middleAt);
   const hearts = createPool(heart, POOL.hearts, middleAt);
   const sparks = createPool(spark, POOL.sparks, middleAt);
@@ -133,14 +198,23 @@ export async function createEffectLayer(
   object.name = "effects";
   object.add(
     arc.mesh,
-    ...[clouds, spores, flowers, hearts, sparks].map(({ mesh }) => mesh),
+    ...[clouds, spores, thrown, flowers, hearts, sparks].map(
+      ({ mesh }) => mesh,
+    ),
   );
   // Over the items on the ground.
   object.children.forEach((mesh) => (mesh.renderOrder = 1));
 
   return {
     object,
-    update({ swing, particles, clouds: puffs, spores: flying, shots }) {
+    update({
+      swing,
+      particles,
+      clouds: puffs,
+      spores: flying,
+      bossHazards,
+      shots,
+    }) {
       const ofKind = (...kinds: Particle["kind"][]): Shown[] =>
         particles
           .filter(({ kind }) => kinds.includes(kind))
@@ -166,6 +240,14 @@ export async function createEffectLayer(
       }
       clouds.show(puffs.map((puff) => ({ ...puff, size: CLOUD_SIZE })));
       spores.show(flying.map((pos) => ({ pos, size: SPORE_SIZE, alpha: 1 })));
+      thrown.show(
+        bossHazards.map(({ bossId, middle }) => ({
+          ...(THROWN_LOOKS[bossId] ?? PLAIN_THROWN),
+          pos: middle,
+          size: THROWN_SIZE,
+          drawing: THROWN_CLOUD,
+        })),
+      );
       flowers.show(ofKind("flower"));
       hearts.show(ofKind("heart"));
       sparks.show([
@@ -196,27 +278,30 @@ function createSwoosh(texture: Texture) {
 
 /**
  * Upright pictures of one image, at most size of them at once, all in one mesh.
- * middleAt says where in the world a place on the floor plan is.
+ * middleAt says where in the world a place on the floor plan is, and depthPull
+ * how much nearer the camera than they are the pictures count as.
  */
 function createPool(
   texture: Texture,
   size: number,
   middleAt: (pos: Vec) => { x: number; y: number; z: number },
+  depthPull = EFFECT_DEPTH_PULL,
 ) {
   const { mesh, vertices, showQuads } = createSpriteMesh(
     size,
     texture,
-    EFFECT_DEPTH_PULL,
+    depthPull,
   );
   mesh.visible = false;
-  // A colour for each corner of the pictures, of which only the alpha is used:
-  // the material has one opacity for them all.
+  // A tint and an alpha for each corner of the pictures: the material has one
+  // colour and one opacity for them all.
   const colours = new BufferAttribute(
     new Float32Array(size * 4 * 4).fill(1),
     4,
   );
   mesh.geometry.setAttribute("color", colours);
   mesh.material.vertexColors = true;
+  const colour = new Color();
 
   return {
     mesh,
@@ -227,8 +312,9 @@ function createPool(
         return;
       }
       for (let i = 0; i < count; i++) {
-        const { pos, size: width, alpha } = pictures[i];
-        writeUprightQuad(vertices, i, squareOf(width), WHOLE_IMAGE, {
+        const { pos, size: width, alpha, drawing, tint } = pictures[i];
+        colour.set(tint ?? PALETTE.white);
+        writeUprightQuad(vertices, i, squareOf(width), drawing ?? WHOLE_IMAGE, {
           lift: 0,
           stretch: STRETCH,
         });
@@ -237,7 +323,7 @@ function createPool(
           vertices.positions[corner * 3] += x;
           vertices.positions[corner * 3 + 1] += y;
           vertices.positions[corner * 3 + 2] += z;
-          colours.setW(corner, alpha);
+          colours.setXYZW(corner, colour.r, colour.g, colour.b, alpha);
         }
       }
       colours.needsUpdate = true;

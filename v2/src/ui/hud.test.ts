@@ -110,6 +110,46 @@ it("shows a full petal for each one left and an empty one for each lost", () => 
   expect(row.getAttribute("aria-label")).toBe("Petals: 2 of 5");
 });
 
+describe("the stars of a boss", () => {
+  const petals = { petals: 3, maxPetals: 3 };
+
+  it("are full for each one left and empty for each lost, with the count for a screen reader", () => {
+    const { hud, find } = createTestHud();
+
+    hud.update({ ...petals, boss: { left: 3, total: 5 } });
+
+    const row = find('[role="img"][aria-label="Boss stars: 3 of 5"]');
+    expect(row.hidden).toBe(false);
+    const pictures = [...row.querySelectorAll("img")];
+    expect(pictures.map((picture) => picture.getAttribute("src"))).toEqual([
+      "/assets/sprites/ui/star_full.png",
+      "/assets/sprites/ui/star_full.png",
+      "/assets/sprites/ui/star_full.png",
+      "/assets/sprites/ui/star_empty.png",
+      "/assets/sprites/ui/star_empty.png",
+    ]);
+  });
+
+  it("are hidden once the boss is hungry, and the tracker goes back up", () => {
+    const { hud, find } = createTestHud();
+    hud.resize({ width: 320, height: 568 });
+    hud.update({ ...petals, boss: { left: 1, total: 5 } });
+    const tracker = find('[data-slot="quest-tracker"]');
+    expect(placeOf(find(".hud-boss-stars"))).toEqual({
+      left: "84px",
+      top: "52px",
+      width: "152px",
+      height: "28px",
+    });
+    expect(tracker.style.top).toBe("88px");
+
+    hud.update(petals);
+
+    expect(find(".hud-boss-stars").hidden).toBe(true);
+    expect(tracker.style.top).toBe("52px");
+  });
+});
+
 describe("the quest tracker", () => {
   const { url } = createAssetLoader({
     manifest: Object.fromEntries(

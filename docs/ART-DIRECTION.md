@@ -23,10 +23,10 @@ is made in Blender, which was the alternative. The other reasons:
 and it holds 60 FPS.** No check with the characters that came in later is recorded yet.
 
 All 41 characters now exist as such models, and v2 draws no character as a sprite. The
-[game shows](../v2/README.md#characters) the 12 playable critters, the villagers, the
-enemies and the wild critters, of which one can follow the player's critter as its
-companion. The bosses come in with the part of the game that needs them. The art bible
-tells [how they are built](ART-BIBLE.md#how-3d-characters-are-built).
+[game shows all of them](../v2/README.md#characters): the 12 playable critters, the
+villagers, the enemies, the bosses and the wild critters, of which one can follow the
+player's critter as its companion. The art bible tells
+[how they are built](ART-BIBLE.md#how-3d-characters-are-built).
 
 ## The two foxes
 

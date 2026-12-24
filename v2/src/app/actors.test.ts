@@ -1714,3 +1714,224 @@ it("keeps the fox safe and its stick still while the fight is paused, and goes o
   expect(swingsIn(actors, 30)).toBe(1);
   expect(defeats).toEqual(["sulky_slime"]);
 });
+
+function bossAt(col: number, row: number, boss = "grumbling_grub", id = 9) {
+  const properties = [{ name: "boss", type: "string", value: boss }];
+  return { id, type: "boss", x: col * 128, y: row * 128, properties };
+}
+
+/** Lets the only boss go on to the stage, and keeps the fox's petals full. */
+function runToStage(actors: Actors, { health }: ActorsFight, stage: string) {
+  for (let ticks = 0; actors.bossStates(1)[0].stage !== stage; ticks++) {
+    if (ticks === 60 / TICK) {
+      throw new Error(`no "${stage}" in a minute`);
+    }
+    health.heal(health.max());
+    run(actors, 1);
+  }
+}
+
+/** Takes the Grub's stars, each with a swing down at it in its sulk. */
+function beatGrub(actors: Actors, fight: ActorsFight) {
+  while (actors.bossStars()) {
+    runToStage(actors, fight, "sulk");
+    const { x, z } = actors.bossStates(1)[0].position;
+    actors.player.place(new Vec(x, z - 2));
+    run(actors, 1, PAW);
+    // Straight beside it, so that its next roll goes along the same row.
+    actors.player.place(new Vec(x < 5 ? 9 : 1, z));
+    // The rest of the swing.
+    run(actors, 15);
+  }
+}
+
+/**
+ * The Grub that the fox has beaten: hungry at the right edge of the field, with
+ * its feet at (9.625, 5). The others are there too.
+ */
+function hungryGrub(others: object[] = [], props: object[] = []) {
+  const { fight } = newFight();
+  const { session, items } = newSession();
+  const befriended: string[] = [];
+  let slept = 0;
+  const map = field([spawnAt(9, 5), bossAt(5, 5), ...others], 0, props);
+  const actors = createActors(map, NO_DROP, {
+    fight: { ...fight, onBossBefriended: (id) => befriended.push(id) },
+    items,
+    onSleep() {
+      slept++;
+    },
+  });
+  beatGrub(actors, fight);
+  expect(actors.bossStates(1)).toEqual([
+    {
+      objectId: 9,
+      bossId: "grumbling_grub",
+      position: { x: expect.closeTo(9.625, 9), y: 0, z: 5 },
+      stage: "idle",
+      hungry: true,
+      friend: false,
+    },
+  ]);
+  return { actors, session, befriended, slept: () => slept };
+}
+
+// The fox stands at (9.5, 5.9), less than a unit from the Grub, and faces down.
+it.each([
+  {
+    next: "swings",
+    others: [],
+    props: [],
+    acted: { swung: true, stands: false, slept: 0 },
+  },
+  {
+    next: "lifts the pot in front",
+    others: [pieceAt(11, "pot", [9, 6])],
+    props: [],
+    acted: { swung: false, stands: false, slept: 0 },
+  },
+  {
+    next: "sleeps in the bed in front",
+    others: [],
+    props: [bedAt(9, 6)],
+    acted: { swung: false, stands: false, slept: 1 },
+  },
+])(
+  "befriends the hungry boss beside the fox on paw, and only on the next paw $next",
+  ({ others, props, acted }) => {
+    const { actors, befriended, slept } = hungryGrub(others, props);
+    const done = () => ({
+      swung: actors.player.swinging(),
+      stands: actors.potStands(11),
+      slept: slept(),
+    });
+    actors.player.place(new Vec(9.5, 5.9));
+
+    run(actors, 1, PAW);
+
+    expect(befriended).toEqual(["grumbling_grub"]);
+    expect(actors.bossStates(1)).toMatchObject([
+      { hungry: false, friend: true },
+    ]);
+    expect(done()).toEqual({
+      swung: false,
+      stands: others.length > 0,
+      slept: 0,
+    });
+
+    run(actors, 1, PAW);
+
+    expect(befriended).toHaveLength(1);
+    expect(done()).toEqual(acted);
+  },
+);
+
+it.each([
+  {
+    name: "talks to the villager",
+    other: { ...owl, x: 9 * 128, y: 7 * 128 },
+    talkedTo: ["mayor_owl"],
+    berries: 0,
+  },
+  {
+    name: "picks up the item",
+    other: itemAt(9, 7),
+    talkedTo: [],
+    berries: 1,
+  },
+])(
+  "$name in front of the fox on paw, and leaves the boss beside it hungry",
+  ({ other, talkedTo, berries }) => {
+    const { actors, session, befriended } = hungryGrub([other]);
+    actors.player.place(new Vec(9, 6));
+
+    expect(run(actors, 1, PAW)).toEqual(talkedTo);
+
+    expect(session.itemCount("berry")).toBe(berries);
+    expect(befriended).toEqual([]);
+    expect(actors.bossStates(1)).toMatchObject([{ hungry: true }]);
+  },
+);
+
+it("turns a swing on paw to a sulking Grub a little off the way the fox faces, and takes a star", () => {
+  const { fight } = newFight();
+  const actors = createActors(field([spawnAt(5, 6), bossAt(5, 2)]), NO_DROP, {
+    fight,
+  });
+  runToStage(actors, fight, "sulk");
+  const { x, z } = actors.bossStates(1)[0].position;
+  // The middle of the Grub is 2.03 units away along (20/29, 21/29). A swing
+  // straight down misses it.
+  actors.player.place(new Vec(x - 1.4, z - 1 - 1.47 + 0.5));
+  expect(actors.player.facing).toBe("down");
+
+  run(actors, 1, PAW);
+
+  expect(actors.player.swingDir().x).toBeCloseTo(20 / 29, 9);
+  expect(actors.player.swingDir().y).toBeCloseTo(21 / 29, 9);
+  expect(actors.bossStars()).toEqual({ left: 4, total: 5 });
+});
+
+it("swings straight ahead on paw, past a hungry boss out of reach", () => {
+  const { actors } = hungryGrub();
+  // The middle of the Grub is 2.03 units away, and its feet 2.4.
+  actors.player.place(new Vec(9.625 - 1.4, 5 - 1 - 1.47 + 0.5));
+
+  run(actors, 1, PAW);
+
+  expect(actors.player.swingDir()).toEqual(new Vec(0, 1));
+});
+
+it("draws a boss between where it was in the last two ticks", () => {
+  const { fight } = newFight();
+  const map = field([spawnAt(5, 6), bossAt(5, 2)]);
+  const actors = createActors(map, NO_DROP, { fight });
+
+  // Noticed on tick 1, it rolls from tick 61 on, at 5 units a second.
+  run(actors, 61 + 30);
+
+  expect(actors.bossStates(1)[0].stage).toBe("roll");
+  expect(actors.bossStates(1)[0].position.z).toBeCloseTo(4.5, 9);
+  expect(actors.bossStates(0.5)[0].position.z).toBeCloseTo(4.5 - 2.5 / 60, 9);
+});
+
+it.each([
+  { boss: "grumbling_grub", rush: "roll", throws: "spit", height: 2, count: 1 },
+  { boss: "bristlecone", rush: "roll", throws: "shed", height: 3, count: 3 },
+  {
+    boss: "cranky_crab",
+    rush: "scuttle",
+    throws: "bubble_spit",
+    height: 3,
+    count: 1,
+  },
+  {
+    boss: "queen_grumblebee",
+    rush: "fly",
+    throws: "spit",
+    height: 3,
+    count: 1,
+  },
+])(
+  "tells where what the $boss throws is, and takes its own body in a $rush for none of it",
+  ({ boss, rush, throws, height, count }) => {
+    const { fight } = newFight();
+    const map = field([spawnAt(5, 8), bossAt(5, 4, boss)]);
+    const actors = createActors(map, NO_DROP, { fight });
+
+    runToStage(actors, fight, rush);
+    expect(actors.bossHazards).toEqual([]);
+
+    runToStage(actors, fight, throws);
+    // A boss that bumped into the edge of the map throws on the next tick.
+    run(actors, 1);
+    const { x, z } = actors.bossStates(1)[0].position;
+    expect(actors.bossHazards.map(({ bossId }) => bossId)).toEqual(
+      Array.from({ length: count }, () => boss),
+    );
+    // It has flown for two ticks at most, from the middle of the boss.
+    for (const { middle } of actors.bossHazards) {
+      expect(middle.sub(new Vec(x, z - height / 2)).len()).toBeLessThan(0.2);
+    }
+  },
+);

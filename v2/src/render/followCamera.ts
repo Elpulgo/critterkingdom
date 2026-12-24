@@ -10,6 +10,11 @@ export const CAMERA_DISTANCE = 12;
 export const CAMERA_PITCH_DEGREES = 50;
 /** How fast the camera catches up: the higher, the closer it follows. */
 export const CAMERA_EASE_RATE = 6;
+/**
+ * How much room, in world units, stays between the middle of whoever must be in
+ * view and the side of the picture.
+ */
+const IN_VIEW_MARGIN = 1;
 
 /** A point on the ground plane, in world units. */
 export interface GroundPoint {
@@ -46,8 +51,10 @@ export interface FollowCamera {
   /**
    * Sets the point to follow. A WorldPoint fits too, but the camera keeps
    * looking at the ground plane, so it does not rise with a point's height.
+   * Where the picture is too narrow to show inView as well, as on a phone held
+   * upright, the camera follows a point nearer to inView instead.
    */
-  setTarget(point: GroundPoint): void;
+  setTarget(point: GroundPoint, inView?: GroundPoint): void;
   /** Jumps to the target instead of easing, as when entering a map. */
   snap(): void;
   /** Runs one tick: eases towards the target. */
@@ -144,8 +151,16 @@ export function createFollowCamera(mapSize: MapSize): FollowCamera {
   const middle = toWorld(new Vec(mapSize.cols / 2, mapSize.rows / 2));
   let footprint = footprintOf(camera);
   let target: GroundPoint = middle;
-  let focus = clampFocus(target, mapSize, footprint);
+  let mustSee: GroundPoint = middle;
+  let focus = goal();
   let previousFocus = focus;
+
+  /** Where the camera would look if it did not ease. */
+  function goal(): GroundPoint {
+    const side = Math.max(0, halfWidthAtFocus(camera) - IN_VIEW_MARGIN);
+    const x = MathUtils.clamp(target.x, mustSee.x - side, mustSee.x + side);
+    return clampFocus({ x, z: target.z }, mapSize, footprint);
+  }
 
   return {
     camera,
@@ -160,17 +175,17 @@ export function createFollowCamera(mapSize: MapSize): FollowCamera {
       focus = clampFocus(focus, mapSize, footprint);
       previousFocus = clampFocus(previousFocus, mapSize, footprint);
     },
-    setTarget(point) {
+    setTarget(point, inView = point) {
       target = point;
+      mustSee = inView;
     },
     snap() {
-      focus = clampFocus(target, mapSize, footprint);
+      focus = goal();
       previousFocus = focus;
     },
     update(dtSeconds) {
       previousFocus = focus;
-      const goal = clampFocus(target, mapSize, footprint);
-      focus = easeFocus(focus, goal, dtSeconds);
+      focus = easeFocus(focus, goal(), dtSeconds);
     },
     apply(alpha) {
       const drawn = lerp(previousFocus, focus, alpha);
@@ -181,4 +196,9 @@ export function createFollowCamera(mapSize: MapSize): FollowCamera {
 
 function footprintOf({ fov, aspect }: PerspectiveCamera): Footprint {
   return groundFootprint(fov, aspect, CAMERA_PITCH_DEGREES, CAMERA_DISTANCE);
+}
+
+/** How far the camera sees to each side of the point it looks at. */
+function halfWidthAtFocus({ fov, aspect }: PerspectiveCamera): number {
+  return CAMERA_DISTANCE * Math.tan(MathUtils.degToRad(fov / 2)) * aspect;
 }

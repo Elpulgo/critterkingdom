@@ -13,6 +13,10 @@ export const PART_GAP = 8;
 const PETAL_SIZE = 32;
 const PETAL_GAP = 4;
 
+/** Five of these fit beside the backpack button on the narrowest phone. */
+const STAR_SIZE = 28;
+const STAR_GAP = 3;
+
 const PAW_SIZE = 96;
 /** Between the paw button and the edges of the overlay, as in v1. */
 const PAW_MARGIN = 28;
@@ -38,14 +42,24 @@ export interface HudLayout {
   readonly settings: Rect;
   /** The slot for the quest tracker, under the petals. */
   readonly tracker: Rect;
+  /** The row of a boss's stars, top centre; undefined without any stars. */
+  readonly bossStars?: Rect;
 }
 
 /**
  * Places the HUD in an overlay of the given size, with room for maxPetals
- * petals, at least 1. It is made for overlays from 320 by 568 pixels, or 568
- * by 320, and up to 5 petals; the parts may overlap beyond that.
+ * petals, at least 1, and for the bossStars stars of a boss that fights. It is
+ * made for overlays from 320 by 568 pixels, or 568 by 320, and up to 5 petals and
+ * 5 stars; the parts may overlap beyond that.
+ *
+ * Where the stars do not fit beside the petals, as on a phone in portrait, they
+ * are under them, and the tracker makes room by going under the stars.
  */
-export function hudLayout(size: OverlaySize, maxPetals: number): HudLayout {
+export function hudLayout(
+  size: OverlaySize,
+  maxPetals: number,
+  bossStars = 0,
+): HudLayout {
   const petals = rectAt(
     MARGIN,
     MARGIN,
@@ -70,14 +84,26 @@ export function hudLayout(size: OverlaySize, maxPetals: number): HudLayout {
     MIN_TOUCH_TARGET,
     MIN_TOUCH_TARGET,
   );
+  const stars =
+    bossStars > 0 ? starRow(size.width, petals, bossStars) : undefined;
+  const starsUnderPetals = stars && stars.min.y >= petals.max.y;
   const tracker = rectAt(
     MARGIN,
-    petals.max.y + PART_GAP,
+    (starsUnderPetals ? stars : petals).max.y + PART_GAP,
     // The slot reaches down beside the two buttons, so it stops before them.
     Math.min(TRACKER_MAX_WIDTH, backpack.min.x - PART_GAP - MARGIN),
     TRACKER_HEIGHT,
   );
-  return { petals, paw, backpack, settings, tracker };
+  return { petals, paw, backpack, settings, tracker, bossStars: stars };
+}
+
+/** A centred row of count stars, beside the petals or else under them. */
+function starRow(overlayWidth: number, petals: Rect, count: number): Rect {
+  const width = count * (STAR_SIZE + STAR_GAP) - STAR_GAP;
+  const left = (overlayWidth - width) / 2;
+  const fitsBeside = left >= petals.max.x + PART_GAP;
+  const top = fitsBeside ? MARGIN : petals.max.y + PART_GAP;
+  return rectAt(left, top, width, STAR_SIZE);
 }
 
 function rectAt(

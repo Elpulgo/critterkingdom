@@ -121,6 +121,7 @@ describe("the arrow on the screen", () => {
       overlay: view.overlay ?? { left: 0, top: 0, ...canvas },
       maxPetals: 3,
       questCount,
+      bossStars: view.bossStars,
     });
   }
 
@@ -198,6 +199,48 @@ describe("the arrow on the screen", () => {
             // The arrow reaches 30 from its centre.
             const reach = rect.inset(-29.999);
             if (reach.contains(pos)) {
+              covered.push(`${part} at ${pos.x}, ${pos.y}`);
+            }
+          }
+        }
+      }
+
+      expect(covered).toEqual([]);
+    },
+  );
+
+  it.each([
+    {
+      canvas: { width: 320, height: 568 },
+      // Under the petals, with the tracker under them.
+      stars: new Rect(new Vec(84, 52), new Vec(236, 80)),
+      tracker: new Rect(new Vec(12, 88), new Vec(236, 296)),
+    },
+    {
+      canvas: { width: 568, height: 320 },
+      stars: new Rect(new Vec(208, 12), new Vec(360, 40)),
+      tracker: new Rect(new Vec(12, 52), new Vec(252, 260)),
+    },
+    {
+      canvas: { width: 768, height: 1024 },
+      stars: new Rect(new Vec(308, 12), new Vec(460, 40)),
+      tracker: new Rect(new Vec(12, 52), new Vec(252, 260)),
+    },
+  ])(
+    "is never under a boss's stars or the tracker on a screen of $canvas.width by $canvas.height",
+    ({ canvas, stars, tracker }) => {
+      const covered: string[] = [];
+      for (let col = 0; col < 40; col++) {
+        for (let row = 0; row < 30; row++) {
+          const { pos } = arrowTo(new Vec(col + 0.5, row + 0.5), {
+            critter: new Vec(20, 16),
+            canvas,
+            questCount: 3,
+            bossStars: 5,
+          });
+          for (const [part, rect] of Object.entries({ stars, tracker })) {
+            // The arrow reaches 30 from its centre.
+            if (rect.inset(-29.999).contains(pos)) {
               covered.push(`${part} at ${pos.x}, ${pos.y}`);
             }
           }

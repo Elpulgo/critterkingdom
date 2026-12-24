@@ -56,13 +56,13 @@ everything is loaded. Until then a bar under it shows the progress.
 **The quest to test is on the meadow because all of it is on that one map.** The village
 has quests too. [Berry Pie, The Missing Hat and Slimes in the Berry Patch][across] can be
 finished by walking to the meadow and back, but the guide arrow does not show the way to
-another map yet. Scared Little Mouse needs the night and a companion. The last one, The
-Sleepy Tree, can be accepted but not finished, because it
-[waits for another part of v2][unfinished].
+another map yet. [Scared Little Mouse][mouse] needs the night and a companion. The last
+one, [The Sleepy Tree][tree], needs all four bosses.
 
 [bridge]: ../v2/README.md#playing-fix-the-bridge
 [across]: ../v2/README.md#playing-across-maps
-[unfinished]: ../v2/README.md#quests-that-cannot-be-finished-yet
+[mouse]: ../v2/README.md#playing-scared-little-mouse
+[tree]: ../v2/README.md#playing-the-sleepy-tree
 
 ## The tablet
 
@@ -249,8 +249,8 @@ the quest to a child when it is done already, or when two side quests from the v
 still active.
 
 **A child who gets stuck on a quest from the village may not have failed to understand
-it.** Some of those quests [cannot be finished yet](#the-two-links), and no arrow leads to
-the meadow for the others. Say so, and open the meadow.
+it.** Most of those quests [lead to other maps](#the-two-links), and no arrow shows the
+way there. Say so, and open the meadow.
 
 **Start each child from nothing.** The game saves the quests, so after one child has
 finished Fix the Bridge it is done for the next one too. Close both games and delete the
