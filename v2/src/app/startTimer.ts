@@ -1,7 +1,7 @@
 export interface StartTiming {
-  /** From opening the page until the game could be started. */
+  /** From opening the page until the title or the start button could be used. */
   readyMs: number | undefined;
-  /** From the press that started the game until its first frame was drawn. */
+  /** From the choice that started the game until its first frame was drawn. */
   firstFrameMs: number | undefined;
 }
 
@@ -10,11 +10,11 @@ export interface StartTiming {
  * performance.now() gives it.
  */
 export interface StartTimer {
-  /** Everything is loaded and the start button can be pressed. */
+  /** The title shows, or the start button can be pressed. */
   ready(nowMs: number): void;
-  /** The player pressed the start button. */
+  /** The player chose a game on the title, or pressed the start button. */
   pressed(nowMs: number): void;
-  /** A frame was drawn. Only the first one after the press counts. */
+  /** A frame was drawn. Only the first one after that press counts. */
   firstFrame(nowMs: number): void;
   /** Each time is undefined until it is known. */
   read(): StartTiming;
@@ -22,7 +22,7 @@ export interface StartTimer {
 
 /**
  * Measures how long the game takes to start, without the time that the player
- * takes to press the button.
+ * takes to choose a game or to press the button.
  */
 export function createStartTimer(): StartTimer {
   let readyMs: number | undefined;

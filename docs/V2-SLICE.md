@@ -29,28 +29,36 @@ show whether v2 keeps to its budgets as the rest of the game is ported.
 
 Add these to the address of the deployed v2, which ends in `/v2/`:
 
-| Link           | What it is for                                             |
-| -------------- | ---------------------------------------------------------- |
-| `?map=village` | Walking, collision, talking and the frame rate             |
-| `?map=meadow`  | The quest, [Fix the Bridge][bridge], from beginning to end |
+| Link                                          | What it is for                                             |
+| --------------------------------------------- | ---------------------------------------------------------- |
+| `?map=village&title=0&preset=little-explorer` | Walking, collision, talking and the frame rate             |
+| `?map=meadow&title=0&preset=little-explorer`  | The quest, [Fix the Bridge][bridge], from beginning to end |
 
-- **Add `&debug` when measuring**, for example `?map=village&debug`. It shows the
-  overlay with the numbers. Leave it out for the playtest.
-- **Do not use the plain address.** Without `?map=` the game opens the saved map, so
-  what you get depends on what was played before, in v1 too.
-- **`?map=` only chooses the map.** The quests and what is in the backpack come from the save,
-  or from v1's save when v2 has none yet, so a quest that was finished before is not offered
-  again. Use a new private tab for a new game, as the [playtest](#playtest) does.
-- The texts are in Swedish. Add `&lang=en` for English.
+- **`&title=0` skips the [title](../v2/README.md#the-title)**, so that the game starts the
+  same way every time. It plays the slot that was played last, or a new game as the fox
+  when nothing was played.
+- **`&preset=little-explorer` answers the question who is playing**, which the game asks in
+  a new game. It also turns on the arrow that leads to the goal of a quest.
+- **Add `&debug` when measuring**, for example
+  `?map=village&title=0&preset=little-explorer&debug`. It shows the overlay with the
+  numbers. Leave it out for the playtest.
+- **Do not use the plain address.** It shows the title first, and without `?map=` the game
+  opens the saved map, so what you get depends on what was played before, in v1 too.
+- **`?map=` only chooses the map.** The quests and what is in the backpack come from the
+  save, or from v1's save when v2 has none yet, so a quest that was finished before is not
+  offered again. Use a new private tab for a new game, as the [playtest](#playtest) does.
+- The texts are in Swedish, unless English was chosen on the settings screen, or in v1 on
+  the same address. Add `&lang=en` or `&lang=sv` to be sure of the language.
 
 Each link starts with one button, "Spela!" or "Play!", which can be pressed once
 everything is loaded. Until then a bar under it shows the progress.
 
 **The quest to test is on the meadow because all of it is on that one map.** The village
-has quests too. [Berry Pie and The Missing Hat][across] can be finished by walking to the
-meadow and back, but the guide arrow does not show the way to another map yet. The other
-quests of the village can be accepted but not finished, because they
-[wait for other parts of v2][unfinished].
+has quests too. [Berry Pie, The Missing Hat and Slimes in the Berry Patch][across] can be
+finished by walking to the meadow and back, but the guide arrow does not show the way to
+another map yet. Scared Little Mouse needs the night and a companion. The last one, The
+Sleepy Tree, can be accepted but not finished, because it
+[waits for another part of v2][unfinished].
 
 [bridge]: ../v2/README.md#playing-fix-the-bridge
 [across]: ../v2/README.md#playing-across-maps
@@ -96,11 +104,12 @@ open first, because v1's service worker ignores `v2/`.
 1. Close every tab with either game. Then delete the site's data in the iPad's settings:
    Safari > Advanced > Website Data, search for the site's domain, swipe left on it and
    delete. Newer versions of iPadOS have Safari under Apps.
-2. Open `?map=village&debug` in v2, wait until the button can be pressed, and press it.
-   The overlay now shows:
+2. Open `?map=village&title=0&preset=little-explorer&debug` in v2, wait until the button
+   can be pressed, and press it. The overlay now shows:
    - `Start`: `ready` is the time from opening the page until the button could be
      pressed. `first frame` is the time from the press until the village was drawn.
-     Neither includes the time you took to press.
+     Neither includes the time you took to press. They
+     [mean something else with the title](#the-start-times-with-the-title).
    - `Download`: the size of all files so far, compressed as they were sent, and how many
      there are. It grows while the maps next to the village load in the background. Stand
      still until it stops, and write that number down. It does not count what the service
@@ -124,27 +133,43 @@ v1 downloads the whole game before it starts. v2 starts with only the map you ar
 loads the ones next to it, and meanwhile its service worker downloads the whole build,
 which `Download` leaves out. Remember that when you compare the two sizes.
 
+#### The start times with the title
+
+The numbers here are measured with `&title=0`. Without it the overlay shows the same two
+names, but they measure other things:
+
+- **`ready`** is the time from opening the page until the title shows. By then the village
+  and all the playable critters are loaded for the picture behind the title, but not yet
+  the game that is played.
+- **`first frame`** is the time from choosing a game on the title until its first frame is
+  drawn. It includes reading the save and loading the map, which with `&title=0` are part
+  of `ready`.
+
+So never compare a time with the title to one without it. To know how long a child waits,
+measure with the title too, and write that under [the decision](#the-decision).
+
 ### Frame rate
 
 Read `FPS` in the overlay, without Web Inspector connected. It is an average over half a
 second, so it may move by one or so when the game runs steadily. Watch it for a minute,
 and write down what it shows most of the time and the lowest you saw.
 
-First open v2 once and wait until its service worker has stored the build, so that the
-download does not disturb the reading. The first check of
+First open v2 once, choose a game, and wait until its service worker has stored the build,
+so that the download does not disturb the reading. The first check of
 [the installed app](../v2/README.md#still-to-check-by-hand) says how to tell.
 
-- **Walking:** open `?map=village&demo=walk&debug`. The fox walks a loop by itself.
-- **Talking:** open `?map=village&debug`, without `demo=walk`, because that turns the
-  controls off. Tap Mayor Owl, a little to the left of and below where the fox starts.
-  Watch `FPS` while the camera moves to the mayor, while the text types out, and while
-  the box waits for a tap.
-- **The Glow Cave:** open `?map=glow_cave&debug`. It is dark, and has four point lights
-  instead of the sun. Walk through all five rooms: up to the first one, right to the room
-  with the block, down through the door there, and right to the last one. The door opens
-  when you push the block two cells to the right, onto the switch. Watch `Frame time` as
-  well as `FPS`, also while the block slides. Measure this in v2 only, because v1 has no
-  link that opens the cave in the browser.
+- **Walking:** open `?map=village&title=0&preset=little-explorer&demo=walk&debug`. The
+  critter walks a loop by itself.
+- **Talking:** open `?map=village&title=0&preset=little-explorer&debug`, without
+  `demo=walk`, because that turns the controls off. Tap Mayor Owl, a little to the left of
+  and below where the critter starts. Watch `FPS` while the camera moves to the mayor,
+  while the text types out, and while the box waits for a tap.
+- **The Glow Cave:** open `?map=glow_cave&title=0&preset=little-explorer&debug`. It is dark,
+  and has four point lights instead of the sun. Walk through all five rooms: up to the first
+  one, right to the room with the block, down through the door there, and right to the last
+  one. The door opens when you push the block two cells to the right, onto the switch. Watch
+  `Frame time` as well as `FPS`, also while the block slides. Measure this in v2 only,
+  because v1 has no link that opens the cave in the browser.
 - **v1:** only a debug build shows its frame rate. Run `make serve TAGS=debug` and
   [open it on the tablet](../README.md#playing-on-a-tablet-during-development), with
   `?title=0&preset=explorer` as above. Walk around the same part of the village and talk
@@ -164,8 +189,9 @@ says `n/a` there.
 
 1. On the iPad, turn on Web Inspector in Safari's settings, under Advanced. On the Mac,
    turn on "Show features for web developers" in Safari's settings, under Advanced.
-2. Connect the iPad with a cable and open the game on the iPad: v2 with `?map=village`, v1
-   with `?title=0&preset=explorer`, both from the real host.
+2. Connect the iPad with a cable and open the game on the iPad: v2 with
+   `?map=village&title=0&preset=little-explorer`, v1 with `?title=0&preset=explorer`, both
+   from the real host.
 3. On the Mac, choose the iPad and then the page in Safari's Develop menu.
 4. In the Timelines tab, record the Memory timeline only. Walk around the village for a
    minute, talk to Mayor Owl, and stand still for a moment.
@@ -182,7 +208,8 @@ it to compare the two games, not as an exact figure.
   [README](../v2/README.md#performance-budget) says how to work out their memory.
 - **JavaScript:** run `npm run size` in `v2/`.
 - **Pixel ratio:** this is a setting, not a reading. Write down the one that the frame rate
-  was measured with: 1.5, unless you used `?dpr=`.
+  was measured with: 1.5, unless you used `?dpr=` or chose another one on the settings
+  screen.
 
 v1 has no figure for these four, so leave its cells empty.
 
@@ -213,7 +240,8 @@ These have no budget yet, only something of v1's to compare with:
 ## Playtest
 
 Let children of 5 to 9 years play both links, without `&debug`: first the village, then
-the meadow. Watch, and do not explain.
+the meadow. Watch, and do not explain. The links skip the title, so this does not test how
+children make a new critter.
 
 **Open each link in a new private tab, and close the one before it.** Then every child
 starts a new game. Otherwise the game goes on from the save, and the Beaver does not offer
@@ -255,8 +283,8 @@ Anything else they said or did:
 ## Side by side with v1
 
 Open both games on the same tablet, in the village, and look at one after the other. v2 has
-no sound (#143) or title screen yet, and its backpack shows only items, hats and weapons,
-without v1's pages for quests and stickers. Leave those out of the comparison.
+no sound yet (#143), and its backpack is without v1's pages for quests and hats: the hats
+are among the items. Leave those out of the comparison.
 
 | What                                               | v1  | v2  | Which is better, and why |
 | -------------------------------------------------- | --- | --- | ------------------------ |

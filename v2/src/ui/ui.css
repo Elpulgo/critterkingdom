@@ -187,16 +187,21 @@
 
 /*
  * What fills the screens layer. A tap anywhere on it counts, except on the start
- * screen and in the mini-games, where only the buttons do, on the backpack's
- * panel, and on the message that there is no WebGL, where nothing does.
+ * screen, the title, the preset picker and in the mini-games, where only the
+ * buttons do, on the panel of the backpack, the settings and the sticker picker,
+ * and on the message that there is no WebGL, where nothing does.
  */
 .start,
 .no-webgl,
+.title,
+.preset,
 .dialogue,
 .celebration,
 .snacks,
 .bounce,
-.backpack {
+.backpack,
+.settings,
+.sticker-picker {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
@@ -210,12 +215,16 @@
   -webkit-touch-callout: none;
 }
 
+.title img,
+.preset img,
 .dialogue img,
 .celebration img,
 .snacks img,
 .bounce img,
 .stickers img,
-.backpack img {
+.backpack img,
+.settings img,
+.sticker-picker img {
   /* A long press or a drag is on the screen, not on a picture to save. */
   pointer-events: none;
 }
@@ -337,8 +346,9 @@
   font-weight: 700;
 }
 
-/* While the game still loads. */
-.start-button:disabled {
+/* While the game still loads, and a slot that cannot be read. */
+.start-button:disabled,
+.title-slot:disabled {
   opacity: 0.5;
 }
 
@@ -393,7 +403,10 @@
 .celebration::before,
 .snacks::before,
 .bounce::before,
-.backpack::before {
+.backpack::before,
+.settings::before,
+.sticker-picker::before,
+.preset::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -1063,14 +1076,23 @@
   font-weight: 700;
 }
 
-/* The backpack: a panel that is never higher than the screen. */
-.backpack {
+/*
+ * The backpack, the settings, the sticker picker and the preset picker: a panel
+ * that is never higher than the screen.
+ */
+.backpack,
+.settings,
+.sticker-picker,
+.preset {
   display: flex;
   justify-content: center;
   align-items: center;
 }
 
-.backpack-panel {
+.backpack-panel,
+.settings-panel,
+.sticker-picker-panel,
+.preset-panel {
   /* Above the dimmed world. */
   position: relative;
   display: flex;
@@ -1086,7 +1108,9 @@
   height: min(100%, 560px);
 }
 
-.backpack-header {
+.backpack-header,
+.settings-header,
+.sticker-picker-header {
   flex: none;
   display: flex;
   justify-content: space-between;
@@ -1094,7 +1118,9 @@
   gap: 8px;
 }
 
-.backpack-title {
+.backpack-title,
+.settings-title,
+.sticker-picker-title {
   font-size: 32px;
   font-weight: 700;
   line-height: 1;
@@ -1128,7 +1154,9 @@
   }
 }
 
-.backpack-close {
+.backpack-close,
+.settings-close,
+.sticker-picker-close {
   flex: none;
   display: grid;
   place-content: center;
@@ -1178,9 +1206,16 @@
   padding: 16px;
 }
 
-/* The tab of the page that is shown, the worn hat and the weapon in use. */
+/*
+ * The tab of the page that is shown, the worn hat and the weapon in use, the
+ * title's selected critter, the pixel ratio cap and the language that the game
+ * runs with, and the sticker on the wall slot.
+ */
 .backpack-tab[aria-current="true"],
-.backpack-tile[aria-pressed="true"] {
+.backpack-tile[aria-pressed="true"],
+.title-choice[aria-pressed="true"],
+.settings-choice[aria-pressed="true"],
+.sticker-picker-choice[aria-pressed="true"] {
   border-image-source: var(--img-button-pressed);
   border-radius: 14px;
   outline: 4px solid var(--color-cocoa);
@@ -1189,7 +1224,13 @@
 
 /* Also on a marked one, whose own outline would hide the browser's. */
 .backpack-tab:focus-visible,
-.backpack-tile:focus-visible {
+.backpack-tile:focus-visible,
+.title-choice:focus-visible,
+.settings-switch:focus-visible,
+.settings-choice:focus-visible,
+.sticker-picker-choice:focus-visible,
+.sticker-picker-take-down:focus-visible,
+.preset-choice:focus-visible {
   outline: 4px solid var(--color-deep-water-blue);
   /* Inside the tile, where the scrolling list does not cut it off. */
   outline-offset: -4px;
@@ -1231,4 +1272,475 @@
   min-height: 20px;
   font-size: 16px;
   line-height: 20px;
+}
+
+.settings-panel {
+  max-width: 520px;
+}
+
+/* On a phone on its side the pixel ratio caps and the flags share a row. */
+.settings-body {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 24px;
+  /* Scrolls under the header on a lower screen. */
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* Two by two, or one row where four fit, as in v1. */
+.settings-switches {
+  display: grid;
+  grid-template-columns: repeat(2, 96px);
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+@media (min-width: 480px) {
+  .settings-switches {
+    grid-template-columns: repeat(4, 96px);
+  }
+}
+
+.settings-switch,
+.settings-choice {
+  position: relative;
+  display: grid;
+  place-content: center;
+}
+
+.settings-switch {
+  height: 96px;
+}
+
+.settings-picture {
+  width: 48px;
+  height: 48px;
+}
+
+.settings-switch .settings-picture {
+  width: 64px;
+  height: 64px;
+}
+
+/* On, or on the wall slot: a check in the corner, as in v1. */
+.settings-on-off[aria-pressed="true"]::after,
+.sticker-picker-choice[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  width: 32px;
+  height: 32px;
+  background: var(--img-checkmark) center / contain no-repeat;
+}
+
+/* Off: grey with a red slash, as in v1. */
+.settings-on-off[aria-pressed="false"] .settings-picture {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.settings-on-off[aria-pressed="false"]::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 4px);
+  left: calc(50% - 36px);
+  width: 72px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-poppy-red);
+  rotate: 45deg;
+}
+
+/* The controls are never off: only the picture of those in use shows. */
+.settings-pad,
+.settings-tap {
+  display: grid;
+  place-items: center;
+}
+
+.settings-controls[aria-pressed="false"] .settings-pad,
+.settings-controls[aria-pressed="true"] .settings-tap {
+  display: none;
+}
+
+.settings-pad img {
+  grid-area: 1 / 1;
+}
+
+.settings-knob {
+  width: 32px;
+  height: 32px;
+}
+
+.settings-sharpness {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.settings-choices {
+  display: flex;
+  gap: 8px;
+}
+
+/* The stickers for a wall slot, as many in a row as fit. */
+.sticker-picker-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  /* Scrolls under the header when there are more stickers than fit. */
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.sticker-picker-choice {
+  position: relative;
+  display: grid;
+  place-content: center;
+  min-width: 96px;
+  min-height: 96px;
+}
+
+.sticker-picker-picture {
+  width: 64px;
+  height: 64px;
+}
+
+/* A sticker the player does not have yet: a dark shape that says which it is. */
+.sticker-picker-choice:disabled .sticker-picker-picture {
+  filter: brightness(0);
+  opacity: 0.6;
+}
+
+/* Also under a finger, where the button would look pressed. */
+.sticker-picker-choice:disabled {
+  border-image-source: var(--img-button);
+}
+
+/* In a row of its own, above the stickers. */
+.sticker-picker-take-down {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.sticker-picker-take-down img {
+  width: 40px;
+  height: 40px;
+}
+
+/* Who is playing: two big buttons side by side, with the sizes of v1. */
+.preset-panel {
+  max-width: 520px;
+}
+
+.preset-title {
+  flex: none;
+  font-size: clamp(24px, 6vw, 32px);
+  font-weight: 700;
+  line-height: 48px;
+  text-align: center;
+}
+
+.preset-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  /* Scrolls under the question on a lower screen. */
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.preset-choice {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 160px;
+}
+
+.preset-stars {
+  display: flex;
+  justify-content: center;
+}
+
+.preset-star {
+  width: clamp(48px, 16vw, 80px);
+  height: clamp(48px, 16vw, 80px);
+}
+
+.preset-name {
+  /* Reaches over the border, so that "upptäckare" fits on a narrow phone. */
+  margin: 0 -10px;
+  font-size: clamp(18px, 5vw, 28px);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+/*
+ * The title. The scene behind it has the new critter exactly in the middle, so
+ * the steps to a new critter keep to the top, the bottom and the right edge.
+ */
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* For a window that is lower than a small phone on its side. */
+  overflow-y: auto;
+  touch-action: pan-y;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.title-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 64px;
+  margin: 0 auto;
+  font-size: clamp(20px, 5vw, 32px);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.title-logo {
+  width: 64px;
+  height: 64px;
+  /* Reaches over the border, so that the panel is no higher than the logo. */
+  margin: -16px 0;
+}
+
+/*
+ * A name on a button. It reaches over the border, up to the edge of its drawing,
+ * so that the longest names fit on the narrowest buttons.
+ */
+.title-label {
+  display: block;
+  margin: 0 -10px;
+}
+
+.title-back,
+.title-next,
+.title-settings {
+  flex: none;
+  display: grid;
+  place-content: center;
+}
+
+.title-arrow,
+.title-gear {
+  width: 48px;
+  height: 48px;
+}
+
+.title-back .title-arrow {
+  scale: -1 1;
+}
+
+/*
+ * At the right edge, a little above the middle. No button of the name step may
+ * reach this place, because a second tap here would then name the critter and
+ * start the game.
+ */
+.title-next {
+  width: clamp(72px, 25vh, 96px);
+  height: clamp(72px, 25vh, 96px);
+  /* Pushes the choices of the step down to the bottom. */
+  margin: clamp(0px, 50vh - 200px, 240px) 0 auto auto;
+}
+
+.title-next .title-arrow {
+  width: 64px;
+  height: 64px;
+}
+
+/* Continue over the slots, in the middle of what the heading leaves. */
+.title-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+
+.title-continue {
+  width: 100%;
+  max-width: 420px;
+  overflow-wrap: anywhere;
+}
+
+.title-continue-name {
+  display: block;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 40px;
+}
+
+.title-play {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font-size: 26px;
+  line-height: 32px;
+}
+
+.title-play .title-arrow {
+  width: 32px;
+  height: 32px;
+}
+
+.title-slots {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.title-slot {
+  flex: 0 1 160px;
+  min-height: 96px;
+  overflow-wrap: anywhere;
+}
+
+/* v1's plus on an empty slot, which has no picture. */
+.title-plus {
+  display: grid;
+  place-items: center;
+  height: 40px;
+}
+
+.title-plus::before,
+.title-plus::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 32px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-warm-taupe);
+}
+
+.title-plus::after {
+  rotate: 90deg;
+}
+
+.title-species,
+.title-names {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+/* Below the arrow on, which comes after them for the Tab key. */
+.title-species,
+.title-coats {
+  order: 1;
+}
+
+/* Two rows of six, or more rows where six do not fit; 1px is for rounding. */
+.title-species {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(84px, (100% - 5 * 8px - 1px) / 6), 1fr)
+  );
+  /* "Utforskare", the longest name, fits on the narrowest button. */
+  font-size: clamp(14px, 2.4vw, 18px);
+}
+
+/* One row of eight, or more rows where eight do not fit; 1px as above. */
+.title-names {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(72px, (100% - 7 * 8px - 1px) / 8), 1fr)
+  );
+}
+
+.title-coats {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.title-coat {
+  flex: 0 1 96px;
+  height: 96px;
+  display: grid;
+  place-content: center;
+}
+
+/* titleView.ts sets the colours: the coat's fur, in a ring of its outline. */
+.title-swatch {
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  border: 5px solid;
+  border-radius: 50%;
+}
+
+.title-type-name {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  /* Keeps clear of the place that the arrow had on the step before. */
+  max-width: 360px;
+  margin: auto auto 0;
+}
+
+.title-name-field {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 64px;
+  padding: 0 8px;
+  border: 4px solid var(--color-warm-taupe);
+  border-radius: 14px;
+  background: var(--color-white);
+  color: var(--color-cocoa);
+  font: inherit;
+  font-size: 24px;
+  /* Safari takes no typing in a field that cannot be selected. */
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.title-confirm {
+  flex: none;
+  min-width: 100px;
+  font-size: 24px;
 }

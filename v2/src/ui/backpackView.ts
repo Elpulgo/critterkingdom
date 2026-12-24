@@ -1,8 +1,10 @@
 import type { BackpackTile } from "../rules/ui/backpack";
 import {
+  closeOnEscape,
   createButton,
   createPart,
   createPicture,
+  createSpan,
   iconUrl,
   MAIN_BUTTON,
 } from "./parts";
@@ -82,17 +84,7 @@ export function createBackpackView({
       onClose();
     }
   });
-  element.addEventListener("keydown", (event) => {
-    if (event.code !== "Escape") {
-      return;
-    }
-    // The game listens on the page, and would open the backpack again.
-    event.stopPropagation();
-    // A repeat is from the press that opened the backpack.
-    if (!event.repeat) {
-      onClose();
-    }
-  });
+  closeOnEscape(element, onClose);
 
   /** The page under the header. */
   let page = list;
@@ -210,11 +202,4 @@ export function createBackpackView({
       tiles.forEach((tile, i) => parts[i].update(tile));
     },
   };
-}
-
-function createSpan(className: string, text = ""): HTMLSpanElement {
-  const span = document.createElement("span");
-  span.className = className;
-  span.textContent = text;
-  return span;
 }

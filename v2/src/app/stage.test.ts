@@ -30,8 +30,10 @@ const itemCatalog = await loadItemCatalog(loader);
 
 const definitions = parseEnemies(await loader.loadJson("data/enemies.json"));
 
+const FOX = { name: "Pip", species: "fox", colour: "orange" };
+
 const loadMeadow = () =>
-  loadStage(loader, "meadow", itemCatalog, [], definitions);
+  loadStage(loader, "meadow", FOX, itemCatalog, [], definitions);
 
 /** The meshes of the enemies that show. */
 function shownEnemies(root: Object3D): SkinnedMesh[] {
