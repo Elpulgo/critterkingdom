@@ -58,7 +58,7 @@ villagers with a dialogue file in
 test room in `internal/assets/maps_lint_test.go`. When one of those fails
 because of the content you added, add your new id to its list. v2 has such
 tests too; [An item](#tests-that-list-the-items), [A quest](#tests-that-list-the-quests)
-and [A map](#the-v2-lists-a-new-map-touches) name them.
+and [A map](#the-lists-a-new-map-touches) name them, with those of v1.
 
 ### Seeing the change in the game
 
@@ -283,13 +283,16 @@ These fail for a correct new quest until you update them:
 | "loads what every villager in the village says, and the quests they name" in the same file | A quest that a villager of the village names in a dialogue | Add the id, in alphabetical order |
 | `v2/src/rules/ui/dialogueBox.test.ts` | A quest that Mayor Owl or Baker Badger names in a dialogue | Add the id to `quests` at the top |
 | `TestLoadQuests_LoadsTheMissingHatQuestFromTheEmbeddedFiles` in `internal/assets/quests_test.go` | Every new quest | Add the whole quest, in the order of the file names |
+| "reports the quest file: quest npc placed on no map" in `v2/tools/content/lint.test.ts`, and the case "quest npc placed on no map" of `TestLint_AQuestNamingSomethingThatDoesNotExistIsReported` in `internal/content/lint_test.go` | A quest with Grandma Hedgehog as its giver, or in a `talk` or `deliver` step | They take her off every map; add the messages about your quest to the expected ones, in the order of the file names |
+| "reports the map that places them" in `v2/tools/content/lint.test.ts` | A quest with Mayor Owl as its giver, or in a `talk` or `deliver` step | Delete your quest there too, next to `sleepy_tree` |
 | `internal/assets/saveload_test.go`, and sometimes `internal/assets/playthrough_test.go` | A new `item` object on the meadow | They know every item that lies there; add yours |
 
 Some tests play a shipped conversation: `v2/src/rules/ui/dialogueBox.test.ts` and
-`v2/src/app/talk.test.ts` those of Mayor Owl and Baker Badger, and
-`v2/src/app/questPlay.test.ts` that of Beaver Woodcutter. They can fail when your
-new node comes before the one they expect. Move the node down, or change the test
-if the new order is what you want.
+`v2/src/app/talk.test.ts` those of Mayor Owl and Baker Badger,
+`v2/src/app/questPlay.test.ts` that of Beaver Woodcutter, and
+`internal/assets/playthrough_test.go` those of all five villagers. They can fail
+when your new node comes before the one they expect. Move the node down, or change
+the test if the new order is what you want.
 
 ## A villager with dialogue
 
@@ -333,10 +336,10 @@ entry with `en` and `sv`. No art is needed.
 
 1. Make the map in [Tiled](https://www.mapeditor.org/) with the tilesets in
    `assets-src/tiles/` and save it as JSON to `assets/maps/<name>.tmj`. Every
-   `maps/*.tmj` is a map, and both games find it by themselves, but a test of v2
-   needs [its name in a list](#the-v2-lists-a-new-map-touches). Section 6.4 of
-   [PLAN.md](PLAN.md) lists the layers (`ground`, `decor`, `props`, `above`,
-   `collision`, `objects`).
+   `maps/*.tmj` is a map, and both games find it by themselves, but each version
+   has a test that needs [the new map in a list](#the-lists-a-new-map-touches).
+   Section 6.4 of [PLAN.md](PLAN.md) lists the layers (`ground`, `decor`, `props`,
+   `above`, `collision`, `objects`).
 2. Map properties, all optional: `music` (a loop in `assets/audio/music/`
    without `.ogg`, such as `meadow`), `biome` and `dark` (bool).
 3. Objects in the `objects` layer: at least one `player_spawn`, `warp`s with
@@ -406,7 +409,22 @@ ignores them:
 [Maps](../v2/README.md#maps) in v2's README describes the same properties from the
 side of the code. Change both tables together.
 
-### The v2 lists a new map touches
+### The lists a new map touches
+
+In v1:
+
+- **The table of warps** in
+  `TestEmbeddedMaps_VillageJoinsTheHouseAndTheMeadowBothWays`
+  (`internal/assets/maps_lint_test.go`). Add the map with its warps, each as
+  `<map>/<player_spawn>` of the place it leads to and in alphabetical order, and add
+  the new warp to the entry of the map it is reached from. Until then `make test`
+  fails.
+- **The spawns of the meadow** in
+  `TestLoadMap_LoadsMeadowWithPlayerSpawnOnOpenGroundInsideMap`
+  (`internal/assets/maps_test.go`). Add the name of a new `player_spawn` on the
+  meadow, such as the one for the way back, in alphabetical order.
+
+In v2:
 
 - **The list of names** in the test "all parse" in
   `v2/tools/content/shippedMaps.test.ts`. Add the map's name, in alphabetical
