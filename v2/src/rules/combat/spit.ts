@@ -2,15 +2,15 @@ import { Rect, Vec } from "../geom/geom";
 import { reached } from "./health";
 
 /**
- * One projectile of a boss's spit. It flies in a straight line toward where the
- * critter was at its launch.
+ * One projectile of a boss. It flies in a straight line: a spit toward where the
+ * critter was at its launch, a shed pinecone away from the roll before it.
  */
 export interface SpitProjectile {
   /** The clock time at which it left the boss. */
   readonly launch: number;
   /** The middle of the boss's sprite box at the launch. */
   readonly from: Vec;
-  /** The unit direction toward the critter at the launch. */
+  /** The unit direction in which it flies. */
   readonly dir: Vec;
 }
 
@@ -33,7 +33,7 @@ export function launchSpit(
   return { launch, from, dir: target.sub(from).normalized() };
 }
 
-/** The boxes, in launch order, of the spits still in flight at clock time now. */
+/** The boxes, in launch order, of the projectiles still in flight at clock time now. */
 export function spitHazards(
   spits: readonly SpitProjectile[],
   now: number,
