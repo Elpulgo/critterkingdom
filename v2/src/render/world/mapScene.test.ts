@@ -28,9 +28,13 @@ import { createMapScene, DRAW_CALL_BUDGET } from "./mapScene";
 
 /**
  * A meadow of 6 by 4 cells with a tree in its top left corner. A dark one also
- * has a ledge, 1 unit high, over its bottom row.
+ * has a ledge, 1 unit high, over its bottom row. Bosses stand at the given places.
  */
-function meadow(biome = "village", dark = false): GameMap {
+function meadow(
+  biome = "village",
+  dark = false,
+  bosses: readonly (readonly [x: number, y: number])[] = [],
+): GameMap {
   const size = { width: 6, height: 4 };
   const ledge = {
     id: 2,
@@ -68,7 +72,17 @@ function meadow(biome = "village", dark = false): GameMap {
       {
         name: "objects",
         type: "objectgroup",
-        objects: dark ? [ledge] : [],
+        objects: [
+          ...(dark ? [ledge] : []),
+          ...bosses.map(([x, y], i) => ({
+            id: 3 + i,
+            type: "boss",
+            x: x * 128,
+            y: y * 128,
+            point: true,
+            properties: [{ name: "boss", value: "grumbling_grub" }],
+          })),
+        ],
       },
     ],
   });
@@ -208,6 +222,41 @@ it("shows every pot on its cell until it is lifted, and again once it stands aga
     [25.5, 0, 6.5],
     [27.5, 0, 8.5],
   ]);
+});
+
+it.each([
+  { place: "a lit map with two bosses", dark: false, ground: 0 },
+  // On the ledge.
+  { place: "a dark map with two bosses", dark: true, ground: 1 },
+])("draws one ring of 6 tiles around each boss on $place", (row) => {
+  const bosses = [
+    [1.5, 2],
+    [4, 3.5],
+  ] as const;
+  const { scene } = createMapScene(meadow("village", row.dark, bosses));
+
+  const rings = all(scene, Mesh).filter(({ name }) => name === "arena_ring");
+
+  expect(rings).toHaveLength(2);
+  const near = (value: number) => expect.closeTo(value, 1) as number;
+  const measured = rings.map((ring) => {
+    const box = new Box3().setFromObject(ring, true);
+    const { x, y, z } = box.getCenter(new Vector3());
+    const { x: width, y: height, z: depth } = box.getSize(new Vector3());
+    return { x, y, z, width, height, depth };
+  });
+  // The glow reaches 0.25 beyond the line on every side.
+  const size = { width: near(12.5), height: near(0), depth: near(12.5) };
+  expect(measured).toEqual([
+    { x: near(1.5), y: near(0), z: near(2), ...size },
+    { x: near(4), y: near(row.ground), z: near(3.5), ...size },
+  ]);
+});
+
+it("draws no ring on a map without a boss", () => {
+  const { scene } = createMapScene(meadow());
+
+  expect(scene.getObjectByName("arena_ring")).toBeUndefined();
 });
 
 describe("the light of a map", () => {
@@ -374,6 +423,22 @@ describe("a dark map", () => {
       { x: 4.5, y: 4, z: 4.5, distance: distance(4.61), color: 0xe43b44 },
     ]);
   });
+
+  it.each(["grumbling_grub", "cranky_crab"])(
+    "has a warm light well above the %s, also when it swells to spit",
+    (bossId) => {
+      const { scene, setLights } = createMapScene(meadow("village", true));
+      const boss = createCharacterModel(describeCharacter("boss", bossId));
+      const { max } = new Box3().setFromObject(boss.object, true);
+
+      setLights([{ pos: new Vec(2.5, 1.5), radius: 5, color: "boss" }]);
+
+      const [{ y, color }] = shining(scene);
+      expect(color).toBe(0xfeae34);
+      // It swells by a tenth.
+      expect(y - max.y * 1.1).toBeGreaterThan(0.5);
+    },
+  );
 
   it("has the critter's light well above the fox, also in the tallest hat", () => {
     const { scene, setLights } = createMapScene(meadow("village", true));

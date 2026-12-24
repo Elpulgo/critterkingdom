@@ -7,15 +7,17 @@ import {
   Fog,
   HemisphereLight,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
   type Object3D,
+  RingGeometry,
   Scene,
   Vector3,
 } from "three";
 import type { TimeOfDay } from "../../rules/critter/species";
 import { Vec } from "../../rules/geom/geom";
 import type { LightSource } from "../../rules/world/lights";
-import { toWorld } from "../../rules/world/space";
+import { onGround, toWorld } from "../../rules/world/space";
 import type { GameMap } from "../../rules/world/tilemap";
 import { disposeObject3D } from "../dispose";
 import { PALETTE, type PaletteColor } from "../palette";
@@ -44,6 +46,18 @@ const SHADOW_MAP_SIZE = 2048;
 /** Keeps a face from casting specks of shadow on itself, in world units. */
 const SHADOW_NORMAL_BIAS = 0.03;
 
+/**
+ * How far the ring around a boss is from where the boss starts, in world units:
+ * as near as the critter must come for the boss to notice it.
+ */
+const ARENA_RADIUS = 6;
+
+/** How far the glow of the ring reaches to each side of its line. */
+const ARENA_GLOW = 0.25;
+
+/** Keeps the ring from flickering through the ground, in world units. */
+const ARENA_LIFT = 0.03;
+
 export interface MapScene {
   readonly scene: Scene;
   /** What the props that have no model are called, each name once. */
@@ -69,8 +83,8 @@ export interface MapScene {
 
 /**
  * Builds the 3D world of a map, in the light and the air of its biome by day, with
- * every pot standing. A dark map has no sun and no shadows, but lights that
- * setLights turns on.
+ * every pot standing and a ring on the floor around each boss's marker. A dark map
+ * has no sun and no shadows, but lights that setLights turns on.
  */
 export function createMapScene(map: GameMap): MapScene {
   const dayLook = mapLook(map);
@@ -102,6 +116,8 @@ export function createMapScene(map: GameMap): MapScene {
   if (pool) {
     scene.add(...pool.lights);
   }
+  // After the sun, whose shadows need not reach a ring that goes beyond the map.
+  map.bosses.forEach(({ pos }) => scene.add(buildArenaRing(map, pos)));
 
   function show(look: MapLook) {
     scene.background = new Color(look.sky);
@@ -162,6 +178,48 @@ function buildGroundMesh(
   mesh.name = material;
   mesh.receiveShadow = true;
   return mesh;
+}
+
+/**
+ * A glowing ring that lies flat on the floor around a place. It is unlit, so it
+ * shows on a dark map too.
+ */
+function buildArenaRing(map: GameMap, middle: Vec): Mesh {
+  // Two bands, so that there is a circle of corners on the line itself.
+  const geometry = new RingGeometry(
+    ARENA_RADIUS - ARENA_GLOW,
+    ARENA_RADIUS + ARENA_GLOW,
+    96,
+    2,
+  );
+  const { position } = geometry.attributes;
+  const colors = new Float32BufferAttribute(
+    new Float32Array(position.count * 4).fill(1),
+    4,
+  );
+  for (let i = 0; i < position.count; i++) {
+    // Strongest on the line, and gone at both edges.
+    const off = Math.hypot(position.getX(i), position.getY(i)) - ARENA_RADIUS;
+    colors.setW(i, 1 - Math.abs(off) / ARENA_GLOW);
+  }
+  geometry.setAttribute("color", colors);
+  geometry.rotateX(-Math.PI / 2);
+
+  const ring = new Mesh(
+    geometry,
+    new MeshBasicMaterial({
+      color: PALETTE.sunnyYellow,
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  ring.name = "arena_ring";
+  const { x, y, z } = onGround(map, middle);
+  ring.position.set(x, y + ARENA_LIFT, z);
+  // Under every other picture, such as an item that lies on the line.
+  ring.renderOrder = -1;
+  return ring;
 }
 
 /**
