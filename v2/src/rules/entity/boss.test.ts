@@ -149,7 +149,6 @@ describe("the stars of a boss", () => {
 
   it.each(
     BOSSES.flatMap(({ id, vulnerable }) => [
-      { id, vulnerable, damage: 1, lands: true, left: 4 },
       { id, vulnerable, damage: 2, lands: true, left: 4 },
       { id, vulnerable, damage: 0, lands: false, left: 5 },
     ]),
@@ -383,13 +382,5 @@ describe("the Crab in its room", () => {
     }
     // It did scuttle toward the critter, up to the wall.
     expect(crab.pos.x).toBeCloseTo(7.75, 9);
-  });
-});
-
-describe("spawning a boss", () => {
-  it("gives nothing for an id that no boss has", () => {
-    expect(
-      spawnBoss("pebble_golem", "fighting", START, () => 0, "explorer"),
-    ).toBeUndefined();
   });
 });

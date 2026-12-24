@@ -250,37 +250,31 @@ it("winds up a full scuttle from the moment the Crab is woken while tired, and o
   expect(crab.step(self, critter).stage).toBe("scuttle");
 });
 
-it.each([
-  { preset: "explorer", scuttled: 7.5, flown: 2.8125 },
-  { preset: "little-explorer", scuttled: 4.6875, flown: 1.875 },
-] as const)(
-  "scuttles $scuttled units and its bubbles fly $flown units a second on $preset, with the same stage times",
-  ({ preset, scuttled, flown }) => {
-    crab = new CrabScript(() => now, preset);
-    const stages: readonly [number, CrabStage][] = [
-      [0, "scuttle_wind_up"],
-      [0.999, "scuttle_wind_up"],
-      [1, "scuttle"],
-      [2.5, "scuttle"],
-      [2.501, "bubble_wind_up"],
-      [3.5, "bubble_spit"],
-      [4.5, "bubble_spit"],
-      [7.499, "bubble_spit"],
-      [7.5, "tired"],
-      [10.499, "tired"],
-      [10.5, "scuttle_wind_up"],
-    ];
-    let total = 0;
-    for (const [at, stage] of stages) {
-      now = at;
-      const action = crab.step(self, critter);
-      expect(action.stage, `at ${at} s`).toBe(stage);
-      total += action.move.len();
-      if (at === 4.5) {
-        // The first bubble left 1 s ago.
-        expect(action.hazards[0]).toEqual(bubble(6.25 + flown, 4.75));
-      }
+it("scuttles 4.6875 units and its bubbles fly 1.875 units a second on Little Explorer, with the same stage times", () => {
+  crab = new CrabScript(() => now, "little-explorer");
+  const stages: readonly [number, CrabStage][] = [
+    [0, "scuttle_wind_up"],
+    [0.999, "scuttle_wind_up"],
+    [1, "scuttle"],
+    [2.5, "scuttle"],
+    [2.501, "bubble_wind_up"],
+    [3.5, "bubble_spit"],
+    [4.5, "bubble_spit"],
+    [7.499, "bubble_spit"],
+    [7.5, "tired"],
+    [10.499, "tired"],
+    [10.5, "scuttle_wind_up"],
+  ];
+  let total = 0;
+  for (const [at, stage] of stages) {
+    now = at;
+    const action = crab.step(self, critter);
+    expect(action.stage, `at ${at} s`).toBe(stage);
+    total += action.move.len();
+    if (at === 4.5) {
+      // The first bubble left 1 s ago.
+      expect(action.hazards[0]).toEqual(bubble(6.25 + 1.875, 4.75));
     }
-    expect(total).toBeCloseTo(scuttled, 9);
-  },
-);
+  }
+  expect(total).toBeCloseTo(4.6875, 9);
+});

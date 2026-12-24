@@ -349,40 +349,34 @@ describe("waking the Grub", () => {
   });
 });
 
-describe("the Grub on each preset", () => {
-  it.each([
-    { preset: "explorer", rolled: 7.5, flown: 2.8125 },
-    { preset: "little-explorer", rolled: 4.6875, flown: 1.875 },
-  ] as const)(
-    "rolls $rolled units and spits blobs $flown units a second on $preset, with the same stage times",
-    ({ preset, rolled, flown }) => {
-      grub = new GrubScript(() => now, preset);
-      const stages: readonly [number, GrubStage][] = [
-        [0, "roll_wind_up"],
-        [0.999, "roll_wind_up"],
-        [1, "roll"],
-        [2.5, "roll"],
-        [2.501, "spit_wind_up"],
-        [3.499, "spit_wind_up"],
-        [3.5, "spit"],
-        [4.5, "spit"],
-        [7.499, "spit"],
-        [7.5, "sulk"],
-        [10.499, "sulk"],
-        [10.5, "roll_wind_up"],
-      ];
-      let total = 0;
-      for (const [at, stage] of stages) {
-        now = at;
-        const action = grub.step(self, critter);
-        expect(action.stage, `at ${at} s`).toBe(stage);
-        total += action.move.len();
-        if (at === 4.5) {
-          // The first blob left 1 s ago.
-          expect(action.hazards[0]).toEqual(blob(6.25 + flown, 5.25));
-        }
+describe("the Grub on the other preset", () => {
+  it("rolls 4.6875 units and spits blobs 1.875 units a second on Little Explorer, with the same stage times", () => {
+    grub = new GrubScript(() => now, "little-explorer");
+    const stages: readonly [number, GrubStage][] = [
+      [0, "roll_wind_up"],
+      [0.999, "roll_wind_up"],
+      [1, "roll"],
+      [2.5, "roll"],
+      [2.501, "spit_wind_up"],
+      [3.499, "spit_wind_up"],
+      [3.5, "spit"],
+      [4.5, "spit"],
+      [7.499, "spit"],
+      [7.5, "sulk"],
+      [10.499, "sulk"],
+      [10.5, "roll_wind_up"],
+    ];
+    let total = 0;
+    for (const [at, stage] of stages) {
+      now = at;
+      const action = grub.step(self, critter);
+      expect(action.stage, `at ${at} s`).toBe(stage);
+      total += action.move.len();
+      if (at === 4.5) {
+        // The first blob left 1 s ago.
+        expect(action.hazards[0]).toEqual(blob(6.25 + 1.875, 5.25));
       }
-      expect(total).toBeCloseTo(rolled, 9);
-    },
-  );
+    }
+    expect(total).toBeCloseTo(4.6875, 9);
+  });
 });

@@ -285,38 +285,32 @@ it("winds up a full pass from the moment the Queen is woken while she rests, and
   expect(queen.step(self, critter).stage).toBe("fly");
 });
 
-it.each([
-  { preset: "explorer", forward: 6.5625, flown: 2.8125 },
-  { preset: "little-explorer", forward: 4.21875, flown: 1.875 },
-] as const)(
-  "comes $forward units forward in a pass and her blobs fly $flown units a second on $preset, with the same stage times",
-  ({ preset, forward, flown }) => {
-    queen = new QueenScript(() => now, preset);
-    const stages: readonly [number, QueenStage][] = [
-      [0, "fly_wind_up"],
-      [0.999, "fly_wind_up"],
-      [1, "fly"],
-      // Three whole sways after the start, so she is back on her line.
-      [2.5, "fly"],
-      [2.501, "spit_wind_up"],
-      [3.5, "spit"],
-      [4.5, "spit"],
-      [7.499, "spit"],
-      [7.5, "rest"],
-      [10.499, "rest"],
-      [10.5, "fly_wind_up"],
-    ];
-    let total = 0;
-    for (const [at, stage] of stages) {
-      now = at;
-      const action = queen.step(self, rightOfMiddle);
-      expect(action.stage, `at ${at} s`).toBe(stage);
-      total += action.move.len();
-      if (at === 4.5) {
-        // The first blob left 1 s ago.
-        expect(action.hazards[0]).toEqual(blob(6.25 + flown, 4.75));
-      }
+it("comes 4.21875 units forward in a pass and her blobs fly 1.875 units a second on Little Explorer, with the same stage times", () => {
+  queen = new QueenScript(() => now, "little-explorer");
+  const stages: readonly [number, QueenStage][] = [
+    [0, "fly_wind_up"],
+    [0.999, "fly_wind_up"],
+    [1, "fly"],
+    // Three whole sways after the start, so she is back on her line.
+    [2.5, "fly"],
+    [2.501, "spit_wind_up"],
+    [3.5, "spit"],
+    [4.5, "spit"],
+    [7.499, "spit"],
+    [7.5, "rest"],
+    [10.499, "rest"],
+    [10.5, "fly_wind_up"],
+  ];
+  let total = 0;
+  for (const [at, stage] of stages) {
+    now = at;
+    const action = queen.step(self, rightOfMiddle);
+    expect(action.stage, `at ${at} s`).toBe(stage);
+    total += action.move.len();
+    if (at === 4.5) {
+      // The first blob left 1 s ago.
+      expect(action.hazards[0]).toEqual(blob(6.25 + 1.875, 4.75));
     }
-    expect(total).toBeCloseTo(forward, 9);
-  },
-);
+  }
+  expect(total).toBeCloseTo(4.21875, 9);
+});

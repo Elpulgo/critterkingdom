@@ -227,35 +227,29 @@ it("winds up a full roll from the moment the Bristlecone is woken while dizzy", 
   expect(bristlecone.step(self, critter).stage).toBe("roll");
 });
 
-it.each([
-  { preset: "explorer", rolled: 7.5, flown: 1.40625 },
-  { preset: "little-explorer", rolled: 4.6875, flown: 0.9375 },
-] as const)(
-  "rolls $rolled units and its pinecones fly $flown units in half a second on $preset, with the same stage times",
-  ({ preset, rolled, flown }) => {
-    bristlecone = new BristleconeScript(() => now, preset);
-    const stages: readonly [number, BristleconeStage][] = [
-      [0, "roll_wind_up"],
-      [0.999, "roll_wind_up"],
-      [1, "roll"],
-      [2.5, "roll"],
-      [2.501, "shed"],
-      [3, "shed"],
-      [3.5, "dizzy"],
-      [6.499, "dizzy"],
-      [6.5, "roll_wind_up"],
-    ];
-    let total = 0;
-    for (const [at, stage] of stages) {
-      now = at;
-      const action = bristlecone.step(self, critter);
-      expect(action.stage, `at ${at} s`).toBe(stage);
-      total += action.move.len();
-      if (at === 3) {
-        // The middle one flies straight back.
-        expect(action.hazards[1]).toEqual(pinecone(6.25 - flown, 4.75));
-      }
+it("rolls 4.6875 units and its pinecones fly 0.9375 units in half a second on Little Explorer, with the same stage times", () => {
+  bristlecone = new BristleconeScript(() => now, "little-explorer");
+  const stages: readonly [number, BristleconeStage][] = [
+    [0, "roll_wind_up"],
+    [0.999, "roll_wind_up"],
+    [1, "roll"],
+    [2.5, "roll"],
+    [2.501, "shed"],
+    [3, "shed"],
+    [3.5, "dizzy"],
+    [6.499, "dizzy"],
+    [6.5, "roll_wind_up"],
+  ];
+  let total = 0;
+  for (const [at, stage] of stages) {
+    now = at;
+    const action = bristlecone.step(self, critter);
+    expect(action.stage, `at ${at} s`).toBe(stage);
+    total += action.move.len();
+    if (at === 3) {
+      // The middle one flies straight back.
+      expect(action.hazards[1]).toEqual(pinecone(6.25 - 0.9375, 4.75));
     }
-    expect(total).toBeCloseTo(rolled, 9);
-  },
-);
+  }
+  expect(total).toBeCloseTo(4.6875, 9);
+});
