@@ -28,6 +28,7 @@ import {
   type TrackerRow,
   trackerRows,
 } from "../rules/ui/tracker";
+import { arenaFocus, fightingBoss } from "../rules/world/arena";
 import { activeLights, lightSources, MAX_LIGHTS } from "../rules/world/lights";
 import { toFloorPlan, toWorld } from "../rules/world/space";
 import { createBackpackView } from "../ui/backpackView";
@@ -390,7 +391,7 @@ function playGame({
 
     const followCamera = createFollowCamera(map);
     followCamera.resize(window.innerWidth, window.innerHeight);
-    followCamera.setTarget(toWorld(actors.player.pos));
+    followCritter(followCamera, actors);
     followCamera.snap();
 
     // Only this map, so the arrow does not lead to other maps yet.
@@ -509,11 +510,19 @@ function playGame({
     // The fox comes first.
     onHat: (id) => visit.stage.models[0].setHat(id),
   });
-  /** Whom the camera looks at: the villager who talks, otherwise the critter. */
-  function cameraSubject() {
-    const { actors } = visit;
+  /**
+   * Turns the camera to the villager who talks, or otherwise to the critter and
+   * the boss that fights it.
+   */
+  function aimCamera() {
+    const { actors, followCamera } = visit;
     const speaker = talker.speaker();
-    return actors.tapTargets.find(({ id }) => id === speaker) ?? actors.player;
+    const villager = actors.tapTargets.find(({ id }) => id === speaker);
+    if (villager) {
+      followCamera.setTarget(toWorld(villager.pos));
+    } else {
+      followCritter(followCamera, actors);
+    }
   }
 
   guardCanvas(canvas);
@@ -758,7 +767,7 @@ function playGame({
       // Last, so that it opens over neither a conversation nor a celebration.
       backpack.update(commands.backpack);
       undrawnSeconds += TICK_SECONDS;
-      visit.followCamera.setTarget(toWorld(cameraSubject().pos));
+      aimCamera();
       visit.followCamera.update(TICK_SECONDS);
       saving.flush(whereabouts());
     },
@@ -811,6 +820,18 @@ function playGame({
       visit.stage.dispose();
     }
   });
+}
+
+/**
+ * Makes the camera follow the critter, and look towards the first boss that still
+ * fights when that is near.
+ */
+function followCritter(followCamera: FollowCamera, actors: Actors) {
+  const { pos } = actors.player;
+  // Where the bosses stand on the last tick, as pos is the critter's.
+  const boss = fightingBoss(actors.bossStates(1));
+  const focus = arenaFocus(pos, boss && toFloorPlan(boss.position));
+  followCamera.setTarget(toWorld(focus), toWorld(pos));
 }
 
 /** The companion's model is that of its species in the wild, on the ground. */
