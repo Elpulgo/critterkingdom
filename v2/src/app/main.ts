@@ -659,6 +659,11 @@ function playGame({
       fight.needs.clock.now(),
       undrawnSeconds,
     );
+    stage.bosses.update(
+      actors.bossStates(drawnAlpha),
+      fight.needs.clock.now(),
+      undrawnSeconds,
+    );
     stage.pieceView.update(actors.board, actors.gateClosed, undrawnSeconds);
     stage.itemSprites.update(
       items.shown,

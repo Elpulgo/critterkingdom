@@ -1,30 +1,48 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type Material, type Object3D, SkinnedMesh, Texture } from "three";
+import {
+  Box3,
+  type BufferGeometry,
+  type Material,
+  Mesh,
+  type MeshLambertMaterial,
+  type Object3D,
+  SkinnedMesh,
+  Texture,
+} from "three";
 import { expect, it } from "vitest";
 import { buildManifest, collectAssets } from "../../tools/assets/assetList";
 import { createAssetLoader } from "../assets/loader";
+import { describeCharacter } from "../render/models/roster";
 import { parseEnemies } from "../rules/combat/enemies";
-import type { EnemyState } from "./actors";
+import { BOSS_KINDS } from "../rules/entity/boss";
+import { parseMap } from "../rules/world/tilemap";
+import type { DrawnBoss, EnemyState } from "./actors";
 import { loadItemCatalog } from "./itemCatalog";
 import { loadStage } from "./stage";
 
 const repoFolder = join(fileURLToPath(import.meta.url), "../../../..");
 
-const loader = createAssetLoader<Texture, unknown>({
-  manifest: buildManifest(collectAssets(join(repoFolder, "assets")), {
-    hashed: false,
-  }),
-  baseUrl: `${repoFolder}/`,
-  // Stands in for the network: the unhashed URLs are paths in the repository.
-  fetch: async (file) => new Response(await readFile(file)),
-  // Stand in for the browser's image and audio decoding.
-  decodeImage: async () => new Texture(),
-  decodeAudio: async (content) => content,
-  fallbacks: { image: new Texture(), audio: new ArrayBuffer() },
-  strict: true,
-});
+/** Loads the real assets, whose files are read by read. */
+const createLoader = (read: (file: string) => Promise<BodyInit>) =>
+  createAssetLoader<Texture, unknown>({
+    manifest: buildManifest(collectAssets(join(repoFolder, "assets")), {
+      hashed: false,
+    }),
+    baseUrl: `${repoFolder}/`,
+    // Stands in for the network: the unhashed URLs are paths in the repository.
+    fetch: async (file) => new Response(await read(file)),
+    // Stand in for the browser's image and audio decoding.
+    decodeImage: async () => new Texture(),
+    decodeAudio: async (content) => content,
+    fallbacks: { image: new Texture(), audio: new ArrayBuffer() },
+    strict: true,
+  });
+
+const loader = createLoader(
+  async (file) => new Uint8Array(await readFile(file)),
+);
 
 const itemCatalog = await loadItemCatalog(loader);
 
@@ -33,8 +51,8 @@ const definitions = parseEnemies(await loader.loadJson("data/enemies.json"));
 const loadMeadow = () =>
   loadStage(loader, "meadow", itemCatalog, [], definitions);
 
-/** The meshes of the enemies that show. */
-function shownEnemies(root: Object3D): SkinnedMesh[] {
+/** The meshes of the characters that show. */
+function shownCharacters(root: Object3D): SkinnedMesh[] {
   const shown: SkinnedMesh[] = [];
   root.traverseVisible((each) => {
     if (each instanceof SkinnedMesh) {
@@ -59,7 +77,7 @@ it("shows the enemy of each marker while it is there, hides it once it has run o
   }));
   /** The enemies that show, with where each stands. */
   const drawn = () =>
-    shownEnemies(scene).map(({ name, parent }) => ({
+    shownCharacters(scene).map(({ name, parent }) => ({
       name,
       at: parent?.position.toArray(),
     }));
@@ -101,7 +119,7 @@ it("draws the wind-up and the hit of an enemy on its model", async () => {
     0,
   );
 
-  const [slime] = shownEnemies(enemies.object);
+  const [slime] = shownCharacters(enemies.object);
   expect(slime.scale.toArray()).toEqual([1.15, 0.75, 1.15]);
   const { emissive } = slime.material as Material & {
     emissive: { getHex(): number };
@@ -112,7 +130,7 @@ it("draws the wind-up and the hit of an enemy on its model", async () => {
 it("frees what every enemy holds on the GPU when the map is left", async () => {
   const { map, enemies, dispose } = await loadMeadow();
   enemies.object.traverse((each) => (each.visible = true));
-  const held = shownEnemies(enemies.object).flatMap(
+  const held = shownCharacters(enemies.object).flatMap(
     ({ geometry, material, skeleton }) => [
       geometry,
       material as Material,
@@ -130,4 +148,165 @@ it("frees what every enemy holds on the GPU when the map is left", async () => {
   dispose();
 
   expect(freed).toEqual(new Set(held));
+});
+
+const loadRoom = (name: string, from = loader) =>
+  loadStage(from, name, itemCatalog, [], definitions);
+
+/** A room with one boss, and that boss as it stands at its marker. */
+async function loadBossRoom(name: string) {
+  const stage = await loadRoom(name);
+  const [{ objectId, bossId, pos }] = stage.map.bosses;
+  const idle: DrawnBoss = {
+    objectId,
+    bossId,
+    position: { x: pos.x, y: 0, z: pos.y },
+    stage: "idle",
+    hungry: false,
+    friend: false,
+  };
+  return { ...stage, idle };
+}
+
+const BOSS_ROOMS = [
+  { room: "grubroom", boss: "grumbling_grub", vulnerable: "sulk" },
+  { room: "bristleconeroom", boss: "bristlecone", vulnerable: "dizzy" },
+  { room: "crabroom", boss: "cranky_crab", vulnerable: "tired" },
+  { room: "queenroom", boss: "queen_grumblebee", vulnerable: "rest" },
+];
+
+/** The flat pictures that show below an object, with the box of all their quads. */
+function shownPictures(root: Object3D) {
+  const pictures: { image: Texture | null; quads: number; box: Box3 }[] = [];
+  root.traverseVisible((each) => {
+    if (each instanceof Mesh && !(each instanceof SkinnedMesh)) {
+      const { geometry, material } = each as Mesh<
+        BufferGeometry,
+        MeshLambertMaterial
+      >;
+      pictures.push({
+        image: material.map,
+        // Each quad is two triangles.
+        quads: geometry.drawRange.count / 6,
+        box: new Box3().setFromObject(each),
+      });
+    }
+  });
+  return pictures;
+}
+
+it.each(BOSS_ROOMS)(
+  "shows $boss of $room where it is, and hides it without a state",
+  async ({ room, boss }) => {
+    const { bosses, idle } = await loadBossRoom(room);
+    const drawn = () =>
+      shownCharacters(bosses.object).map(({ name, parent }) => ({
+        name,
+        at: parent?.position.toArray(),
+      }));
+    expect(drawn()).toEqual([]);
+
+    bosses.update([{ ...idle, position: { x: 3, y: 0.5, z: 4 } }], 0, 0);
+    expect(drawn()).toEqual([{ name: boss, at: [3, 0.5, 4] }]);
+
+    bosses.update([], 0, 0);
+    expect(drawn()).toEqual([]);
+  },
+);
+
+it.each(BOSS_ROOMS)(
+  "shows sweat and sleep above $boss only while it can be hit",
+  async ({ room, vulnerable }) => {
+    const { bosses, idle } = await loadBossRoom(room);
+    const at = { ...idle, position: { x: 0, y: 0, z: 0 } };
+    bosses.update([at], 0, 0);
+    expect(shownPictures(bosses.object)).toEqual([]);
+
+    bosses.update([{ ...at, stage: vulnerable }], 0, 0);
+
+    bosses.object.updateMatrixWorld(true);
+    const [body] = shownCharacters(bosses.object);
+    const top = new Box3().setFromObject(body, true).max.y;
+    const [sweat, sleep, ...others] = shownPictures(bosses.object);
+    expect(others).toEqual([]);
+    expect(sweat.image).toBe(
+      await loader.loadImage("sprites/emotes/sweat.png"),
+    );
+    expect(sleep.image).toBe(await loader.loadImage("sprites/emotes/zzz.png"));
+    for (const { quads, box } of [sweat, sleep]) {
+      expect(quads).toBe(1);
+      // Just above its squashed body.
+      expect(box.min.y).toBeGreaterThan(top);
+      expect(box.min.y).toBeLessThan(top + 0.1);
+    }
+    // Side by side, the sweat on the viewer's left.
+    expect(sweat.box.max.x).toBeLessThan(sleep.box.min.x);
+
+    bosses.update([at], 0, 0);
+    expect(shownPictures(bosses.object)).toEqual([]);
+  },
+);
+
+it("shows a ring of six flowers around a befriended boss, and none around a hungry one", async () => {
+  const { bosses, idle } = await loadBossRoom("grubroom");
+  bosses.update([{ ...idle, hungry: true }], 0, 0);
+  expect(shownPictures(bosses.object)).toEqual([]);
+
+  bosses.update([{ ...idle, friend: true }], 0, 0);
+
+  const [flowers, ...others] = shownPictures(bosses.object);
+  expect(others).toEqual([]);
+  expect(flowers.image).toBe(
+    await loader.loadImage("sprites/effects/flower_burst.png"),
+  );
+  expect(flowers.quads).toBe(6);
+});
+
+it("rejects a map with a boss that has no model, naming the boss", async () => {
+  const unknownBoss = createLoader(async (file) => {
+    const content = await readFile(file);
+    return file.endsWith("grubroom.tmj")
+      ? content.toString().replaceAll("grumbling_grub", "paper_tiger")
+      : new Uint8Array(content);
+  });
+
+  await expect(loadRoom("grubroom", unknownBoss)).rejects.toThrow(
+    "paper_tiger",
+  );
+});
+
+it("frees what a boss and its pictures hold on the GPU when the map is left", async () => {
+  const { bosses, dispose } = await loadBossRoom("grubroom");
+  const held: unknown[] = [];
+  bosses.object.traverse((each) => {
+    if (each instanceof Mesh) {
+      held.push(each.geometry, each.material);
+    }
+    if (each instanceof SkinnedMesh) {
+      held.push(each.skeleton.computeBoneTexture().boneTexture);
+    }
+  });
+  // The body, the sweat, the sleep and the flowers, and the places of the bones.
+  expect(held).toHaveLength(9);
+  const freed = new Set<unknown>();
+  held.forEach((each) =>
+    (each as Material).addEventListener("dispose", () => freed.add(each)),
+  );
+
+  dispose();
+
+  expect(freed).toEqual(new Set(held));
+});
+
+it("has rules and a model for the boss of every map with one", async () => {
+  const markers: string[] = [];
+  for (const path of loader.list("maps")) {
+    for (const { bossId } of parseMap(await loader.loadJson(path)).bosses) {
+      markers.push(`${path}: ${bossId}`);
+      expect(BOSS_KINDS.has(bossId), bossId).toBe(true);
+      expect(() => describeCharacter("boss", bossId)).not.toThrow();
+    }
+  }
+
+  expect(markers).toHaveLength(8);
 });

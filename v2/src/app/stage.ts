@@ -17,6 +17,7 @@ import type { Drop } from "../rules/combat/drops";
 import type { EnemyDef } from "../rules/combat/enemies";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
+import { type BossModels, createBossModels } from "./bossModels";
 import { createEnemyModels, type EnemyModels } from "./enemyModels";
 import { villagersWithDialogue } from "./talkContent";
 
@@ -30,11 +31,13 @@ export interface Stage {
   readonly scene: Scene;
   /**
    * Everybody on the map, in the order that createActors has them: the fox, then
-   * the villagers in the order of the map. The enemies are apart.
+   * the villagers in the order of the map. The enemies and the bosses are apart.
    */
   readonly models: readonly CharacterModel[];
   /** The enemies, all hidden until the first update. */
   readonly enemies: EnemyModels;
+  /** The bosses, all hidden until the first update. */
+  readonly bosses: BossModels;
   readonly itemSprites: ItemSprites;
   /** The effects of the fight, of which none show until the first update. */
   readonly effects: EffectLayer;
@@ -64,9 +67,9 @@ export interface Stage {
  * Loads the map with this name and builds what it is drawn with, with pictures
  * for what the pots can leave and what its enemies, by their definitions, can
  * drop. Rejects when a file cannot be loaded and, naming the character, when the
- * map has a villager or an enemy without a model. A villager without a dialogue
- * and a prop without a model only give a warning in the console. Progress covers
- * the map and its music, not the models and the pictures.
+ * map has a villager, an enemy or a boss without a model. A villager without a
+ * dialogue and a prop without a model only give a warning in the console. Progress
+ * covers the map and its music, not the models and the pictures.
  */
 export async function loadStage(
   loader: AssetLoader<Texture, unknown>,
@@ -78,7 +81,7 @@ export async function loadStage(
 ): Promise<Stage> {
   const map = parseMap((await loader.loadMap(mapName, onProgress)).map);
   const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
-  const [rig, itemSprites, effects, sparkle, heart] = await Promise.all([
+  const [rig, itemSprites, effects, ...pictures] = await Promise.all([
     loader.loadJson("data/rigs/fox.json"),
     createItemSprites(
       map,
@@ -88,21 +91,29 @@ export async function loadStage(
       definitions,
     ),
     createEffectLayer(loader.loadImage, map),
-    loader.loadImage("sprites/effects/hit_spark.png"),
-    loader.loadImage("sprites/emotes/heart.png"),
+    ...[
+      "effects/hit_spark",
+      "emotes/heart",
+      "emotes/sweat",
+      "emotes/zzz",
+      "effects/flower_burst",
+    ].map((name) => loader.loadImage(`sprites/${name}.png`)),
   ]);
+  const [sparkle, heart, sweat, sleep, flowerBurst] = pictures;
 
   const models = [
     createCharacterModel(describeCharacter("playable", "fox"), { rig }),
     ...villagers.map((villager) => createCharacterModel(villager)),
   ];
   const enemies = createEnemyModels(map);
+  const bosses = createBossModels(map, { sweat, sleep, flowerBurst });
   const pieceView = createPieceView(map);
   const mapScene = createMapScene(map);
   const { scene, unknown, setTimeOfDay, setLights, showPots } = mapScene;
   models.forEach(({ object }) => scene.add(object));
   scene.add(
     enemies.object,
+    bosses.object,
     itemSprites.object,
     effects.object,
     pieceView.object,
@@ -120,6 +131,7 @@ export async function loadStage(
     scene,
     models,
     enemies,
+    bosses,
     itemSprites,
     effects,
     wildModels,
@@ -131,6 +143,7 @@ export async function loadStage(
     dispose() {
       models.forEach((model) => model.dispose());
       enemies.dispose();
+      bosses.dispose();
       itemSprites.dispose();
       effects.dispose();
       wildModels.dispose();
