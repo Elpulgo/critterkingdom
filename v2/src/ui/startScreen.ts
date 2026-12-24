@@ -8,10 +8,14 @@ export interface StartScreenOptions {
   onStart: () => void;
 }
 
-/** The screen that the game waits behind until the player starts it. */
-export interface StartScreen extends GameScreen {
+/** What shows while a part of the game loads that nobody has to start. */
+export interface LoadingScreen extends GameScreen {
   /** Shows how much has loaded, from 0 to 1. */
   setProgress(fraction: number): void;
+}
+
+/** The screen that the game waits behind until the player starts it. */
+export interface StartScreen extends LoadingScreen {
   /**
    * Lets the player press the button, and takes the progress bar away for good;
    * call it when everything has loaded.
@@ -35,6 +39,26 @@ export function createStartScreen({
   // A child can tap again before the game has taken the screen away.
   button.addEventListener("click", () => onStart(), { once: true });
 
+  const { bar, setProgress } = createProgressBar();
+
+  return {
+    element: createPart("start", button, bar),
+    setProgress,
+    setReady() {
+      bar.hidden = true;
+      button.disabled = false;
+    },
+  };
+}
+
+/** Makes the screen with only the progress bar, where the start screen has it. */
+export function createLoadingScreen(): LoadingScreen {
+  const { bar, setProgress } = createProgressBar();
+  return { element: createPart("start", bar), setProgress };
+}
+
+/** The bar that shows how much has loaded; it starts at nothing. */
+function createProgressBar() {
   const barFill = createPart("start-progress-fill");
   const bar = createPart("start-progress", barFill);
   bar.setAttribute("role", "progressbar");
@@ -48,13 +72,5 @@ export function createStartScreen({
     barFill.style.width = `${percent}%`;
   }
   setProgress(0);
-
-  return {
-    element: createPart("start", button, bar),
-    setProgress,
-    setReady() {
-      bar.hidden = true;
-      button.disabled = false;
-    },
-  };
+  return { bar, setProgress };
 }

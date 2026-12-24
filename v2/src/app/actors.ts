@@ -110,7 +110,7 @@ export interface Actors {
    * have wandered to, then the wild critters, then the enemies that are not
    * defeated, then the pots that still stand, and after them the items that lie
    * there now. What a lifted pot or a defeated enemy left is one of those items, a
-   * heart too.
+   * heart too. Last come the wall slots, when there is an onWallSlot.
    */
   readonly tapTargets: readonly TapTarget[];
   /**
@@ -128,10 +128,11 @@ export interface Actors {
    * Without one, paw meets the wild critter in front or picks up the item there,
    * whichever is nearer, or else feeds the nearest hungry boss in reach, whichever
    * way the critter faces, or else acts on the puzzle piece in front, or else
-   * sleeps in the bed in reach, or else swings the weapon in use, at an enemy or a
-   * fighting boss just ahead if there is one. A villager wins over a nearer item,
-   * but not over a wild critter that is nearer than both. The demo walk and a
-   * napping critter hear no paw, so they never have one.
+   * reports the wall slot in front, or else sleeps in the bed in reach, or else
+   * swings the weapon in use, at an enemy or a fighting boss just ahead if there is
+   * one. A villager wins over a nearer item, but not over a wild critter that is
+   * nearer than both. The demo walk and a napping critter hear no paw, so they
+   * never have one.
    */
   pawTarget(): TapTarget | undefined;
   /**
@@ -300,6 +301,11 @@ export interface ActorsOptions {
   readonly items?: ActorItems;
   /** What a pot without holds may leave, from pots.json; without it, nothing. */
   readonly potDrops?: readonly Drop[];
+  /**
+   * Hears the object id of the wall slot that the critter paws, or arrives at
+   * after a tap on it. Without it, the wall slots are nothing to paw or tap.
+   */
+  readonly onWallSlot?: (objectId: number) => void;
   /** Without it, the map has no enemies or bosses, and a swing hits nothing. */
   readonly fight?: ActorsFight;
   /**
@@ -368,6 +374,7 @@ export function createActors(
     awaitRelease,
     items,
     potDrops = [],
+    onWallSlot,
     fight: fightNeeds,
     onWake,
     wild,
@@ -535,6 +542,22 @@ export function createActors(
       }
     }
   }
+
+  const wallSlots = (onWallSlot ? map.wallSlots : []).map(
+    ({ objectId, rect }) => {
+      const target: TapTarget = {
+        id: String(objectId),
+        kind: "wall_slot",
+        // The nearest point of the slot, as in v1: its middle is out of reach for
+        // a critter that stands a little to the side.
+        get pos() {
+          return rect.clamp(player.pos);
+        },
+        area: rect,
+      };
+      return { objectId, target };
+    },
+  );
 
   const wildCritters = () => wild?.critters() ?? [];
 
@@ -752,8 +775,8 @@ export function createActors(
 
   /**
    * Lets the critter walk, talk, meet a wild critter, pick up an item, feed a
-   * boss, act on a puzzle piece, sleep or swing as the player asks for, and
-   * returns the villager that it starts to talk to.
+   * boss, act on a puzzle piece, use a wall slot, sleep or swing as the player asks
+   * for, and returns the villager that it starts to talk to.
    */
   function obey(commands: Commands): TapTarget | undefined {
     const reached = pointerWalk.steer(player, commands, walls, mapArea);
@@ -790,6 +813,13 @@ export function createActors(
     const piece = pieceInFront(map.puzzles, board, player.pos, player.facing);
     if (piece) {
       pawAt(piece);
+      return undefined;
+    }
+    const slot = inFront(wallSlots);
+    if (slot) {
+      // It would walk on behind what the slot opens.
+      pointerWalk.giveUp(player);
+      onWallSlot?.(slot.objectId);
     } else if (onSleep && bedInReach()) {
       onSleep();
     } else {
@@ -799,9 +829,9 @@ export function createActors(
   }
 
   /**
-   * Meets the tapped wild critter, picks up the tapped item or lifts the tapped
-   * pot that the critter has walked to, or returns the villager. It may be gone by
-   * now: paw on the way there can have lifted the pot.
+   * Meets the tapped wild critter, picks up the tapped item, lifts the tapped pot
+   * or reports the tapped wall slot that the critter has walked to, or returns the
+   * villager. It may be gone by now: paw on the way there can have lifted the pot.
    */
   function arriveAt(reached: TapTarget): TapTarget | undefined {
     if (reached.kind === "villager") {
@@ -819,6 +849,10 @@ export function createActors(
     const pot = mapPots.find(isReached);
     if (pot) {
       lift(pot.pot);
+    }
+    const slot = wallSlots.find(isReached);
+    if (slot) {
+      onWallSlot?.(slot.objectId);
     }
     return undefined;
   }
@@ -852,7 +886,9 @@ export function createActors(
         ...villagerTargets,
         ...wildCritters().map(wildTarget),
         ...undefeated().map(enemyTarget),
-        ...[...standingPots(), ...shownItems()].map(({ target }) => target),
+        ...[...standingPots(), ...shownItems(), ...wallSlots].map(
+          ({ target }) => target,
+        ),
       ];
     },
     potStands: board.potStanding,

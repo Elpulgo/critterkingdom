@@ -8,8 +8,10 @@ import { createHud, type HudOptions } from "./hud";
 function createTestHud(options: Partial<HudOptions> = {}) {
   const hud = createHud({
     url: (path) => `/assets/${path}`,
+    t: (key) => key,
     onPaw: () => {},
     onBackpack: () => {},
+    onSettings: () => {},
     ...options,
   });
 
@@ -151,7 +153,7 @@ describe("the stars of a boss", () => {
 describe("the quest tracker", () => {
   const { url } = createAssetLoader({
     manifest: Object.fromEntries(
-      ["backpack", "speech", "berry", "star"]
+      ["backpack", "gear", "speech", "berry", "star"]
         .map((icon) => `sprites/ui/icons/${icon}_64.png`)
         .map((path) => [path, { url: path, bytes: 1 }]),
     ),

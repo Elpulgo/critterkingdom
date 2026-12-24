@@ -10,6 +10,7 @@ import { Player } from "../rules/entity/player";
 import { Vec } from "../rules/geom/geom";
 import type { Commands } from "../rules/input/commands";
 import type { Rng } from "../rules/random";
+import { MemoryStore } from "../rules/save/store";
 import {
   createSession,
   restoreSession,
@@ -20,6 +21,7 @@ import { standingWalls } from "../rules/world/walls";
 import { createActors } from "./actors";
 import { createFight } from "./fight";
 import { loadItemCatalog } from "./itemCatalog";
+import { openSaving } from "./save/saving";
 import { type SessionFight, sessionFight } from "./sessionFight";
 import { sessionItems } from "./sessionItems";
 import { loadQuests } from "./talkContent";
@@ -292,4 +294,27 @@ describe("a befriended boss", () => {
 
     expect(fight.petals()).toEqual({ petals: 3, maxPetals: 4 });
   });
+});
+
+it("a map entered after the player picks Little Explorer leaves out the enemies for explorers only, although the game began before the pick", async () => {
+  const map = parseMap((await loader.loadMap("testroom")).map);
+  const saving = openSaving({ store: new MemoryStore() });
+  const fight = sessionFight(newSession(), {
+    definitions,
+    bossRewards,
+    get preset() {
+      return saving.preset;
+    },
+    paused: () => false,
+  });
+  const beasts = () =>
+    createActors(map, () => 0.9, {
+      start: new Vec(8, 9.5),
+      fight: fight.needs,
+    }).tapTargets.filter(({ id }) => id === "thistle_beast").length;
+  expect(beasts()).toBe(1);
+
+  saving.usePreset("little-explorer");
+
+  expect(beasts()).toBe(0);
 });

@@ -16,7 +16,10 @@ export interface SessionFightOptions {
   readonly definitions: readonly EnemyDef[];
   /** What each boss gives, by boss id, from bosses.json; the others give nothing. */
   readonly bossRewards: ReadonlyMap<string, BossReward>;
-  /** The age preset that the game is played on. */
+  /**
+   * The age preset that the game is played on. Every map takes it when the critter
+   * enters it.
+   */
   readonly preset: Preset;
   /** Whether the fight stands still now, as behind an open screen. */
   readonly paused: () => boolean;
@@ -50,8 +53,9 @@ export interface SessionFight {
  */
 export function sessionFight(
   session: Session,
-  { definitions, bossRewards, preset, paused }: SessionFightOptions,
+  options: SessionFightOptions,
 ): SessionFight {
+  const { definitions, bossRewards, paused } = options;
   const clock = new GameClock();
   const health = new Health(clock.now);
 
@@ -67,7 +71,9 @@ export function sessionFight(
   return {
     needs: {
       definitions,
-      preset,
+      get preset() {
+        return options.preset;
+      },
       health,
       regrowth: new Regrowth(health),
       clock,

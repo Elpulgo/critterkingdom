@@ -1,10 +1,11 @@
+import type { Critter } from "../../rules/save/save";
 import {
   BRISTLECONE,
   CRANKY_CRAB,
   GRUMBLING_GRUB,
   QUEEN_GRUMBLEBEE,
 } from "./bosses";
-import type { CharacterDescription } from "./characterModel";
+import type { CharacterDescription, CoatChoice } from "./characterModel";
 import {
   BUZZY_BEE,
   GRUMPY_MUSHROOM,
@@ -113,4 +114,25 @@ export function describeCharacter(
     throw new Error(`the roster has no ${kind} character "${id}"`);
   }
   return description;
+}
+
+/** How the player's critter looks. */
+export interface PlayerLooks {
+  readonly description: CharacterDescription;
+  readonly coat: CoatChoice;
+}
+
+/**
+ * How to draw the critter of a save. One of a species without a model, such as
+ * from a newer game, is the fox in its first coat, and so is the empty critter of
+ * a new game.
+ */
+export function describePlayer({
+  species,
+  colour,
+}: Pick<Critter, "species" | "colour">): PlayerLooks {
+  const description = ROSTER.playable.find(({ id }) => id === species);
+  return description
+    ? { description, coat: { species, coatId: colour } }
+    : { description: FOX, coat: { species: FOX.id, coatId: "" } };
 }

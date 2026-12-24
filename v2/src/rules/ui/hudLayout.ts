@@ -38,6 +38,8 @@ export interface HudLayout {
   readonly paw: Rect;
   /** The backpack button, top right. */
   readonly backpack: Rect;
+  /** The gear that opens the settings, under the backpack button. */
+  readonly settings: Rect;
   /** The slot for the quest tracker, under the petals. */
   readonly tracker: Rect;
   /** The row of a boss's stars, top centre; undefined without any stars. */
@@ -76,17 +78,23 @@ export function hudLayout(
     MIN_TOUCH_TARGET,
     MIN_TOUCH_TARGET,
   );
+  const settings = rectAt(
+    backpack.min.x,
+    backpack.max.y + PART_GAP,
+    MIN_TOUCH_TARGET,
+    MIN_TOUCH_TARGET,
+  );
   const stars =
     bossStars > 0 ? starRow(size.width, petals, bossStars) : undefined;
   const starsUnderPetals = stars && stars.min.y >= petals.max.y;
   const tracker = rectAt(
     MARGIN,
     (starsUnderPetals ? stars : petals).max.y + PART_GAP,
-    // The slot reaches down beside the backpack button, so it stops before it.
+    // The slot reaches down beside the two buttons, so it stops before them.
     Math.min(TRACKER_MAX_WIDTH, backpack.min.x - PART_GAP - MARGIN),
     TRACKER_HEIGHT,
   );
-  return { petals, paw, backpack, tracker, bossStars: stars };
+  return { petals, paw, backpack, settings, tracker, bossStars: stars };
 }
 
 /** A centred row of count stars, beside the petals or else under them. */

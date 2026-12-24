@@ -72,15 +72,21 @@ export function guideArrow(target: Vec, view: ArrowView): Arrow {
   const shown = shownAt(target, view) ?? shownFarAway(target, view);
 
   const layout = hudLayout(overlay, maxPetals, bossStars);
-  const { petals, tracker, backpack, paw } = layout;
-  const hud = [petals, ...trackerRowBoxes(tracker, questCount), backpack, paw];
+  const { petals, tracker, backpack, settings, paw } = layout;
+  const hud = [
+    petals,
+    ...trackerRowBoxes(tracker, questCount),
+    backpack,
+    settings,
+    paw,
+  ];
   return avoidRects(
     placeArrow(screen, shown, ARROW_MARGIN),
     screen,
     shown,
     ARROW_MARGIN,
     ARROW_RADIUS,
-    // On a phone there is no way through between the tracker and the backpack.
+    // On a phone there is no way through between the tracker and the buttons.
     [...joinNear(hud, ARROW_RADIUS), ...starStrip(layout.bossStars, overlay)],
   );
 }

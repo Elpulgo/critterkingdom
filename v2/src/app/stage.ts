@@ -4,7 +4,7 @@ import {
   type CharacterModel,
   createCharacterModel,
 } from "../render/models/characterModel";
-import { describeCharacter } from "../render/models/roster";
+import { describeCharacter, describePlayer } from "../render/models/roster";
 import { createEffectLayer, type EffectLayer } from "../render/world/effects";
 import {
   createItemSprites,
@@ -12,26 +12,35 @@ import {
 } from "../render/world/itemSprites";
 import { createMapScene, type MapScene } from "../render/world/mapScene";
 import { createPieceView, type PieceView } from "../render/world/pieceView";
+import {
+  createWallStickers,
+  type WallStickers,
+} from "../render/world/wallStickers";
 import { createWildModels, type WildModels } from "../render/world/wildModels";
 import type { Drop } from "../rules/combat/drops";
 import type { EnemyDef } from "../rules/combat/enemies";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
+import type { Critter } from "../rules/save/save";
 import { type GameMap, parseMap } from "../rules/world/tilemap";
 import { type BossModels, createBossModels } from "./bossModels";
 import { createEnemyModels, type EnemyModels } from "./enemyModels";
 import { villagersWithDialogue } from "./talkContent";
 
+/** Where the drawings of the stickers are, each as <id>.png. */
+const STICKER_FOLDER = "sprites/stickers";
+
 /** One map with everything that is drawn on it. */
 export interface Stage {
   readonly map: GameMap;
   /**
-   * The world of the map, with the models, the item sprites, the puzzle pieces
-   * and the gates in it.
+   * The world of the map, with the models, the item sprites, the puzzle pieces,
+   * the gates and the stickers on the walls in it.
    */
   readonly scene: Scene;
   /**
-   * Everybody on the map, in the order that createActors has them: the fox, then
-   * the villagers in the order of the map. The enemies and the bosses are apart.
+   * Everybody on the map, in the order that createActors has them: the
+   * player's critter, then the villagers in the order of the map. The enemies and
+   * the bosses are apart.
    */
   readonly models: readonly CharacterModel[];
   /** The enemies, all hidden until the first update. */
@@ -39,6 +48,7 @@ export interface Stage {
   /** The bosses, all hidden until the first update. */
   readonly bosses: BossModels;
   readonly itemSprites: ItemSprites;
+  readonly wallStickers: WallStickers;
   /** The effects of the fight, of which none show until the first update. */
   readonly effects: EffectLayer;
   /** Shows no wild critters until it is told of them. */
@@ -64,16 +74,18 @@ export interface Stage {
 }
 
 /**
- * Loads the map with this name and builds what it is drawn with, with pictures
- * for what the pots can leave and what its enemies, by their definitions, can
- * drop. Rejects when a file cannot be loaded and, naming the character, when the
- * map has a villager, an enemy or a boss without a model. A villager without a
- * dialogue and a prop without a model only give a warning in the console. Progress
- * covers the map and its music, not the models and the pictures.
+ * Loads the map with this name and builds what it is drawn with, with the
+ * player's critter and with pictures for what the pots can leave, what its
+ * enemies, by their definitions, can drop and what can hang on its wall slots.
+ * Rejects when a file cannot be loaded and, naming the character, when the map has
+ * a villager, an enemy or a boss without a model. A villager without a dialogue and
+ * a prop without a model only give a warning in the console. Progress covers the
+ * map and its music, not the models and the pictures.
  */
 export async function loadStage(
   loader: AssetLoader<Texture, unknown>,
   mapName: string,
+  critter: Critter,
   itemCatalog: ItemCatalog,
   potDrops: readonly Drop[],
   definitions: readonly EnemyDef[],
@@ -81,28 +93,31 @@ export async function loadStage(
 ): Promise<Stage> {
   const map = parseMap((await loader.loadMap(mapName, onProgress)).map);
   const villagers = map.npcs.map(({ id }) => describeCharacter("villager", id));
-  const [rig, itemSprites, effects, ...pictures] = await Promise.all([
-    loader.loadJson("data/rigs/fox.json"),
-    createItemSprites(
-      map,
-      itemCatalog,
-      loader.loadImage,
-      potDrops,
-      definitions,
-    ),
-    createEffectLayer(loader.loadImage, map),
-    ...[
-      "effects/hit_spark",
-      "emotes/heart",
-      "emotes/sweat",
-      "emotes/zzz",
-      "effects/flower_burst",
-    ].map((name) => loader.loadImage(`sprites/${name}.png`)),
-  ]);
+  const { description, coat } = describePlayer(critter);
+  const [rig, itemSprites, wallStickers, effects, ...pictures] =
+    await Promise.all([
+      loader.loadJson(`data/rigs/${description.id}.json`),
+      createItemSprites(
+        map,
+        itemCatalog,
+        loader.loadImage,
+        potDrops,
+        definitions,
+      ),
+      createWallStickers(map, stickerIds(loader), loader.loadImage),
+      createEffectLayer(loader.loadImage, map),
+      ...[
+        "effects/hit_spark",
+        "emotes/heart",
+        "emotes/sweat",
+        "emotes/zzz",
+        "effects/flower_burst",
+      ].map((name) => loader.loadImage(`sprites/${name}.png`)),
+    ]);
   const [sparkle, heart, sweat, sleep, flowerBurst] = pictures;
 
   const models = [
-    createCharacterModel(describeCharacter("playable", "fox"), { rig }),
+    createCharacterModel(description, { rig, coat }),
     ...villagers.map((villager) => createCharacterModel(villager)),
   ];
   const enemies = createEnemyModels(map);
@@ -117,6 +132,7 @@ export async function loadStage(
     itemSprites.object,
     effects.object,
     pieceView.object,
+    wallStickers.object,
   );
   const wildModels = createWildModels(scene, { sparkle, heart });
   const companionModels = createWildModels(scene, { sparkle, heart });
@@ -133,6 +149,7 @@ export async function loadStage(
     enemies,
     bosses,
     itemSprites,
+    wallStickers,
     effects,
     wildModels,
     companionModels,
@@ -145,6 +162,7 @@ export async function loadStage(
       enemies.dispose();
       bosses.dispose();
       itemSprites.dispose();
+      wallStickers.dispose();
       effects.dispose();
       wildModels.dispose();
       companionModels.dispose();
@@ -152,6 +170,13 @@ export async function loadStage(
       mapScene.dispose();
     },
   };
+}
+
+/** The ids of every sticker that has a drawing. */
+export function stickerIds(loader: AssetLoader<unknown, unknown>): string[] {
+  return loader
+    .list(STICKER_FOLDER)
+    .map((path) => path.slice(STICKER_FOLDER.length + 1, -".png".length));
 }
 
 /** Warns once for each villager on the map who has no dialogue file. */

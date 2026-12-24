@@ -1,28 +1,42 @@
 # Critter Kingdom
 
-A cosy top-down adventure for children aged 5 to 9, written in Go with
-[Ebitengine](https://ebitengine.org/). It runs in a browser on a tablet and as
-a desktop game. The plan, the roadmap and the reasons behind them are in
-[docs/PLAN.md](docs/PLAN.md). How to add an item, a quest, a villager, a map,
-a critter, a playable character, an enemy or a boss reward, mostly without
-touching Go, is in
-[docs/CONTENT.md](docs/CONTENT.md).
+A cosy adventure for children aged 5 to 9, seen from above. This repository
+holds two versions of the game:
 
-Status: an early playable prototype. The game opens on a title screen where
-a child continues with their critter or picks one of three slots and makes a
-new one from twelve playable characters: a fox, a bunny, a hedgehog, two
-horses, three dolls and four little monsters. The critter, built from parts
-animated in code, starts in a small village, walks into a house and out to
-the meadow, talks to the villagers and swings its stick at grumpy enemies.
+- **v1** is the 2D game, written in Go with
+  [Ebitengine](https://ebitengine.org/). It runs in a browser on a tablet and
+  as a desktop game. It has been frozen for new features since 23 December
+  2026 and only gets bug fixes.
+- **v2** is the rebuild in 3D, for the browser only, written in TypeScript with
+  [three.js](https://threejs.org/). It lives in [`v2/`](v2/README.md), and new
+  features go there. v1 stays playable beside it until v2 can replace it;
+  [docs/V2-SLICE.md](docs/V2-SLICE.md#the-decision) has the decision.
 
-**This Go version is frozen for new features since 23 December 2026.** It only
-gets bug fixes, and new features go into [v2](v2/README.md), the rebuild in 3D
-for the browser. [docs/V2-SLICE.md](docs/V2-SLICE.md#the-decision) has the
-decision.
+The two share no code, but both read the maps, data, art and sound in
+`assets/`. How to add an item, a quest, a villager, a map, a critter, a
+playable character, an enemy or a boss reward, mostly without touching code,
+is in [docs/CONTENT.md](docs/CONTENT.md). The plan and the roadmap of v1, and
+the decisions behind both versions, are in [docs/PLAN.md](docs/PLAN.md).
+
+Status of v1: an early playable prototype. The game opens on a title screen
+where a child continues with their critter or picks one of three slots and
+makes a new one from twelve playable characters: a fox, a bunny, a hedgehog,
+two horses, three dolls and four little monsters. The critter, built from
+parts animated in code, starts in a small village, walks into a house and out
+to the meadow, talks to the villagers and swings its stick at grumpy enemies.
+
+Status of v2: playable, but not finished. It has a title screen, the same
+twelve playable characters and the four bosses, but no sound yet.
+[v2/README.md](v2/README.md) says what it has so far.
 
 ## Getting started
 
-You need Go 1.25 or later and nothing else: no C compiler and no Node.
+Each version is built and run by itself: [v1](#running-v1) needs Go, and
+[v2](#running-v2) needs Node.
+
+### Running v1
+
+v1 needs Go 1.25 or later and nothing else: no C compiler and no Node.
 The exceptions are `make art`, which also needs Inkscape (see [Art](#art)),
 and `make audio`, which also needs ffmpeg with libvorbis.
 
@@ -87,6 +101,27 @@ The touch pad and Peaceful mode are normally chosen in the game's settings
 do not change it: `-pad=false`, or any value other than `1` in the address,
 turns the setting off for that run. Leave the flag out to use the stored
 choice.
+
+### Running v2
+
+v2 needs Node 22.18 or later, and no Go. Start in the root folder:
+
+```sh
+cd v2
+npm install   # once, and again when package.json changes
+npm run dev   # then open the address it prints
+npm test      # run the tests
+```
+
+The game opens on its title, where you go on with a critter or make a new one.
+Add `?map=meadow` to the address to start on another map, `?lang=en` to play in
+English, and `?title=0` to skip the title.
+See [Getting started](v2/README.md#getting-started) in v2's README for more,
+[Commands](v2/README.md#commands) for the build and the other commands, and
+[Settings in the URL](v2/README.md#settings-in-the-url) for every setting.
+
+The rest of this page is about v1, except where it names v2. For how v2 is
+played, saved and built, read [its README](v2/README.md).
 
 ## Age presets
 
@@ -334,6 +369,12 @@ The maps are made in [Tiled](https://www.mapeditor.org/) and saved as JSON
 in `assets/maps/`, one `.tmj` file per map. Section 6 of
 [docs/PLAN.md](docs/PLAN.md) lists the layers they use.
 
+Both versions read the same maps. This section lists the objects and their
+properties, and says how v1 shows them. The properties `height`, `rotation`,
+`scale` and `model` change only how v2 shows a map, and v1 ignores them: they
+are under [A map](docs/CONTENT.md#a-map) in the content guide, which also says
+what v2 does not show yet.
+
 Wild critters appear in `spawn_zone` objects. A spawn zone is a rectangle in
 the `objects` layer with these custom properties:
 
@@ -522,6 +563,9 @@ mistake or leaving takes nothing, and the critter stays on the map. A win
 still counts as befriending the species for a quest that asks for it.
 
 ## Art
+
+This section is about the 2D art. The 3D models of v2 are built in code; see
+[3D art for v2](docs/ART-BIBLE.md#3d-art-for-v2) in the Art Bible.
 
 Some effects and map elements are still drawn in code with smooth shapes at
 full screen resolution. Exported art is drawn in

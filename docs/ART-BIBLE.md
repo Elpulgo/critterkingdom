@@ -7,9 +7,9 @@ to Inkscape while you work.
 
 **2D or 3D?** The 2D art is all the art of v1, and in [v2](../v2/README.md) the
 UI, the items, the portraits, the stickers, the emotes and the effects. The 3D
-models of v2, which are its characters, hats and props, have their own section,
-[3D art for v2](#3d-art-for-v2), which also says which of the other rules hold for
-them. Everything outside that section is written for 2D art.
+models of v2, which are its characters, hats, props, puzzle pieces and gates, have
+their own section, [3D art for v2](#3d-art-for-v2), which also says which of the
+other rules hold for them. Everything outside that section is written for 2D art.
 
 ## Mood
 
@@ -230,7 +230,7 @@ Every model is built in code, from primitives. No model is made in Blender or an
 |---|---|
 | [Mood](#mood): sunny, soft, round, friendly, storybook | Holds |
 | [Palette](#palette): Endesga 32 and nothing else | Holds, see [3D colours](#3d-colours) |
-| [Proportions](#shapes): big head, compact round body, small feet | Holds. 16 world pixels are 1 unit, so a 32 by 32 character is about 2 units tall and a 48 by 48 boss about 3 |
+| [Proportions](#shapes): big head, compact round body, small feet | Holds. 16 world pixels are 1 unit, so a 32 by 32 character is about 2 units tall. The 48 by 48 bosses are up to about 2.4 units tall |
 | [Faces](#shapes): big ink eyes with a white dot near the top-left, rounded nose and ears | Holds. The dot is a small piece of the model |
 | [Enemies look grumpy, never scary](#shapes) | Holds |
 | [Light](#lines-and-shading) from the top-left | Holds, but the map's sun does it; a [dark map](../v2/README.md#dark-maps) has none. Do not paint light or shade on a model |
@@ -291,8 +291,13 @@ and the hats are also in [`budgets.ts`](../v2/src/render/models/budgets.ts): cha
 together. `npm test` in `v2/` checks every character, hat, puzzle piece and closed gate
 against its budget. Nothing checks the props yet.
 
-The budgets are starting values. The game holds 60 FPS on the tablet with the characters
-it shows so far, the fox and the villagers.
+The budgets are starting values. A human has checked on the tablet that the game holds
+60 FPS with the fox and the villagers as 3D models. The game now also shows the
+[other 11 playable critters](../v2/README.md#the-title),
+[enemies](../v2/README.md#fights),
+[wild critters](../v2/README.md#wild-critters-and-the-sticker-book) and
+[the companion](../v2/README.md#the-companion). No check on the tablet with them is
+recorded yet.
 
 A character is also **one mesh with one material**, so that it costs one draw call.
 It has one bone for each part that moves, and each corner of a face follows one bone.
@@ -363,8 +368,10 @@ there, because of thick hair or a pointed head, give the description of the char
 `hatAt`. Tip a hat or a cap to the back, so that the high camera sees the face below it.
 
 **Emotes and effects** are not models: they stay the flat 2D drawings from
-`assets/sprites/`. An emote floats above the character and its hat, and an effect lies on
-the ground at the feet.
+`assets/sprites/`. An emote floats above the character and its hat. An effect that belongs
+to a character, such as the sparkle of a rare critter, lies on the ground at its feet.
+[The effects of a fight](../v2/README.md#the-effects-of-a-fight), such as the arc of a
+swing, are half a unit above the ground instead, as high as the middle of a body.
 
 ### How 3D props are built
 

@@ -48,8 +48,10 @@ const itemCatalog = await loadItemCatalog(loader);
 
 const definitions = parseEnemies(await loader.loadJson("data/enemies.json"));
 
+const FOX = { name: "Pip", species: "fox", colour: "orange" };
+
 const loadMeadow = () =>
-  loadStage(loader, "meadow", itemCatalog, [], definitions);
+  loadStage(loader, "meadow", FOX, itemCatalog, [], definitions);
 
 /** The meshes of the characters that show. */
 function shownCharacters(root: Object3D): SkinnedMesh[] {
@@ -151,7 +153,7 @@ it("frees what every enemy holds on the GPU when the map is left", async () => {
 });
 
 const loadRoom = (name: string, from = loader) =>
-  loadStage(from, name, itemCatalog, [], definitions);
+  loadStage(from, name, FOX, itemCatalog, [], definitions);
 
 /** A room with one boss, and that boss as it stands at its marker. */
 async function loadBossRoom(name: string) {
