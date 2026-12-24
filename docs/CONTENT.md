@@ -68,11 +68,12 @@ and [A map](#the-v2-lists-a-new-map-touches) name them.
 | Start on a given map | `make run ARGS='-map <name>'` | Add `?map=<name>` to the address, for example `/?map=meadow` |
 | After a change in `assets/` | Stop it and run it again | Reload the page yourself |
 
-v2 goes on from its save, with the items and quests you have there. To begin a
-new game, open it in a private window; see
-[Starting over](../v2/README.md#starting-over). `?lang=en` shows v2 in English
-instead of Swedish. [Previewing a map in v2](#previewing-a-map-in-v2) says more
-about `?map=`.
+v2 opens on its title. A game that you pick there goes on from its save, with
+the items and quests you have in it, and an empty slot begins a new game. To
+leave your saves alone, open v2 in a private window; see
+[Starting over](../v2/README.md#starting-over). `?title=0` skips the title, and
+`?lang=en` shows v2 in English. [Previewing a map in v2](#previewing-a-map-in-v2)
+says more about `?map=`.
 
 ## An item
 
@@ -154,9 +155,9 @@ there.
 To try the item in v2, place it on a map without a `quest`,
 [open that map](#seeing-the-change-in-the-game) and walk over it. Then open the
 backpack, which shows its icon and name; a tap on a hat there puts it on. For a
-snack, tap a wild critter: it is offered the snack it likes and the first two
-others of `items.json`, so a new snack at the end of the file only shows for a
-critter that likes it.
+snack, tap a wild critter of a species you have not befriended yet: it is offered
+the snack it likes and the first two others of `items.json`, so a new snack at the
+end of the file only shows for a critter that likes it.
 
 ### Tests that list the items
 
@@ -166,7 +167,7 @@ These fail for a correct new item until you update them:
 |---|---|---|
 | `v2/src/app/loaderDemo.test.ts` | Every new item | Raise `itemCount` |
 | "a catalog with too few snacks" in `v2/tools/content/lint.test.ts`, and `TestLint_ACatalogWithFewerThanThreeSnacksIsReported` in `internal/content/lint_test.go` | A new snack | The test takes `snack` away from `nut` to get down to two snacks; take it away from yours too |
-| `v2/src/ui/snackView.test.ts` | A new snack placed before `nut` in `items.json` | Move it to the end of the file |
+| `v2/src/ui/snackView.test.ts`, `v2/src/app/befriend.test.ts` and `v2/src/app/befriendPlay.test.ts` | A new snack placed before `nut` in `items.json` | Move it to the end of the file |
 | `TestLoadItems_ShippedCatalogNamesEveryItemInBothLanguagesWithAnIcon` in `internal/assets/items_test.go` | Every new item | Add the id, in the order of the file |
 | `internal/assets/hats_test.go` | A new hat | Add the id to its lists, and raise the number of hats |
 | `internal/assets/saveload_test.go`, and sometimes `internal/assets/playthrough_test.go` | A new `item` object on the meadow, for any item | They know every item that lies there; add yours |
@@ -223,7 +224,9 @@ somewhere the player can get it, for example a map `item` object with
 begins at the first node in the file whose `if` holds. The villager's small talk
 has `"if": []`, which always holds, so put the new node above it.
 
-No art is needed, unless a step has a new icon.
+No art is needed, unless a step has a new icon. A reward `sticker` can hang on a
+wall slot only if it has a picture, `assets/sprites/stickers/<id>.png`. v2 then
+also needs its name, `sticker.<id>`, in both string tables.
 
 ### Which steps v2 can finish
 
@@ -236,7 +239,7 @@ with a step it cannot finish stops there, and `npm test` does not report it.
 | `goto` | yes | Walking onto the map through a warp. The map the game opens on, also with `?map=`, does not count |
 | `collect` | yes | Picking the items up |
 | `deliver` | yes | Talking to the villager while holding enough of the item |
-| `befriend` | yes | Befriending a wild critter of the species while the step is active. A boss cannot be befriended yet (#138) |
+| `befriend` | yes | Befriending a wild critter of the species while the step is active, or winning Follow the Bounce with one that is befriended already. A boss cannot be befriended yet (#138) |
 | `defeat` | yes | Defeating enemies of that kind. Bosses are not in v2 yet (#138) |
 | `puzzle` | yes | Solving the puzzle whose pieces have the step's `room` as their `puzzle` property. One that was solved before the step does not count |
 | `find` | no | Nothing in the game reports a hidden thing as found |
@@ -248,8 +251,12 @@ Tree, which asks for glow seeds.
 ### Trying the quest in v2
 
 1. Run `npm run dev` in `v2/`, and open the address it prints in a private
-   window, so that no save has the quest already. Add the giver's map, for
-   example `/?map=village&lang=en`, and press the start button.
+   window, so that no save has the quest already. Add the giver's map and skip the
+   title, for example
+   `/?map=village&title=0&lang=en&preset=little-explorer`, and press the start
+   button. Little Explorer turns on the guide arrow, but leaves out the enemies
+   marked `explorer_only`; for a `defeat` step that needs those, use
+   `preset=explorer&arrow` instead.
 2. Talk to the giver: tap the villager, or stand in front of it and press paw.
    Answer yes to the offer. If the villager says something else, another of its
    nodes comes first, or two side quests (or a main quest, for a new main quest)
@@ -360,7 +367,7 @@ a 3D world from the types of the tiles and props:
 | `props` | A model for each prop, chosen by its `model` property, else by its kind (the type of its tile or object), else by its `sprite_before`. A prop without a model is left out, and the browser's console names it |
 | `above` | Nothing: the tree models have their own tops |
 | `collision` | Not drawn; it blocks the way as in v1 |
-| `objects` | The villagers, enemies, items, puzzle pieces and gates, and the wild critters of the `spawn_zone`s. Bosses, room doors, wall slots and the sunflower of a `checkpoint` are not shown yet |
+| `objects` | The villagers, enemies, items, puzzle pieces and gates, and the wild critters of the `spawn_zone`s. A `wall_slot` shows the sticker that hangs there, and nothing while it is empty. Bosses, room doors and the sunflower of a `checkpoint` are not shown yet |
 
 [Props](../v2/README.md#props) in v2's README lists which kinds have a model.
 The `bed`, `rug`, `shelf`, `table` and `sign` have none yet, so the house looks
@@ -428,21 +435,22 @@ solid cell in the village fails tests until you refresh `v2_village.json`, as
    npm run dev
    ```
 
-2. Open the address it prints with `?map=<name>` at the end, for example
-   `/?map=woods`, and press the start button. The fox starts on the map's first
-   `player_spawn`.
+2. Open the address it prints with `?map=<name>&title=0` at the end, for example
+   `/?map=woods&title=0`, and press the start button. Without `title=0` you pick a
+   game on the title first. The critter starts on the map's first `player_spawn`.
+   If the game asks who is playing, pick Explorer (two stars) to see every enemy.
 3. After saving the map in Tiled, reload the page yourself.
 4. Look in the browser's console for props without a model. With
-   `?map=<name>&debug` the page also shows the frame rate and the draw calls.
+   `?map=<name>&title=0&debug` the page also shows the frame rate and the draw calls.
 
 When there is no map with that name, the page shows an error message instead of
 the game, such as `maps/castle.tmj is not in the asset manifest`. A map that does
 not load, or that has a villager or an enemy without a 3D model, shows its error in
 the same way. `?map=` takes only the characters a-z, 0-9 and `_`; with any other, v2
 ignores it and opens the saved map or the village, so name the file with those only.
-Opening a map this way does not save the game, but it can save while you play there, for
-example when a quest moves on. Then it opens on that map the next time, also without
-`?map=`.
+The game saves while you play there, and also when you reload or close the page. It then
+opens on that map the next time, also without `?map=`. Use a private window to leave
+your saves alone.
 [Settings in the URL](../v2/README.md#settings-in-the-url) lists the other settings.
 
 ## A playable character
@@ -597,7 +605,7 @@ skips it.
 | A new enemy behaviour (a new way to move or attack) | `internal/combat/behaviour.go` (`NewBehaviour`) and the `Behaviour` constants in `internal/combat/enemies.go`; in v2, `BEHAVIOURS` in `v2/src/rules/combat/enemies.ts` and `newBehaviour` in `v2/src/rules/combat/behaviour.ts` |
 | An enemy's per-id pose tweaks (how its parts squash or tilt in each phase) | `enemyImagePose` in `internal/world/creature_images.go`; in v2, `enemyLook` in `v2/src/rules/combat/look.ts` |
 | A new boss: its script, entity and registration | its script in `internal/combat` (like `grub.go`), its wrapper in `internal/entity`, and `bossKinds` in `internal/world/bosses.go`; its rewards are then data in `bosses.json` |
-| The 3D model of a new playable critter, villager, wild critter, enemy or boss | only in v2: its description in the file of its group in `v2/src/render/models/` and its place in `roster.ts` there; without it v2's `npm test` fails. See [How 3D characters are built](ART-BIBLE.md#how-3d-characters-are-built) |
+| The 3D model of a new playable critter, villager, wild critter, enemy or boss | only in v2: its description in the file of its group in `v2/src/render/models/` and its place in `roster.ts` there; without it v2's `npm test` fails. A new playable critter also needs its id in `SPECIES` in `v2/src/rules/avatar/avatar.ts`, its own coat in `FIRST_COATS` in `v2/src/rules/avatar/coats.ts` and in the list in `coats.test.ts` there, and the name of a new coat as `ui.title.colour.<coat>` in both string tables. See [How 3D characters are built](ART-BIBLE.md#how-3d-characters-are-built) |
 | A new prop, tile sheet or puzzle kind | `propKeys`, the tile key tables and `WorldImageNames` in `internal/world/scenery_images.go`, and the puzzle pieces in `internal/world/puzzle.go`; in v2, for a puzzle kind, `PIECE_KINDS` and the lists below it in `v2/src/rules/world/puzzle.ts`. v2 silently skips a puzzle kind that is not in `PIECE_KINDS`, instead of failing `npm test`. In v2, a new prop needs an entry in `MODEL_BY_NAME` in `v2/src/render/world/propPlacement.ts`, and a new model also needs `PROP_MODELS` there and `MODEL_PARTS` in `v2/src/render/world/propModels.ts`; without a model, v2 leaves the prop out with a console warning. A type of decor tile that stands up needs `DECOR_MODELS` in `propPlacement.ts`; without it, v2 silently skips the tile. A type of ground tile needs `materialOf` in `v2/src/render/world/terrain.ts`; without it, v2 draws the ground as grass. `npm test` checks for props without a model only in the village and the woods. See [The 3D world](../v2/README.md#the-3d-world) |
 | A new weapon or its damage | `weaponDamage` and `weaponOrder` (which weapon is newer, the newest owned is in use) in `internal/combat/weapons.go`, and `ShootsSparkle` there too for a weapon that shoots a sparkle; in v2, `WEAPONS`, `DAMAGE` and `shootsSparkle` in `v2/src/rules/combat/weapons.ts`, `WEAPON_ICONS` in `v2/src/rules/ui/backpack.ts`, and its name as `weapon.<id>` in both string tables |
 | A new item ability | the `Ability` constants and `knownAbility` in `internal/inventory/catalog.go`, and what it does in `cmd/game`; in v2, `ABILITIES` in `v2/src/rules/inventory/catalog.ts` |

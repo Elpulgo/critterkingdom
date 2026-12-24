@@ -25,9 +25,9 @@ two horses, three dolls and four little monsters. The critter, built from
 parts animated in code, starts in a small village, walks into a house and out
 to the meadow, talks to the villagers and swings its stick at grumpy enemies.
 
-Status of v2: playable, but not finished. It has no title screen yet, and the
-fox is the only critter to play. [v2/README.md](v2/README.md) says what it has
-so far.
+Status of v2: playable, but not finished. It has a title screen and the same
+twelve playable characters, but no bosses and no sound yet.
+[v2/README.md](v2/README.md) says what it has so far.
 
 ## Getting started
 
@@ -113,8 +113,9 @@ npm run dev   # then open the address it prints
 npm test      # run the tests
 ```
 
-Press the button on the page to start. Add `?map=meadow` to the address to
-start on another map, and `?lang=en` to play in English instead of Swedish.
+The game opens on its title, where you go on with a critter or make a new one.
+Add `?map=meadow` to the address to start on another map, `?lang=en` to play in
+English, and `?title=0` to skip the title.
 See [Getting started](v2/README.md#getting-started) in v2's README for more,
 [Commands](v2/README.md#commands) for the build and the other commands, and
 [Settings in the URL](v2/README.md#settings-in-the-url) for every setting.
