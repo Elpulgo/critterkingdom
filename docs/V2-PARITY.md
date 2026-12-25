@@ -9,9 +9,10 @@ data and tests, not by playing.
 - **v2 now** starts with one of four statuses:
   - **works**: v2 does it too. Where it looks or feels a little different, the row says how.
   - **missing**: v2 does not do it, or only a part of it. The row names the
-    [task](#the-tasks) that adds it. "No task" means that nobody has decided yet whether v2
-    gets it.
-  - **differs (accepted)**: v2 does it in another way, and that is fine.
+    [task](#the-tasks) that adds it.
+  - **differs (accepted)**: v2 does it in another way, and it was decided that this is fine.
+    The row says what v2 does instead and what is lost. A difference found later is
+    **missing** until that is decided for it too.
   - **waiting for #143**: it needs sound, which v2 does not have.
 - **How it is checked** names the test in `v2/` that guards it, or says "by hand".
 - **Checked on the tablet** is for the person who plays both versions. Nobody has yet.
@@ -27,14 +28,14 @@ or the rooms that lock.
 | Map | v1 | v2 now | How it is checked | Checked on the tablet |
 |---|---|---|---|---|
 | `village` | The start: four villagers, a pond, the Big Tree, and ways to the house, the meadow and the tree roots | missing: task 6 (the Big Tree never wakes up) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `house` | A bed, a table, a shelf, a rug and four places for stickers on the wall | missing: task 2, task 3, task 5, task 7 (the furniture is invisible, but the bed works) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `house` | A bed, a table, a shelf, a rug and four places for stickers on the wall | missing: task 2, task 3, task 5, task 7, task 21 (the furniture and the empty places for stickers are invisible, but the bed and the places work) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `meadow` | The Beaver Woodcutter, five enemies, a pond, and the closed ways to the glow cave and the woods | missing: task 7 (it looks like the village) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts`, `tools/content/meadowGates.test.ts` |  |
 | `woods` | The snippers, two thistle beasts, a bramble, shallow water and wild critters | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `bramble_thicket` | Four rooms, a block puzzle, a checkpoint and the Bristlecone | missing: task 7, task 8, task 9 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `bramble_thicket` | Four rooms, a block puzzle, a checkpoint and the Bristlecone | missing: task 7, task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `pebble_beach` | A sign, wild critters of the beach and the way to the shell grotto | missing: task 2, task 5, task 7 (the sand is drawn as grass, and the sign and the rocks are invisible) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `shell_grotto` | Dark. Four rooms, a step tile puzzle, a checkpoint and the Cranky Crab | missing: task 3, task 7, task 8, task 9 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `tree_roots` | Four rooms, a block puzzle, a key door, a checkpoint and Queen Grumblebee | missing: task 3, task 7 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `glow_cave` | Dark. Five rooms, a block, a heart in a pot, a checkpoint and the Grumbling Grub | missing: task 3, task 7, task 8, task 9 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `shell_grotto` | Dark. Four rooms, a step tile puzzle, a checkpoint and the Cranky Crab | missing: task 3, task 7, task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `tree_roots` | Four rooms, a block puzzle, a key door, a checkpoint and Queen Grumblebee | missing: task 3, task 7, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `glow_cave` | Dark. Five rooms, a block, a heart in a pot, a checkpoint and the Grumbling Grub | missing: task 3, task 7, task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `grubroom` | A room with only the Grumbling Grub, for trying the fight | missing: task 3, task 7 | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
 | `bristleconeroom` | A room with only the Bristlecone, for trying the fight | missing: task 3, task 7 | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
 | `crabroom` | A room with only the Cranky Crab, for trying the fight | missing: task 3, task 7 | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
@@ -180,8 +181,8 @@ works in all of them. The mini-games and conversations do work as in v1.
 
 | What | v1 | v2 now | How it is checked | Checked on the tablet |
 |---|---|---|---|---|
-| Title | Move steps a highlight through the buttons and Paw presses it, with keys or a gamepad. Esc, Tab, Start and Y go one screen back | missing: no task. A gamepad does nothing here | by hand |  |
-| Backpack and sticker picker | Move and Paw choose, with keys or a gamepad. The menu buttons close | missing: no task. Of the menu buttons only Esc closes, and a gamepad can open the backpack but not close it | by hand |  |
+| Title | Move steps a highlight through the buttons and Paw presses it, with keys or a gamepad. Esc, Tab, Start and Y go one screen back | differs (accepted). It takes a finger, a mouse, or Tab with Enter or Space, and the arrow on the screen goes back. The arrow keys, Esc and a gamepad do nothing, so a child with only a gamepad cannot get past the title | by hand |  |
+| Backpack and sticker picker | Move and Paw choose, with keys or a gamepad. The menu buttons close | differs (accepted). They take a finger, a mouse, or Tab with Enter or Space, and Esc closes them. The arrow keys and a gamepad do nothing, so a gamepad can open the backpack but not close it | by hand |  |
 | Conversations, celebrations and mini-games | Move and Paw choose, with keys or a gamepad | works | `src/rules/ui/dialogueBox.test.ts`, `src/rules/minigame/snackRound.test.ts`, `src/rules/minigame/bounceRound.test.ts` |  |
 
 ### Title and new critter
@@ -206,11 +207,11 @@ works in all of them. The mini-games and conversations do work as in v1.
 | Lift a pot | What it hid lies on its cell | works | `src/app/actors.test.ts`, `src/rules/world/pots.test.ts` |  |
 | Carry and throw a pot | The critter carries the pot over its head, and the next paw throws it. It breaks where it lands | missing: task 11 (a lifted pot disappears) | by hand |  |
 | Put up a sticker | Paw at a place on the wall opens the sticker picker | works | `src/app/decorate.test.ts`, `src/ui/stickerPickerView.test.ts` |  |
-| The empty place on the wall | A faint dashed square shows where a sticker can go | missing: no task. An empty place shows nothing | by hand |  |
+| The empty place on the wall | A faint dashed square shows where a sticker can go | missing: task 21 (an empty place shows nothing) | by hand |  |
 | Sleep in the bed | Day becomes night, and night becomes day | works | `src/app/actors.test.ts`, `src/app/befriendPlay.test.ts` |  |
 | The fade between day and night | The night comes and goes softly in 0.4 seconds | missing: task 15 (it is sudden) | by hand |  |
 | Swing | Turns to the nearest enemy a little ahead, and never hits a villager | works | `src/app/actors.test.ts`, `src/app/fight.test.ts` |  |
-| Pet the companion | Paw at the companion gives hearts | missing: no task. Paw does nothing with it | by hand |  |
+| Pet the companion | Paw at the companion gives hearts | missing: task 12 (paw swings instead) | by hand |  |
 
 ### Hits and sparkles
 
@@ -247,9 +248,9 @@ works in all of them. The mini-games and conversations do work as in v1.
 | The read-aloud button | Only keeps the choice (#44) | waiting for #143. It only keeps the choice too | `src/ui/settingsView.test.ts` |  |
 | The controls button | Switches between tapping and the touch pad at once | works | `src/app/liveSettings.test.ts` |  |
 | Peaceful mode | All enemies sleep at once, also on later maps, and a fighting boss turns hungry. Turned off, the enemies wake up | missing: task 10 (the choice is kept, but does nothing) | by hand |  |
-| Peaceful in the address | `?peaceful=1` turns it on for one run | missing: no task | by hand |  |
-| Move and Paw | Move steps a highlight through the buttons and Paw switches, with keys or a gamepad | missing: no task. It takes a finger, a mouse, or Tab with Enter or Space | by hand |  |
-| Closing | With the red cross, a tap outside, Esc, Tab, Start or Y | missing: no task for Tab, Start and Y. The cross, a tap outside and Esc work | `src/ui/settingsView.test.ts` |  |
+| Peaceful in the address | `?peaceful=1` turns it on for one run | differs (accepted). The address cannot turn it on. The Peaceful button above does the same once task 10 is done, but its choice is kept on the device and not for one run only | by hand |  |
+| Move and Paw | Move steps a highlight through the buttons and Paw switches, with keys or a gamepad | differs (accepted). It takes a finger, a mouse, or Tab with Enter or Space. The arrow keys and a gamepad do nothing | by hand |  |
+| Closing | With the red cross, a tap outside, Esc, Tab, Start or Y | differs (accepted). The cross, a tap outside and Esc work. Tab goes to the next button instead, and Start and Y do nothing, so a gamepad cannot close it | `src/ui/settingsView.test.ts` |  |
 | Kept on the device | Stored at every change, for all three slots | works | `src/app/liveSettings.test.ts`, `src/rules/settings/preferences.test.ts` |  |
 | A choice that cannot be read or stored | The defaults are used, and a new choice lasts until the game closes | works | `src/app/liveSettings.test.ts`, `src/rules/settings/preferences.test.ts` |  |
 
@@ -258,7 +259,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | What | v1 | v2 now | How it is checked | Checked on the tablet |
 |---|---|---|---|---|
 | Who is playing? | A slot asks once, the world waits, and it cannot be closed without a pick | works | `src/app/preset.test.ts`, `src/ui/presetPickerView.test.ts` |  |
-| Move and Paw | Move steps left and right and Paw picks, with keys or a gamepad | missing: no task. It takes a finger, a mouse, or Tab with Enter or Space | by hand |  |
+| Move and Paw | Move steps left and right and Paw picks, with keys or a gamepad | differs (accepted). It takes a finger, a mouse, or Tab with Enter or Space. The arrow keys and a gamepad do nothing, so a child with only a gamepad cannot pick an age | by hand |  |
 | Kept in the slot | Each slot has its own pick | works | `src/app/preset.test.ts` |  |
 | In the address | `?preset=` skips the question and replaces the pick | works | `src/app/preset.test.ts` |  |
 | Gentler enemies | Little Explorer has slower enemies and bosses, and leaves some enemies out | works | `src/app/fight.test.ts`, `src/app/fightPlay.test.ts`, `src/rules/combat/enemies.test.ts` |  |
@@ -273,7 +274,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 |---|---|---|---|---|
 | Three slots | Each slot is a game of its own | works | `src/rules/save/slots.test.ts`, `src/rules/title/title.test.ts` |  |
 | Continue | Opens the slot played last, or else the first one with a game | works | `src/rules/title/title.test.ts` |  |
-| A slot in the address | `?slot=2` picks the slot when the title is skipped | missing: no task. `?title=0` opens the slot played last | by hand |  |
+| A slot in the address | `?slot=2` picks the slot when the title is skipped | differs (accepted). The slot is picked on the title. With `?title=0` the game always opens the slot played last, and the address cannot name another | by hand |  |
 | When it saves | After each quest step, when a quest is accepted, on a new sticker, on another map and when the age is picked | works | `src/rules/session/session.test.ts`, `src/app/travelPlay.test.ts`, `src/app/preset.test.ts` |  |
 | What is saved | The map and place, quests, inventory, picked up items, solved puzzles, opened doors and the age preset | works | `src/rules/save/save.test.ts`, `src/rules/session/sessionState.test.ts`, `src/app/save/saving.test.ts` |  |
 | What is not saved | The time of day, petals, enemies, wild critters and unsolved puzzles | works | by hand |  |
@@ -298,7 +299,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | A wrong flower | The same order is shown again, as often as it takes | works | `src/rules/minigame/bounceRound.test.ts` |  |
 | Leaving Follow the Bounce | Esc, Tab, Start or Y leaves, and nothing changes | works | `src/rules/minigame/bounceRound.test.ts`, `src/app/befriend.test.ts` |  |
 | Winning again | Gives hearts only, and counts for a quest | works | `src/app/befriend.test.ts` |  |
-| The world waits | Everything stands still behind a mini-game, and behind the backpack too | missing: no task. Only the fight waits. Villagers and wild critters walk on | by hand |  |
+| The world waits | Everything stands still behind a mini-game, and behind the backpack too | differs (accepted). Only the fight waits, behind every screen, so nothing can hurt the critter. Villagers and wild critters walk on. A walk that began before the backpack opened goes on, and the critter can pick things up on the way. If it ends at a villager or a wild critter, no conversation or mini-game opens | by hand |  |
 | The companion follows | One befriended critter walks behind the player's | works | `src/app/companion.test.ts`, `src/rules/entity/follower.test.ts` |  |
 | The companion in a fight | Nips the nearest enemy and cheers a win | missing: task 12 | by hand |  |
 | The companion in the dark | A firefly lights up a dark map | missing: task 13 (it does open the way into the glow cave) | by hand |  |
@@ -310,7 +311,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | Petals and hearts | Three petals, a heart gives one back, and they grow back slowly outside a fight | works | `src/rules/combat/regrowth.test.ts`, `src/app/fight.test.ts`, `src/app/actors.test.ts` |  |
 | The nap | Without petals the critter naps and wakes with all of them. Nothing is lost | works | `src/app/fight.test.ts`, `src/app/actors.test.ts` |  |
 | Waking at a checkpoint | The critter wakes at the last checkpoint it touched | works | `src/app/fight.test.ts` |  |
-| The checkpoint's sunflower | A big sunflower shows where a checkpoint is | missing: no task. It is invisible in the four dungeons | by hand |  |
+| The checkpoint's sunflower | A big sunflower shows where a checkpoint is | missing: task 20 (the checkpoints work, but are invisible in the four dungeons) | by hand |  |
 | Rooms that lock | The doors shut while enemies are left, and open when all are defeated | missing: task 8, task 9 (the doors stay open and are not drawn) | by hand |  |
 | Feeding a boss | Paw at a boss without stars feeds it, and it becomes a friend | works | `src/app/fightPlay.test.ts`, `src/app/actors.test.ts` |  |
 | Light and quest gates | A firefly or a lantern opens the glow cave, and Fix the Bridge opens the woods | works | `src/rules/world/gates.test.ts`, `tools/content/meadowGates.test.ts` |  |
@@ -344,9 +345,11 @@ The numbers in the rows above are the tasks of #145:
 | 9 | The doors of those rooms |
 | 10 | Peaceful mode |
 | 11 | Carrying and throwing a pot |
-| 12 | The companion's help in a fight |
+| 12 | The companion's help in a fight, and petting it |
 | 13 | The companion's light |
 | 14 | The guide arrow to another map |
 | 15 | The fade between day and night |
 | 16 | Animations for every playable critter |
 | 18 | A test that plays The Sleepy Tree from start to end |
+| 20 | The sunflower at a checkpoint |
+| 21 | The mark of an empty place for a sticker |
