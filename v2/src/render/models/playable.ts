@@ -2,6 +2,7 @@
 import { PALETTE, type PaletteColor } from "../palette";
 import type { CharacterDescription } from "./characterModel";
 import {
+  CRITTER_ACTIONS,
   critterBones,
   EYES,
   mirrored,
@@ -65,6 +66,7 @@ const BUNNY_EAR: Triple = [0.19, 1.3, -0.02];
 
 export const BUNNY: CharacterDescription = {
   id: "bunny",
+  actions: CRITTER_ACTIONS,
   bones: critterBones({ ear: BUNNY_EAR, eyes: EYES, tail: BUNNY_TAIL }),
   pieces: () => [
     ...roundBody(PALETTE.white, PALETTE.white),
@@ -94,6 +96,7 @@ const HEDGEHOG_EAR: Triple = [0.36, 1.33, 0.06];
 
 export const HEDGEHOG: CharacterDescription = {
   id: "hedgehog",
+  actions: CRITTER_ACTIONS,
   bones: {
     ...critterBones({ ear: HEDGEHOG_EAR, eyes: EYES, tail: HEDGEHOG_TAIL }),
     spines: { pivot: [0, 0.97, 0], parent: "head" },
@@ -131,6 +134,7 @@ function horse(
   const tailFoot: Triple = [0, bodyY + 0.12, -body[2] - 0.02];
   return {
     id,
+    actions: CRITTER_ACTIONS,
     bones: {
       ...critterBones({ ear: earFoot, eyes: eye, tail: tailFoot }),
       mane: { pivot: [0, 0.6, 0], parent: "head" },
@@ -238,15 +242,19 @@ function doll(
   clothesAndHair: () => Piece[],
 ): CharacterDescription {
   const neck = { pivot: [0, 0.7, 0], parent: "head" } as const;
+  const bones = critterBones({
+    ear: DOLL_EAR,
+    eyes: DOLL_EYES,
+    tail: back,
+    foot: [0.13, 0, 0.04],
+  });
   return {
     id,
+    actions: CRITTER_ACTIONS,
     bones: {
-      ...critterBones({
-        ear: DOLL_EAR,
-        eyes: DOLL_EYES,
-        tail: back,
-        foot: [0.13, 0, 0.04],
-      }),
+      ...bones,
+      // It is a part of her clothes, so it stays in its place on her body.
+      tail: { ...bones.tail, parent: "body" },
       hair: neck,
       hair_back: neck,
     },
@@ -472,6 +480,7 @@ const EMBERPUP_EAR: Triple = [0.36, 1.32, 0];
 
 export const EMBERPUP: CharacterDescription = {
   id: "emberpup",
+  actions: CRITTER_ACTIONS,
   bones: {
     ...critterBones({ ear: EMBERPUP_EAR, eyes: EYES, tail: EMBERPUP_TAIL }),
     flame: { pivot: [0, 1.38, 0.05], parent: "head" },
@@ -506,6 +515,7 @@ const LEAFLING_EAR: Triple = [0.36, 1.24, -0.02];
 
 export const LEAFLING: CharacterDescription = {
   id: "leafling",
+  actions: CRITTER_ACTIONS,
   bones: {
     ...critterBones({ ear: LEAFLING_EAR, eyes: EYES, tail: LEAFLING_TAIL }),
     sprout: { pivot: [0, 1.38, 0], parent: "head" },
@@ -543,6 +553,7 @@ const PUDDLEFIN_FIN: Triple = [0.48, 0.97, -0.02];
 
 export const PUDDLEFIN: CharacterDescription = {
   id: "puddlefin",
+  actions: CRITTER_ACTIONS,
   bones: {
     ...critterBones({ ear: PUDDLEFIN_FIN, eyes: EYES, tail: PUDDLEFIN_TAIL }),
     tail_fin: { pivot: PUDDLEFIN_TAIL, parent: "tail" },
@@ -596,6 +607,7 @@ const ZAPBUG_EYES: Triple = [0.2, 1.02, 0.46];
 
 export const ZAPBUG: CharacterDescription = {
   id: "zapbug",
+  actions: CRITTER_ACTIONS,
   bones: {
     ...critterBones({
       ear: ZAPBUG_ANTENNA,

@@ -57,6 +57,9 @@ export interface CharacterMotions {
   readonly walk: Animation;
 }
 
+/** How a character moves while each action plays, on top of idle and walk. */
+export type CharacterActions = Readonly<Record<ActionName, Animation>>;
+
 /** What a character is built from. */
 export interface CharacterDescription {
   /** For a playable critter also its species, which decides its first coat. */
@@ -71,6 +74,8 @@ export interface CharacterDescription {
   readonly bones: Readonly<Record<string, BoneDescription>>;
   /** For a character that has no rig. A rig takes the place of these. */
   readonly motions?: CharacterMotions;
+  /** For each action that its rig, if it has one, does not animate. */
+  readonly actions?: CharacterActions;
   /**
    * Where the middle of a hat's opening is, in world units from the feet; a little
    * below the top of the head if left out.
@@ -99,7 +104,7 @@ export interface CharacterModelOptions {
   /**
    * The parsed data/rigs/<id>.json that the character moves by. Without it the
    * character has the motions of its description, and holds still if there are
-   * none.
+   * none. An action that the rig does not animate comes from the description too.
    */
   readonly rig?: unknown;
 }
@@ -375,7 +380,7 @@ function inPalette(hex: number): PaletteColor {
 
 /** The character that the animator poses, with a part for each bone. */
 function readCharacter(
-  { id, bones, motions }: CharacterDescription,
+  { id, bones, motions, actions }: CharacterDescription,
   rig: unknown,
 ): Character {
   const parts = Object.entries(bones)
@@ -395,13 +400,17 @@ function readCharacter(
   const names = parts.map(({ name }) => name);
   const read = (animation: Animation) =>
     animation.map((motion) => withoutCarried(motion, names, bones));
+  const readAction = (name: ActionName) => {
+    const ofRig = character[name];
+    return read(ofRig.length > 0 ? ofRig : (actions?.[name] ?? []));
+  };
   return {
     ...character,
     idle: read(character.idle),
     walk: read(character.walk),
-    swing: read(character.swing),
-    hurt: read(character.hurt),
-    nap: read(character.nap),
+    swing: readAction("swing"),
+    hurt: readAction("hurt"),
+    nap: readAction("nap"),
   };
 }
 

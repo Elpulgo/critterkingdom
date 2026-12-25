@@ -345,7 +345,9 @@ that has `flatShading` on.
 
 **Motions.** A playable critter moves by its rig in `assets/data/rigs/`, the same one that
 moves its drawing in v1, so it needs a bone for each part that the rig names. All rigs have
-idle, with a blink, and walk. So far only the fox's rig also has swing, hurt and nap. The
+idle, with a blink, and walk. Only the fox's rig also has swing, hurt and nap, so the
+other playable critters have those under `actions` in their description:
+`CRITTER_ACTIONS` of `critter.ts`, which moves them as the fox's rig moves the fox. The
 other characters have no rig, and have their idle and walk under `motions` in their
 description. A motion that names the head and an ear turns only the head, because the ear
 hangs on it.

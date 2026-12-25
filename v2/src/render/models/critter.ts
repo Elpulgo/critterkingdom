@@ -1,7 +1,11 @@
 /** What the critters with a big head on a compact round body share. */
 import type { Motion } from "../../rules/anim/character";
 import { PALETTE, type PaletteColor } from "../palette";
-import type { BoneDescription, CharacterMotions } from "./characterModel";
+import type {
+  BoneDescription,
+  CharacterActions,
+  CharacterMotions,
+} from "./characterModel";
 import {
   ball,
   bothSides,
@@ -80,6 +84,22 @@ export const CRITTER_MOTIONS: CharacterMotions = {
     motion("patter", ["foot_left"], { size: 1, period: 0.3 }),
     motion("patter", ["foot_right"], { size: 1, period: 0.3, phase: 0.5 }),
     motion("wiggle", ["ear_left", "ear_right"], { size: 5, period: 0.6 }),
+  ],
+};
+
+/**
+ * How a critter with the bones above swings, gets hurt and naps if its rig does
+ * not say: as the fox does by its rig. What hangs on the head moves with it.
+ */
+export const CRITTER_ACTIONS: CharacterActions = {
+  swing: [motion("lean", ["body", "head"], { size: 10, period: 0.25 })],
+  hurt: [
+    motion("squash", ["body", "head"], { size: 0.2, period: 0.2 }),
+    motion("flash", ["body", "head"], { period: 0.2 }),
+  ],
+  nap: [
+    motion("flatten", ["body", "head", "tail"], { size: 0.3 }),
+    motion("flatten", ["eyes"], { size: 0.9 }),
   ],
 };
 

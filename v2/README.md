@@ -2712,7 +2712,7 @@ All of them play the same, one after the other: idle for 4 seconds with the usua
 which ends with a blink, idle with the happy and with the closed face, and then walk,
 swing, hurt and nap. After these 16 seconds they turn to the next side, so a round of all
 four sides takes 64 seconds. The page names what plays now. A character without that
-animation keeps idling: only the fox has swing, hurt and nap. The enemies show their
+animation keeps idling: only the playable critters have swing, hurt and nap. The enemies show their
 attacks [in another way](#how-an-enemy-shows-what-it-does), and so do the
 [bosses](#how-a-boss-shows-what-it-does), which this page does not play.
 
@@ -2993,19 +2993,24 @@ merges the pieces into one mesh and moves its bones. The art bible lists
 
 ### Animations and faces
 
-| Animation              | Who has it   | How it plays                                                               |
-| ---------------------- | ------------ | -------------------------------------------------------------------------- |
-| `idle`, with a blink   | Everybody    | While `walking` is false                                                   |
-| `walk`                 | Everybody    | While `walking` is true; idle and walk blend into each other in 0.1 second |
-| `swing`, `hurt`, `nap` | Only the fox | While the state has an `action` with that name                             |
+| Animation              | Who has it             | How it plays                                                               |
+| ---------------------- | ---------------------- | -------------------------------------------------------------------------- |
+| `idle`, with a blink   | Everybody              | While `walking` is false                                                   |
+| `walk`                 | Everybody              | While `walking` is true; idle and walk blend into each other in 0.1 second |
+| `swing`, `hurt`, `nap` | Every playable critter | While the state has an `action` with that name                             |
 
-A playable critter gets them from its rig in `../assets/data/rigs/`, the same file that v1
-uses. Pass it as `rig`, or the critter holds still. Everybody else has no rig, and has the
-idle and the walk in its description. A character without the animation that `action` names
-goes on with its idle or walk. Whoever sets an `action` also counts its `seconds`; for the
-player's critter in the game that is `action()` of the actors. So of the critters you can
-play, only the fox moves for a swing, a hit and a nap yet; the others go on with their idle
-or walk meanwhile. While the fox is hurt, it flashes white, and its hat too.
+A playable critter gets its idle and walk from its rig in `../assets/data/rigs/`, the same
+file that v1 uses. Pass it as `rig`, or the critter does not idle or walk. Everybody else
+has no rig, and has the idle and the walk in its description. A character without the
+animation that `action` names goes on with its idle or walk. Whoever sets an `action` also
+counts its `seconds`; for the player's critter in the game that is `action()` of the actors.
+
+In a swing a playable critter leans over and back. While it is hurt, it is squashed for a
+moment and flashes white, and its hat too. In a nap it is lower and has its eyes closed. Of
+the rigs only the fox's has these three. The other critters move the same way by
+`CRITTER_ACTIONS` in [`critter.ts`](src/render/models/critter.ts), which is under `actions`
+in their descriptions; a rig that has one of the three goes before it. v1 has only the
+rigs, so there the other critters do not move for them.
 
 The `face` in the state is `default`, `happy` or `closed`. In the game a defeated enemy has
 the happy one, and so has a [boss](#how-a-boss-shows-what-it-does) that is hungry or a
@@ -3130,7 +3135,8 @@ enemy or a boss that has none, and stops when the player travels to one.
 
 A **playable critter** needs its drawing, part sheet, rig and names first; see
 [A playable character](../docs/CONTENT.md#a-playable-character). Its description needs a
-bone for each part that the rig names. Also add its id to `SPECIES` in
+bone for each part that the rig names, and `actions: CRITTER_ACTIONS` unless the rig has
+swing, hurt and nap. Also add its id to `SPECIES` in
 [`avatar.ts`](src/rules/avatar/avatar.ts), and its first coat to `FIRST_COATS` in
 [`coats.ts`](src/rules/avatar/coats.ts), with the colours that v1 has in `internal/avatar`.
 Without the coat, the critter is orange like the fox, whatever its coat.

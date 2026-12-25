@@ -144,17 +144,17 @@ Each one has four coats to choose from.
 | Playable critter | v1 | v2 now | How it is checked | Checked on the tablet |
 |---|---|---|---|---|
 | `fox` | The first choice, and the critter of a game without a title | works | `src/render/models/roster.test.ts`, `src/render/models/characterModel.test.ts` |  |
-| `bunny` | A bunny | missing: task 16 (it does not move for a swing, a hit or a nap) | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
-| `hedgehog` | A hedgehog | missing: task 16 (it does not move for a swing, a hit or a nap) | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
-| `horse` | A horse | missing: task 16 (it does not move for a swing, a hit or a nap) | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
-| `pony` | A pony | missing: task 16 (it does not move for a swing, a hit or a nap) | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
-| `doll_dancer` | A dancing doll | missing: task 16 (it does not move for a swing, a hit or a nap) | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
-| `doll_explorer` | An exploring doll | missing: task 16 (it does not move for a swing, a hit or a nap) | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
-| `doll_star` | A star doll | missing: task 16 (it does not move for a swing, a hit or a nap) | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
-| `emberpup` | A fire puppy | missing: task 16 (it does not move for a swing, a hit or a nap) | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
-| `leafling` | A leaf critter | missing: task 16 (it does not move for a swing, a hit or a nap) | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
-| `puddlefin` | A water critter | missing: task 16 (it does not move for a swing, a hit or a nap) | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
-| `zapbug` | A lightning bug | missing: task 16 (it does not move for a swing, a hit or a nap) | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `bunny` | A bunny | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `hedgehog` | A hedgehog | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `horse` | A horse | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `pony` | A pony | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `doll_dancer` | A dancing doll | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `doll_explorer` | An exploring doll | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `doll_star` | A star doll | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `emberpup` | A fire puppy | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `leafling` | A leaf critter | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `puddlefin` | A water critter | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `zapbug` | A lightning bug | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
 
 ## Controls
 
@@ -336,7 +336,6 @@ The numbers in the rows above are the tasks of #145:
 
 | Task | What it adds |
 |---|---|
-| 16 | Animations for every playable critter |
 | 18 | A test that plays The Sleepy Tree from start to end |
 | 20 | The sunflower at a checkpoint |
 | 21 | The mark of an empty place for a sticker, and stickers that show on the raised walls |
