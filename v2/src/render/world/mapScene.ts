@@ -24,7 +24,7 @@ import { PALETTE, type PaletteColor } from "../palette";
 import { type MapLook, mapLook, nightLook } from "./biomes";
 import { createLightPool } from "./lightPool";
 import { buildPropMeshes, showPlacements } from "./propModels";
-import { placePots, placeProps } from "./propPlacement";
+import { placePots, placeProps, type QuestDone } from "./propPlacement";
 import { buildTerrain, type GroundMaterial, type TerrainMesh } from "./terrain";
 
 /** The most draw calls a frame may take, from the budget in v2/README.md. */
@@ -80,24 +80,38 @@ export interface MapScene {
    * pot went away or came back, in which case the shadows must be drawn again.
    */
   showPots(stands: (objectId: number) => boolean): boolean;
+  /**
+   * Shows every quest_prop as it is once its quest is done, if done says so of
+   * that quest, and otherwise as it is before. The shadows must be drawn again
+   * after it.
+   */
+  setQuestProps(done: QuestDone): void;
   /** Frees what the scene holds on the GPU. Call it when leaving the map. */
   dispose(): void;
 }
 
 /**
  * Builds the 3D world of a map, in the light and the air of its biome by day, with
- * every pot standing and a ring on the floor around each boss's marker. A dark map
- * has no sun and no shadows, but lights that setLights turns on.
+ * every pot standing, no quest done and a ring on the floor around each boss's
+ * marker. A dark map has no sun and no shadows, but lights that setLights turns on.
  */
 export function createMapScene(map: GameMap): MapScene {
   const dayLook = mapLook(map);
   const { placements, unknown } = placeProps(map);
-  const props = buildPropMeshes(placements);
+  const props = buildPropMeshes(placements.filter(({ quest }) => !quest));
+  const questProps = (done: QuestDone) =>
+    placeProps(map, done).placements.filter(({ quest }) => quest);
+  // With room for both models of each, and both in place until the sun is set
+  // up, so that its shadows reach the larger one too.
+  const questMeshes = buildPropMeshes([
+    ...questProps(() => false),
+    ...questProps(() => true),
+  ]);
   const pots = placePots(map);
   // One mesh, or none on a map without pots.
   const potMeshes = buildPropMeshes(pots);
   let shownPots = pots;
-  const instanced = [...props, ...potMeshes];
+  const instanced = [...props, ...questMeshes, ...potMeshes];
 
   const scene = new Scene();
   for (const [material, mesh] of buildTerrain(map)) {
@@ -133,6 +147,17 @@ export function createMapScene(map: GameMap): MapScene {
     hemisphere.groundColor.set(look.hemisphere.groundColor);
     hemisphere.intensity = look.hemisphere.intensity;
   }
+  function setQuestProps(done: QuestDone) {
+    const shown = questProps(done);
+    questMeshes.forEach((mesh) =>
+      showPlacements(
+        mesh,
+        shown.filter(({ model }) => model === mesh.name),
+      ),
+    );
+  }
+  setQuestProps(() => false);
+
   const underTheSky = map.biome !== "house" && !map.dark;
   show(dayLook);
 
@@ -157,6 +182,7 @@ export function createMapScene(map: GameMap): MapScene {
       shownPots = standing;
       return true;
     },
+    setQuestProps,
     dispose() {
       disposeObject3D(scene);
       // The places of the instances are the mesh's own, not its geometry's.

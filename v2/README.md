@@ -643,7 +643,8 @@ accepted after a boss is won over.
 5. Have a firefly [follow the critter](#the-companion) into the Glow Cave, to the Grumbling
    Grub. [Scared Little Mouse](#playing-scared-little-mouse) says how to find one. This
    needs neither the bridge nor the boots, so it can also come first.
-6. Bring the seeds to Mayor Owl. When the conversation closes, the celebration opens.
+6. Bring the seeds to Mayor Owl. When the conversation closes, the celebration opens, and
+   the Big Tree beside the mayor is awake. It is still awake after a reload.
 
 The guide arrow shows only for the last step, on the village map, where it leads to the
 mayor. To get there faster while testing, open a boss's [test room](#the-bosses) with
@@ -1746,28 +1747,34 @@ model costs one draw call however often it is used.
 
 A prop in the `props` layer gets its model from its `model` property. Without one,
 its kind decides, which is the type of its tile or else of the object. If the kind
-has no model either, as for a `quest_prop`, its `sprite_before` decides:
+has no model either, as for a `quest_prop`, its `sprite_after` decides once its `quest` is
+done, and its `sprite_before` until then:
 
-| Kind or `sprite_before`              | Model      |
-| ------------------------------------ | ---------- |
-| `tree`, `tree_small`                 | `tree`     |
-| Starts with `big_tree`               | `big_tree` |
-| `bush`, or starts with `berry_bush_` | `bush`     |
-| `rock`, `rock_small`                 | `rock`     |
-| `fence`, or starts with `fence_`     | `fence`    |
-| `house`                              | `house`    |
-| `tuft`                               | `tuft`     |
-| `flower`                             | `flower`   |
-| `bed`                                | `bed`      |
-| `table`                              | `table`    |
-| `shelf`                              | `shelf`    |
-| `rug`                                | `rug`      |
-| `sign`                               | `sign`     |
+| Kind, `sprite_before` or `sprite_after` | Model            |
+| --------------------------------------- | ---------------- |
+| `tree`, `tree_small`                    | `tree`           |
+| `big_tree_awake`                        | `big_tree_awake` |
+| Starts with `big_tree` otherwise        | `big_tree`       |
+| `bush`, or starts with `berry_bush_`    | `bush`           |
+| `rock`, `rock_small`                    | `rock`           |
+| `fence`, or starts with `fence_`        | `fence`          |
+| `house`                                 | `house`          |
+| `tuft`                                  | `tuft`           |
+| `flower`                                | `flower`         |
+| `bed`                                   | `bed`            |
+| `table`                                 | `table`          |
+| `shelf`                                 | `shelf`          |
+| `rug`                                   | `rug`            |
+| `sign`                                  | `sign`           |
 
 A prop without a model is not shown, and neither is one whose `model` is not in
 `PROP_MODELS`: the models of this table and `pot`. The game names them in one console
-warning. A `quest_prop` keeps showing its `sprite_before`, also when its quest is done. No
-issue covers its `sprite_after` yet.
+warning, and those of a `quest_prop` for before and after its quest alike.
+
+On every arrival, and when a quest is completed, `main.ts` tells `setQuestProps()` of the
+map's scene which quests are done. So the Big Tree of the village wakes up, with a fuller,
+brighter crown and golden lights, as soon as [The Sleepy Tree](#playing-the-sleepy-tree) is
+done.
 
 A prop stands in the middle of its rectangle, on top of the cell there. Each model
 has a size of its own, which the prop's `scale` multiplies. Only the house is
@@ -2198,6 +2205,8 @@ and art spike pages have neither.
   of a room. If not, tune `WALL_HEIGHT` in `terrain.ts`.
 - The furniture of the house, and the sign and the rocks of the pebble beach, are easy to
   recognise on the tablet. The rug does not flicker, and the critter's shadow shows on it.
+- The Big Tree looks awake on the tablet after The Sleepy Tree, and clearly different from
+  before.
 - The banks of the village and the meadow, the rise beside the meadow's cave mouth and
   the raised forest of the woods and the bramble thicket look right on the tablet, and the
   critter can still be followed where it walks right behind one. If not, tune the `height`

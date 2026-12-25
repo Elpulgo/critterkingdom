@@ -362,7 +362,7 @@ a 3D world from the types of the tiles and props:
 |---|---|
 | `ground` | Flat ground in one colour for each cell: green for the tile type `grass`, light tan for `path`, `floor`, `roof`, `door` and the `wall` of a house, grey for the `wall` of a room or a cave, peach for `sand`, and blue for types that start with `water_`. Any other type is green too, but v2's `npm test` fails on it. A cell without a tile is a hole. `roof`, `wall` and `door` tiles that touch become one house if a `roof` is among them. Without a `roof` they are a room or a cave, whose `wall` tiles stand up as blocks 1 unit high |
 | `decor` | A model for each `tree`, `tuft`, `flower` and `rock` tile. Other tiles are left out without a warning |
-| `props` | A model for each prop, chosen by its `model` property, else by its kind (the type of its tile or object), else by its `sprite_before`. A prop without a model is left out, and the browser's console names it |
+| `props` | A model for each prop, chosen by its `model` property, else by its kind (the type of its tile or object), else, for a `quest_prop`, by its `sprite_after` once its `quest` is done and its `sprite_before` until then. A prop without a model is left out, and the browser's console names it |
 | `above` | Nothing: the tree models have their own tops |
 | `collision` | Not drawn; it blocks the way as in v1 |
 | `objects` | The villagers, enemies, items, puzzle pieces and gates, and the wild critters of the `spawn_zone`s. A `wall_slot` has the sticker that hangs there, which the raised wall hides for now, and nothing while it is empty. A `boss` stands in a glowing ring on the floor. Room doors and the sunflower of a `checkpoint` are not shown yet |
@@ -381,7 +381,7 @@ ignores them:
 | `height` | number | 0 | A tile of a tileset, or a `height_area` object | How far the ground is raised, in tiles: 1 is as high as a tile is wide |
 | `rotation` | number | 0 | An object in the `props` layer | The turn in degrees, clockwise seen from above |
 | `scale` | number above 0 | 1 | An object in the `props` layer | How many times its usual size the prop is |
-| `model` | string | empty: the prop's kind decides | An object in the `props` layer | The model to show: `tree`, `big_tree`, `bush`, `rock`, `fence`, `house`, `tuft`, `flower`, `pot`, `bed`, `table`, `shelf`, `rug` or `sign` |
+| `model` | string | empty: the prop's kind decides | An object in the `props` layer | The model to show: `tree`, `big_tree`, `big_tree_awake`, `bush`, `rock`, `fence`, `house`, `tuft`, `flower`, `pot`, `bed`, `table`, `shelf`, `rug` or `sign` |
 
 - Add each one in Tiled under Custom Properties, with exactly this name. v2 does
   not read Tiled's own Rotation field, so turning a prop with the mouse does

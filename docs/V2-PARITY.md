@@ -27,7 +27,7 @@ or the rooms that lock.
 
 | Map | v1 | v2 now | How it is checked | Checked on the tablet |
 |---|---|---|---|---|
-| `village` | The start: four villagers, a pond, the Big Tree, and ways to the house, the meadow and the tree roots | missing: task 6 (the Big Tree never wakes up) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `village` | The start: four villagers, a pond, the Big Tree, and ways to the house, the meadow and the tree roots | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts`, `src/render/world/propPlacement.test.ts` (the Big Tree) |  |
 | `house` | A bed, a table, a shelf, a rug and four places for stickers on the wall | missing: task 7, task 21 (the stickers and the empty places for them are invisible, but the places work) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `meadow` | The Beaver Woodcutter, five enemies, a pond, and the closed ways to the glow cave and the woods | missing: task 7 (it looks like the village) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts`, `tools/content/meadowGates.test.ts` |  |
 | `woods` | The snippers, two thistle beasts, a bramble, shallow water and wild critters | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
@@ -64,7 +64,7 @@ or the rooms that lock.
 | `missing_hat` | Find Grandma's hat in the meadow and bring it back. Gives a cookie and a sticker | works | `src/rules/session/session.test.ts`, `src/rules/session/talkRules.test.ts`, by hand |  |
 | `scared_mouse` | Befriend a firefly and visit Pip Mouse with it at night. Gives a cookie and a sticker | works | `src/app/befriendPlay.test.ts` (up to the firefly), by hand |  |
 | `slimes_in_the_berry_patch` | Defeat three sulky slimes and talk to Baker Badger. Gives a cookie and a sticker | works | `src/app/fightPlay.test.ts` (up to the last talk), by hand |  |
-| `sleepy_tree` | The main quest: bring Mayor Owl a glow seed from each of the four bosses. The Big Tree wakes up. Gives the leaf crown and a sticker | missing: task 6 (the tree stays asleep) | `src/app/fightPlay.test.ts`, `src/rules/session/talkRules.test.ts`, by hand until task 18 plays it to the end |  |
+| `sleepy_tree` | The main quest: bring Mayor Owl a glow seed from each of the four bosses. The Big Tree wakes up. Gives the leaf crown and a sticker | works | `src/render/world/mapScene.test.ts` (the tree wakes up), `src/app/fightPlay.test.ts`, `src/rules/session/talkRules.test.ts`, by hand until task 18 plays it to the end |  |
 
 ## Items
 
@@ -336,7 +336,6 @@ The numbers in the rows above are the tasks of #145:
 
 | Task | What it adds |
 |---|---|
-| 6 | The Big Tree awake |
 | 7 | A look of its own for every kind of place |
 | 8 | Rooms that lock |
 | 9 | The doors of those rooms |

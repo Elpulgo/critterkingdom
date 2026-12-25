@@ -26,6 +26,17 @@ import {
 
 const UP = new Vector3(0, 1, 0);
 
+/** Where the lights of the awake Big Tree are: on the side of its viewer. */
+const AWAKE_LIGHTS = [
+  [-0.75, 4.5, 0.85],
+  [0.35, 4.75, 0.75],
+  [0.1, 3.5, 1.5],
+  [-1.35, 3.05, 1.2],
+  [1.45, 3.15, 1.25],
+  [-0.45, 2.55, 1.5],
+  [0.8, 2.3, 1.3],
+] as const;
+
 /**
  * The pieces of each model, in world units: one tile is 1 wide. A piece may
  * reach below the ground at y = 0, where it is cut off flat.
@@ -42,6 +53,17 @@ const MODEL_PARTS: Readonly<Record<PropModel, () => Part[]>> = {
     part(ball(0.8).translate(1, 2.3, 0.5), PALETTE.leafGreen),
     part(ball(0.8).translate(-1, 2.2, 0.4), PALETTE.leafGreen),
     part(ball(1).translate(-0.2, 3.9, -0.1), PALETTE.meadowGreen),
+  ],
+  // The same trunk under a fuller, brighter crown with golden lights on it.
+  big_tree_awake: () => [
+    part(trunk(0.42, 0.62, 2), PALETTE.woodBrown),
+    part(ball(1.6).scale(1, 0.9, 1).translate(0, 3, 0), PALETTE.leafGreen),
+    part(ball(0.95).translate(1.1, 2.7, 0.5), PALETTE.meadowGreen),
+    part(ball(0.95).translate(-1.1, 2.6, 0.4), PALETTE.meadowGreen),
+    part(ball(1.15).translate(-0.2, 4.2, -0.1), PALETTE.meadowGreen),
+    ...AWAKE_LIGHTS.map(([x, y, z]) =>
+      part(stone(0.18).translate(x, y, z), PALETTE.sunnyYellow),
+    ),
   ],
   bush: () => [
     part(ball(0.4).translate(0.06, 0.24, 0), PALETTE.leafGreen),
@@ -234,6 +256,10 @@ export function showPlacements(
   placements.forEach((each, index) => mesh.setMatrixAt(index, matrixOf(each)));
   mesh.count = placements.length;
   mesh.instanceMatrix.needsUpdate = true;
+  // three.js keeps these from the first time it needs them. It would leave out
+  // a model that only now came to a place outside them.
+  mesh.boundingBox = null;
+  mesh.boundingSphere = null;
 }
 
 function matrixOf({ position, rotationY, scale }: PropPlacement): Matrix4 {

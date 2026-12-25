@@ -283,7 +283,7 @@ things from [Contrast](#contrast) do that:
 | Wild critter or enemy | 800 | Wild critter: `raccoon`, 799. Enemy: `thistle_beast`, 762 |
 | Boss | 2 500 | `cranky_crab`, 2 208 |
 | Hat, on top of what its wearer has | 150 | `leaf_crown`, 148 |
-| Prop | 500 | `big_tree`, 348 |
+| Prop | 500 | `big_tree_awake`, 488 |
 | Puzzle piece or closed gate | 500 | `bramble`, 364 |
 
 The numbers of the characters include their ground shadow. The budgets of the characters

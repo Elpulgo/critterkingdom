@@ -66,6 +66,8 @@ export interface Stage {
   readonly setLights: MapScene["setLights"];
   /** Shows exactly the pots that stand, as MapScene has it. */
   readonly showPots: MapScene["showPots"];
+  /** Shows what changes with a quest, as MapScene has it; none is done at first. */
+  readonly setQuestProps: MapScene["setQuestProps"];
   /**
    * Frees what all of it holds on the GPU. Call it when leaving the map, after
    * the last time it is drawn.
@@ -124,7 +126,8 @@ export async function loadStage(
   const bosses = createBossModels(map, { sweat, sleep, flowerBurst });
   const pieceView = createPieceView(map);
   const mapScene = createMapScene(map);
-  const { scene, unknown, setTimeOfDay, setLights, showPots } = mapScene;
+  const { scene, unknown, setTimeOfDay, setLights } = mapScene;
+  const { showPots, setQuestProps } = mapScene;
   models.forEach(({ object }) => scene.add(object));
   scene.add(
     enemies.object,
@@ -157,6 +160,7 @@ export async function loadStage(
     setTimeOfDay,
     setLights,
     showPots,
+    setQuestProps,
     dispose() {
       models.forEach((model) => model.dispose());
       enemies.dispose();

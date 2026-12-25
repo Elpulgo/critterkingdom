@@ -9,6 +9,7 @@ import { cellsOf, tileHouses, tileType } from "./houseTiles";
 export const PROP_MODELS = [
   "tree",
   "big_tree",
+  "big_tree_awake",
   "bush",
   "rock",
   "fence",
@@ -37,6 +38,8 @@ export interface PropPlacement {
    * model has a base of 1 by 1, so its x and z are the width and depth to cover.
    */
   readonly scale: WorldPoint;
+  /** The quest that changes the model once it is done; undefined for none. */
+  readonly quest?: string;
 }
 
 /** Where a pot of the map stands until it is lifted. */
@@ -52,9 +55,13 @@ export interface PlacedProps {
   readonly unknown: readonly string[];
 }
 
+/** Tells whether the quest with this id is done. */
+export type QuestDone = (quest: string) => boolean;
+
 /** The model for each kind of prop, and for each picture of a quest_prop. */
 const MODEL_BY_NAME: readonly (readonly [RegExp, PropModel])[] = [
   [/^tree(_small)?$/, "tree"],
+  [/^big_tree_awake$/, "big_tree_awake"],
   [/^big_tree/, "big_tree"],
   [/^(bush$|berry_bush_)/, "bush"],
   [/^rock(_small)?$/, "rock"],
@@ -77,16 +84,33 @@ const DECOR_MODELS: ReadonlyMap<string, PropModel> = new Map([
   ["rock", "rock"],
 ]);
 
-/** Where every prop of a map stands, those that the map draws with tiles too. */
-export function placeProps(map: GameMap): PlacedProps {
+/**
+ * Where every prop of a map stands, those that the map draws with tiles too. A
+ * quest_prop has the model of its sprite_after once its quest is done, and that
+ * of its sprite_before until then. When either has no model, unknown names it,
+ * whichever is shown now.
+ */
+export function placeProps(
+  map: GameMap,
+  done: QuestDone = () => false,
+): PlacedProps {
   const placements: PropPlacement[] = [];
   const unknown = new Set<string>();
   for (const prop of map.props) {
-    const model = modelOf(prop);
+    const { rect, scale, rotation, quest, spriteBefore, spriteAfter } = prop;
+    const changed = quest !== "" && done(quest);
+    const model = modelOf(prop, changed ? spriteAfter : spriteBefore);
     if (model) {
-      placements.push(place(map, model, prop.rect, prop.scale, prop.rotation));
-    } else {
-      unknown.add(prop.model || prop.spriteBefore || prop.kind);
+      placements.push({
+        ...place(map, model, rect, scale, rotation),
+        ...(quest && { quest }),
+      });
+    }
+    if (!modelOf(prop, spriteBefore)) {
+      unknown.add(prop.model || spriteBefore || prop.kind);
+    }
+    if (spriteAfter && !modelOf(prop, spriteAfter)) {
+      unknown.add(prop.model || spriteAfter);
     }
   }
   placements.push(...placeDecor(map), ...placeTileHouses(map));
@@ -103,11 +127,11 @@ export function placePots(map: GameMap): PotPlacement[] {
     });
 }
 
-/** The model a prop asks for, else the one for its kind or first picture. */
-function modelOf(prop: Prop): PropModel | undefined {
+/** The model a prop asks for, else the one for its kind or for this picture. */
+function modelOf(prop: Prop, sprite: string): PropModel | undefined {
   return prop.model
     ? PROP_MODELS.find((model) => model === prop.model)
-    : (modelNamed(prop.kind) ?? modelNamed(prop.spriteBefore));
+    : (modelNamed(prop.kind) ?? modelNamed(sprite));
 }
 
 function modelNamed(name: string): PropModel | undefined {

@@ -4,6 +4,7 @@ import {
   Color,
   DirectionalLight,
   Fog,
+  Frustum,
   HemisphereLight,
   InstancedMesh,
   Light,
@@ -222,6 +223,29 @@ it("shows every pot on its cell until it is lifted, and again once it stands aga
     [25.5, 0, 6.5],
     [27.5, 0, 8.5],
   ]);
+});
+
+it("wakes the Big Tree up while the village is on the screen, once The Sleepy Tree is done", () => {
+  const { scene, setQuestProps } = createMapScene(readShippedMap("village"));
+  // The sun's shadows reach the whole map, so its camera has every tree in view.
+  const [{ shadow }] = all(scene, DirectionalLight);
+  const { projectionMatrix, matrixWorldInverse } = shadow.camera;
+  const view = new Frustum().setFromProjectionMatrix(
+    projectionMatrix.clone().multiply(matrixWorldInverse),
+  );
+  // As three.js picks what it draws in a frame.
+  const drawn = () =>
+    all<InstancedMesh>(scene, InstancedMesh)
+      .filter((mesh) => mesh.name.startsWith("big_tree"))
+      .filter((mesh) => mesh.count > 0 && view.intersectsObject(mesh))
+      .map(({ name, count }) => [name, count]);
+  // The first frame, which three.js also measures the hidden model in.
+  all(scene, InstancedMesh).forEach((mesh) => view.intersectsObject(mesh));
+  expect(drawn()).toEqual([["big_tree", 1]]);
+
+  setQuestProps((quest) => quest === "sleepy_tree");
+
+  expect(drawn()).toEqual([["big_tree_awake", 1]]);
 });
 
 it.each([

@@ -537,6 +537,14 @@ function playGame({
   // tick, so that the world waits for the answer.
   agePreset.start();
 
+  const questDone = (quest: string) => session.questStatus(quest) === "done";
+  session.onChange(({ kind }) => {
+    if (kind === "completed") {
+      visit.stage.setQuestProps(questDone);
+      renderer.renderShadowsNextFrame();
+    }
+  });
+
   /** Puts the critter and the villagers on the map with this name. */
   function visitMap(
     mapName: string,
@@ -545,6 +553,7 @@ function playGame({
   ): Visit {
     const { map } = stage;
     stage.setTimeOfDay(dayNight.now());
+    stage.setQuestProps(questDone);
     const items = sessionItems(session, mapName);
     const wildlife = createWildlife(map, species, Math.random, {
       timeOfDay: dayNight.now,

@@ -140,6 +140,22 @@ describe("the props layer", () => {
     expect(unknown).toEqual(["piano", "windmill", "well_dry"]);
   });
 
+  it("names the model that is missing for after a quest before that quest is done", () => {
+    const well = {
+      ...oneTile,
+      type: "quest_prop",
+      properties: properties({
+        quest: "sleepy_tree",
+        sprite_before: "rock",
+        sprite_after: "well_full",
+      }),
+    };
+
+    expect(placeProps(mapWith({ props: [well] })).unknown).toEqual([
+      "well_full",
+    ]);
+  });
+
   it("stands a prop on the raised cell under its centre, turned and scaled", () => {
     const { placements } = placeProps(
       mapWith({
@@ -293,6 +309,23 @@ describe("the shipped maps", () => {
 
     expect(countModels(map)).toEqual(row.models);
     expect(placeProps(map).unknown).toEqual([]);
+  });
+
+  it.each([
+    { finished: "fix_bridge", model: "big_tree" },
+    { finished: "sleepy_tree", model: "big_tree_awake" },
+  ])("show the Big Tree as $model once $finished is done", (row) => {
+    const { placements } = placeProps(
+      readShippedMap("village"),
+      (quest) => quest === row.finished,
+    );
+
+    const bigTrees = placements.filter(({ model }) =>
+      model.startsWith("big_tree"),
+    );
+    expect(bigTrees).toMatchObject([
+      { model: row.model, position: { x: 13.5, y: 0, z: 22 } },
+    ]);
   });
 
   it("show the bed, table, shelf and rug of the house where the map puts them", () => {
