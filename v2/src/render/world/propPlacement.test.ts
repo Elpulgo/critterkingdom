@@ -205,7 +205,8 @@ describe("the tiles that stand for props", () => {
       mapWith({
         decor: [
           [TREE, EMPTY, TUFT],
-          [EMPTY, FLOWER, ROCK],
+          [EMPTY, FLOWER, GRASS],
+          [ROCK, EMPTY, EMPTY],
         ],
       }),
     );
@@ -215,7 +216,7 @@ describe("the tiles that stand for props", () => {
       { model: "tree", position: { x: 0.5, y: 0, z: 0.5 }, scale },
       { model: "tuft", position: { x: 2.5, y: 0, z: 0.5 }, scale },
       { model: "flower", position: { x: 1.5, y: 0, z: 1.5 }, scale },
-      { model: "rock", position: { x: 2.5, y: 0, z: 1.5 }, scale },
+      { model: "rock", position: { x: 0.5, y: 0, z: 2.5 }, scale },
     ]);
   });
 
