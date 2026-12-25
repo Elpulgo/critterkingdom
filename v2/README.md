@@ -1723,7 +1723,7 @@ Any other type, or none, is drawn as `grass` too, but
 [`shippedMaps.test.ts`](tools/content/shippedMaps.test.ts) fails when a shipped map has
 such a ground tile.
 
-These are the colours of `GROUND_COLORS` in `mapScene.ts`. The [look of the
+The colours in the table are `GROUND_COLORS` in `mapScene.ts`. The [look of the
 biome](#light-fog-and-sky) may set others:
 
 | Map          | `path` or `sand`  | `wall`       |
