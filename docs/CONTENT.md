@@ -259,9 +259,9 @@ with a step it cannot finish stops there, and `npm test` does not report it.
 3. Follow the tracker, under the petals. It shows the icon of the current step,
    and a count such as 2/3 when the step needs more than one.
 4. The guide arrow leads to the villager of a `talk` or `deliver` step and to
-   the nearest item of a `collect` step, but only on the map you are on, and only
-   for the quest in the top row of the tracker. The other step types have no
-   arrow.
+   the nearest item of a `collect` step. When that is on another map, and for a
+   `goto` step, it leads to the way out towards that map. It only shows for the
+   quest in the top row of the tracker, and the other step types have no arrow.
 5. After the last step a celebration shows the quest's title and its reward.
 
 To play it once more, close the private window and open a new one.

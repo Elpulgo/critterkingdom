@@ -55,8 +55,8 @@ everything is loaded. Until then a bar under it shows the progress.
 
 **The quest to test is on the meadow because all of it is on that one map.** The village
 has quests too. [Berry Pie, The Missing Hat and Slimes in the Berry Patch][across] can be
-finished by walking to the meadow and back, but the guide arrow does not show the way to
-another map yet. [Scared Little Mouse][mouse] needs the night and a companion. The last
+finished by walking to the meadow and back, and the guide arrow shows the way there and
+back. [Scared Little Mouse][mouse] needs the night and a companion. The last
 one, [The Sleepy Tree][tree], needs all four bosses.
 
 [bridge]: ../v2/README.md#playing-fix-the-bridge
@@ -111,7 +111,8 @@ open first, because v1's service worker ignores `v2/`.
      Neither includes the time you took to press. They
      [mean something else with the title](#the-start-times-with-the-title).
    - `Download`: the size of all files so far, compressed as they were sent, and how many
-     there are. It grows while the maps next to the village load in the background. Stand
+     there are. It grows while the maps next to the village, and the files of all the other
+     maps for the guide arrow, load in the background. Stand
      still until it stops, and write that number down. It does not count what the service
      worker downloads to store the build.
 3. Do steps 1 and 2 three times and write down the middle value of each number.
@@ -130,8 +131,9 @@ open first, because v1's service worker ignores `v2/`.
    ```
 
 v1 downloads the whole game before it starts. v2 starts with only the map you are on, then
-loads the ones next to it, and meanwhile its service worker downloads the whole build,
-which `Download` leaves out. Remember that when you compare the two sizes.
+loads the ones next to it and the bare files of the others, and meanwhile its service
+worker downloads the whole build, which `Download` leaves out. Remember that when you
+compare the two sizes.
 
 #### The start times with the title
 
@@ -250,8 +252,9 @@ the quest to a child when it is done already, or when two side quests from the v
 still active.
 
 **A child who gets stuck on a quest from the village may not have failed to understand
-it.** Most of those quests [lead to other maps](#the-two-links), and no arrow shows the
-way there. Say so, and open the meadow.
+it.** Most of those quests [lead to other maps](#the-two-links). The arrow shows the way to
+the meadow for Berry Pie and The Missing Hat, but Scared Little Mouse and The Sleepy Tree
+have no arrow at first. Say so, and open the meadow.
 
 **Start each child from nothing.** The game saves the quests, so after one child has
 finished Fix the Bridge it is done for the next one too. Close both games and delete the

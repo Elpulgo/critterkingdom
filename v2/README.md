@@ -284,7 +284,8 @@ the press on the [start button](#the-start-button). It lies on top of the petals
 | `Input`                   | What the player asks for                                                                                                                |
 
 `Download` grows for a while after the start and after [travelling](#travel), because the
-maps next to the open one load in the background. What the
+maps next to the open one load in the background, and after the start the files of all the
+other maps for the [guide arrow](#the-guide-arrow). What the
 [service worker](#installing-and-offline-play) downloads for offline play does not count.
 
 The last line, `Input`, shows the [direction](#controls) of the last tick, x and
@@ -610,8 +611,9 @@ leave it by the path at its right edge:
   the berry patch at the top of the map, and [Fights](#fights) says how to defeat them.
   They are back when you enter the meadow again.
 
-The guide arrow does not show the way to the other map yet: it only shows on the map that
-has the goal.
+The [guide arrow](#the-guide-arrow) shows the way between the two maps: in the village it
+leads to the path to the meadow, and back again once the step is to talk to the villager.
+Slimes in the Berry Patch has no arrow until the slimes are defeated.
 
 ### Playing "Scared Little Mouse"
 
@@ -627,9 +629,9 @@ This side quest needs [the night](#day-and-night), a [wild critter](#befriending
 6. Talk to Pip while it is still night. When the conversation closes, the celebration
    opens.
 
-The arrow shows only for the last step, when it leads to Pip. A player who befriended a
-firefly before accepting the quest has to meet one again and win [Follow the
-Bounce](#follow-the-bounce).
+The arrow shows only for the last step, when it leads to Pip, from another map by the way
+to the village. A player who befriended a firefly before accepting the quest has to meet
+one again and win [Follow the Bounce](#follow-the-bounce).
 
 ### Playing "The Sleepy Tree"
 
@@ -651,9 +653,10 @@ accepted after a boss is won over.
 6. Bring the seeds to Mayor Owl. When the conversation closes, the celebration opens, and
    the Big Tree beside the mayor is awake. It is still awake after a reload.
 
-The guide arrow shows only for the last step, on the village map, where it leads to the
-mayor. To get there faster while testing, open a boss's [test room](#the-bosses) with
-`?map=`: that boss gives the same there, and the save keeps it.
+The guide arrow shows only for the last step, when it leads to the mayor, from another map
+by the way to the village. To get there faster while testing, open a boss's
+[test room](#the-bosses) with `?map=`: that boss gives the same there, and the save keeps
+it.
 
 ### Picking up items
 
@@ -676,19 +679,25 @@ quest's current step and, when the step needs more than one of something, a coun
 The arrow leads to the goal of the quest in the top row of the tracker:
 
 - the villager to talk to or to bring something to, wherever that villager has wandered
-- or the nearest item to pick up.
+- or the nearest item to pick up
+- or, when the goal is on another map, the way out towards it: the [warp](#travel) that
+  starts the way with the fewest warps. A step to go to a place leads there in the same way.
+
+As in v1, it does not look at whether something closes the way.
 
 It bobs above a goal that is in view, if there is room above it. Otherwise it sits at the
 edge of the screen and points the way. It keeps clear of the tracker, the petals, the stars
 of a [boss](#the-bosses) and the buttons, and a tap on it goes through to the world.
 
-There is no arrow while a screen is open, or when the step has no goal on this map. A step
+There is no arrow while a screen is open, or when no way leads to a goal of the step. A step
 to defeat enemies never has one, also when they are on the map, and neither has the step
-to get the glow seeds of the [bosses](#the-bosses). The rules in `guide.ts` can also lead
-to the way out towards another map, but the arrow does not do that yet: `main.ts` only
-tells them about the map the critter is on. As in v1, the arrow shows for Little Explorer
-and not for Explorer, the two [age presets](#the-age-preset). [`?arrow` and
+to get the glow seeds of the [bosses](#the-bosses). As in v1, the arrow shows for Little
+Explorer and not for Explorer, the two [age presets](#the-age-preset). [`?arrow` and
 `?arrow=0`](#settings-in-the-url) win over the preset.
+
+To know the ways, `loadAtlas` loads the file of every map, without its music and its models,
+as soon as the game is played. No start waits for it, so the arrow can come a moment after
+the first frame.
 
 ### The celebration
 
@@ -715,7 +724,8 @@ player who is still tapping through the conversation gets to see it. It makes no
 | [`src/app/actors.ts`](src/app/actors.ts)                                 | Lets the critter pick up items                                                         |
 | [`src/render/world/itemSprites.ts`](src/render/world/itemSprites.ts)     | Draws the items of the map, and what pots and enemies left                             |
 | [`src/rules/ui/tracker.ts`](src/rules/ui/tracker.ts)                     | Works out the rows of the tracker and where they go; `hud.ts` draws them               |
-| [`src/rules/guide/guide.ts`](src/rules/guide/guide.ts)                   | Finds the place on the map that a step leads to                                        |
+| [`src/rules/guide/guide.ts`](src/rules/guide/guide.ts)                   | Finds the place on the map that a step leads to, or the way out towards it             |
+| [`src/app/atlas.ts`](src/app/atlas.ts)                                   | Loads every map of the game for that, as data only                                     |
 | [`src/rules/ui/arrow.ts`](src/rules/ui/arrow.ts)                         | Places the arrow on the screen, clear of the rest of the HUD                           |
 | [`src/app/guideArrow.ts`](src/app/guideArrow.ts)                         | Combines those two for the top quest and the camera; `hud.ts` draws the arrow          |
 | [`src/app/celebrate.ts`](src/app/celebrate.ts)                           | The celebrator: queues the finished quests, and opens and closes their celebrations    |
@@ -2579,7 +2589,7 @@ puts a hash of the content in each file name, for example
 `dist/assets/maps/village-1a2b3c4d.tmj`. We chose this because:
 
 - the game can load only what the current map needs, then preload the maps next
-  to it, while a pack has to be downloaded whole
+  to it and the bare files of the others, while a pack has to be downloaded whole
 - a file's name changes whenever its content does, so browsers can cache it
   forever
 - the [service worker](#installing-and-offline-play) can store every file by itself for
@@ -2640,7 +2650,9 @@ file is missing or broken. The title does not show without the village's map and
 of all the playable critters, and with `?title=0` the game does not start without the rig
 of the critter that is played. A map that fails while it is only being preloaded gives a
 warning in both modes, and is tried again when the player [travels](#travel) to it. If it
-fails then too, the game stops.
+fails then too, the game stops. A map that cannot be loaded for the
+[guide arrow](#the-guide-arrow) gives a warning too, and the arrow leads neither to it nor
+through it.
 
 The texts and what the villagers say have no fallback either: neither the title nor the
 start button can be used when a string table, any dialogue, any quest, `items.json`,
@@ -3196,7 +3208,7 @@ also the slot loading of [`cmd/game/load.go`](../cmd/game/load.go).
 | `minigame/`            | A round of [Snack Time](#snack-time) and of [Follow the Bounce](#follow-the-bounce), and the rules of the latter                                                                  |
 | `puzzle/`              | The order in which the steps of a [puzzle](#puzzle-pieces) solve it                                                                                                               |
 | `quest/`               | The [quests](#quests), and where each one stands                                                                                                                                  |
-| `guide/`               | The place on the map that a quest step leads to                                                                                                                                   |
+| `guide/`               | The place on the map, or the way out of it, that a quest step leads to                                                                                                            |
 | `dialogue/`            | The conversations with villagers, and stepping through one                                                                                                                        |
 | `session/`             | The state of one playthrough, and what is saved of it                                                                                                                             |
 | `ui/`                  | The rules of the [HUD](#the-hud) and the screens, such as the [backpack](#the-backpack), the [Sticker Book](#the-sticker-book) and the [sticker picker](#the-sticker-picker)      |

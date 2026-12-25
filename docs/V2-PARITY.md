@@ -264,7 +264,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | In the address | `?preset=` skips the question and replaces the pick | works | `src/app/preset.test.ts` |  |
 | Gentler enemies | Little Explorer has slower enemies and bosses, and leaves some enemies out | works | `src/app/fight.test.ts`, `src/app/fightPlay.test.ts`, `src/rules/combat/enemies.test.ts` |  |
 | The helper arrow | On for Little Explorer and off for Explorer. `?arrow=` wins over both | works | `src/app/preset.test.ts`, `src/app/guideArrow.test.ts` |  |
-| The arrow to another map | Points at the way out when the goal is on another map | missing: task 14 (the arrow is hidden then) | by hand |  |
+| The arrow to another map | Points at the way out when the goal is on another map | works | `src/app/guideArrow.test.ts`, `src/rules/guide/guide.test.ts` |  |
 | Tap to walk | Little Explorer always starts with tapping, not the touch pad | works | `src/app/preset.test.ts`, `src/rules/preset/preset.test.ts` |  |
 | Hints | More for Little Explorer, but nothing reads this yet | works. Nothing reads it here either | `src/rules/preset/preset.test.ts` |  |
 
@@ -336,7 +336,6 @@ The numbers in the rows above are the tasks of #145:
 
 | Task | What it adds |
 |---|---|
-| 14 | The guide arrow to another map |
 | 15 | The fade between day and night |
 | 16 | Animations for every playable critter |
 | 18 | A test that plays The Sleepy Tree from start to end |

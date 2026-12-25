@@ -13,7 +13,7 @@ import { type EnemyDef, parseEnemies } from "../rules/combat/enemies";
 import type { Species } from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
-import { type Atlas, createAtlas, type Here } from "../rules/guide/guide";
+import type { Atlas, Here } from "../rules/guide/guide";
 import { type Lang, t, use } from "../rules/i18n/i18n";
 import { worldCommands } from "../rules/input/commands";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
@@ -56,6 +56,7 @@ import {
   type ActorsOptions,
   createActors,
 } from "./actors";
+import { loadAtlas } from "./atlas";
 import { createBackpack } from "./backpack";
 import { type Befriender, createBefriender } from "./befriend";
 import { createCelebrator } from "./celebrate";
@@ -69,7 +70,7 @@ import { createDecorator } from "./decorate";
 import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
-import { guideArrow, guideTarget } from "./guideArrow";
+import { guideArrow, guideTarget, hereOn } from "./guideArrow";
 import { guardCanvas } from "./input/gestures";
 import { createInput } from "./input/input";
 import { loadItemCatalog } from "./itemCatalog";
@@ -470,7 +471,6 @@ interface Visit {
   readonly companion: Companion;
   /** Fits the window, and looks at the critter from the start. */
   readonly followCamera: FollowCamera;
-  readonly atlas: Atlas;
   /** Where the guide arrow leads from. */
   readonly here: Here;
 }
@@ -610,20 +610,6 @@ function playGame({
     followCritter(followCamera, actors);
     followCamera.snap();
 
-    // Only this map, so the arrow does not lead to other maps yet.
-    const { npcs, items: spawns, warps } = map;
-    const atlas = createAtlas([{ name: mapName, npcs, items: spawns, warps }]);
-    const here: Here = {
-      map: mapName,
-      get player() {
-        return actors.player.pos;
-      },
-      npcPos: (id) =>
-        actors.tapTargets.find(
-          (target) => target.kind === "villager" && target.id === id,
-        )?.pos,
-      itemShown: (_map, spawn) => items.shown(spawn),
-    };
     return {
       mapName,
       stage,
@@ -633,8 +619,7 @@ function playGame({
       wildlife,
       companion,
       followCamera,
-      atlas,
-      here,
+      here: hereOn(mapName, session, items, actors),
     };
   }
 
@@ -846,6 +831,13 @@ function playGame({
   }
   showHealth();
 
+  /**
+   * Knows every map of the game. It loads while the game is already played, so
+   * that no start waits for it; until it is there, the arrow does not show.
+   */
+  let atlas: Atlas | undefined;
+  void loadAtlas(loader).then((loaded) => (atlas = loaded));
+
   let shownQuests: readonly TrackerRow[] = [];
   /** Brings the quest tracker up to date with the session. */
   function showQuests() {
@@ -859,14 +851,15 @@ function playGame({
   }
 
   /**
-   * The arrow to the goal of the top quest in the tracker. There is none while a
-   * screen is open. Call it after placing the camera.
+   * The arrow to the goal of the top quest in the tracker, or to the way out
+   * towards it. There is none while a screen is open. Call it after placing the
+   * camera.
    */
   function arrowToGoal(): Arrow | undefined {
-    if (!agePreset.showsArrow() || screens.isOpen()) {
+    if (!atlas || !agePreset.showsArrow() || screens.isOpen()) {
       return undefined;
     }
-    const { stage, actors, followCamera, atlas, here } = visit;
+    const { stage, actors, followCamera, here } = visit;
     const target = guideTarget(atlas, session.questEntries(), here);
     return (
       target &&

@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildManifest, collectAssets } from "../../tools/assets/assetList";
+import { createAssetLoader } from "../assets/loader";
 import { createFollowCamera } from "../render/followCamera";
 import { Rect, Vec } from "../rules/geom/geom";
 import { createAtlas } from "../rules/guide/guide";
@@ -9,7 +14,8 @@ import { createSession } from "../rules/session/session";
 import { toWorld } from "../rules/world/space";
 import { parseMap } from "../rules/world/tilemap";
 import { createActors } from "./actors";
-import { type ArrowView, guideArrow, guideTarget } from "./guideArrow";
+import { loadAtlas } from "./atlas";
+import { type ArrowView, guideArrow, guideTarget, hereOn } from "./guideArrow";
 import { sessionItems } from "./sessionItems";
 
 const assets = new URL("../../../assets/", import.meta.url);
@@ -50,12 +56,11 @@ describe("the goal of the arrow on the meadow", () => {
         items.pick(plank);
       },
       goal: () =>
-        guideTarget(atlas, session.questEntries(), {
-          map: "meadow",
-          player: actors.player.pos,
-          npcPos: (id) => actors.tapTargets.find((to) => to.id === id)?.pos,
-          itemShown: (_map, spawn) => items.shown(spawn),
-        }),
+        guideTarget(
+          atlas,
+          session.questEntries(),
+          hereOn("meadow", session, items, actors),
+        ),
     };
   }
 
@@ -97,6 +102,86 @@ describe("the goal of the arrow on the meadow", () => {
     session.startQuest("sleepy_tree");
 
     expect(goal()).toBeUndefined();
+  });
+});
+
+describe("a goal on another map", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** The middle of the warp from the village to the meadow. */
+  const pathToMeadow = new Vec(38.5, 16);
+
+  /** A loader of the real assets, but for the broken file. */
+  function createLoader(broken?: string) {
+    const repoFolder = join(fileURLToPath(import.meta.url), "../../../..");
+    return createAssetLoader({
+      manifest: buildManifest(collectAssets(join(repoFolder, "assets")), {
+        hashed: false,
+      }),
+      baseUrl: `${repoFolder}/`,
+      // Stands in for the network: the unhashed URLs are paths in the repository.
+      fetch: async (file) =>
+        broken && file.endsWith(broken)
+          ? new Response("", { status: 404 })
+          : new Response(await readFile(file)),
+      // Stand in for the browser's image and audio decoding.
+      decodeImage: async (content) => content,
+      decodeAudio: async (content) => content,
+      fallbacks: { image: new Blob(), audio: new ArrayBuffer() },
+      strict: true,
+    });
+  }
+
+  /** A game with the fox in the village and this quest just accepted. */
+  async function playInVillage(quest: object, broken?: string) {
+    const atlas = await loadAtlas(createLoader(broken));
+    const definition = parseQuest(quest);
+    const catalog = parseCatalog(shipped("data/items.json"));
+    const session = createSession([definition], catalog);
+    session.startQuest(definition.id);
+    const items = sessionItems(session, "village");
+    const village = parseMap(shipped("maps/village.tmj"));
+    const actors = createActors(village, () => 0.25, { items });
+    const here = hereOn("village", session, items, actors);
+    return {
+      session,
+      goal: () => guideTarget(atlas, session.questEntries(), here),
+    };
+  }
+
+  const berryPie = shipped("data/quests/berry_pie.json") as object;
+
+  it("is reached by the path to the meadow with Berry Pie active in the village", async () => {
+    const { goal } = await playInVillage(berryPie);
+
+    expect(goal()).toEqual(pathToMeadow);
+  });
+
+  it("is no item that was already picked up there", async () => {
+    // One plank more than the meadow has, so that the step goes on without any.
+    const { session, goal } = await playInVillage({
+      id: "fix_bridge",
+      steps: [{ type: "collect", item: "plank", count: 4 }],
+    });
+    expect(goal()).toEqual(pathToMeadow);
+
+    for (const objectId of [175, 176, 177]) {
+      session.collect({ map: "meadow", objectId }, "plank");
+    }
+
+    expect(goal()).toBeUndefined();
+  });
+
+  it("is still found when a map that is not on the way cannot be loaded", async () => {
+    // Stands in for the browser's console.
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const { goal } = await playInVillage(berryPie, "house.tmj");
+
+    expect(goal()).toEqual(pathToMeadow);
+    expect(warn.mock.calls.flat().join(" ")).toContain("maps/house.tmj");
   });
 });
 

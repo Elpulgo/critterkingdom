@@ -3,6 +3,7 @@ import { screenPoint } from "../render/screenPoint";
 import { Rect, Vec } from "../rules/geom/geom";
 import type { Atlas, Here } from "../rules/guide/guide";
 import type { Entry } from "../rules/quest/log";
+import type { Session } from "../rules/session/session";
 import {
   type Arrow,
   ARROW_MARGIN,
@@ -15,6 +16,7 @@ import { hudLayout, type OverlaySize } from "../rules/ui/hudLayout";
 import { trackerRowBoxes, trackerRows } from "../rules/ui/tracker";
 import { toWorld } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
+import type { ActorItems, Actors } from "./actors";
 
 /** Farther than any screen is wide or high, in CSS pixels. */
 const FAR_AWAY = 1e6;
@@ -45,8 +47,37 @@ export interface ArrowView {
 }
 
 /**
- * Where on the floor plan the current step of the top quest in the tracker leads
- * to. Undefined when no quest is active or the step has no goal to walk to.
+ * Where the arrow leads from while the critter is on the map with this name: the
+ * items and actors are those of that map, and the session knows which items lie on
+ * the other maps.
+ */
+export function hereOn(
+  mapName: string,
+  session: Session,
+  items: Pick<ActorItems, "shown">,
+  actors: Pick<Actors, "player" | "tapTargets">,
+): Here {
+  return {
+    map: mapName,
+    get player() {
+      return actors.player.pos;
+    },
+    npcPos: (id) =>
+      actors.tapTargets.find(
+        (target) => target.kind === "villager" && target.id === id,
+      )?.pos,
+    itemShown: (map, spawn) =>
+      map === mapName
+        ? items.shown(spawn)
+        : session.itemShown({ map, objectId: spawn.objectId }, spawn.quest),
+  };
+}
+
+/**
+ * Where on the floor plan of the open map the current step of the top quest in the
+ * tracker leads to: its goal, or the middle of the warp to take when the goal is on
+ * another map. Undefined when no quest is active, when the step has no goal to walk
+ * to and when no way leads there.
  */
 export function guideTarget(
   atlas: Atlas,
