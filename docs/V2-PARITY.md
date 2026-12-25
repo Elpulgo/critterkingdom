@@ -1,29 +1,51 @@
 # v2 parity checklist: everything v1 does, and whether v2 does it too
 
 [v2](../v2/README.md) may replace v1 once a child can do in it all that they can do in
-v1. This list has a row for every map, character, quest and item of the game, and for
-everything the [README](../README.md) says that v1 does. It was written from v1's docs,
-data and tests, not by playing.
+v1, except for what was given up on purpose. The lists below are how that is checked.
+
+## What a human still does
+
+Nobody has played the two versions against each other yet. The lists were written from
+v1's docs, data and tests, so they can miss something that only shows when you play.
+
+1. Put v2 beside v1 on the site, as [Preview build](../v2/README.md#preview-build)
+   describes, and open both on the tablet.
+2. Play v1 from start to end, and then v2: all six quests, all four bosses and every map.
+   Begin v2 in an empty slot, because a slot with a game in v1
+   [goes on from that game](../v2/README.md#saves-from-v1).
+3. Tick a row in the last column, "Checked on the tablet", once you have seen in both
+   versions that it is right.
+4. Add a row for anything v1 does that has none here.
+5. File each difference as a bug, and set its row to **missing**. The ten rows that say
+   "differs (accepted)" are no bugs: check only that v2 does what they say.
+
+**This playthrough is the gate for replacing v1.** v2 does not take over the main URL
+before every row is ticked. The rows that wait for sound can be ticked after #143. The
+[decision log](PLAN.md#9-decision-log) has the other conditions.
+
+## How to read the lists
+
+There is a row for every map, character, quest and item of the game, and for everything
+the [README](../README.md) says that v1 does.
 
 - **v1** says what v1 does.
 - **v2 now** starts with one of four statuses:
   - **works**: v2 does it too. Where it looks or feels a little different, the row says how.
-  - **missing**: v2 does not do it, or only a part of it. The row names the
-    [task](#the-tasks) that adds it.
+  - **missing**: v2 does not do it, or only a part of it. No row says this now.
   - **differs (accepted)**: v2 does it in another way, and it was decided that this is fine.
     The row says what v2 does instead and what is lost. A difference found later is
     **missing** until that is decided for it too.
   - **waiting for #143**: it needs sound, which v2 does not have.
 - **How it is checked** names the test in `v2/` that guards it, or says "by hand".
-- **Checked on the tablet** is for the person who plays both versions. Nobody has yet.
+- **Checked on the tablet** is for the person who plays both versions. It is empty until
+  they have.
 
 [`parityChecklist.test.ts`](../v2/tools/content/parityChecklist.test.ts) fails when a map,
 character, quest or item of the game has no row under its own heading.
 
 ## Maps
 
-Every map can be opened and walked in v2. A row that names a task misses something that
-shows on that map.
+Every map can be opened and walked in v2, and shows all that is on it in v1.
 
 | Map | v1 | v2 now | How it is checked | Checked on the tablet |
 |---|---|---|---|---|
@@ -220,7 +242,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | A hit | The enemy flashes white with a pop of dots, and everything waits a moment | works | `src/app/fight.test.ts`, `src/render/world/effects.test.ts` |  |
 | A defeat | The enemy poofs into flowers and hearts and runs off smiling | works | `src/app/fight.test.ts`, `src/render/world/effects.test.ts` |  |
 | A lost petal | The critter blinks white | works | `src/render/models/characterModel.test.ts`, `src/app/fight.test.ts` |  |
-| Nothing scary | No red flash, no shaking and no flashing screen | works | by hand |  |
+| Nothing scary | No red flash, no shaking and no flashing screen | works. A hurt critter blinks white | `src/render/models/characterModel.test.ts` (the white blink), the rest by hand |  |
 | Picking up | A ring of sparkles for an item, little hearts for a heart | works | `src/render/world/effects.test.ts`, by hand |  |
 | A fed boss | Hearts and sparkles | works | `src/app/fightPlay.test.ts`, by hand |  |
 | A befriended wild critter | Hearts and sparkles as the mini-game closes | works. One heart shows over the critter for a second, without sparkles | `src/app/befriend.test.ts` |  |
@@ -277,14 +299,14 @@ works in all of them. The mini-games and conversations do work as in v1.
 | A slot in the address | `?slot=2` picks the slot when the title is skipped | differs (accepted). The slot is picked on the title. With `?title=0` the game always opens the slot played last, and the address cannot name another | by hand |  |
 | When it saves | After each quest step, when a quest is accepted, on a new sticker, on another map and when the age is picked | works | `src/rules/session/session.test.ts`, `src/app/travelPlay.test.ts`, `src/app/preset.test.ts` |  |
 | What is saved | The map and place, quests, inventory, picked up items, solved puzzles, opened doors and the age preset | works | `src/rules/save/save.test.ts`, `src/rules/session/sessionState.test.ts`, `src/app/save/saving.test.ts` |  |
-| What is not saved | The time of day, petals, enemies, wild critters and unsolved puzzles | works | by hand |  |
+| What is not saved | The time of day, petals, enemies, wild critters and unsolved puzzles | works | `src/rules/session/sessionState.test.ts` (what a save holds of the session) |  |
 | A new critter | Is saved as soon as it has a name | works | `src/rules/title/title.test.ts`, `src/app/titleFlow.test.ts` |  |
 | Language and last slot | Kept on the device | works | `src/rules/save/settings.test.ts`, `src/app/settingsScreen.test.ts` |  |
 | A map in the address | `?map=` starts there with the quests and things of the slot | works | `src/app/save/saving.test.ts` |  |
 | A slot that cannot be read | The title shows it, but it cannot be picked | works | `src/ui/titleView.test.ts`, `src/rules/title/title.test.ts` |  |
 | A broken save | A copy is kept before a new game starts in the slot | works | `src/app/save/saving.test.ts`, `src/rules/save/playthrough.test.ts` |  |
 | A save from a newer game | Is left alone | works | `src/app/save/saving.test.ts`, `src/rules/save/playthrough.test.ts` |  |
-| Blocked storage | The game keeps its saves in memory until it closes | works | by hand |  |
+| Blocked storage | The game keeps its saves in memory until it closes | works | `src/app/save/localStorageStore.test.ts` |  |
 | Games from v1 | v1 keeps its own saves | works. v2 goes on from a v1 save and leaves it as it was | `src/rules/save/v1Fallback.test.ts`, `src/app/save/localStorageStore.test.ts` |  |
 
 ## Wild critters
@@ -329,8 +351,3 @@ v2 is silent. All of this is in #143.
 | The fanfare | Plays when a quest is finished | waiting for #143 | by hand |  |
 | Voices | Villagers blip as they talk | waiting for #143 | by hand |  |
 | Reading aloud | Not in v1 either, which only has the button for it (#44) | waiting for #143 | by hand |  |
-
-## The tasks
-
-The numbers in the rows above are the tasks of #145. No row names one now: each of these
-tasks is done.
