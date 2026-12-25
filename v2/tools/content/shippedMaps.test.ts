@@ -136,7 +136,7 @@ describe("the shipped maps", () => {
 
   it.each([
     { name: "pebble_beach", materials: ["sand", "water"] },
-    { name: "house", materials: ["floor", "path"] },
+    { name: "house", materials: ["floor", "path", "wall"] },
   ])("draw the $name with the ground $materials", ({ name, materials }) => {
     const terrain = buildTerrain(parseShippedMaps().get(name)!);
 

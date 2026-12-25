@@ -43,8 +43,8 @@ export interface WallStickers {
 }
 
 /**
- * Creates the places for stickers on the wall slots of the map. They lie flat,
- * because the walls of a room are drawn as flat ground.
+ * Creates the places for stickers on the wall slots of the map. They lie flat, at
+ * the map's height for the cell. The raised walls of terrain.ts hide them there.
  *
  * The drawings of all stickerIds come from loadImage, by their path in the
  * assets, so that a slot can change to any of them at once; rejects when it does.

@@ -360,12 +360,12 @@ a 3D world from the types of the tiles and props:
 
 | Layer | What v2 makes of it |
 |---|---|
-| `ground` | Flat ground in one colour for each cell: green for the tile type `grass`, light tan for `path`, `floor`, `roof`, `wall` and `door`, peach for `sand`, and blue for types that start with `water_`. Any other type is green too, but v2's `npm test` fails on it. A cell without a tile is a hole. `roof`, `wall` and `door` tiles that touch become one house if a `roof` is among them |
+| `ground` | Flat ground in one colour for each cell: green for the tile type `grass`, light tan for `path`, `floor`, `roof`, `door` and the `wall` of a house, grey for the `wall` of a room or a cave, peach for `sand`, and blue for types that start with `water_`. Any other type is green too, but v2's `npm test` fails on it. A cell without a tile is a hole. `roof`, `wall` and `door` tiles that touch become one house if a `roof` is among them. Without a `roof` they are a room or a cave, whose `wall` tiles stand up as blocks 1 unit high |
 | `decor` | A model for each `tree`, `tuft` and `flower` tile. Other tiles are left out without a warning |
 | `props` | A model for each prop, chosen by its `model` property, else by its kind (the type of its tile or object), else by its `sprite_before`. A prop without a model is left out, and the browser's console names it |
 | `above` | Nothing: the tree models have their own tops |
 | `collision` | Not drawn; it blocks the way as in v1 |
-| `objects` | The villagers, enemies, items, puzzle pieces and gates, and the wild critters of the `spawn_zone`s. A `wall_slot` shows the sticker that hangs there, and nothing while it is empty. A `boss` stands in a glowing ring on the floor. Room doors and the sunflower of a `checkpoint` are not shown yet |
+| `objects` | The villagers, enemies, items, puzzle pieces and gates, and the wild critters of the `spawn_zone`s. A `wall_slot` has the sticker that hangs there, which the raised wall hides for now, and nothing while it is empty. A `boss` stands in a glowing ring on the floor. Room doors and the sunflower of a `checkpoint` are not shown yet |
 
 [Props](../v2/README.md#props) in v2's README lists which kinds have a model.
 The `bed`, `rug`, `shelf`, `table` and `sign` have none yet, so the house looks

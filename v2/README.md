@@ -1709,13 +1709,14 @@ gates](#puzzle-pieces-and-gates-on-the-map).
 each material, so each material on a map costs one draw call. The type of the tile
 in the `ground` layer decides the material:
 
-| Tile type                      | Material | Colour in `PALETTE` |
-| ------------------------------ | -------- | ------------------- |
-| `grass`                        | `grass`  | `meadowGreen`       |
-| `path`, `roof`, `wall`, `door` | `path`   | `lightTan`          |
-| `sand`                         | `sand`   | `peach`             |
-| `floor`                        | `floor`  | `lightTan`          |
-| Starts with `water_`           | `water`  | `pondBlue`          |
+| Tile type                                 | Material | Colour in `PALETTE` |
+| ----------------------------------------- | -------- | ------------------- |
+| `grass`                                   | `grass`  | `meadowGreen`       |
+| `path`, `roof`, `door`, `wall` of a house | `path`   | `lightTan`          |
+| `wall` of a room or a cave                | `wall`   | `coolGrey`          |
+| `sand`                                    | `sand`   | `peach`             |
+| `floor`                                   | `floor`  | `lightTan`          |
+| Starts with `water_`                      | `water`  | `pondBlue`          |
 
 Any other type, or none, is drawn as `grass` too, but
 [`shippedMaps.test.ts`](tools/content/shippedMaps.test.ts) fails when a shipped map has
@@ -1729,6 +1730,12 @@ The [`height` property](#maps) raises the ground. The top of a cell is flat, at 
 cell's height. Where a neighbour is lower, a wall goes down to it, in the material
 `cliff` (`warmTaupe`). Cells that rise a little at a time make steps. Outside the
 map and in a hole the height counts as 0.
+
+The walls of rooms and caves stand up as blocks: the top of such a cell is
+`WALL_HEIGHT` (1 unit, in `terrain.ts`) above the ground plane, or at the cell's height
+if that is more. Their sides are in the material `wall` too. A `wall` tile counts as one
+of these unless it is part of a [house of tiles](#props). `GameMap.heightAt` does not
+include `WALL_HEIGHT`, so make walls solid in the `collision` layer.
 
 ### Props
 
@@ -1767,8 +1774,9 @@ Some props are drawn with tiles in the map:
   middle of its cell. Other decor tiles are not shown.
 - `roof`, `wall` and `door` tiles in the `ground` layer that touch along a side
   become one house, stretched over the rectangle around them, if at least one of
-  them is a `roof`. Without a roof they are the walls of a room or a cave, which
-  are drawn as flat `path` ground.
+  them is a `roof`. Without a roof they are the walls and doors of a room or a cave:
+  the walls [stand up as blocks](#ground) and the doors are flat `path` ground.
+  [`houseTiles.ts`](src/render/world/houseTiles.ts) tells the two apart.
 
 Every `pot` in the `objects` layer stands as the model `pot` in the middle of its cell.
 On every frame `main.ts` tells `showPots()` of the map's scene which pots stand: a
@@ -1811,9 +1819,9 @@ the house has any. [`wallStickers.ts`](src/render/world/wallStickers.ts) draws t
 that the [session](src/rules/session/session.ts) has on each slot, with the picture
 `sprites/stickers/<id>.png`. An empty slot shows nothing, where v1 draws a dashed outline.
 
-The sticker lies flat on its tile, because the walls of a room are
-[drawn as flat ground](#props). It is as large as fits in the tile while still looking
-square to the camera, and costs a draw call while it is in view.
+The sticker lies flat on its tile, at the map's height for that cell, where the
+[raised wall](#ground) hides it for now. It is as large as fits in the tile while still
+looking square to the camera, and costs a draw call while it is in view.
 
 On every frame `main.ts` asks the session anew, so a changed sticker shows at once. For
 that, a map with wall slots loads the pictures of all stickers before it is shown; other
@@ -2176,6 +2184,9 @@ and art spike pages have neither.
   critter is soft at its edge and moves along smoothly. The critter itself is well lit
   from every side, also with a hat on: its face is not dark, and nothing on it is glaring.
   If not, tune the values that [Dark maps](#dark-maps) names.
+- The raised walls of the house, the caves and the boss rooms look right on the tablet,
+  and the critter can still be followed where it walks right behind a wall, at the bottom
+  of a room. If not, tune `WALL_HEIGHT` in `terrain.ts`.
 - All the [puzzle pieces](#puzzle-pieces) work on the tablet with `?map=puzzle_test`, and
   are easy to recognise. Its rooms, from left to right: push the block onto the switch,
   both with paw and by holding a finger on the ground beyond it; light the mushrooms in

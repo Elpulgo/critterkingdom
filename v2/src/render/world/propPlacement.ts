@@ -3,6 +3,7 @@ import { centreOf } from "../../rules/world/markerObject";
 import type { Prop } from "../../rules/world/props";
 import { toWorld, type WorldPoint } from "../../rules/world/space";
 import type { GameMap } from "../../rules/world/tilemap";
+import { cellsOf, tileHouses, tileType } from "./houseTiles";
 
 /** The models that a prop can be shown with. */
 export const PROP_MODELS = [
@@ -64,12 +65,6 @@ const DECOR_MODELS: ReadonlyMap<string, PropModel> = new Map([
   ["tuft", "tuft"],
   ["flower", "flower"],
 ]);
-
-/**
- * The types of ground tile that a house is drawn with, seen from above. Rooms
- * and caves have walls and doors of the same types, but only a house has a roof.
- */
-const HOUSE_TILES: ReadonlySet<string> = new Set(["roof", "wall", "door"]);
 
 /** Where every prop of a map stands, those that the map draws with tiles too. */
 export function placeProps(map: GameMap): PlacedProps {
@@ -138,59 +133,15 @@ function placeDecor(map: GameMap): PropPlacement[] {
   });
 }
 
-/**
- * One house for each group of house tiles that touch along a side and have a
- * roof among them. A group without a roof is the walls of a room or a cave.
- */
+/** One house, over the rectangle around its tiles, for each house of tiles. */
 function placeTileHouses(map: GameMap): PropPlacement[] {
-  const houses: PropPlacement[] = [];
-  const seen = new Set<number>();
-  /** Whether a cell is a house tile that no group has yet; it has one now. */
-  const claim = (cell: Vec): boolean => {
-    // The type is "" outside the map, so an index never stands for two cells.
-    const index = cell.y * map.cols + cell.x;
-    if (!HOUSE_TILES.has(tileType(map, "ground", cell)) || seen.has(index)) {
-      return false;
-    }
-    seen.add(index);
-    return true;
-  };
-  for (const start of cellsOf(map)) {
-    if (!claim(start)) {
-      continue;
-    }
-    // The list grows while the loop walks it, until the group is complete.
-    const group = [start];
-    for (const cell of group) {
-      group.push(
-        ...[new Vec(1, 0), new Vec(-1, 0), new Vec(0, 1), new Vec(0, -1)]
-          .map((step) => cell.add(step))
-          .filter(claim),
-      );
-    }
-    if (!group.some((cell) => tileType(map, "ground", cell) === "roof")) {
-      continue;
-    }
-    const cols = group.map(({ x }) => x);
-    const rows = group.map(({ y }) => y);
+  return tileHouses(map).map((cells) => {
+    const cols = cells.map(({ x }) => x);
+    const rows = cells.map(({ y }) => y);
     const first = new Vec(Math.min(...cols), Math.min(...rows));
     const last = new Vec(Math.max(...cols), Math.max(...rows));
-    houses.push(place(map, "house", cellRect(first, last)));
-  }
-  return houses;
-}
-
-/** The column and row of every cell of a map, row by row. */
-function cellsOf(map: GameMap): Vec[] {
-  return Array.from(
-    { length: map.cols * map.rows },
-    (_, index) => new Vec(index % map.cols, Math.floor(index / map.cols)),
-  );
-}
-
-/** The type of a cell's tile; "" when it has none or is outside the map. */
-function tileType(map: GameMap, layer: string, { x, y }: Vec): string {
-  return map.tile(map.tileLayer(layer)?.at(x, y) ?? 0)?.type ?? "";
+    return place(map, "house", cellRect(first, last));
+  });
 }
 
 /** The rectangle from one cell to another, both included. */

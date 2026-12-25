@@ -36,6 +36,7 @@ const GROUND_COLORS: Readonly<Record<GroundMaterial, PaletteColor>> = {
   sand: PALETTE.peach,
   floor: PALETTE.lightTan,
   water: PALETTE.pondBlue,
+  wall: PALETTE.coolGrey,
   cliff: PALETTE.warmTaupe,
 };
 
