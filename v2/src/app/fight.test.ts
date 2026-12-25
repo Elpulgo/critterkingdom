@@ -10,7 +10,7 @@ import { seededRng } from "../rules/random";
 import { GameClock } from "../rules/tick";
 import { parseMap } from "../rules/world/tilemap";
 import { standingWalls, walkableArea } from "../rules/world/walls";
-import { createFight, type FightOptions } from "./fight";
+import { createFight, type Fight, type FightOptions } from "./fight";
 
 const TICK = 1 / 60;
 const STILL = new Vec(0, 0);
@@ -49,6 +49,7 @@ function startFight(
       | "clock"
       | "health"
       | "friends"
+      | "companion"
     >
   > = {},
   map = testroom,
@@ -1235,4 +1236,192 @@ describe("Peaceful mode", () => {
 
     expect(health.petals()).toBe(3);
   });
+});
+
+/** The mushroom of the test room stands at (8, 4.5), so its middle is (8, 4). */
+describe("the companion in a fight", () => {
+  const toughMushroom = withChanged("grumpy_mushroom", { hp: 2 });
+  const beside = { id: 1, pos: new Vec(9, 4.5) };
+  /** How many bursts of each kind are under way, by one of their particles. */
+  const kinds = (fight: Fight) => [
+    ...new Set(fight.effects.particles().map(({ kind }) => kind)),
+  ];
+
+  it("nips the enemy near it every 3 s, which pops and in the end defeats it, without a hold or drops", () => {
+    // The critter is too far away to be noticed.
+    const { fight, defeats, enemy, run } = startFight(8, 10.5, {
+      definitions: toughMushroom,
+      companion: () => beside,
+    });
+    const mushroom = enemy("grumpy_mushroom");
+
+    run(180);
+    expect(mushroom.hp).toBe(2);
+    run(1);
+    expect(mushroom.hp).toBe(1);
+    expect(kinds(fight)).toEqual(["dot"]);
+    expect(fight.effects.particles()[0].pos).toEqual({ x: 8, y: 4 });
+    expect(fight.holding).toBe(false);
+
+    run(179);
+    expect(defeats).toEqual([]);
+    run(1);
+    expect(defeats).toEqual(["grumpy_mushroom"]);
+    expect(kinds(fight)).toEqual(["dot", "flower", "heart"]);
+    expect(fight.holding).toBe(false);
+    expect(fight.drops).toEqual([]);
+  });
+
+  it("waits the whole 3 s again when another companion takes over", () => {
+    let companion = beside;
+    const { enemy, run } = startFight(8, 10.5, {
+      definitions: toughMushroom,
+      companion: () => companion,
+    });
+    run(120);
+
+    companion = { ...beside, id: 2 };
+    run(180);
+    expect(enemy("grumpy_mushroom").hp).toBe(2);
+    run(1);
+    expect(enemy("grumpy_mushroom").hp).toBe(1);
+  });
+
+  it("does not nip while the critter naps, and waits the whole 3 s again after it", () => {
+    const { health, enemy, run } = startFight(8, 10.5, {
+      definitions: toughMushroom,
+      companion: () => beside,
+    });
+    run(170);
+    health.hit(3);
+    // The nap of 1.5 s, and the first tick after it.
+    run(91 + 180);
+    expect(enemy("grumpy_mushroom").hp).toBe(2);
+    run(1);
+    expect(enemy("grumpy_mushroom").hp).toBe(1);
+  });
+
+  it("leaves a boss alone, also when that sulks", () => {
+    const { fight, runUntil } = startFight(
+      8,
+      8,
+      { companion: () => ({ id: 1, pos: fight.bosses[0].pos }) },
+      grubroom,
+    );
+    let sulked = 0;
+
+    runUntil(() => fight.bosses[0].stage() === "sulk" && ++sulked > 60);
+
+    expect(fight.bossStars()).toEqual({ left: 5, total: 5 });
+  });
+
+  it("neither nips nor cheers in Peaceful mode, and nips again 3 s after it", () => {
+    const { fight, player, enemy, run, swingDown } = startFight(8, 10.5, {
+      definitions: toughMushroom,
+      peaceful: true,
+      companion: () => beside,
+    });
+    const mushroom = enemy("grumpy_mushroom");
+    run(600);
+    expect(mushroom.hp).toBe(2);
+
+    fight.setPeaceful(false);
+    run(180);
+    expect(mushroom.hp).toBe(2);
+    run(1);
+    expect(mushroom.hp).toBe(1);
+
+    fight.setPeaceful(true);
+    player.place(new Vec(8, 3.5));
+    swingDown();
+    expect(mushroom.defeated()).toBe(true);
+    expect(kinds(fight)).not.toContain("sparkle");
+    expect(fight.companionHop).toBe(0);
+  });
+
+  // The middle of the slime is (3, 2.5), 4.7 units from the critter.
+  it("cheers with a sparkle and a hop of a second when the last enemy near the critter is defeated, not before", () => {
+    const { fight, enemy, runUntil, run } = startFight(5.5, 6.5, {
+      companion: () => spot,
+    });
+    const [slime, mushroom] = [enemy("sulky_slime"), enemy("grumpy_mushroom")];
+    let spot = { id: 1, pos: mushroom.pos };
+    runUntil(() => mushroom.defeated());
+    expect(kinds(fight)).not.toContain("sparkle");
+    expect(fight.companionHop).toBe(0);
+
+    spot = { id: 1, pos: slime.pos };
+    runUntil(() => slime.defeated());
+
+    const sparkles = fight.effects
+      .particles()
+      .filter(({ kind }) => kind === "sparkle");
+    expect(sparkles).toHaveLength(6);
+    expect(sparkles[0].pos).toEqual(spot.pos.add(new Vec(0, -1)));
+    run(30);
+    expect(fight.companionHop).toBeCloseTo(0.375, 9);
+    spot = { ...spot, id: 2 };
+    expect(fight.companionHop).toBe(0);
+    spot = { ...spot, id: 1 };
+    run(30);
+    expect(fight.companionHop).toBeCloseTo(0, 9);
+  });
+
+  it("does not cheer when an enemy is defeated far from the critter", () => {
+    const { fight, enemy, run } = startFight(8, 10.5, {
+      companion: () => beside,
+    });
+
+    run(181);
+
+    expect(enemy("grumpy_mushroom").defeated()).toBe(true);
+    expect(kinds(fight)).not.toContain("sparkle");
+  });
+
+  it("cheers a room only when its last enemy is defeated", () => {
+    // The first slime is near the critter from the start. The other one sleeps, so
+    // it stays out of the 5 units in which it would hold back a cheer in the open.
+    const { fight, cleared, run, runUntil } = startFight(
+      8,
+      6.5,
+      { companion: () => ({ id: 1, pos: slimes[0].pos }) },
+      glowCave,
+    );
+    const slimes = fight.enemies.filter(({ def }) => def.id === "sulky_slime");
+    slimes[1].sleep();
+    runUntil(() => slimes[0].defeated());
+    expect(fight.companionHop).toBe(0);
+    expect(kinds(fight)).not.toContain("sparkle");
+
+    slimes[1].hit(1);
+    run(1);
+    expect(cleared).toEqual(["slime_room"]);
+    expect(kinds(fight)).toContain("sparkle");
+  });
+
+  it.each([
+    { peaceful: false, sparkles: 12 },
+    { peaceful: true, sparkles: 6 },
+  ])(
+    "cheers a boss that is befriended, but not in Peaceful mode: $peaceful",
+    ({ peaceful, sparkles }) => {
+      const friend = { id: 1, pos: new Vec(8, 5) };
+      const { fight, player, beat } = startFight(
+        8,
+        8,
+        { companion: () => friend },
+        grubroom,
+      );
+      beat(fight.bosses[0]);
+      fight.setPeaceful(peaceful);
+      fight.effects.reset();
+      player.place(fight.bosses[0].pos.add(new Vec(0, 1)));
+
+      expect(fight.feed()).toBe(true);
+
+      expect(
+        fight.effects.particles().filter(({ kind }) => kind === "sparkle"),
+      ).toHaveLength(sparkles);
+    },
+  );
 });

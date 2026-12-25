@@ -589,6 +589,7 @@ function playGame({
           }
         },
       },
+      companion: () => companion.spot(),
       onSleep() {
         dayNight.sleep();
         stage.setTimeOfDay(dayNight.now());
@@ -959,7 +960,7 @@ function playGame({
     stage.wildModels.update(wildlife.states(drawnAlpha), undrawnSeconds);
     const following = companion.state(drawnAlpha);
     stage.companionModels.update(
-      following ? [companionModelState(following)] : [],
+      following ? [companionModelState(following, actors.companionHop)] : [],
       undrawnSeconds,
     );
     undrawnSeconds = 0;
@@ -1121,15 +1122,15 @@ function followCritter(followCamera: FollowCamera, actors: Actors) {
   followCamera.setTarget(toWorld(focus), toWorld(pos));
 }
 
-/** The companion's model is that of its species in the wild, on the ground. */
-function companionModelState({
-  walking,
-  ...companion
-}: CompanionState): WildModelState {
+/** The companion's model is that of its species in the wild. */
+function companionModelState(
+  { walking, ...companion }: CompanionState,
+  hopHeight: number,
+): WildModelState {
   return {
     ...companion,
     rare: false,
-    hopHeight: 0,
+    hopHeight,
     // The model of a wild critter plays its walk while it hops.
     hopping: walking,
     cheered: false,

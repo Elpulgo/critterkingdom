@@ -18,6 +18,14 @@ export interface CompanionState {
   readonly walking: boolean;
 }
 
+/** Where the companion is on the floor plan, as the rules see it. */
+export interface CompanionSpot {
+  /** Another one each time that a critter starts to follow the player. */
+  readonly id: number;
+  /** Where its feet are, in world units. */
+  readonly pos: Vec;
+}
+
 /** The befriended critter that follows the player on one map, if there is one. */
 export interface Companion {
   /**
@@ -32,6 +40,8 @@ export interface Companion {
    * the player to another spot of the map. Without a companion it does nothing.
    */
   place(playerPos: Vec): void;
+  /** Where the companion is now; undefined when nobody follows the player. */
+  spot(): CompanionSpot | undefined;
   /**
    * How to draw the companion, alpha of the way between the last two ticks;
    * undefined when nobody follows the player.
@@ -106,6 +116,7 @@ export function createCompanion(
         following.before = playerPos;
       }
     },
+    spot: () => following && { id: following.id, pos: following.follower.pos },
     state(alpha) {
       if (!following) {
         return undefined;

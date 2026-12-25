@@ -187,6 +187,8 @@ export interface RoomLocks<Enemy extends RoomEnemy> {
    * returned. Every other room opens its doors and takes its new enemies.
    */
   startOver(enemies: readonly Enemy[]): Enemy[];
+  /** Whether the enemy belongs to a room. */
+  holds(enemy: Enemy): boolean;
   /** Whether the doors of the room with this id are shut. */
   locked(roomId: string): boolean;
   /** Whether pos is inside a room whose doors are shut. */
@@ -280,6 +282,7 @@ export function createRoomLocks<Enemy extends RoomEnemy>(
       }
       return assign(spawned);
     },
+    holds: (enemy) => states.some(({ enemies: own }) => own.includes(enemy)),
     locked: (roomId) =>
       states.some(({ locked, room }) => locked && room.id === roomId),
     lockedAt: (pos) =>

@@ -211,7 +211,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | Sleep in the bed | Day becomes night, and night becomes day | works | `src/app/actors.test.ts`, `src/app/befriendPlay.test.ts` |  |
 | The fade between day and night | The night comes and goes softly in 0.4 seconds | missing: task 15 (it is sudden) | by hand |  |
 | Swing | Turns to the nearest enemy a little ahead, and never hits a villager | works | `src/app/actors.test.ts`, `src/app/fight.test.ts` |  |
-| Pet the companion | Paw at the companion gives hearts | missing: task 12 (paw swings instead) | by hand |  |
+| Pet the companion | Paw at the companion gives hearts | works | `src/app/actors.test.ts` |  |
 
 ### Hits and sparkles
 
@@ -301,7 +301,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | Winning again | Gives hearts only, and counts for a quest | works | `src/app/befriend.test.ts` |  |
 | The world waits | Everything stands still behind a mini-game, and behind the backpack too | differs (accepted). Only the fight waits, behind every screen, so nothing can hurt the critter. Villagers and wild critters walk on. A walk that began before the backpack opened goes on, and the critter can pick things up on the way. If it ends at a villager or a wild critter, no conversation or mini-game opens | by hand |  |
 | The companion follows | One befriended critter walks behind the player's | works | `src/app/companion.test.ts`, `src/rules/entity/follower.test.ts` |  |
-| The companion in a fight | Nips the nearest enemy and cheers a win | missing: task 12 | by hand |  |
+| The companion in a fight | Nips the nearest enemy and cheers a win | works. In Peaceful mode it does not cheer, which v1 does | `src/rules/combat/nip.test.ts`, `src/app/fight.test.ts`, `src/app/fightPlay.test.ts` |  |
 | The companion in the dark | A firefly lights up a dark map | missing: task 13 (it does open the way into the glow cave) | by hand |  |
 
 ## Petals, gates and rooms
@@ -336,7 +336,6 @@ The numbers in the rows above are the tasks of #145:
 
 | Task | What it adds |
 |---|---|
-| 12 | The companion's help in a fight, and petting it |
 | 13 | The companion's light |
 | 14 | The guide arrow to another map |
 | 15 | The fade between day and night |

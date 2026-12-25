@@ -4,6 +4,12 @@ import { Effects } from "../rules/combat/effects";
 import { type EnemyDef, forPreset, type Preset } from "../rules/combat/enemies";
 import { GRUB_DAMAGE } from "../rules/combat/grub";
 import { type Health, reached } from "../rules/combat/health";
+import {
+  CHEER_RADIUS,
+  cheerHop,
+  NIP_DAMAGE,
+  Nipper,
+} from "../rules/combat/nip";
 import type { Regrowth } from "../rules/combat/regrowth";
 import { SparkleShot } from "../rules/combat/sparkle";
 import { shootsSparkle, weaponDamage } from "../rules/combat/weapons";
@@ -20,6 +26,7 @@ import type { BossMarker } from "../rules/world/markers";
 import { createRoomLocks } from "../rules/world/rooms";
 import type { GameMap } from "../rules/world/tilemap";
 import { walkableArea } from "../rules/world/walls";
+import type { CompanionSpot } from "./companion";
 
 /** How long everybody holds still when a hit lands on an enemy, in seconds. */
 const HOLD_SECONDS = 0.05;
@@ -41,6 +48,12 @@ const NAP_SECONDS = 1.5;
 
 /** How many petals each touch of a boss or of what it throws takes, as in v1. */
 const BOSS_DAMAGE = GRUB_DAMAGE;
+
+/**
+ * Where the hearts and the sparkles of the companion start, from its feet: just
+ * over its head. On the floor plan, up is towards a smaller y.
+ */
+const OVER_COMPANION = new Vec(0, -1);
 
 /** Something that a defeated enemy left on the ground. */
 export interface GroundDrop {
@@ -90,6 +103,12 @@ export interface FightOptions {
   /** Hears the id of each boss once, when it is fed and becomes a friend. */
   readonly onBossBefriended?: (bossId: string) => void;
   /**
+   * Where the critter's companion is, asked on every tick; undefined when it has
+   * none. Without it, nobody helps in the fight. It is not asked before the first
+   * tick.
+   */
+  readonly companion?: () => CompanionSpot | undefined;
+  /**
    * The critter wakes from its nap with all its petals and should be placed on
    * wakePoint: the middle of the checkpoint that its feet touched last on this
    * map, or the entrance when they have touched none.
@@ -120,6 +139,10 @@ export interface Fight {
    * critter's a friend. Does nothing and returns false when there is none.
    */
   feed(): boolean;
+  /** Lets hearts rise over the companion; does nothing without one. */
+  petCompanion(): void;
+  /** How high the companion hops now, in world units; 0 unless it cheers. */
+  readonly companionHop: number;
   /** What defeated enemies left and nobody has taken, in the order it fell. */
   readonly drops: readonly GroundDrop[];
   /** Takes the drop off the ground. */
@@ -159,7 +182,15 @@ export interface Fight {
   /**
    * Runs one tick. Call it after the critter's own update: the enemies and the
    * bosses step towards where it stands now, the swing hits, what hurts takes
-   * petals, the sparkles fly on, and then the doors of the rooms shut or open.
+   * petals, the sparkles fly on, the companion nips, and then the doors of the
+   * rooms shut or open.
+   *
+   * The companion nips the nearest enemy near it for NIP_DAMAGE, as Nipper has it,
+   * but no boss and no sleeping enemy, and not while the critter naps. As in v1, a
+   * nip holds nobody still, and an enemy that it defeats leaves nothing. The
+   * companion cheers when a boss is befriended, a room is cleared, or the last
+   * enemy near the critter is defeated that belongs to no room. In Peaceful mode it
+   * does neither.
    *
    * When the last petal is gone, the critter naps: nothing can hurt it, and the
    * sparkles and its swing are over. When it wakes, every room that is not cleared
@@ -209,6 +240,7 @@ export function createFight(
     onDoorsMoved,
     friends = new Set(),
     onBossBefriended,
+    companion,
     onWake,
   }: FightOptions,
 ): Fight {
@@ -230,6 +262,13 @@ export function createFight(
   let wakePoint = entrance;
   /** When the nap began; undefined while the critter is awake. */
   let napSince: number | undefined;
+  const nipper = new Nipper(clock.now);
+  /** The id of the companion on the last tick. */
+  let helper: number | undefined;
+  /** The last cheer, with the id of the companion that cheered. */
+  let cheered: { readonly id: number; readonly at: number } | undefined;
+  /** The enemies that were defeated on this tick. */
+  let beaten: Enemy[] = [];
 
   function spawnEnemies(): Enemy[] {
     const spawned: Enemy[] = [];
@@ -293,17 +332,32 @@ export function createFight(
   }
 
   /**
-   * Hits the enemy for damage, with all that a landed hit and a defeat bring.
+   * Hits the enemy for damage, with the pop of the hit and the poof of a defeat.
    * Returns false when the enemy cannot be hit now.
    */
-  function land(enemy: Enemy, damage: number): boolean {
+  function hurtEnemy(enemy: Enemy, damage: number): boolean {
     if (!enemy.hit(damage)) {
       return false;
     }
-    holdFor = HOLD_SECONDS;
     effects.add("pop", centreOf(enemy.hurtBox()));
     if (enemy.defeated()) {
+      beaten.push(enemy);
       effects.add("poof", centreOf(enemy.box()));
+    }
+    return true;
+  }
+
+  /**
+   * Lands a hit of the critter on the enemy, which holds everybody still and makes
+   * a defeated enemy leave its drops. Returns false when the enemy cannot be hit
+   * now.
+   */
+  function land(enemy: Enemy, damage: number): boolean {
+    if (!hurtEnemy(enemy, damage)) {
+      return false;
+    }
+    holdFor = HOLD_SECONDS;
+    if (enemy.defeated()) {
       for (const itemId of rollDrops(enemy.def.drops, rng)) {
         drops.push({ itemId, pos: enemy.pos });
       }
@@ -340,6 +394,54 @@ export function createFight(
     flights = flights.filter(({ shot }) => !shot.done);
   }
 
+  /** Lets the companion, if any, nip the enemy whose turn it is. */
+  function nip() {
+    const spot = companion?.();
+    if (spot?.id !== helper) {
+      nipper.reset();
+      helper = spot?.id;
+    }
+    if (!spot) {
+      return;
+    }
+    const awake = enemies.filter(
+      (enemy) => !enemy.defeated() && !enemy.asleep(),
+    );
+    const middles = awake.map((enemy) => centreOf(enemy.hurtBox()));
+    const picked = nipper.step(spot.pos, middles);
+    if (picked !== undefined) {
+      hurtEnemy(awake[picked], NIP_DAMAGE);
+    }
+  }
+
+  /**
+   * Lets the companion, if any, cheer a win. Not in Peaceful mode, where v1's
+   * companion does.
+   */
+  function cheer() {
+    const spot = companion?.();
+    if (spot && !peaceful) {
+      effects.add("sparkle", spot.pos.add(OVER_COMPANION));
+      cheered = { id: spot.id, at: clock.now() };
+    }
+  }
+
+  /**
+   * Cheers when an enemy near the critter that belongs to no room was defeated on
+   * this tick and no other is left near it. The enemies of a room are cheered when
+   * that is cleared.
+   */
+  function cheerInTheOpen() {
+    const near = (enemy: Enemy) =>
+      centreOf(enemy.hurtBox()).sub(player.pos).len() <= CHEER_RADIUS;
+    if (
+      beaten.some((enemy) => !rooms.holds(enemy) && near(enemy)) &&
+      !enemies.some((enemy) => !enemy.defeated() && near(enemy))
+    ) {
+      cheer();
+    }
+  }
+
   /** Lets each hazard that touches the critter take damage petals. */
   function hurtCritter(hazards: readonly Rect[], damage: number) {
     const body = player.hurtBox();
@@ -370,6 +472,8 @@ export function createFight(
     enemies = rooms.startOver(spawnEnemies());
     bosses = spawnBosses();
     effects.reset();
+    nipper.reset();
+    cheered = undefined;
     health.wake();
     onWake(wakePoint);
   }
@@ -394,7 +498,10 @@ export function createFight(
     if (doorsMoved) {
       onDoorsMoved?.();
     }
-    cleared.forEach((roomId) => onRoomCleared?.(roomId));
+    for (const roomId of cleared) {
+      onRoomCleared?.(roomId);
+      cheer();
+    }
   }
 
   function fighting(): boolean {
@@ -440,8 +547,20 @@ export function createFight(
       const middle = centreOf(boss.hurtBox());
       effects.add("hearts", middle);
       effects.add("sparkle", middle);
+      cheer();
       onBossBefriended?.(bossId);
       return true;
+    },
+    petCompanion() {
+      const spot = companion?.();
+      if (spot) {
+        effects.add("hearts", spot.pos.add(OVER_COMPANION));
+      }
+    },
+    get companionHop() {
+      return cheered && cheered.id === companion?.()?.id
+        ? cheerHop(clock.now() - cheered.at)
+        : 0;
     },
     get drops() {
       return drops;
@@ -489,6 +608,7 @@ export function createFight(
         return;
       }
       clock.advance(dtSeconds);
+      beaten = [];
       for (const enemy of enemies) {
         enemy.update(player.pos, area);
         if (swing) {
@@ -515,7 +635,9 @@ export function createFight(
         nap();
       } else {
         flySparkles(dtSeconds);
+        nip();
       }
+      cheerInTheOpen();
       updateRooms();
       regrowth.update(dtSeconds, fighting());
     },

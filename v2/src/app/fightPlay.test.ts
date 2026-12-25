@@ -24,6 +24,7 @@ import {
 import { parseMap } from "../rules/world/tilemap";
 import { standingWalls } from "../rules/world/walls";
 import { createActors } from "./actors";
+import type { CompanionSpot } from "./companion";
 import { createFight } from "./fight";
 import { loadItemCatalog } from "./itemCatalog";
 import { createLiveSettings } from "./liveSettings";
@@ -71,7 +72,12 @@ const fightOf = (session: Session, rewards = bossRewards) =>
   });
 
 /** The fox at a spot of a shipped map. */
-async function play(mapName: string, start: Vec, session = newSession()) {
+async function play(
+  mapName: string,
+  start: Vec,
+  session = newSession(),
+  companion?: () => CompanionSpot,
+) {
   const map = parseMap((await loader.loadMap(mapName)).map);
   const fight = fightOf(session);
   // A roll that no drop of a slime hits.
@@ -80,6 +86,7 @@ async function play(mapName: string, start: Vec, session = newSession()) {
     start,
     items: sessionItems(session, mapName),
     fight: fight.needs,
+    companion,
   });
 
   /** Runs one tick in the order of the game loop. */
@@ -118,6 +125,25 @@ it("defeating the three slimes of the meadow moves Slimes in the Berry Patch on 
   expect(quest()).toMatchObject({ step: 0, count: 2 });
   defeatASlime();
   expect(quest()).toMatchObject({ step: 1, status: "active" });
+});
+
+it("a slime that the companion defeats counts for Slimes in the Berry Patch", async () => {
+  const session = newSession();
+  session.startQuest("slimes_in_the_berry_patch");
+  // The fox stands far from the slimes, and the companion right beside one.
+  const { tick } = await play("meadow", new Vec(19.5, 11), session, () => ({
+    id: 1,
+    pos: new Vec(19.5, 3),
+  }));
+  const quest = () =>
+    session.questEntries().find(({ quest: { id } }) => id.startsWith("slimes"));
+
+  for (let ticks = 0; ticks < 180; ticks++) {
+    tick();
+  }
+  expect(quest()).toMatchObject({ step: 0, count: 0 });
+  tick();
+  expect(quest()).toMatchObject({ step: 0, count: 1 });
 });
 
 it("clearing the slime room of the glow cave moves on a quest to clear it", async () => {

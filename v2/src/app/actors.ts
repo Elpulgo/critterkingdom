@@ -1,5 +1,5 @@
 import type { ActionName } from "../rules/anim/animator";
-import { aim } from "../rules/combat/aim";
+import { aim, inAimCone } from "../rules/combat/aim";
 import type { Phase } from "../rules/combat/behaviour";
 import { type Drop, HEART } from "../rules/combat/drops";
 import type { Cloud, Particle } from "../rules/combat/effects";
@@ -28,6 +28,7 @@ import { standingCell, standNear } from "../rules/world/route";
 import { onGround, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
 import { canStand, walkableArea } from "../rules/world/walls";
+import type { CompanionSpot } from "./companion";
 import {
   type BossStars,
   createFight,
@@ -145,8 +146,9 @@ export interface Actors {
    * whichever is nearer, or else feeds the nearest hungry boss in reach, whichever
    * way the critter faces, or else acts on the puzzle piece in front, or else
    * reports the wall slot in front, or else sleeps in the bed in reach, or else
-   * swings the weapon in use, at an enemy or a fighting boss just ahead if there is
-   * one. A villager wins over a nearer item, but not over a wild critter that is
+   * pets the companion in front, unless an enemy or a fighting boss is just ahead,
+   * or else swings the weapon in use, at that enemy or boss if there is one. A
+   * villager wins over a nearer item, but not over a wild critter that is
    * nearer than both. A critter that carries a pot throws it, whatever is in front,
    * and the demo walk and a napping critter hear no paw, so they never have one.
    */
@@ -205,6 +207,8 @@ export interface Actors {
   action(): CritterAction | undefined;
   /** The swing under way; undefined without one, and while the critter naps. */
   readonly swing: SwingState | undefined;
+  /** How high the companion hops now, in world units; 0 unless it cheers. */
+  readonly companionHop: number;
   /** What enemies dropped and nobody has picked up, in the order it fell. */
   readonly drops: readonly GroundDrop[];
   /** The middle of every sparkle in flight, on the floor plan. */
@@ -339,6 +343,12 @@ export interface ActorsOptions {
   /** Without it, neither paw nor a tap reaches a wild critter. */
   readonly wild?: ActorWild;
   /**
+   * Where the critter's companion is, which helps in the fight and which paw pets.
+   * It is asked on every tick, but not before the first. Without it, or without a
+   * fight, neither happens.
+   */
+  readonly companion?: () => CompanionSpot | undefined;
+  /**
    * Called when paw reaches a bed, with nobody and nothing else in front of the
    * critter and no hungry boss in reach. Without it, paw swings at a bed.
    */
@@ -401,6 +411,7 @@ export function createActors(
     fight: fightNeeds,
     onWake,
     wild,
+    companion,
     onSleep,
     pieces,
   }: ActorsOptions = {},
@@ -667,6 +678,7 @@ export function createActors(
       entrance: start,
       rng,
       onDoorsMoved: replanWalk,
+      companion,
       onWake: wakeUp,
     });
   /** How far the thrown pot had flown a tick ago. */
@@ -753,6 +765,31 @@ export function createActors(
     return inFront(points) !== undefined;
   }
 
+  /** The middle of everybody that a swing can go for. */
+  function swingTargets(): Vec[] {
+    const bosses = fight?.bosses.filter(isFighting) ?? [];
+    return [...undefeated(), ...bosses].map((target) =>
+      centreOf(target.hurtBox()),
+    );
+  }
+
+  /**
+   * Whether paw pets the companion. That stands a step behind on the critter's
+   * trail, so it is in front whenever the critter turns back; with an enemy or a
+   * fighting boss ahead, paw must still swing then.
+   */
+  function companionToPet(): boolean {
+    const spot = fight && companion?.();
+    const origin = player.swingOrigin();
+    return (
+      spot !== undefined &&
+      inFront([{ target: spot }]) !== undefined &&
+      !swingTargets().some((middle) =>
+        inAimCone(origin, dir(player.facing), middle),
+      )
+    );
+  }
+
   /**
    * Swings the weapon in use at the undefeated enemy or fighting boss just ahead,
    * or straight ahead.
@@ -763,10 +800,9 @@ export function createActors(
       player.swing(NOWHERE);
       return;
     }
-    const middles = [...undefeated(), ...fight.bosses.filter(isFighting)].map(
-      (target) => centreOf(target.hurtBox()),
+    fight.startSwing(
+      aim(player.swingOrigin(), dir(player.facing), swingTargets()),
     );
-    fight.startSwing(aim(player.swingOrigin(), dir(player.facing), middles));
   }
 
   /**
@@ -810,8 +846,9 @@ export function createActors(
 
   /**
    * Lets the critter walk, throw its pot, talk, meet a wild critter, pick up an
-   * item, feed a boss, act on a puzzle piece, use a wall slot, sleep or swing as the
-   * player asks for, and returns the villager that it starts to talk to.
+   * item, feed a boss, act on a puzzle piece, use a wall slot, sleep, pet its
+   * companion or swing as the player asks for, and returns the villager that it
+   * starts to talk to.
    */
   function obey(commands: Commands): TapTarget | undefined {
     const throws = commands.paw && board.throwPot(player.pos, player.facing);
@@ -861,6 +898,8 @@ export function createActors(
       onWallSlot?.(slot.objectId);
     } else if (onSleep && bedInReach()) {
       onSleep();
+    } else if (companionToPet()) {
+      fight?.petCompanion();
     } else {
       swing();
     }
@@ -1066,6 +1105,9 @@ export function createActors(
             progress: player.swingProgress(),
           }
         : undefined;
+    },
+    get companionHop() {
+      return fight?.companionHop ?? 0;
     },
     get drops() {
       return fight?.drops ?? [];

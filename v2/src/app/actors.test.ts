@@ -2071,3 +2071,109 @@ it.each([
     }
   },
 );
+
+// The fox stands at (6, 3.5) and faces down, with its companion before it.
+it.each([
+  {
+    name: "pets the companion in front",
+    acted: { hearts: 3, talkedTo: [], berries: 0, met: [], slept: 0 },
+  },
+  {
+    name: "pets the companion in front in Peaceful mode",
+    peaceful: true,
+    acted: { hearts: 3, talkedTo: [], berries: 0, met: [], slept: 0 },
+  },
+  {
+    name: "swings when the companion is behind the fox",
+    at: new Vec(6, 2.75),
+    acted: { swung: true },
+  },
+  {
+    name: "swings at an enemy behind the companion",
+    others: [enemyAt(6, 5)],
+    acted: { swung: true },
+  },
+  {
+    name: "swings at a sleeping enemy behind the companion",
+    peaceful: true,
+    others: [enemyAt(6, 5)],
+    acted: { swung: true },
+  },
+  {
+    name: "swings at a fighting boss behind the companion",
+    others: [bossAt(6, 5.5)],
+    acted: { swung: true },
+  },
+  {
+    name: "talks to a villager behind the companion",
+    others: [owl],
+    acted: { talkedTo: ["mayor_owl"] },
+  },
+  {
+    name: "picks up an item behind the companion",
+    others: [itemAt(6, 4.75)],
+    acted: { berries: 1 },
+  },
+  {
+    name: "meets a wild critter behind the companion",
+    critters: [{ id: 7, pos: new Vec(6, 4.75) }],
+    acted: { met: [7] },
+  },
+  {
+    name: "sleeps in the bed behind the companion",
+    props: [bedAt(5.5, 4.5)],
+    acted: { slept: 1 },
+  },
+])(
+  "on paw $name",
+  ({
+    at = new Vec(6, 4.25),
+    peaceful = false,
+    others = [],
+    critters = [],
+    props = [],
+    acted,
+  }) => {
+    const { fight } = newFight();
+    const { session, items } = newSession();
+    const { met, wild } = wildAt(...critters);
+    let slept = 0;
+    const map = field([spawnAt(6, 3.5), ...others], 0, props);
+    const actors = createActors(map, NO_DROP, {
+      fight: { ...fight, peaceful },
+      items,
+      wild,
+      companion: () => ({ id: 1, pos: at }),
+      onSleep() {
+        slept++;
+      },
+    });
+
+    const talkedTo = run(actors, 1, PAW);
+
+    const nothing = { hearts: 0, talkedTo: [], berries: 0, met: [], slept: 0 };
+    expect({
+      hearts: actors.particles.filter(({ kind }) => kind === "heart").length,
+      talkedTo,
+      berries: session.itemCount("berry"),
+      met,
+      slept,
+      swung: actors.player.swinging(),
+    }).toEqual({ ...nothing, swung: false, ...acted });
+  },
+);
+
+it("raises the hearts of a petted companion from just over its head", () => {
+  const { fight } = newFight();
+  const actors = createActors(field([spawnAt(6, 3.5)]), NO_DROP, {
+    fight,
+    companion: () => ({ id: 1, pos: new Vec(6, 4.25) }),
+  });
+
+  run(actors, 1, PAW);
+
+  // One unit above its feet, side by side, and a tick on their way.
+  expect(actors.particles.map(({ pos }) => pos)).toEqual(
+    [5.625, 6, 6.375].map((x) => ({ x, y: expect.closeTo(3.25, 1) })),
+  );
+});

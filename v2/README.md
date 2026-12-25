@@ -323,7 +323,9 @@ of the critter. Only a hungry boss may also be beside or behind it:
 5. It uses the [puzzle piece](#puzzle-pieces), such as a [pot](#pots).
 6. It opens the [sticker picker](#the-sticker-picker) for a wall slot.
 7. It [sleeps in a bed](#day-and-night).
-8. It [swings](#swinging) the weapon in use.
+8. It [pets the companion](#the-companion), but not with an enemy or a fighting boss
+   just ahead, also behind the companion: then it swings.
+9. It [swings](#swinging) the weapon in use.
 
 **Backpack** opens the [backpack](#the-backpack). With [`?debug`](#settings-in-the-url)
 the debug overlay counts the presses of both.
@@ -978,12 +980,32 @@ for the next start of the game. It works as in v1:
 
 What an enemy or a boss has in the air, such as the spores of a mushroom, is gone at once.
 
+[The companion](#help-from-the-companion) neither nips nor cheers. In v1 it still cheers.
+
 Turned off, the sleeping enemies wake up, and wind up before they attack. A hungry boss
 stays hungry until the critter naps or comes back to the map.
 
+### Help from the companion
+
+[The companion](#the-companion) helps a little in every fight, as in v1:
+
+- **It nips** the nearest enemy within 2.5 units of it, which takes one hit point. The
+  first nip comes when an enemy has been that near for 3 seconds, and then one every 3
+  seconds for as long as one is. The wait starts over when no enemy is near, after a
+  [nap](#the-nap) and with another companion. A nip shows the pop of a hit, but nobody
+  holds still for it, and an enemy that it defeats leaves nothing. That enemy still counts
+  for a [quest](#quests). The companion never nips a boss.
+- **It cheers** with a hop of a second and sparkles over its head when a
+  [room](#rooms-that-lock) is cleared and when a boss becomes a friend. Elsewhere it cheers
+  when an enemy within 5 units of the player's critter is defeated and no other enemy is
+  left that near.
+
+Nothing can hurt the companion. While the critter naps it does not nip, and in [Peaceful
+mode](#peaceful-mode) it does neither. The numbers are constants at the top of
+[`nip.ts`](src/rules/combat/nip.ts).
+
 ### What fights do not have yet
 
-- **Help from the companion**. In v1 it nips enemies and cheers a win.
 - **Friends in the save**. A boss that is a friend [fights again](#feeding-a-boss) after
   the game was closed.
 - **Sounds** (#143)
@@ -992,7 +1014,7 @@ stays hungry until the critter naps or comes back to the map.
 
 | Where                                                                    | What it does                                                                                                                                                                      |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`src/app/fight.ts`](src/app/fight.ts)                                   | The fight on one map: its enemies and bosses, who hits whom, feeding a boss, the drops, the sparkles, the nap and the wake point                                                  |
+| [`src/app/fight.ts`](src/app/fight.ts)                                   | The fight on one map: its enemies and bosses, who hits whom, feeding a boss, the drops, the sparkles, the companion's help, the nap and the wake point                            |
 | [`src/app/sessionFight.ts`](src/app/sessionFight.ts)                     | What lasts from map to map: the petals, the game time, the weapon in use, the defeats and cleared rooms that count for quests, and the bosses that are friends and what they give |
 | [`src/app/actors.ts`](src/app/actors.ts)                                 | Lets the critter swing with paw and at a tapped enemy, feed a boss, pick up the drops, and wake up                                                                                |
 | [`src/app/enemyModels.ts`](src/app/enemyModels.ts)                       | Makes and moves the 3D models of the enemies                                                                                                                                      |
@@ -1018,6 +1040,7 @@ These are in [`src/rules/combat/`](src/rules/combat):
 | `bossScript.ts`, `spit.ts`                                         | What a script says on every tick, and how what a boss throws flies                         |
 | `boxes.ts`, `aim.ts`                                               | What a swing and a body cover, and where a swing goes                                      |
 | `weapons.ts`, `sparkle.ts`                                         | The damage of each weapon, and the sparkle of the wand                                     |
+| `nip.ts`                                                           | When the companion nips and whom, and the hop of its cheer                                 |
 | `health.ts`, `regrowth.ts`                                         | The petals, and how they grow back                                                         |
 | `drops.ts`                                                         | What enemies and pots leave                                                                |
 | `effects.ts`, `look.ts`                                            | Where the particles of each effect are, and how the look of an enemy and of a boss changes |
@@ -1222,8 +1245,13 @@ It starts at that critter's feet when it is chosen, on every new map and after a
 [nap](#the-nap). The choice is [saved](#saves), and one from [v1](#saves-from-v1) is kept.
 
 Villagers can have lines for a companion, as Pip Mouse has for the
-[firefly](#playing-scared-little-mouse). Paw and a tap do nothing with it, so it cannot be
-petted. It does not light up a [dark map](#dark-maps) or help in a [fight](#fights) yet.
+[firefly](#playing-scared-little-mouse). It also [helps in a
+fight](#help-from-the-companion). It does not light up a [dark map](#dark-maps) yet.
+
+**Paw pets it** when the critter faces it: three hearts rise from over its head. That comes
+last in [what paw does](#controls), just before a swing, and also works in [Peaceful
+mode](#peaceful-mode). A tap does nothing with the companion, and petting makes no sound
+yet (#143).
 
 ### The Sticker Book
 
@@ -1985,18 +2013,19 @@ These parts of v1 are left out for now:
 [`effects.ts`](src/render/world/effects.ts) draws the images of `sprites/effects/` and the
 heart of `sprites/emotes/` for what [`actors.ts`](src/app/actors.ts) says is going on:
 
-| What                              | Its image                                                                                        | Size in world pixels    |
-| --------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------- |
-| A swing                           | `swoosh_arc`, level, turned along the swing, and fading                                          | 32                      |
-| A hit, and something picked up    | `hit_spark` for each particle                                                                    | 5, and 6                |
-| A defeated enemy                  | `poof_cloud`, with `flower_burst` and `heart` flying outward                                     | 24, with 10 and 8       |
-| A heart picked up                 | `heart` for each particle                                                                        | 8                       |
-| A mushroom's spore                | `spore_cloud`                                                                                    | 10, as wide as it hurts |
-| What a [boss](#the-bosses) throws | `poof_cloud`, tinted: glow-blobs yellow, pinecones brown, bubbles light blue, honey-blobs orange | 14, as wide as it hurts |
-| A boss that is fed                | `heart` and `hit_spark` for each particle                                                        | 8, and 6                |
-| The Sparkle Wand's sparkle        | `hit_spark`                                                                                      | 16, which is one tile   |
+| What                                                | Its image                                                                                        | Size in world pixels    |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------- |
+| A swing                                             | `swoosh_arc`, level, turned along the swing, and fading                                          | 32                      |
+| A hit, something picked up, and a companion's cheer | `hit_spark` for each particle                                                                    | 5, 6 and 6              |
+| A defeated enemy                                    | `poof_cloud`, with `flower_burst` and `heart` flying outward                                     | 24, with 10 and 8       |
+| A heart picked up, and a companion that is petted   | `heart` for each particle                                                                        | 8                       |
+| A mushroom's spore                                  | `spore_cloud`                                                                                    | 10, as wide as it hurts |
+| What a [boss](#the-bosses) throws                   | `poof_cloud`, tinted: glow-blobs yellow, pinecones brown, bubbles light blue, honey-blobs orange | 14, as wide as it hurts |
+| A boss that is fed                                  | `heart` and `hit_spark` for each particle                                                        | 8, and 6                |
+| The Sparkle Wand's sparkle                          | `hit_spark`                                                                                      | 16, which is one tile   |
 
-They are half a unit above the ground, in the middle of a body, and are drawn over a body
+They are half a unit above the ground, in the middle of a body, and those of a companion
+half a unit farther back, so that they show over its head. All are drawn over a body
 that is up to about a unit in front of them. What a boss throws is drawn over the boss too,
 because it starts in the middle of it. Nothing tints the screen and the camera does
 not move on a hit.
