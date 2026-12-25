@@ -27,8 +27,11 @@ compiled to WebAssembly and played in the browser on a tablet or laptop. No
 accounts, no ads, no purchases, no chat with strangers.
 
 [v2](../v2/README.md) is the 3D rebuild of the game, in TypeScript with
-three.js and for the browser only. It grows beside v1 in `v2/`, and
-[section 9](#9-decision-log) says why.
+three.js and for the browser only. It lives beside v1 in `v2/`. It has every
+map, quest, villager, enemy, boss and wild critter of v1, but no sound yet
+(#143). [V2-PARITY.md](V2-PARITY.md) compares the two, row by row, and still has
+to be checked by playing both on a tablet. [Section 9](#9-decision-log) says why
+v2 was made and when it replaces v1.
 
 ## 1. Vision
 
@@ -1257,6 +1260,7 @@ a legitimate shortcut.
 | 2026-12-22 | v2: a 3D rebuild in TypeScript with three.js, for the browser only, in [`v2/`](../v2/README.md) beside v1 | Staying on Go and Ebitengine | Section 4.1's reasons no longer apply. It chose Ebitengine as a 2D game library, and v2 is a 3D game. It also chose one language and one codebase for web and desktop, and v2 is for the browser only: an app to install on tablets (a PWA), with no native desktop or `ebitenmobile` builds. How v2 differs: TypeScript compiled to plain JavaScript, with no Go and no WASM; plain files with a hash in their names instead of v1's single `assets.pack`; and a UI in HTML and CSS. The approach is a 2.5D world first, with v2 growing next to v1, which stays playable until v2 can replace it (#120) |
 | 2026-12-23 | "Go" after the v2 slice: the rest of the game is ported to v2, and v1 is frozen for new features and only gets bug fixes | "No-go"; a change of course | Decided on the look of the slice, before its numbers were measured. The freeze keeps the two games from drifting apart. See [V2-SLICE.md](V2-SLICE.md#the-decision) |
 | 2026-12-23 | v2's characters are 3D models, built from primitives in code | Flat sprites; models made in Blender | 3D was confirmed on 2026-12-22 (#133), and building the models in code was chosen after comparing the fox on the tablet. They get the same look as the props and are built with the same tools, with no Blender, no export and no texture to convert. See [ART-DIRECTION.md](ART-DIRECTION.md#the-decision) |
+| 2026-12-24 | v2 moves to the main URL once three things are done: [the checklist](V2-PARITY.md) is ticked on the tablet, v2 has sound (#143), and v2 has run at `/v2/` on the real site. v1 is then kept, frozen, at `/v1/` on the same origin | Replacing v1 as soon as the code of v2 is done; taking v1 away; keeping v2 at `/v2/` | The checklist was written without playing, so a playthrough has to confirm it first. v1 stays on the same origin because saves are per origin: from another one, a child's games would be gone. The switch is not made yet and is its own work item. It must handle the base paths of both games, the handover from v1's service worker at the site root, a redirect from `/v2/`, and a check by hand of the saves in an app installed on an iPad |
 
 ## Appendix A: data format sketches
 
