@@ -448,6 +448,7 @@ it("fades from day to night in 0.4 seconds, and back from the middle without a j
   run(12);
   const halfway = readLook(scene);
   expect(halfway.sun.intensity).toBeCloseTo(1.7, 9);
+  expect(halfway.ambient.intensity).toBeCloseTo(1.35, 9);
   for (const shade of [
     (look: typeof day) => look.sun.color,
     (look: typeof day) => look.ambient.skyColor,

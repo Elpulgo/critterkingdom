@@ -1363,8 +1363,8 @@ describe("the companion in a fight", () => {
     spot = { ...spot, id: 2 };
     expect(fight.companionHop).toBe(0);
     spot = { ...spot, id: 1 };
-    run(30);
-    expect(fight.companionHop).toBeCloseTo(0, 9);
+    run(45);
+    expect(fight.companionHop).toBe(0);
   });
 
   it("does not cheer when an enemy is defeated far from the critter", () => {

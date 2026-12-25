@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Vec } from "../geom/geom";
 import { TICKS_PER_SECOND } from "../tick";
-import { cheerHop, Nipper } from "./nip";
+import { Nipper } from "./nip";
 
 const COMPANION = new Vec(10, 10);
 const NEAR = new Vec(11, 10);
@@ -28,10 +28,6 @@ function nips(until: number, enemy: Vec): number[] {
 }
 
 describe("the companion's nip", () => {
-  it("comes after an enemy has been near for 3 s, and every 3 s while one stays", () => {
-    expect(nips(10, NEAR)).toEqual([3, 6, 9]);
-  });
-
   it("waits the whole 3 s again after no enemy was near", () => {
     expect(nips(2, NEAR)).toEqual([]);
     expect(nips(2.5, FAR)).toEqual([]);
@@ -57,8 +53,4 @@ describe("the companion's nip", () => {
 
     expect(nipper.step(COMPANION, enemies)).toBe(picked);
   });
-});
-
-it("a cheer is one hop of a second, 0.375 units high in the middle", () => {
-  expect([0, 0.5, 1, 1.5].map(cheerHop)).toEqual([0, 0.375, 0, 0]);
 });

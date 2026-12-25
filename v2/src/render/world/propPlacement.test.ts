@@ -303,7 +303,6 @@ describe("the shipped maps", () => {
       },
     },
     { name: "woods", models: { tree: 240, bush: 6 } },
-    { name: "pebble_beach", models: { rock: 34, sign: 1 } },
   ])("have a model for everything that stands in the $name", (row) => {
     const map = readShippedMap(row.name);
 

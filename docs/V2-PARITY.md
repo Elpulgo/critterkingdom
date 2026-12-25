@@ -231,7 +231,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | Put up a sticker | Paw at a place on the wall opens the sticker picker | works. The sticker lies on top of the raised wall | `src/app/decorate.test.ts`, `tools/content/shippedMaps.test.ts`, `src/ui/stickerPickerView.test.ts` |  |
 | The empty place on the wall | A faint dashed square shows where a sticker can go | works | `src/render/world/wallStickers.test.ts`, `tools/content/shippedMaps.test.ts` |  |
 | Sleep in the bed | Day becomes night, and night becomes day | works | `src/app/actors.test.ts`, `src/app/befriendPlay.test.ts` |  |
-| The fade between day and night | The night comes and goes softly in 0.4 seconds | works | `src/render/world/biomes.test.ts`, `src/render/world/mapScene.test.ts` |  |
+| The fade between day and night | The night comes and goes softly in 0.4 seconds | works | `src/render/world/mapScene.test.ts` |  |
 | Swing | Turns to the nearest enemy a little ahead, and never hits a villager | works | `src/app/actors.test.ts`, `src/app/fight.test.ts` |  |
 | Pet the companion | Paw at the companion gives hearts | works | `src/app/actors.test.ts` |  |
 

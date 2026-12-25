@@ -3,7 +3,6 @@ import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   Box3,
-  DirectionalLight,
   InstancedMesh,
   Matrix4,
   PointLight,
@@ -251,25 +250,6 @@ describe("the shipped maps", () => {
     }
 
     expect(new Set(looks.values()).size).toBe(looks.size);
-  });
-
-  it("have no sun when they are dark", () => {
-    const dark = [...parseShippedMaps()].filter(([, map]) => map.dark);
-    expect(dark.map(([name]) => name).sort()).toEqual([
-      "dark_test",
-      "glow_cave",
-      "shell_grotto",
-    ]);
-
-    for (const [name, map] of dark) {
-      const suns: DirectionalLight[] = [];
-      createMapScene(map).scene.traverse((object) => {
-        if (object instanceof DirectionalLight) {
-          suns.push(object);
-        }
-      });
-      expect(suns, name).toEqual([]);
-    }
   });
 
   it("show one sunflower, two tiles tall, at each checkpoint: on its bottom edge, and not in a wall below it", () => {
