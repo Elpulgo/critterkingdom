@@ -65,6 +65,10 @@ export interface Stage {
   readonly pieceView: PieceView;
   /** Shows the map by day or by night, as MapScene has it; it starts by day. */
   readonly setTimeOfDay: MapScene["setTimeOfDay"];
+  /** Changes the map softly between day and night, as MapScene has it. */
+  readonly fadeToTimeOfDay: MapScene["fadeToTimeOfDay"];
+  /** Moves that change on, as MapScene has it. */
+  readonly updateFade: MapScene["updateFade"];
   /** Turns the lights of a dark map on and off, as MapScene has it. */
   readonly setLights: MapScene["setLights"];
   /** Shows exactly the pots that stand, as MapScene has it. */
@@ -132,6 +136,7 @@ export async function loadStage(
   const pieceView = createPieceView(map);
   const mapScene = createMapScene(map);
   const { scene, unknown, setTimeOfDay, setLights } = mapScene;
+  const { fadeToTimeOfDay, updateFade } = mapScene;
   const { showPots, showPotsInAir, setQuestProps } = mapScene;
   models.forEach(({ object }) => scene.add(object));
   scene.add(
@@ -163,6 +168,8 @@ export async function loadStage(
     companionModels,
     pieceView,
     setTimeOfDay,
+    fadeToTimeOfDay,
+    updateFade,
     setLights,
     showPots,
     showPotsInAir,

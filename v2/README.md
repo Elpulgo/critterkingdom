@@ -1321,8 +1321,11 @@ the critter sleeps, day turns into night, and night into day. Paw only reaches t
 there is nothing in front of the critter that it [goes to first](#controls). To try it, open
 `?map=house`. A tap on the bed only walks the critter there.
 
-The house looks the same by day and by night, so the change shows once the critter is
-outside. It is as sudden as that: there is no fade yet.
+On a map under the sky, a sleep would move the light, the fog and the sky softly from one
+look to the other, in 0.4 seconds of game time. But the only bed is in the house, which
+looks the same by day and by night, so no map of the game shows this fade: the change shows
+once the critter is outside. What goes by the time of day changes at once, without waiting
+for the fade.
 
 One time of day holds for the whole game. These go by it:
 
@@ -1341,17 +1344,17 @@ the way. Maps with the biome `house` and maps with `dark` set, such as the glow 
 the same day and night, because no sky shines in there. A firefly companion gives light
 only on [dark maps](#dark-maps), as in v1. Lanterns are not there yet.
 
-| Where                                                          | What it does                                                                |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| [`src/app/dayNight.ts`](src/app/dayNight.ts)                   | Holds the time of day: `now()` gives it, and `sleep()` changes it           |
-| [`src/app/actors.ts`](src/app/actors.ts)                       | Calls `onSleep` when paw reaches a bed, which is any prop of the kind `bed` |
-| [`src/render/world/biomes.ts`](src/render/world/biomes.ts)     | `nightLook` turns the look of a biome into that of the night                |
-| [`src/render/world/mapScene.ts`](src/render/world/mapScene.ts) | `setTimeOfDay` shows the map by day or by night                             |
+| Where                                                          | What it does                                                                                            |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| [`src/app/dayNight.ts`](src/app/dayNight.ts)                   | Holds the time of day: `now()` gives it, and `sleep()` changes it                                       |
+| [`src/app/actors.ts`](src/app/actors.ts)                       | Calls `onSleep` when paw reaches a bed, which is any prop of the kind `bed`                             |
+| [`src/render/world/biomes.ts`](src/render/world/biomes.ts)     | `nightLook` turns the look of a biome into that of the night, and `fadeLook` gives the looks in between |
+| [`src/render/world/mapScene.ts`](src/render/world/mapScene.ts) | `setTimeOfDay` shows the map by day or by night at once, `fadeToTimeOfDay` softly                       |
 
 `main.ts` makes one `dayNight` and passes its `now` to the session, the talker and the
-wildlife of every map. Give the same `now` to whatever else depends on the time of day. On a
-sleep and on every arrival, `main.ts` also calls `setTimeOfDay` on the
-[stage](src/app/stage.ts).
+wildlife of every map. Give the same `now` to whatever else depends on the time of day. On
+every arrival, `main.ts` also calls `setTimeOfDay` on the [stage](src/app/stage.ts), and on
+a sleep `fadeToTimeOfDay`, which `updateFade` moves on in every frame.
 
 ## The UI layer
 

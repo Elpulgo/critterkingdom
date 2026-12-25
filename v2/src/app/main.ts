@@ -592,7 +592,7 @@ function playGame({
       companion: () => companion.spot(),
       onSleep() {
         dayNight.sleep();
-        stage.setTimeOfDay(dayNight.now());
+        stage.fadeToTimeOfDay(dayNight.now());
         renderer.renderShadowsNextFrame();
       },
       pieces: sessionPieces(session, mapName, itemCatalog, species),
@@ -956,6 +956,7 @@ function playGame({
       following ? [companionModelState(following, actors.companionHop)] : [],
       undrawnSeconds,
     );
+    stage.updateFade(undrawnSeconds);
     undrawnSeconds = 0;
     if (stage.showPots(actors.potStands)) {
       renderer.renderShadowsNextFrame();

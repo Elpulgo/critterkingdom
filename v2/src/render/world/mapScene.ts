@@ -21,7 +21,13 @@ import { onGround, toWorld, type WorldPoint } from "../../rules/world/space";
 import type { GameMap } from "../../rules/world/tilemap";
 import { disposeObject3D } from "../dispose";
 import { PALETTE, type PaletteColor } from "../palette";
-import { type GroundColors, type MapLook, mapLook, nightLook } from "./biomes";
+import {
+  fadeLook,
+  type GroundColors,
+  type MapLook,
+  mapLook,
+  nightLook,
+} from "./biomes";
 import { createLightPool } from "./lightPool";
 import { buildPropMeshes, showPlacements } from "./propModels";
 import { placePots, placeProps, type QuestDone } from "./propPlacement";
@@ -71,6 +77,14 @@ export interface MapScene {
    * dark maps always look the same, because no sky shines in there.
    */
   setTimeOfDay(time: TimeOfDay): void;
+  /**
+   * Changes the map to how it is by day or by night, as setTimeOfDay does, but
+   * softly, over 0.4 seconds of updateFade. A fade that is still under way goes
+   * on from how the map looks now, without a jump.
+   */
+  fadeToTimeOfDay(time: TimeOfDay): void;
+  /** Moves the fade on by dtSeconds. Does nothing when none is under way. */
+  updateFade(dtSeconds: number): void;
   /**
    * Lets exactly these light sources shine on a dark map, at most MAX_LIGHTS of
    * them. Does nothing on a map that is not dark.
@@ -154,9 +168,18 @@ export function createMapScene(map: GameMap): MapScene {
   map.bosses.forEach(({ pos }) => scene.add(buildArenaRing(map, pos)));
   airPots.forEach((mesh) => scene.add(mesh));
 
-  function show(look: MapLook) {
-    scene.background = new Color(look.sky);
-    scene.fog = new Fog(look.fog.color, look.fog.near, look.fog.far);
+  const sky = new Color();
+  // Kept, because three.js checks every material again when the fog is another.
+  const fog = new Fog(sky);
+  scene.background = sky;
+  scene.fog = fog;
+  let shownLook: MapLook<number> = dayLook;
+  function show(look: MapLook<number>) {
+    shownLook = look;
+    sky.set(look.sky);
+    fog.color.set(look.fog.color);
+    fog.near = look.fog.near;
+    fog.far = look.fog.far;
     if (sun && look.sun) {
       sun.color.set(look.sun.color);
       sun.intensity = look.sun.intensity;
@@ -177,13 +200,31 @@ export function createMapScene(map: GameMap): MapScene {
   setQuestProps(() => false);
 
   const underTheSky = map.biome !== "house" && !map.dark;
+  const lookAt = (time: TimeOfDay) =>
+    time === "night" && underTheSky ? nightLook(dayLook) : dayLook;
+  let fade: { from: MapLook<number>; to: MapLook; seconds: number } | undefined;
   show(dayLook);
 
   return {
     scene,
     unknown,
     setTimeOfDay(time) {
-      show(time === "night" && underTheSky ? nightLook(dayLook) : dayLook);
+      fade = undefined;
+      show(lookAt(time));
+    },
+    fadeToTimeOfDay(time) {
+      fade = { from: shownLook, to: lookAt(time), seconds: 0 };
+    },
+    updateFade(dtSeconds) {
+      if (!fade) {
+        return;
+      }
+      fade.seconds += dtSeconds;
+      const { from, to, seconds } = fade;
+      show(fadeLook(from, to, seconds));
+      if (shownLook === to) {
+        fade = undefined;
+      }
     },
     setLights(sources) {
       pool?.set(sources);

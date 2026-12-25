@@ -408,6 +408,46 @@ it.each(["village", "woods"])(
   },
 );
 
+it("fades from day to night in 0.4 seconds, and back from the middle without a jump", () => {
+  const { scene, setTimeOfDay, fadeToTimeOfDay, updateFade } =
+    createMapScene(meadow());
+  const day = readLook(scene);
+  setTimeOfDay("night");
+  const night = readLook(scene);
+  setTimeOfDay("day");
+  const run = (ticks: number) => {
+    for (let i = 0; i < ticks; i++) {
+      updateFade(1 / 60);
+    }
+  };
+
+  fadeToTimeOfDay("night");
+  expect(readLook(scene)).toEqual(day);
+  run(12);
+  const halfway = readLook(scene);
+  expect(halfway.sun.intensity).toBeCloseTo(1.7, 9);
+  for (const shade of [
+    (look: typeof day) => look.sun.color,
+    (look: typeof day) => look.ambient.skyColor,
+    (look: typeof day) => look.ambient.groundColor,
+    (look: typeof day) => look.fog.color,
+    (look: typeof day) => look.sky,
+  ]) {
+    expect(lightness(shade(halfway))).toBeLessThan(lightness(shade(day)));
+    expect(lightness(shade(halfway))).toBeGreaterThan(lightness(shade(night)));
+  }
+
+  fadeToTimeOfDay("day");
+  run(1);
+  expect(readLook(scene).sun.intensity).toBeCloseTo(1.7, 2);
+  run(23);
+  expect(readLook(scene)).toEqual(day);
+
+  fadeToTimeOfDay("night");
+  run(24);
+  expect(readLook(scene)).toEqual(night);
+});
+
 it.each([
   { place: "house", name: "house" },
   { place: "dark cave", name: "glow_cave" },

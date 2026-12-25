@@ -1,27 +1,31 @@
+import { Color } from "three";
 import type { GameMap } from "../../rules/world/tilemap";
 import { PALETTE, type PaletteColor } from "../palette";
 import type { GroundMaterial } from "./terrain";
 
-/** How the light, the air, the sky and the ground of a map look. */
-export interface MapLook {
+/**
+ * How the light, the air, the sky and the ground of a map look. Its colours come
+ * from the palette; only during a fade are they any number, between two of those.
+ */
+export interface MapLook<LightColor extends number = PaletteColor> {
   /** The only light that casts shadows; a dark map has none. */
-  readonly sun?: { readonly color: PaletteColor; readonly intensity: number };
+  readonly sun?: { readonly color: LightColor; readonly intensity: number };
   /** The soft light from all around, which also reaches the shadows. */
   readonly hemisphere: {
     /** What falls on a face that looks up. */
-    readonly skyColor: PaletteColor;
+    readonly skyColor: LightColor;
     /** What falls on a face that looks down. */
-    readonly groundColor: PaletteColor;
+    readonly groundColor: LightColor;
     readonly intensity: number;
   };
   /** Starts at near and hides everything at far, in units from the camera. */
   readonly fog: {
-    readonly color: PaletteColor;
+    readonly color: LightColor;
     readonly near: number;
     readonly far: number;
   };
   /** What shows where there is no map. */
-  readonly sky: PaletteColor;
+  readonly sky: LightColor;
   /** The ground materials with a colour of this look's own. */
   readonly ground?: GroundColors;
 }
@@ -232,5 +236,51 @@ export function nightLook(day: MapLook): MapLook {
     },
     fog: { ...fog, color: PALETTE.midnightBlue },
     sky: PALETTE.midnightBlue,
+  };
+}
+
+/** How long the change between day and night takes, in seconds of game time. */
+const FADE_SECONDS = 0.4;
+
+/**
+ * The look of a map this many seconds after it began to change from one look to
+ * another, such as from day to night. It is eased with smoothstep, so that it
+ * leaves and lands softly, and is `to` itself once the fade is over. The ground
+ * colours do not fade: they are those of `to`.
+ */
+export function fadeLook(
+  from: MapLook<number>,
+  to: MapLook<number>,
+  seconds: number,
+): MapLook<number> {
+  if (seconds >= FADE_SECONDS) {
+    return to;
+  }
+  const x = seconds / FADE_SECONDS;
+  const share = x * x * (3 - 2 * x);
+  const mix = (a: number, b: number) => a + (b - a) * share;
+  const mixColor = (a: number, b: number) =>
+    new Color(a).lerp(new Color(b), share).getHex();
+  return {
+    ...to,
+    sun: from.sun &&
+      to.sun && {
+        color: mixColor(from.sun.color, to.sun.color),
+        intensity: mix(from.sun.intensity, to.sun.intensity),
+      },
+    hemisphere: {
+      skyColor: mixColor(from.hemisphere.skyColor, to.hemisphere.skyColor),
+      groundColor: mixColor(
+        from.hemisphere.groundColor,
+        to.hemisphere.groundColor,
+      ),
+      intensity: mix(from.hemisphere.intensity, to.hemisphere.intensity),
+    },
+    fog: {
+      color: mixColor(from.fog.color, to.fog.color),
+      near: mix(from.fog.near, to.fog.near),
+      far: mix(from.fog.far, to.fog.far),
+    },
+    sky: mixColor(from.sky, to.sky),
   };
 }
