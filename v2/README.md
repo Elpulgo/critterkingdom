@@ -2874,6 +2874,7 @@ code for that is in `tools/content/`:
 - [`shippedContent.test.ts`](tools/content/shippedContent.test.ts) runs both on the real
   files. It also walks through the warps from the start of the village, and checks which
   maps the critter gets to before anything is opened and once [every way is open](#travel).
+  Only the boss rooms and the test maps, which open with `?map=`, may be out of reach.
 - [`artBudget.ts`](tools/content/artBudget.ts) checks that all the PNGs together
   take at most 64 000 000 bytes of memory once decoded.
 - [`shippedModels.test.ts`](tools/content/shippedModels.test.ts) checks that every

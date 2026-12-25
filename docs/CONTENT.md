@@ -425,15 +425,17 @@ In v2:
 - **The list of names** in the test "all parse" in
   `v2/tools/content/shippedMaps.test.ts`. Add the map's name, in alphabetical
   order; until then v2's `npm test` fails.
-- **The maps that can be walked to**, in the test "lets the critter walk from the start
-  of the village" in `v2/tools/content/shippedContent.test.ts`. Add the map's name, in
-  alphabetical order, to the list with all ways open, and also to the other one when
-  nothing closes the way to it.
 - **The test "turn and scale nothing, leave the model of every prop to its kind,
   and raise the ground of four maps"** in the same file. It expects that no prop
   sets `rotation`, `scale` or `model`, and that only `village`, `meadow`, `woods`
   and `bramble_thicket` have raised ground, so it must change with a map that sets
   one of the first three or is the next to have a `height`.
+- **The maps that can be walked to**, in the test "lets the critter walk from the start
+  of the village" in `v2/tools/content/shippedContent.test.ts`. Add the map's name, in
+  alphabetical order, to the list with all ways open, and also to the other one when
+  nothing closes the way to it. A map meant only for testing, or for trying a fight,
+  has no warp to it: add it instead to the list in the test "leaves only the boss rooms
+  and the test maps out of reach on foot". Until then v2's `npm test` fails.
 - **The biome looks**, `LOOKS` in `v2/src/render/world/biomes.ts`: the light, the
   fog, the sky and, if it sets any, the ground colours of each `biome`. A map with
   `dark` set takes its look from `DARK_LOOKS` in the same file instead. A map with a

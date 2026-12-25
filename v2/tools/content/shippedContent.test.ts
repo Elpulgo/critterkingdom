@@ -161,4 +161,23 @@ describe("the shipped content", () => {
       expect(mapsOnFoot(waysOpen)).toEqual(maps);
     },
   );
+
+  // These open only with ?map=. The bosses also stand in maps that are reached.
+  it("leaves only the boss rooms and the test maps out of reach on foot", () => {
+    const reached = mapsOnFoot(true);
+
+    const unreached = [...readContent(assetsDir).gameMaps.keys()].filter(
+      (name) => !reached.includes(name),
+    );
+    expect(unreached.sort()).toEqual([
+      "bristleconeroom",
+      "crabroom",
+      "dark_test",
+      "gate_test",
+      "grubroom",
+      "puzzle_test",
+      "queenroom",
+      "testroom",
+    ]);
+  });
 });
