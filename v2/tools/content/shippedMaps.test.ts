@@ -34,6 +34,19 @@ function parseShippedMaps(): Map<string, GameMap> {
   );
 }
 
+/** Every cell of a map, row by row. */
+function cellsOf(map: GameMap): { col: number; row: number }[] {
+  return Array.from({ length: map.cols * map.rows }, (_, index) => ({
+    col: index % map.cols,
+    row: Math.floor(index / map.cols),
+  }));
+}
+
+/** The cells whose top is not at the ground plane. */
+function raisedCells(map: GameMap): { col: number; row: number }[] {
+  return cellsOf(map).filter(({ col, row }) => map.heightAt(col, row) !== 0);
+}
+
 /** The types of the tiles in the ground layer; "" for a tile without one. */
 function groundTypes(map: GameMap): Set<string> {
   const ground = map.tileLayer("ground")!;
@@ -105,25 +118,80 @@ describe("the shipped maps", () => {
     ]);
   });
 
-  it("turn, scale and raise nothing, and leave the model of every prop to its kind", () => {
-    for (const [name, map] of parseShippedMaps()) {
+  it("turn and scale nothing, leave the model of every prop to its kind, and raise the ground of four maps", () => {
+    const maps = parseShippedMaps();
+    for (const [name, map] of maps) {
       const changed = map.props.filter(
         ({ rotation, scale, model }) =>
           rotation !== 0 || scale !== 1 || model !== "",
       );
       expect(changed, name).toEqual([]);
+    }
 
-      const raised: string[] = [];
-      for (let row = 0; row < map.rows; row++) {
-        for (let col = 0; col < map.cols; col++) {
-          if (map.heightAt(col, row) !== 0) {
-            raised.push(`${col},${row}`);
-          }
-        }
-      }
-      expect(raised, name).toEqual([]);
+    const raised = [...maps].filter(([, map]) => raisedCells(map).length > 0);
+    expect(raised.map(([name]) => name).sort()).toEqual([
+      "bramble_thicket",
+      "meadow",
+      "village",
+      "woods",
+    ]);
+  });
+
+  it("make every raised cell solid, so the critter never walks onto one", () => {
+    for (const [name, map] of parseShippedMaps()) {
+      const walkable = raisedCells(map).filter(
+        ({ col, row }) => !map.collision.solid(col, row),
+      );
+      expect(walkable, name).toEqual([]);
     }
   });
+
+  it.each([
+    {
+      name: "village",
+      paths: ["39,15", "39,16"],
+      rocks: [],
+    },
+    {
+      name: "meadow",
+      paths: ["30,0", "31,0", "0,15", "0,16"],
+      rocks: ["38,6", "39,6", "38,9", "39,9"],
+    },
+  ])(
+    "raise the rim of the $name by half a unit except where a path leaves it, and the rocks at a cave mouth by one and a half",
+    ({ name, paths, rocks }) => {
+      const map = parseShippedMaps().get(name)!;
+
+      const wrong = cellsOf(map).filter(({ col, row }) => {
+        const cell = `${col},${row}`;
+        const onRim =
+          col === 0 ||
+          row === 0 ||
+          col === map.cols - 1 ||
+          row === map.rows - 1;
+        const bank = onRim && !paths.includes(cell) ? 0.5 : 0;
+        const want = rocks.includes(cell) ? 1.5 : bank;
+        return map.heightAt(col, row) !== want;
+      });
+      expect(wrong).toEqual([]);
+    },
+  );
+
+  it.each(["woods", "bramble_thicket"])(
+    "raise exactly the solid tree cells of the %s by half a unit",
+    (name) => {
+      const map = parseShippedMaps().get(name)!;
+      const decor = map.tileLayer("decor")!;
+
+      const wrong = cellsOf(map).filter(({ col, row }) => {
+        const forest =
+          map.tile(decor.at(col, row))?.type === "tree" &&
+          map.collision.solid(col, row);
+        return map.heightAt(col, row) !== (forest ? 0.5 : 0);
+      });
+      expect(wrong).toEqual([]);
+    },
+  );
 
   it("have a ground material for every type of ground tile, so none turns to grass by accident", () => {
     for (const [name, map] of parseShippedMaps()) {

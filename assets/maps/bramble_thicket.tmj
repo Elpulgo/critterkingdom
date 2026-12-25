@@ -10,7 +10,7 @@
   "tilewidth": 128,
   "tileheight": 128,
   "nextlayerid": 7,
-  "nextobjectid": 16,
+  "nextobjectid": 28,
   "properties": [
     {
       "name": "biome",
@@ -3223,6 +3223,210 @@
               "name": "boss",
               "type": "string",
               "value": "bristlecone"
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "name": "forest",
+          "type": "height_area",
+          "x": 0,
+          "y": 0,
+          "width": 5632,
+          "height": 256,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "name": "forest",
+          "type": "height_area",
+          "x": 0,
+          "y": 1792,
+          "width": 5632,
+          "height": 256,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "name": "forest",
+          "type": "height_area",
+          "x": 0,
+          "y": 256,
+          "width": 256,
+          "height": 1536,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 19,
+          "name": "forest",
+          "type": "height_area",
+          "x": 5376,
+          "y": 256,
+          "width": 256,
+          "height": 1536,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 20,
+          "name": "forest",
+          "type": "height_area",
+          "x": 1280,
+          "y": 256,
+          "width": 128,
+          "height": 640,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 21,
+          "name": "forest",
+          "type": "height_area",
+          "x": 1280,
+          "y": 1152,
+          "width": 128,
+          "height": 640,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 22,
+          "name": "forest",
+          "type": "height_area",
+          "x": 2432,
+          "y": 256,
+          "width": 128,
+          "height": 640,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 23,
+          "name": "forest",
+          "type": "height_area",
+          "x": 2432,
+          "y": 1152,
+          "width": 128,
+          "height": 640,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 24,
+          "name": "forest",
+          "type": "height_area",
+          "x": 3584,
+          "y": 256,
+          "width": 128,
+          "height": 640,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 25,
+          "name": "forest",
+          "type": "height_area",
+          "x": 3584,
+          "y": 1152,
+          "width": 128,
+          "height": 640,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 26,
+          "name": "forest",
+          "type": "height_area",
+          "x": 4224,
+          "y": 256,
+          "width": 128,
+          "height": 640,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 27,
+          "name": "forest",
+          "type": "height_area",
+          "x": 4224,
+          "y": 1152,
+          "width": 128,
+          "height": 640,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
             }
           ]
         }

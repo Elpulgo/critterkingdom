@@ -2187,6 +2187,10 @@ and art spike pages have neither.
 - The raised walls of the house, the caves and the boss rooms look right on the tablet,
   and the critter can still be followed where it walks right behind a wall, at the bottom
   of a room. If not, tune `WALL_HEIGHT` in `terrain.ts`.
+- The banks of the village and the meadow, the rise beside the meadow's cave mouth and
+  the raised forest of the woods and the bramble thicket look right on the tablet, and the
+  critter can still be followed where it walks right behind one. If not, tune the `height`
+  of the `height_area`s in the [map](#maps), and the test that expects it.
 - All the [puzzle pieces](#puzzle-pieces) work on the tablet with `?map=puzzle_test`, and
   are easy to recognise. Its rooms, from left to right: push the block onto the switch,
   both with paw and by holding a finger on the ground beyond it; light the mushrooms in
@@ -2647,8 +2651,9 @@ axes: x stays x, y becomes z, and the height, 0 if left out, becomes y. Use it
 wherever a position goes from the map to the scene, and `toFloorPlan(point)` beside
 it for the way back, so that the axes are decided in one place.
 
-These custom properties are for 3D only. They are all optional, no shipped map
-sets them yet, and v1 ignores them:
+These custom properties are for 3D only. They are all optional, and v1 ignores them.
+Four shipped maps have `height_area`s, listed below the table; no shipped map sets
+`rotation`, `scale` or `model`:
 
 | Property   | Type           | Default | Set it on                               | Meaning                                                                                |
 | ---------- | -------------- | ------- | --------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -2663,10 +2668,22 @@ meet on a cell, `GameMap.heightAt(col, row)` gives the largest. The `rotation`
 here is a custom property: Tiled's own Rotation field is ignored. A value of the
 wrong type or out of range is an error, not the default.
 
+The raised ground of the shipped maps:
+
+- `village` and `meadow`: a bank of 0.5 on the cells at the edge of the map, except
+  where a path leaves it. In `meadow` the two cells above and the two below the cave
+  mouth are a rise of 1.5.
+- `woods` and `bramble_thicket`: the solid cells with a `tree` in the `decor` layer are
+  0.5, so the paths and the rooms lie lower than the forest.
+
+A height does not block the way, so every raised cell must be solid in the `collision`
+layer. These heights are starting values for the check on the tablet.
+
 [`shippedMaps.test.ts`](tools/content/shippedMaps.test.ts) parses every map in
 `../assets/maps` and compares their names with a list, so add a new map to that
-list. It also expects that no map sets the properties above; change that test when
-the first one does.
+list. It also expects that every raised cell is solid, that only the four maps above have
+raised cells, in the places listed there, and that no prop sets `rotation`, `scale` or
+`model`. Change that test together with the maps.
 
 The same test checks that the village has the spawns and solid cells that v1 gives
 it. v1's side is in

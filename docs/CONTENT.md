@@ -394,7 +394,9 @@ ignores them:
   `height`. It raises every cell it overlaps, also one it covers only partly.
   Where several heights meet on a cell, the largest counts.
 - A height does not block the way: the critter walks straight up a cliff. Make
-  the cells that should stop it solid in the `collision` layer.
+  every raised cell solid in the `collision` layer; v2's `npm test` fails if one is
+  not. A raised cell may not be walked on, because the critter would hop and a tap
+  there would land beside the finger.
 - The models of `decor` tiles cannot be turned or scaled. Use a prop for that.
 - A value of the wrong type, a `scale` of 0 or less, and a `height_area` without
   a size or a `height` stop the map from loading in v2, and `npm test` fails. A
@@ -424,9 +426,11 @@ In v2:
 - **The list of names** in the test "all parse" in
   `v2/tools/content/shippedMaps.test.ts`. Add the map's name, in alphabetical
   order; until then v2's `npm test` fails.
-- **The test "turn, scale and raise nothing, and leave the model of every prop to
-  its kind"** in the same file. It expects that no map sets a property of the table
-  above, so it must change with the first map that sets one.
+- **The test "turn and scale nothing, leave the model of every prop to its kind,
+  and raise the ground of four maps"** in the same file. It expects that no prop
+  sets `rotation`, `scale` or `model`, and that only `village`, `meadow`, `woods`
+  and `bramble_thicket` have raised ground, so it must change with a map that sets
+  one of the first three or is the next to have a `height`.
 - **The biome looks**, `LOOKS` in `v2/src/render/world/biomes.ts`: the light, the
   fog and the sky of each `biome`. Only `village` and `woods` have an entry; any
   other biome looks like the village, so a new entry is optional. A map with `dark`
