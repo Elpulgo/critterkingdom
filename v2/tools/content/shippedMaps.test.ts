@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { PointLight } from "three";
 import { describe, expect, it } from "vitest";
 import { createMapScene } from "../../src/render/world/mapScene.ts";
+import { buildTerrain, materialOf } from "../../src/render/world/terrain.ts";
 import { type GameMap, parseMap } from "../../src/rules/world/tilemap.ts";
 import { listFiles } from "../assets/assetList.ts";
 
@@ -31,6 +32,21 @@ function parseShippedMaps(): Map<string, GameMap> {
       }
     }),
   );
+}
+
+/** The types of the tiles in the ground layer; "" for a tile without one. */
+function groundTypes(map: GameMap): Set<string> {
+  const ground = map.tileLayer("ground")!;
+  const types = new Set<string>();
+  for (let row = 0; row < map.rows; row++) {
+    for (let col = 0; col < map.cols; col++) {
+      const gid = ground.at(col, row);
+      if (gid) {
+        types.add(map.tile(gid)?.type ?? "");
+      }
+    }
+  }
+  return types;
 }
 
 describe("the shipped maps", () => {
@@ -107,6 +123,24 @@ describe("the shipped maps", () => {
       }
       expect(raised, name).toEqual([]);
     }
+  });
+
+  it("have a ground material for every type of ground tile, so none turns to grass by accident", () => {
+    for (const [name, map] of parseShippedMaps()) {
+      expect(
+        [...groundTypes(map)].filter((type) => !materialOf(type)),
+        name,
+      ).toEqual([]);
+    }
+  });
+
+  it.each([
+    { name: "pebble_beach", materials: ["sand", "water"] },
+    { name: "house", materials: ["floor", "path"] },
+  ])("draw the $name with the ground $materials", ({ name, materials }) => {
+    const terrain = buildTerrain(parseShippedMaps().get(name)!);
+
+    expect([...terrain.keys()].sort()).toEqual(materials);
   });
 
   it("give the village trees", () => {

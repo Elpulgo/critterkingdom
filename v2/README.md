@@ -1711,13 +1711,19 @@ in the `ground` layer decides the material:
 
 | Tile type                      | Material | Colour in `PALETTE` |
 | ------------------------------ | -------- | ------------------- |
+| `grass`                        | `grass`  | `meadowGreen`       |
 | `path`, `roof`, `wall`, `door` | `path`   | `lightTan`          |
+| `sand`                         | `sand`   | `peach`             |
+| `floor`                        | `floor`  | `lightTan`          |
 | Starts with `water_`           | `water`  | `pondBlue`          |
-| Anything else, or no type      | `grass`  | `meadowGreen`       |
+
+Any other type, or none, is drawn as `grass` too, but
+[`shippedMaps.test.ts`](tools/content/shippedMaps.test.ts) fails when a shipped map has
+such a ground tile.
 
 A cell without a ground tile is a hole. The colours are in `GROUND_COLORS` in
-`mapScene.ts`. To add a material, add it to `GroundMaterial` and `materialOf` in
-`terrain.ts`, and give it a colour there.
+`mapScene.ts`. To add a material, add it to `GroundMaterial` in `terrain.ts`, list its
+tile types in `MATERIAL_BY_TYPE` there, and give it a colour in `GROUND_COLORS`.
 
 The [`height` property](#maps) raises the ground. The top of a cell is flat, at the
 cell's height. Where a neighbour is lower, a wall goes down to it, in the material

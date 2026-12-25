@@ -33,6 +33,8 @@ export const DRAW_CALL_BUDGET = 100;
 const GROUND_COLORS: Readonly<Record<GroundMaterial, PaletteColor>> = {
   grass: PALETTE.meadowGreen,
   path: PALETTE.lightTan,
+  sand: PALETTE.peach,
+  floor: PALETTE.lightTan,
   water: PALETTE.pondBlue,
   cliff: PALETTE.warmTaupe,
 };

@@ -3,7 +3,8 @@ import { toWorld, type WorldPoint } from "../../rules/world/space";
 import type { GameMap } from "../../rules/world/tilemap";
 
 /** What a piece of the ground is drawn with; each has one flat colour. */
-export type GroundMaterial = "grass" | "path" | "water" | "cliff";
+export type GroundMaterial =
+  "grass" | "path" | "sand" | "floor" | "water" | "cliff";
 
 /** The triangles of one ground material, in the axes of the 3D world. */
 export interface TerrainMesh {
@@ -14,6 +15,17 @@ export interface TerrainMesh {
   /** Three vertices for every triangle, anticlockwise seen from the front. */
   readonly indices: readonly number[];
 }
+
+/** The material for each type of ground tile. */
+const MATERIAL_BY_TYPE: readonly (readonly [RegExp, GroundMaterial])[] = [
+  [/^grass$/, "grass"],
+  // Roof, wall and door are the floor under a house model. The walls of a room
+  // or a cave, which get no model, are drawn flat.
+  [/^(path|roof|wall|door)$/, "path"],
+  [/^sand$/, "sand"],
+  [/^floor$/, "floor"],
+  [/^water_/, "water"],
+];
 
 /**
  * The sides of a cell, anticlockwise seen from above: the way out of the cell,
@@ -55,7 +67,7 @@ export function buildTerrain(
       }
       const cell = new Vec(col, row);
       const height = groundHeight(col, row);
-      meshOf(materialOf(map.tile(gid)?.type)).addQuad(
+      meshOf(materialOf(map.tile(gid)?.type ?? "") ?? "grass").addQuad(
         SIDES.map(({ from }) => toWorld(cell.add(from), height)),
         UP,
       );
@@ -80,22 +92,12 @@ export function buildTerrain(
   return meshes;
 }
 
-/** The material of a ground tile's top; grass when its type has none. */
-function materialOf(type = ""): GroundMaterial {
-  if (type.startsWith("water_")) {
-    return "water";
-  }
-  switch (type) {
-    // Roof, wall and door are the floor under a house model. The walls of a room
-    // or a cave, which get no model, are drawn flat.
-    case "path":
-    case "roof":
-    case "wall":
-    case "door":
-      return "path";
-    default:
-      return "grass";
-  }
+/**
+ * The material of the top of a ground tile of this type, or undefined when the
+ * type has none; buildTerrain then draws grass.
+ */
+export function materialOf(type: string): GroundMaterial | undefined {
+  return MATERIAL_BY_TYPE.find(([pattern]) => pattern.test(type))?.[1];
 }
 
 class MeshBuilder implements TerrainMesh {
