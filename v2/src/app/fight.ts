@@ -17,6 +17,7 @@ import type { GameClock } from "../rules/tick";
 import type { Grid } from "../rules/world/collision";
 import { centreOf } from "../rules/world/markerObject";
 import type { BossMarker } from "../rules/world/markers";
+import { createRoomLocks } from "../rules/world/rooms";
 import type { GameMap } from "../rules/world/tilemap";
 import { walkableArea } from "../rules/world/walls";
 
@@ -51,7 +52,10 @@ export interface GroundDrop {
 
 export interface FightOptions {
   readonly player: Player;
-  /** The walls as they are now. They stop the enemies, bosses and sparkles. */
+  /**
+   * The walls as they are now, which stop the enemies, bosses and sparkles. The
+   * fight blocks the doors of a locked room in them, so give the critter the same.
+   */
   readonly walls: Grid;
   /** The critter's petals. It must read the time of clock. */
   readonly health: Health;
@@ -71,6 +75,10 @@ export interface FightOptions {
   readonly weapon: () => string;
   /** Hears the id of each enemy once, when it is defeated. */
   readonly onDefeat: (enemyId: string) => void;
+  /** Hears the id of each room once, when all its enemies are defeated. */
+  readonly onRoomCleared?: (roomId: string) => void;
+  /** Hears that the doors of a room shut or opened, which changed the walls. */
+  readonly onDoorsMoved?: () => void;
   /**
    * The ids of the bosses that are friends already. The fight adds each boss that
    * it befriends, so pass the same set to every map to keep friends friends.
@@ -132,19 +140,20 @@ export interface Fight {
   startSwing(dir: Vec): boolean;
   /**
    * Whether the critter is in a fight, which keeps its petals from regrowing: a
-   * boss fights, however far away, an undefeated enemy is near, or it lost a petal
-   * a moment ago.
+   * boss fights, however far away, it is in a locked room, an undefeated enemy is
+   * near, or it lost a petal a moment ago.
    */
   fighting(): boolean;
   /**
    * Runs one tick. Call it after the critter's own update: the enemies and the
    * bosses step towards where it stands now, the swing hits, what hurts takes
-   * petals, and then the sparkles fly on.
+   * petals, the sparkles fly on, and then the doors of the rooms shut or open.
    *
    * When the last petal is gone, the critter naps: nothing can hurt it, and the
-   * sparkles and its swing are over. When it wakes, every enemy and every boss
-   * stands at its marker again, a boss with all its stars unless it is a friend,
-   * the effects are gone, and what lies on the ground still does.
+   * sparkles and its swing are over. When it wakes, every room that is not cleared
+   * is open, and every enemy and every boss stands at its marker again, except for
+   * the enemies of cleared rooms. A boss has all its stars unless it is a friend.
+   * The effects are gone, and what lies on the ground still does.
    */
   update(dtSeconds: number): void;
 }
@@ -182,6 +191,8 @@ export function createFight(
     rng,
     weapon,
     onDefeat,
+    onRoomCleared,
+    onDoorsMoved,
     friends = new Set(),
     onBossBefriended,
     onWake,
@@ -193,6 +204,7 @@ export function createFight(
   let drops: GroundDrop[] = [];
   const markers = new WeakMap<Enemy, number>();
   let enemies = spawnEnemies();
+  const rooms = createRoomLocks(map.rooms, walls, enemies);
   const bossMarkers = new WeakMap<Boss, BossMarker>();
   let bosses = spawnBosses();
   /** Undefined when no swing can hit. */
@@ -334,7 +346,7 @@ export function createFight(
       return;
     }
     napSince = undefined;
-    enemies = spawnEnemies();
+    enemies = rooms.startOver(spawnEnemies());
     bosses = spawnBosses();
     effects.reset();
     health.wake();
@@ -355,9 +367,19 @@ export function createFight(
     return picked;
   }
 
+  /** Shuts and opens the doors of the rooms, and tells of the cleared ones. */
+  function updateRooms() {
+    const { cleared, doorsMoved } = rooms.update(player.box());
+    if (doorsMoved) {
+      onDoorsMoved?.();
+    }
+    cleared.forEach((roomId) => onRoomCleared?.(roomId));
+  }
+
   function fighting(): boolean {
     return (
       bosses.some(isFighting) ||
+      rooms.lockedAt(player.pos) ||
       health.hurtWithin(FIGHT_COOLDOWN_SECONDS) ||
       enemies.some(
         (enemy) =>
@@ -461,6 +483,7 @@ export function createFight(
       } else {
         flySparkles(dtSeconds);
       }
+      updateRooms();
       regrowth.update(dtSeconds, fighting());
     },
   };

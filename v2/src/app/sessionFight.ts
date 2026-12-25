@@ -42,9 +42,9 @@ export interface SessionFight {
 }
 
 /**
- * The fight of a session: a defeat counts for its quests, the critter swings the
- * weapon in use, and has 3 petals and one more for each Big Petal held, up to 5.
- * It starts with all of them.
+ * The fight of a session: a defeat and a cleared room count for its quests, the
+ * critter swings the weapon in use, and has 3 petals and one more for each Big
+ * Petal held, up to 5. It starts with all of them.
  *
  * Feeding a boss takes a berry if the player holds one, and works without one
  * too. It unlocks the boss's sticker, and gives its rewards when that is new. The
@@ -80,6 +80,7 @@ export function sessionFight(
       weapon: () =>
         weaponInUse(session.weapons(), session.inventory().chosenWeapon()),
       onDefeat: (enemyId) => session.defeatEnemy(enemyId),
+      onRoomCleared: (roomId) => session.clearRoom(roomId),
       friends: new Set(),
       onBossBefriended(bossId) {
         // First the berry, because befriending is the save point.

@@ -241,7 +241,7 @@ with a step it cannot finish stops there, and `npm test` does not report it.
 | `defeat` | yes | Defeating enemies of that kind. The step can only name an enemy, not a boss |
 | `puzzle` | yes | Solving the puzzle whose pieces have the step's `room` as their `puzzle` property. One that was solved before the step does not count |
 | `find` | no | Nothing in the game reports a hidden thing as found |
-| `clear` | no | Nothing in the game reports a room as cleared |
+| `clear` | yes | Defeating every enemy that started in the `room` during one visit to the map, whether or not the room locks its doors. A room that was cleared before the step does not count until the map is entered again |
 
 ### Trying the quest in v2
 

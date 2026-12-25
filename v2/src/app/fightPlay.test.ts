@@ -9,6 +9,7 @@ import { parseEnemies } from "../rules/combat/enemies";
 import { Player } from "../rules/entity/player";
 import { Vec } from "../rules/geom/geom";
 import type { Commands } from "../rules/input/commands";
+import { parseQuest } from "../rules/quest/definition";
 import type { Rng } from "../rules/random";
 import { MemoryStore } from "../rules/save/store";
 import {
@@ -112,6 +113,35 @@ it("defeating the three slimes of the meadow moves Slimes in the Berry Patch on 
   expect(quest()).toMatchObject({ step: 0, count: 2 });
   defeatASlime();
   expect(quest()).toMatchObject({ step: 1, status: "active" });
+});
+
+it("clearing the slime room of the glow cave moves on a quest to clear it", async () => {
+  const sweep = parseQuest({
+    id: "cave_sweep",
+    steps: [
+      { type: "clear", room: "slime_room" },
+      { type: "talk", npc: "baker_badger" },
+    ],
+  });
+  const { session, actors, tick } = await play(
+    "glow_cave",
+    new Vec(8, 9),
+    createSession([sweep], itemCatalog),
+  );
+  session.startQuest("cave_sweep");
+  const slimes = () =>
+    actors.tapTargets.filter(({ id }) => id === "sulky_slime");
+
+  for (const left of [1, 0]) {
+    expect(session.questStep("cave_sweep")).toBe(0);
+    const [target] = slimes();
+    tick({ pointer: { point: target.pos, target } });
+    for (let ticks = 0; ticks < 20 / TICK && slimes().length > left; ticks++) {
+      tick();
+    }
+  }
+
+  expect(session.questStep("cave_sweep")).toBe(1);
 });
 
 it("a Big Petal makes room for a new, empty petal on the tick it is picked up, and the next game starts with it full", async () => {

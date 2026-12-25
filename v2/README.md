@@ -720,17 +720,18 @@ player who is still tapping through the conversation gets to see it. It makes no
 `main.ts` connects them. A quest only moves through the session, which tells the quest log
 what happened. The game calls `startQuest` and `talkTo` for a conversation, `collect` for
 an item on the map, `befriend` for a [wild critter](#befriending) or a [boss that is
-fed](#feeding-a-boss), `defeatEnemy` for each enemy that is [defeated](#fights) and
-`enterArea` for [arriving on a map](#travel); the map that the game opens on is no
-arrival. The session has a method for every other type of step too, but nothing in the
-game calls those yet.
+fed](#feeding-a-boss), `defeatEnemy` for each enemy that is [defeated](#fights),
+`clearRoom` for each [room](#rooms-that-lock) that is cleared, `solvePuzzle` for each
+solved [puzzle](#puzzle-pieces) and `enterArea` for [arriving on a map](#travel); the map
+that the game opens on is no arrival. Nothing tells it of a hidden thing that is found, so
+a `find` step cannot be finished yet.
 
 [`questPlay.test.ts`](src/app/questPlay.test.ts) plays Fix the Bridge with the real map
 and data files, from the first talk to the end of the celebration.
 [`befriendPlay.test.ts`](src/app/befriendPlay.test.ts) plays what Scared Little Mouse
 needs, without the quest: from the bed to a firefly that follows the critter.
 [`fightPlay.test.ts`](src/app/fightPlay.test.ts) defeats the slimes of the meadow for
-Slimes in the Berry Patch.
+Slimes in the Berry Patch, and clears a room of the glow cave for a quest of its own.
 
 ## Pots
 
@@ -904,8 +905,9 @@ can hurt it again for a second, and it [flashes white](#animations-and-faces).
 
 - **A heart**, from an enemy or a [pot](#pots), gives one petal back.
 - **Petals grow back** by themselves, one every 20 seconds outside a fight. In a fight the
-  count stands still: while an undefeated enemy is within 6 tiles, while a boss on the map
-  still fights, however far away it is, and for 5 seconds after the critter lost a petal.
+  count stands still: while an undefeated enemy is within 6 tiles, while the critter is in
+  a [locked room](#rooms-that-lock), while a boss on the map still fights, however far away
+  it is, and for 5 seconds after the critter lost a petal.
 - **A Big Petal** gives room for one more petal, up to 5. The new petal starts empty. The
   Cranky Crab and the Queen Grumblebee [give one each](#the-bosses), and `?map=testroom`
   has one for testing.
@@ -920,17 +922,37 @@ with all its petals at its **wake point**: the middle of the checkpoint that it 
 last since it entered the map, or else the place where it came in. Only the glow cave, the
 bramble thicket, the shell grotto and the tree roots have a checkpoint.
 
-All enemies are then back at their places, the [pots](#pots) stand again and a
-[puzzle](#puzzle-pieces) that is not solved yet starts over. A [boss](#the-bosses) that is
-not a friend is back at its place too, with all its stars, also when it was hungry
-already. The same happens when the critter leaves the map and comes back. Nothing in the
-backpack and nothing of a quest is lost, and what enemies dropped still lies there.
+All enemies are then back at their places, except in [rooms](#rooms-that-lock) that were
+cleared on this visit. The [pots](#pots) stand again and a [puzzle](#puzzle-pieces) that is
+not solved yet starts over. A [boss](#the-bosses) that is not a friend is back at its place
+too, with all its stars, also when it was hungry already. The same happens when the critter
+leaves the map and comes back, and then the enemies of cleared rooms are back too. Nothing
+in the backpack and nothing of a quest is lost, and what enemies dropped still lies there.
+
+### Rooms that lock
+
+The glow cave has two rooms whose doors shut behind the critter, and the bramble thicket and
+the shell grotto have one each. This works as in v1:
+
+- The doors shut as soon as the critter's feet are wholly inside the room and out of the
+  doorway, while an enemy that started in the room is undefeated. They then stop the
+  critter, the enemies and everything thrown.
+- They open when the last of those enemies is defeated. The room is then **cleared**: it
+  stays open and empty until the critter leaves the map, also after a [nap](#the-nap).
+- A nap in a locked room opens it and brings its enemies back. It locks again when the
+  critter comes back in.
+- A room without enemies never locks, so neither does one whose enemies are all left out on
+  Little Explorer.
+
+A [quest](#quests) step of the type `clear` counts a cleared room, also one that does not
+lock. No quest of the game has such a step.
+
+**The doors are invisible for now.** Nothing shows that they are shut.
 
 ### What fights do not have yet
 
 - **Help from the companion**. In v1 it nips enemies and cheers a win.
-- **Rooms that lock** until their enemies are defeated. Their doors stay open, and no
-  quest step to clear a room counts.
+- **Doors that show**. The doors of [rooms that lock](#rooms-that-lock) are not drawn.
 - **Friends in the save**. A boss that is a friend [fights again](#feeding-a-boss) after
   the game was closed.
 - **Peaceful mode**, in which v1 puts every enemy to sleep. The switch is on the
@@ -939,21 +961,22 @@ backpack and nothing of a quest is lost, and what enemies dropped still lies the
 
 ### The code for fights
 
-| Where                                                                    | What it does                                                                                                                                                    |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`src/app/fight.ts`](src/app/fight.ts)                                   | The fight on one map: its enemies and bosses, who hits whom, feeding a boss, the drops, the sparkles, the nap and the wake point                                |
-| [`src/app/sessionFight.ts`](src/app/sessionFight.ts)                     | What lasts from map to map: the petals, the game time, the weapon in use, the defeats that count for quests, and the bosses that are friends and what they give |
-| [`src/app/actors.ts`](src/app/actors.ts)                                 | Lets the critter swing with paw and at a tapped enemy, feed a boss, pick up the drops, and wake up                                                              |
-| [`src/app/enemyModels.ts`](src/app/enemyModels.ts)                       | Makes and moves the 3D models of the enemies                                                                                                                    |
-| [`src/app/bossModels.ts`](src/app/bossModels.ts)                         | The same for the bosses                                                                                                                                         |
-| [`src/render/models/bossPictures.ts`](src/render/models/bossPictures.ts) | The sweat, the sleep and the flowers [around a boss](#how-a-boss-shows-what-it-does)                                                                            |
-| [`src/render/world/effects.ts`](src/render/world/effects.ts)             | Draws [the effects](#the-effects-of-a-fight)                                                                                                                    |
-| [`src/rules/entity/enemy.ts`](src/rules/entity/enemy.ts)                 | One enemy: where it is, its hit points, and running off                                                                                                         |
-| [`src/rules/entity/boss.ts`](src/rules/entity/boss.ts)                   | One boss: where it is, its stars, being hungry and a friend. `BOSS_KINDS` is the list of all of them                                                            |
-| [`src/rules/world/arena.ts`](src/rules/world/arena.ts)                   | Where the camera looks [in a boss fight](#the-camera-in-a-boss-fight)                                                                                           |
-| [`src/rules/entity/player.ts`](src/rules/entity/player.ts)               | The swing of the critter, and where it can be hit                                                                                                               |
-| [`src/rules/world/pointerWalk.ts`](src/rules/world/pointerWalk.ts)       | Follows a tapped enemy                                                                                                                                          |
-| [`src/rules/tick.ts`](src/rules/tick.ts)                                 | `GameClock`, the game time, which stands still while a fight does                                                                                               |
+| Where                                                                    | What it does                                                                                                                                                                      |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`src/app/fight.ts`](src/app/fight.ts)                                   | The fight on one map: its enemies and bosses, who hits whom, feeding a boss, the drops, the sparkles, the nap and the wake point                                                  |
+| [`src/app/sessionFight.ts`](src/app/sessionFight.ts)                     | What lasts from map to map: the petals, the game time, the weapon in use, the defeats and cleared rooms that count for quests, and the bosses that are friends and what they give |
+| [`src/app/actors.ts`](src/app/actors.ts)                                 | Lets the critter swing with paw and at a tapped enemy, feed a boss, pick up the drops, and wake up                                                                                |
+| [`src/app/enemyModels.ts`](src/app/enemyModels.ts)                       | Makes and moves the 3D models of the enemies                                                                                                                                      |
+| [`src/app/bossModels.ts`](src/app/bossModels.ts)                         | The same for the bosses                                                                                                                                                           |
+| [`src/render/models/bossPictures.ts`](src/render/models/bossPictures.ts) | The sweat, the sleep and the flowers [around a boss](#how-a-boss-shows-what-it-does)                                                                                              |
+| [`src/render/world/effects.ts`](src/render/world/effects.ts)             | Draws [the effects](#the-effects-of-a-fight)                                                                                                                                      |
+| [`src/rules/entity/enemy.ts`](src/rules/entity/enemy.ts)                 | One enemy: where it is, its hit points, and running off                                                                                                                           |
+| [`src/rules/entity/boss.ts`](src/rules/entity/boss.ts)                   | One boss: where it is, its stars, being hungry and a friend. `BOSS_KINDS` is the list of all of them                                                                              |
+| [`src/rules/world/rooms.ts`](src/rules/world/rooms.ts)                   | When the doors of a [room](#rooms-that-lock) shut and open, and when it is cleared                                                                                                |
+| [`src/rules/world/arena.ts`](src/rules/world/arena.ts)                   | Where the camera looks [in a boss fight](#the-camera-in-a-boss-fight)                                                                                                             |
+| [`src/rules/entity/player.ts`](src/rules/entity/player.ts)               | The swing of the critter, and where it can be hit                                                                                                                                 |
+| [`src/rules/world/pointerWalk.ts`](src/rules/world/pointerWalk.ts)       | Follows a tapped enemy                                                                                                                                                            |
+| [`src/rules/tick.ts`](src/rules/tick.ts)                                 | `GameClock`, the game time, which stands still while a fight does                                                                                                                 |
 
 These are in [`src/rules/combat/`](src/rules/combat):
 
@@ -1920,8 +1943,7 @@ bridge on the real meadow.
 These parts of v1 are left out for now:
 
 - **Pots** cannot be carried or thrown ([Pots](#pots) says more).
-- **Rooms do not lock.** The doors that close behind the player in a room with enemies
-  stay open, and are not drawn. [Fights](#what-fights-do-not-have-yet) do not have that yet.
+- **The doors of [rooms that lock](#rooms-that-lock)** shut and open, but are not drawn.
 - **Tapping a piece** other than a pot does not walk the critter up to it and use it, as a
   tap on a villager or an item does.
 - The pieces and gates make no sound (#143).
@@ -2213,8 +2235,9 @@ and art spike pages have neither.
 - The Glow Cave holds 60 FPS on the tablet. Open `?map=glow_cave&debug` and watch `FPS`
   and `Frame time` while you walk through all five rooms: up from the start, right to the
   room with the block, down through the door there, and right to the last room. The door
-  opens when you push the block two cells to the right, onto the switch. Write the result
-  down in [`docs/V2-SLICE.md`](../docs/V2-SLICE.md#the-numbers).
+  opens when you push the block two cells to the right, onto the switch. The first room
+  above the start and the one below the block [lock](#rooms-that-lock) until you defeat
+  their enemies. Write the result down in [`docs/V2-SLICE.md`](../docs/V2-SLICE.md#the-numbers).
 - The dark of the Glow Cave and of the shell grotto looks right on the tablet: cosy and
   not scary, with walls, pots and doors that can still be told apart outside the light. The light around the
   critter is soft at its edge and moves along smoothly. The critter itself is well lit

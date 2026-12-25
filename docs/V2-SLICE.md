@@ -167,9 +167,10 @@ so that the download does not disturb the reading. The first check of
 - **The Glow Cave:** open `?map=glow_cave&title=0&preset=little-explorer&debug`. It is dark,
   and has four point lights instead of the sun. Walk through all five rooms: up to the first
   one, right to the room with the block, down through the door there, and right to the last
-  one. The door opens when you push the block two cells to the right, onto the switch. Watch
-  `Frame time` as well as `FPS`, also while the block slides. Measure this in v2 only,
-  because v1 has no link that opens the cave in the browser.
+  one. The door opens when you push the block two cells to the right, onto the switch. The
+  first room above the start and the one below the block lock until you defeat their
+  enemies. Watch `Frame time` as well as `FPS`, also while the block slides. Measure this in
+  v2 only, because v1 has no link that opens the cave in the browser.
 - **v1:** only a debug build shows its frame rate. Run `make serve TAGS=debug` and
   [open it on the tablet](../README.md#playing-on-a-tablet-during-development), with
   `?title=0&preset=explorer` as above. Walk around the same part of the village and talk

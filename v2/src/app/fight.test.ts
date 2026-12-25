@@ -55,6 +55,7 @@ function startFight(
   const health = options.health ?? new Health(clock.now);
   const defeats: string[] = [];
   const befriended: string[] = [];
+  const cleared: string[] = [];
   const wakes: Vec[] = [];
   const fight = createFight(map, {
     player,
@@ -69,6 +70,7 @@ function startFight(
     rng: seededRng(7),
     weapon: () => "stick",
     onDefeat: (enemyId) => defeats.push(enemyId),
+    onRoomCleared: (roomId) => cleared.push(roomId),
     onBossBefriended: (bossId) => befriended.push(bossId),
     onWake: (wakePoint) => {
       wakes.push(wakePoint);
@@ -77,11 +79,14 @@ function startFight(
     ...options,
   });
 
-  /** Runs ticks in which the critter stands still or goes on with its swing. */
-  function run(ticks: number) {
+  /**
+   * Runs ticks in which the critter stands still, or walks along move, or goes on
+   * with its swing.
+   */
+  function run(ticks: number, move = STILL) {
     for (let i = 0; i < ticks; i++) {
       if (!fight.holding) {
-        player.update(TICK, STILL, walkableArea(map));
+        player.update(TICK, move, walkableArea(map));
       }
       fight.update(TICK);
     }
@@ -122,9 +127,11 @@ function startFight(
   return {
     fight,
     player,
+    walls,
     health,
     clock,
     defeats,
+    cleared,
     befriended,
     wakes,
     runUntil,
@@ -965,4 +972,173 @@ describe("the boss of a map", () => {
       expect(befriended).toEqual(["grumbling_grub", "bristlecone"]);
     },
   );
+});
+
+/**
+ * The slime room of the glow cave reaches from (3, 2) to (15, 11), with a slime at
+ * (5.5, 3.5) and one at (12.5, 3.5). Its doors are the cells (7, 11) and (8, 11)
+ * below it, and (15, 5) and (15, 6) to its right.
+ */
+describe("a room with enemies that locks its doors", () => {
+  const doorCells = [
+    [7, 11],
+    [8, 11],
+    [15, 5],
+    [15, 6],
+  ];
+
+  /** The fight of the glow cave with the critter's feet at (x, y). */
+  function enterCave(x: number, y: number) {
+    const cave = startFight(x, y, {}, glowCave);
+    /** How many of the four cells of the slime room's doors are solid. */
+    const shutCells = () =>
+      doorCells.filter(([col, row]) => cave.walls.solid(col, row)).length;
+    const slimes = () =>
+      cave.fight.enemies.filter(({ def }) => def.id === "sulky_slime");
+    return { ...cave, shutCells, slimes };
+  }
+
+  it("shuts the critter in the slime room of the glow cave until both slimes are defeated, and then stays open", () => {
+    const { player, cleared, run, shutCells, slimes } = enterCave(8, 13);
+    const [first, second] = slimes();
+
+    // 0.075 units a tick: after 26 ticks its feet are still in the doorway.
+    run(26, UP);
+    expect(shutCells()).toBe(0);
+    run(1, UP);
+    expect(shutCells()).toBe(4);
+
+    run(30, DOWN);
+    expect(player.pos).toEqual({ x: 8, y: 11 });
+
+    first.hit(1);
+    run(1);
+    expect(shutCells()).toBe(4);
+    expect(cleared).toEqual([]);
+
+    second.hit(1);
+    run(1);
+    expect(shutCells()).toBe(0);
+    expect(cleared).toEqual(["slime_room"]);
+
+    run(30, DOWN);
+    expect(player.pos.y).toBeCloseTo(13.25);
+    run(60, UP);
+    expect(player.pos.y).toBeCloseTo(8.75);
+    expect(shutCells()).toBe(0);
+    expect(cleared).toEqual(["slime_room"]);
+  });
+
+  it("opens when the critter naps, and shuts again among the slimes that are back", () => {
+    const { player, health, wakes, cleared, run, shutCells, slimes } =
+      enterCave(8, 13);
+    player.place(new Vec(8, 9));
+    run(1);
+    slimes()[0].hit(1);
+    health.hit(3);
+    run(91);
+    expect(wakes).toEqual([{ x: 8, y: 13 }]);
+    expect(shutCells()).toBe(0);
+    expect(slimes()).toHaveLength(2);
+
+    player.place(new Vec(8, 9));
+    run(1);
+    expect(shutCells()).toBe(4);
+    expect(cleared).toEqual([]);
+
+    slimes().forEach((slime) => slime.hit(1));
+    run(1);
+    expect(shutCells()).toBe(0);
+    expect(cleared).toEqual(["slime_room"]);
+  });
+
+  it("stays open and empty after a nap once it is cleared, while the enemies elsewhere come back", () => {
+    const { fight, player, health, cleared, run, shutCells, slimes } =
+      enterCave(8, 9);
+    slimes().forEach((slime) => slime.hit(1));
+    fight.enemies.find(({ def }) => def.id === "thistle_beast")?.hit(2);
+    run(61);
+    expect(fight.enemies.map(({ def }) => def.id)).toEqual(["grumpy_mushroom"]);
+
+    health.hit(3);
+    run(91);
+    player.place(new Vec(8, 9));
+    run(1);
+
+    expect(fight.enemies.map(({ def }) => def.id)).toEqual([
+      "thistle_beast",
+      "grumpy_mushroom",
+    ]);
+    expect(shutCells()).toBe(0);
+    expect(cleared).toEqual(["slime_room"]);
+  });
+
+  /**
+   * The test room with a room at its right wall, which only the thistle beast is
+   * in, and a door in the cell (9, 3).
+   */
+  function withDen(locksDoors: boolean) {
+    const tiled = shipped("maps/testroom.tmj") as {
+      layers: { name: string; objects?: object[] }[];
+    };
+    const pixels = (x: number, y: number, width: number, height: number) => ({
+      x: x * 128,
+      y: y * 128,
+      width: width * 128,
+      height: height * 128,
+    });
+    const locks = { name: "locks_doors", value: locksDoors };
+    const room = { name: "room", value: "den" };
+    const den = [
+      {
+        id: 91,
+        type: "room",
+        name: "den",
+        ...pixels(10, 1, 5, 10),
+        properties: [locks],
+      },
+      {
+        id: 92,
+        type: "room_door",
+        ...pixels(9, 3, 1, 1),
+        properties: [room],
+      },
+    ];
+    tiled.layers
+      .find(({ name }) => name === "objects")
+      ?.objects?.push(...(locksDoors ? den : den.slice(0, 1)));
+    return parseMap(tiled);
+  }
+
+  it.each([
+    {
+      room: "locks, and is a fight however far away its enemy is",
+      locksDoors: true,
+      preset: "explorer",
+      locked: true,
+    },
+    {
+      room: "never locks without locks_doors",
+      locksDoors: false,
+      preset: "explorer",
+      locked: false,
+    },
+    {
+      room: "never locks on Little Explorer when its enemy is for explorers only",
+      locksDoors: true,
+      preset: "little-explorer",
+      locked: false,
+    },
+  ] as const)("$room", ({ locksDoors, preset, locked }) => {
+    // More than 6 units from every enemy.
+    const start = startFight(14, 10.5, { preset }, withDen(locksDoors));
+    const { fight, walls, cleared, run } = start;
+    expect(fight.fighting()).toBe(false);
+
+    run(1);
+
+    expect(fight.fighting()).toBe(locked);
+    expect(walls.solid(9, 3)).toBe(locked);
+    expect(cleared).toEqual([]);
+  });
 });

@@ -23,7 +23,7 @@ character, quest or item of the game has no row under its own heading.
 ## Maps
 
 Every map can be opened and walked in v2. A row that names a task misses something that
-shows on that map, or the rooms that lock.
+shows on that map.
 
 | Map | v1 | v2 now | How it is checked | Checked on the tablet |
 |---|---|---|---|---|
@@ -31,11 +31,11 @@ shows on that map, or the rooms that lock.
 | `house` | A bed, a table, a shelf, a rug and four places for stickers on the wall | missing: task 21 (the stickers and the empty places for them are invisible, but the places work) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `meadow` | The Beaver Woodcutter, five enemies, a pond, and the closed ways to the glow cave and the woods | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts`, `tools/content/meadowGates.test.ts` |  |
 | `woods` | The snippers, two thistle beasts, a bramble, shallow water and wild critters | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `bramble_thicket` | Four rooms, a block puzzle, a checkpoint and the Bristlecone | missing: task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `bramble_thicket` | Four rooms, a block puzzle, a checkpoint and the Bristlecone | missing: task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `pebble_beach` | A sign, wild critters of the beach and the way to the shell grotto | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `shell_grotto` | Dark. Four rooms, a step tile puzzle, a checkpoint and the Cranky Crab | missing: task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `shell_grotto` | Dark. Four rooms, a step tile puzzle, a checkpoint and the Cranky Crab | missing: task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `tree_roots` | Four rooms, a block puzzle, a key door, a checkpoint and Queen Grumblebee | missing: task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `glow_cave` | Dark. Five rooms, a block, a heart in a pot, a checkpoint and the Grumbling Grub | missing: task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `glow_cave` | Dark. Five rooms, a block, a heart in a pot, a checkpoint and the Grumbling Grub | missing: task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `grubroom` | A room with only the Grumbling Grub, for trying the fight | works | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
 | `bristleconeroom` | A room with only the Bristlecone, for trying the fight | works | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
 | `crabroom` | A room with only the Cranky Crab, for trying the fight | works | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
@@ -312,7 +312,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | The nap | Without petals the critter naps and wakes with all of them. Nothing is lost | works | `src/app/fight.test.ts`, `src/app/actors.test.ts` |  |
 | Waking at a checkpoint | The critter wakes at the last checkpoint it touched | works | `src/app/fight.test.ts` |  |
 | The checkpoint's sunflower | A big sunflower shows where a checkpoint is | missing: task 20 (the checkpoints work, but are invisible in the four dungeons) | by hand |  |
-| Rooms that lock | The doors shut while enemies are left, and open when all are defeated | missing: task 8, task 9 (the doors stay open and are not drawn) | by hand |  |
+| Rooms that lock | The doors shut while enemies are left, and open when all are defeated | missing: task 9 (the doors shut and open, but are not drawn) | `src/rules/world/rooms.test.ts`, `src/app/fight.test.ts`, `src/app/fightPlay.test.ts` |  |
 | Feeding a boss | Paw at a boss without stars feeds it, and it becomes a friend | works | `src/app/fightPlay.test.ts`, `src/app/actors.test.ts` |  |
 | Light and quest gates | A firefly or a lantern opens the glow cave, and Fix the Bridge opens the woods | works | `src/rules/world/gates.test.ts`, `tools/content/meadowGates.test.ts` |  |
 | Brambles and shallow water | The snippers cut a bramble for good, and the splash boots open shallow water | works | `src/app/actors.test.ts` |  |
@@ -336,7 +336,6 @@ The numbers in the rows above are the tasks of #145:
 
 | Task | What it adds |
 |---|---|
-| 8 | Rooms that lock |
 | 9 | The doors of those rooms |
 | 10 | Peaceful mode |
 | 11 | Carrying and throwing a pot |

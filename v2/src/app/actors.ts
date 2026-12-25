@@ -236,6 +236,7 @@ export type ActorsFight = Pick<
   | "clock"
   | "weapon"
   | "onDefeat"
+  | "onRoomCleared"
   | "friends"
   | "onBossBefriended"
 > & {
@@ -637,6 +638,7 @@ export function createActors(
       walls,
       entrance: start,
       rng,
+      onDoorsMoved: replanWalk,
       onWake: wakeUp,
     });
   /** Where each enemy was a tick ago. */
