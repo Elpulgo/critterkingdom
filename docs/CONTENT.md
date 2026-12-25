@@ -434,8 +434,7 @@ In v2:
   fog, the sky and, if it sets any, the ground colours of each `biome`. A map with
   `dark` set takes its look from `DARK_LOOKS` in the same file instead. A map with a
   biome that is not there needs a new entry, different from the others; until then
-  v2's `npm test` fails. Every map looks different at night, except dark maps and
-  those with the biome `house`.
+  v2's `npm test` fails. Every map looks different at night, except dark maps.
 
 A new map also changes the map it is reached from. A new `player_spawn` or a new
 solid cell in the village fails tests until you refresh `v2_village.json`, as

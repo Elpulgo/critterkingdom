@@ -73,8 +73,8 @@ export interface MapScene {
   /** What the props that have no model are called, each name once. */
   readonly unknown: readonly string[];
   /**
-   * Shows the map by day or by night, from the next frame on. The house and
-   * dark maps always look the same, because no sky shines in there.
+   * Shows the map by day or by night, from the next frame on. Only dark
+   * maps always look the same.
    */
   setTimeOfDay(time: TimeOfDay): void;
   /**
@@ -199,9 +199,8 @@ export function createMapScene(map: GameMap): MapScene {
   }
   setQuestProps(() => false);
 
-  const underTheSky = map.biome !== "house" && !map.dark;
   const lookAt = (time: TimeOfDay) =>
-    time === "night" && underTheSky ? nightLook(dayLook) : dayLook;
+    time === "night" && !map.dark ? nightLook(dayLook) : dayLook;
   let fade: { from: MapLook<number>; to: MapLook; seconds: number } | undefined;
   show(dayLook);
 

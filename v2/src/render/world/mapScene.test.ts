@@ -408,6 +408,28 @@ it.each(["village", "woods"])(
   },
 );
 
+it("turns the house dark within 0.4 seconds of a sleep, and light again after the next", () => {
+  const { scene, fadeToTimeOfDay, updateFade } = createMapScene(
+    readShippedMap("house"),
+  );
+  const day = readLook(scene);
+
+  fadeToTimeOfDay("night");
+  updateFade(0.4);
+
+  const night = readLook(scene);
+  // By day the sun has a strength of 1.9 and the soft light one of 1.7.
+  expect(night.sun.intensity).toBeCloseTo(1.33, 9);
+  expect(night.ambient.intensity).toBeCloseTo(1.36, 9);
+  expect(lightness(night.sky)).toBeLessThan(lightness(day.sky));
+  expect(lightness(night.fog.color)).toBeLessThan(lightness(day.fog.color));
+
+  fadeToTimeOfDay("day");
+  updateFade(0.4);
+
+  expect(readLook(scene)).toEqual(day);
+});
+
 it("fades from day to night in 0.4 seconds, and back from the middle without a jump", () => {
   const { scene, setTimeOfDay, fadeToTimeOfDay, updateFade } =
     createMapScene(meadow());
@@ -448,17 +470,17 @@ it("fades from day to night in 0.4 seconds, and back from the middle without a j
   expect(readLook(scene)).toEqual(night);
 });
 
-it.each([
-  { place: "house", name: "house" },
-  { place: "dark cave", name: "glow_cave" },
-])("looks the same in the $place by day and by night", ({ name }) => {
-  const { scene, setTimeOfDay } = createMapScene(readShippedMap(name));
-  const day = readLook(scene);
+it.each([{ place: "dark cave", name: "glow_cave" }])(
+  "looks the same in the $place by day and by night",
+  ({ name }) => {
+    const { scene, setTimeOfDay } = createMapScene(readShippedMap(name));
+    const day = readLook(scene);
 
-  setTimeOfDay("night");
+    setTimeOfDay("night");
 
-  expect(readLook(scene)).toEqual(day);
-});
+    expect(readLook(scene)).toEqual(day);
+  },
+);
 
 describe("a dark map", () => {
   /** Lit things on the map, one more than there are lights for. */

@@ -209,7 +209,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | Put up a sticker | Paw at a place on the wall opens the sticker picker | missing: task 21 (the picker works, but the raised wall hides the sticker) | `src/app/decorate.test.ts`, `src/ui/stickerPickerView.test.ts` |  |
 | The empty place on the wall | A faint dashed square shows where a sticker can go | missing: task 21 (an empty place shows nothing) | by hand |  |
 | Sleep in the bed | Day becomes night, and night becomes day | works | `src/app/actors.test.ts`, `src/app/befriendPlay.test.ts` |  |
-| The fade between day and night | The night comes and goes softly in 0.4 seconds | missing: task 15 (it is sudden) | by hand |  |
+| The fade between day and night | The night comes and goes softly in 0.4 seconds | works | `src/render/world/biomes.test.ts`, `src/render/world/mapScene.test.ts` |  |
 | Swing | Turns to the nearest enemy a little ahead, and never hits a villager | works | `src/app/actors.test.ts`, `src/app/fight.test.ts` |  |
 | Pet the companion | Paw at the companion gives hearts | works | `src/app/actors.test.ts` |  |
 
@@ -336,7 +336,6 @@ The numbers in the rows above are the tasks of #145:
 
 | Task | What it adds |
 |---|---|
-| 15 | The fade between day and night |
 | 16 | Animations for every playable critter |
 | 18 | A test that plays The Sleepy Tree from start to end |
 | 20 | The sunflower at a checkpoint |

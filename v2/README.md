@@ -1321,11 +1321,9 @@ the critter sleeps, day turns into night, and night into day. Paw only reaches t
 there is nothing in front of the critter that it [goes to first](#controls). To try it, open
 `?map=house`. A tap on the bed only walks the critter there.
 
-On a map under the sky, a sleep would move the light, the fog and the sky softly from one
-look to the other, in 0.4 seconds of game time. But the only bed is in the house, which
-looks the same by day and by night, so no map of the game shows this fade: the change shows
-once the critter is outside. What goes by the time of day changes at once, without waiting
-for the fade.
+The room then turns dark or light softly: the light, the fog and the sky move from one look
+to the other in 0.4 seconds of game time. Everything else that goes by the time of day
+changes at once, without waiting for the fade.
 
 One time of day holds for the whole game. These go by it:
 
@@ -1340,9 +1338,9 @@ page is opened.
 
 **The night's look** is the day's look of the map with weaker, bluer light and a dark blue
 fog and sky. Flat ground keeps a third to a half of its light, so that a child still sees
-the way. Maps with the biome `house` and maps with `dark` set, such as the glow cave, look
-the same day and night, because no sky shines in there. A firefly companion gives light
-only on [dark maps](#dark-maps), as in v1. Lanterns are not there yet.
+the way. Only maps with `dark` set, such as the glow cave, look the same day and night, as
+in v1. A firefly companion gives light only on those [dark maps](#dark-maps), as in v1 too.
+Lanterns are not there yet.
 
 | Where                                                          | What it does                                                                                            |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -2428,8 +2426,9 @@ and art spike pages have neither.
   finger scrolls the stickers without opening one.
 - A critter that is asked to follow walks behind yours, also on the next map and after a
   reload.
-- [The night](#day-and-night) looks right on the tablet, in the village, the meadow and the
-  woods: clearly night, but light enough to find the way.
+- [The night](#day-and-night) looks right on the tablet, in the house, the village, the
+  meadow and the woods: clearly night, but light enough to find the way. After a sleep the
+  house turns dark, and light again, softly.
 - [Scared Little Mouse](#playing-scared-little-mouse) can be played to the end on the
   tablet.
 - [The settings screen](#the-settings-screen) looks right on a phone and on the tablet, in
