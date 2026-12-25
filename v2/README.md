@@ -2712,8 +2712,8 @@ All of them play the same, one after the other: idle for 4 seconds with the usua
 which ends with a blink, idle with the happy and with the closed face, and then walk,
 swing, hurt and nap. After these 16 seconds they turn to the next side, so a round of all
 four sides takes 64 seconds. The page names what plays now. A character without that
-animation keeps idling: only the playable critters have swing, hurt and nap. The enemies show their
-attacks [in another way](#how-an-enemy-shows-what-it-does), and so do the
+animation keeps idling: only the playable critters have swing, hurt and nap. The enemies
+show their attacks [in another way](#how-an-enemy-shows-what-it-does), and so do the
 [bosses](#how-a-boss-shows-what-it-does), which this page does not play.
 
 | Setting           | What it does                                                                                                     |
