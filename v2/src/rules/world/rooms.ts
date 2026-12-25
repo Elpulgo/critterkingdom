@@ -177,9 +177,10 @@ export interface RoomLocks<Enemy extends RoomEnemy> {
    * Clears each room whose enemies are all defeated, once, and opens its doors
    * for the rest of the visit. Shuts the doors of each other room that locks them,
    * has an undefeated enemy, and holds the whole of feetBox clear of its doors, so
-   * that nobody is ever shut in a doorway or outside.
+   * that nobody is ever shut in a doorway or outside. Without mayLock no doors
+   * shut, but those that are shut already stay so until their room is cleared.
    */
-  update(feetBox: Rect): RoomChanges;
+  update(feetBox: Rect, mayLock?: boolean): RoomChanges;
   /**
    * Readies the rooms for the enemies that come back after a nap, each at its
    * start. A cleared room stays cleared, and its enemies are left out of the ones
@@ -243,7 +244,7 @@ export function createRoomLocks<Enemy extends RoomEnemy>(
   }
 
   return {
-    update(feetBox) {
+    update(feetBox, mayLock = true) {
       const cleared: string[] = [];
       let doorsMoved = false;
       for (const state of states.filter((other) => !other.cleared)) {
@@ -258,7 +259,12 @@ export function createRoomLocks<Enemy extends RoomEnemy>(
             open(state);
             doorsMoved = true;
           }
-        } else if (!locked && room.locksDoors && stepsIn(room, feetBox)) {
+        } else if (
+          mayLock &&
+          !locked &&
+          room.locksDoors &&
+          stepsIn(room, feetBox)
+        ) {
           shut(state);
           doorsMoved = true;
         }

@@ -22,7 +22,7 @@ import { BLOCK_SLACK, cutShort, type Walls } from "./body";
  * Where a boss is in its story:
  *
  * - fighting: has stars left and runs its phase script
- * - hungry: has lost its last star and waits for a berry
+ * - hungry: has lost its last star, or was calmed, and waits for a berry
  * - friend: has been fed
  */
 export type BossState = "fighting" | "hungry" | "friend";
@@ -167,7 +167,7 @@ export class Boss {
     return this.starsLeft;
   }
 
-  /** Whether the boss has lost its last star and waits for a berry. */
+  /** Whether the boss has no stars left and waits for a berry. */
   hungry(): boolean {
     return this.state === "hungry";
   }
@@ -218,10 +218,22 @@ export class Boss {
       this.script.wake();
       return true;
     }
+    this.calm();
+    return true;
+  }
+
+  /**
+   * Makes a fighting boss hungry where it stands, whatever its stage and however
+   * many stars it has left. Does nothing to a hungry boss or a friend.
+   */
+  calm(): void {
+    if (!this.script) {
+      return;
+    }
     this.state = "hungry";
+    this.starsLeft = 0;
     this.script = undefined;
     this.action = still("idle");
-    return true;
   }
 
   /**
