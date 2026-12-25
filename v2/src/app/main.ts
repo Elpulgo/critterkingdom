@@ -970,9 +970,12 @@ function playGame({
     const headHeight = stage.models[0].overhead().y - states[0].position.y;
     stage.showPotsInAir(actors.potsInAir(drawnAlpha, headHeight));
     showHealth();
-    // From where the critter and the bosses are drawn, so that their lights move
-    // as smoothly.
+    // From where the critter, the bosses and the companion are drawn, so that
+    // their lights move as smoothly.
     const critter = toFloorPlan(states[0].position);
+    const companionSpecies = species.find(
+      ({ id }) => id === following?.speciesId,
+    );
     const sources = lightSources(
       stage.map,
       critter,
@@ -981,6 +984,11 @@ function playGame({
         pos: toFloorPlan(position),
         friend,
       })),
+      following &&
+        companionSpecies && {
+          pos: toFloorPlan(following.position),
+          species: companionSpecies,
+        },
     );
     stage.setLights(activeLights(sources, MAX_LIGHTS));
     showQuests();

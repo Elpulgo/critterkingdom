@@ -2,6 +2,7 @@ import { PointLight } from "three";
 import { heightUnder } from "../../rules/entity/body";
 import {
   BOSS_LIGHT,
+  COMPANION_LIGHT,
   type LightSource,
   MAX_LIGHTS,
 } from "../../rules/world/lights";
@@ -37,6 +38,12 @@ const LIGHT_INTENSITY = 10;
 const BOSS_LIGHT_INTENSITY = 15;
 
 /**
+ * The same for the light of the companion. It is weaker, because the companion
+ * walks right behind the critter, on which both lights fall.
+ */
+const COMPANION_LIGHT_INTENSITY = 5;
+
+/**
  * How fast a light fades on its way out to its radius. 2 is as in nature; 1
  * makes a wider pool of light with a softer edge.
  */
@@ -47,6 +54,9 @@ const LANTERN_COLOR = PALETTE.cream;
 
 /** The colour of the light over a boss: warmer than the lantern's. */
 const BOSS_COLOR = PALETTE.marigold;
+
+/** The colour of the light of a companion: that of the firefly's glow. */
+const COMPANION_COLOR = PALETTE.sunnyYellow;
 
 /** The point lights of a dark map. */
 export interface LightPool {
@@ -79,13 +89,12 @@ export function createLightPool(map: Pick<GameMap, "heightAt">): LightPool {
           return;
         }
         const { pos, radius, color } = source;
-        const overBoss = color === BOSS_LIGHT;
-        const height = overBoss ? BOSS_LIGHT_HEIGHT : LIGHT_HEIGHT;
+        const height = color === BOSS_LIGHT ? BOSS_LIGHT_HEIGHT : LIGHT_HEIGHT;
         const { x, y, z } = toWorld(pos, heightUnder(map, pos) + height);
         light.position.set(x, y, z + LIGHT_TOWARDS_CAMERA);
         light.distance = lightDistance(radius, height);
         light.color.set(lightColor(color));
-        light.intensity = overBoss ? BOSS_LIGHT_INTENSITY : LIGHT_INTENSITY;
+        light.intensity = lightIntensity(color);
       });
     },
   };
@@ -100,6 +109,18 @@ function lightDistance(radius: number, height: number): number {
   return Math.hypot(radius + LIGHT_TOWARDS_CAMERA, height);
 }
 
+/** How strong the light with this name for its colour is. */
+function lightIntensity(name: string): number {
+  switch (name) {
+    case BOSS_LIGHT:
+      return BOSS_LIGHT_INTENSITY;
+    case COMPANION_LIGHT:
+      return COMPANION_LIGHT_INTENSITY;
+    default:
+      return LIGHT_INTENSITY;
+  }
+}
+
 /** The colour that a light source's name for it stands for. */
 function lightColor(name: string): PaletteColor {
   switch (name) {
@@ -107,6 +128,8 @@ function lightColor(name: string): PaletteColor {
       return LANTERN_COLOR;
     case BOSS_LIGHT:
       return BOSS_COLOR;
+    case COMPANION_LIGHT:
+      return COMPANION_COLOR;
     default:
       return mushroomColor(name);
   }

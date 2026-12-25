@@ -302,7 +302,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | The world waits | Everything stands still behind a mini-game, and behind the backpack too | differs (accepted). Only the fight waits, behind every screen, so nothing can hurt the critter. Villagers and wild critters walk on. A walk that began before the backpack opened goes on, and the critter can pick things up on the way. If it ends at a villager or a wild critter, no conversation or mini-game opens | by hand |  |
 | The companion follows | One befriended critter walks behind the player's | works | `src/app/companion.test.ts`, `src/rules/entity/follower.test.ts` |  |
 | The companion in a fight | Nips the nearest enemy and cheers a win | works. In Peaceful mode it does not cheer, which v1 does | `src/rules/combat/nip.test.ts`, `src/app/fight.test.ts`, `src/app/fightPlay.test.ts` |  |
-| The companion in the dark | A firefly lights up a dark map | missing: task 13 (it does open the way into the glow cave) | by hand |  |
+| The companion in the dark | A firefly lights up a dark map | works | `src/rules/world/lights.test.ts` |  |
 
 ## Petals, gates and rooms
 
@@ -316,7 +316,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | Feeding a boss | Paw at a boss without stars feeds it, and it becomes a friend | works | `src/app/fightPlay.test.ts`, `src/app/actors.test.ts` |  |
 | Light and quest gates | A firefly or a lantern opens the glow cave, and Fix the Bridge opens the woods | works | `src/rules/world/gates.test.ts`, `tools/content/meadowGates.test.ts` |  |
 | Brambles and shallow water | The snippers cut a bramble for good, and the splash boots open shallow water | works | `src/app/actors.test.ts` |  |
-| Dark maps | Light around the critter and at lit mushrooms | works | `src/rules/world/lights.test.ts` |  |
+| Dark maps | Light around the critter, a firefly companion and lit mushrooms | works | `src/rules/world/lights.test.ts` |  |
 
 ## Sound
 
@@ -336,7 +336,6 @@ The numbers in the rows above are the tasks of #145:
 
 | Task | What it adds |
 |---|---|
-| 13 | The companion's light |
 | 14 | The guide arrow to another map |
 | 15 | The fade between day and night |
 | 16 | Animations for every playable critter |

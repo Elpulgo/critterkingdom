@@ -1,4 +1,4 @@
-import type { Species } from "../rules/critter/species";
+import { lightsTheDark, type Species } from "../rules/critter/species";
 import type {
   Ability,
   Catalog as ItemCatalog,
@@ -28,9 +28,7 @@ export function sessionPieces(
       );
   const companionLights = () => {
     const companion = session.companion();
-    return species.some(
-      ({ id, ability }) => id === companion && ability === "light",
-    );
+    return species.some((kind) => kind.id === companion && lightsTheDark(kind));
   };
 
   return {

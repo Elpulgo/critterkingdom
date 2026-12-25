@@ -1246,7 +1246,7 @@ It starts at that critter's feet when it is chosen, on every new map and after a
 
 Villagers can have lines for a companion, as Pip Mouse has for the
 [firefly](#playing-scared-little-mouse). It also [helps in a
-fight](#help-from-the-companion). It does not light up a [dark map](#dark-maps) yet.
+fight](#help-from-the-companion). A firefly lights up a [dark map](#dark-maps) around it.
 
 **Paw pets it** when the critter faces it: three hearts rise from over its head. That comes
 last in [what paw does](#controls), just before a swing, and also works in [Peaceful
@@ -1328,8 +1328,8 @@ page is opened.
 **The night's look** is the day's look of the map with weaker, bluer light and a dark blue
 fog and sky. Flat ground keeps a third to a half of its light, so that a child still sees
 the way. Maps with the biome `house` and maps with `dark` set, such as the glow cave, look
-the same day and night, because no sky shines in there. Lanterns and the light of a firefly
-are not there yet.
+the same day and night, because no sky shines in there. A firefly companion gives light
+only on [dark maps](#dark-maps), as in v1. Lanterns are not there yet.
 
 | Where                                                          | What it does                                                                |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -2068,6 +2068,10 @@ On such a map these things give light, as [`lights.ts`](src/rules/world/lights.t
   reaches 3.5 tiles over the ground.
 - **every [boss](#the-bosses)** that fights or is hungry, but not a friend. The light is
   orange, reaches 5 tiles and moves along with the boss.
+- **the [companion](#the-companion)**, if the `ability` of its species in `critters.json`
+  is `light`, which also opens the gate of the Glow Cave. Only the firefly has it. The
+  light is yellow, reaches 2.5 tiles as in v1, and is half as strong as the critter's,
+  because both fall on the critter.
 - **every lit mushroom**, in its own colour. It reaches 2.5 tiles. No dark map of the game
   has mushrooms yet.
 
@@ -2085,18 +2089,18 @@ mushroom still looks lit.
 lights, of which the unused ones have strength 0. three.js compiles the shaders again when
 the number of lights in a scene changes, which would make the game stutter. So never add a
 light to a scene or remove one during play. A map that is not dark has no point lights. On
-every frame `main.ts` calls `stage.setLights()`, so the lights move along with the critter
-and the bosses.
+every frame `main.ts` calls `stage.setLights()`, so the lights move along with the critter,
+the bosses and the companion.
 
 These are starting values, to be [tuned on the tablet](#still-to-check-by-hand):
 
 - the strength of the dim light, in `DARK_LOOKS`. The darker the ground, the more it needs.
-- `MAX_LIGHTS` and the three distances, in `lights.ts`
+- `MAX_LIGHTS` and the four distances, in `lights.ts`
 - where a light hangs, `LIGHT_HEIGHT`, `BOSS_LIGHT_HEIGHT` and `LIGHT_TOWARDS_CAMERA`, in
   `lightPool.ts`. Keep it well above the tallest hat, which ends about 2 units above the
   ground, and that of a boss well above the tallest boss, which is 2.6 units high.
-- how strong it is and how fast it fades, `LIGHT_INTENSITY`, `BOSS_LIGHT_INTENSITY` and
-  `LIGHT_DECAY`, in `lightPool.ts`. A light that hangs higher needs a higher intensity.
+- how strong it is and how fast it fades, `LIGHT_INTENSITY`, `BOSS_LIGHT_INTENSITY`,
+  `COMPANION_LIGHT_INTENSITY` and `LIGHT_DECAY`, in `lightPool.ts`. A light that hangs higher needs a higher intensity.
 
 ### The arena of a boss
 
@@ -2307,6 +2311,8 @@ and art spike pages have neither.
   not scary, with walls, pots and doors that can still be told apart outside the light. The light around the
   critter is soft at its edge and moves along smoothly. The critter itself is well lit
   from every side, also with a hat on: its face is not dark, and nothing on it is glaring.
+  With a firefly as companion there is a second, yellow light around the firefly, and the
+  critter in front of it is still not glaring.
   If not, tune the values that [Dark maps](#dark-maps) names.
 - The raised walls of the house, the caves and the boss rooms look right on the tablet,
   and the critter can still be followed where it walks right behind a wall, at the bottom
