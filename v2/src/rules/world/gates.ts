@@ -1,5 +1,5 @@
 import type { Rect } from "../geom/geom";
-import { cellRange, cellsRect, type Grid } from "./collision";
+import { blockedArea, type Grid } from "./collision";
 import type { Gate } from "./rooms";
 
 /** What the playthrough answers about the things that open gates. */
@@ -66,10 +66,4 @@ export function createGates(gates: readonly Gate[], walls: Grid): Gates {
     },
     closed: (objectId) => closed.has(objectId),
   };
-}
-
-/** The area of the cells that blocking rect blocks. */
-function blockedArea(rect: Rect): Rect {
-  const { minCol, minRow, maxCol, maxRow } = cellRange(rect);
-  return cellsRect({ col: minCol, row: minRow }, { col: maxCol, row: maxRow });
 }

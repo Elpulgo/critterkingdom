@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { EnemyDef } from "../combat/enemies";
+import { Enemy } from "../entity/enemy";
 import { Rect, Vec } from "../geom/geom";
+import { Grid } from "./collision";
+import { createRoomLocks, type Room } from "./rooms";
 import { type GameMap, parseMap } from "./tilemap";
 
 /** A map of 6x4 tiles with these objects on its objects layer. */
@@ -315,5 +319,93 @@ describe("parseMap", () => {
     })),
   ])("rejects $name", ({ objects, want }) => {
     expect(() => mapWith(...objects)).toThrow(want);
+  });
+});
+
+describe("a room that locks its doors", () => {
+  /** Right of a doorway in cell (0, 1), of which the door covers the lower half. */
+  const den: Room = {
+    id: "den",
+    rect: rect(0, 0, 6, 4),
+    locksDoors: true,
+    doors: [rect(0, 1.5, 1, 2)],
+  };
+  const slime: EnemyDef = {
+    id: "sulky_slime",
+    name: { en: "Sulky Slime", sv: "Surt Slem" },
+    sprite: "enemies/sulky_slime",
+    behaviour: "hop_toward",
+    hp: 1,
+    damage: 1,
+    speed: 30,
+    telegraphSeconds: 0.6,
+    drops: [],
+    littleExplorer: undefined,
+  };
+  const slimeAt = (x: number, y: number) =>
+    new Enemy(
+      slime,
+      new Vec(x, y),
+      () => 0,
+      () => {},
+    );
+  /** The feet of a critter in the middle of the den. */
+  const inside = rect(2, 2, 2.75, 2.625);
+
+  it("shuts them when the critter steps in, and opens them for good when the last enemy is defeated", () => {
+    const walls = new Grid(6, 4);
+    const [first, second] = [slimeAt(4, 1), slimeAt(5, 3)];
+    const locks = createRoomLocks([den], walls, [first, second]);
+    expect(walls.solid(0, 1)).toBe(false);
+
+    expect(locks.update(inside)).toEqual({ cleared: [], doorsMoved: true });
+    expect(walls.solid(0, 1)).toBe(true);
+
+    first.hit(1);
+    expect(locks.update(inside)).toEqual({ cleared: [], doorsMoved: false });
+    expect(walls.solid(0, 1)).toBe(true);
+
+    second.hit(1);
+    expect(locks.update(inside)).toEqual({
+      cleared: ["den"],
+      doorsMoved: true,
+    });
+    expect(walls.solid(0, 1)).toBe(false);
+
+    expect(locks.update(inside)).toEqual({ cleared: [], doorsMoved: false });
+    expect(walls.solid(0, 1)).toBe(false);
+  });
+
+  it.each([
+    { where: "half outside the room", feet: rect(5.5, 2, 6.25, 2.625) },
+    { where: "in the door", feet: rect(0.5, 1.4, 1.25, 2.025) },
+    {
+      where: "in the half of the doorway that the door leaves free",
+      feet: rect(0.5, 0.8, 1.25, 1.425),
+    },
+  ])("stays open while the critter's feet are $where", ({ feet }) => {
+    const walls = new Grid(6, 4);
+    const locks = createRoomLocks([den], walls, [slimeAt(4, 1)]);
+
+    locks.update(feet);
+    expect(walls.solid(0, 1)).toBe(false);
+
+    locks.update(inside);
+    expect(walls.solid(0, 1)).toBe(true);
+  });
+
+  it("keeps a door shut that it shares with a room that opens", () => {
+    const door = rect(2, 0, 3, 1);
+    const left = { ...den, id: "left", rect: rect(0, 0, 4, 4), doors: [door] };
+    const right = { ...left, id: "right", rect: rect(1, 0, 6, 4) };
+    const walls = new Grid(6, 4);
+    const [inLeft, inRight] = [slimeAt(0.5, 3), slimeAt(5, 3)];
+    const locks = createRoomLocks([left, right], walls, [inLeft, inRight]);
+    locks.update(inside);
+
+    inLeft.hit(1);
+    expect(locks.update(inside).cleared).toEqual(["left"]);
+
+    expect(walls.solid(2, 0)).toBe(true);
   });
 });
