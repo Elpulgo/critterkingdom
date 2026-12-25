@@ -243,6 +243,36 @@ it("shows every pot on its cell until it is lifted, and again once it stands aga
   ]);
 });
 
+it("shows the carried and the thrown pot where they are, without a shadow that would stay behind", () => {
+  const { scene, showPotsInAir } = createMapScene(
+    readShippedMap("puzzle_test"),
+  );
+  const [mesh] = all<InstancedMesh>(scene, InstancedMesh).filter(
+    ({ name }) => name === "pot_in_air",
+  );
+  expect(mesh.visible).toBe(false);
+
+  showPotsInAir([
+    { x: 20.5, y: 1.25, z: 4 },
+    { x: 22, y: 0.5, z: 4 },
+  ]);
+
+  expect(mesh).toMatchObject({ visible: true, castShadow: false, count: 2 });
+  const places = [0, 1].map((index) => {
+    const matrix = new Matrix4();
+    mesh.getMatrixAt(index, matrix);
+    return new Vector3().setFromMatrixPosition(matrix).toArray();
+  });
+  expect(places).toEqual([
+    [20.5, 1.25, 4],
+    [22, 0.5, 4],
+  ]);
+
+  showPotsInAir([]);
+
+  expect(mesh.visible).toBe(false);
+});
+
 it("wakes the Big Tree up while the village is on the screen, once The Sleepy Tree is done", () => {
   const { scene, setQuestProps } = createMapScene(readShippedMap("village"));
   // The sun's shadows reach the whole map, so its camera has every tree in view.

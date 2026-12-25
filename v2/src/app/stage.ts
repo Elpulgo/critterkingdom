@@ -69,6 +69,8 @@ export interface Stage {
   readonly setLights: MapScene["setLights"];
   /** Shows exactly the pots that stand, as MapScene has it. */
   readonly showPots: MapScene["showPots"];
+  /** Shows the carried and the thrown pot, as MapScene has it; none at first. */
+  readonly showPotsInAir: MapScene["showPotsInAir"];
   /** Shows what changes with a quest, as MapScene has it; none is done at first. */
   readonly setQuestProps: MapScene["setQuestProps"];
   /**
@@ -130,7 +132,7 @@ export async function loadStage(
   const pieceView = createPieceView(map);
   const mapScene = createMapScene(map);
   const { scene, unknown, setTimeOfDay, setLights } = mapScene;
-  const { showPots, setQuestProps } = mapScene;
+  const { showPots, showPotsInAir, setQuestProps } = mapScene;
   models.forEach(({ object }) => scene.add(object));
   scene.add(
     enemies.object,
@@ -163,6 +165,7 @@ export async function loadStage(
     setTimeOfDay,
     setLights,
     showPots,
+    showPotsInAir,
     setQuestProps,
     dispose() {
       models.forEach((model) => model.dispose());

@@ -128,6 +128,13 @@ export interface Actors {
    */
   potStands(objectId: number): boolean;
   /**
+   * Where to draw the bottom of the pot that the critter carries and of the one that
+   * it has thrown, alpha of the way between the last two ticks. headHeight is how
+   * high above the critter's feet it carries a pot. A thrown one sinks from there to
+   * the ground.
+   */
+  potsInAir(alpha: number, headHeight: number): WorldPoint[];
+  /**
    * What the lifted pot with this object id left, "heart" or the id of an item,
    * for as long as it lies on the pot's cell; otherwise undefined.
    */
@@ -140,8 +147,8 @@ export interface Actors {
    * reports the wall slot in front, or else sleeps in the bed in reach, or else
    * swings the weapon in use, at an enemy or a fighting boss just ahead if there is
    * one. A villager wins over a nearer item, but not over a wild critter that is
-   * nearer than both. The demo walk and a napping critter hear no paw, so they
-   * never have one.
+   * nearer than both. A critter that carries a pot throws it, whatever is in front,
+   * and the demo walk and a napping critter hear no paw, so they never have one.
    */
   pawTarget(): TapTarget | undefined;
   /**
@@ -154,9 +161,14 @@ export interface Actors {
    * time. Returns the id of the villager that it starts to talk to on this tick, by
    * paw or by arriving at the villager that was tapped.
    *
-   * Paw does one thing only, in the order that pawTarget tells: it feeds a hungry
-   * boss in reach only with no villager, wild critter or item in front, and then
-   * does not swing.
+   * Paw throws a pot that the critter carries, the way it faces, and does nothing
+   * else then. The pot flies over enemies, bosses and villagers and does nothing to
+   * them. While the critter carries a pot it pushes no block by leaning on it, and
+   * lifts no other pot.
+   *
+   * Without a pot, paw does one thing only, in the order that pawTarget tells: it
+   * feeds a hungry boss in reach only with no villager, wild critter or item in
+   * front, and then does not swing.
    *
    * The critter walks up to a tapped enemy and swings straight at it, one swing
    * after the other, until it is defeated. A direction, another tap, a wall on the
@@ -449,9 +461,9 @@ export function createActors(
   /** What lies where a pot stood, by the pot's object id. */
   const leftByPot = new Map<number, LyingItem>();
   /**
-   * Lifts the pot, unless it was lifted before, and lays what it left there. The
-   * item that a pot holds is an item of the map, which is given only once; a heart
-   * and what the pot rolled come back with the pot.
+   * Lifts the pot, unless it was lifted before or the critter carries another one,
+   * and lays what it left there. The item that a pot holds is an item of the map,
+   * which is given only once; a heart and what the pot rolled come back with the pot.
    */
   function lift({ objectId, holds, min }: PuzzlePiece) {
     const left = board.lift(objectId);
@@ -628,9 +640,15 @@ export function createActors(
     }
   }
 
-  /** Pushes the block that the player has the critter lean on for long enough. */
+  /**
+   * Pushes the block that the player has the critter lean on for long enough, unless
+   * it has its paws full with a pot.
+   */
   function pushByWalking(dtSeconds: number, commands: Commands) {
-    const steering = pointerWalk.steering(player, commands, walls, mapArea);
+    const steering =
+      board.carriedPot() === undefined
+        ? pointerWalk.steering(player, commands, walls, mapArea)
+        : undefined;
     if (pushHold.update(dtSeconds, player, steering, board)) {
       replanWalk();
     }
@@ -651,6 +669,8 @@ export function createActors(
       onDoorsMoved: replanWalk,
       onWake: wakeUp,
     });
+  /** How far the thrown pot had flown a tick ago. */
+  let flownBefore = 0;
   /** Where each enemy was a tick ago. */
   let enemiesBefore = new Map<Enemy, Vec>();
   /** Where each boss was a tick ago. */
@@ -713,7 +733,10 @@ export function createActors(
   }
 
   function pawTarget(): TapTarget | undefined {
-    return demoWalk || napping() || wildInFront() !== undefined
+    return demoWalk ||
+      napping() ||
+      board.carriedPot() !== undefined ||
+      wildInFront() !== undefined
       ? undefined
       : inFront(villagersToTalkTo)?.target;
   }
@@ -786,18 +809,22 @@ export function createActors(
   }
 
   /**
-   * Lets the critter walk, talk, meet a wild critter, pick up an item, feed a
-   * boss, act on a puzzle piece, use a wall slot, sleep or swing as the player asks
-   * for, and returns the villager that it starts to talk to.
+   * Lets the critter walk, throw its pot, talk, meet a wild critter, pick up an
+   * item, feed a boss, act on a puzzle piece, use a wall slot, sleep or swing as the
+   * player asks for, and returns the villager that it starts to talk to.
    */
   function obey(commands: Commands): TapTarget | undefined {
+    const throws = commands.paw && board.throwPot(player.pos, player.facing);
+    if (throws) {
+      flownBefore = 0;
+    }
     const reached = pointerWalk.steer(player, commands, walls, mapArea);
     if (reached?.kind === "enemy") {
       swingAt(reached);
     } else if (reached) {
       return arriveAt(reached);
     }
-    if (!commands.paw) {
+    if (!commands.paw || throws) {
       return undefined;
     }
     const wildId = wildInFront();
@@ -906,6 +933,21 @@ export function createActors(
       ];
     },
     potStands: board.potStanding,
+    potsInAir(alpha, headHeight) {
+      const places: WorldPoint[] = [];
+      const put = ({ x, y, z }: WorldPoint, height: number) =>
+        places.push({ x, y: y + height, z });
+      if (board.carriedPot() !== undefined) {
+        put(drawnAt(previous[0], player.pos, alpha), headHeight);
+      }
+      const thrown = board.thrownPot();
+      if (thrown) {
+        const flown = flownBefore + (thrown.flown - flownBefore) * alpha;
+        const { pos, height } = thrown.at(flown);
+        put(onGround(map, pos), height * headHeight);
+      }
+      return places;
+    },
     leftByPot: (objectId) => leftByPot.get(objectId)?.target.id,
     pawTarget,
     update(dtSeconds, commands) {
@@ -914,6 +956,7 @@ export function createActors(
         fight?.enemies.map((enemy) => [enemy, enemy.pos]),
       );
       bossesBefore = new Map(fight?.bosses.map((boss) => [boss, boss.pos]));
+      flownBefore = board.thrownPot()?.flown ?? 0;
       if (fight?.holding) {
         asked = withAsked(commands);
         fight.update(dtSeconds);
@@ -937,6 +980,7 @@ export function createActors(
         move = heard.move;
       }
       player.update(dtSeconds, move, mapArea);
+      board.flyPot(dtSeconds);
       if (!demoWalk && !naps) {
         pushByWalking(dtSeconds, heard);
       }

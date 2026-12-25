@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { Player } from "../entity/player";
 import { Vec } from "../geom/geom";
 import { seededRng } from "../random";
-import { createPots, liftPot } from "./pots";
+import { Grid } from "./collision";
+import { createPots, liftPot, ThrownPot } from "./pots";
 import { parseMap } from "./tilemap";
 import { standingWalls, walkableArea } from "./walls";
 
@@ -104,5 +105,117 @@ describe("the pots of a map", () => {
     pots.lift(1);
 
     expect(walkEast()).toBeCloseTo(3 - 0.375);
+  });
+
+  it("stay on their cells while the critter carries one, until it has thrown it", () => {
+    const { pots, standing } = potRoom();
+    pots.lift(1);
+
+    expect(pots.lift(2)).toBeUndefined();
+    expect(standing()).toEqual([2]);
+
+    pots.throwCarried(new Vec(1.5, 1), "right");
+    expect(pots.lift(2)).toBe("heart");
+  });
+
+  it("all stand again after a nap, also the carried one and the one in the air", () => {
+    const { pots, standing } = potRoom();
+    pots.lift(1);
+    pots.throwCarried(new Vec(1.5, 1), "right");
+    pots.lift(2);
+    expect(standing()).toEqual([]);
+
+    pots.standAgain();
+
+    expect(standing()).toEqual([1, 2]);
+    expect(pots.carried()).toBeUndefined();
+    expect(pots.thrown()).toBeUndefined();
+  });
+});
+
+describe("a thrown pot", () => {
+  // It flies 1/6 of a unit a tick, on a map of 10 by 8 cells. The last place is
+  // the one on the tick before it breaks.
+  it.each([
+    {
+      name: "after 2.5 units to the right",
+      from: [2.5, 3.75],
+      facing: "right",
+      wall: undefined,
+      ticks: 15,
+      last: [4.8333, 3.75],
+    },
+    {
+      name: "after 2.5 units to the left",
+      from: [6.5, 3.75],
+      facing: "left",
+      wall: undefined,
+      ticks: 15,
+      last: [4.1667, 3.75],
+    },
+    {
+      name: "after 2.5 units up",
+      from: [4.5, 5.75],
+      facing: "up",
+      wall: undefined,
+      ticks: 15,
+      last: [4.5, 3.4167],
+    },
+    {
+      name: "after 2.5 units down",
+      from: [4.5, 2.875],
+      facing: "down",
+      wall: undefined,
+      ticks: 15,
+      last: [4.5, 5.2083],
+    },
+    {
+      name: "at a wall on its way to the right",
+      from: [2.55, 3.75],
+      facing: "right",
+      wall: [4, 3],
+      ticks: 9,
+      last: [3.8833, 3.75],
+    },
+    {
+      name: "at a wall on its way up",
+      from: [4.5, 3.75],
+      facing: "up",
+      wall: [4, 1],
+      ticks: 11,
+      last: [4.5, 2.0833],
+    },
+    {
+      name: "at the edge of the map",
+      from: [1.05, 3.75],
+      facing: "left",
+      wall: undefined,
+      ticks: 7,
+      last: [0.05, 3.75],
+    },
+    {
+      name: "after 2.5 units along a wall right below the critter's feet",
+      from: [2.5, 4],
+      facing: "right",
+      wall: [2, 4],
+      ticks: 15,
+      last: [4.8333, 4],
+    },
+  ] as const)("breaks $name", ({ from: [x, y], facing, wall, ticks, last }) => {
+    const walls = new Grid(10, 8);
+    if (wall) {
+      walls.setSolid(wall[0], wall[1], true);
+    }
+    const pot = new ThrownPot(new Vec(x, y), facing);
+    const seen: Vec[] = [];
+
+    while (pot.fly(1 / 60, walls)) {
+      seen.push(pot.at(pot.flown).pos);
+    }
+
+    // It breaks on the tick after the last one on which it was seen.
+    expect(seen).toHaveLength(ticks - 1);
+    expect(seen.at(-1)?.x).toBeCloseTo(last[0], 3);
+    expect(seen.at(-1)?.y).toBeCloseTo(last[1], 3);
   });
 });

@@ -966,6 +966,8 @@ function playGame({
     if (stage.showPots(actors.potStands)) {
       renderer.renderShadowsNextFrame();
     }
+    const headHeight = stage.models[0].overhead().y - states[0].position.y;
+    stage.showPotsInAir(actors.potsInAir(drawnAlpha, headHeight));
     showHealth();
     // From where the critter and the bosses are drawn, so that their lights move
     // as smoothly.

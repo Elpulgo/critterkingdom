@@ -7,10 +7,10 @@ shows a map as a lit [3D world](#the-3d-world), with [your critter and the map's
 villagers, enemies and bosses](#characters) in it and a [HUD](#the-ui-layer) over it. You
 [walk around](#controls), [travel](#travel) to other maps and [talk](#talking) to the
 villagers, who wander about by themselves. All six [quests](#quests) can be played from
-beginning to end. You pick up items, solve [puzzles](#puzzle-pieces), lift [pots](#pots),
-[fight](#fights) grumpy enemies with a stick, win over four [bosses](#the-bosses), wear and
-use what is in your [backpack](#the-backpack), and hang [stickers on the
-walls](#stickers-on-the-walls) of your house. [Wild
+beginning to end. You pick up items, solve [puzzles](#puzzle-pieces), lift and throw
+[pots](#pots), [fight](#fights) grumpy enemies with a stick, win over four
+[bosses](#the-bosses), wear and use what is in your [backpack](#the-backpack), and hang
+[stickers on the walls](#stickers-on-the-walls) of your house. [Wild
 critters](#wild-critters-and-the-sticker-book) hop about on the maps: you befriend them
 with a snack in [Snack Time](#snack-time), play [Follow the Bounce](#follow-the-bounce)
 with those you know already, collect them in the Sticker Book and have one of them follow
@@ -312,8 +312,9 @@ This is what works now of the controls in [`docs/PLAN.md`](../docs/PLAN.md), §3
   browser may offer no gamepads at all on a page without https, such as
   `npm run dev -- --host` opened on the tablet.
 
-**Paw** does the first of these that it can, with what is within reach in front of the
-critter. Only a hungry boss may also be beside or behind it:
+**Paw** [throws the pot](#pots) that the critter carries, whatever is in front of it.
+Without a pot, paw does the first of these that it can, with what is within reach in front
+of the critter. Only a hungry boss may also be beside or behind it:
 
 1. It [meets a wild critter](#befriending) that is nearer than every villager and item.
 2. It [talks](#talking) to a villager.
@@ -329,8 +330,9 @@ the debug overlay counts the presses of both.
 
 Tapping a villager walks the critter straight up to it, and the two start to talk when the
 critter gets there. A tapped wild critter is met, a tapped item is picked up, a tapped pot
-is lifted and a tapped wall slot opens the sticker picker in the same way; the critter also
-picks up every item it walks over, and whatever a [pot](#pots) left behind. The items of a
+is lifted, unless the critter carries one already, and a tapped wall slot opens the sticker
+picker in the same way; the critter also picks up every item it walks over, and whatever a
+[pot](#pots) left behind. The items of a
 [quest](#quests) are only there while the quest is active. Tapping an enemy walks the
 critter up to it and [swings at it](#swinging) until it is defeated. If a wall stops the
 critter on the way, nothing happens. `tapTargets` in
@@ -342,27 +344,28 @@ companion counts as the ground under the tap.
 
 What the player can do with each kind of piece on a map:
 
-| Piece         | With paw                                                                           | By walking                                                       |
-| ------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Block         | Pushes it one cell, the way the critter faces                                      | Walk against it for 0.3 seconds, and again for each further cell |
-| Switch        | Nothing                                                                            | Push a block onto it; every switch of a puzzle needs one         |
-| Mushroom      | Lights it. In the right order they solve the puzzle; a wrong one puts them all out | Nothing                                                          |
-| Painting      | Nothing                                                                            | Nothing; it shows the order of the mushrooms, from left to right |
-| Step tile     | Nothing                                                                            | Step on the tiles in the order of their dots                     |
-| Pot           | Lifts it away, and what it leaves, if anything, can be picked up                   | Nothing                                                          |
-| Key door      | Opens it and uses up one key                                                       | Nothing                                                          |
-| Puzzle door   | Nothing                                                                            | It opens by itself when its puzzle is solved                     |
-| Bramble       | Cuts it, if the critter has the snippers, which are not used up                    | Nothing                                                          |
-| Shallow water | Nothing                                                                            | Walk through it once the critter has the splash boots            |
+| Piece         | With paw                                                                            | By walking                                                       |
+| ------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Block         | Pushes it one cell, the way the critter faces                                       | Walk against it for 0.3 seconds, and again for each further cell |
+| Switch        | Nothing                                                                             | Push a block onto it; every switch of a puzzle needs one         |
+| Mushroom      | Lights it. In the right order they solve the puzzle; a wrong one puts them all out  | Nothing                                                          |
+| Painting      | Nothing                                                                             | Nothing; it shows the order of the mushrooms, from left to right |
+| Step tile     | Nothing                                                                             | Step on the tiles in the order of their dots                     |
+| Pot           | Lifts it, and what it leaves, if anything, can be picked up. The next paw throws it | Nothing                                                          |
+| Key door      | Opens it and uses up one key                                                        | Nothing                                                          |
+| Puzzle door   | Nothing                                                                             | It opens by itself when its puzzle is solved                     |
+| Bramble       | Cuts it, if the critter has the snippers, which are not used up                     | Nothing                                                          |
+| Shallow water | Nothing                                                                             | Walk through it once the critter has the splash boots            |
 
 - **Walking against a block** works with a direction, or with a finger or mouse button held
-  on the ground beyond it. A tap alone does not push.
+  on the ground beyond it. A tap alone does not push, and neither does a critter that
+  carries a [pot](#pots).
 - **A mushroom out of order** puts them all out. Only the first one of the order lights
   even then, as a new start.
 - **When paw cannot do anything** with the piece in front, such as a key door without a key
   or a block with a wall behind it, nothing happens. The critter does not swing either.
 - **Tapping a piece** counts as a tap on the ground there, except on a [pot](#pots), which
-  the critter walks up to and lifts.
+  the critter walks up to and lifts, unless it carries one.
 - **What stays.** Solved puzzles, open key doors and cut brambles stay so, also in the
   [save](#what-a-save-holds). A puzzle that is not solved yet starts over each time the
   critter arrives on the map or wakes from [a nap](#the-nap), and lifted [pots](#pots) are
@@ -737,7 +740,17 @@ Slimes in the Berry Patch, and clears a room of the glow cave for a quest of its
 
 A pot is solid until it is lifted. The player lifts it with paw, when it is in front of
 the critter and there is nothing that [paw](#controls) goes to first, or with a tap on it,
-which walks the critter to it first. Then the pot is gone and its cell can be walked on.
+which walks the critter to it first. Then its cell can be walked on, and the critter
+carries the pot over its head, wherever it walks on the map.
+
+**The next paw throws the pot** the way the critter faces, and does nothing else. It flies
+2.5 tiles in a quarter of a second, sinks to the ground on the way and breaks there, or
+earlier at anything that stops a critter's walk. Then it is gone. As in v1, it flies over
+villagers, enemies and bosses and does nothing to them.
+
+While the critter carries a pot, it can still talk to a tapped villager, swing at a tapped
+enemy and pick up what it walks over. It pushes no block, and a second pot that is tapped
+stays where it is.
 
 **What it leaves** lies on that cell, and the critter picks it up like
 [an item of the map](#picking-up-items). An item goes into the [backpack](#the-backpack)
@@ -749,8 +762,9 @@ gives back [one petal](#petals-and-hearts).
   first one that hits, or else nothing. With today's file that is a heart half of the
   time, and otherwise a berry one time in five.
 
-**Pots stand again** whenever the critter arrives on the map, after a reload, and when the
-critter wakes from [a nap](#the-nap). What a pot left is gone then, if nobody picked it up.
+**Pots stand again**, the carried and the thrown one too, whenever the critter arrives on
+the map, after a reload, and when the critter wakes from [a nap](#the-nap). What a pot left
+is gone then, if nobody picked it up.
 An item that a pot `holds` is given only once: when the critter has picked it up, the
 [save](#what-a-save-holds) remembers that, and the pot is empty from then on. Hearts and
 rolled items can come again every time.
@@ -759,18 +773,15 @@ The village and the meadow have no pots. To see some, open `?map=testroom`, whic
 that roll, `?map=glow_cave`, which has one with a heart, or `?map=puzzle_test`, which has
 one that rolls, one with a key and one with a heart.
 
-**Not there yet: carrying and throwing a pot.** In v1, paw lifts a pot over the critter's
-head and the next paw throws it. Here a lifted pot just disappears.
-
-| Where                                                                | What it does                                                            |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| [`src/rules/world/pots.ts`](src/rules/world/pots.ts)                 | Which pots stand, lifting one, and what it leaves                       |
-| [`src/rules/combat/drops.ts`](src/rules/combat/drops.ts)             | Reads `pots.json`                                                       |
-| [`src/rules/world/walls.ts`](src/rules/world/walls.ts)               | The walls of the map, in which a lifted pot opens its cell              |
-| [`src/app/actors.ts`](src/app/actors.ts)                             | Lets the critter lift pots, keeps what they left, and lets a heart heal |
-| [`src/app/sessionItems.ts`](src/app/sessionItems.ts)                 | Gives what is picked up, except a heart, to the session                 |
-| [`src/render/world/mapScene.ts`](src/render/world/mapScene.ts)       | `showPots` draws only the pots that stand                               |
-| [`src/render/world/itemSprites.ts`](src/render/world/itemSprites.ts) | Draws what the pots left                                                |
+| Where                                                                | What it does                                                          |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [`src/rules/world/pots.ts`](src/rules/world/pots.ts)                 | Which pots stand, what a lifted one leaves, carrying and throwing one |
+| [`src/rules/combat/drops.ts`](src/rules/combat/drops.ts)             | Reads `pots.json`                                                     |
+| [`src/rules/world/walls.ts`](src/rules/world/walls.ts)               | The walls of the map, in which a lifted pot opens its cell            |
+| [`src/app/actors.ts`](src/app/actors.ts)                             | Lets the critter lift and throw pots, and keeps what they left        |
+| [`src/app/sessionItems.ts`](src/app/sessionItems.ts)                 | Gives what is picked up, except a heart, to the session               |
+| [`src/render/world/mapScene.ts`](src/render/world/mapScene.ts)       | Draws the pots that stand, the carried one and the thrown one         |
+| [`src/render/world/itemSprites.ts`](src/render/world/itemSprites.ts) | Draws what the pots left                                              |
 
 ## Fights
 
@@ -1848,7 +1859,10 @@ Some props are drawn with tiles in the map:
 
 Every `pot` in the `objects` layer stands as the model `pot` in the middle of its cell.
 On every frame `main.ts` tells `showPots()` of the map's scene which pots stand: a
-lifted one is gone until the critter has napped.
+lifted one is gone from its cell until the critter has napped. `showPotsInAir()` draws the
+carried pot just over the critter and its hat, and the thrown one on its way down. The two
+are one mesh, which costs a draw call only while there is one of them. Unlike in v1, a
+thrown pot has no shadow.
 
 The `above` layer is not drawn, because the tree models have their own tops.
 
@@ -1947,7 +1961,7 @@ firefly is no longer the companion, but never on the critter standing in it.
 | [`src/rules/world/board.ts`](src/rules/world/board.ts)               | The pieces as they are now, and the walls they make                          |
 | [`src/rules/world/pieceInFront.ts`](src/rules/world/pieceInFront.ts) | Finds the piece that paw acts on                                             |
 | [`src/rules/world/pushHold.ts`](src/rules/world/pushHold.ts)         | Pushes a block by walking against it for `PUSH_HOLD` seconds                 |
-| [`src/rules/world/pots.ts`](src/rules/world/pots.ts)                 | The [pots](#pots) that stand, and what a lifted one leaves                   |
+| [`src/rules/world/pots.ts`](src/rules/world/pots.ts)                 | The [pots](#pots): lifting, carrying and throwing them                       |
 | [`src/rules/world/gates.ts`](src/rules/world/gates.ts)               | What opens a gate, and which gates are closed now                            |
 | [`src/rules/world/lights.ts`](src/rules/world/lights.ts)             | What gives light on a dark map, and which of those lights are on             |
 | [`src/app/actors.ts`](src/app/actors.ts)                             | Lets the critter use the pieces, and runs the board and the gates every tick |
@@ -1962,7 +1976,6 @@ bridge on the real meadow.
 
 These parts of v1 are left out for now:
 
-- **Pots** cannot be carried or thrown ([Pots](#pots) says more).
 - **Tapping a piece** other than a pot does not walk the critter up to it and use it, as a
   tap on a villager or an item does.
 - The pieces and gates make no sound (#143).
@@ -2082,7 +2095,8 @@ two methods for this:
   old shadows stay.
 
 Do not let anything that moves cast a shadow this way: its shadow would stay
-behind. A [character](#characters) brings a shadow of its own instead.
+behind. A [character](#characters) brings a shadow of its own instead, and a
+[pot](#pots) that is carried or thrown has none.
 
 ### Camera
 
@@ -2280,8 +2294,8 @@ and art spike pages have neither.
   are easy to recognise. Its rooms, from left to right: push the block onto the switch,
   both with paw and by holding a finger on the ground beyond it; light the mushrooms in
   the order of the painting, red, blue and yellow, and once in a wrong order; step on the
-  tiles in the order of their dots; lift the three pots, of which the middle one hides a
-  key; and open the last door with that key. Each door is gone once it is open.
+  tiles in the order of their dots; lift the three pots, and throw each before the next, of
+  which the middle one hides a key; and open the last door with that key. Each door is gone once it is open.
 - The critter and its shadow look at home in the village and the woods, both
   while it stands and with `?demo=walk`.
 - A character behind a tree, a house or a fence is hidden by it, and one in front of
@@ -2320,7 +2334,8 @@ and art spike pages have neither.
   village and pick it up with `?map=meadow`.
 - A [pot](#pots) in `?map=testroom` and `?map=glow_cave` can be lifted with paw and with a
   tap, and what it left is easy to see. In the test room, which is not dark, its shadow
-  disappears together with it.
+  disappears from its cell. The carried pot sits right over the critter's head, also over a
+  hat, and the thrown one is easy to follow in every direction.
 - The [effects of a fight](#the-effects-of-a-fight) in `?map=testroom` and `?map=meadow`
   are easy to see on the tablet: the arc of a swing in each direction, the sparks of a
   hit, the poof of a defeated enemy and the spores of a mushroom. No body hides them, the

@@ -1370,6 +1370,114 @@ it.each([
   },
 );
 
+/** A pot to the left of the fox that stands BESIDE_BLOCK. */
+const POT = 21;
+const potOnTheLeft = pieceAt(POT, "pot", [2, 5]);
+
+/** Lets the fox lift that pot and turn to the right, up to what is there. */
+function liftOnTheLeft(actors: Actors) {
+  run(actors, 10, LEFT);
+  run(actors, 1, PAW);
+  expect(actors.board.carriedPot()).toBe(POT);
+  run(actors, 4, RIGHT);
+}
+
+it.each([
+  {
+    front: "a villager",
+    objects: [{ ...owl, x: 4.6 * 128, y: 5.8125 * 128 }],
+    next: { talkedTo: ["mayor_owl"], swings: false, block: undefined },
+  },
+  {
+    front: "a block",
+    objects: [block],
+    next: { talkedTo: [], swings: false, block: { col: 5, row: 5 } },
+  },
+  {
+    front: "nothing",
+    objects: [],
+    next: { talkedTo: [], swings: true, block: undefined },
+  },
+])(
+  "only throws the carried pot on paw with $front in front, which the next paw is for",
+  ({ objects, next }) => {
+    const map = field([BESIDE_BLOCK, potOnTheLeft, ...objects]);
+    const actors = createActors(map, rng);
+    const { board, player } = actors;
+    const paw = () => ({
+      talkedTo: run(actors, 1, PAW),
+      swings: player.swinging(),
+      block: board.blockCell(BLOCK),
+    });
+    liftOnTheLeft(actors);
+    // No bubble over a villager that paw does not talk to now.
+    expect(actors.pawTarget()).toBeUndefined();
+    const unmoved = board.blockCell(BLOCK);
+
+    expect(paw()).toEqual({ talkedTo: [], swings: false, block: unmoved });
+    expect(board.carriedPot()).toBeUndefined();
+
+    expect(paw()).toEqual(next);
+  },
+);
+
+it("pushes no block by leaning on it while the fox carries a pot", () => {
+  const actors = createActors(field([BESIDE_BLOCK, potOnTheLeft, block]), rng);
+  liftOnTheLeft(actors);
+
+  run(actors, 60, RIGHT);
+
+  expect(actors.board.blockCell(BLOCK)).toEqual({ col: 4, row: 5 });
+  expect(actors.board.carriedPot()).toBe(POT);
+});
+
+it("throws a pot over an enemy, which it does nothing to", () => {
+  const { fight, defeats } = newFight();
+  // The slime stands 1.4 units into the 2.5 that the pot flies.
+  const map = field([
+    spawnAt(4.5, 5.9),
+    pieceAt(POT, "pot", [4, 6]),
+    enemyAt(4.5, 7.3),
+  ]);
+  const actors = createActors(map, NO_DROP, { fight });
+  run(actors, 1, PAW);
+
+  run(actors, 1, PAW);
+  let ticks = 1;
+  while (actors.board.thrownPot()) {
+    run(actors, 1);
+    ticks++;
+  }
+
+  expect(ticks).toBe(15);
+  expect(defeats).toEqual([]);
+  expect(actors.enemyStates(1)).toMatchObject([{ defeated: false, flash: 0 }]);
+});
+
+it("draws the carried pot over the fox's head, and the thrown one sinking to the ground", () => {
+  const map = field([spawnAt(4.5, 5.9), pieceAt(POT, "pot", [4, 6])], 10);
+  const actors = createActors(map, rng);
+  expect(actors.potsInAir(1, 1.2)).toEqual([]);
+  run(actors, 1, PAW);
+  run(actors, 2, RIGHT);
+
+  // Halfway through a step of 0.075, on ground that is 0.5 high.
+  const [carried] = actors.potsInAir(0.5, 1.2);
+  expect(carried.x).toBeCloseTo(4.6125, 9);
+  expect(carried.y).toBeCloseTo(1.7, 9);
+  expect(carried.z).toBeCloseTo(5.9, 9);
+
+  run(actors, 1, PAW);
+  run(actors, 2);
+
+  // Halfway through the third of its 15 steps of 1/6: a sixth of the way down.
+  const [thrown, ...others] = actors.potsInAir(0.5, 1.2);
+  expect(others).toEqual([]);
+  expect(thrown.x).toBeCloseTo(4.65 + 2.5 / 6, 9);
+  expect(thrown.y).toBeCloseTo(1.5, 9);
+  expect(thrown.z).toBeCloseTo(5.9, 9);
+});
+
 it("lets the napping fox do nothing, and wakes it at the entrance with every pot standing again", () => {
   const { fight, health } = newFight();
   const start = new Vec(24.5, 4.8);

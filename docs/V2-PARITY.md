@@ -205,7 +205,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | Step tiles | Walk onto them in order | works | `src/app/actors.test.ts`, `src/rules/world/puzzle.test.ts` |  |
 | Key door | Paw opens it for one key | works | `src/app/actors.test.ts`, `src/rules/world/puzzle.test.ts` |  |
 | Lift a pot | What it hid lies on its cell | works | `src/app/actors.test.ts`, `src/rules/world/pots.test.ts` |  |
-| Carry and throw a pot | The critter carries the pot over its head, and the next paw throws it. It breaks where it lands | missing: task 11 (a lifted pot disappears) | by hand |  |
+| Carry and throw a pot | The critter carries the pot over its head, and the next paw throws it. It breaks where it lands | works. The flying pot has no shadow on the ground | `src/rules/world/pots.test.ts`, `src/app/actors.test.ts`, `src/render/world/mapScene.test.ts` |  |
 | Put up a sticker | Paw at a place on the wall opens the sticker picker | missing: task 21 (the picker works, but the raised wall hides the sticker) | `src/app/decorate.test.ts`, `src/ui/stickerPickerView.test.ts` |  |
 | The empty place on the wall | A faint dashed square shows where a sticker can go | missing: task 21 (an empty place shows nothing) | by hand |  |
 | Sleep in the bed | Day becomes night, and night becomes day | works | `src/app/actors.test.ts`, `src/app/befriendPlay.test.ts` |  |
@@ -336,7 +336,6 @@ The numbers in the rows above are the tasks of #145:
 
 | Task | What it adds |
 |---|---|
-| 11 | Carrying and throwing a pot |
 | 12 | The companion's help in a fight, and petting it |
 | 13 | The companion's light |
 | 14 | The guide arrow to another map |

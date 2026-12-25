@@ -17,7 +17,7 @@ import {
 import type { TimeOfDay } from "../../rules/critter/species";
 import { Vec } from "../../rules/geom/geom";
 import type { LightSource } from "../../rules/world/lights";
-import { onGround, toWorld } from "../../rules/world/space";
+import { onGround, toWorld, type WorldPoint } from "../../rules/world/space";
 import type { GameMap } from "../../rules/world/tilemap";
 import { disposeObject3D } from "../dispose";
 import { PALETTE, type PaletteColor } from "../palette";
@@ -82,6 +82,12 @@ export interface MapScene {
    */
   showPots(stands: (objectId: number) => boolean): boolean;
   /**
+   * Shows a pot with its bottom at each of these places, and no others apart from
+   * those of showPots: the carried one and the thrown one, so at most two. They cast
+   * no shadow.
+   */
+  showPotsInAir(places: readonly WorldPoint[]): void;
+  /**
    * Shows every quest_prop as it is once its quest is done, if done says so of
    * that quest, and otherwise as it is before. The shadows must be drawn again
    * after it.
@@ -112,6 +118,16 @@ export function createMapScene(map: GameMap): MapScene {
   // One mesh, or none on a map without pots.
   const potMeshes = buildPropMeshes(pots);
   let shownPots = pots;
+  // One mesh with room for two, however few pots the map has.
+  const airPots = buildPropMeshes(
+    pots.slice(0, 1).flatMap((pot) => [pot, pot]),
+  );
+  for (const mesh of airPots) {
+    mesh.name = "pot_in_air";
+    // The shadows are drawn once and kept, and would stay behind.
+    mesh.castShadow = false;
+    mesh.visible = false;
+  }
   const instanced = [...props, ...questMeshes, ...potMeshes];
 
   const scene = new Scene();
@@ -136,6 +152,7 @@ export function createMapScene(map: GameMap): MapScene {
   }
   // After the sun, whose shadows need not reach a ring that goes beyond the map.
   map.bosses.forEach(({ pos }) => scene.add(buildArenaRing(map, pos)));
+  airPots.forEach((mesh) => scene.add(mesh));
 
   function show(look: MapLook) {
     scene.background = new Color(look.sky);
@@ -183,11 +200,20 @@ export function createMapScene(map: GameMap): MapScene {
       shownPots = standing;
       return true;
     },
+    showPotsInAir(places) {
+      for (const mesh of airPots) {
+        showPlacements(
+          mesh,
+          places.map((position) => ({ ...pots[0], position })),
+        );
+        mesh.visible = places.length > 0;
+      }
+    },
     setQuestProps,
     dispose() {
       disposeObject3D(scene);
       // The places of the instances are the mesh's own, not its geometry's.
-      instanced.forEach((mesh) => mesh.dispose());
+      [...instanced, ...airPots].forEach((mesh) => mesh.dispose());
       sun?.shadow.dispose();
     },
   };
