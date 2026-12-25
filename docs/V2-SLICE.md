@@ -2,19 +2,22 @@
 
 The slice is the checkpoint of [v2](../v2/README.md), the rebuild of Critter Kingdom
 in 3D for the browser: the village in 3D, one critter to play, walking, collision, a
-conversation and one quest. Its look and its frame rate on a real tablet decide whether
-the rest of the game is ported.
+conversation and one quest. Its look and its frame rate on a real tablet were to decide
+whether the rest of the game is ported.
 
-**The decision is "go", and it was made before anything here was measured.** The slice
-is built, but it has not been deployed, measured on the tablet or played by children.
-The tables below are still empty for the person who does that. Delete this paragraph
-once they are filled in.
+**The decision is "go", and it was made before anything here was measured.** The rest of
+v1 has been ported since (#145), all but the sound (#143). But v2 has not been deployed,
+measured on the tablet or played by children. The tables below are still empty for the
+person who does that. Delete this paragraph once they are filled in.
 
 ## What is left to do
 
 A human has to do all of this. Issue #132 stays open until every box is ticked, also
 after the code of the slice is merged. The measurements still matter after the "go": they
-show whether v2 keeps to its budgets as the rest of the game is ported.
+show whether v2 keeps to its budgets now that the rest of the game is in it.
+
+This is not the check that lets v2 replace v1. For that, a human plays both games from
+start to end with [the parity checklist](V2-PARITY.md#what-a-human-still-does).
 
 - [ ] Deploy v2 beside v1, as
       [Preview build](../v2/README.md#preview-build) describes

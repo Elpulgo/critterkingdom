@@ -25,15 +25,18 @@ leaving a map frees its GPU memory, the
 animation, and the [art spike page](#the-art-spike-page) shows what many characters
 cost in the 3D world.
 
-This is the slice that decides whether the rest of the game is ported to 3D.
-[`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says how to measure it on a tablet, and has
-the tables for the result.
+Every map, quest, villager, enemy, boss and wild critter of v1 is in v2. What is missing
+is sound (#143). [`docs/V2-PARITY.md`](../docs/V2-PARITY.md) lists everything v1 does and
+whether v2 does it too, with the few differences that were chosen. Nobody has measured v2
+on a tablet yet, or played it there from start to end:
+[`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says how to measure it, and the checklist begins
+with how to play it through.
 
-v1, the Go game in the rest of this repository, stays playable beside v2 until
-v2 can replace it. The two share the content in [`../assets`](../assets) but no
-code, and nothing here changes how v1 is built or run: see the
-[root README](../README.md) for that. v2 can also
-[continue a save from v1](#saves-from-v1).
+v1, the Go game in the rest of this repository, stays playable beside v2 until v2 replaces
+it. The [decision log](../docs/PLAN.md#9-decision-log) says when that is. The two share the
+content in [`../assets`](../assets) but no code, and nothing here changes how v1 is built
+or run: see the [root README](../README.md) for that. v2 can also [continue a save from
+v1](#saves-from-v1).
 
 ## Getting started
 
@@ -469,10 +472,10 @@ meadow. The other maps lie behind something that has to open first:
 
 **Every one of these maps can be reached.** The splash boots are the reward of the
 [Bristlecone](#the-bosses), the boss of the bramble thicket, so the snippers come first.
-Nothing gives the lantern yet, so only a firefly as [companion](#the-companion) opens the
-Glow Cave. [`?map=`](#settings-in-the-url) opens any map without all this:
-`?map=glow_cave` starts inside the cave. The map for testing `?map=gate_test` has both the
-snippers and the splash boots, and the save keeps them.
+Nothing gives the lantern, in v1 either, so only a firefly as
+[companion](#the-companion) opens the Glow Cave. [`?map=`](#settings-in-the-url) opens any
+map without all this: `?map=glow_cave` starts inside the cave. The map for testing
+`?map=gate_test` has both the snippers and the splash boots, and the save keeps them.
 
 ### Music on travel
 
@@ -1018,9 +1021,9 @@ mode](#peaceful-mode) it does neither. The numbers are constants at the top of
 
 ### What fights do not have yet
 
-- **Friends in the save**. A boss that is a friend [fights again](#feeding-a-boss) after
-  the game was closed.
-- **Sounds** (#143)
+- **Sounds** (#143).
+- **Friends in the save**, which v1 lacks too. A boss that is a friend [fights
+  again](#feeding-a-boss) after the game was closed.
 
 ### The code for fights
 
@@ -1124,9 +1127,10 @@ them too.
 
 ### What the backpack does not have yet
 
-- **v1's pages for quests and hats.** The [tracker](#the-quest-tracker) shows the quests,
-  and the hats are among the tiles.
-- **The stickers of quests and bosses.** They do not show in the
+- **v1's pages for quests and hats.** They are left out by choice. The
+  [tracker](#the-quest-tracker) shows the next step of each quest under way, and the hats
+  are among the tiles. Finished quests are not listed anywhere.
+- **The stickers of quests and bosses.** As in v1, they do not show in the
   [Sticker Book](#the-sticker-book), which has only those of the critters. The player finds
   them in the [sticker picker](#the-sticker-picker), at a wall of the house.
 
@@ -1342,7 +1346,7 @@ page is opened.
 fog and sky. Flat ground keeps a third to a half of its light, so that a child still sees
 the way. Only maps with `dark` set, such as the glow cave, look the same day and night, as
 in v1. A firefly companion gives light only on those [dark maps](#dark-maps), as in v1 too.
-Lanterns are not there yet.
+No lantern shines on a map at night, in v1 either.
 
 | Where                                                          | What it does                                                                                            |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -1607,20 +1611,20 @@ point, either have the session reach it or call `markDirty()`.
 
 The session is saved in the same JSON shape as in v1, under `progress.session`:
 
-| Key         | What it holds                                                                                         | Used by v2 so far |
-| ----------- | ----------------------------------------------------------------------------------------------------- | ----------------- |
-| `quests`    | Every quest that was started, with its step and count                                                 | Yes               |
-| `inventory` | The items and stickers the player has, the weapons and the one chosen, the companion and the worn hat | Yes               |
-| `picked`    | The items picked up from the maps, which do not come back                                             | Yes               |
-| `solved`    | The puzzles that are solved                                                                           | Yes               |
-| `opened`    | The key doors that are open                                                                           | Yes               |
-| `cut`       | The brambles that are cut                                                                             | Yes               |
-| `decor`     | The stickers on the walls                                                                             | Yes               |
+| Key         | What it holds                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| `quests`    | Every quest that was started, with its step and count                                                 |
+| `inventory` | The items and stickers the player has, the weapons and the one chosen, the companion and the worn hat |
+| `picked`    | The items picked up from the maps, which do not come back                                             |
+| `solved`    | The puzzles that are solved                                                                           |
+| `opened`    | The key doors that are open                                                                           |
+| `cut`       | The brambles that are cut                                                                             |
+| `decor`     | The stickers on the walls                                                                             |
 
 v2 adds one key that v1 does not have: `inventory.weapon`, the weapon the player chose,
-which is left out while none is chosen. What v2 does not use yet it still reads and writes
-back, so nothing from a [v1 save](#saves-from-v1) is lost. Lists that are missing or
-`null` read as empty. A quest that no longer has a file is dropped.
+which is left out while none is chosen. All the rest is read from a [v1
+save](#saves-from-v1) too. Lists that are missing or `null` read as empty. A quest that no
+longer has a file is dropped.
 
 `session.snapshot()` gives this value, and `restoreSession()` makes a session that plays on
 from it. Without a saved session `main.ts` calls `createSession()`.
@@ -1872,7 +1876,7 @@ done, and its `sprite_before` until then:
 | `rug`                                   | `rug`            |
 | `sign`                                  | `sign`           |
 
-A prop without a model is not shown, and neither is one whose `model` is not in
+A prop without a model is left out of the picture, and so is one whose `model` is not in
 `PROP_MODELS`: the models of this table, `pot` and `sunflower`. The game names them in one
 console warning, and those of a `quest_prop` for before and after its quest alike.
 
@@ -2022,11 +2026,7 @@ firefly is no longer the companion, but never on the critter standing in it.
 [`meadowGates.test.ts`](tools/content/meadowGates.test.ts) walks to the cave and over the
 bridge on the real meadow.
 
-These parts of v1 are left out for now:
-
-- **Tapping a piece** other than a pot does not walk the critter up to it and use it, as a
-  tap on a villager or an item does.
-- The pieces and gates make no sound (#143).
+The pieces and gates make no sound yet (#143).
 
 ### The effects of a fight
 
@@ -2283,7 +2283,9 @@ uploads them again when they are next drawn.
 
 ### Still to check by hand
 
-These need a real browser or tablet, and none of them has been done yet. Each time you
+These need a real browser or tablet, and none of them has been done yet. They are apart
+from the playthrough of both games, which [the parity
+checklist](../docs/V2-PARITY.md#what-a-human-still-does) begins with. Each time you
 open the game for one of them, choose a game on the [title](#the-title) first, or add
 `title=0` and press the [start button](#the-start-button). The memory test, characters test
 and art spike pages have neither.
@@ -2818,7 +2820,7 @@ wherever a position goes from the map to the scene, and `toFloorPlan(point)` bes
 it for the way back, so that the axes are decided in one place.
 
 These custom properties are for 3D only. They are all optional, and v1 ignores them.
-Four shipped maps have `height_area`s, listed below the table; no shipped map sets
+Four shipped maps have `height_area`s, listed below the table. The shipped maps do not use
 `rotation`, `scale` or `model`:
 
 | Property   | Type           | Default | Set it on                               | Meaning                                                                                |
