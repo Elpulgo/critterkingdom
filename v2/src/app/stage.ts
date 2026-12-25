@@ -125,7 +125,7 @@ export async function loadStage(
     createCharacterModel(description, { rig, coat }),
     ...villagers.map((villager) => createCharacterModel(villager)),
   ];
-  const enemies = createEnemyModels(map);
+  const enemies = createEnemyModels(map, sleep);
   const bosses = createBossModels(map, { sweat, sleep, flowerBurst });
   const pieceView = createPieceView(map);
   const mapScene = createMapScene(map);

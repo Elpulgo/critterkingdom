@@ -17,11 +17,16 @@ import {
   restoreSession,
   type Session,
 } from "../rules/session/session";
+import {
+  defaultPreferences,
+  storePreferences,
+} from "../rules/settings/preferences";
 import { parseMap } from "../rules/world/tilemap";
 import { standingWalls } from "../rules/world/walls";
 import { createActors } from "./actors";
 import { createFight } from "./fight";
 import { loadItemCatalog } from "./itemCatalog";
+import { createLiveSettings } from "./liveSettings";
 import { openSaving } from "./save/saving";
 import { type SessionFight, sessionFight } from "./sessionFight";
 import { sessionItems } from "./sessionItems";
@@ -349,4 +354,39 @@ it("a map entered after the player picks Little Explorer leaves out the enemies 
   saving.usePreset("little-explorer");
 
   expect(beasts()).toBe(0);
+});
+
+it("the player's choice of Peaceful mode holds from the start of the game, at once when it changes, and on later maps", async () => {
+  const map = parseMap((await loader.loadMap("testroom")).map);
+  const store = new MemoryStore();
+  storePreferences(store, { ...defaultPreferences, peaceful: true });
+  const liveSettings = createLiveSettings({ store });
+  const fight = sessionFight(newSession(), {
+    definitions,
+    bossRewards,
+    preset: "explorer",
+    get peaceful() {
+      return liveSettings.current().peaceful;
+    },
+    // The settings screen is open all the time.
+    paused: () => true,
+  });
+  const enterMap = () =>
+    createActors(map, () => 0.9, {
+      start: new Vec(8, 9.5),
+      fight: fight.needs,
+    });
+  const asleep = (actors: ReturnType<typeof enterMap>) =>
+    actors.enemyStates(1).map((enemy) => enemy.asleep);
+  const actors = enterMap();
+  expect(asleep(actors)).toEqual([true, true, true]);
+  liveSettings.attach(actors);
+
+  liveSettings.change({ ...liveSettings.current(), peaceful: false });
+  expect(asleep(actors)).toEqual([false, false, false]);
+  expect(asleep(enterMap())).toEqual([false, false, false]);
+
+  liveSettings.change({ ...liveSettings.current(), peaceful: true });
+  expect(asleep(actors)).toEqual([true, true, true]);
+  expect(asleep(enterMap())).toEqual([true, true, true]);
 });

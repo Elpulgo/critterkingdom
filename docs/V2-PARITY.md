@@ -247,8 +247,8 @@ works in all of them. The mini-games and conversations do work as in v1.
 | The sound button | Turns music and sound effects off and on | waiting for #143. The choice is kept, but there is no sound to turn off | by hand |  |
 | The read-aloud button | Only keeps the choice (#44) | waiting for #143. It only keeps the choice too | `src/ui/settingsView.test.ts` |  |
 | The controls button | Switches between tapping and the touch pad at once | works | `src/app/liveSettings.test.ts` |  |
-| Peaceful mode | All enemies sleep at once, also on later maps, and a fighting boss turns hungry. Turned off, the enemies wake up | missing: task 10 (the choice is kept, but does nothing) | by hand |  |
-| Peaceful in the address | `?peaceful=1` turns it on for one run | differs (accepted). The address cannot turn it on. The Peaceful button above does the same once task 10 is done, but its choice is kept on the device and not for one run only | by hand |  |
+| Peaceful mode | All enemies sleep at once, also on later maps, and a fighting boss turns hungry. Turned off, the enemies wake up | works | `src/app/fight.test.ts`, `src/app/actors.test.ts`, `src/app/fightPlay.test.ts` |  |
+| Peaceful in the address | `?peaceful=1` turns it on for one run | differs (accepted). The address cannot turn it on. The Peaceful button above does the same, but its choice is kept on the device and not for one run only | by hand |  |
 | Move and Paw | Move steps a highlight through the buttons and Paw switches, with keys or a gamepad | differs (accepted). It takes a finger, a mouse, or Tab with Enter or Space. The arrow keys and a gamepad do nothing | by hand |  |
 | Closing | With the red cross, a tap outside, Esc, Tab, Start or Y | differs (accepted). The cross, a tap outside and Esc work. Tab goes to the next button instead, and Start and Y do nothing, so a gamepad cannot close it | `src/ui/settingsView.test.ts` |  |
 | Kept on the device | Stored at every change, for all three slots | works | `src/app/liveSettings.test.ts`, `src/rules/settings/preferences.test.ts` |  |
@@ -336,7 +336,6 @@ The numbers in the rows above are the tasks of #145:
 
 | Task | What it adds |
 |---|---|
-| 10 | Peaceful mode |
 | 11 | Carrying and throwing a pot |
 | 12 | The companion's help in a fight, and petting it |
 | 13 | The companion's light |

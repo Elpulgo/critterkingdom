@@ -42,7 +42,13 @@ function startFight(
   options: Partial<
     Pick<
       FightOptions,
-      "definitions" | "preset" | "weapon" | "clock" | "health" | "friends"
+      | "definitions"
+      | "preset"
+      | "peaceful"
+      | "weapon"
+      | "clock"
+      | "health"
+      | "friends"
     >
   > = {},
   map = testroom,
@@ -1140,5 +1146,93 @@ describe("a room with enemies that locks its doors", () => {
     expect(fight.fighting()).toBe(locked);
     expect(walls.solid(9, 3)).toBe(locked);
     expect(cleared).toEqual([]);
+  });
+});
+
+describe("Peaceful mode", () => {
+  /** The fight with the Grub at (8, 3), which notices the critter at (8, 8). */
+  function enterGrubroom(peaceful = false) {
+    const started = startFight(8, 8, { peaceful }, grubroom);
+    return { ...started, grub: started.fight.bosses[0] };
+  }
+
+  it("keeps an enemy that the critter walks into from hurting it until the mode is turned off", () => {
+    // The slime would hop on tick 37, and touches the critter from the start.
+    const { fight, player, health, enemy, run } = startFight(2.4375, 3);
+    const slime = enemy("sulky_slime");
+    run(36);
+
+    fight.setPeaceful(true);
+    // 0.075 units a tick: through the slime and out on its other side.
+    run(20, new Vec(1, 0));
+    expect(player.pos.x).toBeCloseTo(3.9375, 9);
+    run(300);
+    expect(slime.asleep()).toBe(true);
+    expect(slime.pos).toEqual({ x: 3, y: 3 });
+    expect(health.petals()).toBe(3);
+
+    fight.setPeaceful(false);
+    expect(slime.asleep()).toBe(false);
+    run(100);
+    expect(health.petals()).toBe(2);
+  });
+
+  it("leaves a hungry boss hungry when it is turned off, until the critter's nap", () => {
+    const { fight, health, run } = enterGrubroom(true);
+
+    fight.setPeaceful(false);
+    run(120);
+    expect(fight.bosses[0].hungry()).toBe(true);
+
+    health.hit(3);
+    run(91);
+    expect(fight.bossStars()).toEqual({ left: 5, total: 5 });
+  });
+
+  it("holds for the enemies and the boss of a map from the start, and for those that are back after a nap", () => {
+    const meadow = startFight(8, 10.5, { peaceful: true });
+    const den = enterGrubroom(true);
+    const sleepers = () => meadow.fight.enemies.map((each) => each.asleep());
+    expect(sleepers()).toEqual([true, true, true]);
+    expect(den.fight.bosses[0].hungry()).toBe(true);
+
+    for (const { health, run } of [meadow, den]) {
+      health.hit(3);
+      run(91);
+    }
+
+    expect(meadow.wakes).toHaveLength(1);
+    expect(sleepers()).toEqual([true, true, true]);
+    expect(den.wakes).toHaveLength(1);
+    expect(den.fight.bosses[0].hungry()).toBe(true);
+  });
+
+  it("shuts no doors, but leaves those that are shut already until their room is cleared", () => {
+    const { fight, cleared, run } = startFight(8, 9, {}, glowCave);
+    const slimes = fight.enemies.filter(({ def }) => def.id === "sulky_slime");
+    fight.setPeaceful(true);
+    run(60);
+    expect(fight.roomLocked("slime_room")).toBe(false);
+
+    fight.setPeaceful(false);
+    run(1);
+    expect(fight.roomLocked("slime_room")).toBe(true);
+
+    fight.setPeaceful(true);
+    run(60);
+    expect(fight.roomLocked("slime_room")).toBe(true);
+    slimes.forEach((slime) => slime.hit(1));
+    run(1);
+    expect(fight.roomLocked("slime_room")).toBe(false);
+    expect(cleared).toEqual(["slime_room"]);
+  });
+
+  it("lets a lost petal regrow beside a sleeping enemy", () => {
+    const { health, run } = startFight(3, 5, { peaceful: true });
+    health.hit(1);
+
+    run(30 * 60);
+
+    expect(health.petals()).toBe(3);
   });
 });

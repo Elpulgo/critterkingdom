@@ -199,9 +199,9 @@ ratio cap (1, 1.5 or 2). They are kept in the browser [beside the saves](#saves)
 the same key and in the same shape as in v1, with the cap added. Without any the game
 plays with sound, reading aloud, tapping, Peaceful off and a cap of 1.5.
 
-The player changes them on the [settings screen](#the-settings-screen). The controls and
-the cap already do something. The others are only kept: there is no sound yet (#143), and
-[Peaceful does not put the enemies to sleep](#what-fights-do-not-have-yet) yet.
+The player changes them on the [settings screen](#the-settings-screen). The controls, the
+cap and [Peaceful](#peaceful-mode) already do something. The other two are only kept,
+because there is no sound yet (#143).
 
 `createLiveSettings` in [`src/app/liveSettings.ts`](src/app/liveSettings.ts) holds what
 the game runs with:
@@ -905,9 +905,9 @@ can hurt it again for a second, and it [flashes white](#animations-and-faces).
 
 - **A heart**, from an enemy or a [pot](#pots), gives one petal back.
 - **Petals grow back** by themselves, one every 20 seconds outside a fight. In a fight the
-  count stands still: while an undefeated enemy is within 6 tiles, while the critter is in
-  a [locked room](#rooms-that-lock), while a boss on the map still fights, however far away
-  it is, and for 5 seconds after the critter lost a petal.
+  count stands still: while an undefeated enemy that is awake is within 6 tiles, while the
+  critter is in a [locked room](#rooms-that-lock), while a boss on the map still fights,
+  however far away it is, and for 5 seconds after the critter lost a petal.
 - **A Big Petal** gives room for one more petal, up to 5. The new petal starts empty. The
   Cranky Crab and the Queen Grumblebee [give one each](#the-bosses), and `?map=testroom`
   has one for testing.
@@ -925,9 +925,10 @@ bramble thicket, the shell grotto and the tree roots have a checkpoint.
 All enemies are then back at their places, except in [rooms](#rooms-that-lock) that were
 cleared on this visit. The [pots](#pots) stand again and a [puzzle](#puzzle-pieces) that is
 not solved yet starts over. A [boss](#the-bosses) that is not a friend is back at its place
-too, with all its stars, also when it was hungry already. The same happens when the critter
-leaves the map and comes back, and then the enemies of cleared rooms are back too. Nothing
-in the backpack and nothing of a quest is lost, and what enemies dropped still lies there.
+too, with all its stars, also when it was hungry already. In [Peaceful
+mode](#peaceful-mode) it is hungry instead. The same happens when the critter leaves the
+map and comes back, and then the enemies of cleared rooms are back too. Nothing in the
+backpack and nothing of a quest is lost, and what enemies dropped still lies there.
 
 ### Rooms that lock
 
@@ -950,13 +951,30 @@ lock. No quest of the game has such a step.
 A shut door shows as [planks between two stone posts](#puzzle-pieces-and-gates-on-the-map)
 with a big padlock on top. When it opens it is gone, while v1 leaves an open archway there.
 
+### Peaceful mode
+
+With Peaceful on, a player who only wants to explore has nothing to fear. The switch is on
+the [settings screen](#the-settings-screen) and works at once, and the choice also holds
+for the next start of the game. It works as in v1:
+
+- **Every enemy sleeps**, also on the maps that the critter enters later and after a
+  [nap](#the-nap). It has a ["Zzz" above it](#how-an-enemy-shows-what-it-does), does not
+  move and hurts nobody. A swing can still hit it, even a pinecone that is not dizzy.
+- **A boss that fights turns [hungry](#feeding-a-boss)** where it stands, so one press of
+  paw makes it a friend. On later maps it is hungry from the start.
+- **No [room](#rooms-that-lock) locks.** One that is locked already stays so until its
+  enemies are defeated or the critter naps.
+
+What an enemy or a boss has in the air, such as the spores of a mushroom, is gone at once.
+
+Turned off, the sleeping enemies wake up, and wind up before they attack. A hungry boss
+stays hungry until the critter naps or comes back to the map.
+
 ### What fights do not have yet
 
 - **Help from the companion**. In v1 it nips enemies and cheers a win.
 - **Friends in the save**. A boss that is a friend [fights again](#feeding-a-boss) after
   the game was closed.
-- **Peaceful mode**, in which v1 puts every enemy to sleep. The switch is on the
-  [settings screen](#the-settings-screen), but does nothing yet.
 - **Sounds** (#143)
 
 ### The code for fights
@@ -970,7 +988,7 @@ with a big padlock on top. When it opens it is gone, while v1 leaves an open arc
 | [`src/app/bossModels.ts`](src/app/bossModels.ts)                         | The same for the bosses                                                                                                                                                           |
 | [`src/render/models/bossPictures.ts`](src/render/models/bossPictures.ts) | The sweat, the sleep and the flowers [around a boss](#how-a-boss-shows-what-it-does)                                                                                              |
 | [`src/render/world/effects.ts`](src/render/world/effects.ts)             | Draws [the effects](#the-effects-of-a-fight)                                                                                                                                      |
-| [`src/rules/entity/enemy.ts`](src/rules/entity/enemy.ts)                 | One enemy: where it is, its hit points, and running off                                                                                                                           |
+| [`src/rules/entity/enemy.ts`](src/rules/entity/enemy.ts)                 | One enemy: where it is, its hit points, sleeping, and running off                                                                                                                 |
 | [`src/rules/entity/boss.ts`](src/rules/entity/boss.ts)                   | One boss: where it is, its stars, being hungry and a friend. `BOSS_KINDS` is the list of all of them                                                                              |
 | [`src/rules/world/rooms.ts`](src/rules/world/rooms.ts)                   | When the doors of a [room](#rooms-that-lock) shut and open, and when it is cleared                                                                                                |
 | [`src/rules/world/arena.ts`](src/rules/world/arena.ts)                   | Where the camera looks [in a boss fight](#the-camera-in-a-boss-fight)                                                                                                             |
@@ -2313,6 +2331,9 @@ and art spike pages have neither.
   attack can be seen coming in time to walk away from it. The petals in the HUD go down
   with a hit, up with a heart, and grow back away from the enemies. At zero petals the
   critter naps, and wakes where it came in.
+- [Peaceful mode](#peaceful-mode), turned on in the middle of a fight in
+  `?map=testroom`, puts the enemies to sleep at once, and it is easy to see that they
+  sleep. In `?map=grubroom` it makes the boss hungry.
 - [Slimes in the Berry Patch](#playing-across-maps) can be played to the end on the
   tablet.
 - Each [boss](#the-bosses) is kind and easy to follow on the tablet, in its test room and
@@ -2936,9 +2957,12 @@ An enemy has no `action`. Instead, `enemyLook` in
 | It attacks           | The slime stretches and is in the air                                                                                               |
 | It has just been hit | It is white for 0.1 second                                                                                                          |
 | It is defeated       | It looks happy while it runs off                                                                                                    |
+| It sleeps            | It stands still with its eyes closed, and has a "Zzz" above it                                                                      |
 
 [`enemyModels.ts`](src/app/enemyModels.ts) makes one model for each enemy marker of the map
-and shows those whose enemy is there now.
+and shows those whose enemy is there now. The "Zzz" is the [emote](#hats-emotes-and-effects)
+`zzz`, which also shows that an enemy sleeps when it faces away. It costs one draw call
+while it shows.
 
 ### How a boss shows what it does
 

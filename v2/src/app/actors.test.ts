@@ -1468,6 +1468,7 @@ it("tells how to draw each enemy, by its marker, until it has run off and again 
     walking: false,
     phase: "telegraph",
     defeated: false,
+    asleep: false,
     flash: 0,
   });
 
@@ -1775,6 +1776,33 @@ function hungryGrub(others: object[] = [], props: object[] = []) {
   ]);
   return { actors, session, befriended, slept: () => slept };
 }
+
+it("makes a fighting boss hungry where it stands when Peaceful mode is turned on, and one paw then befriends it", () => {
+  const { fight } = newFight();
+  const befriended: string[] = [];
+  const actors = createActors(field([spawnAt(5, 8), bossAt(5, 4)]), NO_DROP, {
+    fight: { ...fight, onBossBefriended: (id) => befriended.push(id) },
+  });
+  // It rolls at the fox from tick 61 on, at 5 units a second.
+  run(actors, 61 + 30);
+  expect(actors.bossStates(1)[0].stage).toBe("roll");
+
+  actors.setPeaceful(true);
+  run(actors, 60);
+
+  const [grub] = actors.bossStates(1);
+  expect(grub).toMatchObject({ stage: "idle", hungry: true, friend: false });
+  expect(grub.position).toEqual({ x: 5, y: 0, z: expect.closeTo(6.5, 9) });
+  expect(actors.bossStars()).toBeUndefined();
+
+  actors.player.place(new Vec(5, 7.5));
+  run(actors, 1, PAW);
+  expect(actors.bossStates(1)[0]).toMatchObject({
+    hungry: false,
+    friend: true,
+  });
+  expect(befriended).toEqual(["grumbling_grub"]);
+});
 
 // The fox stands at (9.5, 5.9), less than a unit from the Grub, and faces down.
 it.each([

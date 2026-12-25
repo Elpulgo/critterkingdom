@@ -512,6 +512,9 @@ function playGame({
     get preset() {
       return saving.preset;
     },
+    get peaceful() {
+      return liveSettings.current().peaceful;
+    },
     // Nothing may hurt the critter while the player cannot steer it.
     paused: () => screens.isOpen() || travel.underWay(),
   });
@@ -799,8 +802,12 @@ function playGame({
       celebrator.isOpen() ||
       befriender?.isOpen() === true,
   });
-  // Not the sound (#143) and the enemies, which do not follow the settings yet.
+  // Not the sound (#143), which does not follow the settings yet.
   liveSettings.attach(input);
+  // The maps that the critter enters later ask for it themselves.
+  liveSettings.attach({
+    setPeaceful: (on) => visit.actors.setPeaceful(on),
+  });
   const hud = createHud({
     url: loader.url,
     t,

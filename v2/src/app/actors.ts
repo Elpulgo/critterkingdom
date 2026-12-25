@@ -54,6 +54,8 @@ export interface EnemyState extends ActorState {
   readonly phase: Phase;
   /** Whether it is defeated and runs off. */
   readonly defeated: boolean;
+  /** Whether it sleeps, as in Peaceful mode. */
+  readonly asleep: boolean;
   /** How white it is, from 0 to 1. */
   readonly flash: number;
 }
@@ -67,7 +69,7 @@ export interface DrawnBoss {
   readonly position: WorldPoint;
   /** The stage of its phase script; a hungry boss and a friend are "idle". */
   readonly stage: string;
-  /** Whether it has lost its last star and waits for a berry. */
+  /** Whether it has no stars left and waits for a berry. */
   readonly hungry: boolean;
   /** Whether it has been fed. */
   readonly friend: boolean;
@@ -107,6 +109,11 @@ export interface Actors {
   gateClosed(objectId: number): boolean;
   /** Whether the doors of the room with this id are shut now. */
   roomLocked(roomId: string): boolean;
+  /**
+   * Turns Peaceful mode on or off for the fight, as Fight has it; does nothing on a
+   * map without one.
+   */
+  setPeaceful(on: boolean): void;
   /**
    * What a tap can pick: the villagers in the order of the map, wherever they
    * have wandered to, then the wild critters, then the enemies that are not
@@ -233,6 +240,7 @@ export type ActorsFight = Pick<
   FightOptions,
   | "definitions"
   | "preset"
+  | "peaceful"
   | "health"
   | "regrowth"
   | "clock"
@@ -886,6 +894,7 @@ export function createActors(
     board,
     gateClosed: gates.closed,
     roomLocked: (roomId) => fight?.roomLocked(roomId) ?? false,
+    setPeaceful: (on) => fight?.setPeaceful(on),
     get tapTargets() {
       return [
         ...villagerTargets,
@@ -968,6 +977,7 @@ export function createActors(
           walking: !enemy.pos.sub(before).isZero(),
           phase: enemy.phase(),
           defeated: enemy.defeated(),
+          asleep: enemy.asleep(),
           flash: enemy.flash(),
         };
       });

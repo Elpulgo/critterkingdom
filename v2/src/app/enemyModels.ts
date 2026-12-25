@@ -1,4 +1,4 @@
-import { Group, type Object3D } from "three";
+import { Group, type Object3D, type Texture } from "three";
 import {
   type CharacterModel,
   createCharacterModel,
@@ -23,15 +23,16 @@ export interface EnemyModels {
     seconds: number,
     dtSeconds: number,
   ): void;
-  /** Frees what the models hold on the GPU. */
+  /** Frees what the models hold on the GPU, but not the image of the sleep. */
   dispose(): void;
 }
 
 /**
- * Creates a hidden model for each enemy marker of the map. Throws, naming the
- * enemy, for a marker whose enemy has no model.
+ * Creates a hidden model for each enemy marker of the map, and shows the image of
+ * the sleep above the ones that are asleep. Throws, naming the enemy, for a marker
+ * whose enemy has no model.
  */
-export function createEnemyModels(map: GameMap): EnemyModels {
+export function createEnemyModels(map: GameMap, sleep: Texture): EnemyModels {
   const object = new Group();
   object.name = "enemies";
   /** By the object id of the marker. */
@@ -51,6 +52,7 @@ export function createEnemyModels(map: GameMap): EnemyModels {
         const state = present.get(objectId);
         model.object.visible = state !== undefined;
         if (state) {
+          model.setEmote(state.asleep ? sleep : undefined);
           show(model, state, seconds, dtSeconds);
         }
       }
@@ -67,13 +69,14 @@ function show(
   seconds: number,
   dtSeconds: number,
 ): void {
-  const { position, facing, walking, enemyId, phase, defeated, flash } = state;
+  const { position, facing, walking, enemyId, phase } = state;
   const { offset, scale, face, whiteness } = enemyLook(
     enemyId,
     phase,
-    defeated,
-    flash,
+    state.defeated,
+    state.flash,
     seconds,
+    state.asleep,
   );
   model.update({
     position: {

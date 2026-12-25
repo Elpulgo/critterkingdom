@@ -21,6 +21,11 @@ export interface SessionFightOptions {
    * enters it.
    */
   readonly preset: Preset;
+  /**
+   * Whether Peaceful mode is on; off if left out. Every map takes it when the
+   * critter enters it. Tell the map that the critter is on about a change.
+   */
+  readonly peaceful?: boolean;
   /** Whether the fight stands still now, as behind an open screen. */
   readonly paused: () => boolean;
 }
@@ -73,6 +78,9 @@ export function sessionFight(
       definitions,
       get preset() {
         return options.preset;
+      },
+      get peaceful() {
+        return options.peaceful;
       },
       health,
       regrowth: new Regrowth(health),

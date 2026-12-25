@@ -54,7 +54,8 @@ const AT_REST: Pose = {
 /**
  * How the enemy with this id shows what it does at a time in seconds: every enemy
  * has a wind-up of its own that the child can see. A defeated one only smiles,
- * whatever its phase, and flash is how white a hit makes it.
+ * whatever its phase, a sleeping one shuts its eyes, and flash is how white a hit
+ * makes it.
  */
 export function enemyLook(
   enemyId: string,
@@ -62,10 +63,12 @@ export function enemyLook(
   defeated: boolean,
   flash: number,
   seconds: number,
+  asleep = false,
 ): EnemyLook {
+  const awakeFace = defeated ? "happy" : "default";
   return {
     ...(defeated ? AT_REST : poseOf(enemyId, phase, seconds)),
-    face: defeated ? "happy" : "default",
+    face: asleep ? "closed" : awakeFace,
     whiteness: flash,
   };
 }

@@ -28,8 +28,8 @@ const HOLD_SECONDS = 0.05;
 const HOLD_SLACK = 1e-9;
 
 /**
- * How near an undefeated enemy's feet are to the critter's in a fight, in world
- * units.
+ * How near the feet of an undefeated enemy that is awake are to the critter's in a
+ * fight, in world units.
  */
 const FIGHT_RANGE = 6;
 
@@ -67,6 +67,8 @@ export interface FightOptions {
   readonly definitions: readonly EnemyDef[];
   /** The age preset, which gives the enemies and the bosses their stats. */
   readonly preset: Preset;
+  /** Whether Peaceful mode is on when the critter enters the map; off if left out. */
+  readonly peaceful?: boolean;
   /** The game time. The fight moves it on, and stops it while it holds. */
   readonly clock: GameClock;
   /** Rolls what the enemies drop. */
@@ -138,12 +140,20 @@ export interface Fight {
    * hits nothing.
    */
   startSwing(dir: Vec): boolean;
+  /**
+   * Turns Peaceful mode on or off, at once and also while the fight is paused. On,
+   * every enemy sleeps and every fighting boss is hungry where it stands, also
+   * after a nap, and no more rooms lock; one that is locked already stays so until
+   * its enemies are defeated. Off, the enemies wake up, but a hungry boss stays
+   * hungry until the critter naps or enters the map again.
+   */
+  setPeaceful(on: boolean): void;
   /** Whether the doors of the room with this id are shut. */
   roomLocked(roomId: string): boolean;
   /**
    * Whether the critter is in a fight, which keeps its petals from regrowing: a
-   * boss fights, however far away, it is in a locked room, an undefeated enemy is
-   * near, or it lost a petal a moment ago.
+   * boss fights, however far away, it is in a locked room, an undefeated enemy
+   * that is awake is near, or it lost a petal a moment ago.
    */
   fighting(): boolean;
   /**
@@ -154,7 +164,8 @@ export interface Fight {
    * When the last petal is gone, the critter naps: nothing can hurt it, and the
    * sparkles and its swing are over. When it wakes, every room that is not cleared
    * is open, and every enemy and every boss stands at its marker again, except for
-   * the enemies of cleared rooms. A boss has all its stars unless it is a friend.
+   * the enemies of cleared rooms. A boss has all its stars unless it is a friend
+   * or, in Peaceful mode, hungry.
    * The effects are gone, and what lies on the ground still does.
    */
   update(dtSeconds: number): void;
@@ -189,6 +200,7 @@ export function createFight(
     entrance,
     definitions,
     preset,
+    peaceful: startsPeaceful = false,
     clock,
     rng,
     weapon,
@@ -203,6 +215,7 @@ export function createFight(
   const area = walkableArea(map);
   const mapBounds = new Rect(new Vec(0, 0), new Vec(map.cols, map.rows));
   const effects = new Effects();
+  let peaceful = startsPeaceful;
   let drops: GroundDrop[] = [];
   const markers = new WeakMap<Enemy, number>();
   let enemies = spawnEnemies();
@@ -232,6 +245,9 @@ export function createFight(
       }
       const enemy = new Enemy(forPreset(def, preset), pos, clock.now, onDefeat);
       enemy.walls = walls;
+      if (peaceful) {
+        enemy.sleep();
+      }
       markers.set(enemy, objectId);
       spawned.push(enemy);
     }
@@ -247,6 +263,9 @@ export function createFight(
         throw new Error(`map object ${objectId}: no boss "${bossId}"`);
       }
       boss.walls = walls;
+      if (peaceful) {
+        boss.calm();
+      }
       bossMarkers.set(boss, marker);
       return boss;
     });
@@ -371,7 +390,7 @@ export function createFight(
 
   /** Shuts and opens the doors of the rooms, and tells of the cleared ones. */
   function updateRooms() {
-    const { cleared, doorsMoved } = rooms.update(player.box());
+    const { cleared, doorsMoved } = rooms.update(player.box(), !peaceful);
     if (doorsMoved) {
       onDoorsMoved?.();
     }
@@ -385,7 +404,9 @@ export function createFight(
       health.hurtWithin(FIGHT_COOLDOWN_SECONDS) ||
       enemies.some(
         (enemy) =>
-          !enemy.defeated() && enemy.pos.sub(player.pos).len() <= FIGHT_RANGE,
+          !enemy.defeated() &&
+          !enemy.asleep() &&
+          enemy.pos.sub(player.pos).len() <= FIGHT_RANGE,
       )
     );
   }
@@ -449,6 +470,15 @@ export function createFight(
         swing = { damage, hit: new Set() };
       }
       return true;
+    },
+    setPeaceful(on) {
+      peaceful = on;
+      if (on) {
+        enemies.forEach((enemy) => enemy.sleep());
+        bosses.forEach((boss) => boss.calm());
+      } else {
+        enemies.forEach((enemy) => enemy.wake());
+      }
     },
     roomLocked: rooms.locked,
     fighting,
