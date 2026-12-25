@@ -21,7 +21,7 @@ import { onGround, toWorld } from "../../rules/world/space";
 import type { GameMap } from "../../rules/world/tilemap";
 import { disposeObject3D } from "../dispose";
 import { PALETTE, type PaletteColor } from "../palette";
-import { type MapLook, mapLook, nightLook } from "./biomes";
+import { type GroundColors, type MapLook, mapLook, nightLook } from "./biomes";
 import { createLightPool } from "./lightPool";
 import { buildPropMeshes, showPlacements } from "./propModels";
 import { placePots, placeProps, type QuestDone } from "./propPlacement";
@@ -30,6 +30,7 @@ import { buildTerrain, type GroundMaterial, type TerrainMesh } from "./terrain";
 /** The most draw calls a frame may take, from the budget in v2/README.md. */
 export const DRAW_CALL_BUDGET = 100;
 
+/** The colour of each ground material on a map whose look sets no other. */
 const GROUND_COLORS: Readonly<Record<GroundMaterial, PaletteColor>> = {
   grass: PALETTE.meadowGreen,
   path: PALETTE.lightTan,
@@ -91,9 +92,9 @@ export interface MapScene {
 }
 
 /**
- * Builds the 3D world of a map, in the light and the air of its biome by day, with
- * every pot standing, no quest done and a ring on the floor around each boss's
- * marker. A dark map has no sun and no shadows, but lights that setLights turns on.
+ * Builds the 3D world of a map, in the look of its biome by day, with every pot
+ * standing, no quest done and a ring on the floor around each boss's marker. A dark
+ * map has no sun and no shadows, but lights that setLights turns on.
  */
 export function createMapScene(map: GameMap): MapScene {
   const dayLook = mapLook(map);
@@ -115,7 +116,7 @@ export function createMapScene(map: GameMap): MapScene {
 
   const scene = new Scene();
   for (const [material, mesh] of buildTerrain(map)) {
-    scene.add(buildGroundMesh(material, mesh));
+    scene.add(buildGroundMesh(material, mesh, dayLook.ground));
   }
   instanced.forEach((mesh) => scene.add(mesh));
 
@@ -195,6 +196,7 @@ export function createMapScene(map: GameMap): MapScene {
 function buildGroundMesh(
   material: GroundMaterial,
   { positions, normals, indices }: TerrainMesh,
+  colors: GroundColors = {},
 ): Mesh {
   const geometry = new BufferGeometry()
     .setAttribute("position", new Float32BufferAttribute(positions, 3))
@@ -202,7 +204,9 @@ function buildGroundMesh(
     .setIndex([...indices]);
   const mesh = new Mesh(
     geometry,
-    new MeshLambertMaterial({ color: GROUND_COLORS[material] }),
+    new MeshLambertMaterial({
+      color: colors[material] ?? GROUND_COLORS[material],
+    }),
   );
   mesh.name = material;
   mesh.receiveShadow = true;

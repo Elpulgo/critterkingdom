@@ -22,24 +22,24 @@ character, quest or item of the game has no row under its own heading.
 
 ## Maps
 
-Every map can be opened and walked in v2. A row that names a task misses some of its look,
-or the rooms that lock.
+Every map can be opened and walked in v2. A row that names a task misses something that
+shows on that map, or the rooms that lock.
 
 | Map | v1 | v2 now | How it is checked | Checked on the tablet |
 |---|---|---|---|---|
 | `village` | The start: four villagers, a pond, the Big Tree, and ways to the house, the meadow and the tree roots | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts`, `src/render/world/propPlacement.test.ts` (the Big Tree) |  |
-| `house` | A bed, a table, a shelf, a rug and four places for stickers on the wall | missing: task 7, task 21 (the stickers and the empty places for them are invisible, but the places work) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `meadow` | The Beaver Woodcutter, five enemies, a pond, and the closed ways to the glow cave and the woods | missing: task 7 (it looks like the village) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts`, `tools/content/meadowGates.test.ts` |  |
+| `house` | A bed, a table, a shelf, a rug and four places for stickers on the wall | missing: task 21 (the stickers and the empty places for them are invisible, but the places work) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `meadow` | The Beaver Woodcutter, five enemies, a pond, and the closed ways to the glow cave and the woods | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts`, `tools/content/meadowGates.test.ts` |  |
 | `woods` | The snippers, two thistle beasts, a bramble, shallow water and wild critters | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `bramble_thicket` | Four rooms, a block puzzle, a checkpoint and the Bristlecone | missing: task 7, task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `pebble_beach` | A sign, wild critters of the beach and the way to the shell grotto | missing: task 7 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `shell_grotto` | Dark. Four rooms, a step tile puzzle, a checkpoint and the Cranky Crab | missing: task 7, task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `tree_roots` | Four rooms, a block puzzle, a key door, a checkpoint and Queen Grumblebee | missing: task 7, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `glow_cave` | Dark. Five rooms, a block, a heart in a pot, a checkpoint and the Grumbling Grub | missing: task 7, task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `grubroom` | A room with only the Grumbling Grub, for trying the fight | missing: task 7 | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
-| `bristleconeroom` | A room with only the Bristlecone, for trying the fight | missing: task 7 | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
-| `crabroom` | A room with only the Cranky Crab, for trying the fight | missing: task 7 | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
-| `queenroom` | A room with only Queen Grumblebee, for trying the fight | missing: task 7 | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
+| `bramble_thicket` | Four rooms, a block puzzle, a checkpoint and the Bristlecone | missing: task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `pebble_beach` | A sign, wild critters of the beach and the way to the shell grotto | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `shell_grotto` | Dark. Four rooms, a step tile puzzle, a checkpoint and the Cranky Crab | missing: task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `tree_roots` | Four rooms, a block puzzle, a key door, a checkpoint and Queen Grumblebee | missing: task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `glow_cave` | Dark. Five rooms, a block, a heart in a pot, a checkpoint and the Grumbling Grub | missing: task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `grubroom` | A room with only the Grumbling Grub, for trying the fight | works | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
+| `bristleconeroom` | A room with only the Bristlecone, for trying the fight | works | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
+| `crabroom` | A room with only the Cranky Crab, for trying the fight | works | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
+| `queenroom` | A room with only Queen Grumblebee, for trying the fight | works | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
 | `testroom` | A test map: three enemies, two pots and a Big Petal | works | `tools/content/shippedMaps.test.ts` |  |
 | `dark_test` | A test map: a dark room | works | `tools/content/shippedMaps.test.ts` |  |
 | `gate_test` | A test map: the snippers and a bramble, the splash boots and shallow water | works | `tools/content/shippedMaps.test.ts` |  |
@@ -336,7 +336,6 @@ The numbers in the rows above are the tasks of #145:
 
 | Task | What it adds |
 |---|---|
-| 7 | A look of its own for every kind of place |
 | 8 | Rooms that lock |
 | 9 | The doors of those rooms |
 | 10 | Peaceful mode |

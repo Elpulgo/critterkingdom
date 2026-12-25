@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import {
   Box3,
+  type BufferGeometry,
   Color,
   DirectionalLight,
   Fog,
@@ -10,6 +11,7 @@ import {
   Light,
   Matrix4,
   Mesh,
+  type MeshLambertMaterial,
   type Object3D,
   PointLight,
   type Scene,
@@ -118,6 +120,22 @@ it.each([
   expect(scene.background).toEqual(new Color(row.color));
   expect(scene.fog).toBeInstanceOf(Fog);
   expect(scene.fog?.color).toEqual(new Color(row.color));
+});
+
+it.each([
+  { name: "village", ground: "path", color: 0xe4a672 },
+  { name: "glow_cave", ground: "path", color: 0x5a6988 },
+  { name: "shell_grotto", ground: "path", color: 0xc28569 },
+  { name: "tree_roots", ground: "path", color: 0xb86f50 },
+  { name: "pebble_beach", ground: "sand", color: 0xe8b796 },
+])("draws the $ground of the $name in the colour of its biome", (row) => {
+  const { scene } = createMapScene(readShippedMap(row.name));
+
+  const ground = scene.getObjectByName(row.ground) as Mesh<
+    BufferGeometry,
+    MeshLambertMaterial
+  >;
+  expect(ground.material.color).toEqual(new Color(row.color));
 });
 
 it.each([

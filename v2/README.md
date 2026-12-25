@@ -1723,9 +1723,20 @@ Any other type, or none, is drawn as `grass` too, but
 [`shippedMaps.test.ts`](tools/content/shippedMaps.test.ts) fails when a shipped map has
 such a ground tile.
 
-A cell without a ground tile is a hole. The colours are in `GROUND_COLORS` in
-`mapScene.ts`. To add a material, add it to `GroundMaterial` in `terrain.ts`, list its
-tile types in `MATERIAL_BY_TYPE` there, and give it a colour in `GROUND_COLORS`.
+These are the colours of `GROUND_COLORS` in `mapScene.ts`. The [look of the
+biome](#light-fog-and-sky) may set others:
+
+| Map          | `path` or `sand`  | `wall`       |
+| ------------ | ----------------- | ------------ |
+| Glow Cave    | path: `slateBlue` | `duskIndigo` |
+| Shell grotto | path: `warmTaupe` | `slateBlue`  |
+| Tree roots   | path: `woodBrown` | `barkBrown`  |
+| House        |                   | `barkBrown`  |
+| Pebble beach | sand: `peach`     |              |
+
+A cell without a ground tile is a hole. To add a material, add it to `GroundMaterial` in
+`terrain.ts`, list its tile types in `MATERIAL_BY_TYPE` there, and give it a colour in
+`GROUND_COLORS`.
 
 The [`height` property](#maps) raises the ground. The top of a cell is flat, at the
 cell's height. Where a neighbour is lower, a wall goes down to it, in the material
@@ -1946,22 +1957,27 @@ are at most 64 of them.
 On a map that is not [dark](#dark-maps), the `biome` property picks the look from
 `LOOKS` in [`biomes.ts`](src/render/world/biomes.ts): the colour and strength of one sun
 and one hemisphere light, the fog and the sky. The sun always shines from the top left
-of the map. Only `village` and `woods` have an entry. Every other biome gets
-`DEFAULT_LOOK`, which is the village's look.
+of the map. A look may also set the colours of [ground materials](#ground) in `ground`;
+the others keep their usual colour. Every biome of the game's maps has an entry. A biome
+without one gets `DEFAULT_LOOK`, which is the village's look, but
+[`shippedMaps.test.ts`](tools/content/shippedMaps.test.ts) fails when a map in `assets/`
+has such a biome, or when two biomes look the same. The boss rooms and most test maps
+have the biome `test`.
 
 At night `nightLook` in the same file makes the look darker and bluer; see [Day and
 night](#day-and-night).
 
 To add a look, add an entry to `LOOKS` with the name of the biome. Keep the
-strengths of the two lights at about π together, so that flat ground comes out
-close to its own palette colour.
+strengths of the two lights at about π together, between 3 and 4, so that flat ground
+comes out close to its own palette colour.
 
 ### Dark maps
 
-A map with the `dark` property set gets `DARK_LOOK` in `biomes.ts`, whatever its biome.
-It has no sun, only a dim hemisphere light, and the fog and the sky are `ink`. Of the
-game's maps these are the Glow Cave and the shell grotto, and `dark_test` is one for
-testing.
+A map with the `dark` property set gets the look of its biome in `DARK_LOOKS` in
+`biomes.ts`, which has `cave` and `grotto`. Any other biome gets `DARK_LOOK`, but
+`shippedMaps.test.ts` fails when a dark map in `assets/` has one. A dark map has no sun,
+only a dim hemisphere light, and the fog and the sky are `ink`. Of the game's maps these
+are the Glow Cave and the shell grotto, and `dark_test` is one for testing.
 
 On such a map these things give light, as [`lights.ts`](src/rules/world/lights.ts) says:
 
@@ -1991,7 +2007,7 @@ and the bosses.
 
 These are starting values, to be [tuned on the tablet](#still-to-check-by-hand):
 
-- the strength of the dim light, in `DARK_LOOK`
+- the strength of the dim light, in `DARK_LOOKS`. The darker the ground, the more it needs.
 - `MAX_LIGHTS` and the three distances, in `lights.ts`
 - where a light hangs, `LIGHT_HEIGHT`, `BOSS_LIGHT_HEIGHT` and `LIGHT_TOWARDS_CAMERA`, in
   `lightPool.ts`. Keep it well above the tallest hat, which ends about 2 units above the
@@ -2190,13 +2206,17 @@ and art spike pages have neither.
   and out of the house ten times.
 - The village and the woods (`?map=woods`) look right and calm on the tablet: the
   colours, the light, the shadows, the fog and the angle of the camera.
+- The meadow, the bramble thicket, the pebble beach, the tree roots, the house and the four
+  boss rooms (`?map=grubroom`) look right on the tablet too, each clearly different from the
+  village, and the critter, the enemies and the puzzle pieces stand out from the ground. If
+  not, tune `LOOKS` in `biomes.ts`.
 - The Glow Cave holds 60 FPS on the tablet. Open `?map=glow_cave&debug` and watch `FPS`
   and `Frame time` while you walk through all five rooms: up from the start, right to the
   room with the block, down through the door there, and right to the last room. The door
   opens when you push the block two cells to the right, onto the switch. Write the result
   down in [`docs/V2-SLICE.md`](../docs/V2-SLICE.md#the-numbers).
-- The dark of the Glow Cave looks right on the tablet: cosy and not scary, with walls,
-  pots and doors that can still be told apart outside the light. The light around the
+- The dark of the Glow Cave and of the shell grotto looks right on the tablet: cosy and
+  not scary, with walls, pots and doors that can still be told apart outside the light. The light around the
   critter is soft at its edge and moves along smoothly. The critter itself is well lit
   from every side, also with a hat on: its face is not dark, and nothing on it is glaring.
   If not, tune the values that [Dark maps](#dark-maps) names.

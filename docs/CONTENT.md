@@ -360,7 +360,7 @@ a 3D world from the types of the tiles and props:
 
 | Layer | What v2 makes of it |
 |---|---|
-| `ground` | Flat ground in one colour for each cell: green for the tile type `grass`, light tan for `path`, `floor`, `roof`, `door` and the `wall` of a house, grey for the `wall` of a room or a cave, peach for `sand`, and blue for types that start with `water_`. Any other type is green too, but v2's `npm test` fails on it. A cell without a tile is a hole. `roof`, `wall` and `door` tiles that touch become one house if a `roof` is among them. Without a `roof` they are a room or a cave, whose `wall` tiles stand up as blocks 1 unit high |
+| `ground` | Flat ground in one colour for each cell: green for the tile type `grass`, light tan for `path`, `floor`, `roof`, `door` and the `wall` of a house, grey for the `wall` of a room or a cave, peach for `sand`, and blue for types that start with `water_`. The look of the map's `biome` may set other colours, as those of the caves, the tree roots and the house do. Any other type is green too, but v2's `npm test` fails on it. A cell without a tile is a hole. `roof`, `wall` and `door` tiles that touch become one house if a `roof` is among them. Without a `roof` they are a room or a cave, whose `wall` tiles stand up as blocks 1 unit high |
 | `decor` | A model for each `tree`, `tuft`, `flower` and `rock` tile. Other tiles are left out without a warning |
 | `props` | A model for each prop, chosen by its `model` property, else by its kind (the type of its tile or object), else, for a `quest_prop`, by its `sprite_after` once its `quest` is done and its `sprite_before` until then. A prop without a model is left out, and the browser's console names it |
 | `above` | Nothing: the tree models have their own tops |
@@ -431,10 +431,11 @@ In v2:
   and `bramble_thicket` have raised ground, so it must change with a map that sets
   one of the first three or is the next to have a `height`.
 - **The biome looks**, `LOOKS` in `v2/src/render/world/biomes.ts`: the light, the
-  fog and the sky of each `biome`. Only `village` and `woods` have an entry; any
-  other biome looks like the village, so a new entry is optional. A map with `dark`
-  set gets the dark look, whatever its biome. Every map looks different at night,
-  except dark maps and those with the biome `house`.
+  fog, the sky and, if it sets any, the ground colours of each `biome`. A map with
+  `dark` set takes its look from `DARK_LOOKS` in the same file instead. A map with a
+  biome that is not there needs a new entry, different from the others; until then
+  v2's `npm test` fails. Every map looks different at night, except dark maps and
+  those with the biome `house`.
 
 A new map also changes the map it is reached from. A new `player_spawn` or a new
 solid cell in the village fails tests until you refresh `v2_village.json`, as

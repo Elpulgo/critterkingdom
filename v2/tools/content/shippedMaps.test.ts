@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PointLight } from "three";
+import { DirectionalLight, PointLight } from "three";
 import { describe, expect, it } from "vitest";
+import { biomeLook } from "../../src/render/world/biomes.ts";
 import { createMapScene } from "../../src/render/world/mapScene.ts";
 import { placeProps } from "../../src/render/world/propPlacement.ts";
 import { buildTerrain, materialOf } from "../../src/render/world/terrain.ts";
@@ -228,6 +229,36 @@ describe("the shipped maps", () => {
 
     for (const [name, map] of maps) {
       expect(placeProps(map).unknown, name).toEqual([]);
+    }
+  });
+
+  it("have a biome with a look of its own, which no other biome shares", () => {
+    const looks = new Map<string, string>();
+    for (const [name, map] of parseShippedMaps()) {
+      const look = biomeLook(map);
+      expect(look, `${name}, of the biome ${map.biome}`).toBeDefined();
+      looks.set(`${map.biome}, dark: ${map.dark}`, JSON.stringify(look));
+    }
+
+    expect(new Set(looks.values()).size).toBe(looks.size);
+  });
+
+  it("have no sun when they are dark", () => {
+    const dark = [...parseShippedMaps()].filter(([, map]) => map.dark);
+    expect(dark.map(([name]) => name).sort()).toEqual([
+      "dark_test",
+      "glow_cave",
+      "shell_grotto",
+    ]);
+
+    for (const [name, map] of dark) {
+      const suns: DirectionalLight[] = [];
+      createMapScene(map).scene.traverse((object) => {
+        if (object instanceof DirectionalLight) {
+          suns.push(object);
+        }
+      });
+      expect(suns, name).toEqual([]);
     }
   });
 
