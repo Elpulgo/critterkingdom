@@ -48,7 +48,8 @@ function cellsOf(rect: Rect): Cells {
  * A game on the shipped content, as the player plays it but without a screen.
  * Everything the player goes to must be within reach on foot, past the walls,
  * gates, brambles, water and doors that are closed at that moment. The fights
- * and puzzles themselves are not played: the session is told that they are won.
+ * and puzzles themselves are not played: the session is told that they are won,
+ * and a room that locks its doors for a fight counts as cleared.
  */
 function startGame() {
   const content = readContent(assetsDir);

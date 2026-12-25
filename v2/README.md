@@ -2876,9 +2876,9 @@ code for that is in `tools/content/`:
   maps the critter gets to before anything is opened and once [every way is open](#travel).
   Only the boss rooms and the test maps, which open with `?map=`, may be out of reach.
 - [`playthrough.test.ts`](tools/content/playthrough.test.ts) plays all six quests in one
-  game, from the first offer to Mayor Owl's awake Big Tree, with a save and a load on the
-  way. It has no screen: it checks that the critter can walk to everything it needs at that
-  moment, and tells the session that the fights and puzzles are won.
+  game, from Mayor Owl's offer until The Sleepy Tree is done, with a save and a load on
+  the way. It has no screen: it checks that the critter can walk to everything it needs at
+  that moment, and tells the session that the fights and puzzles are won.
 - [`artBudget.ts`](tools/content/artBudget.ts) checks that all the PNGs together
   take at most 64 000 000 bytes of memory once decoded.
 - [`shippedModels.test.ts`](tools/content/shippedModels.test.ts) checks that every
