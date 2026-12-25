@@ -59,12 +59,12 @@ shows on that map.
 
 | Quest | v1 | v2 now | How it is checked | Checked on the tablet |
 |---|---|---|---|---|
-| `berry_pie` | Pick five berries and talk to Baker Badger. Gives a cookie and a sticker | works | `src/rules/session/session.test.ts`, by hand |  |
-| `fix_bridge` | Bring three planks to the Beaver Woodcutter, who opens the way to the woods | works | `src/app/questPlay.test.ts`, `tools/content/meadowGates.test.ts` |  |
-| `missing_hat` | Find Grandma's hat in the meadow and bring it back. Gives a cookie and a sticker | works | `src/rules/session/session.test.ts`, `src/rules/session/talkRules.test.ts`, by hand |  |
-| `scared_mouse` | Befriend a firefly and visit Pip Mouse with it at night. Gives a cookie and a sticker | works | `src/app/befriendPlay.test.ts` (up to the firefly), by hand |  |
-| `slimes_in_the_berry_patch` | Defeat three sulky slimes and talk to Baker Badger. Gives a cookie and a sticker | works | `src/app/fightPlay.test.ts` (up to the last talk), by hand |  |
-| `sleepy_tree` | The main quest: bring Mayor Owl a glow seed from each of the four bosses. The Big Tree wakes up. Gives the leaf crown and a sticker | works | `src/render/world/mapScene.test.ts` (the tree wakes up), `src/app/fightPlay.test.ts`, `src/rules/session/talkRules.test.ts`, by hand until task 18 plays it to the end |  |
+| `berry_pie` | Pick five berries and talk to Baker Badger. Gives a cookie and a sticker | works | `src/rules/session/session.test.ts`, `tools/content/playthrough.test.ts` |  |
+| `fix_bridge` | Bring three planks to the Beaver Woodcutter, who opens the way to the woods | works | `src/app/questPlay.test.ts`, `tools/content/meadowGates.test.ts`, `tools/content/playthrough.test.ts` |  |
+| `missing_hat` | Find Grandma's hat in the meadow and bring it back. Gives a cookie and a sticker | works | `src/rules/session/session.test.ts`, `src/rules/session/talkRules.test.ts`, `tools/content/playthrough.test.ts` |  |
+| `scared_mouse` | Befriend a firefly and visit Pip Mouse with it at night. Gives a cookie and a sticker | works | `src/app/befriendPlay.test.ts` (up to the firefly), `tools/content/playthrough.test.ts` |  |
+| `slimes_in_the_berry_patch` | Defeat three sulky slimes and talk to Baker Badger. Gives a cookie and a sticker | works | `src/app/fightPlay.test.ts` (up to the last talk), `tools/content/playthrough.test.ts` |  |
+| `sleepy_tree` | The main quest: bring Mayor Owl a glow seed from each of the four bosses. The Big Tree wakes up. Gives the leaf crown and a sticker | works | `src/render/world/mapScene.test.ts` (the tree wakes up), `src/app/fightPlay.test.ts`, `src/rules/session/talkRules.test.ts`, `tools/content/playthrough.test.ts` (from the offer to the end) |  |
 
 ## Items
 
@@ -336,6 +336,5 @@ The numbers in the rows above are the tasks of #145:
 
 | Task | What it adds |
 |---|---|
-| 18 | A test that plays The Sleepy Tree from start to end |
 | 20 | The sunflower at a checkpoint |
 | 21 | The mark of an empty place for a sticker, and stickers that show on the raised walls |

@@ -169,6 +169,7 @@ These fail for a correct new item until you update them:
 | `TestLoadItems_ShippedCatalogNamesEveryItemInBothLanguagesWithAnIcon` in `internal/assets/items_test.go` | Every new item | Add the id, in the order of the file |
 | `internal/assets/hats_test.go` | A new hat | Add the id to its lists, and raise the number of hats |
 | `internal/assets/saveload_test.go`, and sometimes `internal/assets/playthrough_test.go` | A new `item` object on the meadow, for any item | They know every item that lies there; add yours |
+| `v2/tools/content/playthrough.test.ts` | Another berry, plank or Grandma's hat on the meadow | It counts what the player holds after all six quests; correct the number if picking it up there is what you want |
 
 ## A quest
 
@@ -281,13 +282,14 @@ These fail for a correct new quest until you update them:
 | "reports the quest file: quest npc placed on no map" in `v2/tools/content/lint.test.ts`, and the case "quest npc placed on no map" of `TestLint_AQuestNamingSomethingThatDoesNotExistIsReported` in `internal/content/lint_test.go` | A quest with Grandma Hedgehog as its giver, or in a `talk` or `deliver` step | They take her off every map; add the messages about your quest to the expected ones, in the order of the file names |
 | "reports the map that places them" in `v2/tools/content/lint.test.ts` | A quest with Mayor Owl as its giver, or in a `talk` or `deliver` step | Delete your quest there too, next to `sleepy_tree` |
 | `internal/assets/saveload_test.go`, and sometimes `internal/assets/playthrough_test.go` | A new `item` object on the meadow | They know every item that lies there; add yours |
+| `v2/tools/content/playthrough.test.ts` | Another berry, plank or Grandma's hat on the meadow | It counts what the player holds after all six quests; correct the number if picking it up there is what you want |
 
 Some tests play a shipped conversation: `v2/src/rules/ui/dialogueBox.test.ts` and
 `v2/src/app/talk.test.ts` those of Mayor Owl and Baker Badger,
 `v2/src/app/questPlay.test.ts` that of Beaver Woodcutter, and
-`internal/assets/playthrough_test.go` those of all five villagers. They can fail
-when your new node comes before the one they expect. Move the node down, or change
-the test if the new order is what you want.
+`v2/tools/content/playthrough.test.ts` and `internal/assets/playthrough_test.go`
+those of all five villagers. They can fail when your new node comes before the one
+they expect. Move the node down, or change the test if the new order is what you want.
 
 ## A villager with dialogue
 
