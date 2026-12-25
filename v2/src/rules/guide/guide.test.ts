@@ -255,6 +255,35 @@ describe("a goal on other maps", () => {
   });
 });
 
+it("a goal two maps away leads to the first warp of the shortest way, not to an earlier warp of a longer one", () => {
+  const map = (name: string, ...ways: [targetMap: string, x: number][]) => ({
+    name,
+    npcs: [],
+    items: [],
+    warps: ways.map(([targetMap, x]) => ({
+      rect: new Rect(new Vec(x, 0), new Vec(x + 1, 1)),
+      targetMap,
+      targetSpawn: "start",
+    })),
+  });
+  // Over the hill and the lake it is three warps to the cave.
+  const detour = createAtlas([
+    map("town", ["hill", 2], ["forest", 6]),
+    map("hill", ["lake", 0]),
+    map("lake", ["cave", 0]),
+    map("forest", ["cave", 0]),
+    map("cave"),
+  ]);
+
+  expect(
+    detour.target(stepOf({ type: "goto", target: "cave" }), {
+      map: "town",
+      player: new Vec(0, 0),
+      itemShown: () => false,
+    }),
+  ).toEqual(new Vec(6.5, 0.5));
+});
+
 describe("no target", () => {
   it.each([
     {

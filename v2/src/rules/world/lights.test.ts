@@ -1,4 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
+import { parseSpecies } from "../critter/species";
 import { Vec } from "../geom/geom";
 import { createBoard } from "./board";
 import { activeLights, lightSources, MAX_LIGHTS } from "./lights";
@@ -43,6 +45,15 @@ function cave(dark: boolean, mushrooms: Mushroom[]): GameMap {
     ],
   });
 }
+
+const shipped = parseSpecies(
+  JSON.parse(
+    await readFile(
+      new URL("../../../../assets/critters.json", import.meta.url),
+      "utf8",
+    ),
+  ),
+);
 
 const critter = new Vec(4.5, 1.5);
 const lantern = { pos: critter, radius: 3.5, color: "lantern" };
@@ -114,6 +125,51 @@ describe("the light over a boss", () => {
     const map = cave(false, []);
 
     expect(lightSources(map, critter, createBoard(map), [farBoss])).toEqual([]);
+  });
+});
+
+describe("the light of a companion", () => {
+  /** Where the companion trails the critter. */
+  const pos = new Vec(5.25, 1.5);
+  const glow = { pos, radius: 2.5, color: "companion" };
+
+  /** A companion of the shipped species with this id. */
+  const companion = (id: string) => ({
+    pos,
+    species: shipped.find((species) => species.id === id)!,
+  });
+
+  it.each([
+    { id: "firefly", place: "dark", dark: true, want: [lantern, glow] },
+    { id: "snail", place: "dark", dark: true, want: [lantern] },
+    { id: "firefly", place: "lit", dark: false, want: [] },
+  ])("of a $id on a $place map: $want.length lights", ({ id, dark, want }) => {
+    const map = cave(dark, []);
+    const board = createBoard(map);
+
+    expect(lightSources(map, critter, board, [], companion(id))).toEqual(want);
+  });
+
+  it("shares the lights with a boss and mushrooms, and the critter's still comes first", () => {
+    const map = cave(true, [
+      { cell: [1, 1], colour: "blue", order: 1 },
+      { cell: [6, 1], colour: "red", order: 2 },
+      { cell: [8, 3], colour: "purple", order: 3 },
+    ]);
+    const board = createBoard(map, { solved: ["shrooms"] });
+    const boss = { pos: new Vec(9.5, 4.5), friend: false };
+
+    const on = activeLights(
+      lightSources(map, critter, board, [boss], companion("firefly")),
+      MAX_LIGHTS,
+    );
+
+    expect(on.map(({ color }) => color)).toEqual([
+      "lantern",
+      "boss",
+      "companion",
+      "red",
+    ]);
   });
 });
 

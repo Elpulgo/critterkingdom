@@ -13,7 +13,7 @@ import { type EnemyDef, parseEnemies } from "../rules/combat/enemies";
 import type { Species } from "../rules/critter/species";
 import type { Dialogue } from "../rules/dialogue/dialogue";
 import { Vec } from "../rules/geom/geom";
-import { type Atlas, createAtlas, type Here } from "../rules/guide/guide";
+import type { Atlas, Here } from "../rules/guide/guide";
 import { type Lang, t, use } from "../rules/i18n/i18n";
 import { worldCommands } from "../rules/input/commands";
 import type { Catalog as ItemCatalog } from "../rules/inventory/catalog";
@@ -56,6 +56,7 @@ import {
   type ActorsOptions,
   createActors,
 } from "./actors";
+import { loadAtlas } from "./atlas";
 import { createBackpack } from "./backpack";
 import { type Befriender, createBefriender } from "./befriend";
 import { createCelebrator } from "./celebrate";
@@ -69,7 +70,7 @@ import { createDecorator } from "./decorate";
 import { type DownloadEntry, downloadTotal } from "./downloadSize";
 import { createFrameMeter } from "./frameMeter";
 import { createGameLoop } from "./gameLoop";
-import { guideArrow, guideTarget } from "./guideArrow";
+import { guideArrow, guideTarget, hereOn } from "./guideArrow";
 import { guardCanvas } from "./input/gestures";
 import { createInput } from "./input/input";
 import { loadItemCatalog } from "./itemCatalog";
@@ -470,7 +471,6 @@ interface Visit {
   readonly companion: Companion;
   /** Fits the window, and looks at the critter from the start. */
   readonly followCamera: FollowCamera;
-  readonly atlas: Atlas;
   /** Where the guide arrow leads from. */
   readonly here: Here;
 }
@@ -512,6 +512,9 @@ function playGame({
     get preset() {
       return saving.preset;
     },
+    get peaceful() {
+      return liveSettings.current().peaceful;
+    },
     // Nothing may hurt the critter while the player cannot steer it.
     paused: () => screens.isOpen() || travel.underWay(),
   });
@@ -537,6 +540,14 @@ function playGame({
   // tick, so that the world waits for the answer.
   agePreset.start();
 
+  const questDone = (quest: string) => session.questStatus(quest) === "done";
+  session.onChange(({ kind }) => {
+    if (kind === "completed") {
+      visit.stage.setQuestProps(questDone);
+      renderer.renderShadowsNextFrame();
+    }
+  });
+
   /** Puts the critter and the villagers on the map with this name. */
   function visitMap(
     mapName: string,
@@ -545,6 +556,7 @@ function playGame({
   ): Visit {
     const { map } = stage;
     stage.setTimeOfDay(dayNight.now());
+    stage.setQuestProps(questDone);
     const items = sessionItems(session, mapName);
     const wildlife = createWildlife(map, species, Math.random, {
       timeOfDay: dayNight.now,
@@ -577,9 +589,10 @@ function playGame({
           }
         },
       },
+      companion: () => companion.spot(),
       onSleep() {
         dayNight.sleep();
-        stage.setTimeOfDay(dayNight.now());
+        stage.fadeToTimeOfDay(dayNight.now());
         renderer.renderShadowsNextFrame();
       },
       pieces: sessionPieces(session, mapName, itemCatalog, species),
@@ -597,20 +610,6 @@ function playGame({
     followCritter(followCamera, actors);
     followCamera.snap();
 
-    // Only this map, so the arrow does not lead to other maps yet.
-    const { npcs, items: spawns, warps } = map;
-    const atlas = createAtlas([{ name: mapName, npcs, items: spawns, warps }]);
-    const here: Here = {
-      map: mapName,
-      get player() {
-        return actors.player.pos;
-      },
-      npcPos: (id) =>
-        actors.tapTargets.find(
-          (target) => target.kind === "villager" && target.id === id,
-        )?.pos,
-      itemShown: (_map, spawn) => items.shown(spawn),
-    };
     return {
       mapName,
       stage,
@@ -620,8 +619,7 @@ function playGame({
       wildlife,
       companion,
       followCamera,
-      atlas,
-      here,
+      here: hereOn(mapName, session, items, actors),
     };
   }
 
@@ -790,8 +788,12 @@ function playGame({
       celebrator.isOpen() ||
       befriender?.isOpen() === true,
   });
-  // Not the sound (#143) and the enemies, which do not follow the settings yet.
+  // Not the sound (#143), which does not follow the settings yet.
   liveSettings.attach(input);
+  // The maps that the critter enters later ask for it themselves.
+  liveSettings.attach({
+    setPeaceful: (on) => visit.actors.setPeaceful(on),
+  });
   const hud = createHud({
     url: loader.url,
     t,
@@ -829,6 +831,13 @@ function playGame({
   }
   showHealth();
 
+  /**
+   * Knows every map of the game. It loads while the game is already played, so
+   * that no start waits for it; until it is there, the arrow does not show.
+   */
+  let atlas: Atlas | undefined;
+  void loadAtlas(loader).then((loaded) => (atlas = loaded));
+
   let shownQuests: readonly TrackerRow[] = [];
   /** Brings the quest tracker up to date with the session. */
   function showQuests() {
@@ -842,14 +851,15 @@ function playGame({
   }
 
   /**
-   * The arrow to the goal of the top quest in the tracker. There is none while a
-   * screen is open. Call it after placing the camera.
+   * The arrow to the goal of the top quest in the tracker, or to the way out
+   * towards it. There is none while a screen is open. Call it after placing the
+   * camera.
    */
   function arrowToGoal(): Arrow | undefined {
-    if (!agePreset.showsArrow() || screens.isOpen()) {
+    if (!atlas || !agePreset.showsArrow() || screens.isOpen()) {
       return undefined;
     }
-    const { stage, actors, followCamera, atlas, here } = visit;
+    const { stage, actors, followCamera, here } = visit;
     const target = guideTarget(atlas, session.questEntries(), here);
     return (
       target &&
@@ -931,6 +941,7 @@ function playGame({
     const bosses = actors.bossStates(drawnAlpha);
     stage.bosses.update(bosses, fight.needs.clock.now(), undrawnSeconds);
     stage.pieceView.update(actors.board, actors.gateClosed, undrawnSeconds);
+    stage.pieceView.showRoomDoors(actors.roomLocked);
     stage.itemSprites.update(
       items.shown,
       actors.leftByPot,
@@ -942,17 +953,23 @@ function playGame({
     stage.wildModels.update(wildlife.states(drawnAlpha), undrawnSeconds);
     const following = companion.state(drawnAlpha);
     stage.companionModels.update(
-      following ? [companionModelState(following)] : [],
+      following ? [companionModelState(following, actors.companionHop)] : [],
       undrawnSeconds,
     );
+    stage.updateFade(undrawnSeconds);
     undrawnSeconds = 0;
     if (stage.showPots(actors.potStands)) {
       renderer.renderShadowsNextFrame();
     }
+    const headHeight = stage.models[0].overhead().y - states[0].position.y;
+    stage.showPotsInAir(actors.potsInAir(drawnAlpha, headHeight));
     showHealth();
-    // From where the critter and the bosses are drawn, so that their lights move
-    // as smoothly.
+    // From where the critter, the bosses and the companion are drawn, so that
+    // their lights move as smoothly.
     const critter = toFloorPlan(states[0].position);
+    const companionSpecies = species.find(
+      ({ id }) => id === following?.speciesId,
+    );
     const sources = lightSources(
       stage.map,
       critter,
@@ -961,6 +978,11 @@ function playGame({
         pos: toFloorPlan(position),
         friend,
       })),
+      following &&
+        companionSpecies && {
+          pos: toFloorPlan(following.position),
+          species: companionSpecies,
+        },
     );
     stage.setLights(activeLights(sources, MAX_LIGHTS));
     showQuests();
@@ -1102,15 +1124,15 @@ function followCritter(followCamera: FollowCamera, actors: Actors) {
   followCamera.setTarget(toWorld(focus), toWorld(pos));
 }
 
-/** The companion's model is that of its species in the wild, on the ground. */
-function companionModelState({
-  walking,
-  ...companion
-}: CompanionState): WildModelState {
+/** The companion's model is that of its species in the wild. */
+function companionModelState(
+  { walking, ...companion }: CompanionState,
+  hopHeight: number,
+): WildModelState {
   return {
     ...companion,
     rare: false,
-    hopHeight: 0,
+    hopHeight,
     // The model of a wild critter plays its walk while it hops.
     hopping: walking,
     cheered: false,

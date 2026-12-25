@@ -1,0 +1,353 @@
+# v2 parity checklist: everything v1 does, and whether v2 does it too
+
+[v2](../v2/README.md) may replace v1 once a child can do in it all that they can do in
+v1, except for what was given up on purpose. The lists below are how that is checked.
+
+## What a human still does
+
+Nobody has played the two versions against each other yet. The lists were written from
+v1's docs, data and tests, so they can miss something that only shows when you play.
+
+1. Put v2 beside v1 on the site, as [Preview build](../v2/README.md#preview-build)
+   describes, and open both on the tablet.
+2. Play v1 from start to end, and then v2: all six quests, all four bosses and every map.
+   Begin v2 in an empty slot, because a slot with a game in v1
+   [goes on from that game](../v2/README.md#saves-from-v1).
+3. Tick a row in the last column, "Checked on the tablet", once you have seen in both
+   versions that it is right.
+4. Add a row for anything v1 does that has none here.
+5. File each difference as a bug, and set its row to **missing**. The ten rows that say
+   "differs (accepted)" are no bugs: check only that v2 does what they say.
+
+**This playthrough is the gate for replacing v1.** v2 does not take over the main URL
+before every row is ticked. The rows that wait for sound can be ticked after #143. The
+[decision log](PLAN.md#9-decision-log) has the other conditions.
+
+## How to read the lists
+
+There is a row for every map, character, quest and item of the game, and for everything
+the [README](../README.md) says that v1 does.
+
+- **v1** says what v1 does.
+- **v2 now** starts with one of four statuses:
+  - **works**: v2 does it too. Where it looks or feels a little different, the row says how.
+  - **missing**: v2 does not do it, or only a part of it. No row says this now.
+  - **differs (accepted)**: v2 does it in another way, and it was decided that this is fine.
+    The row says what v2 does instead and what is lost. A difference found later is
+    **missing** until that is decided for it too.
+  - **waiting for #143**: it needs sound, which v2 does not have.
+- **How it is checked** names the test in `v2/` that guards it, or says "by hand".
+- **Checked on the tablet** is for the person who plays both versions. It is empty until
+  they have.
+
+[`parityChecklist.test.ts`](../v2/tools/content/parityChecklist.test.ts) fails when a map,
+character, quest or item of the game has no row under its own heading.
+
+## Maps
+
+Every map can be opened and walked in v2, and shows all that is on it in v1.
+
+| Map | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| `village` | The start: four villagers, a pond, the Big Tree, and ways to the house, the meadow and the tree roots | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts`, `src/render/world/propPlacement.test.ts` (the Big Tree) |  |
+| `house` | A bed, a table, a shelf, a rug and four places for stickers on the wall | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `meadow` | The Beaver Woodcutter, five enemies, a pond, and the closed ways to the glow cave and the woods | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts`, `tools/content/meadowGates.test.ts` |  |
+| `woods` | The snippers, two thistle beasts, a bramble, shallow water and wild critters | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `bramble_thicket` | Four rooms, a block puzzle, a checkpoint and the Bristlecone | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `pebble_beach` | A sign, wild critters of the beach and the way to the shell grotto | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `shell_grotto` | Dark. Four rooms, a step tile puzzle, a checkpoint and the Cranky Crab | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `tree_roots` | Four rooms, a block puzzle, a key door, a checkpoint and Queen Grumblebee | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `glow_cave` | Dark. Five rooms, a block, a heart in a pot, a checkpoint and the Grumbling Grub | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `grubroom` | A room with only the Grumbling Grub, for trying the fight | works | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
+| `bristleconeroom` | A room with only the Bristlecone, for trying the fight | works | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
+| `crabroom` | A room with only the Cranky Crab, for trying the fight | works | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
+| `queenroom` | A room with only Queen Grumblebee, for trying the fight | works | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
+| `testroom` | A test map: three enemies, two pots and a Big Petal | works | `tools/content/shippedMaps.test.ts` |  |
+| `dark_test` | A test map: a dark room | works | `tools/content/shippedMaps.test.ts` |  |
+| `gate_test` | A test map: the snippers and a bramble, the splash boots and shallow water | works | `tools/content/shippedMaps.test.ts` |  |
+| `puzzle_test` | A test map: one room for each kind of puzzle | works | `tools/content/shippedMaps.test.ts` |  |
+
+## Villagers
+
+| Villager | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| `baker_badger` | In the village. Gives Berry Pie and Slimes in the Berry Patch | works | `src/app/talkContent.test.ts`, `tools/content/shippedModels.test.ts` |  |
+| `grandma_hedgehog` | In the village. Gives The Missing Hat | works | `src/rules/session/talkRules.test.ts`, `tools/content/shippedModels.test.ts` |  |
+| `mayor_owl` | In the village. Gives The Sleepy Tree | works | `src/app/talk.test.ts`, `src/rules/session/talkRules.test.ts`, `tools/content/shippedModels.test.ts` |  |
+| `pip_mouse` | In the village. Gives Scared Little Mouse | works | `src/app/talkContent.test.ts`, `tools/content/shippedModels.test.ts` |  |
+| `beaver_woodcutter` | In the meadow. Gives Fix the Bridge | works | `src/app/questPlay.test.ts`, `tools/content/shippedModels.test.ts` |  |
+
+## Quests
+
+| Quest | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| `berry_pie` | Pick five berries and talk to Baker Badger. Gives a cookie and a sticker | works | `src/rules/session/session.test.ts`, `tools/content/playthrough.test.ts` |  |
+| `fix_bridge` | Bring three planks to the Beaver Woodcutter, who opens the way to the woods | works | `src/app/questPlay.test.ts`, `tools/content/meadowGates.test.ts`, `tools/content/playthrough.test.ts` |  |
+| `missing_hat` | Find Grandma's hat in the meadow and bring it back. Gives a cookie and a sticker | works | `src/rules/session/session.test.ts`, `src/rules/session/talkRules.test.ts`, `tools/content/playthrough.test.ts` |  |
+| `scared_mouse` | Befriend a firefly and visit Pip Mouse with it at night. Gives a cookie and a sticker | works | `src/app/befriendPlay.test.ts` (up to the firefly), `tools/content/playthrough.test.ts` |  |
+| `slimes_in_the_berry_patch` | Defeat three sulky slimes and talk to Baker Badger. Gives a cookie and a sticker | works | `src/app/fightPlay.test.ts` (up to the last talk), `tools/content/playthrough.test.ts` |  |
+| `sleepy_tree` | The main quest: bring Mayor Owl a glow seed from each of the four bosses. The Big Tree wakes up. Gives the leaf crown and a sticker | works | `src/render/world/mapScene.test.ts` (the tree wakes up), `src/app/fightPlay.test.ts`, `src/rules/session/talkRules.test.ts`, `tools/content/playthrough.test.ts` (from the offer to the end) |  |
+
+## Items
+
+| Item | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| `berry` | Lies in the meadow and is dropped by enemies. For Berry Pie, and for feeding a boss | works | `src/rules/session/session.test.ts`, `src/app/fightPlay.test.ts` |  |
+| `cookie` | A quest reward | works | `src/rules/session/session.test.ts` |  |
+| `nut` | A snack that some wild critters like. It is only offered in Snack Time | works | `src/rules/critter/snackTime.test.ts` |  |
+| `key` | Opens one key door and is used up | works | `src/app/actors.test.ts`, `src/app/sessionPieces.test.ts` |  |
+| `plank` | Three lie in the meadow, for Fix the Bridge | works | `src/app/questPlay.test.ts` |  |
+| `grandmas_hat` | Lies in the meadow, for Grandma. It is a hat to wear until it is handed over | works | `src/app/backpack.test.ts`, `src/render/models/hats.test.ts` |  |
+| `glow_seed` | One from each boss, for The Sleepy Tree | works | `src/app/fightPlay.test.ts` |  |
+| `glow_hat` | A hat from the Grumbling Grub | works | `src/app/fightPlay.test.ts`, `src/render/models/hats.test.ts` |  |
+| `leaf_crown` | A hat from The Sleepy Tree | works | `src/render/models/hats.test.ts` |  |
+| `big_petal` | Makes room for one petal more. From the Cranky Crab and Queen Grumblebee | works | `src/app/fightPlay.test.ts` |  |
+| `snippers` | Cut brambles, and are not used up. They lie in the woods | works | `src/app/actors.test.ts` |  |
+| `splash_boots` | Open shallow water. From the Bristlecone | works | `src/app/actors.test.ts`, `src/app/fightPlay.test.ts` |  |
+| `lantern` | Opens the glow cave, but nothing in the game gives it | works. Nothing gives it here either | `tools/content/meadowGates.test.ts` |  |
+
+## Weapons
+
+| Weapon | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| `stick` | What every critter has from the start | works | `src/rules/combat/weapons.test.ts`, `src/app/fight.test.ts` |  |
+| `sturdy_stick` | From the Grumbling Grub. Hits harder than the stick | works | `src/app/fight.test.ts`, `src/app/fightPlay.test.ts` |  |
+| `sparkle_wand` | From the Cranky Crab. Shoots a slow sparkle that hits the first enemy or boss it meets | works | `src/app/fight.test.ts`, `src/rules/combat/sparkle.test.ts` |  |
+| The weapon in use | Always the one won last | works. A weapon won is in use at once, and the player can also choose one in the backpack | `src/app/backpack.test.ts`, `src/app/fightPlay.test.ts` |  |
+
+## Enemies
+
+That they sleep in Peaceful mode has a row under [Settings](#settings).
+
+| Enemy | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| `sulky_slime` | Hops at the critter | works | `src/rules/combat/hop.test.ts`, `src/app/fight.test.ts` |  |
+| `thistle_beast` | Shakes, and charges in a straight line | works | `src/rules/combat/charge.test.ts`, `src/app/actors.test.ts` |  |
+| `grumpy_mushroom` | Stands still and puffs spores | works | `src/rules/combat/puff.test.ts`, `src/app/actors.test.ts` |  |
+| `rolling_pinecone` | Rolls in a straight line, and can only be hit while it is dizzy | works | `src/rules/combat/roll.test.ts`, `src/app/actors.test.ts` |  |
+| `buzzy_bee` | Sways through the air at the critter | works | `src/rules/combat/flywave.test.ts` |  |
+
+## Bosses
+
+| Boss | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| `grumbling_grub` | In the glow cave. Rolls, spits glow-blobs and sulks. Gives a glow seed, the glow hat and the sturdy stick | works | `src/rules/combat/grub.test.ts`, `src/app/fightPlay.test.ts` |  |
+| `bristlecone` | In the bramble thicket. Rolls and sheds pinecones. Gives a glow seed and the splash boots | works | `src/rules/combat/bristlecone.test.ts`, `src/app/fightPlay.test.ts` |  |
+| `cranky_crab` | In the shell grotto. Scuttles and spits bubbles. Gives a glow seed, a Big Petal and the sparkle wand | works | `src/rules/combat/crankyCrab.test.ts`, `src/app/fightPlay.test.ts` |  |
+| `queen_grumblebee` | In the tree roots. Flies and spits honey. Gives a glow seed and a Big Petal | works | `src/rules/combat/queenGrumblebee.test.ts`, `src/app/fightPlay.test.ts` |  |
+
+## Wild critter species
+
+Each one shows up in its place, likes one snack and has a sticker. How they are befriended
+is under [Wild critters](#wild-critters).
+
+| Wild critter | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| `firefly` | At the pond, only at night. Likes berries | works | `src/app/befriendPlay.test.ts`, `tools/content/shippedModels.test.ts` |  |
+| `frog` | At the pond. Likes cookies | works | `tools/content/shippedModels.test.ts`, by hand |  |
+| `dragonfly` | At the pond. Likes cookies | works | `tools/content/shippedModels.test.ts`, by hand |  |
+| `snail` | In the meadow. Likes berries | works | `tools/content/shippedModels.test.ts`, by hand |  |
+| `bird` | In the meadow. Likes berries | works | `tools/content/shippedModels.test.ts`, by hand |  |
+| `squirrel` | In the meadow, rare. Likes cookies | works | `tools/content/shippedModels.test.ts`, by hand |  |
+| `butterfly` | In the meadow. Likes berries | works | `tools/content/shippedModels.test.ts`, by hand |  |
+| `ladybug` | In the meadow. Likes nuts | works | `tools/content/shippedModels.test.ts`, by hand |  |
+| `caterpillar` | In the woods. Likes berries | works | `tools/content/shippedModels.test.ts`, by hand |  |
+| `fawn` | In the woods, rare. Likes nuts | works | `tools/content/shippedModels.test.ts`, by hand |  |
+| `raccoon` | In the woods. Likes cookies | works | `tools/content/shippedModels.test.ts`, by hand |  |
+| `turtle` | On the beach. Likes berries | works | `tools/content/shippedModels.test.ts`, by hand |  |
+| `seal` | On the beach, rare. Likes cookies | works | `tools/content/shippedModels.test.ts`, by hand |  |
+| `bat` | In the glow cave. Likes berries | works | `tools/content/shippedModels.test.ts`, by hand |  |
+| `mole` | In the glow cave. Likes nuts | works | `tools/content/shippedModels.test.ts`, by hand |  |
+
+## Playable critters
+
+Each one has four coats to choose from.
+
+| Playable critter | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| `fox` | The first choice, and the critter of a game without a title | works | `src/render/models/roster.test.ts`, `src/render/models/characterModel.test.ts` |  |
+| `bunny` | A bunny | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `hedgehog` | A hedgehog | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `horse` | A horse | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `pony` | A pony | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `doll_dancer` | A dancing doll | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `doll_explorer` | An exploring doll | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `doll_star` | A star doll | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `emberpup` | A fire puppy | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `leafling` | A leaf critter | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `puddlefin` | A water critter | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+| `zapbug` | A lightning bug | works | `tools/content/shippedModels.test.ts`, `src/render/models/roster.test.ts` |  |
+
+## Controls
+
+### Walking and buttons
+
+| What | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| Tap to walk | The critter walks where the player taps or clicks, around what is in the way | works | `src/rules/world/pointerWalk.test.ts`, `src/app/input/input.test.ts` |  |
+| Hold and lead | The critter follows a finger or a mouse button that is held | works | `src/rules/world/pointerWalk.test.ts`, `src/rules/input/pointers.test.ts` |  |
+| Tap something solid | It walks as near as it can get | works | `src/rules/world/pointerWalk.test.ts` |  |
+| Tap a villager | It walks up and talks | works | `src/app/actors.test.ts` |  |
+| Tap an enemy | It walks up and swings until the enemy is defeated | works | `src/app/actors.test.ts` |  |
+| The touch pad | Drag on the left half of the screen, when it is chosen in the settings or with `?pad=1` | works | `src/rules/input/pointers.test.ts`, `src/app/settings.test.ts` |  |
+| Paw and backpack buttons | At the bottom right and the top right | works. The paw button is there from the start, not only after the first touch | `src/ui/hud.test.ts` |  |
+| Keyboard | Arrows or WASD walk, Space, Enter or E is paw, Esc or Tab opens the backpack | works | `src/rules/input/keyboard.test.ts`, `src/app/input/input.test.ts` |  |
+| Gamepad | The stick or d-pad walks, A is paw, Start or Y opens the backpack | works | `src/rules/input/gamepad.test.ts`, `src/app/input/input.test.ts` |  |
+| The gear button | Opens the settings | works | `src/ui/hud.test.ts`, by hand |  |
+| The debug overlay | F3 shows and hides it in a debug build | works. `?debug` in the address shows it for the whole run, instead of a key | `src/app/settings.test.ts` |  |
+
+### Menus without a finger or a mouse
+
+In v2 these screens are parts of the web page: a finger, a mouse, or Tab with Enter or Space
+works in all of them. The mini-games and conversations do work as in v1.
+
+| What | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| Title | Move steps a highlight through the buttons and Paw presses it, with keys or a gamepad. Esc, Tab, Start and Y go one screen back | differs (accepted). It takes a finger, a mouse, or Tab with Enter or Space, and the arrow on the screen goes back. The arrow keys, Esc and a gamepad do nothing, so a child with only a gamepad cannot get past the title | by hand |  |
+| Backpack and sticker picker | Move and Paw choose, with keys or a gamepad. The menu buttons close | differs (accepted). They take a finger, a mouse, or Tab with Enter or Space, and Esc closes them. The arrow keys and a gamepad do nothing, so a gamepad can open the backpack but not close it | by hand |  |
+| Conversations, celebrations and mini-games | Move and Paw choose, with keys or a gamepad | works | `src/rules/ui/dialogueBox.test.ts`, `src/rules/minigame/snackRound.test.ts`, `src/rules/minigame/bounceRound.test.ts` |  |
+
+### Title and new critter
+
+| What | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| Title by tap or click | Continue, the three slots, a new critter and the flags for the language | works | `src/ui/titleView.test.ts`, `src/rules/title/title.test.ts` |  |
+| A new critter | Choose one of twelve critters, one of its four coats and a name | works | `src/app/titleFlow.test.ts`, `src/rules/title/title.test.ts` |  |
+| Type a name | At most 12 letters, and an empty name becomes Pip | works. The name is typed on the screen itself, not in a box of the browser | `src/rules/avatar/avatar.test.ts`, by hand |  |
+
+### Paw
+
+| What | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| What paw does first | A villager, an item or a wild critter in front comes before a puzzle piece, a sticker place, the bed and a swing | works | `src/app/actors.test.ts` |  |
+| Talk | To the villager in front | works | `src/app/actors.test.ts`, `src/app/talk.test.ts` |  |
+| Pick up | The item in front. Walking onto it works too | works | `src/app/actors.test.ts` |  |
+| Push a block | One cell with paw, or by walking into it for 0.3 seconds | works | `src/app/actors.test.ts`, `src/rules/world/puzzle.test.ts` |  |
+| Light mushrooms | In the order of the painting | works | `src/app/actors.test.ts`, `src/rules/world/puzzle.test.ts` |  |
+| Step tiles | Walk onto them in order | works | `src/app/actors.test.ts`, `src/rules/world/puzzle.test.ts` |  |
+| Key door | Paw opens it for one key | works | `src/app/actors.test.ts`, `src/rules/world/puzzle.test.ts` |  |
+| Lift a pot | What it hid lies on its cell | works | `src/app/actors.test.ts`, `src/rules/world/pots.test.ts` |  |
+| Carry and throw a pot | The critter carries the pot over its head, and the next paw throws it. It breaks where it lands | works. The flying pot has no shadow on the ground | `src/rules/world/pots.test.ts`, `src/app/actors.test.ts`, `src/render/world/mapScene.test.ts` |  |
+| Put up a sticker | Paw at a place on the wall opens the sticker picker | works. The sticker lies on top of the raised wall | `src/app/decorate.test.ts`, `tools/content/shippedMaps.test.ts`, `src/ui/stickerPickerView.test.ts` |  |
+| The empty place on the wall | A faint dashed square shows where a sticker can go | works | `src/render/world/wallStickers.test.ts`, `tools/content/shippedMaps.test.ts` |  |
+| Sleep in the bed | Day becomes night, and night becomes day | works | `src/app/actors.test.ts`, `src/app/befriendPlay.test.ts` |  |
+| The fade between day and night | The night comes and goes softly in 0.4 seconds | works | `src/render/world/mapScene.test.ts` |  |
+| Swing | Turns to the nearest enemy a little ahead, and never hits a villager | works | `src/app/actors.test.ts`, `src/app/fight.test.ts` |  |
+| Pet the companion | Paw at the companion gives hearts | works | `src/app/actors.test.ts` |  |
+
+### Hits and sparkles
+
+| What | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| A hit | The enemy flashes white with a pop of dots, and everything waits a moment | works | `src/app/fight.test.ts`, `src/render/world/effects.test.ts` |  |
+| A defeat | The enemy poofs into flowers and hearts and runs off smiling | works | `src/app/fight.test.ts`, `src/render/world/effects.test.ts` |  |
+| A lost petal | The critter blinks white | works | `src/render/models/characterModel.test.ts`, `src/app/fight.test.ts` |  |
+| Nothing scary | No red flash, no shaking and no flashing screen | works. A hurt critter blinks white | `src/render/models/characterModel.test.ts` (the white blink), the rest by hand |  |
+| Picking up | A ring of sparkles for an item, little hearts for a heart | works | `src/render/world/effects.test.ts`, by hand |  |
+| A fed boss | Hearts and sparkles | works | `src/app/fightPlay.test.ts`, by hand |  |
+| A befriended wild critter | Hearts and sparkles as the mini-game closes | works. One heart shows over the critter for a second, without sparkles | `src/app/befriend.test.ts` |  |
+| Going to another map | The old picture dissolves into the new one in 0.4 seconds | works. The picture fades to cream and back, 0.2 seconds each way | `src/rules/world/transition.test.ts`, `src/app/travel.test.ts` |  |
+
+### Backpack and quest tracker
+
+| What | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| Items | No page shows them, only the hats | works. v2 shows everything that the critter carries, with a count | `src/app/backpack.test.ts`, `src/ui/backpackView.test.ts` |  |
+| The quest page | A row for each quest that was started, also a finished one, with a check on each step done | differs (accepted). There is no quest page. The tracker on the screen shows the next step of each quest under way, and finished quests are not listed anywhere | `src/rules/ui/tracker.test.ts` |  |
+| The hats page | A page of its own for choosing a hat | differs (accepted). The hats are among the other things in the backpack, and a tap puts one on or takes it off | `src/app/backpack.test.ts` |  |
+| The Sticker Book | A page with every wild critter, where a companion is chosen | works | `src/ui/stickerBookView.test.ts`, `src/app/stickerBook.test.ts` |  |
+| Closing | With the close button or a tap outside | works | `src/ui/backpackView.test.ts` |  |
+| The quest tracker | The next step of each quest under way, with a count such as 2/5 | works | `src/rules/ui/tracker.test.ts`, `src/ui/hud.test.ts` |  |
+| Bringing things to a villager | Handed over in one go, and only when the critter has all of them | works | `src/rules/session/session.test.ts` |  |
+| The celebration | Confetti, the happy giver and the reward. A tap or paw goes on | works | `src/app/celebrate.test.ts`, `src/ui/celebrationView.test.ts` |  |
+
+## Settings
+
+| What | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| Four picture buttons | Sound, reading aloud, controls and Peaceful mode. One that is off is grey with a red slash | works | `src/ui/settingsView.test.ts` |  |
+| The sound button | Turns music and sound effects off and on | waiting for #143. The choice is kept, but there is no sound to turn off | by hand |  |
+| The read-aloud button | Only keeps the choice (#44) | waiting for #143. It only keeps the choice too | `src/ui/settingsView.test.ts` |  |
+| The controls button | Switches between tapping and the touch pad at once | works | `src/app/liveSettings.test.ts` |  |
+| Peaceful mode | All enemies sleep at once, also on later maps, and a fighting boss turns hungry. Turned off, the enemies wake up | works | `src/app/fight.test.ts`, `src/app/actors.test.ts`, `src/app/fightPlay.test.ts` |  |
+| Peaceful in the address | `?peaceful=1` turns it on for one run | differs (accepted). The address cannot turn it on. The Peaceful button above does the same, but its choice is kept on the device and not for one run only | by hand |  |
+| Move and Paw | Move steps a highlight through the buttons and Paw switches, with keys or a gamepad | differs (accepted). It takes a finger, a mouse, or Tab with Enter or Space. The arrow keys and a gamepad do nothing | by hand |  |
+| Closing | With the red cross, a tap outside, Esc, Tab, Start or Y | differs (accepted). The cross, a tap outside and Esc work. Tab goes to the next button instead, and Start and Y do nothing, so a gamepad cannot close it | `src/ui/settingsView.test.ts` |  |
+| Kept on the device | Stored at every change, for all three slots | works | `src/app/liveSettings.test.ts`, `src/rules/settings/preferences.test.ts` |  |
+| A choice that cannot be read or stored | The defaults are used, and a new choice lasts until the game closes | works | `src/app/liveSettings.test.ts`, `src/rules/settings/preferences.test.ts` |  |
+
+## Age presets
+
+| What | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| Who is playing? | A slot asks once, the world waits, and it cannot be closed without a pick | works | `src/app/preset.test.ts`, `src/ui/presetPickerView.test.ts` |  |
+| Move and Paw | Move steps left and right and Paw picks, with keys or a gamepad | differs (accepted). It takes a finger, a mouse, or Tab with Enter or Space. The arrow keys and a gamepad do nothing, so a child with only a gamepad cannot pick an age | by hand |  |
+| Kept in the slot | Each slot has its own pick | works | `src/app/preset.test.ts` |  |
+| In the address | `?preset=` skips the question and replaces the pick | works | `src/app/preset.test.ts` |  |
+| Gentler enemies | Little Explorer has slower enemies and bosses, and leaves some enemies out | works | `src/app/fight.test.ts`, `src/app/fightPlay.test.ts`, `src/rules/combat/enemies.test.ts` |  |
+| The helper arrow | On for Little Explorer and off for Explorer. `?arrow=` wins over both | works | `src/app/preset.test.ts`, `src/app/guideArrow.test.ts` |  |
+| The arrow to another map | Points at the way out when the goal is on another map | works | `src/app/guideArrow.test.ts`, `src/rules/guide/guide.test.ts` |  |
+| Tap to walk | Little Explorer always starts with tapping, not the touch pad | works | `src/app/preset.test.ts`, `src/rules/preset/preset.test.ts` |  |
+| Hints | More for Little Explorer, but nothing reads this yet | works. Nothing reads it here either | `src/rules/preset/preset.test.ts` |  |
+
+## Saving
+
+| What | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| Three slots | Each slot is a game of its own | works | `src/rules/save/slots.test.ts`, `src/rules/title/title.test.ts` |  |
+| Continue | Opens the slot played last, or else the first one with a game | works | `src/rules/title/title.test.ts` |  |
+| A slot in the address | `?slot=2` picks the slot when the title is skipped | differs (accepted). The slot is picked on the title. With `?title=0` the game always opens the slot played last, and the address cannot name another | by hand |  |
+| When it saves | After each quest step, when a quest is accepted, on a new sticker, on another map and when the age is picked | works | `src/rules/session/session.test.ts`, `src/app/travelPlay.test.ts`, `src/app/preset.test.ts` |  |
+| What is saved | The map and place, quests, inventory, picked up items, solved puzzles, opened doors and the age preset | works | `src/rules/save/save.test.ts`, `src/rules/session/sessionState.test.ts`, `src/app/save/saving.test.ts` |  |
+| What is not saved | The time of day, petals, enemies, wild critters and unsolved puzzles | works | `src/rules/session/sessionState.test.ts` (what a save holds of the session) |  |
+| A new critter | Is saved as soon as it has a name | works | `src/rules/title/title.test.ts`, `src/app/titleFlow.test.ts` |  |
+| Language and last slot | Kept on the device | works | `src/rules/save/settings.test.ts`, `src/app/settingsScreen.test.ts` |  |
+| A map in the address | `?map=` starts there with the quests and things of the slot | works | `src/app/save/saving.test.ts` |  |
+| A slot that cannot be read | The title shows it, but it cannot be picked | works | `src/ui/titleView.test.ts`, `src/rules/title/title.test.ts` |  |
+| A broken save | A copy is kept before a new game starts in the slot | works | `src/app/save/saving.test.ts`, `src/rules/save/playthrough.test.ts` |  |
+| A save from a newer game | Is left alone | works | `src/app/save/saving.test.ts`, `src/rules/save/playthrough.test.ts` |  |
+| Blocked storage | The game keeps its saves in memory until it closes | works | `src/app/save/localStorageStore.test.ts` |  |
+| Games from v1 | v1 keeps its own saves | works. v2 goes on from a v1 save and leaves it as it was | `src/rules/save/v1Fallback.test.ts`, `src/app/save/localStorageStore.test.ts` |  |
+
+## Wild critters
+
+| What | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| Where they show up | In their zones, by day or by night. Some are rare and sparkle | works | `src/app/wildlife.test.ts`, `src/rules/critter/spawner.test.ts`, `src/rules/critter/conditions.test.ts` |  |
+| Snack Time | Paw at a new critter offers three snacks, with three tries. The one it likes befriends it and gives its sticker | works | `src/rules/minigame/snackRound.test.ts`, `src/ui/snackView.test.ts`, `src/app/befriend.test.ts` |  |
+| A wrong snack | The critter giggles. After three it hops off, and its place is filled again later | works | `src/rules/minigame/snackRound.test.ts`, `src/app/befriend.test.ts`, `src/rules/critter/spawner.test.ts` |  |
+| Snacks are free | Nothing leaves the backpack | works | `src/app/befriend.test.ts`, by hand |  |
+| Follow the Bounce | Paw at a befriended critter plays it: repeat three bounces of three flowers | works | `src/rules/minigame/bounceRound.test.ts`, `src/ui/bounceView.test.ts` |  |
+| A wrong flower | The same order is shown again, as often as it takes | works | `src/rules/minigame/bounceRound.test.ts` |  |
+| Leaving Follow the Bounce | Esc, Tab, Start or Y leaves, and nothing changes | works | `src/rules/minigame/bounceRound.test.ts`, `src/app/befriend.test.ts` |  |
+| Winning again | Gives hearts only, and counts for a quest | works | `src/app/befriend.test.ts` |  |
+| The world waits | Everything stands still behind a mini-game, and behind the backpack too | differs (accepted). Only the fight waits, behind every screen, so nothing can hurt the critter. Villagers and wild critters walk on. A walk that began before the backpack opened goes on, and the critter can pick things up on the way. If it ends at a villager or a wild critter, no conversation or mini-game opens | by hand |  |
+| The companion follows | One befriended critter walks behind the player's | works | `src/app/companion.test.ts`, `src/rules/entity/follower.test.ts` |  |
+| The companion in a fight | Nips the nearest enemy and cheers a win | works. In Peaceful mode it does not cheer, which v1 does | `src/rules/combat/nip.test.ts`, `src/app/fight.test.ts`, `src/app/fightPlay.test.ts` |  |
+| The companion in the dark | A firefly lights up a dark map | works | `src/rules/world/lights.test.ts` |  |
+
+## Petals, gates and rooms
+
+| What | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| Petals and hearts | Three petals, a heart gives one back, and they grow back slowly outside a fight | works | `src/rules/combat/regrowth.test.ts`, `src/app/fight.test.ts`, `src/app/actors.test.ts` |  |
+| The nap | Without petals the critter naps and wakes with all of them. Nothing is lost | works | `src/app/fight.test.ts`, `src/app/actors.test.ts` |  |
+| Waking at a checkpoint | The critter wakes at the last checkpoint it touched | works | `src/app/fight.test.ts` |  |
+| The checkpoint's sunflower | A big sunflower shows where a checkpoint is | works | `tools/content/shippedMaps.test.ts` |  |
+| Rooms that lock | The doors shut while enemies are left, and open when all are defeated | works | `src/rules/world/rooms.test.ts`, `src/app/fight.test.ts`, `src/app/fightPlay.test.ts`, `src/render/world/pieceView.test.ts` |  |
+| Feeding a boss | Paw at a boss without stars feeds it, and it becomes a friend | works | `src/app/fightPlay.test.ts`, `src/app/actors.test.ts` |  |
+| Light and quest gates | A firefly or a lantern opens the glow cave, and Fix the Bridge opens the woods | works | `src/rules/world/gates.test.ts`, `tools/content/meadowGates.test.ts` |  |
+| Brambles and shallow water | The snippers cut a bramble for good, and the splash boots open shallow water | works | `src/app/actors.test.ts` |  |
+| Dark maps | Light around the critter, a firefly companion and lit mushrooms | works | `src/rules/world/lights.test.ts` |  |
+
+## Sound
+
+v2 is silent. All of this is in #143.
+
+| What | v1 | v2 now | How it is checked | Checked on the tablet |
+|---|---|---|---|---|
+| Music | A track for each kind of place, and one for bosses | waiting for #143 | by hand |  |
+| Sound effects | Pops, chimes, the wand, a soft "oof", taps on buttons, the notes of the flowers and the doors of rooms | waiting for #143 | by hand |  |
+| The fanfare | Plays when a quest is finished | waiting for #143 | by hand |  |
+| Voices | Villagers blip as they talk | waiting for #143 | by hand |  |
+| Reading aloud | Not in v1 either, which only has the button for it (#44) | waiting for #143 | by hand |  |

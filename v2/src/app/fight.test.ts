@@ -10,7 +10,7 @@ import { seededRng } from "../rules/random";
 import { GameClock } from "../rules/tick";
 import { parseMap } from "../rules/world/tilemap";
 import { standingWalls, walkableArea } from "../rules/world/walls";
-import { createFight, type FightOptions } from "./fight";
+import { createFight, type Fight, type FightOptions } from "./fight";
 
 const TICK = 1 / 60;
 const STILL = new Vec(0, 0);
@@ -42,7 +42,14 @@ function startFight(
   options: Partial<
     Pick<
       FightOptions,
-      "definitions" | "preset" | "weapon" | "clock" | "health" | "friends"
+      | "definitions"
+      | "preset"
+      | "peaceful"
+      | "weapon"
+      | "clock"
+      | "health"
+      | "friends"
+      | "companion"
     >
   > = {},
   map = testroom,
@@ -55,6 +62,7 @@ function startFight(
   const health = options.health ?? new Health(clock.now);
   const defeats: string[] = [];
   const befriended: string[] = [];
+  const cleared: string[] = [];
   const wakes: Vec[] = [];
   const fight = createFight(map, {
     player,
@@ -69,6 +77,7 @@ function startFight(
     rng: seededRng(7),
     weapon: () => "stick",
     onDefeat: (enemyId) => defeats.push(enemyId),
+    onRoomCleared: (roomId) => cleared.push(roomId),
     onBossBefriended: (bossId) => befriended.push(bossId),
     onWake: (wakePoint) => {
       wakes.push(wakePoint);
@@ -77,11 +86,14 @@ function startFight(
     ...options,
   });
 
-  /** Runs ticks in which the critter stands still or goes on with its swing. */
-  function run(ticks: number) {
+  /**
+   * Runs ticks in which the critter stands still, or walks along move, or goes on
+   * with its swing.
+   */
+  function run(ticks: number, move = STILL) {
     for (let i = 0; i < ticks; i++) {
       if (!fight.holding) {
-        player.update(TICK, STILL, walkableArea(map));
+        player.update(TICK, move, walkableArea(map));
       }
       fight.update(TICK);
     }
@@ -122,9 +134,11 @@ function startFight(
   return {
     fight,
     player,
+    walls,
     health,
     clock,
     defeats,
+    cleared,
     befriended,
     wakes,
     runUntil,
@@ -963,6 +977,451 @@ describe("the boss of a map", () => {
       expect(befriended).toEqual(["grumbling_grub"]);
       fight.feed();
       expect(befriended).toEqual(["grumbling_grub", "bristlecone"]);
+    },
+  );
+});
+
+/**
+ * The slime room of the glow cave reaches from (3, 2) to (15, 11), with a slime at
+ * (5.5, 3.5) and one at (12.5, 3.5). Its doors are the cells (7, 11) and (8, 11)
+ * below it, and (15, 5) and (15, 6) to its right.
+ */
+describe("a room with enemies that locks its doors", () => {
+  const doorCells = [
+    [7, 11],
+    [8, 11],
+    [15, 5],
+    [15, 6],
+  ];
+
+  /** The fight of the glow cave with the critter's feet at (x, y). */
+  function enterCave(x: number, y: number) {
+    const cave = startFight(x, y, {}, glowCave);
+    /** How many of the four cells of the slime room's doors are solid. */
+    const shutCells = () =>
+      doorCells.filter(([col, row]) => cave.walls.solid(col, row)).length;
+    const slimes = () =>
+      cave.fight.enemies.filter(({ def }) => def.id === "sulky_slime");
+    return { ...cave, shutCells, slimes };
+  }
+
+  it("shuts the critter in the slime room of the glow cave until both slimes are defeated, and then stays open", () => {
+    const { player, cleared, run, shutCells, slimes } = enterCave(8, 13);
+    const [first, second] = slimes();
+
+    // 0.075 units a tick: after 26 ticks its feet are still in the doorway.
+    run(26, UP);
+    expect(shutCells()).toBe(0);
+    run(1, UP);
+    expect(shutCells()).toBe(4);
+
+    run(30, DOWN);
+    expect(player.pos).toEqual({ x: 8, y: 11 });
+
+    first.hit(1);
+    run(1);
+    expect(shutCells()).toBe(4);
+    expect(cleared).toEqual([]);
+
+    second.hit(1);
+    run(1);
+    expect(shutCells()).toBe(0);
+    expect(cleared).toEqual(["slime_room"]);
+
+    run(30, DOWN);
+    expect(player.pos.y).toBeCloseTo(13.25);
+    run(60, UP);
+    expect(player.pos.y).toBeCloseTo(8.75);
+    expect(shutCells()).toBe(0);
+    expect(cleared).toEqual(["slime_room"]);
+  });
+
+  it("opens when the critter naps, and shuts again among the slimes that are back", () => {
+    const { player, health, wakes, cleared, run, shutCells, slimes } =
+      enterCave(8, 13);
+    player.place(new Vec(8, 9));
+    run(1);
+    slimes()[0].hit(1);
+    health.hit(3);
+    run(91);
+    expect(wakes).toEqual([{ x: 8, y: 13 }]);
+    expect(shutCells()).toBe(0);
+    expect(slimes()).toHaveLength(2);
+
+    player.place(new Vec(8, 9));
+    run(1);
+    expect(shutCells()).toBe(4);
+    expect(cleared).toEqual([]);
+
+    slimes().forEach((slime) => slime.hit(1));
+    run(1);
+    expect(shutCells()).toBe(0);
+    expect(cleared).toEqual(["slime_room"]);
+  });
+
+  it("stays open and empty after a nap once it is cleared, while the enemies elsewhere come back", () => {
+    const { fight, player, health, cleared, run, shutCells, slimes } =
+      enterCave(8, 9);
+    slimes().forEach((slime) => slime.hit(1));
+    fight.enemies.find(({ def }) => def.id === "thistle_beast")?.hit(2);
+    run(61);
+    expect(fight.enemies.map(({ def }) => def.id)).toEqual(["grumpy_mushroom"]);
+
+    health.hit(3);
+    run(91);
+    player.place(new Vec(8, 9));
+    run(1);
+
+    expect(fight.enemies.map(({ def }) => def.id)).toEqual([
+      "thistle_beast",
+      "grumpy_mushroom",
+    ]);
+    expect(shutCells()).toBe(0);
+    expect(cleared).toEqual(["slime_room"]);
+  });
+
+  /**
+   * The test room with a room at its right wall, which only the thistle beast is
+   * in, and a door in the cell (9, 3).
+   */
+  function withDen(locksDoors: boolean) {
+    const tiled = shipped("maps/testroom.tmj") as {
+      layers: { name: string; objects?: object[] }[];
+    };
+    const pixels = (x: number, y: number, width: number, height: number) => ({
+      x: x * 128,
+      y: y * 128,
+      width: width * 128,
+      height: height * 128,
+    });
+    const locks = { name: "locks_doors", value: locksDoors };
+    const room = { name: "room", value: "den" };
+    const den = [
+      {
+        id: 91,
+        type: "room",
+        name: "den",
+        ...pixels(10, 1, 5, 10),
+        properties: [locks],
+      },
+      {
+        id: 92,
+        type: "room_door",
+        ...pixels(9, 3, 1, 1),
+        properties: [room],
+      },
+    ];
+    tiled.layers
+      .find(({ name }) => name === "objects")
+      ?.objects?.push(...(locksDoors ? den : den.slice(0, 1)));
+    return parseMap(tiled);
+  }
+
+  it.each([
+    {
+      room: "locks, and is a fight however far away its enemy is",
+      locksDoors: true,
+      preset: "explorer",
+      locked: true,
+    },
+    {
+      room: "never locks without locks_doors",
+      locksDoors: false,
+      preset: "explorer",
+      locked: false,
+    },
+    {
+      room: "never locks on Little Explorer when its enemy is for explorers only",
+      locksDoors: true,
+      preset: "little-explorer",
+      locked: false,
+    },
+  ] as const)("$room", ({ locksDoors, preset, locked }) => {
+    // More than 6 units from every enemy.
+    const start = startFight(14, 10.5, { preset }, withDen(locksDoors));
+    const { fight, walls, cleared, run } = start;
+    expect(fight.fighting()).toBe(false);
+
+    run(1);
+
+    expect(fight.fighting()).toBe(locked);
+    expect(walls.solid(9, 3)).toBe(locked);
+    expect(cleared).toEqual([]);
+  });
+});
+
+describe("Peaceful mode", () => {
+  /** The fight with the Grub at (8, 3), which notices the critter at (8, 8). */
+  function enterGrubroom(peaceful = false) {
+    const started = startFight(8, 8, { peaceful }, grubroom);
+    return { ...started, grub: started.fight.bosses[0] };
+  }
+
+  it("keeps an enemy that the critter walks into from hurting it until the mode is turned off", () => {
+    // The slime would hop on tick 37, and touches the critter from the start.
+    const { fight, player, health, enemy, run } = startFight(2.4375, 3);
+    const slime = enemy("sulky_slime");
+    run(36);
+
+    fight.setPeaceful(true);
+    // 0.075 units a tick: through the slime and out on its other side.
+    run(20, new Vec(1, 0));
+    expect(player.pos.x).toBeCloseTo(3.9375, 9);
+    run(300);
+    expect(slime.asleep()).toBe(true);
+    expect(slime.pos).toEqual({ x: 3, y: 3 });
+    expect(health.petals()).toBe(3);
+
+    fight.setPeaceful(false);
+    expect(slime.asleep()).toBe(false);
+    run(100);
+    expect(health.petals()).toBe(2);
+  });
+
+  it("leaves a hungry boss hungry when it is turned off, until the critter's nap", () => {
+    const { fight, health, run } = enterGrubroom(true);
+
+    fight.setPeaceful(false);
+    run(120);
+    expect(fight.bosses[0].hungry()).toBe(true);
+
+    health.hit(3);
+    run(91);
+    expect(fight.bossStars()).toEqual({ left: 5, total: 5 });
+  });
+
+  it("holds for the enemies and the boss of a map from the start, and for those that are back after a nap", () => {
+    const meadow = startFight(8, 10.5, { peaceful: true });
+    const den = enterGrubroom(true);
+    const sleepers = () => meadow.fight.enemies.map((each) => each.asleep());
+    expect(sleepers()).toEqual([true, true, true]);
+    expect(den.fight.bosses[0].hungry()).toBe(true);
+
+    for (const { health, run } of [meadow, den]) {
+      health.hit(3);
+      run(91);
+    }
+
+    expect(meadow.wakes).toHaveLength(1);
+    expect(sleepers()).toEqual([true, true, true]);
+    expect(den.wakes).toHaveLength(1);
+    expect(den.fight.bosses[0].hungry()).toBe(true);
+  });
+
+  it("shuts no doors, but leaves those that are shut already until their room is cleared", () => {
+    const { fight, cleared, run } = startFight(8, 9, {}, glowCave);
+    const slimes = fight.enemies.filter(({ def }) => def.id === "sulky_slime");
+    fight.setPeaceful(true);
+    run(60);
+    expect(fight.roomLocked("slime_room")).toBe(false);
+
+    fight.setPeaceful(false);
+    run(1);
+    expect(fight.roomLocked("slime_room")).toBe(true);
+
+    fight.setPeaceful(true);
+    run(60);
+    expect(fight.roomLocked("slime_room")).toBe(true);
+    slimes.forEach((slime) => slime.hit(1));
+    run(1);
+    expect(fight.roomLocked("slime_room")).toBe(false);
+    expect(cleared).toEqual(["slime_room"]);
+  });
+
+  it("lets a lost petal regrow beside a sleeping enemy", () => {
+    const { health, run } = startFight(3, 5, { peaceful: true });
+    health.hit(1);
+
+    run(30 * 60);
+
+    expect(health.petals()).toBe(3);
+  });
+});
+
+/** The mushroom of the test room stands at (8, 4.5), so its middle is (8, 4). */
+describe("the companion in a fight", () => {
+  const toughMushroom = withChanged("grumpy_mushroom", { hp: 2 });
+  const beside = { id: 1, pos: new Vec(9, 4.5) };
+  /** How many bursts of each kind are under way, by one of their particles. */
+  const kinds = (fight: Fight) => [
+    ...new Set(fight.effects.particles().map(({ kind }) => kind)),
+  ];
+
+  it("nips the enemy near it every 3 s, which pops and in the end defeats it, without a hold or drops", () => {
+    // The critter is too far away to be noticed.
+    const { fight, defeats, enemy, run } = startFight(8, 10.5, {
+      definitions: toughMushroom,
+      companion: () => beside,
+    });
+    const mushroom = enemy("grumpy_mushroom");
+
+    run(180);
+    expect(mushroom.hp).toBe(2);
+    run(1);
+    expect(mushroom.hp).toBe(1);
+    expect(kinds(fight)).toEqual(["dot"]);
+    expect(fight.effects.particles()[0].pos).toEqual({ x: 8, y: 4 });
+    expect(fight.holding).toBe(false);
+
+    run(179);
+    expect(defeats).toEqual([]);
+    run(1);
+    expect(defeats).toEqual(["grumpy_mushroom"]);
+    expect(kinds(fight)).toEqual(["dot", "flower", "heart"]);
+    expect(fight.holding).toBe(false);
+    expect(fight.drops).toEqual([]);
+  });
+
+  it("waits the whole 3 s again when another companion takes over", () => {
+    let companion = beside;
+    const { enemy, run } = startFight(8, 10.5, {
+      definitions: toughMushroom,
+      companion: () => companion,
+    });
+    run(120);
+
+    companion = { ...beside, id: 2 };
+    run(180);
+    expect(enemy("grumpy_mushroom").hp).toBe(2);
+    run(1);
+    expect(enemy("grumpy_mushroom").hp).toBe(1);
+  });
+
+  it("does not nip while the critter naps, and waits the whole 3 s again after it", () => {
+    const { health, enemy, run } = startFight(8, 10.5, {
+      definitions: toughMushroom,
+      companion: () => beside,
+    });
+    run(170);
+    health.hit(3);
+    // The nap of 1.5 s, and the first tick after it.
+    run(91 + 180);
+    expect(enemy("grumpy_mushroom").hp).toBe(2);
+    run(1);
+    expect(enemy("grumpy_mushroom").hp).toBe(1);
+  });
+
+  it("leaves a boss alone, also when that sulks", () => {
+    const { fight, runUntil } = startFight(
+      8,
+      8,
+      { companion: () => ({ id: 1, pos: fight.bosses[0].pos }) },
+      grubroom,
+    );
+    let sulked = 0;
+
+    runUntil(() => fight.bosses[0].stage() === "sulk" && ++sulked > 60);
+
+    expect(fight.bossStars()).toEqual({ left: 5, total: 5 });
+  });
+
+  it("neither nips nor cheers in Peaceful mode, and nips again 3 s after it", () => {
+    const { fight, player, enemy, run, swingDown } = startFight(8, 10.5, {
+      definitions: toughMushroom,
+      peaceful: true,
+      companion: () => beside,
+    });
+    const mushroom = enemy("grumpy_mushroom");
+    run(600);
+    expect(mushroom.hp).toBe(2);
+
+    fight.setPeaceful(false);
+    run(180);
+    expect(mushroom.hp).toBe(2);
+    run(1);
+    expect(mushroom.hp).toBe(1);
+
+    fight.setPeaceful(true);
+    player.place(new Vec(8, 3.5));
+    swingDown();
+    expect(mushroom.defeated()).toBe(true);
+    expect(kinds(fight)).not.toContain("sparkle");
+    expect(fight.companionHop).toBe(0);
+  });
+
+  // The middle of the slime is (3, 2.5), 4.7 units from the critter.
+  it("cheers with a sparkle and a hop of a second when the last enemy near the critter is defeated, not before", () => {
+    const { fight, enemy, runUntil, run } = startFight(5.5, 6.5, {
+      companion: () => spot,
+    });
+    const [slime, mushroom] = [enemy("sulky_slime"), enemy("grumpy_mushroom")];
+    let spot = { id: 1, pos: mushroom.pos };
+    runUntil(() => mushroom.defeated());
+    expect(kinds(fight)).not.toContain("sparkle");
+    expect(fight.companionHop).toBe(0);
+
+    spot = { id: 1, pos: slime.pos };
+    runUntil(() => slime.defeated());
+
+    const sparkles = fight.effects
+      .particles()
+      .filter(({ kind }) => kind === "sparkle");
+    expect(sparkles).toHaveLength(6);
+    expect(sparkles[0].pos).toEqual(spot.pos.add(new Vec(0, -1)));
+    run(30);
+    expect(fight.companionHop).toBeCloseTo(0.375, 9);
+    spot = { ...spot, id: 2 };
+    expect(fight.companionHop).toBe(0);
+    spot = { ...spot, id: 1 };
+    run(45);
+    expect(fight.companionHop).toBe(0);
+  });
+
+  it("does not cheer when an enemy is defeated far from the critter", () => {
+    const { fight, enemy, run } = startFight(8, 10.5, {
+      companion: () => beside,
+    });
+
+    run(181);
+
+    expect(enemy("grumpy_mushroom").defeated()).toBe(true);
+    expect(kinds(fight)).not.toContain("sparkle");
+  });
+
+  it("cheers a room only when its last enemy is defeated", () => {
+    // The first slime is near the critter from the start. The other one sleeps, so
+    // it stays out of the 5 units in which it would hold back a cheer in the open.
+    const { fight, cleared, run, runUntil } = startFight(
+      8,
+      6.5,
+      { companion: () => ({ id: 1, pos: slimes[0].pos }) },
+      glowCave,
+    );
+    const slimes = fight.enemies.filter(({ def }) => def.id === "sulky_slime");
+    slimes[1].sleep();
+    runUntil(() => slimes[0].defeated());
+    expect(fight.companionHop).toBe(0);
+    expect(kinds(fight)).not.toContain("sparkle");
+
+    slimes[1].hit(1);
+    run(1);
+    expect(cleared).toEqual(["slime_room"]);
+    expect(kinds(fight)).toContain("sparkle");
+  });
+
+  it.each([
+    { peaceful: false, sparkles: 12 },
+    { peaceful: true, sparkles: 6 },
+  ])(
+    "cheers a boss that is befriended, but not in Peaceful mode: $peaceful",
+    ({ peaceful, sparkles }) => {
+      const friend = { id: 1, pos: new Vec(8, 5) };
+      const { fight, player, beat } = startFight(
+        8,
+        8,
+        { companion: () => friend },
+        grubroom,
+      );
+      beat(fight.bosses[0]);
+      fight.setPeaceful(peaceful);
+      fight.effects.reset();
+      player.place(fight.bosses[0].pos.add(new Vec(0, 1)));
+
+      expect(fight.feed()).toBe(true);
+
+      expect(
+        fight.effects.particles().filter(({ kind }) => kind === "sparkle"),
+      ).toHaveLength(sparkles);
     },
   );
 });

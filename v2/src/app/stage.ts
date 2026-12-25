@@ -34,7 +34,7 @@ export interface Stage {
   readonly map: GameMap;
   /**
    * The world of the map, with the models, the item sprites, the puzzle pieces,
-   * the gates and the stickers on the walls in it.
+   * the gates, the doors of the rooms and the stickers on the walls in it.
    */
   readonly scene: Scene;
   /**
@@ -58,14 +58,25 @@ export interface Stage {
    * because the two count their ids on their own.
    */
   readonly companionModels: WildModels;
-  /** The gates and the puzzle pieces of the map, but not its pots. */
+  /**
+   * The gates, the doors of the rooms and the puzzle pieces of the map, but not
+   * its pots.
+   */
   readonly pieceView: PieceView;
   /** Shows the map by day or by night, as MapScene has it; it starts by day. */
   readonly setTimeOfDay: MapScene["setTimeOfDay"];
+  /** Changes the map softly between day and night, as MapScene has it. */
+  readonly fadeToTimeOfDay: MapScene["fadeToTimeOfDay"];
+  /** Moves that change on, as MapScene has it. */
+  readonly updateFade: MapScene["updateFade"];
   /** Turns the lights of a dark map on and off, as MapScene has it. */
   readonly setLights: MapScene["setLights"];
   /** Shows exactly the pots that stand, as MapScene has it. */
   readonly showPots: MapScene["showPots"];
+  /** Shows the carried and the thrown pot, as MapScene has it; none at first. */
+  readonly showPotsInAir: MapScene["showPotsInAir"];
+  /** Shows what changes with a quest, as MapScene has it; none is done at first. */
+  readonly setQuestProps: MapScene["setQuestProps"];
   /**
    * Frees what all of it holds on the GPU. Call it when leaving the map, after
    * the last time it is drawn.
@@ -120,11 +131,13 @@ export async function loadStage(
     createCharacterModel(description, { rig, coat }),
     ...villagers.map((villager) => createCharacterModel(villager)),
   ];
-  const enemies = createEnemyModels(map);
+  const enemies = createEnemyModels(map, sleep);
   const bosses = createBossModels(map, { sweat, sleep, flowerBurst });
   const pieceView = createPieceView(map);
   const mapScene = createMapScene(map);
-  const { scene, unknown, setTimeOfDay, setLights, showPots } = mapScene;
+  const { scene, unknown, setTimeOfDay, setLights } = mapScene;
+  const { fadeToTimeOfDay, updateFade } = mapScene;
+  const { showPots, showPotsInAir, setQuestProps } = mapScene;
   models.forEach(({ object }) => scene.add(object));
   scene.add(
     enemies.object,
@@ -155,8 +168,12 @@ export async function loadStage(
     companionModels,
     pieceView,
     setTimeOfDay,
+    fadeToTimeOfDay,
+    updateFade,
     setLights,
     showPots,
+    showPotsInAir,
+    setQuestProps,
     dispose() {
       models.forEach((model) => model.dispose());
       enemies.dispose();

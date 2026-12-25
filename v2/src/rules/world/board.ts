@@ -1,7 +1,7 @@
 import { dir, type Facing } from "../entity/facing";
 import { Sequence } from "../puzzle/sequence";
 import type { Cell, Grid } from "./collision";
-import { createPots, type PotsOptions } from "./pots";
+import { createPots, type Pots, type PotsOptions } from "./pots";
 import type { PuzzlePiece } from "./puzzle";
 import type { GameMap } from "./tilemap";
 import { blockPiece, standingWalls } from "./walls";
@@ -54,10 +54,18 @@ export interface Board {
   step(cell: Cell): boolean;
   /**
    * Lifts the standing pot off its cell and returns what it leaves there:
-   * "heart", the id of an item, or "" for nothing. Undefined when no such pot
-   * stands.
+   * "heart", the id of an item, or "" for nothing. The critter carries the pot from
+   * then on. Undefined when no such pot stands or the critter carries one already.
    */
   lift(objectId: number): string | undefined;
+  /** The object id of the pot that the critter carries, as Pots has it. */
+  readonly carriedPot: Pots["carried"];
+  /** Throws the carried pot, as Pots has it. */
+  readonly throwPot: Pots["throwCarried"];
+  /** The pot in the air, as Pots has it. */
+  readonly thrownPot: Pots["thrown"];
+  /** Lets the thrown pot fly on, as Pots has it. */
+  readonly flyPot: Pots["fly"];
   /**
    * Opens the key door and returns whether it is one; a puzzle door stays as it
    * is. The caller has taken the key.
@@ -81,8 +89,8 @@ export interface Board {
   takeSolved(): string[];
   /**
    * Puts everything that is not solved back as the map has it, as after a nap:
-   * every pot stands, and the blocks, mushrooms and step tiles of an unsolved
-   * puzzle start over. A solved puzzle has its blocks on its switches again.
+   * every pot stands, also a carried or thrown one, and the blocks, mushrooms and
+   * step tiles of an unsolved puzzle start over. A solved puzzle has its blocks on its switches again.
    * Doors, brambles and shallow water stay as they are.
    */
   startOver(): void;
@@ -296,6 +304,10 @@ export function createBoard(
       return tiles.length > 0;
     },
     lift: pots.lift,
+    carriedPot: pots.carried,
+    throwPot: pots.throwCarried,
+    thrownPot: pots.thrown,
+    flyPot: pots.fly,
     startOver() {
       // All off the grid first: one may stand where another one or a pot belongs.
       blocks.forEach(({ cell }) => {

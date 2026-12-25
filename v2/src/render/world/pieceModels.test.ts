@@ -20,6 +20,7 @@ it.each<[PieceModel, PieceModelOptions]>([
   ["step_tile", { order: 9 }],
   ["door", { width: 12, depth: 12 }],
   ["door", { width: 12, depth: 12, key: true }],
+  ["room_door", { width: 12, depth: 12 }],
   ["bramble", {}],
   ["shallow_water", { width: 40, depth: 40 }],
   ["light_gate", { width: 12, depth: 12 }],

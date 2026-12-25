@@ -21,6 +21,11 @@ export interface SessionFightOptions {
    * enters it.
    */
   readonly preset: Preset;
+  /**
+   * Whether Peaceful mode is on; off if left out. Every map takes it when the
+   * critter enters it. Tell the map that the critter is on about a change.
+   */
+  readonly peaceful?: boolean;
   /** Whether the fight stands still now, as behind an open screen. */
   readonly paused: () => boolean;
 }
@@ -42,9 +47,9 @@ export interface SessionFight {
 }
 
 /**
- * The fight of a session: a defeat counts for its quests, the critter swings the
- * weapon in use, and has 3 petals and one more for each Big Petal held, up to 5.
- * It starts with all of them.
+ * The fight of a session: a defeat and a cleared room count for its quests, the
+ * critter swings the weapon in use, and has 3 petals and one more for each Big
+ * Petal held, up to 5. It starts with all of them.
  *
  * Feeding a boss takes a berry if the player holds one, and works without one
  * too. It unlocks the boss's sticker, and gives its rewards when that is new. The
@@ -74,12 +79,16 @@ export function sessionFight(
       get preset() {
         return options.preset;
       },
+      get peaceful() {
+        return options.peaceful;
+      },
       health,
       regrowth: new Regrowth(health),
       clock,
       weapon: () =>
         weaponInUse(session.weapons(), session.inventory().chosenWeapon()),
       onDefeat: (enemyId) => session.defeatEnemy(enemyId),
+      onRoomCleared: (roomId) => session.clearRoom(roomId),
       friends: new Set(),
       onBossBefriended(bossId) {
         // First the berry, because befriending is the save point.

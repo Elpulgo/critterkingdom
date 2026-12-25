@@ -37,6 +37,12 @@ export function cellsRect(first: Cell, last: Cell): Rect {
   );
 }
 
+/** The area of the cells that blocking rect blocks. */
+export function blockedArea(rect: Rect): Rect {
+  const { minCol, minRow, maxCol, maxRow } = cellRange(rect);
+  return cellsRect({ col: minCol, row: minRow }, { col: maxCol, row: maxRow });
+}
+
 /**
  * The solid and open cells of a map. A cell is solid when it is a wall or when
  * setBlocked has blocked it, as a locked door does. Blocking never changes the

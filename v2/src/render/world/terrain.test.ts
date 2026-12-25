@@ -9,6 +9,8 @@ const TILES = [
   { type: "roof" },
   { type: "wall" },
   { type: "door" },
+  { type: "sand" },
+  { type: "floor" },
   { type: "moon_dust" },
   { type: "" },
   { type: "grass", height: 1 },
@@ -21,6 +23,8 @@ const [
   ROOF,
   WALL,
   DOOR,
+  SAND,
+  FLOOR,
   UNMAPPED,
   UNTYPED,
   HIGH_1,
@@ -116,8 +120,10 @@ describe("buildTerrain", () => {
   it.each([
     { type: "water_2", tile: WATER, material: "water" },
     { type: "roof", tile: ROOF, material: "path" },
-    { type: "wall", tile: WALL, material: "path" },
+    { type: "wall", tile: WALL, material: "wall" },
     { type: "door", tile: DOOR, material: "path" },
+    { type: "sand", tile: SAND, material: "sand" },
+    { type: "floor", tile: FLOOR, material: "floor" },
     { type: "moon_dust", tile: UNMAPPED, material: "grass" },
     { type: "no type", tile: UNTYPED, material: "grass" },
   ])("draws the ground under $type as $material", ({ tile, material }) => {
@@ -169,6 +175,64 @@ describe("buildTerrain", () => {
       max: [0, 1, 1],
       normal: [-1, 0, 0],
     });
+  });
+
+  it("stands a wall one unit above the cave floor beside it, with a side facing the floor", () => {
+    const terrain = buildTerrain(groundMap([[WALL, WALL, FLOOR]]));
+
+    expect([...terrain.keys()]).toEqual(["wall", "floor"]);
+    const walls = quads(terrain.get("wall"));
+    expect(walls.filter(({ normal }) => normal[1] === 1)).toEqual([
+      { min: [0, 1, 0], max: [1, 1, 1], normal: [0, 1, 0] },
+      { min: [1, 1, 0], max: [2, 1, 1], normal: [0, 1, 0] },
+    ]);
+    // Only the wall next to the floor has a side that way.
+    expect(walls.filter(({ normal }) => normal[0] === 1)).toEqual([
+      { min: [2, 0, 0], max: [2, 1, 1], normal: [1, 0, 0] },
+    ]);
+    expect(quads(terrain.get("floor"))).toEqual([
+      { min: [2, 0, 0], max: [3, 0, 1], normal: [0, 1, 0] },
+    ]);
+  });
+
+  it.each([
+    { mapHeight: 0.5, top: 1 },
+    { mapHeight: 2, top: 2 },
+  ])(
+    "gives a wall where the map's height is $mapHeight a top at $top, the higher of the two",
+    ({ mapHeight, top }) => {
+      const heightArea = {
+        id: 1,
+        type: "height_area",
+        x: 0,
+        y: 0,
+        width: 128,
+        height: 128,
+        properties: [{ name: "height", value: mapHeight }],
+      };
+      const terrain = buildTerrain(groundMap([[WALL, FLOOR]], [heightArea]));
+
+      expect(quads(terrain.get("wall"))).toContainEqual({
+        min: [0, top, 0],
+        max: [1, top, 1],
+        normal: [0, 1, 0],
+      });
+    },
+  );
+
+  it("keeps the walls under a roof flat, because a house model stands there", () => {
+    const terrain = buildTerrain(
+      groundMap([
+        [ROOF, ROOF, GRASS],
+        [WALL, DOOR, GRASS],
+        [WALL, WALL, GRASS],
+      ]),
+    );
+
+    expect([...terrain.keys()].sort()).toEqual(["grass", "path"]);
+    const house = quads(terrain.get("path"));
+    expect(house).toHaveLength(6);
+    expect(house.filter(({ max }) => max[1] !== 0)).toEqual([]);
   });
 
   it("leaves a hole where the ground is empty", () => {

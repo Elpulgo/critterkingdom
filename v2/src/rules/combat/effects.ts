@@ -2,8 +2,8 @@ import { Vec } from "../geom/geom";
 
 /**
  * A burst of particles: the pop where a hit lands, the poof of a defeated
- * enemy, the sparkle where the critter gets something, and the hearts where it
- * makes a friend.
+ * enemy, the sparkle where the critter gets something or its companion cheers, and
+ * the hearts where it makes a friend or pets its companion.
  */
 export type BurstKind = "pop" | "poof" | "sparkle" | "hearts";
 

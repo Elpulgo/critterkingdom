@@ -39,7 +39,10 @@ async function loadImage(path: string): Promise<Texture> {
   return texture;
 }
 
-/** The sticker meshes that are drawn: each one's picture and place. */
+/**
+ * What is drawn on the slots: the picture of each sticker and "mark" for each mark,
+ * which has no picture, with their places.
+ */
 function shownIn({ object }: WallStickers) {
   const shown: [string, number[]][] = [];
   object.traverseVisible((child) => {
@@ -47,7 +50,10 @@ function shownIn({ object }: WallStickers) {
       child instanceof Mesh &&
       child.material instanceof MeshLambertMaterial
     ) {
-      shown.push([child.material.map!.name, child.position.toArray()]);
+      shown.push([
+        child.material.map?.name ?? "mark",
+        child.position.toArray(),
+      ]);
     }
   });
   return shown;
@@ -56,7 +62,7 @@ function shownIn({ object }: WallStickers) {
 const frogPicture = "sprites/stickers/frog.png";
 const batPicture = "sprites/stickers/bat.png";
 
-it("a wall slot shows the sticker the session has on it, another after a change and none once it is taken down", async () => {
+it("a wall slot shows only the sticker the session has on it, another after a change, and the mark of an empty place before it and once it is taken down", async () => {
   const slot = { map: "house", objectId: 7 };
   const session = createSession([], parseCatalog([]));
   session.unlockSticker("bat");
@@ -71,18 +77,22 @@ it("a wall slot shows the sticker the session has on it, another after a change 
       session.decoration({ map: "house", objectId }),
     );
 
+  // The middle of each slot's cell. The second slot stays empty.
+  const secondMark = ["mark", [2.5, 0, 0.5]];
+  draw();
+  expect(shownIn(stickers)).toEqual([["mark", [1.5, 0, 0.5]], secondMark]);
+
   session.decorate(slot, "frog");
   draw();
-  // The middle of the slot's cell; the other slot is empty.
-  expect(shownIn(stickers)).toEqual([[frogPicture, [1.5, 0, 0.5]]]);
+  expect(shownIn(stickers)).toEqual([[frogPicture, [1.5, 0, 0.5]], secondMark]);
 
   session.decorate(slot, "bat");
   draw();
-  expect(shownIn(stickers)).toEqual([[batPicture, [1.5, 0, 0.5]]]);
+  expect(shownIn(stickers)).toEqual([[batPicture, [1.5, 0, 0.5]], secondMark]);
 
   session.decorate(slot, "");
   draw();
-  expect(shownIn(stickers)).toEqual([]);
+  expect(shownIn(stickers)).toEqual([["mark", [1.5, 0, 0.5]], secondMark]);
 });
 
 it("leaving the map frees every sticker's picture, also one that was taken down", async () => {

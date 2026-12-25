@@ -169,6 +169,7 @@ These fail for a correct new item until you update them:
 | `TestLoadItems_ShippedCatalogNamesEveryItemInBothLanguagesWithAnIcon` in `internal/assets/items_test.go` | Every new item | Add the id, in the order of the file |
 | `internal/assets/hats_test.go` | A new hat | Add the id to its lists, and raise the number of hats |
 | `internal/assets/saveload_test.go`, and sometimes `internal/assets/playthrough_test.go` | A new `item` object on the meadow, for any item | They know every item that lies there; add yours |
+| `v2/tools/content/playthrough.test.ts` | Another berry, plank or Grandma's hat on the meadow | It counts what the player holds after all six quests; correct the number if picking it up there is what you want |
 
 ## A quest
 
@@ -241,7 +242,7 @@ with a step it cannot finish stops there, and `npm test` does not report it.
 | `defeat` | yes | Defeating enemies of that kind. The step can only name an enemy, not a boss |
 | `puzzle` | yes | Solving the puzzle whose pieces have the step's `room` as their `puzzle` property. One that was solved before the step does not count |
 | `find` | no | Nothing in the game reports a hidden thing as found |
-| `clear` | no | Nothing in the game reports a room as cleared |
+| `clear` | yes | Defeating every enemy that started in the `room` during one visit to the map, whether or not the room locks its doors. A room that was cleared before the step does not count until the map is entered again |
 
 ### Trying the quest in v2
 
@@ -259,9 +260,9 @@ with a step it cannot finish stops there, and `npm test` does not report it.
 3. Follow the tracker, under the petals. It shows the icon of the current step,
    and a count such as 2/3 when the step needs more than one.
 4. The guide arrow leads to the villager of a `talk` or `deliver` step and to
-   the nearest item of a `collect` step, but only on the map you are on, and only
-   for the quest in the top row of the tracker. The other step types have no
-   arrow.
+   the nearest item of a `collect` step. When that is on another map, and for a
+   `goto` step, it leads to the way out towards that map. It only shows for the
+   quest in the top row of the tracker, and the other step types have no arrow.
 5. After the last step a celebration shows the quest's title and its reward.
 
 To play it once more, close the private window and open a new one.
@@ -281,13 +282,14 @@ These fail for a correct new quest until you update them:
 | "reports the quest file: quest npc placed on no map" in `v2/tools/content/lint.test.ts`, and the case "quest npc placed on no map" of `TestLint_AQuestNamingSomethingThatDoesNotExistIsReported` in `internal/content/lint_test.go` | A quest with Grandma Hedgehog as its giver, or in a `talk` or `deliver` step | They take her off every map; add the messages about your quest to the expected ones, in the order of the file names |
 | "reports the map that places them" in `v2/tools/content/lint.test.ts` | A quest with Mayor Owl as its giver, or in a `talk` or `deliver` step | Delete your quest there too, next to `sleepy_tree` |
 | `internal/assets/saveload_test.go`, and sometimes `internal/assets/playthrough_test.go` | A new `item` object on the meadow | They know every item that lies there; add yours |
+| `v2/tools/content/playthrough.test.ts` | Another berry, plank or Grandma's hat on the meadow | It counts what the player holds after all six quests; correct the number if picking it up there is what you want |
 
 Some tests play a shipped conversation: `v2/src/rules/ui/dialogueBox.test.ts` and
 `v2/src/app/talk.test.ts` those of Mayor Owl and Baker Badger,
 `v2/src/app/questPlay.test.ts` that of Beaver Woodcutter, and
-`internal/assets/playthrough_test.go` those of all five villagers. They can fail
-when your new node comes before the one they expect. Move the node down, or change
-the test if the new order is what you want.
+`v2/tools/content/playthrough.test.ts` and `internal/assets/playthrough_test.go`
+those of all five villagers. They can fail when your new node comes before the one
+they expect. Move the node down, or change the test if the new order is what you want.
 
 ## A villager with dialogue
 
@@ -360,17 +362,16 @@ a 3D world from the types of the tiles and props:
 
 | Layer | What v2 makes of it |
 |---|---|
-| `ground` | Flat ground in one colour for each cell: light tan for the tile types `path`, `roof`, `wall` and `door`, blue for types that start with `water_`, and green for every other type, also `sand` and `floor`. A cell without a tile is a hole. `roof`, `wall` and `door` tiles that touch become one house if a `roof` is among them |
-| `decor` | A model for each `tree`, `tuft` and `flower` tile. Other tiles are left out without a warning |
-| `props` | A model for each prop, chosen by its `model` property, else by its kind (the type of its tile or object), else by its `sprite_before`. A prop without a model is left out, and the browser's console names it |
+| `ground` | Flat ground in one colour for each cell: green for the tile type `grass`, light tan for `path`, `floor`, `roof`, `door` and the `wall` of a house, grey for the `wall` of a room or a cave, peach for `sand`, and blue for types that start with `water_`. The look of the map's `biome` may set other colours, as those of the caves, the tree roots and the house do. Any other type is green too, but v2's `npm test` fails on it. A cell without a tile is a hole. `roof`, `wall` and `door` tiles that touch become one house if a `roof` is among them. Without a `roof` they are a room or a cave, whose `wall` tiles stand up as blocks 1 unit high |
+| `decor` | A model for each `tree`, `tuft`, `flower` and `rock` tile. Other tiles are left out without a warning |
+| `props` | A model for each prop, chosen by its `model` property, else by its kind (the type of its tile or object), else, for a `quest_prop`, by its `sprite_after` once its `quest` is done and its `sprite_before` until then. A prop without a model is left out, and the browser's console names it |
 | `above` | Nothing: the tree models have their own tops |
 | `collision` | Not drawn; it blocks the way as in v1 |
-| `objects` | The villagers, enemies, items, puzzle pieces and gates, and the wild critters of the `spawn_zone`s. A `wall_slot` shows the sticker that hangs there, and nothing while it is empty. A `boss` stands in a glowing ring on the floor. Room doors and the sunflower of a `checkpoint` are not shown yet |
+| `objects` | The villagers, enemies, items, puzzle pieces and gates, the doors of a room while it is locked, and the wild critters of the `spawn_zone`s. A `wall_slot` has the sticker that hangs there, or a faint dashed square while it is empty, on top of the raised wall. A `boss` stands in a glowing ring on the floor, and a sunflower on the middle of the bottom edge of a `checkpoint` |
 
 [Props](../v2/README.md#props) in v2's README lists which kinds have a model.
-The `bed`, `rug`, `shelf`, `table` and `sign` have none yet, so the house looks
-empty in v2. Giving a prop a model is code (see
-[What still needs code](#what-still-needs-code)).
+Every prop of the game's maps has one, and v2's `npm test` fails when one has not.
+Giving a prop a model is code (see [What still needs code](#what-still-needs-code)).
 
 ### Map properties for 3D
 
@@ -382,7 +383,7 @@ ignores them:
 | `height` | number | 0 | A tile of a tileset, or a `height_area` object | How far the ground is raised, in tiles: 1 is as high as a tile is wide |
 | `rotation` | number | 0 | An object in the `props` layer | The turn in degrees, clockwise seen from above |
 | `scale` | number above 0 | 1 | An object in the `props` layer | How many times its usual size the prop is |
-| `model` | string | empty: the prop's kind decides | An object in the `props` layer | The model to show: `tree`, `big_tree`, `bush`, `rock`, `fence`, `house`, `tuft`, `flower` or `pot` |
+| `model` | string | empty: the prop's kind decides | An object in the `props` layer | The model to show: `tree`, `big_tree`, `big_tree_awake`, `bush`, `rock`, `fence`, `house`, `tuft`, `flower`, `pot`, `bed`, `table`, `shelf`, `rug` or `sign` |
 
 - Add each one in Tiled under Custom Properties, with exactly this name. v2 does
   not read Tiled's own Rotation field, so turning a prop with the mouse does
@@ -394,7 +395,9 @@ ignores them:
   `height`. It raises every cell it overlaps, also one it covers only partly.
   Where several heights meet on a cell, the largest counts.
 - A height does not block the way: the critter walks straight up a cliff. Make
-  the cells that should stop it solid in the `collision` layer.
+  every raised cell solid in the `collision` layer; v2's `npm test` fails if one is
+  not. A raised cell may not be walked on, because the critter would hop and a tap
+  there would land beside the finger.
 - The models of `decor` tiles cannot be turned or scaled. Use a prop for that.
 - A value of the wrong type, a `scale` of 0 or less, and a `height_area` without
   a size or a `height` stop the map from loading in v2, and `npm test` fails. A
@@ -424,14 +427,22 @@ In v2:
 - **The list of names** in the test "all parse" in
   `v2/tools/content/shippedMaps.test.ts`. Add the map's name, in alphabetical
   order; until then v2's `npm test` fails.
-- **The test "turn, scale and raise nothing, and leave the model of every prop to
-  its kind"** in the same file. It expects that no map sets a property of the table
-  above, so it must change with the first map that sets one.
+- **The test "turn and scale nothing, leave the model of every prop to its kind,
+  and raise the ground of four maps"** in the same file. It expects that no prop
+  sets `rotation`, `scale` or `model`, and that only `village`, `meadow`, `woods`
+  and `bramble_thicket` have raised ground, so it must change with a map that sets
+  one of the first three or is the next to have a `height`.
+- **The maps that can be walked to**, in the test "lets the critter walk from the start
+  of the village" in `v2/tools/content/shippedContent.test.ts`. Add the map's name, in
+  alphabetical order, to the list with all ways open, and also to the other one when
+  nothing closes the way to it. A map meant only for testing, or for trying a fight,
+  has no warp to it: add it instead to the list in the test "leaves only the boss rooms
+  and the test maps out of reach on foot". Until then v2's `npm test` fails.
 - **The biome looks**, `LOOKS` in `v2/src/render/world/biomes.ts`: the light, the
-  fog and the sky of each `biome`. Only `village` and `woods` have an entry; any
-  other biome looks like the village, so a new entry is optional. A map with `dark`
-  set gets the dark look, whatever its biome. Every map looks different at night,
-  except dark maps and those with the biome `house`.
+  fog, the sky and, if it sets any, the ground colours of each `biome`. A map with
+  `dark` set takes its look from `DARK_LOOKS` in the same file instead. A map with a
+  biome that is not there needs a new entry, different from the others; until then
+  v2's `npm test` fails. Every map looks different at night, except dark maps.
 
 A new map also changes the map it is reached from. A new `player_spawn` or a new
 solid cell in the village fails tests until you refresh `v2_village.json`, as
@@ -619,7 +630,7 @@ skips it.
 | An enemy's per-id pose tweaks (how its parts squash or tilt in each phase) | `enemyImagePose` in `internal/world/creature_images.go`; in v2, `enemyLook` in `v2/src/rules/combat/look.ts` |
 | A new boss: its script, entity and registration | its script in `internal/combat` (like `grub.go`), its wrapper in `internal/entity`, and `bossKinds` in `internal/world/bosses.go`; in v2, its script in `v2/src/rules/combat/` (like `grub.ts`), its entry in `BOSS_KINDS` in `v2/src/rules/entity/boss.ts`, its model in `v2/src/render/models/bosses.ts` (the next row says more), how it shows a stage with a new name in `bossLook` in `v2/src/rules/combat/look.ts`, and the colour of what it throws in `THROWN_LOOKS` in `v2/src/render/world/effects.ts`. v2 does not start on a map with a boss that is not in `BOSS_KINDS` or has no model. Its rewards are then data in `bosses.json` |
 | The 3D model of a new playable critter, villager, wild critter, enemy or boss | only in v2: its description in the file of its group in `v2/src/render/models/` and its place in `roster.ts` there; without it v2's `npm test` fails. A new playable critter also needs its id in `SPECIES` in `v2/src/rules/avatar/avatar.ts`, its own coat in `FIRST_COATS` in `v2/src/rules/avatar/coats.ts` and in the list in `coats.test.ts` there, and the name of a new coat as `ui.title.colour.<coat>` in both string tables. See [How 3D characters are built](ART-BIBLE.md#how-3d-characters-are-built) |
-| A new prop, tile sheet or puzzle kind | `propKeys`, the tile key tables and `WorldImageNames` in `internal/world/scenery_images.go`, and the puzzle pieces in `internal/world/puzzle.go`; in v2, for a puzzle kind, `PIECE_KINDS` and the lists below it in `v2/src/rules/world/puzzle.ts`. v2 silently skips a puzzle kind that is not in `PIECE_KINDS`, instead of failing `npm test`. In v2, a new prop needs an entry in `MODEL_BY_NAME` in `v2/src/render/world/propPlacement.ts`, and a new model also needs `PROP_MODELS` there and `MODEL_PARTS` in `v2/src/render/world/propModels.ts`; without a model, v2 leaves the prop out with a console warning. A type of decor tile that stands up needs `DECOR_MODELS` in `propPlacement.ts`; without it, v2 silently skips the tile. A type of ground tile needs `materialOf` in `v2/src/render/world/terrain.ts`; without it, v2 draws the ground as grass. `npm test` checks for props without a model only in the village and the woods. See [The 3D world](../v2/README.md#the-3d-world) |
+| A new prop, tile sheet or puzzle kind | `propKeys`, the tile key tables and `WorldImageNames` in `internal/world/scenery_images.go`, and the puzzle pieces in `internal/world/puzzle.go`; in v2, for a puzzle kind, `PIECE_KINDS` and the lists below it in `v2/src/rules/world/puzzle.ts`. v2 silently skips a puzzle kind that is not in `PIECE_KINDS`, instead of failing `npm test`. In v2, a new prop needs an entry in `MODEL_BY_NAME` in `v2/src/render/world/propPlacement.ts`, and a new model also needs `PROP_MODELS` there and `MODEL_PARTS` in `v2/src/render/world/propModels.ts`; without a model, v2 leaves the prop out with a console warning. A type of decor tile that stands up needs `DECOR_MODELS` in `propPlacement.ts`; without it, v2 silently skips the tile. A type of ground tile needs `MATERIAL_BY_TYPE` in `v2/src/render/world/terrain.ts`; without it, v2 draws the ground as grass and `npm test` fails for a shipped map. `npm test` fails for a prop without a model on any shipped map except the four test maps. See [The 3D world](../v2/README.md#the-3d-world) |
 | A new weapon or its damage | `weaponDamage` and `weaponOrder` (which weapon is newer, the newest owned is in use) in `internal/combat/weapons.go`, and `ShootsSparkle` there too for a weapon that shoots a sparkle; in v2, `WEAPONS`, `DAMAGE` and `shootsSparkle` in `v2/src/rules/combat/weapons.ts`, `WEAPON_ICONS` in `v2/src/rules/ui/backpack.ts`, and its name as `weapon.<id>` in both string tables |
 | A new item ability | the `Ability` constants and `knownAbility` in `internal/inventory/catalog.go`, and what it does in `cmd/game`; in v2, `ABILITIES` in `v2/src/rules/inventory/catalog.ts` |
 | A new interface icon (quest step, reward or snack picture) | `internal/ui/icons.go`; in v2 it is no code but a picture, `assets/sprites/ui/icons/<icon>_64.png` |

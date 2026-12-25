@@ -152,3 +152,41 @@ it("a tap on one of three slots side by side walks the critter to the wall and o
 
   expect(session.decoration(SLOT)).toBe("frog");
 });
+
+it.each([
+  {
+    what: "the mark of an empty slot",
+    before: "",
+    pick: "frog",
+    after: "frog",
+  },
+  { what: "the sticker on a slot", before: "frog", pick: "", after: undefined },
+])(
+  "a tap on $what, up on the raised wall, opens the picker for that slot",
+  async ({ before, pick, after }) => {
+    const { session, stage, decorator, actors, run } = await openHouse(
+      storeInHouse(new Vec(3.5, 6.5)),
+    );
+    session.decorate(SLOT, before);
+    stage.wallStickers.update((objectId) =>
+      session.decoration({ map: "house", objectId }),
+    );
+    const { camera, ...follow } = createFollowCamera(stage.map);
+    follow.resize(CANVAS.width, CANVAS.height);
+    follow.setTarget(toWorld(actors.player.pos));
+    follow.snap();
+    follow.apply(0);
+    const { width, height } = CANVAS;
+    const drawn = stage.wallStickers.object.children.find(
+      ({ position }) => position.x === SLOT_MIDDLE.x,
+    )!;
+    const tap = screenPoint(camera, drawn.position, width, height)!;
+
+    run({ pointer: pickAt(camera, tap.x, tap.y, CANVAS, actors.tapTargets) });
+    run({}, 120);
+
+    expect(decorator.isOpen()).toBe(true);
+    decorator.pick(pick);
+    expect(session.decoration(SLOT)).toBe(after);
+  },
+);

@@ -9,8 +9,8 @@ holds two versions of the game:
   2026 and only gets bug fixes.
 - **v2** is the rebuild in 3D, for the browser only, written in TypeScript with
   [three.js](https://threejs.org/). It lives in [`v2/`](v2/README.md), and new
-  features go there. v1 stays playable beside it until v2 can replace it;
-  [docs/V2-SLICE.md](docs/V2-SLICE.md#the-decision) has the decision.
+  features go there. v1 stays playable beside it until v2 replaces it;
+  the [decision log](docs/PLAN.md#9-decision-log) says when that is.
 
 The two share no code, but both read the maps, data, art and sound in
 `assets/`. How to add an item, a quest, a villager, a map, a critter, a
@@ -25,9 +25,10 @@ two horses, three dolls and four little monsters. The critter, built from
 parts animated in code, starts in a small village, walks into a house and out
 to the meadow, talks to the villagers and swings its stick at grumpy enemies.
 
-Status of v2: playable, but not finished. It has a title screen, the same
-twelve playable characters and the four bosses, but no sound yet.
-[v2/README.md](v2/README.md) says what it has so far.
+Status of v2: playable from beginning to end, but not finished. It has every map,
+quest and character of v1, but no sound yet, and nobody has checked it against
+v1 by playing both. [docs/V2-PARITY.md](docs/V2-PARITY.md) compares the two, and
+[v2/README.md](v2/README.md) describes v2.
 
 ## Getting started
 

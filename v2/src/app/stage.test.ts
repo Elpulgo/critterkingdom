@@ -75,6 +75,7 @@ it("shows the enemy of each marker while it is there, hides it once it has run o
     walking: false,
     phase: "idle",
     defeated: false,
+    asleep: false,
     flash: 0,
   }));
   /** The enemies that show, with where each stands. */
@@ -114,6 +115,7 @@ it("draws the wind-up and the hit of an enemy on its model", async () => {
         walking: false,
         phase: "telegraph",
         defeated: false,
+        asleep: false,
         flash: 1,
       },
     ],
@@ -262,6 +264,34 @@ it("shows a ring of six flowers around a befriended boss, and none around a hung
     await loader.loadImage("sprites/effects/flower_burst.png"),
   );
   expect(flowers.quads).toBe(6);
+});
+
+it("shows a Zzz above an enemy only while it sleeps", async () => {
+  const { map, enemies } = await loadMeadow();
+  const { objectId, enemyId, pos } = map.enemies[0];
+  const awake: EnemyState = {
+    objectId,
+    enemyId,
+    position: { x: pos.x, y: 0, z: pos.y },
+    facing: "down",
+    walking: false,
+    phase: "idle",
+    defeated: false,
+    asleep: false,
+    flash: 0,
+  };
+  enemies.update([awake], 0, 0);
+  expect(shownPictures(enemies.object)).toEqual([]);
+
+  enemies.update([{ ...awake, asleep: true }], 0, 0);
+
+  const zzz = await loader.loadImage("sprites/emotes/zzz.png");
+  expect(shownPictures(enemies.object).map(({ image }) => image)).toEqual([
+    zzz,
+  ]);
+
+  enemies.update([awake], 0, 0);
+  expect(shownPictures(enemies.object)).toEqual([]);
 });
 
 it("rejects a map with a boss that has no model, naming the boss", async () => {

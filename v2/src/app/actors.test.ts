@@ -1370,6 +1370,114 @@ it.each([
   },
 );
 
+/** A pot to the left of the fox that stands BESIDE_BLOCK. */
+const POT = 21;
+const potOnTheLeft = pieceAt(POT, "pot", [2, 5]);
+
+/** Lets the fox lift that pot and turn to the right, up to what is there. */
+function liftOnTheLeft(actors: Actors) {
+  run(actors, 10, LEFT);
+  run(actors, 1, PAW);
+  expect(actors.board.carriedPot()).toBe(POT);
+  run(actors, 4, RIGHT);
+}
+
+it.each([
+  {
+    front: "a villager",
+    objects: [{ ...owl, x: 4.6 * 128, y: 5.8125 * 128 }],
+    next: { talkedTo: ["mayor_owl"], swings: false, block: undefined },
+  },
+  {
+    front: "a block",
+    objects: [block],
+    next: { talkedTo: [], swings: false, block: { col: 5, row: 5 } },
+  },
+  {
+    front: "nothing",
+    objects: [],
+    next: { talkedTo: [], swings: true, block: undefined },
+  },
+])(
+  "only throws the carried pot on paw with $front in front, which the next paw is for",
+  ({ objects, next }) => {
+    const map = field([BESIDE_BLOCK, potOnTheLeft, ...objects]);
+    const actors = createActors(map, rng);
+    const { board, player } = actors;
+    const paw = () => ({
+      talkedTo: run(actors, 1, PAW),
+      swings: player.swinging(),
+      block: board.blockCell(BLOCK),
+    });
+    liftOnTheLeft(actors);
+    // No bubble over a villager that paw does not talk to now.
+    expect(actors.pawTarget()).toBeUndefined();
+    const unmoved = board.blockCell(BLOCK);
+
+    expect(paw()).toEqual({ talkedTo: [], swings: false, block: unmoved });
+    expect(board.carriedPot()).toBeUndefined();
+
+    expect(paw()).toEqual(next);
+  },
+);
+
+it("pushes no block by leaning on it while the fox carries a pot", () => {
+  const actors = createActors(field([BESIDE_BLOCK, potOnTheLeft, block]), rng);
+  liftOnTheLeft(actors);
+
+  run(actors, 60, RIGHT);
+
+  expect(actors.board.blockCell(BLOCK)).toEqual({ col: 4, row: 5 });
+  expect(actors.board.carriedPot()).toBe(POT);
+});
+
+it("throws a pot over an enemy, which it does nothing to", () => {
+  const { fight, defeats } = newFight();
+  // The slime stands 1.4 units into the 2.5 that the pot flies.
+  const map = field([
+    spawnAt(4.5, 5.9),
+    pieceAt(POT, "pot", [4, 6]),
+    enemyAt(4.5, 7.3),
+  ]);
+  const actors = createActors(map, NO_DROP, { fight });
+  run(actors, 1, PAW);
+
+  run(actors, 1, PAW);
+  let ticks = 1;
+  while (actors.board.thrownPot()) {
+    run(actors, 1);
+    ticks++;
+  }
+
+  expect(ticks).toBe(15);
+  expect(defeats).toEqual([]);
+  expect(actors.enemyStates(1)).toMatchObject([{ defeated: false, flash: 0 }]);
+});
+
+it("draws the carried pot over the fox's head, and the thrown one sinking to the ground", () => {
+  const map = field([spawnAt(4.5, 5.9), pieceAt(POT, "pot", [4, 6])], 10);
+  const actors = createActors(map, rng);
+  expect(actors.potsInAir(1, 1.2)).toEqual([]);
+  run(actors, 1, PAW);
+  run(actors, 2, RIGHT);
+
+  // Halfway through a step of 0.075, on ground that is 0.5 high.
+  const [carried] = actors.potsInAir(0.5, 1.2);
+  expect(carried.x).toBeCloseTo(4.6125, 9);
+  expect(carried.y).toBeCloseTo(1.7, 9);
+  expect(carried.z).toBeCloseTo(5.9, 9);
+
+  run(actors, 1, PAW);
+  run(actors, 2);
+
+  // Halfway through the third of its 15 steps of 1/6: a sixth of the way down.
+  const [thrown, ...others] = actors.potsInAir(0.5, 1.2);
+  expect(others).toEqual([]);
+  expect(thrown.x).toBeCloseTo(4.65 + 2.5 / 6, 9);
+  expect(thrown.y).toBeCloseTo(1.5, 9);
+  expect(thrown.z).toBeCloseTo(5.9, 9);
+});
+
 it("lets the napping fox do nothing, and wakes it at the entrance with every pot standing again", () => {
   const { fight, health } = newFight();
   const start = new Vec(24.5, 4.8);
@@ -1468,6 +1576,7 @@ it("tells how to draw each enemy, by its marker, until it has run off and again 
     walking: false,
     phase: "telegraph",
     defeated: false,
+    asleep: false,
     flash: 0,
   });
 
@@ -1776,6 +1885,33 @@ function hungryGrub(others: object[] = [], props: object[] = []) {
   return { actors, session, befriended, slept: () => slept };
 }
 
+it("makes a fighting boss hungry where it stands when Peaceful mode is turned on, and one paw then befriends it", () => {
+  const { fight } = newFight();
+  const befriended: string[] = [];
+  const actors = createActors(field([spawnAt(5, 8), bossAt(5, 4)]), NO_DROP, {
+    fight: { ...fight, onBossBefriended: (id) => befriended.push(id) },
+  });
+  // It rolls at the fox from tick 61 on, at 5 units a second.
+  run(actors, 61 + 30);
+  expect(actors.bossStates(1)[0].stage).toBe("roll");
+
+  actors.setPeaceful(true);
+  run(actors, 60);
+
+  const [grub] = actors.bossStates(1);
+  expect(grub).toMatchObject({ stage: "idle", hungry: true, friend: false });
+  expect(grub.position).toEqual({ x: 5, y: 0, z: expect.closeTo(6.5, 9) });
+  expect(actors.bossStars()).toBeUndefined();
+
+  actors.player.place(new Vec(5, 7.5));
+  run(actors, 1, PAW);
+  expect(actors.bossStates(1)[0]).toMatchObject({
+    hungry: false,
+    friend: true,
+  });
+  expect(befriended).toEqual(["grumbling_grub"]);
+});
+
 // The fox stands at (9.5, 5.9), less than a unit from the Grub, and faces down.
 it.each([
   {
@@ -1935,3 +2071,109 @@ it.each([
     }
   },
 );
+
+// The fox stands at (6, 3.5) and faces down, with its companion before it.
+it.each([
+  {
+    name: "pets the companion in front",
+    acted: { hearts: 3, talkedTo: [], berries: 0, met: [], slept: 0 },
+  },
+  {
+    name: "pets the companion in front in Peaceful mode",
+    peaceful: true,
+    acted: { hearts: 3, talkedTo: [], berries: 0, met: [], slept: 0 },
+  },
+  {
+    name: "swings when the companion is behind the fox",
+    at: new Vec(6, 2.75),
+    acted: { swung: true },
+  },
+  {
+    name: "swings at an enemy behind the companion",
+    others: [enemyAt(6, 5)],
+    acted: { swung: true },
+  },
+  {
+    name: "swings at a sleeping enemy behind the companion",
+    peaceful: true,
+    others: [enemyAt(6, 5)],
+    acted: { swung: true },
+  },
+  {
+    name: "swings at a fighting boss behind the companion",
+    others: [bossAt(6, 5.5)],
+    acted: { swung: true },
+  },
+  {
+    name: "talks to a villager behind the companion",
+    others: [owl],
+    acted: { talkedTo: ["mayor_owl"] },
+  },
+  {
+    name: "picks up an item behind the companion",
+    others: [itemAt(6, 4.75)],
+    acted: { berries: 1 },
+  },
+  {
+    name: "meets a wild critter behind the companion",
+    critters: [{ id: 7, pos: new Vec(6, 4.75) }],
+    acted: { met: [7] },
+  },
+  {
+    name: "sleeps in the bed behind the companion",
+    props: [bedAt(5.5, 4.5)],
+    acted: { slept: 1 },
+  },
+])(
+  "on paw $name",
+  ({
+    at = new Vec(6, 4.25),
+    peaceful = false,
+    others = [],
+    critters = [],
+    props = [],
+    acted,
+  }) => {
+    const { fight } = newFight();
+    const { session, items } = newSession();
+    const { met, wild } = wildAt(...critters);
+    let slept = 0;
+    const map = field([spawnAt(6, 3.5), ...others], 0, props);
+    const actors = createActors(map, NO_DROP, {
+      fight: { ...fight, peaceful },
+      items,
+      wild,
+      companion: () => ({ id: 1, pos: at }),
+      onSleep() {
+        slept++;
+      },
+    });
+
+    const talkedTo = run(actors, 1, PAW);
+
+    const nothing = { hearts: 0, talkedTo: [], berries: 0, met: [], slept: 0 };
+    expect({
+      hearts: actors.particles.filter(({ kind }) => kind === "heart").length,
+      talkedTo,
+      berries: session.itemCount("berry"),
+      met,
+      slept,
+      swung: actors.player.swinging(),
+    }).toEqual({ ...nothing, swung: false, ...acted });
+  },
+);
+
+it("raises the hearts of a petted companion from just over its head", () => {
+  const { fight } = newFight();
+  const actors = createActors(field([spawnAt(6, 3.5)]), NO_DROP, {
+    fight,
+    companion: () => ({ id: 1, pos: new Vec(6, 4.25) }),
+  });
+
+  run(actors, 1, PAW);
+
+  // One unit above its feet, side by side, and a tick on their way.
+  expect(actors.particles.map(({ pos }) => pos)).toEqual(
+    [5.625, 6, 6.375].map((x) => ({ x, y: expect.closeTo(3.25, 1) })),
+  );
+});

@@ -10,7 +10,7 @@
   "tilewidth": 128,
   "tileheight": 128,
   "nextlayerid": 7,
-  "nextobjectid": 180,
+  "nextobjectid": 188,
   "properties": [
     {
       "name": "biome",
@@ -7109,6 +7109,142 @@
               "name": "quest",
               "type": "string",
               "value": "fix_bridge"
+            }
+          ]
+        },
+        {
+          "id": 180,
+          "name": "bank",
+          "type": "height_area",
+          "x": 0,
+          "y": 0,
+          "width": 3840,
+          "height": 128,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 181,
+          "name": "bank",
+          "type": "height_area",
+          "x": 4096,
+          "y": 0,
+          "width": 1024,
+          "height": 128,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 182,
+          "name": "bank",
+          "type": "height_area",
+          "x": 0,
+          "y": 3712,
+          "width": 5120,
+          "height": 128,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 183,
+          "name": "bank",
+          "type": "height_area",
+          "x": 0,
+          "y": 128,
+          "width": 128,
+          "height": 1792,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 184,
+          "name": "bank",
+          "type": "height_area",
+          "x": 0,
+          "y": 2176,
+          "width": 128,
+          "height": 1536,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 185,
+          "name": "bank",
+          "type": "height_area",
+          "x": 4992,
+          "y": 128,
+          "width": 128,
+          "height": 3584,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 186,
+          "name": "cave_rocks",
+          "type": "height_area",
+          "x": 4864,
+          "y": 768,
+          "width": 256,
+          "height": 128,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 1.5
+            }
+          ]
+        },
+        {
+          "id": 187,
+          "name": "cave_rocks",
+          "type": "height_area",
+          "x": 4864,
+          "y": 1152,
+          "width": 256,
+          "height": 128,
+          "visible": true,
+          "properties": [
+            {
+              "name": "height",
+              "type": "float",
+              "value": 1.5
             }
           ]
         }

@@ -1,5 +1,6 @@
+import { groundHeights } from "../render/world/terrain";
 import type { ActionName } from "../rules/anim/animator";
-import { aim } from "../rules/combat/aim";
+import { aim, inAimCone } from "../rules/combat/aim";
 import type { Phase } from "../rules/combat/behaviour";
 import { type Drop, HEART } from "../rules/combat/drops";
 import type { Cloud, Particle } from "../rules/combat/effects";
@@ -28,6 +29,7 @@ import { standingCell, standNear } from "../rules/world/route";
 import { onGround, type WorldPoint } from "../rules/world/space";
 import type { GameMap } from "../rules/world/tilemap";
 import { canStand, walkableArea } from "../rules/world/walls";
+import type { CompanionSpot } from "./companion";
 import {
   type BossStars,
   createFight,
@@ -54,6 +56,8 @@ export interface EnemyState extends ActorState {
   readonly phase: Phase;
   /** Whether it is defeated and runs off. */
   readonly defeated: boolean;
+  /** Whether it sleeps, as in Peaceful mode. */
+  readonly asleep: boolean;
   /** How white it is, from 0 to 1. */
   readonly flash: number;
 }
@@ -67,7 +71,7 @@ export interface DrawnBoss {
   readonly position: WorldPoint;
   /** The stage of its phase script; a hungry boss and a friend are "idle". */
   readonly stage: string;
-  /** Whether it has lost its last star and waits for a berry. */
+  /** Whether it has no stars left and waits for a berry. */
   readonly hungry: boolean;
   /** Whether it has been fed. */
   readonly friend: boolean;
@@ -105,6 +109,13 @@ export interface Actors {
   readonly board: Board;
   /** Whether the gate with this object id blocks the way now. */
   gateClosed(objectId: number): boolean;
+  /** Whether the doors of the room with this id are shut now. */
+  roomLocked(roomId: string): boolean;
+  /**
+   * Turns Peaceful mode on or off for the fight, as Fight has it; does nothing on a
+   * map without one.
+   */
+  setPeaceful(on: boolean): void;
   /**
    * What a tap can pick: the villagers in the order of the map, wherever they
    * have wandered to, then the wild critters, then the enemies that are not
@@ -119,6 +130,13 @@ export interface Actors {
    */
   potStands(objectId: number): boolean;
   /**
+   * Where to draw the bottom of the pot that the critter carries and of the one that
+   * it has thrown, alpha of the way between the last two ticks. headHeight is how
+   * high above the critter's feet it carries a pot. A thrown one sinks from there to
+   * the ground.
+   */
+  potsInAir(alpha: number, headHeight: number): WorldPoint[];
+  /**
    * What the lifted pot with this object id left, "heart" or the id of an item,
    * for as long as it lies on the pot's cell; otherwise undefined.
    */
@@ -129,10 +147,11 @@ export interface Actors {
    * whichever is nearer, or else feeds the nearest hungry boss in reach, whichever
    * way the critter faces, or else acts on the puzzle piece in front, or else
    * reports the wall slot in front, or else sleeps in the bed in reach, or else
-   * swings the weapon in use, at an enemy or a fighting boss just ahead if there is
-   * one. A villager wins over a nearer item, but not over a wild critter that is
-   * nearer than both. The demo walk and a napping critter hear no paw, so they
-   * never have one.
+   * pets the companion in front, unless an enemy or a fighting boss is just ahead,
+   * or else swings the weapon in use, at that enemy or boss if there is one. A
+   * villager wins over a nearer item, but not over a wild critter that is
+   * nearer than both. A critter that carries a pot throws it, whatever is in front,
+   * and the demo walk and a napping critter hear no paw, so they never have one.
    */
   pawTarget(): TapTarget | undefined;
   /**
@@ -145,9 +164,14 @@ export interface Actors {
    * time. Returns the id of the villager that it starts to talk to on this tick, by
    * paw or by arriving at the villager that was tapped.
    *
-   * Paw does one thing only, in the order that pawTarget tells: it feeds a hungry
-   * boss in reach only with no villager, wild critter or item in front, and then
-   * does not swing.
+   * Paw throws a pot that the critter carries, the way it faces, and does nothing
+   * else then. The pot flies over enemies, bosses and villagers and does nothing to
+   * them. While the critter carries a pot it pushes no block by leaning on it, and
+   * lifts no other pot.
+   *
+   * Without a pot, paw does one thing only, in the order that pawTarget tells: it
+   * feeds a hungry boss in reach only with no villager, wild critter or item in
+   * front, and then does not swing.
    *
    * The critter walks up to a tapped enemy and swings straight at it, one swing
    * after the other, until it is defeated. A direction, another tap, a wall on the
@@ -184,6 +208,8 @@ export interface Actors {
   action(): CritterAction | undefined;
   /** The swing under way; undefined without one, and while the critter naps. */
   readonly swing: SwingState | undefined;
+  /** How high the companion hops now, in world units; 0 unless it cheers. */
+  readonly companionHop: number;
   /** What enemies dropped and nobody has picked up, in the order it fell. */
   readonly drops: readonly GroundDrop[];
   /** The middle of every sparkle in flight, on the floor plan. */
@@ -231,11 +257,13 @@ export type ActorsFight = Pick<
   FightOptions,
   | "definitions"
   | "preset"
+  | "peaceful"
   | "health"
   | "regrowth"
   | "clock"
   | "weapon"
   | "onDefeat"
+  | "onRoomCleared"
   | "friends"
   | "onBossBefriended"
 > & {
@@ -316,6 +344,12 @@ export interface ActorsOptions {
   /** Without it, neither paw nor a tap reaches a wild critter. */
   readonly wild?: ActorWild;
   /**
+   * Where the critter's companion is, which helps in the fight and which paw pets.
+   * It is asked on every tick, but not before the first. Without it, or without a
+   * fight, neither happens.
+   */
+  readonly companion?: () => CompanionSpot | undefined;
+  /**
    * Called when paw reaches a bed, with nobody and nothing else in front of the
    * critter and no hungry boss in reach. Without it, paw swings at a bed.
    */
@@ -378,6 +412,7 @@ export function createActors(
     fight: fightNeeds,
     onWake,
     wild,
+    companion,
     onSleep,
     pieces,
   }: ActorsOptions = {},
@@ -438,9 +473,9 @@ export function createActors(
   /** What lies where a pot stood, by the pot's object id. */
   const leftByPot = new Map<number, LyingItem>();
   /**
-   * Lifts the pot, unless it was lifted before, and lays what it left there. The
-   * item that a pot holds is an item of the map, which is given only once; a heart
-   * and what the pot rolled come back with the pot.
+   * Lifts the pot, unless it was lifted before or the critter carries another one,
+   * and lays what it left there. The item that a pot holds is an item of the map,
+   * which is given only once; a heart and what the pot rolled come back with the pot.
    */
   function lift({ objectId, holds, min }: PuzzlePiece) {
     const left = board.lift(objectId);
@@ -543,6 +578,7 @@ export function createActors(
     }
   }
 
+  const drawnHeight = groundHeights(map);
   const wallSlots = (onWallSlot ? map.wallSlots : []).map(
     ({ objectId, rect }) => {
       const target: TapTarget = {
@@ -554,6 +590,8 @@ export function createActors(
           return rect.clamp(player.pos);
         },
         area: rect,
+        // Where wallStickers.ts draws the sticker or the mark: on top of the wall.
+        areaHeight: drawnHeight(rect.min),
       };
       return { objectId, target };
     },
@@ -617,9 +655,15 @@ export function createActors(
     }
   }
 
-  /** Pushes the block that the player has the critter lean on for long enough. */
+  /**
+   * Pushes the block that the player has the critter lean on for long enough, unless
+   * it has its paws full with a pot.
+   */
   function pushByWalking(dtSeconds: number, commands: Commands) {
-    const steering = pointerWalk.steering(player, commands, walls, mapArea);
+    const steering =
+      board.carriedPot() === undefined
+        ? pointerWalk.steering(player, commands, walls, mapArea)
+        : undefined;
     if (pushHold.update(dtSeconds, player, steering, board)) {
       replanWalk();
     }
@@ -637,8 +681,12 @@ export function createActors(
       walls,
       entrance: start,
       rng,
+      onDoorsMoved: replanWalk,
+      companion,
       onWake: wakeUp,
     });
+  /** How far the thrown pot had flown a tick ago. */
+  let flownBefore = 0;
   /** Where each enemy was a tick ago. */
   let enemiesBefore = new Map<Enemy, Vec>();
   /** Where each boss was a tick ago. */
@@ -701,7 +749,10 @@ export function createActors(
   }
 
   function pawTarget(): TapTarget | undefined {
-    return demoWalk || napping() || wildInFront() !== undefined
+    return demoWalk ||
+      napping() ||
+      board.carriedPot() !== undefined ||
+      wildInFront() !== undefined
       ? undefined
       : inFront(villagersToTalkTo)?.target;
   }
@@ -718,6 +769,31 @@ export function createActors(
     return inFront(points) !== undefined;
   }
 
+  /** The middle of everybody that a swing can go for. */
+  function swingTargets(): Vec[] {
+    const bosses = fight?.bosses.filter(isFighting) ?? [];
+    return [...undefeated(), ...bosses].map((target) =>
+      centreOf(target.hurtBox()),
+    );
+  }
+
+  /**
+   * Whether paw pets the companion. That stands a step behind on the critter's
+   * trail, so it is in front whenever the critter turns back; with an enemy or a
+   * fighting boss ahead, paw must still swing then.
+   */
+  function companionToPet(): boolean {
+    const spot = fight && companion?.();
+    const origin = player.swingOrigin();
+    return (
+      spot !== undefined &&
+      inFront([{ target: spot }]) !== undefined &&
+      !swingTargets().some((middle) =>
+        inAimCone(origin, dir(player.facing), middle),
+      )
+    );
+  }
+
   /**
    * Swings the weapon in use at the undefeated enemy or fighting boss just ahead,
    * or straight ahead.
@@ -728,10 +804,9 @@ export function createActors(
       player.swing(NOWHERE);
       return;
     }
-    const middles = [...undefeated(), ...fight.bosses.filter(isFighting)].map(
-      (target) => centreOf(target.hurtBox()),
+    fight.startSwing(
+      aim(player.swingOrigin(), dir(player.facing), swingTargets()),
     );
-    fight.startSwing(aim(player.swingOrigin(), dir(player.facing), middles));
   }
 
   /**
@@ -774,18 +849,23 @@ export function createActors(
   }
 
   /**
-   * Lets the critter walk, talk, meet a wild critter, pick up an item, feed a
-   * boss, act on a puzzle piece, use a wall slot, sleep or swing as the player asks
-   * for, and returns the villager that it starts to talk to.
+   * Lets the critter walk, throw its pot, talk, meet a wild critter, pick up an
+   * item, feed a boss, act on a puzzle piece, use a wall slot, sleep, pet its
+   * companion or swing as the player asks for, and returns the villager that it
+   * starts to talk to.
    */
   function obey(commands: Commands): TapTarget | undefined {
+    const throws = commands.paw && board.throwPot(player.pos, player.facing);
+    if (throws) {
+      flownBefore = 0;
+    }
     const reached = pointerWalk.steer(player, commands, walls, mapArea);
     if (reached?.kind === "enemy") {
       swingAt(reached);
     } else if (reached) {
       return arriveAt(reached);
     }
-    if (!commands.paw) {
+    if (!commands.paw || throws) {
       return undefined;
     }
     const wildId = wildInFront();
@@ -822,6 +902,8 @@ export function createActors(
       onWallSlot?.(slot.objectId);
     } else if (onSleep && bedInReach()) {
       onSleep();
+    } else if (companionToPet()) {
+      fight?.petCompanion();
     } else {
       swing();
     }
@@ -881,6 +963,8 @@ export function createActors(
     player,
     board,
     gateClosed: gates.closed,
+    roomLocked: (roomId) => fight?.roomLocked(roomId) ?? false,
+    setPeaceful: (on) => fight?.setPeaceful(on),
     get tapTargets() {
       return [
         ...villagerTargets,
@@ -892,6 +976,21 @@ export function createActors(
       ];
     },
     potStands: board.potStanding,
+    potsInAir(alpha, headHeight) {
+      const places: WorldPoint[] = [];
+      const put = ({ x, y, z }: WorldPoint, height: number) =>
+        places.push({ x, y: y + height, z });
+      if (board.carriedPot() !== undefined) {
+        put(drawnAt(previous[0], player.pos, alpha), headHeight);
+      }
+      const thrown = board.thrownPot();
+      if (thrown) {
+        const flown = flownBefore + (thrown.flown - flownBefore) * alpha;
+        const { pos, height } = thrown.at(flown);
+        put(onGround(map, pos), height * headHeight);
+      }
+      return places;
+    },
     leftByPot: (objectId) => leftByPot.get(objectId)?.target.id,
     pawTarget,
     update(dtSeconds, commands) {
@@ -900,6 +999,7 @@ export function createActors(
         fight?.enemies.map((enemy) => [enemy, enemy.pos]),
       );
       bossesBefore = new Map(fight?.bosses.map((boss) => [boss, boss.pos]));
+      flownBefore = board.thrownPot()?.flown ?? 0;
       if (fight?.holding) {
         asked = withAsked(commands);
         fight.update(dtSeconds);
@@ -923,6 +1023,7 @@ export function createActors(
         move = heard.move;
       }
       player.update(dtSeconds, move, mapArea);
+      board.flyPot(dtSeconds);
       if (!demoWalk && !naps) {
         pushByWalking(dtSeconds, heard);
       }
@@ -963,6 +1064,7 @@ export function createActors(
           walking: !enemy.pos.sub(before).isZero(),
           phase: enemy.phase(),
           defeated: enemy.defeated(),
+          asleep: enemy.asleep(),
           flash: enemy.flash(),
         };
       });
@@ -1007,6 +1109,9 @@ export function createActors(
             progress: player.swingProgress(),
           }
         : undefined;
+    },
+    get companionHop() {
+      return fight?.companionHop ?? 0;
     },
     get drops() {
       return fight?.drops ?? [];

@@ -1,3 +1,4 @@
+import { lightsTheDark, type Species } from "../critter/species";
 import type { Vec } from "../geom/geom";
 import type { Board } from "./board";
 import { cellsRect } from "./collision";
@@ -19,8 +20,14 @@ const MUSHROOM_RADIUS = 2.5;
 /** How far the light over a boss reaches, in tiles. */
 const BOSS_RADIUS = 5;
 
+/** How far the light of a companion that lights the dark reaches, in tiles. */
+const COMPANION_RADIUS = 2.5;
+
 /** The name of the colour of the light over a boss. */
 export const BOSS_LIGHT = "boss";
+
+/** The name of the colour of the light of a companion. */
+export const COMPANION_LIGHT = "companion";
 
 /** Something on a dark map that gives light. */
 export interface LightSource {
@@ -30,7 +37,8 @@ export interface LightSource {
   readonly radius: number;
   /**
    * The name of its colour: "lantern" for the light the critter carries,
-   * BOSS_LIGHT for the one over a boss, or the colour of a mushroom, such as "red".
+   * BOSS_LIGHT for the one over a boss, COMPANION_LIGHT for that of the companion,
+   * or the colour of a mushroom, such as "red".
    */
   readonly color: string;
 }
@@ -43,17 +51,26 @@ export interface LitBoss {
   readonly friend: boolean;
 }
 
+/** The companion as far as its light goes. */
+export interface LitCompanion {
+  /** Where its feet are on the floor plan. */
+  readonly pos: Vec;
+  /** Its species, whose ability says whether it gives light. */
+  readonly species: Pick<Species, "ability">;
+}
+
 /**
  * Everything that gives light on the map: on a dark map the critter, which
  * stands at playerPos, then every boss that fights or is hungry, in the order
- * given, and then every lit mushroom in layer order. A map that is not dark has
- * no light sources.
+ * given, then the companion if it lights the dark, and then every lit mushroom in
+ * layer order. A map that is not dark has no light sources.
  */
 export function lightSources(
   map: Pick<GameMap, "dark" | "puzzles">,
   playerPos: Vec,
   board: Pick<Board, "lit">,
   bosses: readonly LitBoss[] = [],
+  companion?: LitCompanion,
 ): LightSource[] {
   if (!map.dark) {
     return [];
@@ -66,6 +83,15 @@ export function lightSources(
     ...bosses
       .filter(({ friend }) => !friend)
       .map(({ pos }) => ({ pos, radius: BOSS_RADIUS, color: BOSS_LIGHT })),
+    ...(companion && lightsTheDark(companion.species)
+      ? [
+          {
+            pos: companion.pos,
+            radius: COMPANION_RADIUS,
+            color: COMPANION_LIGHT,
+          },
+        ]
+      : []),
     ...mushrooms.map(({ min, max, colour }) => ({
       pos: centreOf(cellsRect(min, max)),
       radius: MUSHROOM_RADIUS,

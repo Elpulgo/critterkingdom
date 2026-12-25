@@ -9,6 +9,7 @@ import { parseEnemies } from "../rules/combat/enemies";
 import { Player } from "../rules/entity/player";
 import { Vec } from "../rules/geom/geom";
 import type { Commands } from "../rules/input/commands";
+import { parseQuest } from "../rules/quest/definition";
 import type { Rng } from "../rules/random";
 import { MemoryStore } from "../rules/save/store";
 import {
@@ -16,11 +17,17 @@ import {
   restoreSession,
   type Session,
 } from "../rules/session/session";
+import {
+  defaultPreferences,
+  storePreferences,
+} from "../rules/settings/preferences";
 import { parseMap } from "../rules/world/tilemap";
 import { standingWalls } from "../rules/world/walls";
 import { createActors } from "./actors";
+import type { CompanionSpot } from "./companion";
 import { createFight } from "./fight";
 import { loadItemCatalog } from "./itemCatalog";
+import { createLiveSettings } from "./liveSettings";
 import { openSaving } from "./save/saving";
 import { type SessionFight, sessionFight } from "./sessionFight";
 import { sessionItems } from "./sessionItems";
@@ -65,7 +72,12 @@ const fightOf = (session: Session, rewards = bossRewards) =>
   });
 
 /** The fox at a spot of a shipped map. */
-async function play(mapName: string, start: Vec, session = newSession()) {
+async function play(
+  mapName: string,
+  start: Vec,
+  session = newSession(),
+  companion?: () => CompanionSpot,
+) {
   const map = parseMap((await loader.loadMap(mapName)).map);
   const fight = fightOf(session);
   // A roll that no drop of a slime hits.
@@ -74,6 +86,7 @@ async function play(mapName: string, start: Vec, session = newSession()) {
     start,
     items: sessionItems(session, mapName),
     fight: fight.needs,
+    companion,
   });
 
   /** Runs one tick in the order of the game loop. */
@@ -112,6 +125,56 @@ it("defeating the three slimes of the meadow moves Slimes in the Berry Patch on 
   expect(quest()).toMatchObject({ step: 0, count: 2 });
   defeatASlime();
   expect(quest()).toMatchObject({ step: 1, status: "active" });
+});
+
+it("a slime that the companion defeats counts for Slimes in the Berry Patch", async () => {
+  const session = newSession();
+  session.startQuest("slimes_in_the_berry_patch");
+  // The fox stands far from the slimes, and the companion right beside one.
+  const { tick } = await play("meadow", new Vec(19.5, 11), session, () => ({
+    id: 1,
+    pos: new Vec(19.5, 3),
+  }));
+  const quest = () =>
+    session.questEntries().find(({ quest: { id } }) => id.startsWith("slimes"));
+
+  for (let ticks = 0; ticks < 180; ticks++) {
+    tick();
+  }
+  expect(quest()).toMatchObject({ step: 0, count: 0 });
+  tick();
+  expect(quest()).toMatchObject({ step: 0, count: 1 });
+});
+
+it("clearing the slime room of the glow cave moves on a quest to clear it", async () => {
+  const sweep = parseQuest({
+    id: "cave_sweep",
+    steps: [
+      { type: "clear", room: "slime_room" },
+      { type: "talk", npc: "baker_badger" },
+    ],
+  });
+  const { session, actors, tick } = await play(
+    "glow_cave",
+    new Vec(8, 9),
+    createSession([sweep], itemCatalog),
+  );
+  session.startQuest("cave_sweep");
+  const slimes = () =>
+    actors.tapTargets.filter(({ id }) => id === "sulky_slime");
+
+  for (const left of [1, 0]) {
+    expect(session.questStep("cave_sweep")).toBe(0);
+    const [target] = slimes();
+    tick({ pointer: { point: target.pos, target } });
+    expect(actors.roomLocked("slime_room")).toBe(true);
+    for (let ticks = 0; ticks < 20 / TICK && slimes().length > left; ticks++) {
+      tick();
+    }
+  }
+
+  expect(session.questStep("cave_sweep")).toBe(1);
+  expect(actors.roomLocked("slime_room")).toBe(false);
 });
 
 it("a Big Petal makes room for a new, empty petal on the tick it is picked up, and the next game starts with it full", async () => {
@@ -317,4 +380,39 @@ it("a map entered after the player picks Little Explorer leaves out the enemies 
   saving.usePreset("little-explorer");
 
   expect(beasts()).toBe(0);
+});
+
+it("the player's choice of Peaceful mode holds from the start of the game, at once when it changes, and on later maps", async () => {
+  const map = parseMap((await loader.loadMap("testroom")).map);
+  const store = new MemoryStore();
+  storePreferences(store, { ...defaultPreferences, peaceful: true });
+  const liveSettings = createLiveSettings({ store });
+  const fight = sessionFight(newSession(), {
+    definitions,
+    bossRewards,
+    preset: "explorer",
+    get peaceful() {
+      return liveSettings.current().peaceful;
+    },
+    // The settings screen is open all the time.
+    paused: () => true,
+  });
+  const enterMap = () =>
+    createActors(map, () => 0.9, {
+      start: new Vec(8, 9.5),
+      fight: fight.needs,
+    });
+  const asleep = (actors: ReturnType<typeof enterMap>) =>
+    actors.enemyStates(1).map((enemy) => enemy.asleep);
+  const actors = enterMap();
+  expect(asleep(actors)).toEqual([true, true, true]);
+  liveSettings.attach(actors);
+
+  liveSettings.change({ ...liveSettings.current(), peaceful: false });
+  expect(asleep(actors)).toEqual([false, false, false]);
+  expect(asleep(enterMap())).toEqual([false, false, false]);
+
+  liveSettings.change({ ...liveSettings.current(), peaceful: true });
+  expect(asleep(actors)).toEqual([true, true, true]);
+  expect(asleep(enterMap())).toEqual([true, true, true]);
 });

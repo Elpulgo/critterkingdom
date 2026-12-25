@@ -1,14 +1,17 @@
 import { readFileSync } from "node:fs";
 import {
   Box3,
+  type BufferGeometry,
   Color,
   DirectionalLight,
   Fog,
+  Frustum,
   HemisphereLight,
   InstancedMesh,
   Light,
   Matrix4,
   Mesh,
+  type MeshLambertMaterial,
   type Object3D,
   PointLight,
   type Scene,
@@ -120,6 +123,22 @@ it.each([
 });
 
 it.each([
+  { name: "village", ground: "path", color: 0xe4a672 },
+  { name: "glow_cave", ground: "path", color: 0x5a6988 },
+  { name: "shell_grotto", ground: "path", color: 0xc28569 },
+  { name: "tree_roots", ground: "path", color: 0xb86f50 },
+  { name: "pebble_beach", ground: "sand", color: 0xe8b796 },
+])("draws the $ground of the $name in the colour of its biome", (row) => {
+  const { scene } = createMapScene(readShippedMap(row.name));
+
+  const ground = scene.getObjectByName(row.ground) as Mesh<
+    BufferGeometry,
+    MeshLambertMaterial
+  >;
+  expect(ground.material.color).toEqual(new Color(row.color));
+});
+
+it.each([
   { name: "village", props: 217 },
   { name: "woods", props: 246 },
 ])("draws all of the $name within the draw call budget", ({ name, props }) => {
@@ -222,6 +241,59 @@ it("shows every pot on its cell until it is lifted, and again once it stands aga
     [25.5, 0, 6.5],
     [27.5, 0, 8.5],
   ]);
+});
+
+it("shows the carried and the thrown pot where they are, without a shadow that would stay behind", () => {
+  const { scene, showPotsInAir } = createMapScene(
+    readShippedMap("puzzle_test"),
+  );
+  const [mesh] = all<InstancedMesh>(scene, InstancedMesh).filter(
+    ({ name }) => name === "pot_in_air",
+  );
+  expect(mesh.visible).toBe(false);
+
+  showPotsInAir([
+    { x: 20.5, y: 1.25, z: 4 },
+    { x: 22, y: 0.5, z: 4 },
+  ]);
+
+  expect(mesh).toMatchObject({ visible: true, castShadow: false, count: 2 });
+  const places = [0, 1].map((index) => {
+    const matrix = new Matrix4();
+    mesh.getMatrixAt(index, matrix);
+    return new Vector3().setFromMatrixPosition(matrix).toArray();
+  });
+  expect(places).toEqual([
+    [20.5, 1.25, 4],
+    [22, 0.5, 4],
+  ]);
+
+  showPotsInAir([]);
+
+  expect(mesh.visible).toBe(false);
+});
+
+it("wakes the Big Tree up while the village is on the screen, once The Sleepy Tree is done", () => {
+  const { scene, setQuestProps } = createMapScene(readShippedMap("village"));
+  // The sun's shadows reach the whole map, so its camera has every tree in view.
+  const [{ shadow }] = all(scene, DirectionalLight);
+  const { projectionMatrix, matrixWorldInverse } = shadow.camera;
+  const view = new Frustum().setFromProjectionMatrix(
+    projectionMatrix.clone().multiply(matrixWorldInverse),
+  );
+  // As three.js picks what it draws in a frame.
+  const drawn = () =>
+    all<InstancedMesh>(scene, InstancedMesh)
+      .filter((mesh) => mesh.name.startsWith("big_tree"))
+      .filter((mesh) => mesh.count > 0 && view.intersectsObject(mesh))
+      .map(({ name, count }) => [name, count]);
+  // The first frame, which three.js also measures the hidden model in.
+  all(scene, InstancedMesh).forEach((mesh) => view.intersectsObject(mesh));
+  expect(drawn()).toEqual([["big_tree", 1]]);
+
+  setQuestProps((quest) => quest === "sleepy_tree");
+
+  expect(drawn()).toEqual([["big_tree_awake", 1]]);
 });
 
 it.each([
@@ -336,17 +408,80 @@ it.each(["village", "woods"])(
   },
 );
 
-it.each([
-  { place: "house", name: "house" },
-  { place: "dark cave", name: "glow_cave" },
-])("looks the same in the $place by day and by night", ({ name }) => {
-  const { scene, setTimeOfDay } = createMapScene(readShippedMap(name));
+it("turns the house dark within 0.4 seconds of a sleep, and light again after the next", () => {
+  const { scene, fadeToTimeOfDay, updateFade } = createMapScene(
+    readShippedMap("house"),
+  );
   const day = readLook(scene);
 
-  setTimeOfDay("night");
+  fadeToTimeOfDay("night");
+  updateFade(0.4);
+
+  const night = readLook(scene);
+  // By day the sun has a strength of 1.9 and the soft light one of 1.7.
+  expect(night.sun.intensity).toBeCloseTo(1.33, 9);
+  expect(night.ambient.intensity).toBeCloseTo(1.36, 9);
+  expect(lightness(night.sky)).toBeLessThan(lightness(day.sky));
+  expect(lightness(night.fog.color)).toBeLessThan(lightness(day.fog.color));
+
+  fadeToTimeOfDay("day");
+  updateFade(0.4);
 
   expect(readLook(scene)).toEqual(day);
 });
+
+it("fades from day to night in 0.4 seconds, and back from the middle without a jump", () => {
+  const { scene, setTimeOfDay, fadeToTimeOfDay, updateFade } =
+    createMapScene(meadow());
+  const day = readLook(scene);
+  setTimeOfDay("night");
+  const night = readLook(scene);
+  setTimeOfDay("day");
+  const run = (ticks: number) => {
+    for (let i = 0; i < ticks; i++) {
+      updateFade(1 / 60);
+    }
+  };
+
+  fadeToTimeOfDay("night");
+  expect(readLook(scene)).toEqual(day);
+  run(12);
+  const halfway = readLook(scene);
+  expect(halfway.sun.intensity).toBeCloseTo(1.7, 9);
+  expect(halfway.ambient.intensity).toBeCloseTo(1.35, 9);
+  for (const shade of [
+    (look: typeof day) => look.sun.color,
+    (look: typeof day) => look.ambient.skyColor,
+    (look: typeof day) => look.ambient.groundColor,
+    (look: typeof day) => look.fog.color,
+    (look: typeof day) => look.sky,
+  ]) {
+    expect(lightness(shade(halfway))).toBeLessThan(lightness(shade(day)));
+    expect(lightness(shade(halfway))).toBeGreaterThan(lightness(shade(night)));
+  }
+
+  fadeToTimeOfDay("day");
+  run(1);
+  expect(readLook(scene).sun.intensity).toBeCloseTo(1.7, 2);
+  run(23);
+  expect(readLook(scene)).toEqual(day);
+
+  fadeToTimeOfDay("night");
+  run(24);
+  expect(readLook(scene)).toEqual(night);
+});
+
+it.each([{ place: "dark cave", name: "glow_cave" }])(
+  "looks the same in the $place by day and by night",
+  ({ name }) => {
+    const { scene, setTimeOfDay } = createMapScene(readShippedMap(name));
+    const day = readLook(scene);
+
+    setTimeOfDay("night");
+
+    expect(readLook(scene)).toEqual(day);
+  },
+);
 
 describe("a dark map", () => {
   /** Lit things on the map, one more than there are lights for. */

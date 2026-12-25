@@ -71,6 +71,12 @@ it.each(enemyIds)(
   },
 );
 
+it("shuts the eyes of a sleeping enemy", () => {
+  expect(enemyLook("sulky_slime", "idle", false, 0, 0, true).face).toBe(
+    "closed",
+  );
+});
+
 /** Every stage of each boss: what it winds up to move with, and when it can be hit. */
 const BOSSES = [
   {

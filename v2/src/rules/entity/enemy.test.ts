@@ -181,6 +181,43 @@ describe("an enemy that is hit", () => {
   });
 });
 
+describe("an enemy that sleeps", () => {
+  it("can be hit, also when it is a pinecone that fell asleep in its roll", () => {
+    const enemy = enemyAt(pinecone, 6.25, 6.25);
+    for (const at of [0, 0.6, 0.7]) {
+      now = at;
+      enemy.update(new Vec(8.75, 6.25), FIELD);
+    }
+    expect(enemy.phase()).toBe("attack");
+    expect(enemy.hit(1)).toBe(false);
+
+    enemy.sleep();
+
+    expect(enemy.hit(1)).toBe(true);
+    expect(enemy.hp).toBe(1);
+  });
+
+  it("does not finish its hop when it wakes, but winds up anew", () => {
+    const enemy = enemyAt(slime, 6.25, 6.25);
+    const critter = new Vec(4.375, 6.25);
+    for (const at of [0, 0.6, 0.7]) {
+      now = at;
+      enemy.update(critter, FIELD);
+    }
+    expect(enemy.hazards()).toHaveLength(1);
+
+    enemy.sleep();
+    expect(enemy.hazards()).toEqual([]);
+    enemy.wake();
+    now = 0.8;
+    enemy.update(critter, FIELD);
+
+    expect(enemy.phase()).toBe("telegraph");
+    expect(enemy.hazards()).toEqual([]);
+    expect(enemy.pos).toEqual(near(6.0625, 6.25));
+  });
+});
+
 describe("a defeated enemy", () => {
   it("stops hurting, runs away from the critter for one second and is gone", () => {
     const enemy = enemyAt(slime, 6.25, 6.25);

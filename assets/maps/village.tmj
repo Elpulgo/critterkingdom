@@ -10,7 +10,7 @@
  "tilewidth": 128,
  "tileheight": 128,
  "nextlayerid": 7,
- "nextobjectid": 162,
+ "nextobjectid": 167,
  "properties": [
   {
    "name": "biome",
@@ -6846,6 +6846,91 @@
      "width": 128,
      "height": 128,
      "visible": true
+    },
+    {
+     "id": 162,
+     "name": "bank",
+     "type": "height_area",
+     "x": 0,
+     "y": 0,
+     "width": 5120,
+     "height": 128,
+     "visible": true,
+     "properties": [
+      {
+       "name": "height",
+       "type": "float",
+       "value": 0.5
+      }
+     ]
+    },
+    {
+     "id": 163,
+     "name": "bank",
+     "type": "height_area",
+     "x": 0,
+     "y": 3712,
+     "width": 5120,
+     "height": 128,
+     "visible": true,
+     "properties": [
+      {
+       "name": "height",
+       "type": "float",
+       "value": 0.5
+      }
+     ]
+    },
+    {
+     "id": 164,
+     "name": "bank",
+     "type": "height_area",
+     "x": 0,
+     "y": 128,
+     "width": 128,
+     "height": 3584,
+     "visible": true,
+     "properties": [
+      {
+       "name": "height",
+       "type": "float",
+       "value": 0.5
+      }
+     ]
+    },
+    {
+     "id": 165,
+     "name": "bank",
+     "type": "height_area",
+     "x": 4992,
+     "y": 128,
+     "width": 128,
+     "height": 1792,
+     "visible": true,
+     "properties": [
+      {
+       "name": "height",
+       "type": "float",
+       "value": 0.5
+      }
+     ]
+    },
+    {
+     "id": 166,
+     "name": "bank",
+     "type": "height_area",
+     "x": 4992,
+     "y": 2176,
+     "width": 128,
+     "height": 1536,
+     "visible": true,
+     "properties": [
+      {
+       "name": "height",
+       "type": "float",
+       "value": 0.5
+      }
+     ]
     }
    ]
   }

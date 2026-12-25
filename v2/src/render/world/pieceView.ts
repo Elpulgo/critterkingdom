@@ -42,11 +42,11 @@ type PieceMesh = ReturnType<typeof buildPieceMesh>;
 type Refresh = (board: Board, dtSeconds: number) => void;
 
 /**
- * The gates and the puzzle pieces of one map, as they are drawn, except its pots:
- * those belong to MapScene.
+ * The gates, the doors of the rooms and the puzzle pieces of one map, as they are
+ * drawn, except its pots: those belong to MapScene.
  */
 export interface PieceView {
-  /** What to add to the scene: one mesh for each piece and for each gate. */
+  /** What to add to the scene: one mesh for each piece, gate and room door. */
   readonly object: Object3D;
   /**
    * Shows the pieces as the board has them now, and exactly the gates that
@@ -59,13 +59,18 @@ export interface PieceView {
     gateClosed: (objectId: number) => boolean,
     dtSeconds: number,
   ): void;
+  /**
+   * Shows exactly the doors of the rooms that locked is true for, by the room's
+   * id. None show before the first call.
+   */
+  showRoomDoors(locked: (roomId: string) => boolean): void;
   /** Frees what the meshes hold on the GPU. */
   dispose(): void;
 }
 
 /**
- * Builds the pieces and the gates of the map. Until the first update all of them
- * show, where the map has them.
+ * Builds the pieces, the gates and the room doors of the map. Until the first
+ * update all pieces and gates show, where the map has them, but no room door.
  */
 export function createPieceView(map: GameMap): PieceView {
   const object = new Group();
@@ -98,12 +103,30 @@ export function createPieceView(map: GameMap): PieceView {
     return { objectId, mesh };
   });
 
+  const roomDoors = map.rooms.flatMap(({ id: roomId, doors }) =>
+    doors.map((rect) => {
+      const mesh = buildPieceMesh("room_door", {
+        width: rect.max.x - rect.min.x,
+        depth: rect.max.y - rect.min.y,
+      });
+      mesh.position.copy(middleOf(map, rect));
+      mesh.visible = false;
+      object.add(mesh);
+      return { roomId, mesh };
+    }),
+  );
+
   return {
     object,
     update(board, gateClosed, dtSeconds) {
       pieces.forEach((refresh) => refresh(board, dtSeconds));
       for (const { objectId, mesh } of gates) {
         mesh.visible = gateClosed(objectId);
+      }
+    },
+    showRoomDoors(locked) {
+      for (const { roomId, mesh } of roomDoors) {
+        mesh.visible = locked(roomId);
       }
     },
     dispose() {

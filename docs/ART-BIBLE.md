@@ -7,9 +7,10 @@ to Inkscape while you work.
 
 **2D or 3D?** The 2D art is all the art of v1, and in [v2](../v2/README.md) the
 UI, the items, the portraits, the stickers, the emotes and the effects. The 3D
-models of v2, which are its characters, hats, props, puzzle pieces and gates, have
-their own section, [3D art for v2](#3d-art-for-v2), which also says which of the
-other rules hold for them. Everything outside that section is written for 2D art.
+models of v2, which are its characters, hats, props, puzzle pieces, gates and room
+doors, have their own section, [3D art for v2](#3d-art-for-v2), which also says
+which of the other rules hold for them. Everything outside that section is
+written for 2D art.
 
 ## Mood
 
@@ -283,13 +284,13 @@ things from [Contrast](#contrast) do that:
 | Wild critter or enemy | 800 | Wild critter: `raccoon`, 799. Enemy: `thistle_beast`, 762 |
 | Boss | 2 500 | `cranky_crab`, 2 208 |
 | Hat, on top of what its wearer has | 150 | `leaf_crown`, 148 |
-| Prop | 500 | `big_tree`, 348 |
+| Prop | 500 | `big_tree_awake`, 488 |
 | Puzzle piece or closed gate | 500 | `bramble`, 364 |
 
 The numbers of the characters include their ground shadow. The budgets of the characters
 and the hats are also in [`budgets.ts`](../v2/src/render/models/budgets.ts): change both
-together. `npm test` in `v2/` checks every character, hat, puzzle piece and closed gate
-against its budget. Nothing checks the props yet.
+together. `npm test` in `v2/` checks every character, hat, prop, puzzle piece and closed
+gate against its budget.
 
 The budgets are starting values. A human has checked on the tablet that the game holds
 60 FPS with the fox and the villagers as 3D models. The game now also shows the
@@ -344,7 +345,9 @@ that has `flatShading` on.
 
 **Motions.** A playable critter moves by its rig in `assets/data/rigs/`, the same one that
 moves its drawing in v1, so it needs a bone for each part that the rig names. All rigs have
-idle, with a blink, and walk. So far only the fox's rig also has swing, hurt and nap. The
+idle, with a blink, and walk. Only the fox's rig also has swing, hurt and nap, so the
+other playable critters have those under `actions` in their description:
+`CRITTER_ACTIONS` of `critter.ts`, which moves them as the fox's rig moves the fox. The
 other characters have no rig, and have their idle and walk under `motions` in their
 description. A motion that names the head and an ear turns only the head, because the ear
 hangs on it.

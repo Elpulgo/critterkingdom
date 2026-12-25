@@ -34,12 +34,14 @@ export class Enemy {
   readonly def: EnemyDef;
 
   private readonly clock: Clock;
-  private readonly behaviour: Behaviour;
+  private behaviour: Behaviour;
   private readonly onDefeat: (enemyId: string) => void;
 
   private hpLeft: number;
   /** What the enemy did in the last update. */
   private action: Action = rest("idle");
+  /** Whether it was put to sleep and not woken since. */
+  private sleeping = false;
   /** When the last hit took hit points; undefined before the first. */
   private lastHit?: number;
   /** When the run-off ends; undefined until the enemy is defeated. */
@@ -96,6 +98,32 @@ export class Enemy {
     return this.goneAt !== undefined;
   }
 
+  /** Whether the enemy sleeps; a defeated one never does. */
+  asleep(): boolean {
+    return this.sleeping && !this.defeated();
+  }
+
+  /**
+   * Puts the enemy to sleep, also in the middle of an attack: until it wakes it
+   * neither moves nor attacks nor hurts anybody, but it can still be hit. A
+   * defeated enemy runs off all the same.
+   */
+  sleep(): void {
+    this.sleeping = true;
+    this.action = rest("idle");
+  }
+
+  /**
+   * Wakes a sleeping enemy, which has to notice the critter and wind up anew
+   * before it can hurt anybody. Does nothing to an enemy that is not asleep.
+   */
+  wake(): void {
+    if (this.asleep()) {
+      this.sleeping = false;
+      this.behaviour = newBehaviour(this.def, this.clock);
+    }
+  }
+
   /** Whether a defeated enemy has run off and should leave the map. */
   gone(): boolean {
     return this.goneAt !== undefined && reached(this.clock(), this.goneAt);
@@ -116,13 +144,14 @@ export class Enemy {
    * Takes damage off the hit points; losing the last one defeats the enemy.
    * Does nothing and returns false when damage is not positive, the enemy is
    * defeated already, or its behaviour cannot be hit in the phase of the last
-   * update, such as a rolling pinecone that is not dizzy.
+   * update, such as a rolling pinecone that is not dizzy. A sleeping enemy can
+   * always be hit.
    */
   hit(damage: number): boolean {
     if (
       damage <= 0 ||
       this.defeated() ||
-      this.behaviour.vulnerable?.(this.phase()) === false
+      (!this.sleeping && this.behaviour.vulnerable?.(this.phase()) === false)
     ) {
       return false;
     }
@@ -140,15 +169,19 @@ export class Enemy {
 
   /**
    * Moves the enemy on to the clock's time, with the critter's feet at target:
-   * a live enemy does what its behaviour says, a defeated one runs off. The
-   * move slides along the walls and the feet never leave area. A behaviour
-   * whose attack ends at a wall is told when either cuts its move short.
+   * a live enemy does what its behaviour says, a sleeping one nothing, and a
+   * defeated one runs off. The move slides along the walls and the feet never
+   * leave area. A behaviour whose attack ends at a wall is told when either cuts
+   * its move short.
    */
   update(target: Vec, area: Rect): void {
     if (this.goneAt !== undefined) {
       const run = this.runOff(target, this.goneAt);
       this.facing = toward(this.facing, run);
       this.move(run, area);
+      return;
+    }
+    if (this.sleeping) {
       return;
     }
     const before = this.phase();

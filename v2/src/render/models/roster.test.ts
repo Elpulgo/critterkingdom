@@ -178,6 +178,60 @@ it.each(playableIds)(
   },
 );
 
+it.each(playableIds)("moves %s for a swing, a hit and a nap", (id) => {
+  const model = createPlayable(id);
+  const { mesh, update } = model;
+  /** Where the vertices of its body and its head are during an action. */
+  const poseDuring = (action?: CharacterState["action"]) => {
+    update({ ...standing, action });
+    mesh.updateMatrixWorld(true);
+    return ["body", "head"].map((name) => {
+      const bone = mesh.skeleton.bones.findIndex((each) => each.name === name);
+      const { skinIndex } = mesh.geometry.attributes;
+      return Array.from({ length: skinIndex.count }, (_, vertex) => vertex)
+        .filter((vertex) => skinIndex.getX(vertex) === bone)
+        .map((vertex) => mesh.getVertexPosition(vertex, new Vector3()));
+    });
+  };
+  const idle = poseDuring();
+
+  // Halfway a swing, halfway the squash of a hit, and anywhere in a nap.
+  for (const action of [
+    { name: "swing", seconds: 0.125 },
+    { name: "hurt", seconds: 0.1 },
+    { name: "nap", seconds: 1 },
+  ] as const) {
+    poseDuring(action).forEach((part, i) => {
+      const moved = part.map((at, vertex) => at.distanceTo(idle[i][vertex]));
+      // More than a world pixel, 1/16 of a unit, so that a child can see it.
+      expect(Math.max(...moved), action.name).toBeGreaterThan(1 / 16);
+    });
+  }
+
+  // At the start of a hit it is white, too.
+  poseDuring({ name: "hurt", seconds: 0.05 });
+  expect(mesh.material.emissive.getHex()).toBe(PALETTE.white);
+
+  expect(poseDuring()).toEqual(idle);
+});
+
+it("keeps the lower layer of the dancer's tutu below the upper one in a nap", () => {
+  const dancer = createPlayable("doll_dancer");
+  dancer.update({ ...standing, action: { name: "nap", seconds: 1 } });
+
+  // The upper layer is at 0.47 and the lower one at 0.41. A nap takes 30 % off
+  // their heights above the 0.06 that her body is squashed about.
+  const { mesh } = dancer;
+  mesh.updateMatrixWorld(true);
+  const bone = mesh.skeleton.bones.findIndex(({ name }) => name === "tail");
+  const { skinIndex } = mesh.geometry.attributes;
+  const lower = Array.from({ length: skinIndex.count }, (_, vertex) => vertex)
+    .filter((vertex) => skinIndex.getX(vertex) === bone)
+    .map((vertex) => mesh.getVertexPosition(vertex, new Vector3()).y);
+  const middle = (Math.min(...lower) + Math.max(...lower)) / 2;
+  expect(middle).toBeCloseTo(0.06 + 0.35 * 0.7, 6);
+});
+
 it.each(playableIds)("gives %s other colours in a grey coat", (id) => {
   const first = colorsOf(createPlayable(id));
 

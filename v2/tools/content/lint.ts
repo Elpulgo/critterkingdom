@@ -2,20 +2,16 @@ import { ROSTER } from "../../src/render/models/roster.ts";
 import type { BossReward } from "../../src/rules/combat/bosses.ts";
 import type { Drop } from "../../src/rules/combat/drops.ts";
 import type { EnemyDef } from "../../src/rules/combat/enemies.ts";
+import { WEAPONS } from "../../src/rules/combat/weapons.ts";
 import type { Species } from "../../src/rules/critter/species.ts";
 import type { Dialogue } from "../../src/rules/dialogue/dialogue.ts";
+import { BOSS_KINDS, bossFeetBox } from "../../src/rules/entity/boss.ts";
+import type { Vec } from "../../src/rules/geom/geom.ts";
 import type { Lang } from "../../src/rules/i18n/i18n.ts";
 import type { Quest, Step } from "../../src/rules/quest/definition.ts";
+import { type CellRange, cellRange } from "../../src/rules/world/collision.ts";
+import type { GameMap } from "../../src/rules/world/tilemap.ts";
 import type { Content } from "./readContent.ts";
-
-// Two rules of v1's lint (internal/content/lint_test.go) are not here:
-//
-// - a boss id in bosses.json is a registered boss
-// - a reward weapon in bosses.json is a known weapon
-//
-// They check against lists in v1's code (world.bossKinds and
-// combat.weaponDamage) that v2 does not have yet. v1's lint keeps checking the
-// shared files; port each rule together with its list.
 
 /** The languages every text must have. */
 const LANGS: readonly Lang[] = ["sv", "en"];
@@ -62,6 +58,10 @@ export function lint(content: Content): string[] {
   }
   for (const [name, { file, value }] of content.maps) {
     lintMap(content, name, value, reportFor(file));
+  }
+  for (const [name, { file, value }] of content.gameMaps) {
+    lintWarps(content, name, value, reportFor(file));
+    lintGround(name, value, reportFor(file));
   }
   for (const id of content.villagers) {
     lintArtFolder(content, id, reportFor(`sprites/npcs/${id}`));
@@ -206,8 +206,16 @@ function lintBossReward(
   reward: BossReward,
   report: Report,
 ): void {
+  const where = `boss ${id}`;
+  if (!BOSS_KINDS.has(id)) {
+    report(`${where}: is not a boss of the game`);
+  }
   for (const item of reward.items) {
-    checkItem(content, `boss ${id}`, "reward item", item, report);
+    checkItem(content, where, "reward item", item, report);
+  }
+  const weapons: readonly string[] = WEAPONS;
+  if (reward.weapon && !weapons.includes(reward.weapon)) {
+    report(`${where}: weapon "${reward.weapon}" is not a known weapon`);
   }
 }
 
@@ -229,6 +237,79 @@ function lintMap(
       report(`map ${name}: npc "${id}" has no model`);
     }
   }
+}
+
+/** Checks that every warp leads to a map and a spawn that exist. */
+function lintWarps(
+  content: Content,
+  name: string,
+  map: GameMap,
+  report: Report,
+): void {
+  for (const { targetMap, targetSpawn } of map.warps) {
+    const where = `map ${name}: warp to ${targetMap}/${targetSpawn}`;
+    const target = content.gameMaps.get(targetMap)?.value;
+    if (!target) {
+      report(`${where}: there is no map "${targetMap}"`);
+    } else if (!target.spawn(targetSpawn)) {
+      report(`${where}: the map has no spawn "${targetSpawn}"`);
+    }
+  }
+}
+
+/**
+ * Checks that whoever starts on the map stands on open ground: a spawn, a
+ * villager and an enemy with the point under its feet, and a boss, which is
+ * wider than a cell, with all of the box it collides with.
+ */
+function lintGround(name: string, map: GameMap, report: Report): void {
+  const check = (who: string, cells: CellRange) => {
+    const cell = firstClosedCell(map, cells);
+    if (cell) {
+      report(
+        `map ${name}: ${who} stands on cell ${cell}, which is solid or outside the map`,
+      );
+    }
+  };
+  for (const spawn of map.spawns) {
+    check(`spawn "${spawn.name}"`, cellUnder(spawn.pos));
+  }
+  for (const { id, pos } of map.npcs) {
+    check(`npc "${id}"`, cellUnder(pos));
+  }
+  for (const { objectId, enemyId, pos } of map.enemies) {
+    check(`enemy "${enemyId}" (object ${objectId})`, cellUnder(pos));
+  }
+  for (const { objectId, bossId, pos } of map.bosses) {
+    // src/app/stage.test.ts checks that every boss on a map has a kind.
+    const kind = BOSS_KINDS.get(bossId);
+    if (kind) {
+      const cells = cellRange(bossFeetBox(kind, pos));
+      check(`boss "${bossId}" (object ${objectId})`, cells);
+    }
+  }
+}
+
+/** The one cell that holds pos. */
+function cellUnder(pos: Vec): CellRange {
+  const col = Math.floor(pos.x);
+  const row = Math.floor(pos.y);
+  return { minCol: col, minRow: row, maxCol: col, maxRow: row };
+}
+
+/** The first of the cells that nobody can stand on, as "col,row". */
+function firstClosedCell(
+  { collision }: GameMap,
+  { minCol, minRow, maxCol, maxRow }: CellRange,
+): string | undefined {
+  for (let row = minRow; row <= maxRow; row++) {
+    for (let col = minCol; col <= maxCol; col++) {
+      if (!collision.open(col, row)) {
+        return `${col},${row}`;
+      }
+    }
+  }
+  return undefined;
 }
 
 /** Checks a villager with art; lintMap already checks one that a map places. */

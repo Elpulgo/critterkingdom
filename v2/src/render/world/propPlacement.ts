@@ -3,11 +3,13 @@ import { centreOf } from "../../rules/world/markerObject";
 import type { Prop } from "../../rules/world/props";
 import { toWorld, type WorldPoint } from "../../rules/world/space";
 import type { GameMap } from "../../rules/world/tilemap";
+import { cellsOf, tileHouses, tileType } from "./houseTiles";
 
 /** The models that a prop can be shown with. */
 export const PROP_MODELS = [
   "tree",
   "big_tree",
+  "big_tree_awake",
   "bush",
   "rock",
   "fence",
@@ -15,6 +17,12 @@ export const PROP_MODELS = [
   "tuft",
   "flower",
   "pot",
+  "bed",
+  "table",
+  "shelf",
+  "rug",
+  "sign",
+  "sunflower",
 ] as const;
 
 export type PropModel = (typeof PROP_MODELS)[number];
@@ -31,6 +39,8 @@ export interface PropPlacement {
    * model has a base of 1 by 1, so its x and z are the width and depth to cover.
    */
   readonly scale: WorldPoint;
+  /** The quest that changes the model once it is done; undefined for none. */
+  readonly quest?: string;
 }
 
 /** Where a pot of the map stands until it is lifted. */
@@ -46,9 +56,13 @@ export interface PlacedProps {
   readonly unknown: readonly string[];
 }
 
+/** Tells whether the quest with this id is done. */
+export type QuestDone = (quest: string) => boolean;
+
 /** The model for each kind of prop, and for each picture of a quest_prop. */
 const MODEL_BY_NAME: readonly (readonly [RegExp, PropModel])[] = [
   [/^tree(_small)?$/, "tree"],
+  [/^big_tree_awake$/, "big_tree_awake"],
   [/^big_tree/, "big_tree"],
   [/^(bush$|berry_bush_)/, "bush"],
   [/^rock(_small)?$/, "rock"],
@@ -56,6 +70,11 @@ const MODEL_BY_NAME: readonly (readonly [RegExp, PropModel])[] = [
   [/^house$/, "house"],
   [/^tuft$/, "tuft"],
   [/^flower$/, "flower"],
+  [/^bed$/, "bed"],
+  [/^table$/, "table"],
+  [/^shelf$/, "shelf"],
+  [/^rug$/, "rug"],
+  [/^sign$/, "sign"],
 ];
 
 /** The types of decor tile that stand up from the ground, as a model. */
@@ -63,24 +82,36 @@ const DECOR_MODELS: ReadonlyMap<string, PropModel> = new Map([
   ["tree", "tree"],
   ["tuft", "tuft"],
   ["flower", "flower"],
+  ["rock", "rock"],
 ]);
 
 /**
- * The types of ground tile that a house is drawn with, seen from above. Rooms
- * and caves have walls and doors of the same types, but only a house has a roof.
+ * Where every prop of a map stands, those that the map draws with tiles too. A
+ * quest_prop has the model of its sprite_after once its quest is done, and that
+ * of its sprite_before until then. When either has no model, unknown names it,
+ * whichever is shown now.
  */
-const HOUSE_TILES: ReadonlySet<string> = new Set(["roof", "wall", "door"]);
-
-/** Where every prop of a map stands, those that the map draws with tiles too. */
-export function placeProps(map: GameMap): PlacedProps {
+export function placeProps(
+  map: GameMap,
+  done: QuestDone = () => false,
+): PlacedProps {
   const placements: PropPlacement[] = [];
   const unknown = new Set<string>();
   for (const prop of map.props) {
-    const model = modelOf(prop);
+    const { rect, scale, rotation, quest, spriteBefore, spriteAfter } = prop;
+    const changed = quest !== "" && done(quest);
+    const model = modelOf(prop, changed ? spriteAfter : spriteBefore);
     if (model) {
-      placements.push(place(map, model, prop.rect, prop.scale, prop.rotation));
-    } else {
-      unknown.add(prop.model || prop.spriteBefore || prop.kind);
+      placements.push({
+        ...place(map, model, rect, scale, rotation),
+        ...(quest && { quest }),
+      });
+    }
+    if (!modelOf(prop, spriteBefore)) {
+      unknown.add(prop.model || spriteBefore || prop.kind);
+    }
+    if (spriteAfter && !modelOf(prop, spriteAfter)) {
+      unknown.add(prop.model || spriteAfter);
     }
   }
   placements.push(...placeDecor(map), ...placeTileHouses(map));
@@ -97,11 +128,29 @@ export function placePots(map: GameMap): PotPlacement[] {
     });
 }
 
-/** The model a prop asks for, else the one for its kind or first picture. */
-function modelOf(prop: Prop): PropModel | undefined {
+/**
+ * Where the sunflower of every checkpoint stands: on the middle of the bottom
+ * edge of its area. It has the height of the cell above that edge, because the
+ * one below it is outside the area.
+ */
+export function placeSunflowers(map: GameMap): PropPlacement[] {
+  return map.checkpoints.map((area) => {
+    const foot = new Vec(centreOf(area).x, area.max.y);
+    const height = map.heightAt(Math.floor(foot.x), Math.ceil(foot.y) - 1);
+    return {
+      model: "sunflower",
+      position: toWorld(foot, height),
+      rotationY: 0,
+      scale: { x: 1, y: 1, z: 1 },
+    };
+  });
+}
+
+/** The model a prop asks for, else the one for its kind or for this picture. */
+function modelOf(prop: Prop, sprite: string): PropModel | undefined {
   return prop.model
     ? PROP_MODELS.find((model) => model === prop.model)
-    : (modelNamed(prop.kind) ?? modelNamed(prop.spriteBefore));
+    : (modelNamed(prop.kind) ?? modelNamed(sprite));
 }
 
 function modelNamed(name: string): PropModel | undefined {
@@ -138,59 +187,15 @@ function placeDecor(map: GameMap): PropPlacement[] {
   });
 }
 
-/**
- * One house for each group of house tiles that touch along a side and have a
- * roof among them. A group without a roof is the walls of a room or a cave.
- */
+/** One house, over the rectangle around its tiles, for each house of tiles. */
 function placeTileHouses(map: GameMap): PropPlacement[] {
-  const houses: PropPlacement[] = [];
-  const seen = new Set<number>();
-  /** Whether a cell is a house tile that no group has yet; it has one now. */
-  const claim = (cell: Vec): boolean => {
-    // The type is "" outside the map, so an index never stands for two cells.
-    const index = cell.y * map.cols + cell.x;
-    if (!HOUSE_TILES.has(tileType(map, "ground", cell)) || seen.has(index)) {
-      return false;
-    }
-    seen.add(index);
-    return true;
-  };
-  for (const start of cellsOf(map)) {
-    if (!claim(start)) {
-      continue;
-    }
-    // The list grows while the loop walks it, until the group is complete.
-    const group = [start];
-    for (const cell of group) {
-      group.push(
-        ...[new Vec(1, 0), new Vec(-1, 0), new Vec(0, 1), new Vec(0, -1)]
-          .map((step) => cell.add(step))
-          .filter(claim),
-      );
-    }
-    if (!group.some((cell) => tileType(map, "ground", cell) === "roof")) {
-      continue;
-    }
-    const cols = group.map(({ x }) => x);
-    const rows = group.map(({ y }) => y);
+  return tileHouses(map).map((cells) => {
+    const cols = cells.map(({ x }) => x);
+    const rows = cells.map(({ y }) => y);
     const first = new Vec(Math.min(...cols), Math.min(...rows));
     const last = new Vec(Math.max(...cols), Math.max(...rows));
-    houses.push(place(map, "house", cellRect(first, last)));
-  }
-  return houses;
-}
-
-/** The column and row of every cell of a map, row by row. */
-function cellsOf(map: GameMap): Vec[] {
-  return Array.from(
-    { length: map.cols * map.rows },
-    (_, index) => new Vec(index % map.cols, Math.floor(index / map.cols)),
-  );
-}
-
-/** The type of a cell's tile; "" when it has none or is outside the map. */
-function tileType(map: GameMap, layer: string, { x, y }: Vec): string {
-  return map.tile(map.tileLayer(layer)?.at(x, y) ?? 0)?.type ?? "";
+    return place(map, "house", cellRect(first, last));
+  });
 }
 
 /** The rectangle from one cell to another, both included. */

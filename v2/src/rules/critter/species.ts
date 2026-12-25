@@ -43,6 +43,14 @@ export interface Species {
 }
 
 /**
+ * Whether a companion of this species lights the dark: it opens the light gates
+ * and gives light on a dark map.
+ */
+export function lightsTheDark({ ability }: Pick<Species, "ability">): boolean {
+  return ability === "light";
+}
+
+/**
  * Reads the species from parsed critters.json: a list of species. Throws,
  * naming the critter, on a missing id, habitat or snack, a duplicate id, an
  * unknown rarity or time of day or a field of the wrong JSON type.

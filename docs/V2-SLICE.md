@@ -2,19 +2,22 @@
 
 The slice is the checkpoint of [v2](../v2/README.md), the rebuild of Critter Kingdom
 in 3D for the browser: the village in 3D, one critter to play, walking, collision, a
-conversation and one quest. Its look and its frame rate on a real tablet decide whether
-the rest of the game is ported.
+conversation and one quest. Its look and its frame rate on a real tablet were to decide
+whether the rest of the game is ported.
 
-**The decision is "go", and it was made before anything here was measured.** The slice
-is built, but it has not been deployed, measured on the tablet or played by children.
-The tables below are still empty for the person who does that. Delete this paragraph
-once they are filled in.
+**The decision is "go", and it was made before anything here was measured.** The rest of
+v1 has been ported since (#145), all but the sound (#143). But v2 has not been deployed,
+measured on the tablet or played by children. The tables below are still empty for the
+person who does that. Delete this paragraph once they are filled in.
 
 ## What is left to do
 
 A human has to do all of this. Issue #132 stays open until every box is ticked, also
 after the code of the slice is merged. The measurements still matter after the "go": they
-show whether v2 keeps to its budgets as the rest of the game is ported.
+show whether v2 keeps to its budgets now that the rest of the game is in it.
+
+This is not the check that lets v2 replace v1. For that, a human plays both games from
+start to end with [the parity checklist](V2-PARITY.md#what-a-human-still-does).
 
 - [ ] Deploy v2 beside v1, as
       [Preview build](../v2/README.md#preview-build) describes
@@ -55,8 +58,8 @@ everything is loaded. Until then a bar under it shows the progress.
 
 **The quest to test is on the meadow because all of it is on that one map.** The village
 has quests too. [Berry Pie, The Missing Hat and Slimes in the Berry Patch][across] can be
-finished by walking to the meadow and back, but the guide arrow does not show the way to
-another map yet. [Scared Little Mouse][mouse] needs the night and a companion. The last
+finished by walking to the meadow and back, and the guide arrow shows the way there and
+back. [Scared Little Mouse][mouse] needs the night and a companion. The last
 one, [The Sleepy Tree][tree], needs all four bosses.
 
 [bridge]: ../v2/README.md#playing-fix-the-bridge
@@ -111,7 +114,8 @@ open first, because v1's service worker ignores `v2/`.
      Neither includes the time you took to press. They
      [mean something else with the title](#the-start-times-with-the-title).
    - `Download`: the size of all files so far, compressed as they were sent, and how many
-     there are. It grows while the maps next to the village load in the background. Stand
+     there are. It grows while the maps next to the village, and the files of all the other
+     maps for the guide arrow, load in the background. Stand
      still until it stops, and write that number down. It does not count what the service
      worker downloads to store the build.
 3. Do steps 1 and 2 three times and write down the middle value of each number.
@@ -130,8 +134,9 @@ open first, because v1's service worker ignores `v2/`.
    ```
 
 v1 downloads the whole game before it starts. v2 starts with only the map you are on, then
-loads the ones next to it, and meanwhile its service worker downloads the whole build,
-which `Download` leaves out. Remember that when you compare the two sizes.
+loads the ones next to it and the bare files of the others, and meanwhile its service
+worker downloads the whole build, which `Download` leaves out. Remember that when you
+compare the two sizes.
 
 #### The start times with the title
 
@@ -167,9 +172,10 @@ so that the download does not disturb the reading. The first check of
 - **The Glow Cave:** open `?map=glow_cave&title=0&preset=little-explorer&debug`. It is dark,
   and has four point lights instead of the sun. Walk through all five rooms: up to the first
   one, right to the room with the block, down through the door there, and right to the last
-  one. The door opens when you push the block two cells to the right, onto the switch. Watch
-  `Frame time` as well as `FPS`, also while the block slides. Measure this in v2 only,
-  because v1 has no link that opens the cave in the browser.
+  one. The door opens when you push the block two cells to the right, onto the switch. The
+  first room above the start and the one below the block lock until you defeat their
+  enemies. Watch `Frame time` as well as `FPS`, also while the block slides. Measure this in
+  v2 only, because v1 has no link that opens the cave in the browser.
 - **v1:** only a debug build shows its frame rate. Run `make serve TAGS=debug` and
   [open it on the tablet](../README.md#playing-on-a-tablet-during-development), with
   `?title=0&preset=explorer` as above. Walk around the same part of the village and talk
@@ -249,8 +255,9 @@ the quest to a child when it is done already, or when two side quests from the v
 still active.
 
 **A child who gets stuck on a quest from the village may not have failed to understand
-it.** Most of those quests [lead to other maps](#the-two-links), and no arrow shows the
-way there. Say so, and open the meadow.
+it.** Most of those quests [lead to other maps](#the-two-links). The arrow shows the way to
+the meadow for Berry Pie and The Missing Hat, but Scared Little Mouse and The Sleepy Tree
+have no arrow at first. Say so, and open the meadow.
 
 **Start each child from nothing.** The game saves the quests, so after one child has
 finished Fix the Bridge it is done for the next one too. Close both games and delete the

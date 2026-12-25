@@ -12,6 +12,7 @@ import {
   type Quest,
   type Step,
 } from "../../src/rules/quest/definition.ts";
+import { parseMap, TILED_TILE_SIZE } from "../../src/rules/world/tilemap.ts";
 import { lint } from "./lint.ts";
 import { type Content, type FromFile, readContent } from "./readContent.ts";
 
@@ -57,6 +58,56 @@ function changeItems(
   const { file } = content.items;
   const json = JSON.parse(readFileSync(join(assetsDir, file), "utf8"));
   content.items = { file, value: parseCatalog(changed(json)) };
+}
+
+/** An object of a map file, as far as these tests change one. */
+interface TiledObject {
+  id: number;
+  x: number;
+  y: number;
+  properties?: { name: string; value: unknown }[];
+}
+
+/**
+ * Replaces a map with one read from a copy of its file in which one object of
+ * the objects layer, which must exist, is changed.
+ */
+function changeObject(
+  map: string,
+  objectId: number,
+  change: (object: TiledObject) => void,
+) {
+  const file = `maps/${map}.tmj`;
+  const json = JSON.parse(readFileSync(join(assetsDir, file), "utf8")) as {
+    layers: { name: string; objects?: TiledObject[] }[];
+  };
+  const object = json.layers
+    .find(({ name }) => name === "objects")
+    ?.objects?.find(({ id }) => id === objectId);
+  if (!object) {
+    throw new Error(`${file} has no object ${objectId} to break`);
+  }
+  change(object);
+  content.gameMaps.set(map, { file, value: parseMap(json) });
+}
+
+/** Puts an object's top left corner on a place, in tiles. */
+function moveTo(x: number, y: number) {
+  return (object: TiledObject) => {
+    object.x = x * TILED_TILE_SIZE;
+    object.y = y * TILED_TILE_SIZE;
+  };
+}
+
+/** Gives a property that the object must have another value. */
+function setProperty(name: string, value: string) {
+  return (object: TiledObject) => {
+    const property = object.properties?.find((other) => other.name === name);
+    if (!property) {
+      throw new Error(`object ${object.id} has no ${name} to break`);
+    }
+    property.value = value;
+  };
 }
 
 function setText(lang: Lang, key: string, text: string) {
@@ -490,8 +541,6 @@ describe("lint of a villager with an art folder that no map places", () => {
 });
 
 describe("lint of a boss reward", () => {
-  // v1's rows for an unregistered boss and an unknown weapon are left out;
-  // lint.ts tells why.
   it("reports a reward item missing from the catalog", () => {
     content.bossRewards.value.set("cranky_crab", {
       items: ["glow_seed", "big_petall"],
@@ -501,6 +550,69 @@ describe("lint of a boss reward", () => {
     expect(lint(content)).toEqual([
       'data/bosses.json: boss cranky_crab: reward item "big_petall" is not in the item catalog',
     ]);
+  });
+});
+
+describe("lint of a boss or a map that does not fit the game", () => {
+  /** Changes what the Grumbling Grub gives, under this boss id. */
+  function setReward(bossId: string, weapon: string) {
+    content.bossRewards.value.set(bossId, { items: ["glow_seed"], weapon });
+  }
+
+  it.each([
+    {
+      name: "a reward for a boss that does not exist",
+      breakRef: () => setReward("grumbling_grubb", ""),
+      want: "data/bosses.json: boss grumbling_grubb: is not a boss of the game",
+    },
+    {
+      name: "an unknown reward weapon",
+      breakRef: () => setReward("grumbling_grub", "sturdy_stik"),
+      want: 'data/bosses.json: boss grumbling_grub: weapon "sturdy_stik" is not a known weapon',
+    },
+    {
+      name: "a warp to a map that does not exist",
+      breakRef: () =>
+        changeObject("village", 150, setProperty("target_map", "hause")),
+      want: 'maps/village.tmj: map village: warp to hause/from_village: there is no map "hause"',
+    },
+    {
+      name: "a warp to a spawn that its map does not have",
+      breakRef: () =>
+        changeObject("village", 150, setProperty("target_spawn", "door")),
+      want: 'maps/village.tmj: map village: warp to house/door: the map has no spawn "door"',
+    },
+    {
+      name: "a spawn inside a house",
+      breakRef: () => changeObject("village", 148, moveTo(8.5, 5.5)),
+      want: 'maps/village.tmj: map village: spawn "from_house" stands on cell 8,5, which is solid or outside the map',
+    },
+    {
+      name: "a spawn outside the map",
+      breakRef: () => changeObject("village", 148, moveTo(-0.5, 5.5)),
+      want: 'maps/village.tmj: map village: spawn "from_house" stands on cell -1,5, which is solid or outside the map',
+    },
+    {
+      // The villager starts in the middle of an area of three by three tiles.
+      name: "a villager inside a house",
+      breakRef: () => changeObject("village", 154, moveTo(7, 4)),
+      want: 'maps/village.tmj: map village: npc "mayor_owl" stands on cell 8,5, which is solid or outside the map',
+    },
+    {
+      name: "an enemy in the border of the map",
+      breakRef: () => changeObject("meadow", 155, moveTo(0.5, 3.5)),
+      want: 'maps/meadow.tmj: map meadow: enemy "sulky_slime" (object 155) stands on cell 0,3, which is solid or outside the map',
+    },
+    {
+      // The Grub reaches 0.75 tiles to each side, from its feet on open ground.
+      name: "a boss that reaches into a wall",
+      breakRef: () => changeObject("grubroom", 2, moveTo(1.5, 3)),
+      want: 'maps/grubroom.tmj: map grubroom: boss "grumbling_grub" (object 2) stands on cell 0,2, which is solid or outside the map',
+    },
+  ])("reports the file with $name", ({ breakRef, want }) => {
+    breakRef();
+
+    expect(lint(content)).toEqual([want]);
   });
 });
 
