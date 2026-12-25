@@ -947,12 +947,12 @@ the shell grotto have one each. This works as in v1:
 A [quest](#quests) step of the type `clear` counts a cleared room, also one that does not
 lock. No quest of the game has such a step.
 
-**The doors are invisible for now.** Nothing shows that they are shut.
+A shut door shows as [planks between two stone posts](#puzzle-pieces-and-gates-on-the-map)
+with a big padlock on top. When it opens it is gone, while v1 leaves an open archway there.
 
 ### What fights do not have yet
 
 - **Help from the companion**. In v1 it nips enemies and cheers a win.
-- **Doors that show**. The doors of [rooms that lock](#rooms-that-lock) are not drawn.
 - **Friends in the save**. A boss that is a friend [fights again](#feeding-a-boss) after
   the game was closed.
 - **Peaceful mode**, in which v1 puts every enemy to sleep. The switch is on the
@@ -1722,9 +1722,9 @@ palette of the [art bible](../docs/ART-BIBLE.md). Its section
 colours, shading, shapes and budgets.
 
 The [ring around a boss](#the-arena-of-a-boss) is part of it too. Characters, items,
-puzzle pieces and gates are not: [`stage.ts`](src/app/stage.ts) adds them to the scene,
-the items as flat sprites and the others as 3D models. See [Characters](#characters),
-[Items](#items-on-the-map) and [Puzzle pieces and
+puzzle pieces, gates and the doors of rooms are not: [`stage.ts`](src/app/stage.ts) adds
+them to the scene, the items as flat sprites and the others as 3D models. See
+[Characters](#characters), [Items](#items-on-the-map) and [Puzzle pieces and
 gates](#puzzle-pieces-and-gates-on-the-map).
 
 ### Ground
@@ -1901,16 +1901,18 @@ text `sticker.<id>` in the string tables. A locked one is called "?".
 
 ### Puzzle pieces and gates on the map
 
-[`pieceView.ts`](src/render/world/pieceView.ts) makes one mesh for every gate and every
-puzzle piece except the pots, with the models of
+[`pieceView.ts`](src/render/world/pieceView.ts) makes one mesh for every gate, every
+door of a room and every puzzle piece except the pots, with the models of
 [`pieceModels.ts`](src/render/world/pieceModels.ts). Each one costs a draw call while it is
 in view, and none casts a shadow. The pots are drawn [with the props](#props).
 
-On every frame `main.ts` brings them up to date with the board and the gates of
-[`actors.ts`](src/app/actors.ts):
+On every frame `main.ts` brings them up to date with the board, the gates and the locked
+rooms of [`actors.ts`](src/app/actors.ts):
 
 - A pushed block slides to its new cell in 0.15 seconds. In the rules it is there at once.
 - An open door, a cut bramble and an open gate are hidden.
+- The doors of a [room that locks](#rooms-that-lock) show only while it is locked. The
+  padlock always faces the camera, whichever way the door stands.
 - A lit mushroom glows in its own colour. A pressed step tile sinks and glows yellow. A
   switch under a block glows pink and grows, so that its rim shows around the block.
 
@@ -1933,7 +1935,7 @@ firefly is no longer the companion, but never on the critter standing in it.
 | [`src/app/actors.ts`](src/app/actors.ts)                             | Lets the critter use the pieces, and runs the board and the gates every tick |
 | [`src/app/sessionPieces.ts`](src/app/sessionPieces.ts)               | Connects the pieces and gates to the session, the items and the companion    |
 | [`src/app/speciesList.ts`](src/app/speciesList.ts)                   | Loads `critters.json`, which says that the firefly gives light               |
-| [`src/render/world/pieceModels.ts`](src/render/world/pieceModels.ts) | Builds the 3D models of the pieces and gates                                 |
+| [`src/render/world/pieceModels.ts`](src/render/world/pieceModels.ts) | Builds the 3D models of the pieces, gates and room doors                     |
 | [`src/render/world/pieceView.ts`](src/render/world/pieceView.ts)     | Draws them as they are now                                                   |
 | [`src/render/world/lightPool.ts`](src/render/world/lightPool.ts)     | The [point lights](#dark-maps) of a dark map                                 |
 
@@ -1943,7 +1945,6 @@ bridge on the real meadow.
 These parts of v1 are left out for now:
 
 - **Pots** cannot be carried or thrown ([Pots](#pots) says more).
-- **The doors of [rooms that lock](#rooms-that-lock)** shut and open, but are not drawn.
 - **Tapping a piece** other than a pot does not walk the critter up to it and use it, as a
   tap on a villager or an item does.
 - The pieces and gates make no sound (#143).
@@ -2160,9 +2161,9 @@ measuring. `npm run size` checks the bundle size. `npm test` checks that the vil
 the woods have at most 100 meshes with the critter and their villagers, each of which is one
 draw call (`DRAW_CALL_BUDGET` in `src/render/world/mapScene.ts`); it does not count the
 wild critters and the companion. It checks the same of the Glow Cave, the puzzle test map,
-the tree roots and the shell grotto with their puzzle pieces too, and of the four maps
-with a [boss](#the-bosses) with the fox, the boss and three things that it threw. It also
-limits [all the PNGs together](#how-the-real-files-are-checked), but it does not see what
+the tree roots, the shell grotto and the bramble thicket with their puzzle pieces and every
+door of their rooms shut, and of the four maps with a [boss](#the-bosses) with the fox, the
+boss and three things that it threw. It also limits [all the PNGs together](#how-the-real-files-are-checked), but it does not see what
 is on the GPU. The rest has to be measured by hand.
 
 **The time to first frame, the download size and the memory have no budget yet.** They
@@ -2175,9 +2176,9 @@ iPad's exact model and iPadOS version.
 three.js does not free GPU memory by itself. So when the critter [travels](#travel),
 `main.ts` calls `dispose()` on the stage that `loadStage` in
 [`src/app/stage.ts`](src/app/stage.ts) made of the map that is left. That frees the map's
-scene, its item sprites, its wall stickers, its puzzle pieces and gates, the model of each
-character, enemy and boss, also those of the wild critters and the companion, the pictures
-around a boss, and the pictures of the [effects](#the-effects-of-a-fight). The model of a
+scene, its item sprites, its wall stickers, its puzzle pieces, gates and room doors, the
+model of each character, enemy and boss, also those of the wild critters and the companion,
+the pictures around a boss, and the pictures of the [effects](#the-effects-of-a-fight). The model of a
 wild critter that disappears before that is freed at once. The stage is freed while the
 picture is covered, before the next map is drawn for the first time. The last stage is
 freed when the page is closed. Whatever else puts something on the GPU for one map has to
@@ -2237,7 +2238,9 @@ and art spike pages have neither.
   room with the block, down through the door there, and right to the last room. The door
   opens when you push the block two cells to the right, onto the switch. The first room
   above the start and the one below the block [lock](#rooms-that-lock) until you defeat
-  their enemies. Write the result down in [`docs/V2-SLICE.md`](../docs/V2-SLICE.md#the-numbers).
+  their enemies: their doors, with a padlock on top, are easy to see from inside the room,
+  and gone when it is cleared. Write the result down in
+  [`docs/V2-SLICE.md`](../docs/V2-SLICE.md#the-numbers).
 - The dark of the Glow Cave and of the shell grotto looks right on the tablet: cosy and
   not scary, with walls, pots and doors that can still be told apart outside the light. The light around the
   critter is soft at its edge and moves along smoothly. The critter itself is well lit

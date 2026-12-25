@@ -136,12 +136,14 @@ it("clearing the slime room of the glow cave moves on a quest to clear it", asyn
     expect(session.questStep("cave_sweep")).toBe(0);
     const [target] = slimes();
     tick({ pointer: { point: target.pos, target } });
+    expect(actors.roomLocked("slime_room")).toBe(true);
     for (let ticks = 0; ticks < 20 / TICK && slimes().length > left; ticks++) {
       tick();
     }
   }
 
   expect(session.questStep("cave_sweep")).toBe(1);
+  expect(actors.roomLocked("slime_room")).toBe(false);
 });
 
 it("a Big Petal makes room for a new, empty petal on the tick it is picked up, and the next game starts with it full", async () => {

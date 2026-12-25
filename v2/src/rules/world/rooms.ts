@@ -186,6 +186,8 @@ export interface RoomLocks<Enemy extends RoomEnemy> {
    * returned. Every other room opens its doors and takes its new enemies.
    */
   startOver(enemies: readonly Enemy[]): Enemy[];
+  /** Whether the doors of the room with this id are shut. */
+  locked(roomId: string): boolean;
   /** Whether pos is inside a room whose doors are shut. */
   lockedAt(pos: Vec): boolean;
 }
@@ -272,6 +274,8 @@ export function createRoomLocks<Enemy extends RoomEnemy>(
       }
       return assign(spawned);
     },
+    locked: (roomId) =>
+      states.some(({ locked, room }) => locked && room.id === roomId),
     lockedAt: (pos) =>
       states.some(({ locked, room }) => locked && room.rect.contains(pos)),
   };

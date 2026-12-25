@@ -34,7 +34,7 @@ export interface Stage {
   readonly map: GameMap;
   /**
    * The world of the map, with the models, the item sprites, the puzzle pieces,
-   * the gates and the stickers on the walls in it.
+   * the gates, the doors of the rooms and the stickers on the walls in it.
    */
   readonly scene: Scene;
   /**
@@ -58,7 +58,10 @@ export interface Stage {
    * because the two count their ids on their own.
    */
   readonly companionModels: WildModels;
-  /** The gates and the puzzle pieces of the map, but not its pots. */
+  /**
+   * The gates, the doors of the rooms and the puzzle pieces of the map, but not
+   * its pots.
+   */
   readonly pieceView: PieceView;
   /** Shows the map by day or by night, as MapScene has it; it starts by day. */
   readonly setTimeOfDay: MapScene["setTimeOfDay"];

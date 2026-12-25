@@ -365,7 +365,7 @@ a 3D world from the types of the tiles and props:
 | `props` | A model for each prop, chosen by its `model` property, else by its kind (the type of its tile or object), else, for a `quest_prop`, by its `sprite_after` once its `quest` is done and its `sprite_before` until then. A prop without a model is left out, and the browser's console names it |
 | `above` | Nothing: the tree models have their own tops |
 | `collision` | Not drawn; it blocks the way as in v1 |
-| `objects` | The villagers, enemies, items, puzzle pieces and gates, and the wild critters of the `spawn_zone`s. A `wall_slot` has the sticker that hangs there, which the raised wall hides for now, and nothing while it is empty. A `boss` stands in a glowing ring on the floor. Room doors and the sunflower of a `checkpoint` are not shown yet |
+| `objects` | The villagers, enemies, items, puzzle pieces and gates, the doors of a room while it is locked, and the wild critters of the `spawn_zone`s. A `wall_slot` has the sticker that hangs there, which the raised wall hides for now, and nothing while it is empty. A `boss` stands in a glowing ring on the floor. The sunflower of a `checkpoint` is not shown yet |
 
 [Props](../v2/README.md#props) in v2's README lists which kinds have a model.
 Every prop of the game's maps has one, and v2's `npm test` fails when one has not.

@@ -25,8 +25,8 @@ import {
 /** The kinds of puzzle piece with a model here. MapScene draws the pots. */
 export type DrawnPiece = Exclude<PieceKind, "pot">;
 
-/** What has a model here: those puzzle pieces, and both closed gates. */
-export type PieceModel = DrawnPiece | `${GateNeeds}_gate`;
+/** What has a model here: those puzzle pieces, both closed gates and a shut door of a room. */
+export type PieceModel = DrawnPiece | `${GateNeeds}_gate` | "room_door";
 
 /** What the model of a piece depends on; each kind uses only what it needs. */
 export interface PieceModelOptions {
@@ -95,6 +95,7 @@ const MODEL_PARTS: Readonly<
     ...dots(order),
   ],
   door: ({ width = 1, depth = 1, key = false }) => door(width, depth, key),
+  room_door: ({ width = 1, depth = 1 }) => roomDoor(width, depth),
   bramble: () => [
     ...[
       { turn: 0.3, radius: 0.38, x: 0, z: 0.12 },
@@ -281,6 +282,72 @@ function keyhole(front: number): Part[] {
     part(
       new PlaneGeometry(0.07, 0.16).translate(0, 0.45, front - 0.005),
       PALETTE.ink,
+    ),
+  ];
+}
+
+/**
+ * Planks between two stone posts, a little higher than a wall, with a padlock on
+ * top. The door stands across the passage, whichever way that runs.
+ */
+function roomDoor(width: number, depth: number): Part[] {
+  const span = Math.max(width, depth);
+  const thickness = Math.min(width, depth);
+  const post = 0.2;
+  const between = span - 2 * post;
+  const planks = middles(between, plankCount(between));
+  const across = [
+    ...[-1, 1].flatMap((side) => {
+      const x = (side * (span - post)) / 2;
+      return [
+        part(box(post, 1.16, thickness).translate(x, 0, 0), PALETTE.coolGrey),
+        // Its inner side stands out over the planks.
+        part(
+          box(post + 0.06, 0.1, thickness).translate(x - side * 0.03, 1.16, 0),
+          PALETTE.paleSlate,
+        ),
+      ];
+    }),
+    ...planks.map((x, index, { length }) =>
+      part(
+        box(
+          between / length,
+          index % 2 === 0 ? 1.12 : 1.07,
+          thickness * 0.6,
+        ).translate(x, 0, 0),
+        index % 2 === 0 ? PALETTE.woodBrown : PALETTE.warmTaupe,
+      ),
+    ),
+    ...[0.15, 0.75].map((y) =>
+      part(
+        box(between, 0.12, thickness * 0.7).translate(0, y, 0),
+        PALETTE.barkBrown,
+      ),
+    ),
+  ];
+  return [
+    ...across.map(({ geometry, color }) =>
+      part(depth > width ? geometry.rotateY(Math.PI / 2) : geometry, color),
+    ),
+    // It leans back to face the camera above, also on a door seen from its end.
+    ...padlock().map(({ geometry, color }) =>
+      part(geometry.rotateX(-0.6).translate(0, 1.08, 0.1), color),
+    ),
+  ];
+}
+
+/** A big brass padlock that stands on the origin and faces the viewer. */
+function padlock(): Part[] {
+  return [
+    part(box(0.46, 0.36, 0.16), PALETTE.marigold),
+    part(
+      new TorusGeometry(0.14, 0.045, 4, 7, Math.PI).translate(0, 0.35, 0),
+      PALETTE.warmOchre,
+    ),
+    part(new CircleGeometry(0.07, 8).translate(0, 0.21, 0.085), PALETTE.cocoa),
+    part(
+      new PlaneGeometry(0.06, 0.14).translate(0, 0.13, 0.085),
+      PALETTE.cocoa,
     ),
   ];
 }

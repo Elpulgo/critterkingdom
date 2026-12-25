@@ -105,6 +105,8 @@ export interface Actors {
   readonly board: Board;
   /** Whether the gate with this object id blocks the way now. */
   gateClosed(objectId: number): boolean;
+  /** Whether the doors of the room with this id are shut now. */
+  roomLocked(roomId: string): boolean;
   /**
    * What a tap can pick: the villagers in the order of the map, wherever they
    * have wandered to, then the wild critters, then the enemies that are not
@@ -883,6 +885,7 @@ export function createActors(
     player,
     board,
     gateClosed: gates.closed,
+    roomLocked: (roomId) => fight?.roomLocked(roomId) ?? false,
     get tapTargets() {
       return [
         ...villagerTargets,

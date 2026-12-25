@@ -138,6 +138,8 @@ export interface Fight {
    * hits nothing.
    */
   startSwing(dir: Vec): boolean;
+  /** Whether the doors of the room with this id are shut. */
+  roomLocked(roomId: string): boolean;
   /**
    * Whether the critter is in a fight, which keeps its petals from regrowing: a
    * boss fights, however far away, it is in a locked room, an undefeated enemy is
@@ -448,6 +450,7 @@ export function createFight(
       }
       return true;
     },
+    roomLocked: rooms.locked,
     fighting,
     update(dtSeconds) {
       effects.update(dtSeconds);

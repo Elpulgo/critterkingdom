@@ -7,9 +7,10 @@ to Inkscape while you work.
 
 **2D or 3D?** The 2D art is all the art of v1, and in [v2](../v2/README.md) the
 UI, the items, the portraits, the stickers, the emotes and the effects. The 3D
-models of v2, which are its characters, hats, props, puzzle pieces and gates, have
-their own section, [3D art for v2](#3d-art-for-v2), which also says which of the
-other rules hold for them. Everything outside that section is written for 2D art.
+models of v2, which are its characters, hats, props, puzzle pieces, gates and room
+doors, have their own section, [3D art for v2](#3d-art-for-v2), which also says
+which of the other rules hold for them. Everything outside that section is
+written for 2D art.
 
 ## Mood
 

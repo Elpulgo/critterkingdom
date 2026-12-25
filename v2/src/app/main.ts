@@ -940,6 +940,7 @@ function playGame({
     const bosses = actors.bossStates(drawnAlpha);
     stage.bosses.update(bosses, fight.needs.clock.now(), undrawnSeconds);
     stage.pieceView.update(actors.board, actors.gateClosed, undrawnSeconds);
+    stage.pieceView.showRoomDoors(actors.roomLocked);
     stage.itemSprites.update(
       items.shown,
       actors.leftByPot,

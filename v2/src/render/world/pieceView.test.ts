@@ -1,12 +1,19 @@
 import { Mesh } from "three";
 import { expect, it } from "vitest";
+import { Rect, Vec } from "../../rules/geom/geom";
 import { createBoard } from "../../rules/world/board";
 import { createGates } from "../../rules/world/gates";
+import { createRoomLocks } from "../../rules/world/rooms";
 import { parseMap } from "../../rules/world/tilemap";
 import { createPieceView, type PieceView } from "./pieceView";
 
-/** A map of 6 by 2 cells with these objects, each on a cell of the top row. */
-function mapOf(objects: Record<number, [type: string, properties?: object]>) {
+/**
+ * A map of 6 by 2 cells with these objects, each on a cell of the top row unless
+ * its fields say otherwise.
+ */
+function mapOf(
+  objects: Record<number, [type: string, properties?: object, fields?: object]>,
+) {
   return parseMap({
     orientation: "orthogonal",
     width: 6,
@@ -19,7 +26,7 @@ function mapOf(objects: Record<number, [type: string, properties?: object]>) {
         name: "objects",
         type: "objectgroup",
         objects: Object.entries(objects).map(
-          ([col, [type, properties = {}]]) => ({
+          ([col, [type, properties = {}, fields = {}]]) => ({
             // The id of an object is its column and 1.
             id: Number(col) + 1,
             type,
@@ -31,6 +38,7 @@ function mapOf(objects: Record<number, [type: string, properties?: object]>) {
               name,
               value,
             })),
+            ...fields,
           }),
         ),
       },
@@ -118,4 +126,38 @@ it("a closed gate is drawn and an open one is not", () => {
   gates.update(({ needs }) => needs === "quest");
   view.update(board, gates.closed, 0);
   expect(shownIn(view)).toEqual({ light_gate: [1.5, 0, 0.5] });
+});
+
+it("the door of a room is drawn while its room is locked and gone when the room is cleared", () => {
+  const twoCells = { width: 256, height: 256 };
+  const map = mapOf({
+    0: ["room", { locks_doors: true }, { ...twoCells, name: "left" }],
+    2: ["room_door", { room: "left" }, { height: 256 }],
+    3: ["room_door", { room: "right" }],
+    4: ["room", { locks_doors: true }, { ...twoCells, name: "right" }],
+  });
+  let defeated = false;
+  const enemies = [
+    { pos: new Vec(1, 1), defeated: () => defeated },
+    { pos: new Vec(5, 1), defeated: () => false },
+  ];
+  const board = createBoard(map);
+  const locks = createRoomLocks(map.rooms, board.walls, enemies);
+  const view = createPieceView(map);
+  const draw = () => {
+    view.update(board, allOpen, 0);
+    view.showRoomDoors(locks.locked);
+  };
+  expect(shownIn(view)).toEqual({});
+
+  // The feet of a critter in the left room.
+  const feet = new Rect(new Vec(0.5, 0.5), new Vec(1, 1));
+  locks.update(feet);
+  draw();
+  expect(shownIn(view)).toEqual({ room_door: [2.5, 0, 1] });
+
+  defeated = true;
+  locks.update(feet);
+  draw();
+  expect(shownIn(view)).toEqual({});
 });
