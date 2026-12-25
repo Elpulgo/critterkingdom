@@ -16,6 +16,11 @@ export const PROP_MODELS = [
   "tuft",
   "flower",
   "pot",
+  "bed",
+  "table",
+  "shelf",
+  "rug",
+  "sign",
 ] as const;
 
 export type PropModel = (typeof PROP_MODELS)[number];
@@ -57,6 +62,11 @@ const MODEL_BY_NAME: readonly (readonly [RegExp, PropModel])[] = [
   [/^house$/, "house"],
   [/^tuft$/, "tuft"],
   [/^flower$/, "flower"],
+  [/^bed$/, "bed"],
+  [/^table$/, "table"],
+  [/^shelf$/, "shelf"],
+  [/^rug$/, "rug"],
+  [/^sign$/, "sign"],
 ];
 
 /** The types of decor tile that stand up from the ground, as a model. */
@@ -64,6 +74,7 @@ const DECOR_MODELS: ReadonlyMap<string, PropModel> = new Map([
   ["tree", "tree"],
   ["tuft", "tuft"],
   ["flower", "flower"],
+  ["rock", "rock"],
 ]);
 
 /** Where every prop of a map stands, those that the map draws with tiles too. */

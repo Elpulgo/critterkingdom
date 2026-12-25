@@ -8,7 +8,7 @@ import {
   Quaternion,
   Vector3,
 } from "three";
-import { PALETTE } from "../palette";
+import { PALETTE, type PaletteColor } from "../palette";
 import {
   ball,
   box,
@@ -111,6 +111,87 @@ const MODEL_PARTS: Readonly<Record<PropModel, () => Part[]>> = {
     part(ring(0.23, 0.07).translate(0, 0.58, 0), PALETTE.rustRed),
     part(ring(0.16, 0.01).translate(0, 0.62, 0), PALETTE.cocoa),
   ],
+  // Covers 1 by 2 tiles, with the pillow at the far end.
+  bed: () => [
+    part(box(0.94, 0.9, 0.14).translate(0, 0, -0.9), PALETTE.woodBrown),
+    part(box(0.94, 0.52, 0.12).translate(0, 0, 0.91), PALETTE.woodBrown),
+    part(box(0.88, 0.24, 1.7), PALETTE.barkBrown),
+    part(box(0.82, 0.42, 1.7), PALETTE.white),
+    part(box(0.88, 0.48, 1.12).translate(0, 0, 0.28), PALETTE.pondBlue),
+    part(box(0.89, 0.5, 0.16).translate(0, 0, -0.3), PALETTE.paleSlate),
+    part(ball(0.3).scale(1, 0.4, 0.66).translate(0, 0.45, -0.6), PALETTE.cream),
+  ],
+  // Covers 2 by 1 tiles, with an apple on a plate and a mug.
+  table: () => [
+    ...[-0.78, 0.78].flatMap((x) =>
+      [-0.28, 0.28].map((z) =>
+        part(box(0.14, 0.56, 0.14).translate(x, 0, z), PALETTE.barkBrown),
+      ),
+    ),
+    part(box(1.86, 0.12, 0.84).translate(0, 0.54, 0), PALETTE.woodBrown),
+    part(ring(0.24, 0.03).translate(-0.4, 0.675, 0.05), PALETTE.white),
+    part(stone(0.13).translate(-0.4, 0.79, 0.05), PALETTE.poppyRed),
+    part(box(0.09, 0.03, 0.05).translate(-0.36, 0.91, 0.05), PALETTE.leafGreen),
+    part(ring(0.11, 0.2).translate(0.42, 0.76, -0.05), PALETTE.pondBlue),
+    part(
+      box(0.09, 0.1, 0.04).translate(0.56, 0.71, -0.05),
+      PALETTE.deepWaterBlue,
+    ),
+  ],
+  // Covers 2 tiles side by side, and stands at their back, against the wall.
+  shelf: () => [
+    part(box(1.86, 1.5, 0.06).translate(0, 0, -0.45), PALETTE.barkBrown),
+    ...[-0.93, 0.93].map((x) =>
+      part(box(0.08, 1.56, 0.44).translate(x, 0, -0.26), PALETTE.woodBrown),
+    ),
+    ...[0, 0.5, 1, 1.5].map((y) =>
+      part(box(1.86, 0.06, 0.42).translate(0, y, -0.26), PALETTE.woodBrown),
+    ),
+    book(-0.7, 0.06, 0.34, PALETTE.orchidPurple),
+    book(-0.52, 0.06, 0.38, PALETTE.marigold),
+    book(-0.34, 0.06, 0.3, PALETTE.blossomPink),
+    book(0.3, 0.06, 0.36, PALETTE.leafGreen),
+    book(0.48, 0.06, 0.32, PALETTE.poppyRed),
+    book(0.66, 0.06, 0.38, PALETTE.pondBlue),
+    book(-0.1, 0.56, 0.34, PALETTE.pondBlue),
+    book(0.08, 0.56, 0.38, PALETTE.poppyRed),
+    book(0.62, 0.56, 0.32, PALETTE.marigold),
+    book(-0.7, 1.06, 0.36, PALETTE.poppyRed),
+    book(-0.52, 1.06, 0.32, PALETTE.pondBlue),
+    book(-0.34, 1.06, 0.38, PALETTE.leafGreen),
+    book(0.5, 1.06, 0.36, PALETTE.orchidPurple),
+    // A plant in a pot.
+    part(ring(0.11, 0.16).translate(-0.5, 0.64, -0.2), PALETTE.rustRed),
+    part(stone(0.14).translate(-0.5, 0.82, -0.2), PALETTE.leafGreen),
+  ],
+  // Covers 3 by 2 tiles. A critter walks over it, so all of it lies below the
+  // ground shadow of a character, which is at 0.01; a thicker rug would hide it.
+  rug: () => [
+    part(box(2.9, 0.002, 1.9), PALETTE.berryCrimson),
+    part(box(2.7, 0.004, 1.7), PALETTE.poppyRed),
+    ...[-0.68, 0.68].map((z) =>
+      part(box(2.4, 0.006, 0.06).translate(0, 0, z), PALETTE.cream),
+    ),
+    ...[-1.17, 1.17].map((x) =>
+      part(box(0.06, 0.006, 1.3).translate(x, 0, 0), PALETTE.cream),
+    ),
+    ...[0, 1, 2, 3].map((petal) =>
+      part(
+        ring(0.17, 0.006)
+          .translate(0.2, 0.003, 0)
+          .rotateY((petal * Math.PI) / 2),
+        PALETTE.marigold,
+      ),
+    ),
+    part(ring(0.11, 0.008).translate(0, 0.004, 0), PALETTE.sunnyYellow),
+  ],
+  // The board is higher than a rock, because the beach has both in one cell.
+  sign: () => [
+    part(box(0.14, 1.1, 0.12), PALETTE.barkBrown),
+    part(box(0.9, 0.5, 0.1).translate(0, 0.6, 0.08), PALETTE.woodBrown),
+    part(box(0.6, 0.06, 0.02).translate(-0.05, 0.9, 0.14), PALETTE.barkBrown),
+    part(box(0.68, 0.06, 0.02).translate(0, 0.75, 0.14), PALETTE.barkBrown),
+  ],
 };
 
 /**
@@ -171,6 +252,11 @@ export function buildPropGeometry(model: PropModel): BufferGeometry {
 /** A short round slab around the origin. */
 function ring(radius: number, height: number): BufferGeometry {
   return new CylinderGeometry(radius, radius, height, 10);
+}
+
+/** A book of this height that stands on a board of the shelf. */
+function book(x: number, y: number, height: number, color: PaletteColor): Part {
+  return part(box(0.14, height, 0.26).translate(x, y, -0.24), color);
 }
 
 /** A blade of grass that starts at the ground. */

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { PointLight } from "three";
 import { describe, expect, it } from "vitest";
 import { createMapScene } from "../../src/render/world/mapScene.ts";
+import { placeProps } from "../../src/render/world/propPlacement.ts";
 import { buildTerrain, materialOf } from "../../src/render/world/terrain.ts";
 import { type GameMap, parseMap } from "../../src/rules/world/tilemap.ts";
 import { listFiles } from "../assets/assetList.ts";
@@ -14,6 +15,14 @@ const assetsDir = fileURLToPath(new URL("../../../assets", import.meta.url));
 const v1VillageFile = fileURLToPath(
   new URL("../../../internal/world/testdata/v2_village.json", import.meta.url),
 );
+
+/** The maps for trying things out, which are not part of the game. */
+const TEST_MAPS = new Set([
+  "dark_test",
+  "gate_test",
+  "puzzle_test",
+  "testroom",
+]);
 
 /** Parses every map of the assets folder, by map name. */
 function parseShippedMaps(): Map<string, GameMap> {
@@ -209,6 +218,17 @@ describe("the shipped maps", () => {
     const terrain = buildTerrain(parseShippedMaps().get(name)!);
 
     expect([...terrain.keys()].sort()).toEqual(materials);
+  });
+
+  it("have a model for every prop of the game", () => {
+    const maps = [...parseShippedMaps()].filter(
+      ([name]) => !TEST_MAPS.has(name),
+    );
+    expect(maps).toHaveLength(13);
+
+    for (const [name, map] of maps) {
+      expect(placeProps(map).unknown, name).toEqual([]);
+    }
   });
 
   it("give the village trees", () => {

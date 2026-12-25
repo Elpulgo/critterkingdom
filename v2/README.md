@@ -1758,6 +1758,11 @@ has no model either, as for a `quest_prop`, its `sprite_before` decides:
 | `house`                              | `house`    |
 | `tuft`                               | `tuft`     |
 | `flower`                             | `flower`   |
+| `bed`                                | `bed`      |
+| `table`                              | `table`    |
+| `shelf`                              | `shelf`    |
+| `rug`                                | `rug`      |
+| `sign`                               | `sign`     |
 
 A prop without a model is not shown, and neither is one whose `model` is not in
 `PROP_MODELS`: the models of this table and `pot`. The game names them in one console
@@ -1766,12 +1771,16 @@ issue covers its `sprite_after` yet.
 
 A prop stands in the middle of its rectangle, on top of the cell there. Each model
 has a size of its own, which the prop's `scale` multiplies. Only the house is
-stretched, to fill the rectangle.
+stretched, to fill the rectangle. The furniture is built to the size that it has in the
+house, in tiles across and down the map: the `bed` 1 by 2, the `table` and the `shelf`
+2 by 1, and the `rug` 3 by 2. The rug lies lower than the ground shadow of a character,
+which would otherwise vanish under it.
 
 Some props are drawn with tiles in the map:
 
-- A `tree`, `tuft` or `flower` tile in the `decor` layer becomes that model, in the
-  middle of its cell. Other decor tiles are not shown.
+- A `tree`, `tuft`, `flower` or `rock` tile in the `decor` layer becomes that model, in
+  the middle of its cell. Other decor tiles are not shown. The shipped maps have only
+  `water_2` and `water_3` of those, v1's moving water, on ground that is water already.
 - `roof`, `wall` and `door` tiles in the `ground` layer that touch along a side
   become one house, stretched over the rectangle around them, if at least one of
   them is a `roof`. Without a roof they are the walls and doors of a room or a cave:
@@ -2187,6 +2196,8 @@ and art spike pages have neither.
 - The raised walls of the house, the caves and the boss rooms look right on the tablet,
   and the critter can still be followed where it walks right behind a wall, at the bottom
   of a room. If not, tune `WALL_HEIGHT` in `terrain.ts`.
+- The furniture of the house, and the sign and the rocks of the pebble beach, are easy to
+  recognise on the tablet. The rug does not flicker, and the critter's shadow shows on it.
 - The banks of the village and the meadow, the rise beside the meadow's cave mouth and
   the raised forest of the woods and the bramble thicket look right on the tablet, and the
   critter can still be followed where it walks right behind one. If not, tune the `height`
@@ -2682,8 +2693,9 @@ layer. These heights are starting values for the check on the tablet.
 [`shippedMaps.test.ts`](tools/content/shippedMaps.test.ts) parses every map in
 `../assets/maps` and compares their names with a list, so add a new map to that
 list. It also expects that every raised cell is solid, that only the four maps above have
-raised cells, in the places listed there, and that no prop sets `rotation`, `scale` or
-`model`. Change that test together with the maps.
+raised cells, in the places listed there, that no prop sets `rotation`, `scale` or
+`model`, and that every prop has a [model](#props), except on the four test maps. Change
+that test together with the maps.
 
 The same test checks that the village has the spawns and solid cells that v1 gives
 it. v1's side is in

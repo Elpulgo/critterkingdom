@@ -288,8 +288,8 @@ things from [Contrast](#contrast) do that:
 
 The numbers of the characters include their ground shadow. The budgets of the characters
 and the hats are also in [`budgets.ts`](../v2/src/render/models/budgets.ts): change both
-together. `npm test` in `v2/` checks every character, hat, puzzle piece and closed gate
-against its budget. Nothing checks the props yet.
+together. `npm test` in `v2/` checks every character, hat, prop, puzzle piece and closed
+gate against its budget.
 
 The budgets are starting values. A human has checked on the tablet that the game holds
 60 FPS with the fox and the villagers as 3D models. The game now also shows the

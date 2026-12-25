@@ -361,16 +361,15 @@ a 3D world from the types of the tiles and props:
 | Layer | What v2 makes of it |
 |---|---|
 | `ground` | Flat ground in one colour for each cell: green for the tile type `grass`, light tan for `path`, `floor`, `roof`, `door` and the `wall` of a house, grey for the `wall` of a room or a cave, peach for `sand`, and blue for types that start with `water_`. Any other type is green too, but v2's `npm test` fails on it. A cell without a tile is a hole. `roof`, `wall` and `door` tiles that touch become one house if a `roof` is among them. Without a `roof` they are a room or a cave, whose `wall` tiles stand up as blocks 1 unit high |
-| `decor` | A model for each `tree`, `tuft` and `flower` tile. Other tiles are left out without a warning |
+| `decor` | A model for each `tree`, `tuft`, `flower` and `rock` tile. Other tiles are left out without a warning |
 | `props` | A model for each prop, chosen by its `model` property, else by its kind (the type of its tile or object), else by its `sprite_before`. A prop without a model is left out, and the browser's console names it |
 | `above` | Nothing: the tree models have their own tops |
 | `collision` | Not drawn; it blocks the way as in v1 |
 | `objects` | The villagers, enemies, items, puzzle pieces and gates, and the wild critters of the `spawn_zone`s. A `wall_slot` has the sticker that hangs there, which the raised wall hides for now, and nothing while it is empty. A `boss` stands in a glowing ring on the floor. Room doors and the sunflower of a `checkpoint` are not shown yet |
 
 [Props](../v2/README.md#props) in v2's README lists which kinds have a model.
-The `bed`, `rug`, `shelf`, `table` and `sign` have none yet, so the house looks
-empty in v2. Giving a prop a model is code (see
-[What still needs code](#what-still-needs-code)).
+Every prop of the game's maps has one, and v2's `npm test` fails when one has not.
+Giving a prop a model is code (see [What still needs code](#what-still-needs-code)).
 
 ### Map properties for 3D
 
@@ -382,7 +381,7 @@ ignores them:
 | `height` | number | 0 | A tile of a tileset, or a `height_area` object | How far the ground is raised, in tiles: 1 is as high as a tile is wide |
 | `rotation` | number | 0 | An object in the `props` layer | The turn in degrees, clockwise seen from above |
 | `scale` | number above 0 | 1 | An object in the `props` layer | How many times its usual size the prop is |
-| `model` | string | empty: the prop's kind decides | An object in the `props` layer | The model to show: `tree`, `big_tree`, `bush`, `rock`, `fence`, `house`, `tuft`, `flower` or `pot` |
+| `model` | string | empty: the prop's kind decides | An object in the `props` layer | The model to show: `tree`, `big_tree`, `bush`, `rock`, `fence`, `house`, `tuft`, `flower`, `pot`, `bed`, `table`, `shelf`, `rug` or `sign` |
 
 - Add each one in Tiled under Custom Properties, with exactly this name. v2 does
   not read Tiled's own Rotation field, so turning a prop with the mouse does
@@ -623,7 +622,7 @@ skips it.
 | An enemy's per-id pose tweaks (how its parts squash or tilt in each phase) | `enemyImagePose` in `internal/world/creature_images.go`; in v2, `enemyLook` in `v2/src/rules/combat/look.ts` |
 | A new boss: its script, entity and registration | its script in `internal/combat` (like `grub.go`), its wrapper in `internal/entity`, and `bossKinds` in `internal/world/bosses.go`; in v2, its script in `v2/src/rules/combat/` (like `grub.ts`), its entry in `BOSS_KINDS` in `v2/src/rules/entity/boss.ts`, its model in `v2/src/render/models/bosses.ts` (the next row says more), how it shows a stage with a new name in `bossLook` in `v2/src/rules/combat/look.ts`, and the colour of what it throws in `THROWN_LOOKS` in `v2/src/render/world/effects.ts`. v2 does not start on a map with a boss that is not in `BOSS_KINDS` or has no model. Its rewards are then data in `bosses.json` |
 | The 3D model of a new playable critter, villager, wild critter, enemy or boss | only in v2: its description in the file of its group in `v2/src/render/models/` and its place in `roster.ts` there; without it v2's `npm test` fails. A new playable critter also needs its id in `SPECIES` in `v2/src/rules/avatar/avatar.ts`, its own coat in `FIRST_COATS` in `v2/src/rules/avatar/coats.ts` and in the list in `coats.test.ts` there, and the name of a new coat as `ui.title.colour.<coat>` in both string tables. See [How 3D characters are built](ART-BIBLE.md#how-3d-characters-are-built) |
-| A new prop, tile sheet or puzzle kind | `propKeys`, the tile key tables and `WorldImageNames` in `internal/world/scenery_images.go`, and the puzzle pieces in `internal/world/puzzle.go`; in v2, for a puzzle kind, `PIECE_KINDS` and the lists below it in `v2/src/rules/world/puzzle.ts`. v2 silently skips a puzzle kind that is not in `PIECE_KINDS`, instead of failing `npm test`. In v2, a new prop needs an entry in `MODEL_BY_NAME` in `v2/src/render/world/propPlacement.ts`, and a new model also needs `PROP_MODELS` there and `MODEL_PARTS` in `v2/src/render/world/propModels.ts`; without a model, v2 leaves the prop out with a console warning. A type of decor tile that stands up needs `DECOR_MODELS` in `propPlacement.ts`; without it, v2 silently skips the tile. A type of ground tile needs `MATERIAL_BY_TYPE` in `v2/src/render/world/terrain.ts`; without it, v2 draws the ground as grass and `npm test` fails for a shipped map. `npm test` checks for props without a model only in the village and the woods. See [The 3D world](../v2/README.md#the-3d-world) |
+| A new prop, tile sheet or puzzle kind | `propKeys`, the tile key tables and `WorldImageNames` in `internal/world/scenery_images.go`, and the puzzle pieces in `internal/world/puzzle.go`; in v2, for a puzzle kind, `PIECE_KINDS` and the lists below it in `v2/src/rules/world/puzzle.ts`. v2 silently skips a puzzle kind that is not in `PIECE_KINDS`, instead of failing `npm test`. In v2, a new prop needs an entry in `MODEL_BY_NAME` in `v2/src/render/world/propPlacement.ts`, and a new model also needs `PROP_MODELS` there and `MODEL_PARTS` in `v2/src/render/world/propModels.ts`; without a model, v2 leaves the prop out with a console warning. A type of decor tile that stands up needs `DECOR_MODELS` in `propPlacement.ts`; without it, v2 silently skips the tile. A type of ground tile needs `MATERIAL_BY_TYPE` in `v2/src/render/world/terrain.ts`; without it, v2 draws the ground as grass and `npm test` fails for a shipped map. `npm test` fails for a prop without a model on any shipped map except the four test maps. See [The 3D world](../v2/README.md#the-3d-world) |
 | A new weapon or its damage | `weaponDamage` and `weaponOrder` (which weapon is newer, the newest owned is in use) in `internal/combat/weapons.go`, and `ShootsSparkle` there too for a weapon that shoots a sparkle; in v2, `WEAPONS`, `DAMAGE` and `shootsSparkle` in `v2/src/rules/combat/weapons.ts`, `WEAPON_ICONS` in `v2/src/rules/ui/backpack.ts`, and its name as `weapon.<id>` in both string tables |
 | A new item ability | the `Ability` constants and `knownAbility` in `internal/inventory/catalog.go`, and what it does in `cmd/game`; in v2, `ABILITIES` in `v2/src/rules/inventory/catalog.ts` |
 | A new interface icon (quest step, reward or snack picture) | `internal/ui/icons.go`; in v2 it is no code but a picture, `assets/sprites/ui/icons/<icon>_64.png` |

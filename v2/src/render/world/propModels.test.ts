@@ -78,3 +78,17 @@ it("gives a house a base of 1 by 1, so that it fills the rectangle it is stretch
   expect(min.z).toBeCloseTo(-0.5);
   expect(max.z).toBeCloseTo(0.5);
 });
+
+it.each(PROP_MODELS)("builds a %s from at most 500 triangles", (model) => {
+  const corners = buildPropGeometry(model).getAttribute("position").count;
+
+  expect(corners / 3).toBeLessThanOrEqual(500);
+});
+
+it("keeps a rug below the ground shadow of a critter that stands on it", () => {
+  const geometry = buildPropGeometry("rug");
+  geometry.computeBoundingBox();
+
+  // The shadow of a character lies 0.01 above the ground.
+  expect(geometry.boundingBox?.max.y).toBeLessThan(0.01);
+});

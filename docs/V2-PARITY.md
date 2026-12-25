@@ -28,11 +28,11 @@ or the rooms that lock.
 | Map | v1 | v2 now | How it is checked | Checked on the tablet |
 |---|---|---|---|---|
 | `village` | The start: four villagers, a pond, the Big Tree, and ways to the house, the meadow and the tree roots | missing: task 6 (the Big Tree never wakes up) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `house` | A bed, a table, a shelf, a rug and four places for stickers on the wall | missing: task 5, task 7, task 21 (the furniture, the stickers and the empty places for them are invisible, but the bed and the places work) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `house` | A bed, a table, a shelf, a rug and four places for stickers on the wall | missing: task 7, task 21 (the stickers and the empty places for them are invisible, but the places work) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `meadow` | The Beaver Woodcutter, five enemies, a pond, and the closed ways to the glow cave and the woods | missing: task 7 (it looks like the village) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts`, `tools/content/meadowGates.test.ts` |  |
 | `woods` | The snippers, two thistle beasts, a bramble, shallow water and wild critters | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `bramble_thicket` | Four rooms, a block puzzle, a checkpoint and the Bristlecone | missing: task 7, task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `pebble_beach` | A sign, wild critters of the beach and the way to the shell grotto | missing: task 5, task 7 (the sign and the rocks are invisible) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `pebble_beach` | A sign, wild critters of the beach and the way to the shell grotto | missing: task 7 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `shell_grotto` | Dark. Four rooms, a step tile puzzle, a checkpoint and the Cranky Crab | missing: task 7, task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `tree_roots` | Four rooms, a block puzzle, a key door, a checkpoint and Queen Grumblebee | missing: task 7, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `glow_cave` | Dark. Five rooms, a block, a heart in a pot, a checkpoint and the Grumbling Grub | missing: task 7, task 8, task 9, task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
@@ -336,7 +336,6 @@ The numbers in the rows above are the tasks of #145:
 
 | Task | What it adds |
 |---|---|
-| 5 | Models for the bed, the table, the shelf, the rug, the sign and the rocks of the beach |
 | 6 | The Big Tree awake |
 | 7 | A look of its own for every kind of place |
 | 8 | Rooms that lock |

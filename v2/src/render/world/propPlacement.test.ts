@@ -3,8 +3,17 @@ import { describe, expect, it } from "vitest";
 import { type GameMap, parseMap } from "../../rules/world/tilemap";
 import { placeProps } from "./propPlacement";
 
-const TILES = ["grass", "roof", "wall", "door", "tree", "tuft", "flower"];
-const [GRASS, ROOF, WALL, DOOR, TREE, TUFT, FLOWER] = TILES.map(
+const TILES = [
+  "grass",
+  "roof",
+  "wall",
+  "door",
+  "tree",
+  "tuft",
+  "flower",
+  "rock",
+];
+const [GRASS, ROOF, WALL, DOOR, TREE, TUFT, FLOWER, ROCK] = TILES.map(
   (_, id) => id + 1,
 );
 const EMPTY = 0;
@@ -111,8 +120,8 @@ describe("the props layer", () => {
     const { placements, unknown } = placeProps(
       mapWith({
         props: [
-          { ...oneTile, type: "table" },
-          { ...oneTile, type: "table" },
+          { ...oneTile, type: "piano" },
+          { ...oneTile, type: "piano" },
           {
             ...oneTile,
             type: "tree",
@@ -128,7 +137,7 @@ describe("the props layer", () => {
     );
 
     expect(placements).toEqual([]);
-    expect(unknown).toEqual(["table", "windmill", "well_dry"]);
+    expect(unknown).toEqual(["piano", "windmill", "well_dry"]);
   });
 
   it("stands a prop on the raised cell under its centre, turned and scaled", () => {
@@ -191,12 +200,12 @@ describe("the props layer", () => {
 });
 
 describe("the tiles that stand for props", () => {
-  it("become a tree, a tuft and a flower in the middle of their cells", () => {
+  it("become a tree, a tuft, a flower and a rock in the middle of their cells", () => {
     const { placements } = placeProps(
       mapWith({
         decor: [
           [TREE, EMPTY, TUFT],
-          [EMPTY, FLOWER, GRASS],
+          [EMPTY, FLOWER, ROCK],
         ],
       }),
     );
@@ -206,6 +215,7 @@ describe("the tiles that stand for props", () => {
       { model: "tree", position: { x: 0.5, y: 0, z: 0.5 }, scale },
       { model: "tuft", position: { x: 2.5, y: 0, z: 0.5 }, scale },
       { model: "flower", position: { x: 1.5, y: 0, z: 1.5 }, scale },
+      { model: "rock", position: { x: 2.5, y: 0, z: 1.5 }, scale },
     ]);
   });
 
@@ -276,10 +286,25 @@ describe("the shipped maps", () => {
       },
     },
     { name: "woods", models: { tree: 240, bush: 6 } },
+    { name: "pebble_beach", models: { rock: 34, sign: 1 } },
   ])("have a model for everything that stands in the $name", (row) => {
     const map = readShippedMap(row.name);
 
     expect(countModels(map)).toEqual(row.models);
     expect(placeProps(map).unknown).toEqual([]);
+  });
+
+  it("show the bed, table, shelf and rug of the house where the map puts them", () => {
+    const furniture = placeProps(readShippedMap("house")).placements.filter(
+      ({ model }) => model !== "flower",
+    );
+
+    const scale = { x: 1, y: 1, z: 1 };
+    expect(furniture).toMatchObject([
+      { model: "rug", position: { x: 5.5, y: 0, z: 7 }, scale },
+      { model: "bed", position: { x: 1.5, y: 0, z: 3 }, scale },
+      { model: "shelf", position: { x: 9, y: 0, z: 2.5 }, scale },
+      { model: "table", position: { x: 8, y: 0, z: 5.5 }, scale },
+    ]);
   });
 });
