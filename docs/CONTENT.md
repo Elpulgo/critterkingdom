@@ -425,6 +425,10 @@ In v2:
 - **The list of names** in the test "all parse" in
   `v2/tools/content/shippedMaps.test.ts`. Add the map's name, in alphabetical
   order; until then v2's `npm test` fails.
+- **The maps that can be walked to**, in the test "lets the critter walk from the start
+  of the village" in `v2/tools/content/shippedContent.test.ts`. Add the map's name, in
+  alphabetical order, to the list with all ways open, and also to the other one when
+  nothing closes the way to it.
 - **The test "turn and scale nothing, leave the model of every prop to its kind,
   and raise the ground of four maps"** in the same file. It expects that no prop
   sets `rotation`, `scale` or `model`, and that only `village`, `meadow`, `woods`

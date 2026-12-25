@@ -2860,14 +2860,20 @@ them too if the move changes where a walk starts or stops.
 code for that is in `tools/content/`:
 
 - [`readContent.ts`](tools/content/readContent.ts) reads every data file, map and
-  part sheet. It stops at the first one that is missing or broken. Of a map it only
-  keeps the villagers and the habitats of the spawn zones; `shippedMaps.test.ts` checks
-  more of [the maps](#maps).
+  part sheet. It stops at the first one that is missing or broken, also at a map that is
+  [broken in itself](#maps). `shippedMaps.test.ts` checks more of the maps.
 - [`lint.ts`](tools/content/lint.ts) then checks that the files fit together. For example,
   a quest may only name items, villagers, critters, enemies and maps that exist, every
   villager on a map needs a 3D model, every critter needs a sticker image and a spawn zone
-  of its habitat on some map, and every text must be in both Swedish and English. It lists
-  all the problems it finds.
+  of its habitat on some map, and every text must be in both Swedish and English. A boss in
+  `bosses.json` must be in `BOSS_KINDS` in [`entity/boss.ts`](src/rules/entity/boss.ts), and
+  the weapon it gives in `WEAPONS` in
+  [`combat/weapons.ts`](src/rules/combat/weapons.ts). On a map, every warp must lead to a
+  map and a spawn that exist, and every spawn, villager, enemy and boss must stand on open
+  ground. It lists all the problems it finds.
+- [`shippedContent.test.ts`](tools/content/shippedContent.test.ts) runs both on the real
+  files. It also walks through the warps from the start of the village, and checks which
+  maps the critter gets to before anything is opened and once [every way is open](#travel).
 - [`artBudget.ts`](tools/content/artBudget.ts) checks that all the PNGs together
   take at most 64 000 000 bytes of memory once decoded.
 - [`shippedModels.test.ts`](tools/content/shippedModels.test.ts) checks that every
@@ -2901,24 +2907,10 @@ reported as a total.
 ### What v2 does not check yet
 
 v1's tests check the same files, so run `make test` in the root folder as well
-after changing content. They notice mistakes that v2 does not, above all these:
+after changing content. They notice mistakes that v2 does not, above all this one:
 
-- **A boss id in `bosses.json` that is not a boss in the game.** v1 compares it with
-  `bossKinds` in `internal/world`. v2 has such a list, `BOSS_KINDS` in
-  [`entity/boss.ts`](src/rules/entity/boss.ts), but does not compare with it yet.
-- **A reward weapon in `bosses.json` that is not a known weapon.** v1 compares it with
-  `weaponDamage` in `internal/combat`. v2 has such a list, `WEAPONS` in
-  [`combat/weapons.ts`](src/rules/combat/weapons.ts), but does not compare with it yet.
 - **Two nodes with the same id in one dialogue file.** `JSON.parse` keeps only the
   last of them, so v2 never sees the first.
-- **A map that does not fit the other files or its own walls**, such as a warp that leads
-  nowhere, or a spawn or villager on solid ground. v2 rejects a map that is [broken in
-  itself](#maps), but the only things on it that it compares with other files are the
-  villagers and the habitats of its spawn zones.
-
-The first two are rules of v1's lint. Port them to `lint.ts`. For the bosses on the maps,
-[`stage.test.ts`](src/app/stage.test.ts) already checks that each is in `BOSS_KINDS` and
-has a 3D model.
 
 ## Characters
 
