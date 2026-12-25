@@ -2295,7 +2295,8 @@ and art spike pages have neither.
   both with paw and by holding a finger on the ground beyond it; light the mushrooms in
   the order of the painting, red, blue and yellow, and once in a wrong order; step on the
   tiles in the order of their dots; lift the three pots, and throw each before the next, of
-  which the middle one hides a key; and open the last door with that key. Each door is gone once it is open.
+  which the middle one hides a key; and open the last door with that key. Each door is gone
+  once it is open.
 - The critter and its shadow look at home in the village and the woods, both
   while it stands and with `?demo=walk`.
 - A character behind a tree, a house or a fence is hidden by it, and one in front of
