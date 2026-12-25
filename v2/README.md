@@ -2163,8 +2163,9 @@ draw call (`DRAW_CALL_BUDGET` in `src/render/world/mapScene.ts`); it does not co
 wild critters and the companion. It checks the same of the Glow Cave, the puzzle test map,
 the tree roots, the shell grotto and the bramble thicket with their puzzle pieces and every
 door of their rooms shut, and of the four maps with a [boss](#the-bosses) with the fox, the
-boss and three things that it threw. It also limits [all the PNGs together](#how-the-real-files-are-checked), but it does not see what
-is on the GPU. The rest has to be measured by hand.
+boss and three things that it threw. It also limits
+[all the PNGs together](#how-the-real-files-are-checked), but it does not see what is on the
+GPU. The rest has to be measured by hand.
 
 **The time to first frame, the download size and the memory have no budget yet.** They
 are measured and compared with v1 first. [`docs/V2-SLICE.md`](../docs/V2-SLICE.md) says
@@ -2178,11 +2179,11 @@ three.js does not free GPU memory by itself. So when the critter [travels](#trav
 [`src/app/stage.ts`](src/app/stage.ts) made of the map that is left. That frees the map's
 scene, its item sprites, its wall stickers, its puzzle pieces, gates and room doors, the
 model of each character, enemy and boss, also those of the wild critters and the companion,
-the pictures around a boss, and the pictures of the [effects](#the-effects-of-a-fight). The model of a
-wild critter that disappears before that is freed at once. The stage is freed while the
-picture is covered, before the next map is drawn for the first time. The last stage is
-freed when the page is closed. Whatever else puts something on the GPU for one map has to
-free it in that `dispose()` too.
+the pictures around a boss, and the pictures of the [effects](#the-effects-of-a-fight). The
+model of a wild critter that disappears before that is freed at once. The stage is freed
+while the picture is covered, before the next map is drawn for the first time. The last
+stage is freed when the page is closed. Whatever else puts something on the GPU for one map
+has to free it in that `dispose()` too.
 
 For anything else, call `disposeObject3D(root)` from
 [`src/render/dispose.ts`](src/render/dispose.ts). It frees every geometry, every
