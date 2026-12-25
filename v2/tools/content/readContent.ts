@@ -28,7 +28,7 @@ import {
 } from "../../src/rules/inventory/catalog.ts";
 import { type MapJson, mapNeeds } from "../../src/rules/mapNeeds.ts";
 import { parseQuest, type Quest } from "../../src/rules/quest/definition.ts";
-import { parseMap } from "../../src/rules/world/tilemap.ts";
+import { type GameMap, parseMap } from "../../src/rules/world/tilemap.ts";
 import { listFiles } from "../assets/assetList.ts";
 
 /** What a data file holds, with the file's logical path for messages. */
@@ -58,6 +58,8 @@ export interface Content {
   rigs: Map<string, FromFile<Character>>;
   /** The ids of the villagers placed on each map, by map name. */
   maps: Map<string, FromFile<string[]>>;
+  /** Each map as the game's rules see it, by map name. */
+  gameMaps: Map<string, FromFile<GameMap>>;
   /** The habitats that at least one map has a spawn zone of. */
   spawnHabitats: Set<string>;
   /** The id of every villager with an art folder in sprites/npcs/. */
@@ -111,7 +113,7 @@ export function readContent(assetsDir: string): Content {
 
   const maps = readAll(/^maps\/[^/]+\.tmj$/, (json) => ({
     villagers: mapNeeds(json as MapJson).npcs,
-    habitats: parseMap(json).spawnZones.map(({ habitat }) => habitat),
+    gameMap: parseMap(json),
   }));
 
   return {
@@ -142,7 +144,14 @@ export function readContent(assetsDir: string): Content {
     maps: byFileName(
       maps.map(({ file, value }) => ({ file, value: value.villagers })),
     ),
-    spawnHabitats: new Set(maps.flatMap(({ value }) => value.habitats)),
+    gameMaps: byFileName(
+      maps.map(({ file, value }) => ({ file, value: value.gameMap })),
+    ),
+    spawnHabitats: new Set(
+      maps.flatMap(({ value }) =>
+        value.gameMap.spawnZones.map(({ habitat }) => habitat),
+      ),
+    ),
     villagers: villagerFolders(files),
     files,
     filesRead,

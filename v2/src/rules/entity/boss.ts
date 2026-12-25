@@ -260,20 +260,24 @@ export class Boss {
     this.action = this.script.step(this.pos, target);
     const wanted = this.action.move;
     const inArea = area.clamp(this.pos.add(wanted)).sub(this.pos);
-    const made = this.walls?.slide(this.feetBox(), inArea) ?? inArea;
+    const box = bossFeetBox(this.kind, this.pos);
+    const made = this.walls?.slide(box, inArea) ?? inArea;
     this.pos = this.pos.add(made);
     if (this.kind.blocked(wanted, made)) {
       this.action = this.script.blocked();
     }
   }
+}
 
-  private feetBox(): Rect {
-    const { feetHalfWidth, feetHeight } = this.kind;
-    return new Rect(
-      new Vec(this.pos.x - feetHalfWidth, this.pos.y - feetHeight),
-      new Vec(this.pos.x + feetHalfWidth, this.pos.y),
-    );
-  }
+/** The box that a boss of this kind collides with when its feet are at pos. */
+export function bossFeetBox(
+  { feetHalfWidth, feetHeight }: BossKind,
+  pos: Vec,
+): Rect {
+  return new Rect(
+    new Vec(pos.x - feetHalfWidth, pos.y - feetHeight),
+    new Vec(pos.x + feetHalfWidth, pos.y),
+  );
 }
 
 /**
