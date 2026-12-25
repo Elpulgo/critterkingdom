@@ -2100,7 +2100,8 @@ These are starting values, to be [tuned on the tablet](#still-to-check-by-hand):
   `lightPool.ts`. Keep it well above the tallest hat, which ends about 2 units above the
   ground, and that of a boss well above the tallest boss, which is 2.6 units high.
 - how strong it is and how fast it fades, `LIGHT_INTENSITY`, `BOSS_LIGHT_INTENSITY`,
-  `COMPANION_LIGHT_INTENSITY` and `LIGHT_DECAY`, in `lightPool.ts`. A light that hangs higher needs a higher intensity.
+  `COMPANION_LIGHT_INTENSITY` and `LIGHT_DECAY`, in `lightPool.ts`. A light that hangs
+  higher needs a higher intensity.
 
 ### The arena of a boss
 
