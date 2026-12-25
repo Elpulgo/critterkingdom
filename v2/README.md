@@ -943,7 +943,8 @@ of them full.
 At zero petals the critter naps for 1.5 seconds, in which nothing can hurt it. It wakes
 with all its petals at its **wake point**: the middle of the checkpoint that it touched
 last since it entered the map, or else the place where it came in. Only the glow cave, the
-bramble thicket, the shell grotto and the tree roots have a checkpoint.
+bramble thicket, the shell grotto and the tree roots have a checkpoint, and a [big
+sunflower](#props) shows where it is.
 
 All enemies are then back at their places, except in [rooms](#rooms-that-lock) that were
 cleared on this visit. The [pots](#pots) stand again and a [puzzle](#puzzle-pieces) that is
@@ -1870,8 +1871,8 @@ done, and its `sprite_before` until then:
 | `sign`                                  | `sign`           |
 
 A prop without a model is not shown, and neither is one whose `model` is not in
-`PROP_MODELS`: the models of this table and `pot`. The game names them in one console
-warning, and those of a `quest_prop` for before and after its quest alike.
+`PROP_MODELS`: the models of this table, `pot` and `sunflower`. The game names them in one
+console warning, and those of a `quest_prop` for before and after its quest alike.
 
 On every arrival, and when a quest is completed, `main.ts` tells `setQuestProps()` of the
 map's scene which quests are done. So the Big Tree of the village wakes up, with a fuller,
@@ -1902,6 +1903,11 @@ lifted one is gone from its cell until the critter has napped. `showPotsInAir()`
 carried pot just over the critter and its hat, and the thrown one on its way down. The two
 are one mesh, which costs a draw call only while there is one of them. Unlike in v1, a
 thrown pot has no shadow.
+
+A `sunflower`, two tiles tall, stands on the middle of the bottom edge of every
+`checkpoint` in the `objects` layer. It marks where the critter [wakes from a
+nap](#the-nap), which is in the middle of that area, and it does not block the way. All of
+the model lies behind the edge, because a raised wall may begin there, as in the glow cave.
 
 The `above` layer is not drawn, because the tree models have their own tops.
 

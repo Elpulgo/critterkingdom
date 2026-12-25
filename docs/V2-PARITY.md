@@ -31,11 +31,11 @@ shows on that map.
 | `house` | A bed, a table, a shelf, a rug and four places for stickers on the wall | missing: task 21 (the stickers and the empty places for them are invisible, but the places work) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `meadow` | The Beaver Woodcutter, five enemies, a pond, and the closed ways to the glow cave and the woods | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts`, `tools/content/meadowGates.test.ts` |  |
 | `woods` | The snippers, two thistle beasts, a bramble, shallow water and wild critters | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `bramble_thicket` | Four rooms, a block puzzle, a checkpoint and the Bristlecone | missing: task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `bramble_thicket` | Four rooms, a block puzzle, a checkpoint and the Bristlecone | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `pebble_beach` | A sign, wild critters of the beach and the way to the shell grotto | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `shell_grotto` | Dark. Four rooms, a step tile puzzle, a checkpoint and the Cranky Crab | missing: task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `tree_roots` | Four rooms, a block puzzle, a key door, a checkpoint and Queen Grumblebee | missing: task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
-| `glow_cave` | Dark. Five rooms, a block, a heart in a pot, a checkpoint and the Grumbling Grub | missing: task 20 | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `shell_grotto` | Dark. Four rooms, a step tile puzzle, a checkpoint and the Cranky Crab | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `tree_roots` | Four rooms, a block puzzle, a key door, a checkpoint and Queen Grumblebee | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `glow_cave` | Dark. Five rooms, a block, a heart in a pot, a checkpoint and the Grumbling Grub | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `grubroom` | A room with only the Grumbling Grub, for trying the fight | works | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
 | `bristleconeroom` | A room with only the Bristlecone, for trying the fight | works | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
 | `crabroom` | A room with only the Cranky Crab, for trying the fight | works | `tools/content/shippedMaps.test.ts`, `src/app/fightPlay.test.ts` |  |
@@ -311,7 +311,7 @@ works in all of them. The mini-games and conversations do work as in v1.
 | Petals and hearts | Three petals, a heart gives one back, and they grow back slowly outside a fight | works | `src/rules/combat/regrowth.test.ts`, `src/app/fight.test.ts`, `src/app/actors.test.ts` |  |
 | The nap | Without petals the critter naps and wakes with all of them. Nothing is lost | works | `src/app/fight.test.ts`, `src/app/actors.test.ts` |  |
 | Waking at a checkpoint | The critter wakes at the last checkpoint it touched | works | `src/app/fight.test.ts` |  |
-| The checkpoint's sunflower | A big sunflower shows where a checkpoint is | missing: task 20 (the checkpoints work, but are invisible in the four dungeons) | by hand |  |
+| The checkpoint's sunflower | A big sunflower shows where a checkpoint is | works | `tools/content/shippedMaps.test.ts` |  |
 | Rooms that lock | The doors shut while enemies are left, and open when all are defeated | works | `src/rules/world/rooms.test.ts`, `src/app/fight.test.ts`, `src/app/fightPlay.test.ts`, `src/render/world/pieceView.test.ts` |  |
 | Feeding a boss | Paw at a boss without stars feeds it, and it becomes a friend | works | `src/app/fightPlay.test.ts`, `src/app/actors.test.ts` |  |
 | Light and quest gates | A firefly or a lantern opens the glow cave, and Fix the Bridge opens the woods | works | `src/rules/world/gates.test.ts`, `tools/content/meadowGates.test.ts` |  |
@@ -336,5 +336,4 @@ The numbers in the rows above are the tasks of #145:
 
 | Task | What it adds |
 |---|---|
-| 20 | The sunflower at a checkpoint |
 | 21 | The mark of an empty place for a sticker, and stickers that show on the raised walls |

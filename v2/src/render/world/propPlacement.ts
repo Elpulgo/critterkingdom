@@ -22,6 +22,7 @@ export const PROP_MODELS = [
   "shelf",
   "rug",
   "sign",
+  "sunflower",
 ] as const;
 
 export type PropModel = (typeof PROP_MODELS)[number];
@@ -125,6 +126,24 @@ export function placePots(map: GameMap): PotPlacement[] {
       const cell = new Vec(min.col, min.row);
       return { objectId, ...place(map, "pot", cellRect(cell, cell)) };
     });
+}
+
+/**
+ * Where the sunflower of every checkpoint stands: on the middle of the bottom
+ * edge of its area. It has the height of the cell above that edge, because the
+ * one below it is outside the area.
+ */
+export function placeSunflowers(map: GameMap): PropPlacement[] {
+  return map.checkpoints.map((area) => {
+    const foot = new Vec(centreOf(area).x, area.max.y);
+    const height = map.heightAt(Math.floor(foot.x), Math.ceil(foot.y) - 1);
+    return {
+      model: "sunflower",
+      position: toWorld(foot, height),
+      rotationY: 0,
+      scale: { x: 1, y: 1, z: 1 },
+    };
+  });
 }
 
 /** The model a prop asks for, else the one for its kind or for this picture. */

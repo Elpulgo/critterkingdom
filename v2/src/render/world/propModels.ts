@@ -214,6 +214,30 @@ const MODEL_PARTS: Readonly<Record<PropModel, () => Part[]>> = {
     part(box(0.6, 0.06, 0.02).translate(-0.05, 0.9, 0.14), PALETTE.barkBrown),
     part(box(0.68, 0.06, 0.02).translate(0, 0.75, 0.14), PALETTE.barkBrown),
   ],
+  // All of it is behind the origin, which is on the bottom edge of a checkpoint:
+  // a raised wall may begin there. The stem leans back, and the head looks up at
+  // the camera.
+  sunflower: () => [
+    part(
+      trunk(0.045, 0.06, 1.6).rotateX(-0.16).translate(0, 0, -0.1),
+      PALETTE.leafGreen,
+    ),
+    ...[
+      { side: -1, y: 0.62, z: -0.2 },
+      { side: 1, y: 0.4, z: -0.17 },
+    ].map(({ side, y, z }) =>
+      part(
+        stone(0.2)
+          .scale(1, 0.25, 0.5)
+          .rotateZ(side * 0.5)
+          .translate(side * 0.2, y, z),
+        PALETTE.leafGreen,
+      ),
+    ),
+    ...sunflowerHead().map(({ geometry, color }) =>
+      part(geometry.rotateX(0.9).translate(0, 1.62, -0.37), color),
+    ),
+  ],
 };
 
 /**
@@ -273,6 +297,26 @@ function matrixOf({ position, rotationY, scale }: PropPlacement): Matrix4 {
 /** A model as one geometry with a colour for each vertex, standing on y = 0. */
 export function buildPropGeometry(model: PropModel): BufferGeometry {
   return mergeParts(MODEL_PARTS[model]());
+}
+
+/** Two rings of eight petals around a brown heart, which face up. */
+function sunflowerHead(): Part[] {
+  const petals = (turn: number, y: number, color: PaletteColor) =>
+    Array.from({ length: 8 }, (_, petal) =>
+      part(
+        stone(0.15)
+          .scale(0.75, 0.3, 1.1)
+          .translate(0, y, -0.3)
+          .rotateY(((petal + turn) * Math.PI) / 4),
+        color,
+      ),
+    );
+  return [
+    ...petals(0.5, -0.03, PALETTE.marigold),
+    ...petals(0, 0, PALETTE.sunnyYellow),
+    part(ring(0.21, 0.1), PALETTE.cocoa),
+    part(ring(0.16, 0.14), PALETTE.barkBrown),
+  ];
 }
 
 /** A short round slab around the origin. */

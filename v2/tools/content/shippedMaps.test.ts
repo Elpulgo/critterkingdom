@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DirectionalLight, PointLight } from "three";
+import {
+  Box3,
+  DirectionalLight,
+  InstancedMesh,
+  Matrix4,
+  PointLight,
+  Vector3,
+} from "three";
 import { describe, expect, it } from "vitest";
 import { biomeLook } from "../../src/render/world/biomes.ts";
 import { createMapScene } from "../../src/render/world/mapScene.ts";
@@ -260,6 +267,33 @@ describe("the shipped maps", () => {
       });
       expect(suns, name).toEqual([]);
     }
+  });
+
+  it("show one sunflower, two tiles tall, at each checkpoint: on its bottom edge, and not in a wall below it", () => {
+    const shown = [...parseShippedMaps()].flatMap(([name, map]) => {
+      const meshes = createMapScene(map).scene.getObjectsByProperty(
+        "name",
+        "sunflower",
+      ) as InstancedMesh[];
+      return meshes.flatMap((mesh) => {
+        const { max } = new Box3().setFromObject(mesh, true);
+        return Array.from({ length: mesh.count }, (_, index) => {
+          const matrix = new Matrix4();
+          mesh.getMatrixAt(index, matrix);
+          const { x, y, z } = new Vector3().setFromMatrixPosition(matrix);
+          return { name, x, y, z, top: max.y, clearOfWall: max.z <= z };
+        });
+      });
+    });
+
+    const flower = { y: 0, top: expect.closeTo(2, 1), clearOfWall: true };
+    expect(shown.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+      { name: "bramble_thicket", x: 30.5, z: 8, ...flower },
+      // A raised wall begins right at the bottom edge of this one.
+      { name: "glow_cave", x: 34, z: 18, ...flower },
+      { name: "shell_grotto", x: 30.5, z: 8, ...flower },
+      { name: "tree_roots", x: 30.5, z: 8, ...flower },
+    ]);
   });
 
   it("give the village trees", () => {
