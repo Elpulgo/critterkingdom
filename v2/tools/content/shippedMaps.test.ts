@@ -7,6 +7,8 @@ import {
   InstancedMesh,
   Matrix4,
   PointLight,
+  Raycaster,
+  Texture,
   Vector3,
 } from "three";
 import { describe, expect, it } from "vitest";
@@ -14,6 +16,7 @@ import { biomeLook } from "../../src/render/world/biomes.ts";
 import { createMapScene } from "../../src/render/world/mapScene.ts";
 import { placeProps } from "../../src/render/world/propPlacement.ts";
 import { buildTerrain, materialOf } from "../../src/render/world/terrain.ts";
+import { createWallStickers } from "../../src/render/world/wallStickers.ts";
 import { type GameMap, parseMap } from "../../src/rules/world/tilemap.ts";
 import { listFiles } from "../assets/assetList.ts";
 
@@ -293,6 +296,44 @@ describe("the shipped maps", () => {
       { name: "glow_cave", x: 34, z: 18, ...flower },
       { name: "shell_grotto", x: 30.5, z: 8, ...flower },
       { name: "tree_roots", x: 30.5, z: 8, ...flower },
+    ]);
+  });
+
+  it("show the stickers and the empty places for them on top of the raised wall of the house", async () => {
+    const house = parseShippedMaps().get("house")!;
+    const stickers = await createWallStickers(
+      house,
+      ["frog"],
+      // Stands in for the asset loader.
+      async () => new Texture(),
+    );
+    // One slot has a sticker, and the other three show the mark.
+    stickers.update((objectId) => (objectId === 9 ? "frog" : undefined));
+    const { scene } = createMapScene(house);
+    scene.updateMatrixWorld(true);
+
+    const shown = stickers.object.children.map((mesh) => {
+      const { min, max } = new Box3().setFromObject(mesh, true);
+      const { x, z } = mesh.position;
+      const down = new Raycaster(
+        new Vector3(x, 10, z),
+        new Vector3(0, -1, 0),
+      ).intersectObject(scene)[0];
+      expect(down.point.y).toBeGreaterThan(0);
+      return {
+        x,
+        z,
+        lowest: min.y - down.point.y,
+        highest: max.y - down.point.y,
+      };
+    });
+
+    const onTop = { z: 1.5, lowest: 0, highest: 0 };
+    expect(shown).toEqual([
+      { x: 2.5, ...onTop },
+      { x: 3.5, ...onTop },
+      { x: 4.5, ...onTop },
+      { x: 7.5, ...onTop },
     ]);
   });
 

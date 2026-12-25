@@ -1,3 +1,4 @@
+import { groundHeights } from "../render/world/terrain";
 import type { ActionName } from "../rules/anim/animator";
 import { aim, inAimCone } from "../rules/combat/aim";
 import type { Phase } from "../rules/combat/behaviour";
@@ -577,6 +578,7 @@ export function createActors(
     }
   }
 
+  const drawnHeight = groundHeights(map);
   const wallSlots = (onWallSlot ? map.wallSlots : []).map(
     ({ objectId, rect }) => {
       const target: TapTarget = {
@@ -588,6 +590,8 @@ export function createActors(
           return rect.clamp(player.pos);
         },
         area: rect,
+        // Where wallStickers.ts draws the sticker or the mark: on top of the wall.
+        areaHeight: drawnHeight(rect.min),
       };
       return { objectId, target };
     },

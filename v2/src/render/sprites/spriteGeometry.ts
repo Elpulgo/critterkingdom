@@ -91,18 +91,25 @@ export function writeUprightQuad(
 }
 
 /**
- * Writes a quad that lies flat on the ground with its middle at the feet. Its
- * size, in world pixels, is its width and its depth.
+ * Writes a quad that lies flat on the ground with its middle at the feet, or this
+ * far to the right of them and toward the viewer. Its size is its width and its
+ * depth. Both are in world pixels.
  */
 export function writeGroundQuad(
   target: SpriteVertices,
   index: number,
   size: Vec,
   drawing: Drawing,
+  middle = new Vec(0, 0),
 ): void {
   const { x, y } = size.scale(1 / 2 / WORLD_PIXELS_PER_UNIT);
+  const at = middle.scale(1 / WORLD_PIXELS_PER_UNIT);
   writeQuad(target, index, drawing, {
-    place: (right, bottom) => [right ? x : -x, 0, bottom ? y : -y],
+    place: (right, bottom) => [
+      at.x + (right ? x : -x),
+      0,
+      at.y + (bottom ? y : -y),
+    ],
     mirrored: false,
   });
 }

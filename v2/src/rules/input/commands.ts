@@ -18,6 +18,11 @@ export interface TapTarget {
    */
   readonly area?: Rect;
   /**
+   * How high above the ground plane the area lies, in world units, for one on top
+   * of a wall. A tap on the front of that wall picks it too. 0 when left out.
+   */
+  readonly areaHeight?: number;
+  /**
    * Whether it is an enemy that has been defeated, so that the critter leaves it
    * alone. It is read again on every tick too.
    */

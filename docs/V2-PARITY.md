@@ -28,7 +28,7 @@ shows on that map.
 | Map | v1 | v2 now | How it is checked | Checked on the tablet |
 |---|---|---|---|---|
 | `village` | The start: four villagers, a pond, the Big Tree, and ways to the house, the meadow and the tree roots | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts`, `src/render/world/propPlacement.test.ts` (the Big Tree) |  |
-| `house` | A bed, a table, a shelf, a rug and four places for stickers on the wall | missing: task 21 (the stickers and the empty places for them are invisible, but the places work) | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
+| `house` | A bed, a table, a shelf, a rug and four places for stickers on the wall | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `meadow` | The Beaver Woodcutter, five enemies, a pond, and the closed ways to the glow cave and the woods | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts`, `tools/content/meadowGates.test.ts` |  |
 | `woods` | The snippers, two thistle beasts, a bramble, shallow water and wild critters | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
 | `bramble_thicket` | Four rooms, a block puzzle, a checkpoint and the Bristlecone | works | `tools/content/shippedMaps.test.ts`, `src/app/travelPlay.test.ts` |  |
@@ -206,8 +206,8 @@ works in all of them. The mini-games and conversations do work as in v1.
 | Key door | Paw opens it for one key | works | `src/app/actors.test.ts`, `src/rules/world/puzzle.test.ts` |  |
 | Lift a pot | What it hid lies on its cell | works | `src/app/actors.test.ts`, `src/rules/world/pots.test.ts` |  |
 | Carry and throw a pot | The critter carries the pot over its head, and the next paw throws it. It breaks where it lands | works. The flying pot has no shadow on the ground | `src/rules/world/pots.test.ts`, `src/app/actors.test.ts`, `src/render/world/mapScene.test.ts` |  |
-| Put up a sticker | Paw at a place on the wall opens the sticker picker | missing: task 21 (the picker works, but the raised wall hides the sticker) | `src/app/decorate.test.ts`, `src/ui/stickerPickerView.test.ts` |  |
-| The empty place on the wall | A faint dashed square shows where a sticker can go | missing: task 21 (an empty place shows nothing) | by hand |  |
+| Put up a sticker | Paw at a place on the wall opens the sticker picker | works. The sticker lies on top of the raised wall | `src/app/decorate.test.ts`, `tools/content/shippedMaps.test.ts`, `src/ui/stickerPickerView.test.ts` |  |
+| The empty place on the wall | A faint dashed square shows where a sticker can go | works | `src/render/world/wallStickers.test.ts`, `tools/content/shippedMaps.test.ts` |  |
 | Sleep in the bed | Day becomes night, and night becomes day | works | `src/app/actors.test.ts`, `src/app/befriendPlay.test.ts` |  |
 | The fade between day and night | The night comes and goes softly in 0.4 seconds | works | `src/render/world/biomes.test.ts`, `src/render/world/mapScene.test.ts` |  |
 | Swing | Turns to the nearest enemy a little ahead, and never hits a villager | works | `src/app/actors.test.ts`, `src/app/fight.test.ts` |  |
@@ -332,8 +332,5 @@ v2 is silent. All of this is in #143.
 
 ## The tasks
 
-The numbers in the rows above are the tasks of #145:
-
-| Task | What it adds |
-|---|---|
-| 21 | The mark of an empty place for a sticker, and stickers that show on the raised walls |
+The numbers in the rows above are the tasks of #145. No row names one now: each of these
+tasks is done.

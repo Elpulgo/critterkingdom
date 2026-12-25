@@ -1,4 +1,4 @@
-import { Vec } from "../geom/geom";
+import { type Rect, Vec } from "../geom/geom";
 import type { TapTarget } from "../input/commands";
 import type { WorldPoint } from "./space";
 
@@ -20,11 +20,19 @@ const TAP_BELOW = 0.125;
  * The point of the floor plan where a ray from above the ground meets it, or
  * undefined for a ray that points level or upwards.
  */
-export function groundPoint({ origin, direction }: Ray): Vec | undefined {
+export function groundPoint(ray: Ray): Vec | undefined {
+  return pointAtHeight(ray, 0);
+}
+
+/** The same for the level plane at this height, which the ray starts above. */
+function pointAtHeight(
+  { origin, direction }: Ray,
+  height: number,
+): Vec | undefined {
   if (direction.y >= 0) {
     return undefined;
   }
-  const steps = origin.y / -direction.y;
+  const steps = (origin.y - height) / -direction.y;
   return new Vec(
     origin.x + steps * direction.x,
     origin.z + steps * direction.z,
@@ -32,9 +40,9 @@ export function groundPoint({ origin, direction }: Ray): Vec | undefined {
 }
 
 /**
- * The target whose tap box the ray hits, or whose area it meets the ground in, or
- * undefined when it hits none. Of several, the one nearest the viewer wins; of
- * equally near ones, the last in the list.
+ * The target whose tap box the ray hits, or whose area it hits, or the wall
+ * under that area; undefined when it hits none. Of several, the one nearest the
+ * viewer wins; of equally near ones, the last in the list.
  *
  * The stretch is how many times higher above the feet the tap boxes reach. It is
  * for a viewer who looks down: a target has depth, so its top then shows higher
@@ -45,12 +53,11 @@ export function pickTarget(
   targets: readonly TapTarget[],
   stretch = 1,
 ): TapTarget | undefined {
-  const ground = groundPoint(ray);
   let picked: TapTarget | undefined;
   for (const target of targets) {
-    const { pos, area } = target;
+    const { pos, area, areaHeight = 0 } = target;
     const hit = area
-      ? ground !== undefined && area.contains(ground)
+      ? hitsArea(ray, area, areaHeight)
       : hitsTapBox(ray, pos, stretch);
     if (hit && (!picked || target.pos.y >= picked.pos.y)) {
       picked = target;
@@ -59,24 +66,46 @@ export function pickTarget(
   return picked;
 }
 
+/** Whether the ray hits the area at this height, or the front of the wall below. */
+function hitsArea(ray: Ray, area: Rect, height: number): boolean {
+  const top = pointAtHeight(ray, height);
+  if (top && area.contains(top)) {
+    return true;
+  }
+  const front = crossing(ray, area.max.y);
+  return (
+    front.steps >= 0 &&
+    front.x >= area.min.x &&
+    front.x <= area.max.x &&
+    front.height >= 0 &&
+    front.height <= height
+  );
+}
+
+/**
+ * Where the ray crosses the upright plane that faces the viewer at this y of the
+ * floor plan. A ray along the plane gives no finite numbers.
+ */
+function crossing({ origin, direction }: Ray, y: number) {
+  const steps = (y - origin.z) / direction.z;
+  return {
+    steps,
+    x: origin.x + steps * direction.x,
+    height: origin.y + steps * direction.y,
+  };
+}
+
 /**
  * Whether the ray hits the tap box of a target with these feet: an upright
  * rectangle that faces the viewer, so that a tap on the body counts and not only
  * one on the ground at the feet.
  */
-function hitsTapBox(
-  { origin, direction }: Ray,
-  feet: Vec,
-  stretch: number,
-): boolean {
-  // A ray along the rectangle's plane gives no finite number here, and then the
-  // comparisons below cannot all hold.
-  const steps = (feet.y - origin.z) / direction.z;
-  const aside = origin.x + steps * direction.x - feet.x;
-  const height = origin.y + steps * direction.y;
+function hitsTapBox(ray: Ray, feet: Vec, stretch: number): boolean {
+  // Without finite numbers, the comparisons below cannot all hold.
+  const { steps, x, height } = crossing(ray, feet.y);
   return (
     steps >= 0 &&
-    Math.abs(aside) <= TAP_HALF_WIDTH &&
+    Math.abs(x - feet.x) <= TAP_HALF_WIDTH &&
     height >= -TAP_BELOW &&
     height <= TAP_ABOVE * stretch
   );

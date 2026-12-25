@@ -67,17 +67,8 @@ export function buildTerrain(
     return mesh;
   };
   const ground = map.tileLayer("ground");
-  const indexOf = ({ x, y }: Vec): number => y * map.cols + x;
-  const inHouse = new Set(tileHouses(map).flat().map(indexOf));
-  const isRoomWall = (cell: Vec): boolean =>
-    tileType(map, "ground", cell) === "wall" && !inHouse.has(indexOf(cell));
-  const groundHeight = (cell: Vec): number => {
-    if (!ground?.at(cell.x, cell.y)) {
-      return 0;
-    }
-    const height = map.heightAt(cell.x, cell.y);
-    return isRoomWall(cell) ? Math.max(WALL_HEIGHT, height) : height;
-  };
+  const isRoomWall = roomWalls(map);
+  const groundHeight = groundHeights(map, isRoomWall);
 
   for (let row = 0; row < map.rows; row++) {
     for (let col = 0; col < map.cols; col++) {
@@ -111,6 +102,32 @@ export function buildTerrain(
     }
   }
   return meshes;
+}
+
+/**
+ * Tells how high the top of a cell is drawn, by its column and row: as buildTerrain
+ * has it, with the walls of rooms and caves raised.
+ */
+export function groundHeights(
+  map: GameMap,
+  isRoomWall = roomWalls(map),
+): (cell: Vec) => number {
+  const ground = map.tileLayer("ground");
+  return (cell) => {
+    if (!ground?.at(cell.x, cell.y)) {
+      return 0;
+    }
+    const height = map.heightAt(cell.x, cell.y);
+    return isRoomWall(cell) ? Math.max(WALL_HEIGHT, height) : height;
+  };
+}
+
+/** Tells whether a cell is the wall of a room or a cave, and not of a house. */
+function roomWalls(map: GameMap): (cell: Vec) => boolean {
+  const indexOf = ({ x, y }: Vec): number => y * map.cols + x;
+  const inHouse = new Set(tileHouses(map).flat().map(indexOf));
+  return (cell) =>
+    tileType(map, "ground", cell) === "wall" && !inHouse.has(indexOf(cell));
 }
 
 /**

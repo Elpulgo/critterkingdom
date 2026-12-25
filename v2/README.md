@@ -340,8 +340,9 @@ picker in the same way; the critter also picks up every item it walks over, and 
 critter up to it and [swings at it](#swinging) until it is defeated. If a wall stops the
 critter on the way, nothing happens. `tapTargets` in
 [`src/app/actors.ts`](src/app/actors.ts) holds all that can be tapped: the villagers, the
-wild critters, the enemies, the pots, the items and the wall slots. A tapped boss, bed or
-companion counts as the ground under the tap.
+wild critters, the enemies, the pots, the items and the wall slots. A wall slot is tapped on
+top of the [raised wall](#ground), where its sticker or mark is, or on the front of the wall
+below that. A tapped boss, bed or companion counts as the ground under the tap.
 
 ### Puzzle pieces
 
@@ -1839,7 +1840,8 @@ The walls of rooms and caves stand up as blocks: the top of such a cell is
 `WALL_HEIGHT` (1 unit, in `terrain.ts`) above the ground plane, or at the cell's height
 if that is more. Their sides are in the material `wall` too. A `wall` tile counts as one
 of these unless it is part of a [house of tiles](#props). `GameMap.heightAt` does not
-include `WALL_HEIGHT`, so make walls solid in the `collision` layer.
+include `WALL_HEIGHT`, so make walls solid in the `collision` layer. `groundHeights()` in
+`terrain.ts` does include it, for what lies on top of a wall.
 
 ### Props
 
@@ -1944,11 +1946,12 @@ draw call while it is in view. Unlike in v1, an item has no shadow.
 A `wall_slot` in the `objects` layer is one tile of a wall where a sticker can hang. Only
 the house has any. [`wallStickers.ts`](src/render/world/wallStickers.ts) draws the sticker
 that the [session](src/rules/session/session.ts) has on each slot, with the picture
-`sprites/stickers/<id>.png`. An empty slot shows nothing, where v1 draws a dashed outline.
+`sprites/stickers/<id>.png`. An empty slot shows a faint dashed square, as in v1, which
+is gone while a sticker hangs there.
 
-The sticker lies flat on its tile, at the map's height for that cell, where the
-[raised wall](#ground) hides it for now. It is as large as fits in the tile while still
-looking square to the camera, and costs a draw call while it is in view.
+Both lie flat on top of the [raised wall](#ground). The sticker is as large as fits in the
+tile while still looking square to the camera, and the mark is a little smaller. A slot
+costs one draw call while it is in view, with a sticker or without.
 
 On every frame `main.ts` asks the session anew, so a changed sticker shows at once. For
 that, a map with wall slots loads the pictures of all stickers before it is shown; other
@@ -2335,6 +2338,9 @@ and art spike pages have neither.
 - The raised walls of the house, the caves and the boss rooms look right on the tablet,
   and the critter can still be followed where it walks right behind a wall, at the bottom
   of a room. If not, tune `WALL_HEIGHT` in `terrain.ts`.
+- The dashed squares on the wall of the house are faint but easy to find on the tablet, by
+  day and by night, and so are the stickers. If not, tune `MARK` and `MARK_OPACITY` in
+  `wallStickers.ts`.
 - The furniture of the house, and the sign and the rocks of the pebble beach, are easy to
   recognise on the tablet. The rug does not flicker, and the critter's shadow shows on it.
 - The Big Tree looks awake on the tablet after The Sleepy Tree, and clearly different from

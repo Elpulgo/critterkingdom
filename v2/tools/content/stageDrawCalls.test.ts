@@ -44,10 +44,11 @@ it.each([
   { name: "tree_roots", pieces: 5, roomDoors: 0 },
   { name: "shell_grotto", pieces: 4, roomDoors: 2 },
   { name: "bramble_thicket", pieces: 3, roomDoors: 2 },
+  { name: "house", pieces: 0, roomDoors: 0 },
 ])(
-  "draws $name with its characters, all its puzzle pieces and every room door shut within the draw call budget",
+  "draws $name with its characters, all its puzzle pieces and every room door shut and every wall slot marked within the draw call budget",
   async ({ name, pieces, roomDoors }) => {
-    const { scene, pieceView } = await loadStage(
+    const { scene, pieceView, wallStickers } = await loadStage(
       loader,
       name,
       { name: "Pip", species: "fox", colour: "orange" },
@@ -57,6 +58,8 @@ it.each([
     );
 
     pieceView.showRoomDoors(() => true);
+    // Each wall slot shows one mesh, a sticker or the mark of an empty place.
+    wallStickers.update(() => undefined);
     const meshes: Mesh[] = [];
     scene.traverse((object) => {
       if (object instanceof Mesh) {
